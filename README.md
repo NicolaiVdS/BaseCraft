@@ -157,7 +157,7 @@ Database Tools › Split Database (« Fractionner la base de données ») moves 
   Set-SmbServerConfiguration -EnableOplocks $false -EnableLeasing $false
   ```
 
-  This support matrix comes from a concurrent-write spike run on one PC over a virtual network; the validation on two real machines is pending ([checklist](docs/superpowers/plans/2026-10-29-basecraft-c3-validation-manuelle.md)).
+  This support matrix comes from a concurrent-write spike run on one PC over a virtual network; the validation on two real machines is pending.
 
 - **Not supported:** Samba shares (a NAS, a Linux server). Linux workstations (and macOS ones, while macOS is on hold) open a data file on a network share **read-only**: their SMB client cannot take SQLite's write lock.
 - **Size:** 10 to 20 workstations on a local network. Every workstation must run a BaseCraft release that has the shared data file, or a later one: an older release does not know the shared mode and gets no write-conflict check.
