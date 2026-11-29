@@ -49,6 +49,7 @@ test('Modify Lookups: a value list, then a table as the row source, then none', 
     await expect.poll(() => lookup(page)).toMatchObject({ kind: 'table', table: 'Villes', boundColumn: 1, columnCount: 2, limitToList: true });
     // the datasheet reloaded with the lookup: the cell opens its list editor
     await expect(async () => {   // the reload may still be under way: the first click can be undone by it
+      await page.keyboard.press('Escape');   // a plain editor opened by an F2 sent before the reload took the lookup would otherwise stay
       await pick(page, 2);
       await page.keyboard.press('F2');
       await expect(page.getByTestId('lookup-editor')).toBeVisible({ timeout: 1000 });

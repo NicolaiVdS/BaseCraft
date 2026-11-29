@@ -339,7 +339,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   }));
   const setRows = (patch: Partial<typeof rows.current>) => { Object.assign(rows.current, patch); bump(); };
 
-  const dataError = (e: unknown) => { if (bcErrorCode(e) === 'unsupportedTable') setUnsupported(true); else void showError(e); };
+  const dataError = (e: unknown) => { if (!alive.current) return; if (bcErrorCode(e) === 'unsupportedTable') setUnsupported(true); else void showError(e); }; // a read that fails after the tab closed (the base too) shows nothing
   const writeError = async (e: unknown) => {
     if (bcErrorCode(e) === 'readOnly') setRefused(true);
     await showError(e);
