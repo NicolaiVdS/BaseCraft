@@ -685,6 +685,7 @@
       "cancelled": "작업이 취소되었습니다.",
       "hostCrashed": "데이터베이스 엔진이 예기치 않게 중지되었습니다. 작업을 다시 시도하십시오.",
       "sameFile": "복사본이 열려 있는 데이터베이스를 대체할 수 없습니다. 다른 이름이나 폴더를 선택하십시오.",
+      "newOverOpen": "새 데이터베이스가 열려 있는 데이터베이스를 대체할 수 없습니다. 다른 이름이나 폴더를 선택하십시오.",
       "copyCorrupt": "데이터베이스 복사본이 무결성 검사에 실패하여 삭제되었습니다. 원본 파일은 변경되지 않았습니다.",
       "copyFailed": "데이터베이스 복사에 실패했습니다. 원본 파일은 변경되지 않았습니다. ({{detail}})",
       "targetInUse": "이 파일은 다른 사용자 또는 다른 BaseCraft 창에서 열려 있어 대체할 수 없습니다. 다른 이름을 선택하십시오.",
@@ -1484,8 +1485,7 @@
       "destination": "대상",
       "newTable": "새 테이블로 데이터 가져오기",
       "append": "다음 테이블에 레코드 복사본 추가:",
-      "link": "연결된 테이블을 만들어 파일에 연결",
-      "linkNote": "마일스톤 C에서 제공 예정"
+      "link": "연결된 테이블을 만들어 데이터 원본에 연결"
     },
     "format": {
       "intro": "마법사가 데이터를 {{format}} 형식으로 인식했습니다. 그렇지 않으면 데이터를 가장 잘 설명하는 형식을 선택하십시오.",
@@ -1562,7 +1562,8 @@
       "imported_other": "레코드 {{count}}개를 테이블 {{table}}(으)로 가져왔습니다.",
       "errors": "오류 {{count}}개: 자세한 내용은 테이블 {{table}}에 있습니다.",
       "errors_other": "오류 {{count}}개: 자세한 내용은 테이블 {{table}}에 있습니다.",
-      "noErrors": "오류가 없습니다."
+      "noErrors": "오류가 없습니다.",
+      "linked": "연결된 테이블 {{name}}을(를) 만들었습니다."
     },
     "button": {
       "back": "뒤로",
@@ -1611,6 +1612,7 @@
       "excelUnsupported": "이 파일은 읽을 수 있는 Excel 통합 문서(.xlsx 또는 .xlsm)가 아닙니다.",
       "xmlUnsupported": "이 파일은 BaseCraft가 읽을 수 있는 XML 데이터 파일이 아닙니다(반복되는 레코드 요소를 담은 루트 요소이며, 각 레코드는 단순 필드 요소를 가짐. 최대 100MB, DTD 없음).",
       "fileTooLarge": "이 통합 문서는 100MB보다 큽니다.",
+      "linkTooLarge": "이 파일은 100 MB보다 커서 연결할 수 없습니다.",
       "noFile": "가져올 파일을 지정하십시오.",
       "fileNotFound": "파일을 찾거나 읽을 수 없습니다.",
       "noTable": "레코드를 받을 테이블을 선택하십시오.",
@@ -3394,7 +3396,8 @@
       "sqlite": "SQLite 파일",
       "access": "Access 데이터베이스",
       "postgresql": "PostgreSQL 서버",
-      "sqlserver": "SQL Server 서버", "odbc": "ODBC 데이터베이스"
+      "sqlserver": "SQL Server 서버", "odbc": "ODBC 데이터베이스",
+      "text": "텍스트 파일", "excel": "Excel 통합 문서"
     },
     "tables": "테이블",
     "selectAll": "모두 선택",

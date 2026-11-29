@@ -685,6 +685,7 @@
       "cancelled": "操作已取消。",
       "hostCrashed": "数据库引擎意外停止。请重试该操作。",
       "sameFile": "副本不能替换已打开的数据库。请选择其他名称或文件夹。",
+      "newOverOpen": "新数据库不能替换已打开的数据库。请选择其他名称或文件夹。",
       "copyCorrupt": "数据库副本未通过完整性检查，已被删除。原文件未更改。",
       "copyFailed": "复制数据库失败；原文件未更改。（{{detail}}）",
       "targetInUse": "此文件正由其他用户或另一个 BaseCraft 窗口打开，无法替换。请选择其他名称。",
@@ -1484,8 +1485,7 @@
       "destination": "目标",
       "newTable": "将数据导入新表",
       "append": "向表中追加一份记录副本：",
-      "link": "创建链接表以链接到该文件",
-      "linkNote": "计划在里程碑 C 提供"
+      "link": "通过创建链接表来链接到数据源"
     },
     "format": {
       "intro": "向导认为您的数据为{{format}}格式。如果不是，请选择最能描述您数据的格式。",
@@ -1561,6 +1561,7 @@
       "imported": "已向表 {{table}} 导入 {{count}} 条记录。",
       "errors": "{{count}} 个错误：详细信息在表 {{table}} 中。",
       "noErrors": "没有错误。",
+      "linked": "已创建链接表 {{name}}。",
       "imported_other": "已向表 {{table}} 导入 {{count}} 条记录。",
       "errors_other": "{{count}} 个错误：详细信息在表 {{table}} 中。"
     },
@@ -1611,6 +1612,7 @@
       "excelUnsupported": "此文件不是可读取的 Excel 工作簿（.xlsx 或 .xlsm）。",
       "xmlUnsupported": "此文件不是 BaseCraft 可读取的 XML 数据文件（根元素包含重复的记录元素，每个记录含简单的字段元素；最大 100 MB；不允许 DTD）。",
       "fileTooLarge": "此工作簿大于 100 MB。",
+      "linkTooLarge": "此文件超过 100 MB，无法链接。",
       "noFile": "请指定要导入的文件。",
       "fileNotFound": "找不到该文件或无法读取。",
       "noTable": "请选择接收记录的表。",
@@ -3394,7 +3396,8 @@
       "sqlite": "SQLite 文件",
       "access": "Access 数据库",
       "postgresql": "PostgreSQL 服务器",
-      "sqlserver": "SQL Server 服务器", "odbc": "ODBC 数据库"
+      "sqlserver": "SQL Server 服务器", "odbc": "ODBC 数据库",
+      "text": "文本文件", "excel": "Excel 工作簿"
     },
     "tables": "表",
     "selectAll": "全选",

@@ -16,7 +16,7 @@ const SECTIONS = new Set(['FormHeader', 'FormFooter', 'Section', 'PageHeader', '
 describe('Access design defaults', () => {
   // For the fixture's form and report: every measured property of the object, its sections and controls, resolved from the text, equals what Access's object model gave.
   // Number of compared values per file: pinned, so the comparison cannot quietly shrink.
-  const PINNED: Record<string, number> = { 'forms/1.txt': 805, 'reports/1.txt': 1502 };
+  const PINNED: Record<string, number> = { 'forms/1.txt': 812, 'reports/1.txt': 1509 };
   it.each(['forms/1.txt', 'reports/1.txt'])('%s resolves as Access does', (file) => {
     const t = parseAccessText(fixture(file));
     const truth = props.objects.find((o) => o.kind === (t.root.type === 'Form' ? 'form' : 'report'))!;

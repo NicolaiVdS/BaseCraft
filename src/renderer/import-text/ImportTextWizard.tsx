@@ -23,7 +23,7 @@ type Done = Extract<ImportResult, { ok: true }>;
 /** pendingRow(table): a datasheet of that table has a row being edited (the import is then refused). */
 /** queries: their names are taken too (tables and queries share one namespace). */
 /** appendTo: "Append to this table" preselected on that table (Navigation Pane › Import › Text File). */
-interface Props { source?: 'text' | 'excel' | 'xml'; tables: TableSummary[]; queries: string[]; pendingRow(table: string): boolean; onClose(): void; onImported(r: Done): void; appendTo?: string }
+interface Props { source?: 'text' | 'excel' | 'xml'; tables: TableSummary[]; queries: string[]; pendingRow(table: string): boolean; onClose(): void; onImported(r: { table: string }): void; appendTo?: string }
 
 const DELIMS: [string, string][] = [['\t', 'tab'], [';', 'semicolon'], [',', 'comma'], [' ', 'space']];
 const INDEXED = ['no', 'yesDuplicates', 'yesNoDuplicates'] as const;
@@ -41,7 +41,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
   const [loaded, setLoaded] = useState<string | null>(null);
   const [pv, setPv] = useState<TextPreview | null>(null);
   const [spec, setSpec] = useState<ImportSpec | null>(null);
-  const [mode, setMode] = useState<'new' | 'append'>(appendTo !== undefined ? 'append' : 'new');
+  const [mode, setMode] = useState<'new' | 'append' | 'link'>(appendTo !== undefined ? 'append' : 'new');
   const [appendTable, setAppendTable] = useState(appendTo ?? tables[0]?.name ?? '');
   const [appendDesign, setAppendDesign] = useState<TableDesign | null>(null);
   const [mapping, setMapping] = useState<(string | null)[]>([]);
@@ -56,6 +56,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
   const [advanced, setAdvanced] = useState(false);
   const [done, setDone] = useState<SavedImport | null>(null); // the import just run, to keep as a Saved Import
   const [save, setSave] = useState<string | null>(null); // the name to keep it under (null: not kept)
+  const [linked, setLinked] = useState<string | null>(null); // the linked table just created
 
   const excel = source === 'excel' || source === 'xml'; // F1: an XML file goes through the workbook path, as one sheet whose first row is the field names
   const xml = source === 'xml';
@@ -68,7 +69,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
     const before = document.activeElement as HTMLElement | null;
     return () => before?.focus?.();
   }, []);
-  useEffect(() => { body.current?.querySelector<HTMLElement>('input:not([disabled]), select, button')?.focus(); }, [step, result]);
+  useEffect(() => { body.current?.querySelector<HTMLElement>('input:not([disabled]), select, button')?.focus(); }, [step, result, linked]);
 
   /** New preview for `next`; a change of cutting takes the fields deduced again (unless they still fit a saved spec). */
   const reparse = async (next: ImportSpec, keepFields: boolean) => {
@@ -190,7 +191,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
       return e && t(e.key);
     }
     if (s === 'key' && mode === 'new') { const k = keyError(spec, pk); return k && t(k); }
-    if (s === 'finish' && mode === 'new') {
+    if (s === 'finish' && mode !== 'append') {
       const k = nameErrorKey(table);
       if (k) return t(k);
       const clash = destinationNameError(table, all.map((x) => x.name), queries);
@@ -216,6 +217,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
     }
     if (!spec || !loaded) return;
     if (mode === 'append' && pendingRow(appendTable)) { setError(t('importText.error.pendingRow', { table: appendTable })); return; }
+    if (mode === 'link') { await link(); return; }
     const plan = mode === 'new'
       ? { spec, target: { kind: 'new' as const, table, primaryKey: pk } }
       : { spec, target: { kind: 'append' as const, table: appendTable, mapping } };
@@ -236,6 +238,22 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
     } finally {
       off();
       setProgress(null);
+    }
+  };
+
+  /** Link destination: a read-only linked table over the file (header cells name the columns when the file has a header row). */
+  const link = async () => {
+    if (!spec || !loaded) return;
+    const columns = spec.hasHeader && pv?.header ? spec.fields.map((_, i) => pv.header?.[i] ?? '') : null;
+    setBusy(true);
+    try {
+      const r = excel ? await api.importExcel.link(loaded, xl!.sheet, spec.hasHeader, spec.fields, table, columns) : await api.importText.link(loaded, spec, table, columns);
+      if (r.ok) { setLinked(table); onImported({ table }); }
+      else { setStep('finish'); setError(t(r.reason === 'nameExists' ? 'dialog.op.nameExists' : 'dialog.error.unknown')); } // the other reasons are for Access and server links
+    } catch (e) {
+      if (bcErrorCode(e) === 'fileTooLarge') setError(t('importText.error.linkTooLarge')); else void showError(e);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -294,7 +312,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
                   {tables.map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
                 </select>
               </div>
-              {radio('dest', 'import-dest-link', false, () => {}, <>{t('importText.source.link')} <em className="muted">({t('importText.source.linkNote')})</em></>, true)}
+              {appendTo === undefined && !xml && radio('dest', 'import-dest-link', mode === 'link', () => setMode('link'), t('importText.source.link'))}
             </fieldset>
           </>
         );
@@ -413,10 +431,12 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
                   <select className="iw-input" data-testid="import-field-type" value={f.type} onChange={(e) => setField(col, { type: e.target.value as ImportField['type'] })}>
                     {IMPORT_TYPES.map((x) => <option key={x} value={x}>{t(`importText.type.${x}`)}</option>)}
                   </select></label>
-                <label className="iw-row"><span>{t('importText.fields.indexed')}</span>
-                  <select className="iw-input" data-testid="import-field-indexed" value={f.indexed} onChange={(e) => setField(col, { indexed: e.target.value as ImportField['indexed'] })}>
-                    {INDEXED.map((x) => <option key={x} value={x}>{t(`fieldProp.indexedValues.${x}`)}</option>)}
-                  </select></label>
+                {mode !== 'link' && (
+                  <label className="iw-row"><span>{t('importText.fields.indexed')}</span>
+                    <select className="iw-input" data-testid="import-field-indexed" value={f.indexed} onChange={(e) => setField(col, { indexed: e.target.value as ImportField['indexed'] })}>
+                      {INDEXED.map((x) => <option key={x} value={x}>{t(`fieldProp.indexedValues.${x}`)}</option>)}
+                    </select></label>
+                )}
                 <label className="iw-check">
                   <input type="checkbox" data-testid="import-field-skip" checked={f.skip} onChange={(e) => setField(col, { skip: e.target.checked })} />
                   {t('importText.fields.skip')}
@@ -453,7 +473,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
         return (
           <>
             <p className="iw-intro">{t('importText.finish.intro')}</p>
-            {mode === 'new' ? (
+            {mode !== 'append' ? (
               <label className="iw-row iw-row-file">
                 <span>{t('importText.finish.table')}</span>
                 <input className="iw-input" data-testid="import-table-name" value={table} onChange={(e) => { setTable(e.target.value); setError(null); }} />
@@ -470,19 +490,23 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
     }
   };
 
-  const title = result ? t('importText.finish.doneTitle') : t(`importText.step.${step}`);
+  const title = result || linked ? t('importText.finish.doneTitle') : t(`importText.step.${step}`);
   return (
     <div className="modal-backdrop">
       <div ref={ref} className="modal card iw" role="dialog" aria-modal="true" aria-labelledby="iw-title" aria-describedby="iw-step"
         data-testid="import-wizard" onKeyDown={onKeyDown}>
         <header className="iw-head">
           <h2 id="iw-title" className="modal-title">{t(xml ? 'importText.titleXml' : excel ? 'importText.titleExcel' : 'importText.title')}</h2>
-          <div id="iw-step" className="iw-step" data-testid="import-step" data-step={result ? 'done' : step}>
-            {!result && <span className="muted">{t('importText.stepOf', { n: index + 1, total: steps.length })} · </span>}{title}
+          <div id="iw-step" className="iw-step" data-testid="import-step" data-step={result || linked ? 'done' : step}>
+            {!result && !linked && <span className="muted">{t('importText.stepOf', { n: index + 1, total: steps.length })} · </span>}{title}
           </div>
         </header>
         <div ref={body} className="iw-body" aria-busy={busy || running}>
-          {result ? (
+          {linked ? (
+            <div className="iw-summary" data-testid="import-summary" role="status">
+              <p data-testid="import-summary-linked">{t('importText.finish.linked', { name: linked })}</p>
+            </div>
+          ) : result ? (
             <div className="iw-summary" data-testid="import-summary" role="status">
               <p data-testid="import-summary-imported">{t('importText.finish.imported', { count: result.imported, table: result.table })}</p>
               <p data-testid="import-summary-errors">{result.errors > 0
@@ -504,7 +528,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
         </div>
         {error && <div className="modal-error iw-error" role="alert" data-testid="import-error">{error}</div>}
         <footer className="modal-buttons iw-buttons">
-          {result ? (
+          {result || linked ? (
             <button className="btn btn-primary" data-testid="import-btn-close" onClick={() => void closeDone()}>{t('importText.button.close')}</button>
           ) : (
             <>

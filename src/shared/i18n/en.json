@@ -678,6 +678,7 @@
       "cancelled": "The operation was cancelled.",
       "hostCrashed": "The database engine stopped unexpectedly. Try the operation again.",
       "sameFile": "The copy cannot replace the open database. Choose another name or folder.",
+      "newOverOpen": "A new database cannot replace the open database. Choose another name or folder.",
       "copyCorrupt": "The copy of the database failed the integrity check: it was deleted. The original file was not changed.",
       "copyFailed": "Copying the database failed; the original file was not changed. ({{detail}})",
       "targetInUse": "This file is open by another user or another BaseCraft window: it cannot be replaced. Choose another name.",
@@ -1470,8 +1471,7 @@
       "destination": "Destination",
       "newTable": "Import the data into a new table",
       "append": "Append a copy of the records to the table:",
-      "link": "Link to the file by creating a linked table",
-      "linkNote": "planned for milestone C"
+      "link": "Link to the data source by creating a linked table"
     },
     "format": {
       "intro": "The wizard thinks your data is in {{format}} format. If it is not, choose the format that best describes your data.",
@@ -1548,7 +1548,8 @@
       "imported": "{{count}} records imported into table {{table}}.",
       "errors_one": "{{count}} error: details are in table {{table}}.",
       "errors": "{{count}} errors: details are in table {{table}}.",
-      "noErrors": "No errors."
+      "noErrors": "No errors.",
+      "linked": "Linked table {{name}} created."
     },
     "button": {
       "back": "Back",
@@ -1597,6 +1598,7 @@
       "excelUnsupported": "This file is not a readable Excel workbook (.xlsx or .xlsm).",
       "xmlUnsupported": "This file is not an XML data file BaseCraft can read (a root element holding repeated record elements, each with simple field elements; 100 MB at most; no DTD).",
       "fileTooLarge": "This workbook is larger than 100 MB.",
+      "linkTooLarge": "This file is larger than 100 MB: it cannot be linked.",
       "noFile": "Specify the file to import.",
       "fileNotFound": "The file cannot be found or read.",
       "noTable": "Choose the table that receives the records.",
@@ -3307,7 +3309,7 @@
     "designWarning": "“{{name}}” is a linked table: its structure belongs to its source file and can't be modified here. Do you want to open it anyway, read-only?",
     "designBanner": "Linked table, read-only: its structure belongs to {{path}}.",
     "designBannerServer": "Linked server table: its structure belongs to {{path}}. The BaseCraft properties you change are saved in this database.",
-    "kind": { "basecraft": "BaseCraft database", "sqlite": "SQLite file", "access": "Access database", "postgresql": "PostgreSQL server", "sqlserver": "SQL Server server", "odbc": "ODBC database" },
+    "kind": { "basecraft": "BaseCraft database", "sqlite": "SQLite file", "access": "Access database", "postgresql": "PostgreSQL server", "sqlserver": "SQL Server server", "odbc": "ODBC database", "text": "Text file", "excel": "Excel workbook" },
     "tables": "Tables",
     "selectAll": "Select All",
     "noTables": "This file has no tables.",

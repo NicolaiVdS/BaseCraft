@@ -171,6 +171,7 @@ const api: BasecraftApi = {
     pickFile: () => ipcRenderer.invoke(CH.importPick),
     preview: (path, spec) => ipcRenderer.invoke(CH.importPreview, path, spec),
     run: (path, plan) => ipcRenderer.invoke(CH.importRun, path, plan),
+    link: (path, spec, name, columns) => ipcRenderer.invoke(CH.linkText, path, spec, name, columns),
     onProgress: (cb) => {
       const listener = (_e: IpcRendererEvent, p: ImportProgress) => cb(p);
       ipcRenderer.on(CH.importProgress, listener);
@@ -184,6 +185,7 @@ const api: BasecraftApi = {
     pickFile: (kind) => ipcRenderer.invoke(CH.importExcelPick, kind),
     preview: (path, sheet, hasHeader) => ipcRenderer.invoke(CH.importExcelPreview, path, sheet, hasHeader),
     run: (path, sheet, hasHeader, plan) => ipcRenderer.invoke(CH.importExcelRun, path, sheet, hasHeader, plan),
+    link: (path, sheet, hasHeader, fields, name, columns) => ipcRenderer.invoke(CH.linkExcel, path, sheet, hasHeader, fields, name, columns),
   },
   objects: {
     list: (kind) => ipcRenderer.invoke(CH.objectsList, kind),

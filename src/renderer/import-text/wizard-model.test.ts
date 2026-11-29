@@ -15,6 +15,8 @@ describe('import wizard model', () => {
     expect(stepsFor('excel', 'new')).toEqual(['source', 'sheet', 'fields', 'key', 'finish']);
     expect(stepsFor('excel', 'append')).toEqual(['source', 'sheet', 'fields', 'finish']);
     expect(stepsFor('fixed', 'append')).toEqual(['source', 'format', 'fixed', 'fields', 'finish']);
+    expect(stepsFor('delimited', 'link')).toEqual(['source', 'format', 'delimited', 'fields', 'finish']);
+    expect(stepsFor('excel', 'link')).toEqual(['source', 'sheet', 'fields', 'finish']);
   });
   it('structural changes', () => {
     expect(structuralChange(spec, { ...spec, delimiter: ';' })).toBe(true);

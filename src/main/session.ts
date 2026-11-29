@@ -14,7 +14,7 @@ import type {
 import type { RecordSourceRef, SourceField, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from '../shared/record-source';
 import type { CellInput, SqlValue } from '../shared/coerce';
 import { defaultProps, foldName, isCalculated, lookupOf, quoteIdent, sameName, serverComputed, shownColumns, validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../shared/field-types';
-import { sanitizeTableName, type ImportPlan, type ImportProgress, type ImportResult, type ImportSpec, type TextPreview } from '../shared/import-text';
+import { sanitizeTableName, type ImportField, type ImportPlan, type ImportProgress, type ImportResult, type ImportSpec, type TextPreview } from '../shared/import-text';
 import type { OdbcRequest } from '../shared/odbc';
 import { CACHE_TEXTS, connectionString, defaultRunner, importOdbcTable, linkConnection, odbcLabel, splitPassword, type OdbcRunner, type OdbcTable } from './import/odbc';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from '../shared/migrate';
@@ -65,6 +65,8 @@ import { EXCEL_SPEC, type ExcelPreview, type ExportResult, type ExportSource, ty
 import { deleteSpec, loadSpecs, saveSpec } from './import/specs';
 import { previewText, runImport, type ImportTexts } from './import/text-import';
 import { excelSource, previewExcel, readSheet } from './exchange/excel-read';
+import { sniffEncoding } from './import/text-parse';
+import { buildExcelCache, buildTextCache } from './links/file-link';
 import { remoteExpandCrosstab } from './query/crosstab';
 import { checkQueryDefinition, queryCatalog, describeQuerySource, pageQuerySource, paramValues, resolve, sourceHasValue, type QueryConn, type QueryCtx } from './query/source';
 import { LOCAL_SOURCE, toSourceInfo, type BoundQuery } from '../shared/query/bind';
@@ -74,10 +76,10 @@ import { loadSnapshot, passThroughServers, PT_TABLE, runNative, snapshotDesign }
 import { autoLookup, saveSourceRow } from './query/join-write';
 import { actionCount, runAction } from './query/action';
 import { activeContent, type ActiveContent } from './db/active-content';
-import { isWritable, LinkedSources, sourceKindOf, type SourceConn } from './links/connections';
+import { isWritable, isZip, LinkedSources, sourceKindOf, type SourceConn } from './links/connections';
 import {
-  addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkRows, patchLinkMeta, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setServerDesign, serverSourceFor, sourceRows,
-  type LinkRow, type SourceRow,
+  addFileLinks, addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkFileRows, relinkRows, patchLinkMeta, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setServerDesign, serverSourceFor, sourceRows,
+  type ExcelLinkProps, type LinkRow, type SourceRow, type TextLinkProps,
 } from './links/store';
 import { CONNECTORS, isServerKind, type ConnectorRegistry } from './connectors/registry';
 import { linkedAs, type Connection, type Connector, type RemoteTable, type ServerKind } from './connectors/connector';
@@ -122,6 +124,9 @@ const odbcParams = (s: SourceRow): { connection: string; user: string; label: st
   const p = (s.params ?? {}) as Record<string, unknown>;
   return { connection: typeof p.connection === 'string' ? p.connection : '', user: typeof p.user === 'string' ? p.user : '', label: typeof p.label === 'string' ? p.label : '' };
 };
+
+/** The table a link reads in its source's connection: a text or Excel link's copy holds it under the link's name (its remote name is the file or sheet). */
+const cacheTable = (l: LinkRow): string => (l.file ? l.name.normalize('NFC') : l.remote);
 
 export class ReadOnlyError extends Error {
   constructor() {
@@ -198,7 +203,7 @@ export class Session {
     this.openFile = deps.openFile ?? openBaseFile;
     this.frontEndPath = deps.origin ?? path;
     this.links = new LinkedSources(() => this.conn(), {
-      frontEnd: this.frontEndPath, appVersion: deps.appVersion, sessionId: this.sessionId, ...(deps.lockDeps ? { lockDeps: deps.lockDeps } : {}), probe: deps.probe,
+      frontEnd: this.frontEndPath, appVersion: deps.appVersion, sessionId: this.sessionId, ...(deps.lockDeps ? { lockDeps: deps.lockDeps } : {}), probe: deps.probe, region: this.info,
     });
     this.remote = new RemoteSources(() => this.conn(), deps.connectors ?? CONNECTORS, () => passThroughServers(this.conn()));
     this.presenceDeps = { ...deps.lockDeps, ...deps.presence };
@@ -480,8 +485,9 @@ export class Session {
     const server = this.serverRow(link.sourceId);
     if (server) throw new Error(`bc:serverNotSupported|other|${server.kind}`); // every caller not routed to the remote path (C4)
     const c = this.sourceDb(link.sourceId, write);
-    if (!isTableName(c.db, link.remote)) throw new Error(`bc:linkUnavailable|missingTable|${c.path}`);
-    return { db: c.db, table: link.remote, link, writable: c.writable };
+    const table = cacheTable(link);
+    if (!isTableName(c.db, table)) throw new Error(`bc:linkUnavailable|missingTable|${c.path}`);
+    return { db: c.db, table, link, writable: c.writable };
   }
   /** A link source's open connection (bc:linkUnavailable|<state>|<path>); `write`: ReadOnlyError when it is read-only. */
   private sourceDb(sourceId: string, write: boolean): SourceConn & { db: DatabaseSync } {
@@ -842,7 +848,7 @@ export class Session {
       return { name: l.name, sourceId: l.sourceId, kind, path: d?.label ?? '', state: d && this.cachedFields(l) ? 'ok' : 'unsupportedKind', ...(d ? { params: d.params } : {}) };
     }
     const c = conn();
-    const state = c.db && !isTableName(c.db, l.remote) ? 'missingTable' : c.state;
+    const state = c.db && !isTableName(c.db, cacheTable(l)) ? 'missingTable' : c.state;
     return { name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
       ...(c.shared ? { shared: true as const } : {}) };
   }
@@ -867,7 +873,7 @@ export class Session {
     const front = this.conn();
     if (this.isSelf(path)) throw new Error(`bc:linkUnavailable|self|${path}`); // said before any table is ticked
     const { kind, tables } = this.links.inspect(path);
-    return { kind, tables: tables.map((x) => ({ ...x, taken: this.shadowed(front, x.name) || isLinkName(front, x.name) })) };
+    return { kind: kind as LinkFileInfo['kind'], tables: tables.map((x) => ({ ...x, taken: this.shadowed(front, x.name) || isLinkName(front, x.name) })) };
   }
   /** Links `names`, tables of `path`, each under its own name (R2): a name the front-end uses refuses them all (nameExists). */
   createLinks(path: string, names: string[]): LinkResult {
@@ -896,7 +902,15 @@ export class Session {
       return c;
     };
     const infos: LinkInfo[] = [];
-    for (const l of links) infos.push(this.serverRow(l.sourceId) ? await this.refreshServer(l) : l.odbc ? await this.refreshOdbc(l) : this.linkInfo(l, () => refresh(l.sourceId)));
+    for (const l of links) {
+      if (this.serverRow(l.sourceId)) infos.push(await this.refreshServer(l));
+      else if (l.odbc) infos.push(await this.refreshOdbc(l));
+      else if (l.file && 'excel' in l.file) { // refresh drops an Excel copy: rebuilt before the state is read, never cannotOpen for that
+        refresh(l.sourceId);
+        await this.freshenFileLinks();
+        infos.push(this.linkInfo(findLink(this.conn(), l.name) ?? l, () => this.source(l.sourceId)));
+      } else infos.push(this.linkInfo(l, () => refresh(l.sourceId)));
+    }
     if (this.syncLinkedLocks()) this.deps.onStateChanged?.(this._state);
     return infos;
   }
@@ -999,17 +1013,83 @@ export class Session {
   }
   /** Change source / relocate (R9): `names` move to `path`, which must hold each one's table (else nothing changes). The names
    *  stay the remote names (R2). Sources left without links are deleted and closed. */
-  relink(names: string[], path: string): LinkResult {
+  relink(names: string[], path: string): LinkResult | Promise<LinkResult> {
     const front = this.writeDb();
     const links = this.linksNamed(names);
     if (links.some((l) => this.serverRow(l.sourceId) || l.odbc)) throw new Error('bc:invalidArgument'); // a server link moves by relinkServer; an ODBC link is not moved (D1)
     if (this.isSelf(path)) return { ok: false, reason: 'self', names: [] };
+    const fileKinds = new Set(links.map((l) => (l.file ? ('text' in l.file ? 'text' : 'excel') : 'access')));
+    if (fileKinds.size > 1) throw new Error('bc:invalidArgument'); // a text or Excel link moves with links of its own kind only
+    if (links.length && !fileKinds.has('access')) return this.relinkFile(front, links, [...fileKinds][0] as 'text' | 'excel', path);
     const { kind, tables } = this.links.inspect(path);
     const missing = links.filter((l) => !tables.some((t) => !t.unsupported && sameName(t.name, l.remote))).map((l) => l.name);
     if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
     relinkRows(front, this.frontEndPath, links.map((l) => l.name), kind, path);
     this.closeUnused(links.map((l) => l.sourceId));
     return { ok: true };
+  }
+  /** relink of text or Excel links (C9): an Excel target must be a workbook holding every linked sheet; a text target must be neither
+   *  a database nor a workbook (unsupportedKind). A text link's remote name becomes the new file's base name. */
+  private async relinkFile(front: DatabaseSync, links: LinkRow[], kind: 'text' | 'excel', path: string): Promise<LinkResult> {
+    const names = links.map((l) => l.name);
+    const zip = isZip(path);
+    if (kind === 'excel') {
+      if (!zip) return { ok: false, reason: 'unsupportedKind', names };
+      const sheets = await readSheet(path, null).then((r) => r.sheets, () => null); // a zip that is no workbook
+      if (!sheets) return { ok: false, reason: 'unsupportedKind', names };
+      const missing = links.filter((l) => !sheets.includes(l.remote)).map((l) => l.name);
+      if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
+    } else {
+      let known = zip;
+      try { sourceKindOf(path); known = true; } catch { /* not a database: a text file */ }
+      if (known) return { ok: false, reason: 'unsupportedKind', names };
+    }
+    relinkFileRows(front, this.frontEndPath, names, kind, path, kind === 'text' ? basename(path) : undefined);
+    this.closeUnused(links.map((l) => l.sourceId));
+    return { ok: true };
+  }
+  /** Links the text file `path` as table `name` (read-only): `spec` as the import reads it (`auto` encoding resolved now and stored),
+   *  `columns` the file's columns the fields follow (null: by position). The copy is built first: a failure stores nothing. */
+  linkTextFile(path: string, spec: ImportSpec, name: string, columns: string[] | null): LinkResult {
+    const front = this.writeDb();
+    if (this.isSelf(path)) return { ok: false, reason: 'self', names: [] };
+    if (this.shadowed(front, name) || isLinkName(front, name)) return { ok: false, reason: 'nameExists', names: [name] };
+    const stored = { ...spec, encoding: spec.encoding === 'auto' ? sniffEncoding(path) : spec.encoding };
+    const props: TextLinkProps = { spec: stored, ...(columns ? { columns } : {}) };
+    const cache = buildTextCache(path, [{ name, props }], this.info);
+    try {
+      addFileLinks(front, this.frontEndPath, 'text', path, [{ name, remote: basename(path), props }]);
+    } catch (e) { cache.close(); throw e; }
+    cache.close(); // the source stamps and builds its own copy at its first use
+    return { ok: true };
+  }
+  /** The same for sheet `sheet` of the workbook `path` (its remote name). */
+  async linkExcelSheet(path: string, sheet: string, hasHeader: boolean, fields: ImportField[], name: string, columns: string[] | null): Promise<LinkResult> {
+    const front = this.writeDb();
+    if (this.isSelf(path)) return { ok: false, reason: 'self', names: [] };
+    if (!isZip(path)) throw new Error(`bc:linkUnavailable|cannotOpen|${path}`);
+    if (this.shadowed(front, name) || isLinkName(front, name)) return { ok: false, reason: 'nameExists', names: [name] };
+    const props: ExcelLinkProps = { hasHeader, fields, ...(columns ? { columns } : {}) };
+    const built = await buildExcelCache(path, [{ name, remote: sheet, props }], this.info); // bc:invalidArgument: no such sheet
+    built.db.close();
+    addFileLinks(this.writeDb(), this.frontEndPath, 'excel', path, [{ name, remote: sheet, props }]);
+    await this.freshenFileLinks();
+    return { ok: true };
+  }
+  /** Builds the copies of the Excel sources whose file changed (before every request: host.ts). Never throws: a build that fails
+   *  is not retried until the file changes, and its link reads cannotOpen. */
+  async freshenFileLinks(): Promise<void> {
+    try {
+      for (const x of this.links.staleExcel()) {
+        try {
+          const { db } = await buildExcelCache(x.path, x.links, this.info);
+          this.links.setFileCache(x.sourceId, db, x.stamp);
+        } catch (e) {
+          this.links.failFileCache(x.sourceId, x.stamp);
+          console.error(e);
+        }
+      }
+    } catch (e) { console.error(e); }
   }
   /** The connector of `kind` and `params` as it reads them; bc:invalidArgument otherwise. */
   private connectorOf(kind: ServerKind, params: unknown): { connector: Connector; p: unknown } {

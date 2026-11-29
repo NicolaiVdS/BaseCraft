@@ -46,7 +46,7 @@ export const HOST_METHODS: ReadonlySet<string> = new Set<keyof Session>([
   'splitDatabase',
   'inspectLinkFile', 'inspectAccessImport', 'createLinks', 'listLinks', 'refreshLinks', 'relink', 'convertLink', 'unlockAccess', 'serverKeys', 'setCredential', 'login', 'loginDefaults',
   'inspectServer', 'createServerLinks', 'relinkServer',
-  'migrateToServer', 'importServerTables', 'importAccessTables', 'odbcDsns', 'inspectOdbc', 'importOdbcTables', 'linkOdbcTables',
+  'migrateToServer', 'importServerTables', 'importAccessTables', 'odbcDsns', 'inspectOdbc', 'importOdbcTables', 'linkOdbcTables', 'linkTextFile', 'linkExcelSheet',
   'takeOverLock', 'tick', 'dataStamp', 'close',
   'interrupt', // R12: answered out of the queue (host.ts), while another call runs
 ]);

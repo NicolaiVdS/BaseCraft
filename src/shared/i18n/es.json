@@ -685,6 +685,7 @@
       "cancelled": "Se canceló la operación.",
       "hostCrashed": "El motor de la base de datos se detuvo de forma inesperada. Vuelva a intentar la operación.",
       "sameFile": "La copia no puede reemplazar la base de datos abierta. Elija otro nombre u otra carpeta.",
+      "newOverOpen": "Una base de datos nueva no puede reemplazar la base de datos abierta. Elija otro nombre u otra carpeta.",
       "copyCorrupt": "La copia de la base de datos no superó la comprobación de integridad: se eliminó. El archivo original no se modificó.",
       "copyFailed": "Error al copiar la base de datos; el archivo original no se modificó. ({{detail}})",
       "targetInUse": "Este archivo está abierto por otro usuario o en otra ventana de BaseCraft: no se puede reemplazar. Elija otro nombre.",
@@ -1502,8 +1503,7 @@
       "destination": "Destino",
       "newTable": "Importar los datos a una tabla nueva",
       "append": "Anexar una copia de los registros a la tabla:",
-      "link": "Vincular al archivo creando una tabla vinculada",
-      "linkNote": "previsto para el hito C"
+      "link": "Vincular al origen de datos creando una tabla vinculada"
     },
     "format": {
       "intro": "El asistente cree que sus datos están en formato {{format}}. Si no es así, elija el formato que mejor describa sus datos.",
@@ -1584,7 +1584,8 @@
       "errors_many": "{{count}} de errores: los detalles están en la tabla {{table}}.",
       "errors_other": "{{count}} errores: los detalles están en la tabla {{table}}.",
       "errors": "{{count}} errores: los detalles están en la tabla {{table}}.",
-      "noErrors": "Sin errores."
+      "noErrors": "Sin errores.",
+      "linked": "Tabla vinculada {{name}} creada."
     },
     "button": {
       "back": "Atrás",
@@ -1633,6 +1634,7 @@
       "excelUnsupported": "Este archivo no es un libro de Excel legible (.xlsx o .xlsm).",
       "xmlUnsupported": "Este archivo no es un archivo de datos XML que BaseCraft pueda leer (un elemento raíz con elementos de registro repetidos, cada uno con elementos de campo simples; 100 MB como máximo; sin DTD).",
       "fileTooLarge": "Este libro supera los 100 MB.",
+      "linkTooLarge": "Este archivo supera los 100 MB: no se puede vincular.",
       "noFile": "Indique el archivo que desea importar.",
       "fileNotFound": "No se encuentra el archivo o no se puede leer.",
       "noTable": "Elija la tabla que recibe los registros.",
@@ -3440,7 +3442,8 @@
       "sqlite": "Archivo SQLite",
       "access": "Base de datos Access",
       "postgresql": "Servidor PostgreSQL",
-      "sqlserver": "Servidor SQL Server", "odbc": "Base de datos ODBC"
+      "sqlserver": "Servidor SQL Server", "odbc": "Base de datos ODBC",
+      "text": "Archivo de texto", "excel": "Libro de Excel"
     },
     "tables": "Tablas",
     "selectAll": "Seleccionar todo",

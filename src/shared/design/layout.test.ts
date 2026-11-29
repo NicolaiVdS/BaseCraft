@@ -45,6 +45,28 @@ describe('reflow', () => {
   });
 });
 
+describe('per-layout gaps', () => {
+  const docWith = (g: object) => mk([sec('detail', 'A', 'B', 'C', 'D')], [{ ...stacked(), ...g }]);
+  it('rowGap / colGap replace the constants, 0 included', () => {
+    const d = reflow(docWith({ rowGap: 0, colGap: 60 }));
+    expect(byName(d, 'B')).toMatchObject({ left: 200 + 1000 + 60, width: 3000 });
+    expect(byName(d, 'C')).toMatchObject({ top: 100 + 400 });
+    expect(reflow(d)).toBe(d);
+  });
+  it('a gap that is absent keeps the constants; a half-set pair takes the constant for the other', () => {
+    expect(byName(reflow(docWith({ rowGap: 5 })), 'B').left).toBe(200 + 1000 + COL_GAP);
+    expect(byName(reflow(docWith({ colGap: 5 })), 'C').top).toBe(100 + 400 + ROW_GAP);
+  });
+  it('a span adds the layout gaps', () => {
+    const l = { ...stacked(), colGap: 10, rowGap: 20, cells: [{ row: 0, col: 0, colSpan: 2, control: 'A' }, { row: 1, col: 0, rowSpan: 1, control: 'C' }, { row: 1, col: 1, control: 'D' }] };
+    expect(byName(reflow(mk([sec('detail', 'A', 'C', 'D')], [l])), 'A')).toMatchObject({ width: 1000 + 10 + 3000 });
+  });
+  it('readLayouts keeps the gaps and drops a layout whose gap is not a non-negative integer', () => {
+    expect(readLayouts(docWith({ rowGap: 0, colGap: 60 }))).toEqual([{ ...stacked(), rowGap: 0, colGap: 60 }]);
+    for (const bad of [{ rowGap: -1 }, { colGap: 1.5 }, { colGap: '5' }, { rowGap: null }, { colGap: NaN }]) expect(readLayouts(docWith(bad))).toEqual([]);
+  });
+});
+
 describe('readLayouts', () => {
   const doc = (l: unknown) => mk([sec('detail', 'A', 'B', 'C', 'D')], [l]);
   it('keeps a valid layout', () => expect(readLayouts(doc(stacked()))).toEqual([stacked()]));
@@ -150,6 +172,12 @@ describe('padding', () => {
     const d = reflow(pad(mk([sec('formHeader', 'H0', 'H1'), sec('detail', 'D0', 'D1')], [l]), 'H1', { LeftPadding: 100 }));
     expect(byName(d, 'D1').left).toBe(800 + COL_GAP + 100);
     expect(byName(d, 'D1').width).toBe(900);
+  });
+  it('a column of merged cells only takes the outer padding of the cells that start or end on it', () => {
+    const d0 = mk([sec('detail', 'A', 'C')], [{ ...stacked(), cells: [{ row: 0, col: 0, colSpan: 2, control: 'A' }, { row: 1, col: 0, colSpan: 2, control: 'C' }] }]);
+    const d = reflow(pad(pad(d0, 'A', { LeftPadding: 100, RightPadding: 40 }), 'C', { LeftPadding: 30 }));
+    expect(byName(d, 'A')).toMatchObject({ left: 200 + 100, width: 1000 + COL_GAP + 3000 });
+    expect(byName(d, 'C')).toMatchObject({ left: 200 + 100, width: 1000 + COL_GAP + 3000 });
   });
   it('a spanning member does not count and loses the edge paddings', () => {
     const d0 = mk([sec('detail', 'A', 'C', 'D')], [{ ...stacked(), cells: [{ row: 0, col: 0, colSpan: 2, control: 'A' }, { row: 1, col: 0, control: 'C' }, { row: 1, col: 1, control: 'D' }] }]);

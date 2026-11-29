@@ -146,6 +146,28 @@ describe('PageCache', () => {
     expect(await dropped).toBeNull();
   });
 
+  it('reread: a page loading when it starts is read again with it, a page asked meanwhile stays: both fresh after the swap', async () => {
+    let tag = '';
+    const replies: (() => void)[] = [];
+    const fetch = vi.fn((o: number, n: number) => { const t = tag; return new Promise<RowPage>((r) => replies.push(() => r(rows(o, n, t)))); });
+    const c = new PageCache(fetch, 10);
+    c.get(0); // loading (a save's invalidate), its reply may predate the refresh
+    tag = 'new';
+    const reading = c.rereadPages();
+    c.get(12); // asked after the refresh began: a newer read
+    replies.splice(0).forEach((r) => r());
+    await flush();
+    expect(c.fresh(3) && c.fresh(12)).toBe(true);
+    expect(c.get(3)?.values).toEqual(['3']);
+    const swap = await reading;
+    expect(swap!()).toBe(true);
+    expect(c.fresh(3)).toBe(true); // a key typed now goes into the row (never a read-only row until read again)
+    expect(c.get(3)?.values).toEqual(['new3']);
+    expect(c.fresh(12)).toBe(true);
+    expect(c.get(12)?.values).toEqual(['new12']);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it('reread of more pages than one screen leaves it to invalidate', async () => {
     const fetch = vi.fn((o: number, n: number) => Promise.resolve(rows(o, n)));
     const c = new PageCache(fetch, 10);

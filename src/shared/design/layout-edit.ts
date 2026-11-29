@@ -400,12 +400,12 @@ export function mergeCells(doc: DesignDoc, layoutId: string, slots: { row: numbe
   const rows = [...l.rows], cols = [...l.cols];
   for (let k = rows.length - 1; k > 0; k--) {   // ponytail: one pass from the end; enough as merges only create such lines one at a time
     if (cells.some((c) => c.row === k) || rows[k].section !== rows[k - 1].section) continue;
-    rows[k - 1] = { ...rows[k - 1], height: rows[k - 1].height + ROW_GAP + rows[k].height }; rows.splice(k, 1);
+    rows[k - 1] = { ...rows[k - 1], height: rows[k - 1].height + (l.rowGap ?? ROW_GAP) + rows[k].height }; rows.splice(k, 1);
     cells = cells.map((c) => (c.row > k ? { ...c, row: c.row - 1 } : c.row < k && c.row + spanOf(c).rows > k ? withSpan(c, spanOf(c).rows - 1, spanOf(c).cols) : c));
   }
   for (let k = cols.length - 1; k > 0; k--) {
     if (cells.some((c) => c.col === k)) continue;
-    cols[k - 1] += COL_GAP + cols[k]; cols.splice(k, 1);
+    cols[k - 1] += (l.colGap ?? COL_GAP) + cols[k]; cols.splice(k, 1);
     cells = cells.map((c) => (c.col > k ? { ...c, col: c.col - 1 } : c.col < k && c.col + spanOf(c).cols > k ? withSpan(c, spanOf(c).rows, spanOf(c).cols - 1) : c));
   }
   return replaceLayout(doc, { ...l, rows, cols, cells });
@@ -426,7 +426,7 @@ export function splitCell(doc: DesignDoc, layoutId: string, slot: { row: number;
     const head = v ? withSpan(c, a, sp.cols) : withSpan(c, sp.rows, a), tail = withSpan({ row: r, col: k, control: null, ...inherit }, v ? n - a : sp.rows, v ? sp.cols : n - a);
     return replaceLayout(doc, { ...l, cells: l.cells.flatMap((x) => (x === c ? [head, tail] : [x])) });
   }
-  const size = v ? l.rows[c.row].height : l.cols[c.col], gap = v ? ROW_GAP : COL_GAP;
+  const size = v ? l.rows[c.row].height : l.cols[c.col], gap = v ? l.rowGap ?? ROW_GAP : l.colGap ?? COL_GAP;
   const half = Math.floor((size - gap) / 2);
   if (half < 1) return doc;
   const line = (v ? c.row : c.col) + 1;

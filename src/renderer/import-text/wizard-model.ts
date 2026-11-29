@@ -4,8 +4,8 @@ import { sanitizeTableName, uniqueName, type ImportSpec, type PrimaryKeyChoice }
 
 export type Step = 'source' | 'sheet' | 'format' | 'delimited' | 'fixed' | 'fields' | 'key' | 'finish';
 
-/** Étapes de l'assistant : la clé primaire ne concerne qu'une nouvelle table. */
-export function stepsFor(format: ImportSpec['format'] | 'excel', mode: 'new' | 'append'): Step[] {
+/** Étapes de l'assistant : la clé primaire ne concerne qu'une nouvelle table (pas une table liée). */
+export function stepsFor(format: ImportSpec['format'] | 'excel', mode: 'new' | 'append' | 'link'): Step[] {
   const tail: Step[] = ['fields', ...(mode === 'new' ? ['key' as const] : []), 'finish'];
   return format === 'excel' ? ['source', 'sheet', ...tail] : ['source', 'format', format === 'fixed' ? 'fixed' : 'delimited', ...tail];
 }

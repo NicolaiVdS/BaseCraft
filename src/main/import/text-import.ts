@@ -38,7 +38,7 @@ let sniffed: { key: string; encoding: ResolvedEncoding } | null = null;
 let sampled: { key: string; text: string; final: boolean } | null = null;
 
 /** Encodage du fichier ; la détection automatique (lecture de tout le fichier) n'est faite qu'une fois par version du fichier. */
-function resolveEncoding(path: string, requested: ImportEncoding): ResolvedEncoding {
+export function resolveEncoding(path: string, requested: ImportEncoding): ResolvedEncoding {
   if (requested !== 'auto') return requested;
   const key = fileKey(path);
   if (sniffed?.key !== key) sniffed = { key, encoding: sniffEncoding(path) };

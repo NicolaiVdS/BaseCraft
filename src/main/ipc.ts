@@ -29,7 +29,7 @@ import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickEx
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
+  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
   relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
@@ -654,6 +654,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
 
   handle(CH.baseCreate, async () => {
     const p = await pickSavePath(catalog().dialog.newBaseName + FILE_EXTENSION, await startDir());
+    if (p !== null && host && sameFile(p, host.opened.path)) throw new Error('bc:newOverOpen'); // never erase the open base (as Save As)
     return p === null ? null : openBase(p, true);
   });
   handle(CH.baseOpen, async (p) => {
@@ -850,6 +851,15 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   });
   handle(CH.importPreview, (p, s) => need().importPreview(importPath(p, chosenImports), importSpecOrNull(s), catalog().importText.fieldPrefix));
   handle(CH.importRun, (p, plan) => { const path = importPath(p, chosenImports); const pl = importPlan(plan); return runImport(() => need().importRun(path, pl, importTexts())); });
+  handle(CH.linkText, (p, spec, n, c) => {
+    const path = linkPath(p, chosenImports); const sp = importSpec(spec); const name = nameArg(n); const cols = linkColumns(c, sp.fields);
+    return tableOp(() => need().linkTextFile(path, sp, name, cols));
+  });
+  handle(CH.linkExcel, (p, sheet, header, f, n, c) => {
+    const path = linkPath(p, chosenImports); const sh = sheetOrNull(sheet); const hh = boolOrNull(header); const fields = linkFields(f); const name = nameArg(n); const cols = linkColumns(c, fields);
+    if (sh === null || hh === null) throw new Error('bc:invalidArgument');
+    return tableOp(() => need().linkExcelSheet(path, sh, hh, fields, name, cols));
+  });
   handle(CH.importExcelPick, async (kind) => {
     const p = kind === 'xml' ? await pickExcelPath(catalog().exchange.xmlFilter, 'xml') : await pickExcelPath(catalog().exchange.excelFilter);
     if (p !== null) chosenImports.add(p);
@@ -868,7 +878,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   // Linked tables (C1). Design (absent from the Runtime) but refresh (R15). The session refuses the front-end itself (self).
   handle(CH.linksPick, async (k) => {
     const c = catalog().link;
-    const p = await pickLinkPath({ basecraft: c.filterBasecraft, sqlite: c.filterSqlite, access: c.filterAccess, all: catalog().importText.filterAll }, linkKindOrUndefined(k));
+    const p = await pickLinkPath({ basecraft: c.filterBasecraft, sqlite: c.filterSqlite, access: c.filterAccess, text: catalog().importText.filterText, excel: catalog().exchange.excelFilter, all: catalog().importText.filterAll }, linkKindOrUndefined(k));
     if (p !== null) chosenLinks.add(p);
     return p;
   });

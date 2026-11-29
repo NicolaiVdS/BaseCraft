@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { convertAccessDesign } from './access-design';
 import { convertAccessMacro } from './access-macro';
 import { readEvent } from './design/events';
+import { readLayouts, reflow } from './design/layout';
 import { flattenControls, validateDesignDoc, type DesignDoc } from './design/model';
 import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
 import { readReport, type GroupLevel } from './report/model';
@@ -26,11 +27,11 @@ describe('control cap', () => {
 describe('measured on real applications (E4 task 6)', () => {
   const ctlBlock = (type: string, name: string, extra: string) => `    Begin ${type}\n     Name ="${name}"\n     Width =1000\n     Height =300\n${extra}    End\n`;
   it('pure bookkeeping is never counted, what has an effect still is', () => {
-    const head = ['EventProcPrefix ="Form"', 'DisplayOnSharePointSite =1', 'NoSaveCTIWhenDisabled =1', 'GridY =24', 'TabularFamily =0', 'AutoCenter =1'].map((l) => ` ${l}\n`).join('');
+    const head = ['EventProcPrefix ="Form"', 'DisplayOnSharePointSite =1', 'NoSaveCTIWhenDisabled =1', 'GridY =24', 'TabularFamily =0', 'Cycle =1'].map((l) => ` ${l}\n`).join('');
     const btn = ['ThemeFontIndex =1', 'QuickStyle =10', 'QuickStyleMask =-1', 'WebImagePaddingTop =1', 'WebImagePaddingBottom =1', 'WebImagePaddingLeft =1', 'WebImagePaddingRight =1', 'HoverColor =123'].map((l) => `     ${l}\n`).join('');
     const combo = '     RowSourceTypeInt =1\n     RowSourceType ="Value List"\n';
     const r = convertAccessDesign(`Begin Form\n${head} Begin\n  Begin Section\n   Height =1000\n   Begin\n${ctlBlock('CommandButton', 'B', btn)}${ctlBlock('ComboBox', 'C', combo)}   End\n  End\n End\nEnd\n`, 'form');
-    expect([...r.ignored.keys()].sort()).toEqual(['AutoCenter', 'HoverColor']);
+    expect([...r.ignored.keys()].sort()).toEqual(['Cycle', 'HoverColor']);
   });
   it('ColumnWidth: a positive width is carried, -1 (the default) is not', () => {
     const d = convertAccessDesign(wrap(ctlBlock('TextBox', 'A', '     ColumnWidth =2400\n') + ctlBlock('TextBox', 'B', '     ColumnWidth =-1\n')), 'form');
@@ -38,6 +39,28 @@ describe('measured on real applications (E4 task 6)', () => {
     expect(ctl(d.doc, 'A').props.ColumnWidth).toBe(2400);
     expect(ctl(d.doc, 'B').props.ColumnWidth).toBeUndefined();
     expect(d.ignored.get('ColumnWidth')).toBeUndefined();
+  });
+});
+
+describe('form window properties', () => {
+  const win = (props: string) => `Begin Form\n${props}\n Begin\n  Begin Section\n   Height =1000\n   Begin\n    Begin TextBox\n     Name ="T"\n     OldBorderStyle =0\n    End\n   End\n  End\n End\nEnd\n`;
+  it('the form window properties are carried and not counted', () => {
+    const r = convertAccessDesign(win(' AutoResize = NotDefault\n AutoCenter = NotDefault\n BorderStyle =3\n ControlBox = NotDefault\n MinMaxButtons =1\n CloseButton = NotDefault\n PopUp = NotDefault\n Modal = NotDefault'), 'form');
+    expect(r.doc.props).toMatchObject({ AutoResize: false, AutoCenter: true, BorderStyle: 'dialog', ControlBox: false, MinMaxButtons: 'min', CloseButton: false, PopUp: true, Modal: true });
+    expect([...r.ignored.keys()]).toEqual([]);
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    expect(ctl(r.doc, 'T').props.BorderStyle).toBe('transparent');   // a control's border is still OldBorderStyle
+  });
+  it('the other numbers, and the defaults are not written', () => {
+    expect(convertAccessDesign(win(' BorderStyle =0\n MinMaxButtons =2'), 'form').doc.props).toMatchObject({ BorderStyle: 'none', MinMaxButtons: 'max' });
+    expect(convertAccessDesign(win(' BorderStyle =1\n MinMaxButtons =0'), 'form').doc.props).toMatchObject({ BorderStyle: 'thin', MinMaxButtons: 'none' });
+    const d = convertAccessDesign(win(' BorderStyle =2\n MinMaxButtons =3\n PopUp =0'), 'form').doc.props;
+    for (const n of ['BorderStyle', 'MinMaxButtons', 'PopUp']) expect(d).not.toHaveProperty(n);
+  });
+  it('a report is unchanged: the properties are not carried', () => {
+    const r = convertAccessDesign('Begin Report\n PopUp = NotDefault\n BorderStyle =3\n Begin\n  Begin Section\n   Height =1000\n  End\n End\nEnd\n', 'report');
+    expect(r.doc.props).not.toHaveProperty('PopUp');
+    expect(r.doc.props).not.toHaveProperty('BorderStyle');
   });
 });
 
@@ -301,5 +324,128 @@ describe('convertAccessDesign, reports', () => {
     const hex = (b: Uint8Array) => `0x${Buffer.from(b).toString('hex')}`;
     const r = convertAccessDesign(`Begin Report\n PrtMip = Begin\n  ${hex(mip([567, 567, 567, 567, 0, 0, 0, 1, 2, 0, 100]))}\n End\n Begin\n  Begin Section\n  End\n End\nEnd\n`, 'report');
     expect(r.doc.props.columns).toEqual({ count: 2, spacing: 100, across: false });
+  });
+});
+
+describe('control layouts', () => {
+  type Box = [number, number, number, number];
+  const LAY = (id: number, rs: number, re: number, cs: number, ce: number) => `     GroupTable =${id}\n     LayoutGroup =${id}\n${rs ? `     RowStart =${rs}\n` : ''}${re ? `     RowEnd =${re}\n` : ''}${cs ? `     ColumnStart =${cs}\n` : ''}${ce ? `     ColumnEnd =${ce}\n` : ''}`;
+  const blk = (type: string, name: string, [l, t, w, h]: Box, extra = '') => `    Begin ${type}\n     Name ="${name}"\n     Left =${l}\n     Top =${t}\n     Width =${w}\n     Height =${h}\n${extra}    End\n`;
+  const section = (kind: string, height: number, ...blocks: string[]) => `  Begin ${kind}\n   Height =${height}\n   Begin\n${blocks.join('')}   End\n  End\n`;
+  const frm = (...sections: string[]) => `Begin Form\n Begin\n${sections.join('')} End\nEnd\n`;
+  const members = (d: DesignDoc) => flat(d).filter((c) => c.props.LayoutID !== undefined).map((c) => c.name);
+  const untouched = (d: DesignDoc) => flat(d).every((c) => c.props.LayoutID === undefined);
+
+  // Stacked, no gap between cells, 30 twips of padding round each control: label column 70..1130, control column 1130..3220, rows of 330.
+  const stackedText = frm(section('Section', 2000,
+    blk('Label', 'L0', [100, 100, 1000, 270], LAY(5, 0, 0, 0, 0)), blk('TextBox', 'T0', [1160, 100, 2000, 270], LAY(5, 0, 0, 1, 1)),
+    blk('Label', 'L1', [100, 430, 1000, 270], LAY(5, 1, 1, 0, 0)), blk('TextBox', 'T1', [1160, 430, 2000, 270], LAY(5, 1, 1, 1, 1)),
+    blk('Label', 'L2', [100, 760, 1000, 270], LAY(5, 2, 2, 0, 0)), blk('TextBox', 'Tall', [1160, 760, 2000, 600], LAY(5, 2, 3, 1, 1)),
+    blk('EmptyCell', 'E', [100, 1090, 1000, 270], `${LAY(5, 3, 3, 0, 0)}     BackColor =255\n`)));
+  it('a stacked layout: grid, members tagged, empty cell, no layout property counted, positions kept', () => {
+    const r = convertAccessDesign(stackedText, 'form');
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    const [l] = readLayouts(r.doc);
+    expect(readLayouts(r.doc)).toHaveLength(1);
+    expect(l).toMatchObject({ id: 'L1', kind: 'stacked', left: 70, tops: { detail: 70 }, cols: [1000, 2000], rowGap: 0, colGap: 0 });
+    expect(l!.rows).toEqual([{ section: 'detail', height: 270 }, { section: 'detail', height: 270 }, { section: 'detail', height: 270 }, { section: 'detail', height: 270 }]);
+    expect(l!.cells.find((c) => c.control === 'Tall')).toEqual({ row: 2, col: 1, rowSpan: 2, control: 'Tall' });
+    expect(l!.cells.find((c) => c.control === null)).toMatchObject({ row: 3, col: 0, props: { BackColor: '#ff0000', LeftPadding: 30, TopPadding: 30, RightPadding: 30, BottomPadding: 30 } });
+    expect(members(r.doc).sort()).toEqual(['L0', 'L1', 'L2', 'T0', 'T1', 'Tall']);
+    expect(ctl(r.doc, 'Tall')).toMatchObject({ left: 1160, top: 760, width: 2000, height: 600, props: { LayoutID: 'L1' } });
+    expect(ctl(r.doc, 'T1')).toMatchObject({ left: 1160, top: 430, width: 2000, height: 270 });
+    for (const n of ['GroupTable', 'LayoutGroup', 'RowStart', 'RowEnd', 'ColumnStart', 'ColumnEnd']) expect(r.ignored.has(n)).toBe(false);
+    expect(r.layouts).toEqual({ carried: 1, left: [], shift: 0 });
+    expect(reflow(r.doc)).toBe(r.doc);   // a later reflow (the designer's, the run time's) moves nothing
+  });
+  it('an attached label nested in its control is a member too', () => {
+    const nested = frm(section('Section', 800, `    Begin TextBox\n     Name ="T"\n     Left =1160\n     Top =100\n     Width =2000\n     Height =270\n${LAY(1, 0, 0, 1, 1)}     Begin\n${blk('Label', 'LT', [100, 100, 1000, 270], LAY(1, 0, 0, 0, 0))}     End\n    End\n`));
+    const r = convertAccessDesign(nested, 'form');
+    expect(readLayouts(r.doc)[0]!.cells.map((c) => c.control).sort()).toEqual(['LT', 'T']);
+    expect(r.ignored.has('GroupTable')).toBe(false);
+  });
+  it('a tabular layout over the form header and the detail', () => {
+    const d = convertAccessDesign(frm(
+      section('FormHeader', 500, blk('Label', 'H0', [100, 100, 1000, 270], LAY(3, 0, 0, 0, 0)), blk('Label', 'H1', [1160, 100, 2000, 270], LAY(3, 0, 0, 1, 1))),
+      section('Section', 500, blk('TextBox', 'D0', [100, 100, 1000, 270], LAY(3, 1, 1, 0, 0)), blk('TextBox', 'D1', [1160, 100, 2000, 270], LAY(3, 1, 1, 1, 1)))), 'form').doc;
+    expect(validateDesignDoc(d)).toEqual([]);
+    expect(readLayouts(d)).toMatchObject([{ id: 'L1', kind: 'tabular', left: 70, tops: { formHeader: 70, detail: 70 }, cols: [1000, 2000], rows: [{ section: 'formHeader', height: 270 }, { section: 'detail', height: 270 }] }]);
+    expect(reflow(d)).toBe(d);
+  });
+  it('a layout over two sections that holds a control in the first one is stacked', () => {
+    const d = convertAccessDesign(frm(
+      section('FormHeader', 500, blk('Label', 'H0', [100, 100, 1000, 270], LAY(3, 0, 0, 0, 0)), blk('TextBox', 'H1', [1160, 100, 2000, 270], LAY(3, 0, 0, 1, 1))),
+      section('Section', 500, blk('Label', 'D0', [100, 100, 1000, 270], LAY(3, 1, 1, 0, 0)), blk('TextBox', 'D1', [1160, 100, 2000, 270], LAY(3, 1, 1, 1, 1)))), 'form').doc;
+    expect(readLayouts(d).map((l) => l.kind)).toEqual(['stacked']);
+  });
+  it('two rows of headings over the detail row are stacked, as Access says', () => {
+    const d = convertAccessDesign(frm(
+      section('FormHeader', 800, blk('Label', 'H0', [100, 100, 1000, 270], LAY(3, 0, 0, 0, 0)), blk('Label', 'H1', [100, 430, 1000, 270], LAY(3, 1, 1, 0, 0))),
+      section('Section', 500, blk('TextBox', 'D0', [100, 100, 1000, 270], LAY(3, 2, 2, 0, 0)))), 'form').doc;
+    expect(readLayouts(d).map((l) => l.kind)).toEqual(['stacked']);
+  });
+  it('paddings other than 30 are inside the cells', () => {
+    const pad = (l: number, t: number, r: number, b: number) => `     LeftPadding =${l}\n     TopPadding =${t}\n     RightPadding =${r}\n     BottomPadding =${b}\n`;
+    const d = convertAccessDesign(frm(section('Section', 1000,
+      blk('TextBox', 'A', [100, 160, 500, 200], LAY(1, 0, 0, 0, 0) + pad(0, 60, 0, 60)), blk('TextBox', 'B', [100, 480, 500, 200], LAY(1, 1, 1, 0, 0) + pad(0, 60, 0, 60)))), 'form').doc;
+    expect(readLayouts(d)).toMatchObject([{ left: 100, tops: { detail: 100 }, cols: [500], rows: [{ height: 200 }, { height: 200 }] }]);
+    expect(ctl(d, 'B')).toMatchObject({ left: 100, top: 480, width: 500, height: 200 });
+    expect(reflow(d)).toBe(d);
+  });
+  it('a slot no cell covers: the layout is left out, its properties are counted, the controls keep their place', () => {
+    const r = convertAccessDesign(frm(section('Section', 1000, blk('TextBox', 'A', [100, 100, 500, 200], LAY(1, 0, 0, 0, 0)), blk('TextBox', 'B', [700, 430, 500, 200], LAY(1, 1, 1, 1, 1)))), 'form');
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    expect(r.doc.props.Layouts).toBeUndefined();
+    expect(untouched(r.doc)).toBe(true);
+    expect(ctl(r.doc, 'B')).toMatchObject({ left: 700, top: 430 });
+    expect(r.layouts).toEqual({ carried: 0, left: ['slots'], shift: 0 });
+    expect([r.ignored.get('GroupTable'), r.ignored.get('LayoutGroup'), r.ignored.get('RowEnd'), r.ignored.get('ColumnEnd')]).toEqual([2, 2, 1, 1]);
+  });
+  it('cells that do not meet where Access put them: left out, counted', () => {
+    const r = convertAccessDesign(frm(section('Section', 1000, blk('TextBox', 'A', [100, 100, 500, 200], LAY(1, 0, 0, 0, 0)), blk('TextBox', 'B', [900, 100, 500, 200], LAY(1, 0, 0, 1, 1)))), 'form');   // 230 twips between them
+    expect(r.layouts.left).toEqual(['fit']);
+    expect(r.ignored.get('GroupTable')).toBe(2);
+    expect(r.doc.props.Layouts).toBeUndefined();
+  });
+  it('a member inside a tab page, or a section the import drops: left out, counted', () => {
+    const tab = `    Begin Tab\n     Name ="Tb"\n     Left =0\n     Top =0\n     Width =3000\n     Height =900\n     Begin\n      Begin Page\n       Name ="P"\n       Begin\n${blk('TextBox', 'In', [100, 100, 500, 200], LAY(1, 1, 1, 0, 0))}       End\n      End\n     End\n    End\n`;
+    const a = convertAccessDesign(frm(section('Section', 1000, tab, blk('TextBox', 'A', [100, 100, 500, 200], LAY(1, 0, 0, 0, 0)))), 'form');
+    expect(a.layouts.left).toEqual(['nested']);
+    expect(a.ignored.get('GroupTable')).toBe(2);
+    const b = convertAccessDesign(frm(section('Section', 1000, blk('TextBox', 'A', [100, 100, 500, 200], LAY(1, 0, 0, 0, 0))), section('PageHeader', 500, blk('TextBox', 'P', [100, 100, 500, 200], LAY(1, 1, 1, 0, 0)))), 'form');
+    expect(b.layouts.left).toEqual(['dropped']);
+    expect(b.ignored.get('GroupTable')).toBe(1);   // the dropped section's members were never counted
+  });
+  it('malformed numbers: left out; an id that is not a whole number is no layout', () => {
+    const r = convertAccessDesign(frm(section('Section', 1000, blk('TextBox', 'A', [100, 100, 500, 200], LAY(1, 0, 0, 0, 0)), blk('TextBox', 'B', [700, 100, 500, 200], '     GroupTable =1\n     ColumnStart =-1\n     ColumnEnd =1\n'))), 'form');
+    expect(r.layouts.left).toEqual(['number']);
+    const s = convertAccessDesign(frm(section('Section', 1000, blk('TextBox', 'A', [100, 100, 500, 200], '     GroupTable =1.5\n'))), 'form');
+    expect(s.layouts).toEqual({ carried: 0, left: [], shift: 0 });
+    expect(s.ignored.get('GroupTable')).toBe(1);
+  });
+  it('two layouts in one form get their own ids', () => {
+    const r = convertAccessDesign(frm(section('Section', 2000,
+      blk('TextBox', 'A', [100, 100, 500, 200], LAY(4, 0, 0, 0, 0)), blk('TextBox', 'B', [100, 360, 500, 200], LAY(4, 1, 1, 0, 0)),
+      blk('TextBox', 'C', [2000, 100, 700, 200], LAY(9, 0, 0, 0, 0)), blk('TextBox', 'D', [2000, 360, 700, 200], LAY(9, 1, 1, 0, 0)))), 'form');
+    expect(readLayouts(r.doc).map((l) => [l.id, l.cells.map((c) => c.control)])).toEqual([['L1', ['A', 'B']], ['L2', ['C', 'D']]]);
+    expect([ctl(r.doc, 'A'), ctl(r.doc, 'C')].map((c) => c.props.LayoutID)).toEqual(['L1', 'L2']);
+    expect(r.layouts.carried).toBe(2);
+  });
+  it('a renamed control is named by its BaseCraft name in the cells', () => {
+    const r = convertAccessDesign(frm(section('Section', 1000, blk('TextBox', 'A', [100, 100, 500, 200], LAY(1, 0, 0, 0, 0)), blk('TextBox', 'a', [100, 360, 500, 200], LAY(1, 1, 1, 0, 0)))), 'form');
+    expect(readLayouts(r.doc)[0]!.cells.map((c) => c.control)).toEqual(['A', 'a1']);
+  });
+  it('a report: layouts in a group header, the detail and a group footer, with the group level; a dropped level takes its layout out', () => {
+    const lvl = (src: string) => `Begin BreakLevel\n ControlSource ="${src}"\n GroupHeader = NotDefault\n GroupFooter = NotDefault\nEnd`;
+    const sec = (type: string, ...b: string[]) => `Begin ${type}\n Height =600\n Begin\n${b.join('')} End\nEnd`;
+    const text = (levels: string) => `Begin Report\n Begin\n${levels}\n${sec('BreakHeader', blk('Label', 'GH', [100, 100, 1000, 270], LAY(2, 0, 0, 0, 0)))}\n${sec('Section', blk('TextBox', 'D', [100, 100, 1000, 270], LAY(3, 0, 0, 0, 0)))}\n${sec('BreakFooter', blk('TextBox', 'GF', [100, 100, 1000, 270], LAY(4, 0, 0, 0, 0)))}\n End\nEnd\n`;
+    const r = convertAccessDesign(text(lvl('G')), 'report');
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    expect(readLayouts(r.doc).map((l) => Object.keys(l.tops))).toEqual([['groupHeader:0'], ['detail'], ['groupFooter:0']]);
+    expect(reflow(r.doc)).toBe(r.doc);
+    const gone = convertAccessDesign(text(lvl('')), 'report');   // a level without a key goes with its sections
+    expect(readLayouts(gone.doc).map((l) => Object.keys(l.tops))).toEqual([['detail']]);
+    expect(gone.layouts).toEqual({ carried: 1, left: [], shift: 0 });
+    expect(gone.ignored.get('GroupTable')).toBeUndefined();   // the dropped sections' controls were never counted
   });
 });

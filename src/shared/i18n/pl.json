@@ -685,6 +685,7 @@
       "cancelled": "Operacja została anulowana.",
       "hostCrashed": "Silnik bazy danych nieoczekiwanie przestał działać. Spróbuj ponownie wykonać operację.",
       "sameFile": "Kopia nie może zastąpić otwartej bazy danych. Wybierz inną nazwę lub folder.",
+      "newOverOpen": "Nowa baza danych nie może zastąpić otwartej bazy danych. Wybierz inną nazwę lub folder.",
       "copyCorrupt": "Kopia bazy danych nie przeszła kontroli integralności: została usunięta. Oryginalny plik nie został zmieniony.",
       "copyFailed": "Kopiowanie bazy danych nie powiodło się; oryginalny plik nie został zmieniony. ({{detail}})",
       "targetInUse": "Ten plik jest otwarty przez innego użytkownika lub w innym oknie BaseCraft: nie można go zastąpić. Wybierz inną nazwę.",
@@ -1511,8 +1512,7 @@
       "destination": "Miejsce docelowe",
       "newTable": "Zaimportuj dane do nowej tabeli",
       "append": "Dołącz kopię rekordów do tabeli:",
-      "link": "Połącz z plikiem, tworząc tabelę połączoną",
-      "linkNote": "planowane w etapie C"
+      "link": "Połącz ze źródłem danych, tworząc tabelę połączoną"
     },
     "format": {
       "intro": "Kreator uważa, że dane mają format {{format}}. Jeśli to nieprawda, wybierz format, który najlepiej opisuje dane.",
@@ -1595,7 +1595,8 @@
       "errors_many": "{{count}} błędów: szczegóły znajdują się w tabeli {{table}}.",
       "errors_other": "{{count}} błędu: szczegóły znajdują się w tabeli {{table}}.",
       "errors": "{{count}} błędu: szczegóły znajdują się w tabeli {{table}}.",
-      "noErrors": "Brak błędów."
+      "noErrors": "Brak błędów.",
+      "linked": "Utworzono tabelę połączoną {{name}}."
     },
     "button": {
       "back": "Wstecz",
@@ -1644,6 +1645,7 @@
       "excelUnsupported": "Ten plik nie jest czytelnym skoroszytem programu Excel (.xlsx lub .xlsm).",
       "xmlUnsupported": "Ten plik nie jest plikiem danych XML, który BaseCraft potrafi odczytać (element główny z powtarzanymi elementami rekordów, każdy z prostymi elementami pól; najwyżej 100 MB; bez DTD).",
       "fileTooLarge": "Ten skoroszyt jest większy niż 100 MB.",
+      "linkTooLarge": "Ten plik jest większy niż 100 MB: nie można go połączyć.",
       "noFile": "Określ plik do zaimportowania.",
       "fileNotFound": "Nie można znaleźć lub odczytać pliku.",
       "noTable": "Wybierz tabelę, która otrzyma rekordy.",
@@ -3463,7 +3465,8 @@
       "sqlite": "Plik SQLite",
       "access": "Baza danych Access",
       "postgresql": "Serwer PostgreSQL",
-      "sqlserver": "Serwer SQL Server", "odbc": "Baza danych ODBC"
+      "sqlserver": "Serwer SQL Server", "odbc": "Baza danych ODBC",
+      "text": "Plik tekstowy", "excel": "Skoroszyt Excela"
     },
     "tables": "Tabele",
     "selectAll": "Zaznacz wszystko",

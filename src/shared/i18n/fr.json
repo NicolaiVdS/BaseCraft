@@ -678,6 +678,7 @@
       "cancelled": "L'opération a été annulée.",
       "hostCrashed": "Le moteur de base de données s'est arrêté de façon inattendue. Recommencez l'opération.",
       "sameFile": "La copie ne peut pas remplacer la base ouverte. Choisissez un autre nom ou un autre dossier.",
+      "newOverOpen": "Une nouvelle base ne peut pas remplacer la base ouverte. Choisissez un autre nom ou un autre dossier.",
       "copyCorrupt": "La copie de la base n'a pas passé le contrôle d'intégrité : elle a été supprimée. Le fichier d'origine n'a pas été modifié.",
       "copyFailed": "La copie de la base a échoué ; le fichier d'origine n'a pas été modifié. ({{detail}})",
       "targetInUse": "Ce fichier est ouvert par un autre utilisateur ou une autre instance de BaseCraft : il ne peut pas être remplacé. Choisissez un autre nom.",
@@ -1470,8 +1471,7 @@
       "destination": "Destination",
       "newTable": "Importer les données dans une nouvelle table",
       "append": "Ajouter une copie des enregistrements à la table :",
-      "link": "Lier au fichier en créant une table liée",
-      "linkNote": "prévu au lot C"
+      "link": "Lier à la source de données en créant une table liée"
     },
     "format": {
       "intro": "L'assistant pense que vos données sont au format {{format}}. Si ce n'est pas le cas, choisissez le format qui les décrit le mieux.",
@@ -1548,7 +1548,8 @@
       "imported": "{{count}} enregistrements importés dans la table {{table}}.",
       "errors_one": "{{count}} erreur : le détail se trouve dans la table {{table}}.",
       "errors": "{{count}} erreurs : le détail se trouve dans la table {{table}}.",
-      "noErrors": "Aucune erreur."
+      "noErrors": "Aucune erreur.",
+      "linked": "Table liée {{name}} créée."
     },
     "button": {
       "back": "Précédent",
@@ -1597,6 +1598,7 @@
       "excelUnsupported": "Ce fichier n'est pas un classeur Excel lisible (.xlsx ou .xlsm).",
       "xmlUnsupported": "Ce fichier n'est pas un fichier de données XML que BaseCraft sait lire (un élément racine contenant des éléments d'enregistrement répétés, chacun avec des éléments de champ simples ; 100 Mo au plus ; pas de DTD).",
       "fileTooLarge": "Ce classeur dépasse 100 Mo.",
+      "linkTooLarge": "Ce fichier dépasse 100 Mo : il ne peut pas être lié.",
       "noFile": "Indiquez le fichier à importer.",
       "fileNotFound": "Le fichier est introuvable ou illisible.",
       "noTable": "Choisissez la table qui reçoit les enregistrements.",
@@ -3307,7 +3309,7 @@
     "designWarning": "La table « {{name}} » est une table liée : sa structure appartient au fichier source et ne peut pas être modifiée ici. Voulez-vous l'ouvrir quand même, en lecture seule ?",
     "designBanner": "Table liée, en lecture seule : sa structure appartient à {{path}}.",
     "designBannerServer": "Table liée à un serveur : sa structure appartient à {{path}}. Les propriétés BaseCraft modifiées sont enregistrées dans cette base.",
-    "kind": { "basecraft": "Base BaseCraft", "sqlite": "Fichier SQLite", "access": "Base Access", "postgresql": "Serveur PostgreSQL", "sqlserver": "Serveur SQL Server", "odbc": "Base de données ODBC" },
+    "kind": { "basecraft": "Base BaseCraft", "sqlite": "Fichier SQLite", "access": "Base Access", "postgresql": "Serveur PostgreSQL", "sqlserver": "Serveur SQL Server", "odbc": "Base de données ODBC", "text": "Fichier texte", "excel": "Classeur Excel" },
     "tables": "Tables",
     "selectAll": "Sélectionner tout",
     "noTables": "Ce fichier ne contient aucune table.",

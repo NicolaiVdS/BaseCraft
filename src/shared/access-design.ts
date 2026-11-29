@@ -4,6 +4,7 @@ import { AccessTextError, blockBytes, parseAccessText, type AccessBlock } from '
 import { accessPage } from './access-page';
 import { resolveAccess } from './access-design-defaults';
 import { EVENTS, readEvent } from './design/events';
+import { CELL_PROPS, readLayouts, reflow, sectionRef, withLayouts, type CellProps, type Layout, type LayoutCell, type SectionRef } from './design/layout';
 import { EVENT_PROCEDURE, procedureName } from './python/code-behind';
 import { PROPERTY_CATALOG, defaultFor, descriptorFor, type PropertyDescriptor, type PropertyEditorKind, type PropertyTarget } from './design/properties';
 import type { ControlDef, ControlKind, DesignDoc, SectionDef, SectionKind } from './design/model';
@@ -22,10 +23,11 @@ export interface ConvertedDesign {
   ignored: Map<string, number>;   // SaveAsText property name → times it was present and not carried
   notes: DesignNote[];
   code: string | null;            // the code-behind (the VBA after CodeBehindForm / CodeBehindReport), null when there is none
+  layouts: { carried: number; left: string[]; shift: number };   // control layouts: carried, the reason of each one left out, the largest move of a member (twips) when reflowed
 }
 
 type Raw = number | string;
-interface Ctx { kind: 'form' | 'report'; defaults: ReadonlyMap<string, AccessBlock>; ignored: Map<string, number>; notes: DesignNote[]; keep: boolean; names: Set<string>; nextSuffix: Map<string, number>; made: number }   // made: controls so far; names: folded; nextSuffix: folded base → the next number to try
+interface Ctx { kind: 'form' | 'report'; defaults: ReadonlyMap<string, AccessBlock>; ignored: Map<string, number>; notes: DesignNote[]; keep: boolean; names: Set<string>; nextSuffix: Map<string, number>; made: number; sec: number; cells: LCell[]; badIds: Set<number> }   // made: controls so far; names: folded; nextSuffix: folded base → the next number to try
 /** What a converter can reach: the resolved value of another name of the same block, a count of its own name, the "kept as written" note. */
 interface X { get(name: string): Raw | undefined; count(name: string): void; kept(): void }
 type Conv = (v: Raw, x: X, d: PropertyDescriptor) => unknown;   // undefined: not carried; null: read, nothing to write
@@ -80,6 +82,7 @@ const SPECIAL: Record<string, Conv> = {
   TextAlign: (v) => (typeof v === 'number' ? ['general', 'left', 'center', 'right'][v] ?? 'general' : undefined),
   DefaultView: (v, x) => { const r = typeof v === 'number' ? ['single', 'continuous', 'datasheet'][v] : undefined; if (!r) x.count('DefaultView'); return r ?? 'single'; },
   SizeMode: table(['clip', 'stretch', '', 'zoom']),
+  MinMaxButtons: table(['none', 'min', 'max', 'both']), BorderStyle: table(['none', 'thin', 'sizable', 'dialog']),   // BorderStyle: the form's window (controls' line style is OldBorderStyle)
   PictureAlignment: table(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight', 'formCenter']),
   ForceNewPage: table(['none', 'before', 'after', 'beforeAndAfter']),
   HorizontalAnchor: table(['left', 'right', 'both']), VerticalAnchor: table(['top', 'bottom', 'both']),
@@ -96,7 +99,7 @@ const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
-  'AllowEdits', 'AllowDeletions', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
@@ -130,14 +133,14 @@ const accessName = (b: AccessBlock) => { const n = b.props.get('Name'); return t
 interface Who { access: string; name: string }   // the Access name (VBA's) and the BaseCraft one
 
 /** The props of one object (form, section or control), the events with their notes, and the counting of what is left. */
-function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx): Record<string, unknown> {
+function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx, held?: string[]): Record<string, unknown> {
   const kind = c.kind;
   const props: Record<string, unknown> = {};
   const done = new Set<string>();
   const x: X = { get: (n) => resolveAccess(b, n, c.defaults), count: (n) => bump(c.ignored, n), kept: () => c.notes.push({ code: 'expressionKept', part: who.name }) };
   for (const [from, m] of MAP) {
     const d = descriptorFor(m.to, target)!;   // BorderStyle has a form descriptor and a control one
-    if (m.to === 'BorderStyle' && target === 'form') continue;   // the form's BorderStyle (window) is not the controls' line style
+    if (m.to === 'BorderStyle' && (from === 'BorderStyle') !== (target === 'form')) continue;   // the form's BorderStyle (window) is not the controls' line style (OldBorderStyle)
     if (!d.appliesTo.includes(target) || (d.objects && !d.objects.includes(kind)) || (from === 'Width' && target !== 'form' && target !== 'report')) continue;
     const own = b.props.has(from);
     if (d.default === undefined && !own) continue;   // no default to compare with: only what the object says
@@ -176,10 +179,16 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx)
       for (const note of notes) c.notes.push({ code: 'macroNote', part: `${owner}.${m[1]}${'part' in note ? `: ${note.part}` : ''}`, reason: note.code });
     } catch { c.notes.push({ code: 'eventDropped', part: `${owner}.${m[1]}`, reason: 'embeddedMacro' }); }
   }
-  for (const n of b.props.keys()) if (!done.has(n) && !CARRIED_ELSEWHERE.has(n) && !silent(n) && !restates(b, n, c.defaults)) bump(c.ignored, n);
+  for (const n of b.props.keys()) if (!done.has(n) && !CARRIED_ELSEWHERE.has(n) && !silent(n) && !restates(b, n, c.defaults)) { if (held && LAYOUT_PROPS.has(n)) held.push(n); else bump(c.ignored, n); }   // a layout property waits for the layout's fate (counted when it is left out)
   return props;
 }
 
+/** The SaveAsText properties of a control layout. LayoutGroup is a sequential index 1:1 with GroupTable; ColumnInfo (combo boxes) is unrelated. */
+const LAYOUT_PROPS = new Set(['GroupTable', 'LayoutGroup', 'RowStart', 'RowEnd', 'ColumnStart', 'ColumnEnd']);
+/** A member of a control layout (or an empty cell: name null), as Access wrote it. `nested`: not a top-level control of a section. */
+interface LCell { id: number; si: number; nested: boolean; name: string | null; label: boolean; box: [number, number, number, number]; props: Record<string, unknown>; held: string[]; slot: number[] }
+const layoutId = (b: AccessBlock) => { const v = b.props.get('GroupTable'); return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined; };
+const slotOf = (b: AccessBlock) => ['RowStart', 'RowEnd', 'ColumnStart', 'ColumnEnd'].map((n) => { const v = b.props.get(n); return v === undefined ? 0 : v; }) as number[];   // absent = 0
 const MAX_CONTROLS = 20000;   // one converted object; beyond it the object is skipped (tooLong)
 const clean = (s: string) => [...s].filter((ch) => !/[.!`[\]\u0000-\u001f\u007f-\u009f]|\p{Cs}/u.test(ch)).join('').replace(/^\s+/, '');   // eslint-disable-line no-control-regex
 
@@ -201,21 +210,30 @@ function nameOf(b: AccessBlock, fallback: ControlKind, c: Ctx): string {
 }
 
 /** A control and, right after it, its attached labels. `page`: the tab page it sits on. */
-function control(b: AccessBlock, c: Ctx, page?: number): ControlDef[] {
-  if (b.type === 'EmptyCell') return [];
+function control(b: AccessBlock, c: Ctx, page?: number, atTop = false): ControlDef[] {
+  if (b.type === 'EmptyCell') {   // not a control: a cell of its layout
+    const id = layoutId(b);
+    if (id !== undefined) c.cells.push({ id, si: c.sec, nested: !atTop, name: null, label: false, box: boxOf(b, c), slot: slotOf(b), held: [],
+      props: convertObject(b, 'emptyCell', { access: '', name: '' }, { ...c, ignored: new Map(), notes: [] }, []) });   // its own counting and notes are dropped: an empty cell was never counted
+    return [];
+  }
   if (++c.made > MAX_CONTROLS) throw new AccessTextError('tooLong');
   const known = KINDS.get(b.type);
   const kind: ControlKind = known ?? 'label';
   const name = nameOf(b, kind, c);
-  const [left, top, width, height] = boxOf(b, c);
+  const [left, top_, width, height] = boxOf(b, c);
   const kids = inner(b);
-  const def: ControlDef = { kind, name, left, top, width, height, props: {} };
-  if (known) def.props = convertObject(b, kind, { access: accessName(b) || name, name }, c);
+  const def: ControlDef = { kind, name, left, top: top_, width, height, props: {} };
+  const held: string[] = [];
+  if (known) def.props = convertObject(b, kind, { access: accessName(b) || name, name }, c, held);
   else {
     def.props = { Caption: name, BorderStyle: 'solid' };
     c.notes.push({ code: 'controlReplaced', part: name, reason: b.type });
   }
   if (page !== undefined) def.props.PageIndex = page;
+  const id = layoutId(b);
+  if (id === undefined) for (const n of held) bump(c.ignored, n);
+  else c.cells.push({ id, si: c.sec, nested: !atTop, name, label: b.type === 'Label', box: [left, top_, width, height], props: def.props, held, slot: slotOf(b) });
   if (b.type === 'Tab') {
     const pages: string[] = [];
     def.children = [];
@@ -226,7 +244,75 @@ function control(b: AccessBlock, c: Ctx, page?: number): ControlDef[] {
     });
     def.props.Pages = pages;
   } else if (b.type === 'OptionGroup') def.children = kids.filter((k) => k.type !== 'Label').flatMap((k) => control(k, c));
-  return [def, ...kids.filter((k) => k.type === 'Label').flatMap((k) => control(k, c, page))];
+  return [def, ...kids.filter((k) => k.type === 'Label').flatMap((k) => control(k, c, page, atTop))];
+}
+
+const LAYOUT_TOLERANCE = 15;   // twips (1 px): how far a member may move when its layout is rebuilt; Access's own rounding in a layout is a few twips (gaps of 58..68 for a nominal 60)
+const MAX_SLOTS = 1_000_000;   // rows x columns of one layout
+const uint = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const padOf = (props: Record<string, unknown>, side: string) => { const v = props[`${side}Padding`]; return uint(v) ? v : 0; };
+const mean = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+/** The n + 1 edges of n consecutive lines, each the mean of the outer edges the cells give it (a cell covering lines from..to gives lo to edge `from`, hi to edge `to + 1`).
+ *  An edge inside a span has no witness: it is interpolated; an edge below the one before it (rounding noise) takes its value: the caller's fit check judges the result. */
+function edgesOf(n: number, items: { from: number; to: number; lo: number; hi: number }[]): number[] {
+  const pool = Array.from({ length: n + 1 }, () => [] as number[]);
+  for (const i of items) { pool[i.from]!.push(i.lo); pool[i.to + 1]!.push(i.hi); }
+  const e = pool.map((q) => (q.length ? mean(q) : NaN));   // edges 0 and n always have a witness
+  for (let i = 1; i < n; i++) if (Number.isNaN(e[i]!)) {
+    let k = i; while (Number.isNaN(e[k]!)) k++;
+    for (let j = i; j < k; j++) e[j] = Math.round(e[i - 1]! + (e[k]! - e[i - 1]!) * (j - i + 1) / (k - i + 1));
+  }
+  return e.map((v, i) => (i && v < e[i - 1]! ? e[i - 1]! : v));
+}
+const gtIn = (b: AccessBlock): number[] => [...(layoutId(b) === undefined ? [] : [layoutId(b)!]), ...b.blocks.flatMap(gtIn)];
+
+/** One Access layout (its cells) as a BaseCraft one with no gaps, or the reason it is not sound. The members' fit is checked by the caller. */
+function buildLayout(cells: LCell[], refs: SectionRef[]): Omit<Layout, 'id'> | string {
+  if (cells.some((x) => x.nested)) return 'nested';
+  if (cells.some((x) => x.slot.some((v) => !uint(v)) || x.slot[1]! < x.slot[0]! || x.slot[3]! < x.slot[2]!)) return 'number';
+  const [nr, nc] = [Math.max(...cells.map((x) => x.slot[1]!)) + 1, Math.max(...cells.map((x) => x.slot[3]!)) + 1];
+  if (nr * nc > MAX_SLOTS || cells.reduce((a, x) => a + (x.slot[1]! - x.slot[0]! + 1) * (x.slot[3]! - x.slot[2]! + 1), 0) !== nr * nc) return 'slots';
+  const seen = new Uint8Array(nr * nc), section: (SectionRef | undefined)[] = new Array(nr).fill(undefined);
+  for (const x of cells) {
+    const [r0, r1, c0, c1] = x.slot as [number, number, number, number];
+    for (let r = r0; r <= r1; r++) {
+      if (section[r] !== undefined && section[r] !== refs[x.si]) return 'rowSection';
+      section[r] = refs[x.si];
+      for (let k = c0; k <= c1; k++) { if (seen[r * nc + k]) return 'slots'; seen[r * nc + k] = 1; }
+    }
+  }
+  const rowsOf = new Map<SectionRef, number[]>();   // the rows of each section, in order
+  section.forEach((ref, r) => rowsOf.set(ref!, [...(rowsOf.get(ref!) ?? []), r]));
+  const pad = (x: LCell, side: string) => padOf(x.props, side);
+  const outer = (x: LCell) => ({ l: x.box[0] - pad(x, 'Left'), t: x.box[1] - pad(x, 'Top'), r: x.box[0] + x.box[2] + pad(x, 'Right'), b: x.box[1] + x.box[3] + pad(x, 'Bottom') });
+  const colEdges = edgesOf(nc, cells.map((x) => ({ from: x.slot[2]!, to: x.slot[3]!, lo: outer(x).l, hi: outer(x).r })));
+  if (colEdges[0]! < 0) return 'geometry';
+  // BaseCraft insets a column / row by the largest padding among its non-spanning cells: the content size is what is left
+  // (layoutPads); a column / row of merged cells only takes the outer padding of the cells that start or end on it
+  const linePad = (lo: number, hi: number) => (side: string, i: number) => {
+    const one = cells.filter((x) => x.slot[lo] === i && x.slot[hi] === i);
+    return Math.max(0, ...(one.length ? one : cells.filter((x) => x.slot[side === 'Left' || side === 'Top' ? lo : hi] === i)).map((x) => pad(x, side)));
+  };
+  const colPad = linePad(2, 3), rowPad = linePad(0, 1);
+  const cols = colEdges.slice(0, -1).map((e, c) => colEdges[c + 1]! - e - colPad('Left', c) - colPad('Right', c));
+  const rows: Layout['rows'] = new Array(nr), tops: Record<SectionRef, number> = {};
+  for (const [ref, list] of rowsOf) {
+    const e = edgesOf(list.length, cells.filter((x) => refs[x.si] === ref).map((x) => ({ from: list.indexOf(x.slot[0]!), to: list.indexOf(x.slot[1]!), lo: outer(x).t, hi: outer(x).b })));
+    if (e[0]! < 0) return 'geometry';
+    tops[ref] = e[0]!;
+    list.forEach((r, k) => { rows[r] = { section: ref, height: e[k + 1]! - e[k]! - rowPad('Top', r) - rowPad('Bottom', r) }; });
+  }
+  if (cols.some((w) => w < 0) || rows.some((r) => r.height < 0)) return 'geometry';
+  const first = section[0]!;
+  // ponytail: no property says stacked or tabular; measured against Control.Layout on 214 real layouts (63 tabular, 151 stacked, no exception): tabular is a layout of one row in each of two sections or more,
+  // headings (labels, empty cells) in the first section; a stacked layout cut in two sections by hand, one row per section, would be read as tabular
+  const tabular = rowsOf.size > 1 && nr === rowsOf.size && cells.every((x) => refs[x.si] !== first || x.label || x.name === null);
+  const laid: LayoutCell[] = cells.map((x) => {
+    const [r0, r1, c0, c1] = x.slot as [number, number, number, number];
+    const kept = x.name === null ? Object.entries(x.props).filter(([k, v]) => CELL_PROPS.includes(k) && (typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)))) : [];
+    return { row: r0, col: c0, ...(r1 > r0 ? { rowSpan: r1 - r0 + 1 } : {}), ...(c1 > c0 ? { colSpan: c1 - c0 + 1 } : {}), control: x.name, ...(kept.length ? { props: Object.fromEntries(kept) as CellProps } : {}) };
+  }).sort((a, b) => a.row - b.row || a.col - b.col);
+  return { kind: tabular ? 'tabular' : 'stacked', left: colEdges[0]!, tops, cols, rows, cells: laid, rowGap: 0, colGap: 0 };
 }
 
 const NO_DEFAULTS: ReadonlyMap<string, AccessBlock> = new Map();
@@ -248,6 +334,34 @@ function levelsOf(blocks: AccessBlock[], c: Ctx): GroupLevel[] {
   });
 }
 
+/** The layouts of the document: every Access layout that is sound and whose members the rebuilt grid gives back to LAYOUT_TOLERANCE (the document is then reflowed, so that
+ *  a later reflow changes nothing); the six layout properties of the members of the others are counted as ignored. */
+function withLayoutsOf(doc: DesignDoc, c: Ctx, refs: SectionRef[]): { doc: DesignDoc; stats: ConvertedDesign['layouts'] } {
+  const byId = new Map<number, LCell[]>();
+  for (const x of c.cells) byId.set(x.id, [...(byId.get(x.id) ?? []), x]);
+  const stats: ConvertedDesign['layouts'] = { carried: 0, left: [], shift: 0 };
+  const sound: Layout[] = [], members = new Map<string, string>();   // member name → layout id
+  for (const [id, cells] of [...byId].sort((a, b) => a[0] - b[0])) {
+    const built = c.badIds.has(id) ? 'dropped' : buildLayout(cells, refs);
+    let why = typeof built === 'string' ? built : undefined, shift = 0;
+    if (typeof built !== 'string') {
+      const layout: Layout = { id: `L${sound.length + 1}`, ...built };
+      const names = new Set(cells.flatMap((x) => (x.name === null ? [] : [x.name])));
+      const done = reflow(withLayouts(doc, [layout]));
+      for (const [i, s] of done.sections.entries()) for (const k of s.controls) {
+        const o = doc.sections[i]!.controls.find((x) => x.name === k.name)!;
+        if (names.has(k.name)) shift = Math.max(shift, Math.abs(k.left - o.left), Math.abs(k.top - o.top), Math.abs(k.width - o.width), Math.abs(k.height - o.height));
+      }
+      if (shift > LAYOUT_TOLERANCE) why = 'fit'; else if (readLayouts(withLayouts(doc, [layout])).length !== 1) why = 'unread';
+      else { sound.push(layout); for (const n of names) members.set(n, layout.id); stats.carried++; stats.shift = Math.max(stats.shift, shift); }
+    }
+    if (why !== undefined) { stats.left.push(why); for (const x of cells) for (const n of x.held) bump(c.ignored, n); }
+  }
+  if (!sound.length) return { doc, stats };
+  const tagged: DesignDoc = { ...doc, sections: doc.sections.map((s) => ({ ...s, controls: s.controls.map((k) => (members.has(k.name) ? { ...k, props: { ...k.props, LayoutID: members.get(k.name)! } } : k)) })) };
+  return { doc: reflow(withLayouts(tagged, sound)), stats };
+}
+
 /** Throws AccessTextError (from the reader) and nothing else. The document it returns passes validateDesignDoc.
  *  `keepProcedures`: an event holding `[Event Procedure]` keeps it (the caller imports the code-behind) and gives the note `eventProcedure`. */
 export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?: { keepProcedures?: boolean }): ConvertedDesign {
@@ -259,7 +373,8 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
   const preamble = first < 0 ? items : items.slice(0, first);
   const defaults = new Map<string, AccessBlock>();
   for (const b of preamble) if (!defaults.has(b.type) && !(kind === 'report' && b.type === 'BreakLevel')) defaults.set(b.type, b);
-  const c: Ctx = { kind, defaults, ignored: new Map(), notes: [], keep: opts?.keepProcedures === true, names: new Set(), nextSuffix: new Map(), made: 0 };
+  const c: Ctx = { kind, defaults, ignored: new Map(), notes: [], keep: opts?.keepProcedures === true, names: new Set(), nextSuffix: new Map(), made: 0, sec: 0, cells: [], badIds: new Set() };
+  const dropped = (b: AccessBlock) => { for (const id of gtIn(b)) c.badIds.add(id); };   // a layout with a member in a section the import drops is not whole
   const props = convertObject(t.root, kind, { access: kind === 'form' ? 'Form' : 'Report', name: kind === 'form' ? 'Form' : 'Report' }, c);
   const levels = kind === 'report' ? levelsOf(preamble.filter((b) => b.type === 'BreakLevel'), c) : [];
   // Access writes the headers outermost first and the footers innermost first
@@ -270,10 +385,10 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
   let nh = 0, nf = 0;
   if (first >= 0) for (const b of items.slice(first)) {
     const s = secs.get(b.type);
-    if (s === 'dropped' || (s && seen.has(s) && s !== 'groupHeader' && s !== 'groupFooter')) c.notes.push({ code: 'sectionDropped', part: b.type });   // the first one wins
+    if (s === 'dropped' || (s && seen.has(s) && s !== 'groupHeader' && s !== 'groupFooter')) { c.notes.push({ code: 'sectionDropped', part: b.type }); dropped(b); }   // the first one wins
     else if (s === 'groupHeader' || s === 'groupFooter') {
       const level = (s === 'groupHeader' ? headerLevels[nh++] : footerLevels[nf++]);
-      if (level === undefined) c.notes.push({ code: 'sectionDropped', part: b.type });
+      if (level === undefined) { c.notes.push({ code: 'sectionDropped', part: b.type }); dropped(b); }
       else picked.push({ b, kind: s, level });
     } else if (s) { seen.add(s); picked.push({ b, kind: s }); }
   }
@@ -290,11 +405,15 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
     for (let i = picked.length - 1; i >= 0; i--) {
       const lv = picked[i]!.level;
       if (lv === undefined) continue;
-      if (gone.has(lv)) picked.splice(i, 1); else picked[i]!.level = to.get(lv);
+      if (gone.has(lv)) dropped(picked.splice(i, 1)[0]!.b); else picked[i]!.level = to.get(lv);
     }
   }
-  const sections: SectionDef[] = picked.map(({ b, kind: k, level }) => ({ kind: k, height: boxOf(b, c)[3], props: convertObject(b, k, { access: accessName(b) || b.type, name: accessName(b) || b.type }, c),
-    controls: inner(b).flatMap((k2) => control(k2, c)), ...(level === undefined ? {} : { groupLevel: level }) }));
+  const sections: SectionDef[] = picked.map(({ b, kind: k, level }, i) => {
+    c.sec = i;
+    return { kind: k, height: boxOf(b, c)[3], props: convertObject(b, k, { access: accessName(b) || b.type, name: accessName(b) || b.type }, c),
+      controls: inner(b).flatMap((k2) => control(k2, c, undefined, true)), ...(level === undefined ? {} : { groupLevel: level }) };
+  });
+  const refs = sections.map(sectionRef);
   if (!seen.has('detail')) {   // BaseCraft wants a detail: an empty one, before the first section that follows it
     const at = sections.findIndex((s) => ['groupFooter', 'pageFooter', 'reportFooter', 'formFooter'].includes(s.kind));
     sections.splice(at < 0 ? sections.length : at, 0, { kind: 'detail', height: 0, props: {}, controls: [] });
@@ -310,5 +429,6 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
     }
   }
   const rs = t.root.props.get('RecordSource');
-  return { doc: { formatVersion: '1.0', recordSource: null, props, sections }, recordSource: typeof rs === 'string' ? rs : '', ignored: c.ignored, notes: c.notes, code: t.code.trim() === '' ? null : t.code };
+  const { doc, stats } = withLayoutsOf({ formatVersion: '1.0', recordSource: null, props, sections }, c, refs);
+  return { doc, layouts: stats, recordSource: typeof rs === 'string' ? rs : '', ignored: c.ignored, notes: c.notes, code: t.code.trim() === '' ? null : t.code };
 }

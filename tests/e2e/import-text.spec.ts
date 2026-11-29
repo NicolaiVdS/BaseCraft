@@ -35,7 +35,7 @@ test('import a UTF-8 CSV into a new table, append it again, log a refused row', 
     await openWizard(page);
     await expect(step(page)).toHaveAttribute('data-step', 'source');
     await expect(page.getByTestId('import-dest-new')).toBeChecked();
-    await expect(page.getByTestId('import-dest-link')).toBeDisabled();
+    await expect(page.getByTestId('import-dest-link')).toBeEnabled();
     await page.getByTestId('import-browse').click();
     await expect(page.getByTestId('import-path')).toHaveValue(csv);
     await page.getByTestId('import-btn-next').click();

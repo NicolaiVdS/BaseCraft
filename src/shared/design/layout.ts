@@ -16,6 +16,7 @@ export interface Layout {
   tops: Record<SectionRef, number>;   // top of the first row of each section the layout spans
   cols: number[];                     // column widths
   rows: LayoutRow[]; cells: LayoutCell[];
+  rowGap?: number; colGap?: number;   // between two rows / columns, twips; absent = ROW_GAP / COL_GAP (an imported Access layout has none: 0)
 }
 
 export const spanOf = (c: LayoutCell) => ({ rows: c.rowSpan ?? 1, cols: c.colSpan ?? 1 });
@@ -27,6 +28,7 @@ export function cellAt(l: Layout, row: number, col: number): LayoutCell | undefi
 // Calibration constants (twips): gap between two rows / two columns of a grid.
 export const ROW_GAP = 170;
 export const COL_GAP = 57;
+const gapsOf = (l: Layout) => ({ row: l.rowGap ?? ROW_GAP, col: l.colGap ?? COL_GAP });
 /** Height of a row inserted above / below a cell (twips). */
 export const INSERT_ROW_HEIGHT = 240;
 /** The properties an empty cell may carry. */
@@ -51,6 +53,7 @@ export function readLayouts(doc: DesignDoc): Layout[] {
   const names = topLevel(doc).map((c) => c.name);
   return raw.filter((l): l is Layout => {
     if (!isObj(l) || typeof l.id !== 'string' || (l.kind !== 'stacked' && l.kind !== 'tabular') || !isUint(l.left)) return false;
+    if ((l.rowGap !== undefined && !isUint(l.rowGap)) || (l.colGap !== undefined && !isUint(l.colGap))) return false;
     if (!Array.isArray(l.cols) || !l.cols.every(isUint) || !Array.isArray(l.rows) || !Array.isArray(l.cells) || !isObj(l.tops)) return false;
     const tops = l.tops;
     const rowsOk = l.rows.every((r) => isObj(r) && typeof r.section === 'string' && isUint(r.height) && isUint(tops[r.section]));
@@ -121,15 +124,23 @@ const padOf = (props: Record<string, unknown> | undefined, side: string) => { co
 const noPads = (l: Layout): Pads => ({ left: l.cols.map(() => 0), right: l.cols.map(() => 0), top: l.rows.map(() => 0), bottom: l.rows.map(() => 0) });
 
 /** Control Padding is column-wide and row-wide: each column / row takes the largest padding among its non-spanning members, in all sections.
- *  ponytail: a pad lives on the control (absent = 0), the inventory default is not applied; a spanning member's own padding is ignored. */
+ *  A column / row with no non-spanning cell (merged cells only, as Access layouts have) takes instead the outer padding of the spanning cells that start
+ *  (left / top) or end (right / bottom) on it.
+ *  ponytail: a pad lives on the control (absent = 0), the inventory default is not applied; elsewhere a spanning member's own padding is ignored. */
 export function layoutPads(doc: DesignDoc, l: Layout): Pads {
   const p = noPads(l), all = topLevel(doc);
+  const propsOf = (c: LayoutCell) => (c.control === null ? c.props : all.find((x) => sameName(x.name, c.control!))?.props);   // an empty cell's padding counts like a member's
+  const up = (a: number[], i: number, v: number) => { a[i] = Math.max(a[i], v); };
+  const oneCol = l.cols.map(() => false), oneRow = l.rows.map(() => false);
   for (const c of l.cells) {
-    const sp = spanOf(c);
-    const props = c.control === null ? c.props : all.find((x) => sameName(x.name, c.control!))?.props;   // an empty cell's padding counts like a member's
-    if (!props) continue;
-    if (sp.cols === 1) { p.left[c.col] = Math.max(p.left[c.col], padOf(props, 'Left')); p.right[c.col] = Math.max(p.right[c.col], padOf(props, 'Right')); }
-    if (sp.rows === 1) { p.top[c.row] = Math.max(p.top[c.row], padOf(props, 'Top')); p.bottom[c.row] = Math.max(p.bottom[c.row], padOf(props, 'Bottom')); }
+    const sp = spanOf(c), props = propsOf(c);
+    if (sp.cols === 1) { oneCol[c.col] = true; up(p.left, c.col, padOf(props, 'Left')); up(p.right, c.col, padOf(props, 'Right')); }
+    if (sp.rows === 1) { oneRow[c.row] = true; up(p.top, c.row, padOf(props, 'Top')); up(p.bottom, c.row, padOf(props, 'Bottom')); }
+  }
+  for (const c of l.cells) {
+    const sp = spanOf(c), props = propsOf(c), [lc, lr] = [c.col + sp.cols - 1, c.row + sp.rows - 1];
+    if (sp.cols > 1) { if (!oneCol[c.col]) up(p.left, c.col, padOf(props, 'Left')); if (!oneCol[lc]) up(p.right, lc, padOf(props, 'Right')); }
+    if (sp.rows > 1) { if (!oneRow[c.row]) up(p.top, c.row, padOf(props, 'Top')); if (!oneRow[lr]) up(p.bottom, lr, padOf(props, 'Bottom')); }
   }
   return p;
 }
@@ -137,26 +148,26 @@ export function layoutPads(doc: DesignDoc, l: Layout): Pads {
 /** The grid's unclamped coordinates: the top of each row (section-relative, in its own section) and the left of each column, before any
  *  padding offset. Rows and columns are as large as their content plus their paddings. */
 export function gridGeometry(l: Layout, pads: Pads = noPads(l)): { tops: number[]; lefts: number[] } {
-  const used: Record<SectionRef, { y: number; n: number }> = {};
+  const used: Record<SectionRef, { y: number; n: number }> = {}, gap = gapsOf(l);
   const tops = l.rows.map((r, i) => {   // top of each row: its section's top + rows above in that section + gaps
     const u = (used[r.section] ??= { y: 0, n: 0 });
-    const top = l.tops[r.section] + u.y + u.n * ROW_GAP;
+    const top = l.tops[r.section] + u.y + u.n * gap.row;
     u.y += r.height + pads.top[i] + pads.bottom[i]; u.n++;
     return top;
   });
   const ext = l.cols.map((w, i) => w + pads.left[i] + pads.right[i]);
-  return { tops, lefts: ext.map((_, i) => l.left + ext.slice(0, i).reduce((a, w) => a + w, 0) + i * COL_GAP) };
+  return { tops, lefts: ext.map((_, i) => l.left + ext.slice(0, i).reduce((a, w) => a + w, 0) + i * gap.col) };
 }
 
 /** The unclamped rectangle of a cell (section-relative): its spanned columns / rows plus the gaps between them, inside the paddings. */
 export function cellRect(l: Layout, c: LayoutCell, pads: Pads = noPads(l)): { left: number; top: number; width: number; height: number } {
-  const { tops, lefts } = gridGeometry(l, pads);
+  const { tops, lefts } = gridGeometry(l, pads), gap = gapsOf(l);
   const sp = spanOf(c), [lc, lr] = [c.col + sp.cols - 1, c.row + sp.rows - 1];
   const wide = (i: number) => l.cols[i] + pads.left[i] + pads.right[i], high = (i: number) => l.rows[i].height + pads.top[i] + pads.bottom[i];
   const sum = (n: number, from: number, f: (i: number) => number) => Array.from({ length: n }, (_, k) => f(from + k)).reduce((a, w) => a + w, 0);
   return { left: lefts[c.col] + pads.left[c.col], top: tops[c.row] + pads.top[c.row],
-    width: sum(sp.cols, c.col, wide) + (sp.cols - 1) * COL_GAP - pads.left[c.col] - pads.right[lc],
-    height: sum(sp.rows, c.row, high) + (sp.rows - 1) * ROW_GAP - pads.top[c.row] - pads.bottom[lr] };
+    width: sum(sp.cols, c.col, wide) + (sp.cols - 1) * gap.col - pads.left[c.col] - pads.right[lc],
+    height: sum(sp.rows, c.row, high) + (sp.rows - 1) * gap.row - pads.top[c.row] - pads.bottom[lr] };
 }
 
 /** Recomputes every layout member's position and size from its grid; the same object when nothing changes. */

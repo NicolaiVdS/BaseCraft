@@ -13,7 +13,14 @@
                                       "AllowAdditions":  1,
                                       "AllowEdits":  1,
                                       "AllowDeletions":  1,
-                                      "PictureAlignment":  2
+                                      "PictureAlignment":  2,
+                                      "AutoResize":  1,
+                                      "AutoCenter":  0,
+                                      "ControlBox":  1,
+                                      "MinMaxButtons":  3,
+                                      "CloseButton":  1,
+                                      "PopUp":  0,
+                                      "Modal":  0
                                   },
                         "sections":  [
                                          {
@@ -964,7 +971,14 @@
                                       "Width":  22372,
                                       "BorderStyle":  2,
                                       "DefaultView":  1,
-                                      "PictureAlignment":  2
+                                      "PictureAlignment":  2,
+                                      "AutoResize":  1,
+                                      "AutoCenter":  0,
+                                      "ControlBox":  1,
+                                      "MinMaxButtons":  3,
+                                      "CloseButton":  1,
+                                      "PopUp":  0,
+                                      "Modal":  0
                                   },
                         "page":  {
                                      "orientation":  1,

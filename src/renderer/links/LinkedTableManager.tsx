@@ -56,7 +56,8 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
   const refresh = () => run(async () => merge(await api.links.refresh(picked)));
   const relink = () => run(async () => {
     if (servers) { const l = pickedRows.find(isServer)!; retitle(serverTitle(l.kind as ServerKind)); return setRelinking(l); }
-    const path = await api.links.pick();
+    const k = pickedRows[0]?.kind;
+    const path = await api.links.pick(k === 'text' || k === 'excel' ? k : undefined); // that kind's filter first
     if (path === null) return;
     const r = await api.links.relink(picked, path);
     if (!r.ok) return setError(r.reason === 'missingTables' ? t('ltm.missingTables', { names: r.names.join(', ') }) : t(`link.error.${r.reason}`, { names: r.names.join(', ') }));

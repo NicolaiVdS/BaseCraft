@@ -9,8 +9,15 @@ import { sameName, type FieldDef, type FieldProps } from '../../shared/field-typ
 import { isServerKind, type RemoteTable, type ServerKind } from '../connectors/connector';
 import { inTransaction } from '../db/tx';
 import type { LinkMeta } from './meta';
+import type { ImportField, ImportSpec } from '../../shared/import-text';
 
-export type SourceKind = 'basecraft' | 'sqlite' | 'access';
+export type SourceKind = 'basecraft' | 'sqlite' | 'access' | 'text' | 'excel';
+/** Kinds of linked files read into a cache (text, Excel). */
+export const FILE_CACHE_KINDS = ['text', 'excel'] as const;
+/** A text link's import spec, and the column names cached at the last read. */
+export interface TextLinkProps { spec: ImportSpec; columns?: string[] }
+/** An Excel sheet link's header flag, fields and cached column names. */
+export interface ExcelLinkProps { hasHeader: boolean; fields: ImportField[]; columns?: string[] }
 /** D1: the source kind of ODBC links. params: `{ connection, user, label }`, the connection string without its password. */
 export const ODBC = 'odbc';
 /** params: a server source's props (C4 R6: the connector's params, never a password). */
@@ -20,6 +27,8 @@ export interface SourceRow { id: string; kind: string; path: string; relative?: 
 export interface LinkRow { name: string; sourceId: string; remote: string; description?: string;
   /** D1: an ODBC link's table at the source (`remote` is its name in the cache, the link's own); read-only, cached in memory. */
   odbc?: { table: string; schema: string };
+  /** A text or Excel link's props; absent when the stored ones are malformed (the link then cannot open). */
+  file?: { text: TextLinkProps } | { excel: ExcelLinkProps };
   server?: { schema?: string; key: string[]; fields: FieldDef[]; skipped: string[]; version?: string; meta?: LinkMeta } }
 
 function parseObject(s: unknown): Record<string, unknown> {
@@ -64,6 +73,15 @@ function serverOf(p: Record<string, unknown>): LinkRow['server'] {
     ...(m ? { meta: m } : {}) };
 }
 
+const strings = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : undefined);
+function fileOf(kind: string | null, p: Record<string, unknown>): LinkRow['file'] {
+  const columns = strings(p.columns);
+  const cols = columns ? { columns } : {};
+  if (kind === 'text' && isObject(p.spec) && Array.isArray(p.spec.fields)) return { text: { spec: p.spec as unknown as ImportSpec, ...cols } };
+  if (kind === 'excel' && typeof p.hasHeader === 'boolean' && Array.isArray(p.fields)) return { excel: { hasHeader: p.hasHeader, fields: p.fields as ImportField[], ...cols } };
+  return undefined;
+}
+
 /** typeof: a BLOB name written by an external tool is skipped, as objects.ts does. `server`: only a link of a server source. */
 export function linkRows(db: DatabaseSync): LinkRow[] {
   const rows = db.prepare(`SELECT l.name, l.source_id, l.remote_name, l.props, s.kind FROM bc_links l LEFT JOIN bc_sources s ON s.id = l.source_id
@@ -71,9 +89,10 @@ export function linkRows(db: DatabaseSync): LinkRow[] {
   return rows.map((r) => {
     const p = parseObject(r.props);
     const server = r.kind !== null && isServerKind(r.kind) ? serverOf(p) : undefined;
+    const file = fileOf(r.kind, p);
     return { name: r.name, sourceId: r.source_id, remote: r.remote_name, ...(typeof p.description === 'string' ? { description: p.description } : {}),
       ...(r.kind === ODBC && typeof p.table === 'string' ? { odbc: { table: p.table, schema: typeof p.schema === 'string' ? p.schema : '' } } : {}),
-      ...(server ? { server } : {}) };
+      ...(server ? { server } : {}), ...(file ? { file } : {}) };
   });
 }
 
@@ -140,6 +159,29 @@ export function relinkRows(db: DatabaseSync, frontEnd: string, names: string[], 
       const l = mustFind(db, n);
       left.add(l.sourceId);
       db.prepare('UPDATE bc_links SET source_id = ? WHERE name = ?').run(id, l.name);
+    }
+    for (const s of left) dropIfUnused(db, s);
+  });
+}
+
+/** Links text files or Excel sheets of `file`, each `{ name, remote, props }`. The caller has checked that no name is taken. */
+export function addFileLinks(db: DatabaseSync, frontEnd: string, kind: 'text' | 'excel', file: string, links: { name: string; remote: string; props: TextLinkProps | ExcelLinkProps }[]): void {
+  inTransaction(db, () => {
+    const id = sourceFor(db, frontEnd, kind, file);
+    const ins = db.prepare('INSERT INTO bc_links (name, source_id, remote_name, props) VALUES (?, ?, ?, ?)');
+    for (const l of links) ins.run(l.name.normalize('NFC'), id, l.remote, JSON.stringify(l.props));
+  });
+}
+
+/** Like relinkRows for file links; `remote` (text: the new base name) also becomes their remote name when given. */
+export function relinkFileRows(db: DatabaseSync, frontEnd: string, names: string[], kind: 'text' | 'excel', file: string, remote?: string): void {
+  inTransaction(db, () => {
+    const id = sourceFor(db, frontEnd, kind, file);
+    const left = new Set<string>();
+    for (const n of names) {
+      const l = mustFind(db, n);
+      left.add(l.sourceId);
+      db.prepare('UPDATE bc_links SET source_id = ?, remote_name = ? WHERE name = ?').run(id, remote ?? l.remote, l.name);
     }
     for (const s of left) dropIfUnused(db, s);
   });

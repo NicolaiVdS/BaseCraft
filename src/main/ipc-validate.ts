@@ -21,7 +21,7 @@ import { pngSize } from '../shared/png';
 import { cleanTitle, isValidIcon, MAX_APP_TITLE, type StartupOptions } from '../shared/startup';
 import type { CellInput, SqlValue } from '../shared/coerce';
 import { validExportSpec, validSavedExport, validSavedImport, type ExportSource, type ExportTextSpec, type SavedExport, type SavedImport } from '../shared/exchange';
-import { validSpec, type ImportPlan, type ImportSpec } from '../shared/import-text';
+import { validFields, validSpec, type ImportField, type ImportPlan, type ImportSpec } from '../shared/import-text';
 import { parseDataMacros, type DataMacros } from '../shared/macro/data-macro';
 import { BaseFileError, FILE_EXTENSION } from './db/file-format';
 import type { AccessStructureSource } from '../shared/access-import';
@@ -461,8 +461,8 @@ export const bareFileName = (v: unknown): string => (typeof v === 'string' && v.
 /** The split's data file (C3 R13): as linkPath, a path its save dialog returned, absolute; it need not exist yet. */
 export const splitPath = (v: unknown, chosen: ReadonlySet<string>): string => (typeof v === 'string' && chosen.has(v) && isAbsolute(v) ? v : bad());
 /** The link dialog's first filter (C2 R10): none, or a source kind. */
-export const linkKindOrUndefined = (v: unknown): LinkFileInfo['kind'] | undefined =>
-  v === undefined ? undefined : v === 'basecraft' || v === 'sqlite' || v === 'access' ? v : bad();
+export const linkKindOrUndefined = (v: unknown): LinkFileInfo['kind'] | 'text' | 'excel' | undefined =>
+  v === undefined ? undefined : v === 'basecraft' || v === 'sqlite' || v === 'access' || v === 'text' || v === 'excel' ? v : bad();
 /** The Access file to unlock (C2 R7): an absolute path of at most 32 767 UTF-16 units (Windows' long-path limit); the session
  *  then accepts only a source of the front-end or a picked file. */
 export const unlockPath = (v: unknown): string => (typeof v === 'string' && v.length <= 32767 && isAbsolute(v) ? v : bad());
@@ -500,6 +500,15 @@ export const loginUser = (v: unknown): string => (typeof v === 'string' && v.len
 export const nameList = (v: unknown, min = 1): string[] => (Array.isArray(v) && v.length >= min && v.length <= 1000 ? Array.from(v, lookupName) : bad());
 export const importSpec = (v: unknown): ImportSpec => validSpec(v) ?? bad();
 export const importSpecOrNull = (v: unknown): ImportSpec | null => (v === null ? null : importSpec(v));
+
+/** The fields of a linked Excel sheet (an import's validator) and the file's columns they follow: null (by position) or one
+ *  string per field (at most 255 entries of at most 255 characters). */
+export function linkFields(v: unknown): ImportField[] { return validFields(v) ?? bad(); }
+export function linkColumns(v: unknown, fields: ImportField[]): string[] | null {
+  if (v === null) return null;
+  if (!Array.isArray(v) || v.length > 255 || v.length !== fields.length || !v.every((c) => typeof c === 'string' && [...c].length <= 255)) bad();
+  return [...v] as string[];
+}
 
 /** Shape of an import plan; runImport checks the names against the base. */
 export function importPlan(v: unknown): ImportPlan {

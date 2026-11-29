@@ -71,6 +71,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 - Berichte: Bereichsentwurf, Gruppierung und Summen, Seitenansicht, PDF-Export und Druck, AutoBericht
 - Import: Textdateien (getrennt und mit fester Breite) und Excel; Export: Textdateien und Excel; Ausschneiden, Kopieren und Einfügen von Objekten
 - Verknüpfte Tabellen: Tabellen einer anderen BaseCraft-Datei oder einer SQLite-Datei verknüpfen, Verknüpfte-Tabellen-Manager
+- Verknüpfte Textdateien (CSV, getrennt, feste Breite) und Excel-Tabellenblätter (`.xlsx`): schreibgeschützt, aktualisiert, wenn sich die Datei ändert (siehe [docs/linked-files.md](../linked-files.md))
 - Speichern unter, Komprimieren und Reparieren; Dateizuordnung für `.basecraft`
 - Menüband, Navigationsbereich, Registerkarten, helle und dunkle Designs
 - Datei › Optionen: Einstellungen für den Arbeitsplatz (Bestätigungen, zuletzt verwendete Datenbanken, letzte Datenbank beim Start, Standardordner) und Datenbankoptionen (Menüs, Kontextmenüs, Sondertasten, Statusleiste, Registerkarten, Komprimieren beim Schließen), außerdem Eingabe- und Pfeiltasten, Gitternetzlinien, Breite und Schriftart der Datenblätter, vierstellige Jahreszahlen und Standardwerte für Suchen, Standardwerte der Objekt-Designer (Typ und Größe neuer Felder, AutoIndex, AutoJoin, Designer-Schriftarten, Auswahlverhalten) und Standardseitenränder beim Drucken, die automatische Namenskorrektur (Nachverfolgen, Durchführen und Protokollieren von Umbenennungen) und die Optionen zur Aktualisierung von Eigenschaften

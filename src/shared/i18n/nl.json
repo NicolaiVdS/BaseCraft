@@ -685,6 +685,7 @@
       "cancelled": "De bewerking is geannuleerd.",
       "hostCrashed": "De database-engine is onverwacht gestopt. Probeer de bewerking opnieuw.",
       "sameFile": "De kopie kan de geopende database niet vervangen. Kies een andere naam of map.",
+      "newOverOpen": "Een nieuwe database kan de geopende database niet vervangen. Kies een andere naam of map.",
       "copyCorrupt": "De kopie van de database is niet door de integriteitscontrole gekomen en is verwijderd. Het oorspronkelijke bestand is niet gewijzigd.",
       "copyFailed": "Het kopiëren van de database is mislukt; het oorspronkelijke bestand is niet gewijzigd. ({{detail}})",
       "targetInUse": "Dit bestand is geopend door een andere gebruiker of in een ander BaseCraft-venster: het kan niet worden vervangen. Kies een andere naam.",
@@ -1493,8 +1494,7 @@
       "destination": "Bestemming",
       "newTable": "De gegevens importeren in een nieuwe tabel",
       "append": "Een kopie van de records toevoegen aan de tabel:",
-      "link": "Een koppeling naar het bestand maken door een gekoppelde tabel te maken",
-      "linkNote": "gepland voor mijlpaal C"
+      "link": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken"
     },
     "format": {
       "intro": "De wizard denkt dat uw gegevens de indeling {{format}} hebben. Is dat niet het geval, kies dan de indeling die uw gegevens het best beschrijft.",
@@ -1573,7 +1573,8 @@
       "errors_one": "{{count}} fout: details staan in de tabel {{table}}.",
       "errors_other": "{{count}} fouten: details staan in de tabel {{table}}.",
       "errors": "{{count}} fouten: details staan in de tabel {{table}}.",
-      "noErrors": "Geen fouten."
+      "noErrors": "Geen fouten.",
+      "linked": "Gekoppelde tabel {{name}} gemaakt."
     },
     "button": {
       "back": "Vorige",
@@ -1622,6 +1623,7 @@
       "excelUnsupported": "Dit bestand is geen leesbare Excel-werkmap (.xlsx of .xlsm).",
       "xmlUnsupported": "Dit bestand is geen XML-gegevensbestand dat BaseCraft kan lezen (een hoofdelement met herhaalde recordelementen, elk met eenvoudige veldelementen; maximaal 100 MB; geen DTD).",
       "fileTooLarge": "Deze werkmap is groter dan 100 MB.",
+      "linkTooLarge": "Dit bestand is groter dan 100 MB en kan niet worden gekoppeld.",
       "noFile": "Geef het te importeren bestand op.",
       "fileNotFound": "Het bestand is niet gevonden of kan niet worden gelezen.",
       "noTable": "Kies de tabel waarin de records worden opgenomen.",
@@ -3417,7 +3419,8 @@
       "sqlite": "SQLite-bestand",
       "access": "Access-database",
       "postgresql": "PostgreSQL-server",
-      "sqlserver": "SQL Server-server", "odbc": "ODBC-database"
+      "sqlserver": "SQL Server-server", "odbc": "ODBC-database",
+      "text": "Tekstbestand", "excel": "Excel-werkmap"
     },
     "tables": "Tabellen",
     "selectAll": "Alles selecteren",

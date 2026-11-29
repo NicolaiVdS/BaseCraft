@@ -62,7 +62,8 @@ export class PageCache {
    *  row was written or the cache invalidated meanwhile (the reply may predate it: read again later); undefined past one
    *  screen of pages (invalidate then). The swap itself does nothing and returns false after such a write. */
   async rereadPages(): Promise<(() => boolean) | null | undefined> {
-    const ps = [...this.pages.keys()];
+    // A page still loading is read again too: its reply may predate the refresh. One asked meanwhile is newer: left as it is.
+    const ps = [...new Set([...this.pages.keys(), ...this.loading.keys()])];
     // ponytail: past 4 pages (Find or Select All read them) the old way, which locks the rows until reread; upgrade path: the visible pages only
     if (ps.length > 4) return undefined;
     const writes = this.writes;
@@ -70,8 +71,9 @@ export class PageCache {
     if (this.writes !== writes) return null;
     return () => {
       if (this.writes !== writes) return false;
-      this.invalidate();
-      ps.forEach((p, i) => { this.pages.set(p, got[i]!.rows); this.stale.delete(p); });
+      // Not invalidate: it would make a page loaded meanwhile read-only again (a key typed then was lost).
+      ps.forEach((p, i) => { this.pages.set(p, got[i]!.rows); this.stale.delete(p); this.loading.delete(p); this.reread.delete(p); });
+      this.writes++;
       this.loaded.forEach((cb) => cb());
       return true;
     };

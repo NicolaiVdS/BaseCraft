@@ -685,6 +685,7 @@
       "cancelled": "Der Vorgang wurde abgebrochen.",
       "hostCrashed": "Das Datenbankmodul wurde unerwartet beendet. Wiederholen Sie den Vorgang.",
       "sameFile": "Die Kopie kann die geöffnete Datenbank nicht ersetzen. Wählen Sie einen anderen Namen oder Ordner.",
+      "newOverOpen": "Eine neue Datenbank kann die geöffnete Datenbank nicht ersetzen. Wählen Sie einen anderen Namen oder Ordner.",
       "copyCorrupt": "Die Kopie der Datenbank hat die Integritätsprüfung nicht bestanden und wurde gelöscht. Die Originaldatei wurde nicht geändert.",
       "copyFailed": "Das Kopieren der Datenbank ist fehlgeschlagen; die Originaldatei wurde nicht geändert. ({{detail}})",
       "targetInUse": "Diese Datei ist von einem anderen Benutzer oder in einem anderen BaseCraft-Fenster geöffnet und kann nicht ersetzt werden. Wählen Sie einen anderen Namen.",
@@ -1493,8 +1494,7 @@
       "destination": "Ziel",
       "newTable": "Daten in eine neue Tabelle importieren",
       "append": "Kopie der Datensätze an die Tabelle anfügen:",
-      "link": "Mit der Datei verknüpfen, indem eine verknüpfte Tabelle erstellt wird",
-      "linkNote": "geplant für Meilenstein C"
+      "link": "Mit der Datenquelle verknüpfen, indem eine verknüpfte Tabelle erstellt wird"
     },
     "format": {
       "intro": "Der Assistent geht davon aus, dass Ihre Daten im Format „{{format}}“ vorliegen. Falls nicht, wählen Sie das Format, das Ihre Daten am besten beschreibt.",
@@ -1573,7 +1573,8 @@
       "errors_one": "{{count}} Fehler: Details stehen in der Tabelle {{table}}.",
       "errors_other": "{{count}} Fehler: Details stehen in der Tabelle {{table}}.",
       "errors": "{{count}} Fehler: Details stehen in der Tabelle {{table}}.",
-      "noErrors": "Keine Fehler."
+      "noErrors": "Keine Fehler.",
+      "linked": "Verknüpfte Tabelle {{name}} erstellt."
     },
     "button": {
       "back": "Zurück",
@@ -1622,6 +1623,7 @@
       "excelUnsupported": "Diese Datei ist keine lesbare Excel-Arbeitsmappe (.xlsx oder .xlsm).",
       "xmlUnsupported": "Diese Datei ist keine XML-Datendatei, die BaseCraft lesen kann (ein Stammelement mit wiederholten Datensatzelementen, jeweils mit einfachen Feldelementen; höchstens 100 MB; keine DTD).",
       "fileTooLarge": "Diese Arbeitsmappe ist größer als 100 MB.",
+      "linkTooLarge": "Diese Datei ist größer als 100 MB und kann nicht verknüpft werden.",
       "noFile": "Geben Sie die zu importierende Datei an.",
       "fileNotFound": "Die Datei wurde nicht gefunden oder kann nicht gelesen werden.",
       "noTable": "Wählen Sie die Tabelle aus, die die Datensätze aufnimmt.",
@@ -3417,7 +3419,8 @@
       "sqlite": "SQLite-Datei",
       "access": "Access-Datenbank",
       "postgresql": "PostgreSQL-Server",
-      "sqlserver": "SQL-Server-Server", "odbc": "ODBC-Datenbank"
+      "sqlserver": "SQL-Server-Server", "odbc": "ODBC-Datenbank",
+      "text": "Textdatei", "excel": "Excel-Arbeitsmappe"
     },
     "tables": "Tabellen",
     "selectAll": "Alle markieren",

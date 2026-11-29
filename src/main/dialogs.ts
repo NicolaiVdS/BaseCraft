@@ -50,11 +50,14 @@ export async function pickImportPath(names: { text: string; all: string }): Prom
 
 /** A file to link (C1): a BaseCraft base, a SQLite file, an Access file (C2), or any file (its header decides, R7); `names`: the
  *  filters' labels; `first`: the filter shown first (C2 R10). */
-export async function pickLinkPath(names: { basecraft: string; sqlite: string; access: string; all: string }, first?: 'basecraft' | 'sqlite' | 'access'): Promise<string | null> {
+export async function pickLinkPath(names: { basecraft: string; sqlite: string; access: string; text: string; excel: string; all: string }, first?: 'basecraft' | 'sqlite' | 'access' | 'text' | 'excel'): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_LINK_PATH ?? null;
   const kinds = [
     { kind: 'basecraft', name: names.basecraft, extensions: [FILE_EXTENSION.slice(1)] }, { kind: 'sqlite', name: names.sqlite, extensions: ['sqlite', 'sqlite3', 'db', 'db3'] },
     { kind: 'access', name: names.access, extensions: ['accdb', 'mdb'] },
+    // a text or Excel file is linked from its import wizard: its filter only when relinking one of those (first)
+    ...(first === 'text' ? [{ kind: 'text', name: names.text, extensions: ['csv', 'txt', 'tab', 'asc'] }] : []),
+    ...(first === 'excel' ? [{ kind: 'excel', name: names.excel, extensions: ['xlsx', 'xlsm'] }] : []),
   ];
   const opts = {
     filters: [...kinds.filter((k) => k.kind === first), ...kinds.filter((k) => k.kind !== first), { name: names.all, extensions: ['*'] }]

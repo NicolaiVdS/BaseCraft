@@ -685,6 +685,7 @@
       "cancelled": "L'operazione è stata annullata.",
       "hostCrashed": "Il motore del database si è arrestato in modo imprevisto. Riprova l'operazione.",
       "sameFile": "La copia non può sostituire il database aperto. Scegli un altro nome o un'altra cartella.",
+      "newOverOpen": "Un nuovo database non può sostituire il database aperto. Scegli un altro nome o un'altra cartella.",
       "copyCorrupt": "La copia del database non ha superato il controllo di integrità: è stata eliminata. Il file originale non è stato modificato.",
       "copyFailed": "Copia del database non riuscita; il file originale non è stato modificato. ({{detail}})",
       "targetInUse": "Questo file è aperto da un altro utente o in un'altra finestra di BaseCraft: non può essere sostituito. Scegli un altro nome.",
@@ -1502,8 +1503,7 @@
       "destination": "Destinazione",
       "newTable": "Importa i dati in una nuova tabella",
       "append": "Accoda una copia dei record alla tabella:",
-      "link": "Collega al file creando una tabella collegata",
-      "linkNote": "previsto nella tappa C"
+      "link": "Collega all'origine dati creando una tabella collegata"
     },
     "format": {
       "intro": "La procedura guidata ritiene che i dati siano in formato {{format}}. In caso contrario, scegli il formato che descrive meglio i dati.",
@@ -1581,6 +1581,7 @@
       "errors_one": "{{count}} errore: i dettagli sono nella tabella {{table}}.",
       "errors": "{{count}} errori: i dettagli sono nella tabella {{table}}.",
       "noErrors": "Nessun errore.",
+      "linked": "Tabella collegata {{name}} creata.",
       "imported_many": "{{count}} record importati nella tabella {{table}}.",
       "imported_other": "{{count}} record importati nella tabella {{table}}.",
       "errors_many": "{{count}} errori: i dettagli sono nella tabella {{table}}.",
@@ -1633,6 +1634,7 @@
       "excelUnsupported": "Questo file non è una cartella di lavoro Excel leggibile (.xlsx o .xlsm).",
       "xmlUnsupported": "Questo file non è un file di dati XML leggibile da BaseCraft (un elemento radice con elementi di record ripetuti, ciascuno con semplici elementi di campo; al massimo 100 MB; nessun DTD).",
       "fileTooLarge": "Questa cartella di lavoro supera i 100 MB.",
+      "linkTooLarge": "Questo file supera i 100 MB: non può essere collegato.",
       "noFile": "Specifica il file da importare.",
       "fileNotFound": "Impossibile trovare o leggere il file.",
       "noTable": "Scegli la tabella che riceverà i record.",
@@ -3440,7 +3442,8 @@
       "sqlite": "File SQLite",
       "access": "Database Access",
       "postgresql": "Server PostgreSQL",
-      "sqlserver": "Server SQL Server", "odbc": "Database ODBC"
+      "sqlserver": "Server SQL Server", "odbc": "Database ODBC",
+      "text": "File di testo", "excel": "Cartella di lavoro Excel"
     },
     "tables": "Tabelle",
     "selectAll": "Seleziona tutto",

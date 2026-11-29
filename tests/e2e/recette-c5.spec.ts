@@ -145,7 +145,8 @@ test('C5 acceptance: link SQL Server tables, a parameter query on the server, a 
       await a.page.getByTestId('modal-input').fill('lyon');
       await a.page.getByTestId('modal-btn-ok').click();
       await expect(count(a.page)).toHaveText('2');
-      expect([await cell(a.page, 0, 0).textContent(), await cell(a.page, 0, 1).textContent()].sort()).toEqual(['Dupont', 'Martin']);
+      // the count is known before the rows are drawn (a slow server): the cells are read until they are there
+      await expect.poll(async () => [await cell(a.page, 0, 0).textContent(), await cell(a.page, 0, 1).textContent()].sort()).toEqual(['Dupont', 'Martin']);
       await expect.poll(async () => (await stats()).filter((r) => Number(r[1]) > (before.get(r[0]) ?? 0) && /\[Clients\][\s\S]*WHERE[\s\S]*\[Ville\][\s\S]*@p0/.test(r[2])).length).toBeGreaterThan(0);
       await a.page.getByTestId('doc-tab-close-query-QVille').click();
 

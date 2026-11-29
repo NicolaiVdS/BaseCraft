@@ -149,6 +149,27 @@ it('an open error is a bc:<code> rejection (the host applies bcError)', async ()
   }
 });
 
+it('a new database replaces an existing file (the save dialog asked), never one another BaseCraft has open', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bchost-'));
+  const open = (id: number, sessionId: string) => ({ path: p, create: true, appVersion: '0.0.0', region: 'fr-FR', sessionId, shared: { openMode: 'shared', updateRetries: 2, updateRetryMs: 250 } });
+  const p = path.join(dir, 'x.basecraft');
+  try {
+    fs.writeFileSync(p, 'old file');
+    fs.writeFileSync(`${p}-journal`, 'old journal');
+    const out: (HostReply | HostEvent)[] = [];
+    const first = createDispatcher(openSession, (m) => out.push(m));
+    await first(req(1, 'open', open(1, 'a')));
+    expect(reply(out, 1).ok).toBe(true);
+    expect(fs.existsSync(`${p}-journal`)).toBe(false);
+    const second = createDispatcher(openSession, (m) => out.push(m));
+    await second(req(2, 'open', open(2, 'b'))); // the first session holds the lock
+    expect(reply(out, 2)).toMatchObject({ ok: false, message: 'bc:targetInUse' });
+    await first(req(3, 'close'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 describe('with a real session', () => {
   let dir: string;
   let p: string;

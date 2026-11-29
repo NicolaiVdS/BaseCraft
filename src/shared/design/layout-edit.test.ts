@@ -701,6 +701,22 @@ describe('mergeCells / splitCell', () => {
   });
 });
 
+describe('split and merge on a layout with its own gaps', () => {
+  const flat = () => reflow(mk([sec('detail', 'L1', 'A', 'B', 'C', 'D')], [{ ...stacked(), rowGap: 0, colGap: 0, rows: [{ section: 'detail', height: 340 }, { section: 'detail', height: 300 }] }]));
+  it('vertical: halves share the height without a gap, merge restores', () => {
+    const d = flat(), s = splitCell(d, 'L1', { row: 0, col: 1 }, 'vertical');
+    expect(readLayouts(s)[0]).toMatchObject({ rowGap: 0, colGap: 0 });
+    expect(readLayouts(s)[0].rows.map((r) => r.height)).toEqual([170, 170, 300]);
+    expect(byName(s, 'B').height).toBe(170);
+    expect(mergeCells(s, 'L1', [{ row: 0, col: 1 }, { row: 1, col: 1 }])).toEqual(d);
+  });
+  it('horizontal: halves share the width without a gap, merge restores', () => {
+    const d = flat(), s = splitCell(d, 'L1', { row: 0, col: 1 }, 'horizontal');
+    expect(readLayouts(s)[0].cols).toEqual([1000, 1500, 1500]);
+    expect(mergeCells(s, 'L1', [{ row: 0, col: 1 }, { row: 0, col: 2 }])).toEqual(d);
+  });
+});
+
 describe('padded layouts (L4 review fixes)', () => {
   const pad = (d: DesignDoc, name: string, props: Record<string, unknown>): DesignDoc =>
     ({ ...d, sections: d.sections.map((s) => ({ ...s, controls: s.controls.map((c) => (c.name === name ? { ...c, props: { ...c.props, ...props } } : c)) })) });

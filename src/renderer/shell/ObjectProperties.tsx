@@ -15,7 +15,7 @@ import { setHidden } from './nav-group-items';
 export interface HideCtl { opts: NavOptions; set(patch: Partial<NavOptions>): void }
 
 export const MAX_DESCRIPTION = 255;
-interface Target { kind: ObjectKind | 'table'; name: string; description: string; created?: string; modified?: string; source?: string /* a link's file (C1) */ }
+interface Target { kind: ObjectKind | 'table'; name: string; description: string; created?: string; modified?: string; source?: string /* a link's file (C1) */; sourceKind?: string }
 
 /** Reads the object's current properties, then shows the dialog; a saved description refreshes the pane's lists. */
 export async function showObjectProperties(modal: ModalApi, ref: { kind: ObjectKind | 'table'; name: string }, readOnly: boolean, dispatch: AppDispatch, hide?: HideCtl): Promise<void> {
@@ -23,7 +23,7 @@ export async function showObjectProperties(modal: ModalApi, ref: { kind: ObjectK
   let target: Target | undefined;
   if (kind === 'table') {
     const x = (await api.tables.list()).find((t) => sameName(t.name, ref.name));
-    if (x) target = { kind, name: x.name, description: x.description ?? '', ...(x.link ? { source: x.link.path } : {}) };
+    if (x) target = { kind, name: x.name, description: x.description ?? '', ...(x.link ? { source: x.link.path, sourceKind: x.link.kind } : {}) };
   } else {
     const o = (await api.objects.list(kind)).find((t) => sameName(t.name, ref.name));
     if (o) target = { kind, name: o.name, description: o.description ?? '', created: o.created, modified: o.modified };
@@ -59,6 +59,7 @@ function PropertiesForm({ target, region, readOnly, hide, onClose }: { target: T
       {row('type', t(`tabs.kind.${target.kind}`))}
       {row('name', target.name)}
       {target.source && <p data-testid="object-properties-source">{t('link.source', { path: target.source })}</p>}
+      {target.sourceKind && <p data-testid="object-properties-source-kind">{t(`link.kind.${target.sourceKind}`, { defaultValue: target.sourceKind })}</p>}
       <label className="modal-field">
         <span>{t('objectProperties.description')}</span>
         <textarea data-testid="object-properties-description" rows={3} maxLength={MAX_DESCRIPTION} value={text} readOnly={readOnly}

@@ -60,6 +60,19 @@ const MAX_FIELDS = 255;
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const oneChar = (v: unknown): v is string => typeof v === 'string' && [...v].length === 1 && !/[\r\n]/.test(v);
 
+/** Champs valides (copiés sans clé inconnue) ; null sinon. */
+export function validFields(fields: unknown): ImportField[] | null {
+  if (!Array.isArray(fields) || fields.length > MAX_FIELDS) return null;
+  const out: ImportField[] = [];
+  for (const f of fields) {
+    if (!isObj(f) || typeof f.name !== 'string' || [...f.name].length > 64 || !IMPORT_TYPES.includes(f.type as ImportFieldType)
+      || !INDEXED.includes(f.indexed as FieldProps['indexed']) || typeof f.skip !== 'boolean'
+      || !(f.size === undefined || (Number.isSafeInteger(f.size) && (f.size as number) >= 1 && (f.size as number) <= 255))) return null;
+    out.push({ name: f.name, type: f.type as ImportFieldType, indexed: f.indexed as FieldProps['indexed'], skip: f.skip, ...(f.size === undefined ? {} : { size: f.size as number }) });
+  }
+  return out;
+}
+
 /** Spécification valide (venue du rendu ou relue de la base), recopiée sans clé inconnue ; null sinon. */
 export function validSpec(v: unknown): ImportSpec | null {
   if (!isObj(v)) return null;
@@ -72,14 +85,8 @@ export function validSpec(v: unknown): ImportSpec | null {
     || delimiter === qualifier) return null;
   if (!Array.isArray(breaks) || breaks.length >= MAX_FIELDS
     || !breaks.every((b, i) => Number.isSafeInteger(b) && b > 0 && b <= 100000 && (i === 0 || b > breaks[i - 1]))) return null;
-  if (!Array.isArray(fields) || fields.length > MAX_FIELDS) return null;
-  const out: ImportField[] = [];
-  for (const f of fields) {
-    if (!isObj(f) || typeof f.name !== 'string' || [...f.name].length > 64 || !IMPORT_TYPES.includes(f.type as ImportFieldType)
-      || !INDEXED.includes(f.indexed as FieldProps['indexed']) || typeof f.skip !== 'boolean'
-      || !(f.size === undefined || (Number.isSafeInteger(f.size) && (f.size as number) >= 1 && (f.size as number) <= 255))) return null;
-    out.push({ name: f.name, type: f.type as ImportFieldType, indexed: f.indexed as FieldProps['indexed'], skip: f.skip, ...(f.size === undefined ? {} : { size: f.size as number }) });
-  }
+  const out = validFields(fields);
+  if (out === null) return null;
   return {
     format, delimiter, qualifier, hasHeader, encoding: encoding as ImportEncoding, dateOrder: dateOrder as LocaleInfo['dateOrder'],
     dateSep, timeSep, fourDigitYears, leadingZeros, decimalSep, thousandsSep: thousandsSep as string, breaks: [...breaks] as number[], fields: out,

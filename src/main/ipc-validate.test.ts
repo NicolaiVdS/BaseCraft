@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { join } from 'node:path';
 import { BaseFileError } from './db/file-format';
 import {
-  basePath, excelOutputPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, importSpec, importSpecOrNull, MAX_DEFINITION_CHARS, MAX_IMPORT_BYTES, MAX_PAGE_ROWS,
+  basePath, excelOutputPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_IMPORT_BYTES, MAX_PAGE_ROWS,
   lookupName, nameArg, MAX_RULE_CHARS, MAX_SORT_KEYS, objectKind, objectKindOrAll, pageRequest, relation, relationsLayout, columnWidths, saveRequest, sourcePageRequest, sourceRef, str,
   strOrNull, sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
 } from './ipc-validate';
@@ -680,5 +680,16 @@ describe('Access import report (E1)', () => {
   it('bareFileName: no folder', () => {
     expect(bareFileName('Ventes - rapport.txt')).toBe('Ventes - rapport.txt');
     for (const v of ['a/b.txt', 'a\\b.txt', '', 3]) expect(() => bareFileName(v)).toThrow('bc:invalidArgument');
+  });
+  it('link columns follow the fields list (null, or one string per field)', () => {
+    const fields = linkFields([{ name: 'A', type: 'shortText', indexed: 'no', skip: false }, { name: 'B', type: 'shortText', indexed: 'no', skip: false }]);
+    expect(linkColumns(null, fields)).toBeNull();
+    expect(linkColumns(['x', 'y'], fields)).toEqual(['x', 'y']);
+    for (const v of [['x'], ['x', 'y', 'z'], ['x', 1], 'xy', undefined]) expect(() => linkColumns(v, fields)).toThrow(INVALID);
+    expect(() => linkColumns(['x', 'y'.repeat(256)], fields)).toThrow(INVALID);
+    const many = linkFields(Array.from({ length: 255 }, () => ({ name: 'A', type: 'shortText', indexed: 'no', skip: false })));
+    expect(linkColumns(Array.from({ length: 255 }, () => 'c'), many)).toHaveLength(255);
+    expect(() => linkColumns(Array.from({ length: 256 }, () => 'c'), many)).toThrow(INVALID);
+    expect(() => linkFields([{ name: 'A' }])).toThrow(INVALID);
   });
 });

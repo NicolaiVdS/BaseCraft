@@ -7,7 +7,7 @@ import { createBaseFile, openBaseFile } from '../db/file-format';
 import { renameObject, saveObject } from '../db/objects';
 import { createTable, NameExistsError, renameTable } from '../db/schema';
 import { f, t } from '../../shared/test-fixtures';
-import { addLinks, addServerLinks, findLink, isLinkName, linkRows, relinkRows, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setServerDesign, sourceRows } from './store';
+import { addFileLinks, relinkFileRows, addLinks, addServerLinks, findLink, isLinkName, linkRows, relinkRows, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setServerDesign, sourceRows } from './store';
 
 // A 1.3 front-end in a temp folder, its data files beside it.
 let dir: string;
@@ -250,5 +250,43 @@ describe('the tables namespace', () => {
     expect(renameObject(db, 'query', 'Q', 'NOTES')).toEqual({ ok: false, reason: 'nameExists' });
     expect(saveObject(db, 'query', 'Q', def('SELECT 2'), 'Q')).toEqual({ ok: true });
     expect(saveObject(db, 'form', 'Notes', def('x'), null)).toEqual({ ok: true }); // forms have their own namespace
+  });
+});
+
+describe('file links', () => {
+  const spec = { format: 'delimited', delimiter: ';', qualifier: '"', hasHeader: true, encoding: 'utf8', dateOrder: 'DMY', dateSep: '/', timeSep: ':', fourDigitYears: true,
+    leadingZeros: false, decimalSep: ',', thousandsSep: '', breaks: [], fields: [] } as unknown as import('../../shared/import-text').ImportSpec;
+  it('stores a text link and reads it back', () => {
+    const csv = join(dir, 'prix.csv');
+    fs.writeFileSync(csv, 'a');
+    addFileLinks(db, fe, 'text', csv, [{ name: 'Prix', remote: 'prix.csv', props: { spec } }]);
+    expect(sourceRows(db)).toHaveLength(1);
+    expect(sourceRows(db)[0]!.kind).toBe('text');
+    expect(linkRows(db)[0]).toEqual({ name: 'Prix', sourceId: sourceRows(db)[0]!.id, remote: 'prix.csv', file: { text: { spec } } });
+  });
+  it('two sheets of one workbook share a source', () => {
+    const xl = join(dir, 'b.xlsx');
+    fs.writeFileSync(xl, 'a');
+    addFileLinks(db, fe, 'excel', xl, [{ name: 'Feuil1', remote: 'Feuil1', props: { hasHeader: true, fields: [] } }, { name: 'Feuil2', remote: 'Feuil2', props: { hasHeader: false, fields: [] } }]);
+    expect(sourceRows(db)).toHaveLength(1);
+    expect(linkRows(db).map((l) => l.file)).toEqual([{ excel: { hasHeader: true, fields: [] } }, { excel: { hasHeader: false, fields: [] } }]);
+  });
+  it('malformed props read as no file, without throwing', () => {
+    const csv = join(dir, 'prix.csv');
+    fs.writeFileSync(csv, 'a');
+    addFileLinks(db, fe, 'text', csv, [{ name: 'Prix', remote: 'prix.csv', props: { spec } }]);
+    db.prepare('UPDATE bc_links SET props = ?').run('{"spec": 3}');
+    expect(linkRows(db)[0]!.file).toBeUndefined();
+  });
+  it('relinkFileRows moves the source and the remote name', () => {
+    const csv = join(dir, 'prix.csv');
+    const other = join(dir, 'other.csv');
+    fs.writeFileSync(csv, 'a');
+    fs.writeFileSync(other, 'a');
+    addFileLinks(db, fe, 'text', csv, [{ name: 'Prix', remote: 'prix.csv', props: { spec } }]);
+    relinkFileRows(db, fe, ['Prix'], 'text', other, 'other.csv');
+    expect(sourceRows(db)).toHaveLength(1);
+    expect(sourceRows(db)[0]!.path).toBe(other);
+    expect(linkRows(db)[0]).toMatchObject({ remote: 'other.csv', file: { text: { spec } } });
   });
 });

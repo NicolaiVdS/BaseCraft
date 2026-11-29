@@ -1,7 +1,10 @@
 // The data process (Electron utilityProcess): the only process that opens SQLite. It holds the Session of the open base and
 // runs its calls one at a time, in their order of arrival (a single queue), so no call starts while another one waits on
 // an await: a read never sees a half-done write, and no write joins the savepoint of a running action query or import.
+import fs from 'node:fs';
 import { checkBaseFile, createBaseFile } from '../db/file-format';
+import { lockPathFor, peekLock } from '../db/lock';
+import { othersPresent } from '../db/presence';
 import { setBusyRetry } from '../db/tx';
 import { localFrontEnd } from '../db/front-end-copy';
 import { systemProbe } from '../db/location-risk';
@@ -77,6 +80,8 @@ export function createDispatcher(
         if (!target) throw new Error('bc:noBase');
         const fn = target[r.method];
         if (typeof fn !== 'function') throw new Error('bc:invalidArgument');
+        // linked Excel copies are rebuilt when their file changed; a failure never fails the request; 'interrupt' skips the queue and must not wait, 'close' has nothing to refresh
+        if (r.method !== 'interrupt' && r.method !== 'close' && typeof target.freshenFileLinks === 'function') await Promise.resolve((target.freshenFileLinks as () => unknown).call(target)).catch((e) => console.error(e));
         const call = async () => fn.apply(target, r.args);
         try {
           value = await call().catch(async (e) => {
@@ -98,13 +103,22 @@ export function createDispatcher(
   return (r) => (r.method === 'interrupt' ? Promise.resolve().then(() => run(r)) : (queue = queue.then(() => run(r))));
 }
 
+/** New database over an existing file: the save dialog already asked to replace it (as Save As). Never under another BaseCraft
+ *  that has it open (bc:targetInUse); its SQLite journals and a stale lock go with it (a hot journal would roll into the new file). */
+function replaceExisting(path: string): void {
+  if (!fs.existsSync(path)) return;
+  const held = peekLock(path);
+  if ((held && !held.stale) || othersPresent(path, '').length) throw new Error('bc:targetInUse');
+  for (const p of [path, `${path}-journal`, `${path}-wal`, `${path}-shm`, lockPathFor(path)]) fs.rmSync(p, { force: true });
+}
+
 /** The base, checked (or created) first: a file error is a `bc:<code>` rejection. Import progress and state changes go out
  *  as events; an import yields between blocks of records (the queue keeps every other call waiting meanwhile). */
 export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
   let s: Session;
   setBusyRetry(o.shared.updateRetries, o.shared.updateRetryMs);
   try {
-    if (o.create) createBaseFile(o.path, o.appVersion, o.sortOrder);
+    if (o.create) { replaceExisting(o.path); createBaseFile(o.path, o.appVersion, o.sortOrder); }
     else checkBaseFile(o.path);
     const probe = systemProbe();
     const path = o.frontEndCache && !o.create

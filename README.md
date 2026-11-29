@@ -76,6 +76,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 - Import: text files (delimited and fixed width) and Excel; export: text files and Excel; Cut, Copy and Paste of objects
 - Linked tables: link the tables of another BaseCraft file or a SQLite file, Linked Table Manager; a linked table opens in Design view read-only, after a warning (as in Access)
 - Linked Access databases (`.accdb`, `.mdb`, password-protected ones too): link their tables read-only, refreshed when the file changes
+- Linked text files (CSV, delimited, fixed width) and Excel sheets (`.xlsx`): read-only, refreshed when the file changes (see [docs/linked-files.md](docs/linked-files.md))
 - Split database: Database Tools › Split Database moves the tables to a shared data file; several workstations enter data in it at the same time, with Access's Write Conflict dialog and refresh interval (see [Split database and shared data file](#split-database-and-shared-data-file))
 - PostgreSQL linked tables: External Data › PostgreSQL links server tables over TLS; datasheets, forms and queries on them run on the server, and two people editing the same record get the Write Conflict dialog (see [PostgreSQL linked tables](#postgresql-linked-tables))
 - SQL Server linked tables: External Data › SQL Server links server tables (SQL login, encrypted connection, named instances) the same way (see [SQL Server linked tables](#sql-server-linked-tables))

@@ -2,9 +2,11 @@
 // use and kept until close. Lives in the data process with the Session: lock observation (R13) is per process.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { LinkState } from '../../shared/api';
 import { isReservedName } from '../../shared/field-types';
+import { localeInfo, type LocaleInfo } from '../../shared/locale-format';
 import { APPLICATION_ID, BaseFileError, openBaseFile, registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { acquireLock, peekLock, releaseIfOurs, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo, type LockResult } from '../db/lock';
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from '../db/location-risk';
@@ -12,17 +14,20 @@ import { joinPresence, presenceEntry, sharedRefusal } from '../db/presence';
 import { peekStartup } from '../db/startup';
 import type MDBReader from 'mdb-reader';
 import { inspectAccess, isJet3, loadAccessCache, openAccess } from './access';
-import { linkRows, ODBC, resolveSourcePath, sourceRows, type SourceKind } from './store';
+import { buildTextCache } from './file-link';
+import { linkRows, ODBC, resolveSourcePath, sourceRows, type ExcelLinkProps, type LinkRow, type SourceKind } from './store';
 
 /** shared: a data file written in shared mode, through this session's presence entry (C3 R3). */
 export interface SourceConn { db: DatabaseSync | null; writable: boolean; state: LinkState; path: string; holder?: LockInfo; stale?: boolean; risk: LocationRisk; shared?: true }
-export interface LinkedDeps { frontEnd: string; appVersion: string; sessionId: string; lockDeps?: LockDeps; probe: RiskProbe }
+export interface LinkedDeps { frontEnd: string; appVersion: string; sessionId: string; lockDeps?: LockDeps; probe: RiskProbe;
+  /** the number and date formats of the text files' values; en-US when the session gives none */ region?: LocaleInfo }
 
 export const isWritable = (p: string): boolean => {
   try { fs.accessSync(p, fs.constants.W_OK); return true; } catch { return false; }
 };
 
 const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'latin1');
+const ZIP_HEADER = Buffer.from('PK\x03\x04', 'latin1');
 const ACCESS_HEADERS = ['Standard Jet DB', 'Standard ACE DB'].map((h) => Buffer.from(h, 'latin1')); // at offset 4 (.mdb, .accdb)
 
 /** R7, from the header: a BaseCraft file (its application_id), any other SQLite file, an Access file (C2 R2), else BaseFileError
@@ -37,6 +42,15 @@ export function sourceKindOf(p: string): SourceKind {
   if (ACCESS_HEADERS.some((h) => buf.subarray(4, 4 + h.length).equals(h))) return 'access';
   if (n < 100 || !buf.subarray(0, 16).equals(SQLITE_HEADER)) throw new BaseFileError('cannotOpen');
   return buf.readUInt32BE(68) === APPLICATION_ID ? 'basecraft' : 'sqlite';
+}
+
+/** An .xlsx or .xlsm file is a zip: it starts with PK\x03\x04 (the extension is never trusted). */
+export function isZip(p: string): boolean {
+  const buf = Buffer.alloc(4);
+  try {
+    const fd = fs.openSync(p, 'r');
+    try { return fs.readSync(fd, buf, 0, 4, 0) === 4 && buf.equals(ZIP_HEADER); } finally { fs.closeSync(fd); }
+  } catch { return false; }
 }
 
 /** The bc_* catalog as empty TEMP tables, so tableDesign, readRows and the write layer find it without writing to the file:
@@ -112,9 +126,11 @@ const realKey = (p: string) => {
   return process.platform === 'win32' ? r.toLowerCase() : r;
 };
 
-/** stamp (C2 R4): an Access source's file size, modification time and linked names when its copy was built. lockBase: the
+/** stamp (C2 R4): sha1 of a copy-source's file size, modification time and linked rows (Access: names; text, Excel: name, remote
+ *  and props, so a changed spec rebuilds) when its copy was built. lockBase: the
  *  lock.ts base path of `lock` when it is a presence entry (C3 R2), else the file itself. */
 type Entry = SourceConn & { lock?: HeldLock; lockBase?: string; kind: SourceKind | typeof ODBC; stamp?: string };
+const COPIES: (SourceKind | typeof ODBC)[] = ['access', 'text', 'excel']; // sources read through an in-memory copy
 /** D1: the credential key (RemoteSources' `<scheme>://` form) and the "path" of an ODBC source. */
 export const odbcKey = (sourceId: string): string => `odbc://${sourceId}`;
 
@@ -125,6 +141,8 @@ export class LinkedSources {
   private readonly passwords = new Map<string, string>();
   /** Replaced Access copies, kept open until the next tick() or close(): a caller of this request may still hold one (m1). */
   private retired: DatabaseSync[] = [];
+  /** Excel sources whose last build failed: the stamp it failed at (staleExcel does not retry it until the file changes). */
+  private readonly failedFile = new Map<string, string>();
 
   constructor(private readonly front: () => DatabaseSync, private readonly deps: LinkedDeps) {}
 
@@ -138,11 +156,16 @@ export class LinkedSources {
     const risk = detectLocationRisk(p, this.deps.probe);
     const failed = (state: LinkState): SourceConn => ({ db: null, writable: false, state, path: p, risk });
     if (!row) return failed('cannotOpen');
-    if (row.kind !== 'basecraft' && row.kind !== 'sqlite' && row.kind !== 'access') return failed('unsupportedKind');
+    if (row.kind !== 'basecraft' && row.kind !== 'sqlite' && row.kind !== 'access' && row.kind !== 'text' && row.kind !== 'excel') return failed('unsupportedKind');
     const kind = row.kind;
     if (!fs.existsSync(p)) return failed('missingFile');
     // the front-end itself: acquireLock would adopt its lock (same session id), and close() would release it
     if (samePath(p, this.deps.frontEnd)) return failed('cannotOpen');
+    // an Excel copy is built by the session (async) and installed by setFileCache: none installed, or a failed build, is cannotOpen
+    if (kind === 'excel') return failed('cannotOpen');
+    if (kind === 'text') {
+      try { return this.connectText(sourceId, p, risk); } catch (e) { return failed(stateOf(e)); }
+    }
     try {
       if (sourceKindOf(p) !== kind) return failed('cannotOpen');
     } catch (e) { return failed(stateOf(e)); }
@@ -214,17 +237,31 @@ export class LinkedSources {
     return e;
   }
 
-  /** C2 R4: the file's size and modification time, and the remote names the front-end links from this source. */
-  private stampOf(sourceId: string, p: string): { stamp: string; names: string[] } {
+  /** C2 R4: the stamp of the copy a source's file and linked rows give now, and its links. */
+  private stampOf(sourceId: string, p: string, kind: SourceKind): { stamp: string; links: LinkRow[]; names: string[] } {
     const st = fs.statSync(p);
-    const names = linkRows(this.front()).filter((l) => l.sourceId === sourceId).map((l) => l.remote);
-    return { stamp: JSON.stringify([st.size, st.mtimeMs, names]), names };
+    const links = linkRows(this.front()).filter((l) => l.sourceId === sourceId);
+    const names = links.map((l) => l.remote);
+    const rows = kind === 'access' ? names : links.map((l) => [l.name, l.remote, l.file ?? null]);
+    return { stamp: createHash('sha1').update(JSON.stringify([st.size, st.mtimeMs, rows])).digest('hex'), links, names };
+  }
+
+  /** A text source is an in-memory copy of its file's tables, like an Access one (bc:fileTooLarge, bc:linkUnavailable: thrown,
+   *  so cannotOpen). */
+  private connectText(sourceId: string, p: string, risk: LocationRisk): Entry {
+    const { stamp, links } = this.stampOf(sourceId, p, 'text'); // before the read: a save during it is seen by the next use
+    const db = buildTextCache(p, links.map((l) => ({ name: l.name, props: (l.file && 'text' in l.file ? l.file.text : undefined) as never })),
+      this.deps.region ?? localeInfo('en-US'));
+    const e: Entry = { db, writable: false, state: 'ok', path: p, risk, kind: 'text', stamp };
+    this.opens++;
+    this.conns.set(sourceId, e);
+    return e;
   }
 
   /** C2 R3: an Access source is an in-memory copy of its linked tables (query_only): never writable, no lock, nothing written
    *  beside the file. Throws when it cannot be read; a linked name gone from the file is missingTable (where()). */
   private connectAccess(sourceId: string, p: string, risk: LocationRisk): Entry {
-    const { stamp, names } = this.stampOf(sourceId, p); // before the read: a save during it is seen by the next use
+    const { stamp, names } = this.stampOf(sourceId, p, 'access'); // before the read: a save during it is seen by the next use
     const r = openAccess(p, this.passwords.get(realKey(p))); // its errors carry the path only, never the password
     let db: DatabaseSync;
     try { ({ db } = loadAccessCache(r, names)); } catch (e) { console.error(e); throw e; } // m3: cannotOpen, with a trace
@@ -234,17 +271,18 @@ export class LinkedSources {
     return e;
   }
   private fresh(sourceId: string, c: Entry): boolean {
-    try { return this.stampOf(sourceId, c.path).stamp === c.stamp; } catch { return false; }
+    try { return this.stampOf(sourceId, c.path, c.kind as SourceKind).stamp === c.stamp; } catch { return false; }
   }
 
   /** Opened once and cached; never throws (state says why; a failure is not cached: the next use tries again). `write`: try the
    *  lock; false: read-only, no lock. A cached source whose file is gone (renamed or deleted under it) is closed and reported.
-   *  An Access source whose file or linked names changed is rebuilt (C2 R4; ponytail: one stat per use, a minimum interval if a
+   *  An Access or text source whose file or linked rows changed is rebuilt (C2 R4; ponytail: one stat per use, a minimum interval if a
    *  share makes it slow); the old copy is retired, not closed: this request may still be reading it. */
   open(sourceId: string, write: boolean): SourceConn {
     const c = this.conns.get(sourceId);
-    if (c && (c.kind === ODBC || (fs.existsSync(c.path) && (c.kind !== 'access' || this.fresh(sourceId, c))))) return c;
-    if (c?.kind === 'access') {
+    const valid = (e: Entry) => e.kind === ODBC || (fs.existsSync(e.path) && (e.kind === 'excel' ? isZip(e.path) : e.kind === 'access' || e.kind === 'text' ? this.fresh(sourceId, e) : true));
+    if (c && valid(c)) return c;
+    if (c && COPIES.includes(c.kind)) {
       this.conns.delete(sourceId);
       if (c.db) this.retired.push(c.db);
     } else if (c) this.drop(sourceId);
@@ -257,6 +295,43 @@ export class LinkedSources {
     if (old?.db) this.retired.push(old.db);
     this.opens++;
     this.conns.set(sourceId, { db, writable: false, state: 'ok', path: odbcKey(sourceId), risk: 'local', kind: ODBC });
+  }
+
+  /** The Excel sources the front-end links whose installed copy is not the one the file and the links give now (or has none, and
+   *  did not fail at this stamp): the session builds them (async) and installs them with setFileCache / failFileCache. A missing
+   *  file, or one that is no zip, is left out: open reports it. */
+  staleExcel(): { sourceId: string; path: string; links: { name: string; remote: string; props: ExcelLinkProps }[]; stamp: string }[] {
+    const out: ReturnType<LinkedSources['staleExcel']> = [];
+    for (const s of sourceRows(this.front())) {
+      if (s.kind !== 'excel') continue;
+      const p = resolveSourcePath(s, this.deps.frontEnd);
+      if (!isZip(p)) continue;
+      let r: ReturnType<LinkedSources['stampOf']>;
+      try { r = this.stampOf(s.id, p, 'excel'); } catch { continue; }
+      if (!r.links.length || this.conns.get(s.id)?.stamp === r.stamp || this.failedFile.get(s.id) === r.stamp) continue;
+      const links = r.links.flatMap((l) => (l.file && 'excel' in l.file ? [{ name: l.name, remote: l.remote, props: l.file.excel }] : []));
+      out.push({ sourceId: s.id, path: p, links, stamp: r.stamp });
+    }
+    return out;
+  }
+
+  /** The built copy of an Excel source (query_only, in memory): like setOdbc, the old copy is retired. */
+  setFileCache(sourceId: string, db: DatabaseSync, stamp: string): void {
+    const row = sourceRows(this.front()).find((s) => s.id === sourceId);
+    const old = this.conns.get(sourceId);
+    if (old?.db) this.retired.push(old.db);
+    this.failedFile.delete(sourceId);
+    this.opens++;
+    const p = row ? resolveSourcePath(row, this.deps.frontEnd) : '';
+    this.conns.set(sourceId, { db, writable: false, state: 'ok', path: p, risk: detectLocationRisk(p, this.deps.probe), kind: 'excel', stamp });
+  }
+
+  /** A failed build at `stamp`: not retried until the file or the links change; open reports cannotOpen. */
+  failFileCache(sourceId: string, stamp: string): void {
+    const old = this.conns.get(sourceId);
+    if (old?.db) this.retired.push(old.db);
+    this.conns.delete(sourceId);
+    this.failedFile.set(sourceId, stamp);
   }
 
   /** C2 R7: `password` kept for the session when the Access file at `p` accepts it (true), false when it refuses it. `p` must be
@@ -290,6 +365,7 @@ export class LinkedSources {
 
   /** Close, then open; takes a stale lock over (R4: the user's Refresh is the confirmation). An Access copy is rebuilt. */
   refresh(sourceId: string, write: boolean): SourceConn {
+    this.failedFile.delete(sourceId);
     this.drop(sourceId);
     return this.connectSource(sourceId, write, true);
   }

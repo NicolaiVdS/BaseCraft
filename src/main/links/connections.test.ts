@@ -11,7 +11,10 @@ import { saveStartupOptions } from '../db/startup';
 import { DEFAULT_STARTUP } from '../../shared/startup';
 import { f, t } from '../../shared/test-fixtures';
 import { LinkedSources, openPlainSqlite, sourceKindOf, type LinkedDeps } from './connections';
-import { addLinks, sourceRows } from './store';
+import { addFileLinks, addLinks, sourceRows } from './store';
+import type { ImportField } from '../../shared/import-text';
+import { defaultSpec } from '../../shared/import-text';
+import { localeInfo } from '../../shared/locale-format';
 
 // peekStartup made to fail (busy, unreadable) on a file whose header is a valid BaseCraft one: the fail-closed branch.
 const peek = vi.hoisted(() => ({ fail: null as Error | null, calls: 0 }));
@@ -304,5 +307,115 @@ describe('LinkedSources (R3, R4)', () => {
     l.tick();
     expect(() => count(held)).toThrow();
     expect(count(next)).toBe(6);
+  });
+});
+
+describe('file sources', () => {
+  const info = localeInfo('en-US');
+  const fld = (name: string, type: ImportField['type']): ImportField => ({ name, type, indexed: 'no', skip: false });
+  const fields = [fld('id', 'longInteger'), fld('nom', 'shortText')];
+  const textProps = (o = {}) => ({ spec: { ...defaultSpec(info), delimiter: ';', hasHeader: true, encoding: 'utf-8' as const, fields, ...o }, columns: ['id', 'nom'] });
+  const count = (db: DatabaseSync | null) => (db!.prepare('SELECT count(*) AS n FROM "Liste"').get() as { n: number }).n;
+  const bump = (p: string) => { const t = new Date(Date.now() + 5000 + Math.random() * 1000); fs.utimesSync(p, t, t); };
+  let csv: string;
+  beforeEach(() => {
+    csv = join(dir, 'liste.csv');
+    writeFileSync(csv, 'id;nom\r\n1;A\r\n2;B');
+    addFileLinks(front, fe, 'text', csv, [{ name: 'Liste', remote: 'liste', props: textProps() }]);
+  });
+
+  it('a text link is read-only, rebuilt when the file changes, the old copy kept until tick()', () => {
+    const l = sources();
+    const first = l.open(idOf('text'), false);
+    expect(first).toMatchObject({ state: 'ok', writable: false });
+    expect(count(first.db)).toBe(2);
+    writeFileSync(csv, 'id;nom\r\n1;A\r\n2;B\r\n3;C');
+    bump(csv);
+    const next = l.open(idOf('text'), false).db;
+    expect(next).not.toBe(first.db);
+    expect([count(first.db), count(next)]).toEqual([2, 3]);
+    l.tick();
+    expect(() => count(first.db)).toThrow();
+    expect(fs.readdirSync(dir).filter((n) => /lock|\.tmp|-journal/.test(n))).toEqual([]); // nothing written beside the file
+  });
+
+  it('a deleted text file is missingFile, ok again when it is back', () => {
+    const l = sources();
+    const id = idOf('text');
+    l.open(id, false);
+    const saved = readFileSync(csv);
+    fs.unlinkSync(csv);
+    expect(l.open(id, false).state).toBe('missingFile');
+    writeFileSync(csv, saved);
+    expect(l.open(id, false).state).toBe('ok');
+  });
+
+  it('a spec changed in bc_links.props rebuilds the copy', () => {
+    const l = sources();
+    const id = idOf('text');
+    const a = l.open(id, false).db;
+    front.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(JSON.stringify(textProps({ hasHeader: false })), 'Liste');
+    const b = l.open(id, false).db;
+    expect(b).not.toBe(a);
+    expect(count(b)).toBe(3);
+  });
+
+  it('a damaged text link reads cannotOpen', () => {
+    front.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run('{}', 'Liste');
+    expect(sources().open(idOf('text'), false).state).toBe('cannotOpen');
+  });
+
+  describe('excel', () => {
+    let xlsx: string;
+    const xprops = { hasHeader: true, fields, columns: ['id', 'nom'] };
+    const stamped = () => { const l = sources(); return { l, id: idOf('excel') }; };
+    beforeEach(() => {
+      xlsx = join(dir, 'classeur.xlsx');
+      writeFileSync(xlsx, Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.from('rest')]));
+      addFileLinks(front, fe, 'excel', xlsx, [{ name: 'Feuille', remote: 'Feuil1', props: xprops }]);
+    });
+
+    it('cannotOpen until a built copy is installed, listed by staleExcel, then ok and not listed; touched: listed again', () => {
+      const { l, id } = stamped();
+      expect(l.open(id, false).state).toBe('cannotOpen');
+      const [s] = l.staleExcel();
+      expect(s).toMatchObject({ sourceId: id, path: xlsx, links: [{ name: 'Feuille', remote: 'Feuil1', props: xprops }] });
+      const db = new DatabaseSync(':memory:');
+      l.setFileCache(id, db, s.stamp);
+      expect(l.open(id, false)).toMatchObject({ state: 'ok', writable: false, db });
+      expect(l.staleExcel()).toEqual([]);
+      bump(xlsx);
+      expect(l.staleExcel()).toHaveLength(1);
+      expect(l.open(id, false).db).toBe(db); // served until the session installs the new copy
+      const db2 = new DatabaseSync(':memory:');
+      l.setFileCache(id, db2, l.staleExcel()[0].stamp);
+      expect(l.open(id, false).db).toBe(db2);
+      expect(() => db.prepare('SELECT 1').get()).not.toThrow(); // retired, not closed
+      l.tick();
+      expect(() => db.prepare('SELECT 1').get()).toThrow();
+    });
+
+    it('a source that is not a zip is cannotOpen and not listed', () => {
+      writeFileSync(xlsx, 'a,b\n1,2');
+      const { l, id } = stamped();
+      expect(l.open(id, false).state).toBe('cannotOpen');
+      expect(l.staleExcel()).toEqual([]);
+    });
+
+    it('a missing file is missingFile and not listed', () => {
+      const { l, id } = stamped();
+      fs.unlinkSync(xlsx);
+      expect(l.staleExcel()).toEqual([]);
+      expect(l.open(id, false).state).toBe('missingFile');
+    });
+
+    it('a failed build is not retried until the file changes', () => {
+      const { l, id } = stamped();
+      l.failFileCache(id, l.staleExcel()[0].stamp);
+      expect(l.staleExcel()).toEqual([]);
+      expect(l.open(id, false).state).toBe('cannotOpen');
+      bump(xlsx);
+      expect(l.staleExcel()).toHaveLength(1);
+    });
   });
 });

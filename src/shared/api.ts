@@ -4,7 +4,7 @@ import type { SortOrderId } from './sort-orders';
 import type { CellInput, FieldErrorCode, SqlValue } from './coerce';
 import type { DesignError, TableDesign } from './field-types';
 import type { ExcelPreview, ExportResult, ExportSource, ExportTextSpec, SavedExport, SavedImport } from './exchange';
-import type { ImportPlan, ImportProgress, ImportResult, ImportSpec, TextPreview } from './import-text';
+import type { ImportField, ImportPlan, ImportProgress, ImportResult, ImportSpec, TextPreview } from './import-text';
 import type { OdbcRequest } from './odbc';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource } from './access-import';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from './migrate';
@@ -354,6 +354,8 @@ export const CH = {
   importPreview: 'bc:importText:preview',
   importRun: 'bc:importText:run',
   importProgress: 'bc:importText:progress', // main → renderer, during run
+  linkText: 'bc:importText:link',
+  linkExcel: 'bc:importExcel:link',
   importExcelPick: 'bc:importExcel:pick',
   importExcelPreview: 'bc:importExcel:preview',
   importExcelRun: 'bc:importExcel:run',
@@ -666,6 +668,8 @@ export interface BasecraftApi {
     /** spec null : tout est détecté. */
     preview(path: string, spec: ImportSpec | null): Promise<TextPreview>;
     run(path: string, plan: ImportPlan): Promise<ImportResult>;
+    /** Link the file read-only as table `name` (read at each refresh); `columns`: the file's columns the spec's fields follow, null: by position. */
+    link(path: string, spec: ImportSpec, name: string, columns: string[] | null): Promise<LinkResult>;
     onProgress(cb: (p: ImportProgress) => void): () => void;
     specs(): Promise<Record<string, ImportSpec>>;
     saveSpec(name: string, spec: ImportSpec): Promise<void>;
@@ -678,6 +682,7 @@ export interface BasecraftApi {
     pickFile(kind?: 'xml'): Promise<string | null>;
     preview(path: string, sheet: string | null, hasHeader: boolean | null): Promise<ExcelPreview>;
     run(path: string, sheet: string, hasHeader: boolean, plan: ImportPlan): Promise<ImportResult>;
+    link(path: string, sheet: string, hasHeader: boolean, fields: ImportField[], name: string, columns: string[] | null): Promise<LinkResult>;
   };
   /** Queries, forms, reports, macros, modules. Names: sameName; a query and a table cannot share a name. Writes on a
    *  read-only base resolve { ok: false, reason: 'readOnly' }. */
@@ -765,7 +770,7 @@ export interface BasecraftApi {
    *  is taken over, R4) and is the only one the Runtime has (R15). relink (R9): every name's table must be in the file. */
   links: {
     /** first (C2 R10): the file picker's filter shown first. */
-    pick(first?: LinkFileInfo['kind']): Promise<string | null>;
+    pick(first?: LinkFileInfo['kind'] | 'text' | 'excel'): Promise<string | null>;
     inspect(path: string): Promise<LinkFileInfo>;
     create(path: string, names: string[]): Promise<LinkResult>;
     list(): Promise<LinkInfo[]>;
