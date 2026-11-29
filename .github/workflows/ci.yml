@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on hold since 2026-10-27 until the owner reactivates it: add macos-latest back here.
-        os: [windows-latest, ubuntu-latest]
+        # macOS (2026-11-29): build and unit tests only, no e2e or benches (owner: no interactive session); unsigned installers.
+        os: [windows-latest, ubuntu-latest, macos-latest]
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false
     # Live PostgreSQL tests (G3), Linux only: service containers need a Linux runner, and an empty image is not started.
@@ -89,9 +89,11 @@ jobs:
           BASECRAFT_PG_TEST_URL: postgres://basecraft:basecraft@localhost:5432/basecraft_test?sslmode=require
           BASECRAFT_MSSQL_TEST_URL: sqlserver://sa:BasecraftCi2026@localhost:1433/master?tls=require
       - name: e2e
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         run: npm run e2e
+      # The strict bench reads the e2e output: none on macOS.
       - name: Benches
+        if: runner.os != 'macOS'
         run: npm run bench
         env:
           BASECRAFT_BENCH_STRICT: 1
@@ -121,11 +123,14 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
           retention-days: 7
-      # BaseCraft Runtime: second product, same sources (e2e above already built and ran it); when macOS returns, add its Runtime step here.
+      # BaseCraft Runtime: second product, same sources (e2e above already built and ran it, except on macOS).
       - run: npx electron-vite build --mode runtime
       - name: Runtime installers (Windows)
         if: runner.os == 'Windows'
         run: npx electron-builder --config electron-builder.runtime.cjs --win --x64 --publish never
+      - name: Runtime installers (macOS)
+        if: runner.os == 'macOS'
+        run: npx electron-builder --config electron-builder.runtime.cjs --mac --arm64 --publish never
       # ponytail: same .deb limitation as the full application above.
       - name: Runtime installers (Linux)
         if: runner.os == 'Linux'
