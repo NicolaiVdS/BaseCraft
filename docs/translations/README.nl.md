@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft brengt de Access-manier van kleine gegevenstoepassingen bouwen terug — tabellen, query's, formulieren, rapporten, macro's en code — met een moderne interface en zonder aan Windows gebonden te zijn. Alles wat een database bevat, staat in **één bestand**, een gewone SQLite-database die elk SQLite-hulpmiddel nog kan openen.
 
-> **Status: vroege ontwikkeling.** Fase A tot en met D zijn voltooid in preview 0.5.0, en fase F (laatste ontwerpfuncties voor formulieren en rapporten) is bezig: tabvolgorde, thema's, afbeeldingen en grafieken zijn klaar. Verwacht brekende wijzigingen vóór 1.0.
+> **Status: vroege ontwikkeling.** Fase A tot en met F zijn voltooid in preview 0.6.0, inclusief Access-import. Verwacht brekende wijzigingen vóór 1.0.
 
 ## Schermafbeeldingen
 
@@ -83,8 +83,8 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 | **B — Automatiseren en verspreiden** ✅ | Gebeurtenissen, macro's, AutoExec, BaseCraft Runtime (een database uitvoeren zonder ontwerptoegang) |
 | **C — Samenwerken** ✅ | Gekoppelde tabellen op PostgreSQL, SQL Server, SQLite en Access; gesplitste database en gedeeld gegevensbestand met optimistische vergrendeling; pass-through-query's; migratiewizard naar een server |
 | **D — Python** ✅ | Python-code (Pyodide) in plaats van VBA, met BaseCraft-objecten: modules, Direct-venster, gebeurtenissen, Python-functies in expressies, macro's omzetten naar Python |
-| **E — Access-import** | Tabellen, gegevens, query's, formulieren, rapporten en macro's uit `.mdb` / `.accdb` |
-| **F — Laatste functies voor formulieren en rapporten** 🚧 | Klaar: tabvolgorde, thema's, afbeeldingen, grafieken (ECharts); daarna: de overige ontwerpfuncties |
+| **E — Access-import** ✅ | Tabellen, gegevens, relaties, query's, formulieren, rapporten en macro's uit `.mdb` / `.accdb`, gekoppelde tabellen opnieuw gekoppeld, VBA bewaard als Python met commentaar, met een importrapport |
+| **F — Laatste functies voor formulieren en rapporten** ✅ | Tabvolgorde, thema's, afbeeldingen, grafieken (ECharts) |
 
 Niet gepland: VBA-compatibiliteit, gelijktijdig ontwerpen door meerdere personen, een web- of mobiele versie.
 

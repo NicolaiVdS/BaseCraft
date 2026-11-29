@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft riporta il modo di Access di costruire piccole applicazioni di dati — tabelle, query, maschere, report, macro e codice — con un'interfaccia moderna e senza essere legati a Windows. Tutto ciò che un database contiene vive in **un unico file**, un semplice database SQLite che qualsiasi strumento SQLite può ancora aprire.
 
-> **Stato: sviluppo iniziale.** Le fasi da A a D sono complete nell'anteprima 0.5.0, e la fase F (ultime funzioni di progettazione di maschere e report) è in corso: ordine di tabulazione, temi, immagini e grafici sono fatti. Aspettati modifiche incompatibili prima della 1.0.
+> **Stato: sviluppo iniziale.** Le fasi da A a F sono complete nell'anteprima 0.6.0, importazione da Access inclusa. Aspettati modifiche incompatibili prima della 1.0.
 
 ## Schermate
 
@@ -83,8 +83,8 @@ L'obiettivo: un buon utente di Excel, senza scrivere codice, costruisce in un po
 | **B — Automatizzare e distribuire** ✅ | Eventi, macro, AutoExec, BaseCraft Runtime (eseguire un database senza accesso alla progettazione) |
 | **C — Lavorare insieme** ✅ | Tabelle collegate su PostgreSQL, SQL Server, SQLite e Access; database suddiviso e file dati condiviso con blocco ottimistico; query pass-through; procedura guidata di migrazione verso un server |
 | **D — Python** ✅ | Codice Python (Pyodide) al posto di VBA, con gli oggetti BaseCraft: moduli, finestra Immediata, eventi, funzioni Python nelle espressioni, conversione delle macro in Python |
-| **E — Importazione da Access** | Tabelle, dati, query, maschere, report e macro da `.mdb` / `.accdb` |
-| **F — Ultime funzioni di maschere e report** 🚧 | Fatto: ordine di tabulazione, temi, immagini, grafici (ECharts); prossimo: le altre funzioni di progettazione |
+| **E — Importazione da Access** ✅ | Tabelle, dati, relazioni, query, maschere, report e macro da `.mdb` / `.accdb`, tabelle collegate ricollegate, VBA conservato come Python commentato, con un rapporto di importazione |
+| **F — Ultime funzioni di maschere e report** ✅ | Ordine di tabulazione, temi, immagini, grafici (ECharts) |
 
 Non previsti: compatibilità con VBA, progettazione simultanea da parte di più persone, una versione web o mobile.
 

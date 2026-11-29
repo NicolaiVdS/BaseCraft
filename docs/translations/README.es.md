@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft recupera la forma de construir pequeñas aplicaciones de datos al estilo Access (tablas, consultas, formularios, informes, macros y código) con una interfaz moderna y sin depender de Windows. Todo lo que contiene una base de datos vive en **un único archivo**, que es una base de datos SQLite normal que cualquier herramienta SQLite puede seguir abriendo.
 
-> **Estado: desarrollo temprano.** Las etapas A a D están completas en la versión preliminar 0.5.0, y la etapa F (últimas funciones de diseño de formularios e informes) está en curso: orden de tabulación, temas, imágenes y gráficos están hechos. Se esperan cambios incompatibles antes de la 1.0.
+> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.6.0, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
 
 ## Capturas de pantalla
 
@@ -83,8 +83,8 @@ El objetivo: que un buen usuario de Excel, sin escribir código, construya en un
 | **B — Automatizar y distribuir** ✅ | Eventos, macros, AutoExec, BaseCraft Runtime (ejecutar una base de datos sin acceso al diseño) |
 | **C — Trabajar en equipo** ✅ | Tablas vinculadas en PostgreSQL, SQL Server, SQLite y Access; base de datos dividida y archivo de datos compartido con bloqueo optimista; consultas de paso a través; asistente de migración a un servidor |
 | **D — Python** ✅ | Código Python (Pyodide) en lugar de VBA, con objetos de BaseCraft: módulos, ventana Inmediato, eventos, funciones Python en expresiones, convertir macros a Python |
-| **E — Importación de Access** | Tablas, datos, consultas, formularios, informes y macros desde `.mdb` / `.accdb` |
-| **F — Últimas funciones de formularios e informes** 🚧 | Hecho: orden de tabulación, temas, imágenes, gráficos (ECharts); a continuación: las demás funciones de diseño |
+| **E — Importación de Access** ✅ | Tablas, datos, relaciones, consultas, formularios, informes y macros desde `.mdb` / `.accdb`, tablas vinculadas revinculadas, VBA conservado como Python comentado, con un informe de importación |
+| **F — Últimas funciones de formularios e informes** ✅ | Orden de tabulación, temas, imágenes, gráficos (ECharts) |
 
 No previsto: compatibilidad con VBA, diseño simultáneo por varias personas, una versión web o móvil.
 

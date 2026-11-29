@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft brings back the Access way of building small data applications — tables, queries, forms, reports, macros and code — with a modern interface, and without being tied to Windows. Everything a database contains lives in **a single file**, which is a plain SQLite database that any SQLite tool can still open.
 
-> **Status: early development.** Stages A to D are complete in preview 0.5.0, and stage F (last form and report design features) is under way: tab order, themes, images and charts are done. Expect breaking changes before 1.0.
+> **Status: early development.** Stages A to F are complete in preview 0.6.0, Access import included. Expect breaking changes before 1.0.
 
 ## Screenshots
 
@@ -98,8 +98,8 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 | **B — Automate and distribute** ✅ | Events, macros, AutoExec, BaseCraft Runtime (run a database without design access) |
 | **C — Work together** ✅ | Linked tables on PostgreSQL, SQL Server, SQLite and Access; split database and shared data file with optimistic locking; pass-through queries; migration wizard to a server |
 | **D — Python** ✅ | Python code (Pyodide) in place of VBA, with BaseCraft objects: modules, Immediate window, events, Python functions in expressions, Convert Macros to Python |
-| **E — Access import** | Tables, data, queries, forms, reports and macros from `.mdb` / `.accdb` |
-| **F — Last form and report features** 🚧 | Done: tab order, themes, images, charts (ECharts); next: the remaining design features |
+| **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA kept as commented Python, with an import report |
+| **F — Last form and report features** ✅ | Tab order, themes, images, charts (ECharts) |
 
 Not planned: VBA compatibility, concurrent design by several people, a web or mobile version.
 

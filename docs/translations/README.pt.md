@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 O BaseCraft traz de volta o jeito Access de criar pequenos aplicativos de dados — tabelas, consultas, formulários, relatórios, macros e código — com uma interface moderna e sem depender do Windows. Tudo o que um banco de dados contém fica em **um único arquivo**, que é um banco de dados SQLite comum, ainda aberto por qualquer ferramenta SQLite.
 
-> **Status: desenvolvimento inicial.** As etapas A a D estão concluídas na prévia 0.5.0, e a etapa F (últimos recursos de design de formulários e relatórios) está em andamento: ordem de tabulação, temas, imagens e gráficos estão prontos. Espere mudanças incompatíveis antes da 1.0.
+> **Status: desenvolvimento inicial.** As etapas A a F estão concluídas na prévia 0.6.0, com a importação do Access incluída. Espere mudanças incompatíveis antes da 1.0.
 
 ## Capturas de tela
 
@@ -83,8 +83,8 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 | **B — Automatizar e distribuir** ✅ | Eventos, macros, AutoExec, BaseCraft Runtime (executar um banco de dados sem acesso ao design) |
 | **C — Trabalhar em conjunto** ✅ | Tabelas vinculadas em PostgreSQL, SQL Server, SQLite e Access; banco de dados dividido e arquivo de dados compartilhado com bloqueio otimista; consultas pass-through; assistente de migração para um servidor |
 | **D — Python** ✅ | Código Python (Pyodide) no lugar do VBA, com objetos do BaseCraft: módulos, janela Imediata, eventos, funções Python em expressões, converter macros em Python |
-| **E — Importação do Access** | Tabelas, dados, consultas, formulários, relatórios e macros de `.mdb` / `.accdb` |
-| **F — Últimos recursos de formulários e relatórios** 🚧 | Pronto: ordem de tabulação, temas, imagens, gráficos (ECharts); a seguir: os demais recursos de design |
+| **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA mantido como Python comentado, com um relatório de importação |
+| **F — Últimos recursos de formulários e relatórios** ✅ | Ordem de tabulação, temas, imagens, gráficos (ECharts) |
 
 Fora do planejamento: compatibilidade com VBA, design simultâneo por várias pessoas, versão web ou móvel.
 

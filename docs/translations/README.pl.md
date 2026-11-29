@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft przywraca sposób budowania małych aplikacji danych znany z Accessa — tabele, kwerendy, formularze, raporty, makra i kod — we współczesnym interfejsie i bez przywiązania do Windows. Wszystko, co zawiera baza danych, mieści się w **jednym pliku**, który jest zwykłą bazą SQLite, nadal możliwą do otwarcia w dowolnym narzędziu SQLite.
 
-> **Status: wczesny etap rozwoju.** Etapy od A do D są ukończone w wersji zapoznawczej 0.5.0, a etap F (ostatnie funkcje projektowania formularzy i raportów) jest w toku: kolejność tabulacji, motywy, obrazy i wykresy są gotowe. Przed wersją 1.0 spodziewaj się zmian łamiących zgodność.
+> **Status: wczesny etap rozwoju.** Etapy od A do F są ukończone w wersji zapoznawczej 0.6.0, wraz z importem z Accessa. Przed wersją 1.0 spodziewaj się zmian łamiących zgodność.
 
 ## Zrzuty ekranu
 
@@ -83,8 +83,8 @@ Cel: dobry użytkownik Excela, bez pisania kodu, w jedno popołudnie buduje mał
 | **B — Automatyzuj i dystrybuuj** ✅ | Zdarzenia, makra, AutoExec, BaseCraft Runtime (uruchamianie bazy bez dostępu do projektowania) |
 | **C — Pracuj razem** ✅ | Tabele połączone z PostgreSQL, SQL Server, SQLite i Access; podzielona baza danych i wspólny plik danych z blokowaniem optymistycznym; kwerendy przekazujące; kreator migracji do serwera |
 | **D — Python** ✅ | Kod w Pythonie (Pyodide) zamiast VBA, z obiektami BaseCraft: moduły, okno Immediate, zdarzenia, funkcje Pythona w wyrażeniach, konwersja makr na Pythona |
-| **E — Import z Accessa** | Tabele, dane, kwerendy, formularze, raporty i makra z plików `.mdb` / `.accdb` |
-| **F — Ostatnie funkcje formularzy i raportów** 🚧 | Gotowe: kolejność tabulacji, motywy, obrazy, wykresy (ECharts); dalej: pozostałe funkcje projektowania |
+| **E — Import z Accessa** ✅ | Tabele, dane, relacje, kwerendy, formularze, raporty i makra z plików `.mdb` / `.accdb`, tabele połączone łączone ponownie, VBA zachowany jako skomentowany Python, z raportem importu |
+| **F — Ostatnie funkcje formularzy i raportów** ✅ | Kolejność tabulacji, motywy, obrazy, wykresy (ECharts) |
 
 Nie planujemy: zgodności z VBA, równoczesnego projektowania przez kilka osób, wersji internetowej ani mobilnej.
 
