@@ -86,8 +86,9 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 | **D — Python** ✅ | Código Python (Pyodide) no lugar do VBA, com objetos do BaseCraft: módulos, janela Imediata, eventos, funções Python em expressões, converter macros em Python |
 | **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA mantido como Python comentado, com um relatório de importação |
 | **F — Últimos recursos de formulários e relatórios** ✅ | Ordem de tabulação, temas, imagens, gráficos (ECharts) |
+| **G — Execução no navegador** (0.9.0) | Formulários e relatórios usados em um navegador web (sem design), com back-end PostgreSQL ou SQL Server, contas e permissões |
 
-Fora do planejamento: compatibilidade com VBA, design simultâneo por várias pessoas, versão web ou móvel.
+Fora do planejamento: executar VBA (a partir da 0.8.0 ele é traduzido para Python na importação), design simultâneo por várias pessoas, design em um navegador web, versão móvel.
 
 ## Download
 

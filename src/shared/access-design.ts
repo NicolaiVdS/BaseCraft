@@ -118,8 +118,21 @@ const CARRIED_ELSEWHERE = new Set(['RecordSource', 'Name']);   // RecordSource: 
 
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
 // Pure bookkeeping, no visible effect: theme indexes, VBA's procedure prefix, web/SharePoint publishing, the design grid, quick-style presets (their colours are carried), the numeric twin of RowSourceType.
-const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right))$/.test(n)
+// Also without effect once imported: what only the design views use (AllowDesignChanges, obsolete; ShowPageMargins, FitToScreen and a section's AutoHeight, Layout view), the twins
+// (UnicodeAccessKey of AccessKey, DatasheetGridlinesColor12 of DatasheetGridlinesColor) and the caches (ObjectPalette of a picture, BaseInfo of a RowSource, ColLCID).
+const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColLCID)$/.test(n)
   || /(ThemeColorIndex|Tint|Shade)$/.test(n) || n.startsWith('Prt');
+/** A value that changes nothing here: a setting that is off for a thing BaseCraft does not have, the datasheet look of an object that never shows as a datasheet,
+ *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width in a report. */
+const OFF_IS_NOTHING = new Set(['FilterOnLoad', 'OrderByOn', 'AllowDatasheetView', 'DividingLines']);
+function moot(n: string, target: PropertyTarget, kind: 'form' | 'report', x: X): boolean {
+  const root = target === 'form' || target === 'report';
+  if (OFF_IS_NOTHING.has(n) && root) return x.get(n) === 0 || (kind === 'report' && n !== 'FilterOnLoad' && n !== 'OrderByOn');   // a report has no datasheet view and no dividing lines
+  if (/^Datasheet/.test(n) && root) return kind === 'report' || (x.get('DefaultView') !== 2 && x.get('AllowDatasheetView') === 0);
+  if (n === 'Left' || n === 'Top') return root;
+  if (n === 'TabIndex') return target === 'image';
+  return n === 'ColumnWidth' && kind === 'report';
+}
 /** The property says what Access would give without it. */
 function restates(b: AccessBlock, n: string, defaults: ReadonlyMap<string, AccessBlock>): boolean {
   const own = b.props.get(n);
@@ -179,7 +192,7 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
       for (const note of notes) c.notes.push({ code: 'macroNote', part: `${owner}.${m[1]}${'part' in note ? `: ${note.part}` : ''}`, reason: note.code });
     } catch { c.notes.push({ code: 'eventDropped', part: `${owner}.${m[1]}`, reason: 'embeddedMacro' }); }
   }
-  for (const n of b.props.keys()) if (!done.has(n) && !CARRIED_ELSEWHERE.has(n) && !silent(n) && !restates(b, n, c.defaults)) { if (held && LAYOUT_PROPS.has(n)) held.push(n); else bump(c.ignored, n); }   // a layout property waits for the layout's fate (counted when it is left out)
+  for (const n of b.props.keys()) if (!done.has(n) && !CARRIED_ELSEWHERE.has(n) && !silent(n) && !restates(b, n, c.defaults) && !moot(n, target, kind, x)) { if (held && LAYOUT_PROPS.has(n)) held.push(n); else bump(c.ignored, n); }   // a layout property waits for the layout's fate (counted when it is left out)
   return props;
 }
 

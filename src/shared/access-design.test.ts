@@ -26,6 +26,21 @@ describe('control cap', () => {
 
 describe('measured on real applications (E4 task 6)', () => {
   const ctlBlock = (type: string, name: string, extra: string) => `    Begin ${type}\n     Name ="${name}"\n     Width =1000\n     Height =300\n${extra}    End\n`;
+  it('what changes nothing once imported is not counted: design-view settings, twins, caches, settings that are off', () => {
+    const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
+      convertAccessDesign(`Begin ${kind}\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n   AutoHeight =1\n   Begin\n${controls}   End\n  End\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');
+    const keys = (r: ReturnType<typeof root>) => [...r.ignored.keys()].sort();
+    const noise = ['AllowDesignChanges = NotDefault', 'ShowPageMargins =0', 'FitToScreen =1', 'DatasheetGridlinesColor12 =0', 'Left =100', 'Top =200', 'FilterOnLoad =0', 'AllowDatasheetView =0', 'DividingLines = NotDefault',
+      'DatasheetFontName ="Calibri"', 'DatasheetFontHeight =11', 'DatasheetGridlinesBehavior =3'];
+    const text = ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
+    expect(keys(root(noise, text))).toEqual(['AccessKey']);
+    // the same settings turned on, or the datasheet look of a form that shows as a datasheet, are still counted
+    expect(keys(root(['FilterOnLoad =1', 'OrderByOn = NotDefault']))).toEqual(['FilterOnLoad', 'OrderByOn']);
+    expect(keys(root(['DefaultView =2', 'AllowDatasheetView =0', 'DatasheetFontName ="Calibri"']))).toEqual(['DatasheetFontName']);
+    expect(keys(root(['DatasheetFontName ="Calibri"']))).toEqual(['DatasheetFontName']);   // AllowDatasheetView is on by default
+    // a report never shows as a datasheet and has no tab order worth a column width
+    expect(keys(root(['AllowDatasheetView =1', 'DatasheetFontName ="Calibri"'], ctlBlock('TextBox', 'T', '     ColumnWidth =1500\n'), 'Report'))).toEqual([]);
+  });
   it('pure bookkeeping is never counted, what has an effect still is', () => {
     const head = ['EventProcPrefix ="Form"', 'DisplayOnSharePointSite =1', 'NoSaveCTIWhenDisabled =1', 'GridY =24', 'TabularFamily =0', 'Cycle =1'].map((l) => ` ${l}\n`).join('');
     const btn = ['ThemeFontIndex =1', 'QuickStyle =10', 'QuickStyleMask =-1', 'WebImagePaddingTop =1', 'WebImagePaddingBottom =1', 'WebImagePaddingLeft =1', 'WebImagePaddingRight =1', 'HoverColor =123'].map((l) => `     ${l}\n`).join('');
@@ -104,7 +119,7 @@ describe('convertAccessDesign, forms', () => {
     expect(ignored.get('LayoutCachedLeft')).toBeUndefined();
     expect(ignored.get('IMESentenceMode')).toBeUndefined();
     expect(ignored.get('RowStart')).toBeGreaterThan(0);
-    expect(ignored.get('AllowDatasheetView')).toBe(1);
+    expect(ignored.get('AllowDatasheetView')).toBeUndefined();   // turned off: nothing to carry
   });
   it('names: duplicate, refused, missing, __proto__', () => {
     const r = convertAccessDesign(wrap('Begin TextBox\n Name ="A"\nEnd\nBegin TextBox\n Name ="a"\nEnd\nBegin TextBox\n Name ="[x]"\nEnd\nBegin TextBox\nEnd\nBegin TextBox\n Name ="__proto__"\nEnd'), 'form');

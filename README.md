@@ -101,8 +101,9 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 | **D — Python** ✅ | Python code (Pyodide) in place of VBA, with BaseCraft objects: modules, Immediate window, events, Python functions in expressions, Convert Macros to Python |
 | **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA kept as commented Python, with an import report |
 | **F — Last form and report features** ✅ | Tab order, themes, images, charts (ECharts) |
+| **G — Browser runtime** (0.9.0) | Forms and reports used in a web browser (no design), on a PostgreSQL or SQL Server back end, with accounts and rights |
 
-Not planned: VBA compatibility, concurrent design by several people, a web or mobile version.
+Not planned: running VBA (it is translated to Python at import from 0.8.0), concurrent design by several people, design in a web browser, a mobile version.
 
 ## Download
 

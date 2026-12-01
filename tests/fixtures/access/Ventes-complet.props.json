@@ -20,7 +20,11 @@
                                       "MinMaxButtons":  3,
                                       "CloseButton":  1,
                                       "PopUp":  0,
-                                      "Modal":  0
+                                      "Modal":  0,
+                                      "DividingLines":  0,
+                                      "FilterOnLoad":  0,
+                                      "OrderByOn":  0,
+                                      "AllowDatasheetView":  0
                                   },
                         "sections":  [
                                          {
@@ -978,7 +982,9 @@
                                       "MinMaxButtons":  3,
                                       "CloseButton":  1,
                                       "PopUp":  0,
-                                      "Modal":  0
+                                      "Modal":  0,
+                                      "FilterOnLoad":  0,
+                                      "OrderByOn":  0
                                   },
                         "page":  {
                                      "orientation":  1,

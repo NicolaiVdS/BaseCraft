@@ -86,8 +86,9 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 | **D — Python** ✅ | Python-code (Pyodide) in plaats van VBA, met BaseCraft-objecten: modules, Direct-venster, gebeurtenissen, Python-functies in expressies, macro's omzetten naar Python |
 | **E — Access-import** ✅ | Tabellen, gegevens, relaties, query's, formulieren, rapporten en macro's uit `.mdb` / `.accdb`, gekoppelde tabellen opnieuw gekoppeld, VBA bewaard als Python met commentaar, met een importrapport |
 | **F — Laatste functies voor formulieren en rapporten** ✅ | Tabvolgorde, thema's, afbeeldingen, grafieken (ECharts) |
+| **G — Uitvoeren in de browser** (0.9.0) | Formulieren en rapporten gebruiken in een webbrowser (zonder ontwerp), op een PostgreSQL- of SQL Server-back-end, met accounts en rechten |
 
-Niet gepland: VBA-compatibiliteit, gelijktijdig ontwerpen door meerdere personen, een web- of mobiele versie.
+Niet gepland: VBA uitvoeren (vanaf 0.8.0 wordt het bij het importeren naar Python vertaald), gelijktijdig ontwerpen door meerdere personen, ontwerpen in een webbrowser, een mobiele versie.
 
 ## Downloaden
 
