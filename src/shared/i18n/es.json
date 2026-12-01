@@ -23,7 +23,8 @@
       "light": "Claro",
       "dark": "Oscuro"
     },
-    "showList": "Mostrar lista"
+    "showList": "Mostrar lista",
+    "showCalendar": "Mostrar calendario"
   },
   "ribbon": {
     "label": "Cinta de opciones",
@@ -1712,6 +1713,7 @@
     "FontItalic": "Fuente cursiva",
     "FontUnderline": "Fuente subrayada",
     "TextAlign": "Alineación del texto",
+    "ShowDatePicker": "Mostrar selector de fecha",
     "CanGrow": "Puede crecer",
     "CanShrink": "Puede reducirse",
     "KeepTogether": "Mantener juntos",
@@ -1721,6 +1723,7 @@
     "AllowAdditions": "Permitir agregar",
     "AllowEdits": "Permitir modificaciones",
     "AllowDeletions": "Permitir eliminaciones",
+    "OrderBy": "Ordenar por",
     "ControlSource": "Origen del control",
     "RowSourceType": "Tipo de origen de la fila",
     "RowSource": "Origen de la fila",
@@ -1879,6 +1882,10 @@
     "FontWeight": {
       "normal": "Normal",
       "bold": "Negrita"
+    },
+    "ShowDatePicker": {
+      "forDates": "Para fechas",
+      "never": "Nunca"
     },
     "TextAlign": {
       "general": "General",
@@ -3294,7 +3301,7 @@
     "odbc": { "title": "Importar desde una base de datos ODBC", "dsn": "Origen de datos (DSN)", "connection": "O cadena de conexión", "modeImport": "Importar los datos de origen a una nueva tabla de la base de datos actual", "modeLink": "Vincular al origen de datos creando una tabla vinculada" },
     "access": {
       "title": "Importar desde Access",
-      "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo; no se importan las consultas, formularios, informes, macros ni módulos. Estos los lee el propio Microsoft Access: hace falta Windows con Access instalado, o una carpeta de exportación conservada («Conservar la carpeta de exportación») en una importación hecha en un PC así.",
+      "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo; no se importan los formularios, informes, macros ni módulos. Estos los lee el propio Microsoft Access: hace falta Windows con Access instalado, o una carpeta de exportación conservada («Conservar la carpeta de exportación») en una importación hecha en un PC así.",
       "linked": "No se ofrecen las tablas vinculadas de este archivo: {{names}}.",
       "warnSize": "Este archivo es grande: la importación puede tardar.",
       "missingTables": "El archivo ya no contiene: {{names}}. No se cambió nada.",

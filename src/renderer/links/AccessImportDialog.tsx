@@ -39,7 +39,7 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
   const [dir, setDir] = useState<string | null>(null);
   const [keepDir, setKeepDir] = useState<string | null>(null);
   const [keep, setKeep] = useState(false);
-  const [queries, setQueries] = useState(true); // E3: the saved queries come with an export
+  const [queries, setQueries] = useState(true); // E3: the saved queries come with an export, or are rebuilt from the file itself
   const [designs, setDesigns] = useState(true); // E4: so do the forms and reports
   const [macros, setMacros] = useState(true); // E5: so do the macros and modules
   const [relink, setRelink] = useState(true); // the front-end's linked tables become links to their Access file
@@ -105,7 +105,7 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
     const off = api.accessImport.onProgress(setProgress);
     try {
       const structure: AccessStructureSource = kind === 'folder' && dir !== null ? { kind, dir } : { kind: kind === 'access' ? 'access' : 'file' };
-      const r = await api.accessImport.run(path, names.map((n) => info.tables.find((x) => x.name === n)!.remote), structure, kind === 'access' && keep && keepDir !== null ? keepDir : undefined, kind !== 'file' ? queries : undefined, kind !== 'file' ? designs : undefined, info.relinkable > 0 ? relink : undefined, kind !== 'file' ? macros : undefined);
+      const r = await api.accessImport.run(path, names.map((n) => info.tables.find((x) => x.name === n)!.remote), structure, kind === 'access' && keep && keepDir !== null ? keepDir : undefined, queries, kind !== 'file' ? designs : undefined, info.relinkable > 0 ? relink : undefined, kind !== 'file' ? macros : undefined);
       if (r.ok) { onImported(); setDone(r); }
       if (!r.ok && r.reason === 'export') { setFailure(r.failure); return { ok: false as const, reason: 'cancelled' as const }; } // stays on the list: another choice can be picked
       return r;
@@ -137,10 +137,12 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
             <p className="muted path-text"><span data-testid="import-export-dir">{dir}</span> <button type="button" className="btn" data-testid="import-structure-folder-change" onClick={() => { void chooseFolder(); }}>{t('import.access.changeFolder')}</button></p>
           )}
         </div>
+        <div>
+          <label><input type="checkbox" data-testid="import-queries" checked={queries} onChange={(e) => setQueries(e.target.checked)} /> {t('import.access.queries')}</label>
+          <p className="muted" data-testid="import-queries-note">{t('import.access.queriesNote')}</p>
+        </div>
         {kind !== 'file' && (
           <div>
-            <label><input type="checkbox" data-testid="import-queries" checked={queries} onChange={(e) => setQueries(e.target.checked)} /> {t('import.access.queries')}</label>
-            <p className="muted" data-testid="import-queries-note">{t('import.access.queriesNote')}</p>
             <label><input type="checkbox" data-testid="import-designs" checked={designs} onChange={(e) => setDesigns(e.target.checked)} /> {t('import.access.designs')}</label>
             <p className="muted" data-testid="import-designs-note">{t('import.access.designsNote')}</p>
             <label><input type="checkbox" data-testid="import-macros" checked={macros} onChange={(e) => setMacros(e.target.checked)} /> {t('import.access.macros')}</label>
@@ -155,7 +157,7 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
     </>
   );
   // Nothing picked is an import when something else comes with it: the front-end's links, or the export's queries, forms, macros
-  const extras = (info.relinkable > 0 && relink) || (kind !== 'file' && (queries || designs || macros));
+  const extras = (info.relinkable > 0 && relink) || queries || (kind !== 'file' && (designs || macros));
   return <LinkForm server header={header} allPicked={allPicked} canSubmitEmpty={extras} tables={info.tables} create={create} okKey="import.server.ok" skippedKey="import.server.skippedInline" missingKey="import.access.missingTables"
     busyNote={<ImportBusy progress={progress} />} onClose={(v) => { if (v === null) onClose(null); }} />;
 }

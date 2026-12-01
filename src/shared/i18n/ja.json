@@ -23,7 +23,8 @@
       "light": "ライト",
       "dark": "ダーク"
     },
-    "showList": "一覧を表示"
+    "showList": "一覧を表示",
+    "showCalendar": "カレンダーを表示"
   },
   "ribbon": {
     "label": "リボン",
@@ -1690,6 +1691,7 @@
     "FontItalic": "フォント斜体",
     "FontUnderline": "フォント下線",
     "TextAlign": "文字配置",
+    "ShowDatePicker": "日付選択を表示",
     "CanGrow": "拡張可能",
     "CanShrink": "縮小可能",
     "KeepTogether": "同じページに印刷",
@@ -1699,6 +1701,7 @@
     "AllowAdditions": "レコードの追加",
     "AllowEdits": "レコードの編集",
     "AllowDeletions": "レコードの削除",
+    "OrderBy": "並べ替え",
     "ControlSource": "コントロール ソース",
     "RowSourceType": "値集合タイプ",
     "RowSource": "値集合ソース",
@@ -1857,6 +1860,10 @@
     "FontWeight": {
       "normal": "標準",
       "bold": "太字"
+    },
+    "ShowDatePicker": {
+      "forDates": "日付の場合",
+      "never": "しない"
     },
     "TextAlign": {
       "general": "標準",
@@ -3248,7 +3255,7 @@
     "odbc": { "title": "ODBC データベースからインポート", "dsn": "データ ソース (DSN)", "connection": "または接続文字列", "modeImport": "ソース データを現在のデータベースの新しいテーブルにインポートする", "modeLink": "リンク テーブルを作成してデータ ソースにリンクする" },
     "access": {
       "title": "Access からインポート",
-      "fileOnly": "テーブルとそのデータをインポートします。オートナンバー型以外のキー、インデックス、フィールドの規則は読み込まれません。クエリ、フォーム、レポート、マクロ、モジュールはインポートされません。これらは Microsoft Access 自体が読み取ります。Access がインストールされた Windows、またはそのような PC でのインポート時に残した（「エクスポートフォルダーを残す」）エクスポートフォルダーが必要です。",
+      "fileOnly": "テーブルとそのデータをインポートします。オートナンバー型以外のキー、インデックス、フィールドの規則は読み込まれません。フォーム、レポート、マクロ、モジュールはインポートされません。これらは Microsoft Access 自体が読み取ります。Access がインストールされた Windows、またはそのような PC でのインポート時に残した（「エクスポートフォルダーを残す」）エクスポートフォルダーが必要です。",
       "linked": "このファイルのリンクテーブルは対象外です：{{names}}。",
       "warnSize": "このファイルは大きいため、インポートに時間がかかることがあります。",
       "missingTables": "ファイルに次のテーブルが含まれなくなりました: {{names}}。何も変更されていません。",

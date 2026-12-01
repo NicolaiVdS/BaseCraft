@@ -89,8 +89,10 @@ const SPECIAL: Record<string, Conv> = {
   PictureAlignment: table(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight', 'formCenter']),
   ForceNewPage: table(['none', 'before', 'after', 'beforeAndAfter']),
   HorizontalAnchor: table(['left', 'right', 'both']), VerticalAnchor: table(['top', 'bottom', 'both']),
+  ShowDatePicker: table(['never', 'forDates']),
   DecimalPlaces: (v) => (v === 255 ? 'auto' : typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 15 ? String(v) : undefined),
   RowSourceType: rowSourceType,
+  OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 && x.get('OrderByOnLoad') !== 0 ? v : undefined),   // only a sort Access applies when the form opens
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
 };
 const SIDES = ['Top', 'Bottom', 'Left', 'Right'];
@@ -99,15 +101,16 @@ for (const s of SIDES) SPECIAL[`GridlineStyle${s}`] = gridline;
 const DESC = new Map(PROPERTY_CATALOG.map((d) => [d.name, d]));
 /** Every SaveAsText property that is carried, by its SaveAsText name: the catalogue name it becomes and how. `also`: names read with it (consumed). */
 const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
-for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
+for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
-  'AllowEdits', 'AllowDeletions', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'OrderBy', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
   MAP.set(n, { to: n, conv: SPECIAL[n] ?? BY_EDITOR[DESC.get(n)!.editor]! });
 }
+MAP.get('OrderBy')!.also = ['OrderByOn', 'OrderByOnLoad'];
 MAP.set('OldBorderStyle', { to: 'BorderStyle', conv: border, also: ['BorderLineStyle'] });   // the object model's BorderStyle; form and report have no such property here
 
 const FORM_SECTIONS = new Map<string, SectionKind | 'dropped'>(Object.entries({ FormHeader: 'formHeader', Section: 'detail', FormFooter: 'formFooter',
@@ -123,7 +126,7 @@ const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1
 // Pure bookkeeping, no visible effect: theme indexes, VBA's procedure prefix, web/SharePoint publishing, the design grid, quick-style presets (their colours are carried), the numeric twin of RowSourceType.
 // Also without effect once imported: what only the design views use (AllowDesignChanges, obsolete; ShowPageMargins, FitToScreen and a section's AutoHeight, Layout view), the twins
 // (UnicodeAccessKey of AccessKey, DatasheetGridlinesColor12 of DatasheetGridlinesColor) and the caches (ObjectPalette of a picture, BaseInfo of a RowSource, ColLCID).
-const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColLCID)$/.test(n)
+const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColLCID|CurrencySymbol)$/.test(n)
   || /(ThemeColorIndex|Tint|Shade)$/.test(n) || n.startsWith('Prt');
 /** A value that changes nothing here: a setting that is off for a thing BaseCraft does not have, the datasheet look of an object that never shows as a datasheet,
  *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width in a report. */
@@ -133,6 +136,7 @@ function moot(n: string, target: PropertyTarget, kind: 'form' | 'report', x: X):
   if (OFF_IS_NOTHING.has(n) && root) return x.get(n) === 0 || (kind === 'report' && n !== 'FilterOnLoad' && n !== 'OrderByOn');   // a report has no datasheet view and no dividing lines
   if (/^Datasheet/.test(n) && root) return kind === 'report' || (x.get('DefaultView') !== 2 && x.get('AllowDatasheetView') === 0);
   if (n === 'Left' || n === 'Top') return root;
+  if (n === 'Filter') return root && x.get('FilterOnLoad') === 0;   // the last filter used, not applied when the object opens
   if (n === 'TabIndex') return target === 'image';
   return n === 'ColumnWidth' && kind === 'report';
 }

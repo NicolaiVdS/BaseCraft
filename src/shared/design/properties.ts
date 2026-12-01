@@ -71,6 +71,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('GridY', 'format', 'number', ['form', 'report'], 4, { min: 1, max: 16, integer: true }),
   p('Visible', 'format', 'bool', [...SECTION_KINDS, ...CONTROL_KINDS], true),
   p('Format', 'format', 'text', ['textBox', 'comboBox'], ''),
+  p('ShowDatePicker', 'format', 'enum', ['textBox'], 'forDates', { options: ['forDates', 'never'] }),
   p('DecimalPlaces', 'format', 'enum', ['textBox', 'comboBox'], 'auto', { options: ['auto', ...Array.from({ length: 16 }, (_, i) => String(i))] }),
   p('ColumnCount', 'format', 'number', LISTS, 1, { min: 1, max: 20, integer: true }),
   p('ColumnWidths', 'format', 'text', LISTS, ''), // integer twips separated by ';' (as Access stores them), shown in cm
@@ -115,6 +116,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('AllowAdditions', 'data', 'bool', ['form'], true),
   p('AllowEdits', 'data', 'bool', ['form'], true),
   p('AllowDeletions', 'data', 'bool', ['form'], true),
+  p('OrderBy', 'data', 'text', ['form'], ''), // the sort the form opens with: `Field [DESC], ...` (form-props parseOrderBy)
   p('ControlSource', 'data', 'controlSource', [...BOUND, 'attachment'], ''), // a field name, or `=` + canonical expression
   p('RowSourceType', 'data', 'enum', LISTS, 'tableQuery', { options: ['tableQuery', 'valueList'] }),
   p('RowSource', 'data', 'rowSource', LISTS, ''),

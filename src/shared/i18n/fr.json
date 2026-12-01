@@ -23,7 +23,8 @@
       "light": "Clair",
       "dark": "Sombre"
     },
-    "showList": "Afficher la liste"
+    "showList": "Afficher la liste",
+    "showCalendar": "Afficher le calendrier"
   },
   "ribbon": {
     "label": "Ruban",
@@ -1676,6 +1677,7 @@
     "FontItalic": "Italique",
     "FontUnderline": "Souligné",
     "TextAlign": "Aligner le texte",
+    "ShowDatePicker": "Afficher le sélecteur de dates",
     "CanGrow": "Peut augmenter",
     "CanShrink": "Peut réduire",
     "KeepTogether": "Garder ensemble",
@@ -1685,6 +1687,7 @@
     "AllowAdditions": "Ajout autorisé",
     "AllowEdits": "Modif autorisée",
     "AllowDeletions": "Suppression autorisée",
+    "OrderBy": "Tri par",
     "ControlSource": "Source contrôle",
     "RowSourceType": "Origine source",
     "RowSource": "Contenu",
@@ -1843,6 +1846,10 @@
     "FontWeight": {
       "normal": "Normal",
       "bold": "Gras"
+    },
+    "ShowDatePicker": {
+      "forDates": "Pour les dates",
+      "never": "Jamais"
     },
     "TextAlign": {
       "general": "Standard",
@@ -3161,7 +3168,7 @@
     "odbc": { "title": "Importer depuis une base de données ODBC", "dsn": "Source de données (DSN)", "connection": "Ou chaîne de connexion", "modeImport": "Importer les données source dans une nouvelle table de la base de données active", "modeLink": "Lier à la source de données en créant une table liée" },
     "access": {
       "title": "Importer depuis Access",
-      "fileOnly": "Les tables et leurs données sont importées. Les clés autres qu'un NuméroAuto, les index et les règles de champ ne sont pas lus ; les requêtes, formulaires, états, macros et modules ne sont pas importés. Ceux-ci sont lus par Microsoft Access lui-même : il faut Windows avec Access installé, ou un dossier d'export conservé (« Conserver le dossier d'export ») lors d'un import fait sur un tel PC.",
+      "fileOnly": "Les tables et leurs données sont importées. Les clés autres qu'un NuméroAuto, les index et les règles de champ ne sont pas lus ; les formulaires, états, macros et modules ne sont pas importés. Ceux-ci sont lus par Microsoft Access lui-même : il faut Windows avec Access installé, ou un dossier d'export conservé (« Conserver le dossier d'export ») lors d'un import fait sur un tel PC.",
       "linked": "Les tables liées de ce fichier ne sont pas proposées : {{names}}.",
       "warnSize": "Ce fichier est volumineux : l'import peut prendre du temps.",
       "missingTables": "Le fichier ne contient plus : {{names}}. Rien n'a été modifié.",

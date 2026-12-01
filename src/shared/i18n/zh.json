@@ -23,7 +23,8 @@
       "light": "浅色",
       "dark": "深色"
     },
-    "showList": "显示列表"
+    "showList": "显示列表",
+    "showCalendar": "显示日历"
   },
   "ribbon": {
     "label": "功能区",
@@ -1690,6 +1691,7 @@
     "FontItalic": "倾斜字体",
     "FontUnderline": "字体下划线",
     "TextAlign": "文本对齐",
+    "ShowDatePicker": "显示日期选取器",
     "CanGrow": "可扩大",
     "CanShrink": "可缩小",
     "KeepTogether": "同页",
@@ -1699,6 +1701,7 @@
     "AllowAdditions": "允许添加",
     "AllowEdits": "允许编辑",
     "AllowDeletions": "允许删除",
+    "OrderBy": "排序依据",
     "ControlSource": "控件来源",
     "RowSourceType": "行来源类型",
     "RowSource": "行来源",
@@ -1857,6 +1860,10 @@
     "FontWeight": {
       "normal": "常规",
       "bold": "加粗"
+    },
+    "ShowDatePicker": {
+      "forDates": "日期时",
+      "never": "从不"
     },
     "TextAlign": {
       "general": "常规",
@@ -3248,7 +3255,7 @@
     "odbc": { "title": "从 ODBC 数据库导入", "dsn": "数据源 (DSN)", "connection": "或连接字符串", "modeImport": "将源数据导入当前数据库的新表中", "modeLink": "通过创建链接表来链接到数据源" },
     "access": {
       "title": "从 Access 导入",
-      "fileOnly": "将导入表及其数据。自动编号以外的键、索引和字段规则不会被读取；查询、窗体、报表、宏和模块不会被导入。这些内容由 Microsoft Access 本身读取：需要安装了 Access 的 Windows，或在这样的电脑上导入时保留（“保留导出文件夹”）的导出文件夹。",
+      "fileOnly": "将导入表及其数据。自动编号以外的键、索引和字段规则不会被读取；窗体、报表、宏和模块不会被导入。这些内容由 Microsoft Access 本身读取：需要安装了 Access 的 Windows，或在这样的电脑上导入时保留（“保留导出文件夹”）的导出文件夹。",
       "linked": "此文件中的链接表不提供导入：{{names}}。",
       "warnSize": "此文件较大，导入可能需要一些时间。",
       "missingTables": "文件不再包含：{{names}}。未更改任何内容。",

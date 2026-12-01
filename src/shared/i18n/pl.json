@@ -23,7 +23,8 @@
       "light": "Jasny",
       "dark": "Ciemny"
     },
-    "showList": "Pokaż listę"
+    "showList": "Pokaż listę",
+    "showCalendar": "Pokaż kalendarz"
   },
   "ribbon": {
     "label": "Wstążka",
@@ -1723,6 +1724,7 @@
     "FontItalic": "Czcionka pochylona",
     "FontUnderline": "Czcionka podkreślona",
     "TextAlign": "Wyrównanie tekstu",
+    "ShowDatePicker": "Pokaż selektor daty",
     "CanGrow": "Może rosnąć",
     "CanShrink": "Może się zmniejszać",
     "KeepTogether": "Nie dziel",
@@ -1732,6 +1734,7 @@
     "AllowAdditions": "Zezwalaj na dodawanie",
     "AllowEdits": "Zezwalaj na edycję",
     "AllowDeletions": "Zezwalaj na usuwanie",
+    "OrderBy": "Uporządkuj według",
     "ControlSource": "Źródło formantu",
     "RowSourceType": "Typ źródła wierszy",
     "RowSource": "Źródło wierszy",
@@ -1890,6 +1893,10 @@
     "FontWeight": {
       "normal": "Normalna",
       "bold": "Pogrubiona"
+    },
+    "ShowDatePicker": {
+      "forDates": "Dla dat",
+      "never": "Nigdy"
     },
     "TextAlign": {
       "general": "Ogólne",
@@ -3317,7 +3324,7 @@
     "odbc": { "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną" },
     "access": {
       "title": "Importuj z programu Access",
-      "fileOnly": "Tabele i ich dane są importowane. Klucze inne niż Autonumerowanie, indeksy i reguły pól nie są odczytywane; kwerendy, formularze, raporty, makra i moduły nie są importowane. Odczytuje je sam program Microsoft Access: potrzebny jest system Windows z zainstalowanym programem Access albo folder eksportu zachowany („Zachowaj folder eksportu”) podczas importu wykonanego na takim komputerze.",
+      "fileOnly": "Tabele i ich dane są importowane. Klucze inne niż Autonumerowanie, indeksy i reguły pól nie są odczytywane; formularze, raporty, makra i moduły nie są importowane. Odczytuje je sam program Microsoft Access: potrzebny jest system Windows z zainstalowanym programem Access albo folder eksportu zachowany („Zachowaj folder eksportu”) podczas importu wykonanego na takim komputerze.",
       "linked": "Tabele połączone z tego pliku nie są oferowane: {{names}}.",
       "warnSize": "Ten plik jest duży: import może potrwać.",
       "missingTables": "Plik nie zawiera już: {{names}}. Nic nie zostało zmienione.",

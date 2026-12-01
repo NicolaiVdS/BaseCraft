@@ -84,7 +84,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 | **B — Automatisieren und verteilen** ✅ | Ereignisse, Makros, AutoExec, BaseCraft Runtime (eine Datenbank ohne Entwurfszugriff ausführen) |
 | **C — Zusammenarbeiten** ✅ | Verknüpfte Tabellen für PostgreSQL, SQL Server, SQLite und Access; geteilte Datenbank und gemeinsame Datendatei mit optimistischem Sperren; Pass-Through-Abfragen; Migrationsassistent für einen Server |
 | **D — Python** ✅ | Python-Code (Pyodide) anstelle von VBA, mit BaseCraft-Objekten: Module, Direktbereich, Ereignisse, Python-Funktionen in Ausdrücken, Makros in Python konvertieren |
-| **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA als kommentierter Python-Code erhalten, mit einem Importbericht; alles außer den Tabellen und ihren Daten wird von Microsoft Access selbst gelesen (Windows mit installiertem Access) oder aus einem Exportordner, der auf einem solchen PC erstellt wurde |
+| **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA als kommentierter Python-Code erhalten, mit einem Importbericht; Formulare, Berichte, Makros und Module werden von Microsoft Access selbst gelesen (Windows mit installiertem Access) oder aus einem Exportordner, der auf einem solchen PC erstellt wurde |
 | **F — Letzte Formular- und Berichtsfunktionen** ✅ | Aktivierreihenfolge, Designs, Bilder, Diagramme (ECharts) |
 | **G — Ausführung im Browser** (0.9.0) | Formulare und Berichte im Webbrowser nutzen (ohne Entwurf), mit PostgreSQL- oder SQL-Server-Back-End, Konten und Rechten |
 

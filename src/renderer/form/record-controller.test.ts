@@ -380,6 +380,12 @@ describe('FormRecords', () => {
     expect((await opened({ dataMode: 'add', allowAdditions: false })).snapshot).toMatchObject({ isNew: false, index: 2 });
     expect((await opened({ dataMode: 'add', rows: [] })).snapshot).toMatchObject({ isNew: true, index: 0 }); // last: it empties the fake's rows
   });
+  it('Order By: the records open sorted; a field the source does not have leaves them unsorted', async () => {
+    const r = await opened({ rows: [[1, 'Dupont', 'Paris']], orderBy: '[Ville] DESC, Nom' });
+    expect(r.snapshot.sort).toEqual([{ field: 'Ville', dir: 'desc' }, { field: 'Nom', dir: 'asc' }]);
+    expect(api.pages.at(-1)!.sort).toEqual(r.snapshot.sort);
+    expect((await opened({ orderBy: 'Absent' })).snapshot).toMatchObject({ sort: [], status: 'ready' });
+  });
   it('params go with every page', async () => { const r = await opened({ params: { 'Saisir le client :': '2' } }); await r.setSort([{ field: 'Nom', dir: 'asc' }]);
     expect(api.pages.length).toBeGreaterThan(1); expect(api.pages.every((p) => p.params?.['Saisir le client :'] === '2')).toBe(true); });
   it('requery with new params saves first, then reads from index 0', async () => { const r = await opened({ params: { p: '1' } }); await r.goTo(1); r.edit('Nom', 'x'); api.pages.length = 0;

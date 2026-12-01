@@ -159,7 +159,7 @@ export function readAccessExport(dir: string, source: string):
   return { ok: true, export: { manifest, tables: s.tables as unknown as ExportTable[] } }
 }
 
-const MAX_QUERY = 1_048_576; // UTF-16 units
+export const MAX_QUERY = 1_048_576; // UTF-16 units
 
 // The text of `file` (UTF-8, a BOM dropped) or null: missing, empty, over `max` UTF-16 units, outside `dir` or unreadable.
 function readText(dir: string, file: string, max: number): string | null {

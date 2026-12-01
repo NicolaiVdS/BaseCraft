@@ -39,6 +39,14 @@ describe('measured on real applications (E4 task 6)', () => {
     expect([pic('C'), pic('D')]).toEqual([undefined, undefined]);
     expect(Object.fromEntries(r.ignored)).toEqual({ PictureData: 2, PictureType: 1, Picture: 1 });   // C: not a bitmap; D: a shared picture
   });
+  it('Order By is carried when Access applies it at opening, counted otherwise', () => {
+    const form = (...head: string[]) => convertAccessDesign(`Begin Form\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n  End\n End\nEnd\n`, 'form');
+    const on = form('OrderBy ="[Nom] DESC"', 'OrderByOn = NotDefault');
+    expect([on.doc.props.OrderBy, [...on.ignored.keys()]]).toEqual(['[Nom] DESC', []]);
+    const notAtLoad = form('OrderBy ="Nom"', 'OrderByOn = NotDefault', 'OrderByOnLoad =0');
+    expect([notAtLoad.doc.props.OrderBy, [...notAtLoad.ignored.keys()].sort()]).toEqual([undefined, ['OrderBy', 'OrderByOn', 'OrderByOnLoad']]);
+    expect(form('OrderBy ="Nom"').doc.props.OrderBy).toBeUndefined();   // Order By On is off
+  });
   it('what changes nothing once imported is not counted: design-view settings, twins, caches, settings that are off', () => {
     const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
       convertAccessDesign(`Begin ${kind}\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n   AutoHeight =1\n   Begin\n${controls}   End\n  End\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');
@@ -47,6 +55,8 @@ describe('measured on real applications (E4 task 6)', () => {
       'DatasheetFontName ="Calibri"', 'DatasheetFontHeight =11', 'DatasheetGridlinesBehavior =3'];
     const text = ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
     expect(keys(root(noise, text))).toEqual(['AccessKey']);
+    expect(keys(root(['Filter ="[A]=1"'], ctlBlock('TextBox', 'T', '     ControlSource ="A"\n     TextFormat =1\n     CurrencySymbol ="€"\n')))).toEqual(['TextFormat']);   // a filter not applied at opening; rich text stays counted (here the field decides, and the import does not check it)
+    expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual(['Filter', 'FilterOnLoad', 'TextFormat']);
     // the same settings turned on, or the datasheet look of a form that shows as a datasheet, are still counted
     expect(keys(root(['FilterOnLoad =1', 'OrderByOn = NotDefault']))).toEqual(['FilterOnLoad', 'OrderByOn']);
     expect(keys(root(['DefaultView =2', 'AllowDatasheetView =0', 'DatasheetFontName ="Calibri"']))).toEqual(['DatasheetFontName']);
@@ -219,6 +229,9 @@ describe('convertAccessDesign, forms', () => {
     ['TextAlign =2', 'TextAlign', 'center'],
     ['TextAlign =3', 'TextAlign', 'right'],
     ['TextAlign =9', 'TextAlign', undefined],
+    ['ShowDatePicker =0', 'ShowDatePicker', 'never'],
+    ['ShowDatePicker =1', 'ShowDatePicker', undefined], // the default is not written
+    ['ShowDatePicker =2', 'ShowDatePicker', undefined],
     ['DecimalPlaces =255', 'DecimalPlaces', undefined],
     ['DecimalPlaces =2', 'DecimalPlaces', '2'],
     ['ForeColor =-2147483643', 'ForeColor', '#ffffff'],

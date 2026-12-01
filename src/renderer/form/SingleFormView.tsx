@@ -17,11 +17,12 @@ export interface SingleFormProps {
   messages: string[];                     // errors on fields no control shows (form-message)
   filter: 'none' | 'on' | 'off';
   onGo(row: number): void; onNew(): void; onToggleFilter(): void;
+  onSelector?: () => void;   // a click on the record selector: saves the record and selects it
   printRows?: number[] | null;            // E6c: the records the print-only block renders while `print` runs
   rowCtx?(i: number): RunCtx;             // another record's context (the print-only block)
 }
 
-export function SingleFormView({ doc: design, x, root, messages, filter, onGo, onNew, onToggleFilter, printRows, rowCtx }: SingleFormProps) {
+export function SingleFormView({ doc: design, x, root, messages, filter, onGo, onNew, onToggleFilter, onSelector, printRows, rowCtx }: SingleFormProps) {
   const { t } = useTranslation();
   const body = useRef<HTMLDivElement>(null);
   const bound = design.recordSource !== null;   // an unbound form has no records: no selector, no navigation bar
@@ -38,7 +39,7 @@ export function SingleFormView({ doc: design, x, root, messages, filter, onGo, o
         {detail && (
           <div className="frun-detail">
             {selectors && (
-              <div className="frun-selector" data-testid="form-selector" data-selected={x.selected ? "true" : undefined} style={{ height: twipsToPx(detail.height) }}>
+              <div className="frun-selector" data-testid="form-selector" data-selected={x.selected ? "true" : undefined} style={{ height: twipsToPx(detail.height) }} onClick={onSelector}>
                 {snap.dirty
                   ? <span data-testid="form-dirty" title={t('form.dirty')}><Pencil className="ic ic-sm" aria-hidden /><span className="sr-only">{t('form.dirty')}</span></span>
                   : <ChevronRight className="ic ic-sm" aria-hidden />}

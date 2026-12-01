@@ -98,6 +98,7 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
 .frun-combo > .frun-text:focus-visible { outline: none; }
 .frun-combo-toggle { flex: none; width: 20px; display: grid; place-items: center; border: 0; border-left: 1px solid var(--bc-border); background: var(--bc-surface-2); color: var(--bc-text-muted); }
 .frun-combo-toggle:hover:not(:disabled) { color: var(--bc-text); }
+.frun-date-hidden { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .frun-combo-list > ul { margin: 0; padding: 0; list-style: none; }
 .frun-list-row { display: flex; align-items: center; white-space: nowrap; cursor: default; }
 .frun-list-col { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }

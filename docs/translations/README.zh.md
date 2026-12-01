@@ -84,7 +84,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 | **B — 自动化与分发** ✅ | 事件、宏、AutoExec、BaseCraft Runtime（无设计权限地运行数据库） |
 | **C — 协同工作** ✅ | 链接到 PostgreSQL、SQL Server、SQLite 和 Access 的表；拆分数据库和带乐观锁定的共享数据文件；传递查询；迁移到服务器的迁移向导 |
 | **D — Python** ✅ | 以 Python 代码（Pyodide）取代 VBA，可操作 BaseCraft 对象：模块、立即窗口、事件、表达式中的 Python 函数、将宏转换为 Python |
-| **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 保留为带注释的 Python，并附导入报告；除表及其数据外，其余内容均由 Microsoft Access 本身读取（需要安装了 Access 的 Windows），或来自在这样的电脑上生成的导出文件夹 |
+| **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 保留为带注释的 Python，并附导入报告；窗体、报表、宏和模块由 Microsoft Access 本身读取（需要安装了 Access 的 Windows），或来自在这样的电脑上生成的导出文件夹 |
 | **F — 窗体和报表的其余功能** ✅ | Tab 键次序、主题、图像、图表（ECharts） |
 | **G — 在浏览器中运行** (0.9.0) | 在网页浏览器中使用窗体和报表（不含设计），后端为 PostgreSQL 或 SQL Server，带账户和权限 |
 

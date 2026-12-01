@@ -248,9 +248,15 @@ describe('Access import with the exact structure (E2 Task 4)', () => {
     expect(r.ok && r.queries.map((q) => q.name)).toEqual(['QParVille', 'QTotaux']);
     expect(s.listObjects('query').map((o) => o.name)).toEqual(['QParVille', 'QTotaux']);
   });
-  it.skipIf(!present)('queries: true with the file only imports none', async () => {
-    const r = await s.importAccessTables(complet, ['Clients'], undefined, { kind: 'file' }, undefined, undefined, true);
-    expect(r.ok && r.queries).toEqual([]);
+  it.skipIf(!present)('queries: true with the file only imports the queries read from the file itself', async () => {
+    const r = await s.importAccessTables(complet, ['Clients', 'Commandes', 'Divers'], undefined, { kind: 'file' }, undefined, undefined, true);
+    expect(r.ok && r.queries.map((q) => q.name).sort()).toEqual(['QParVille', 'QTotaux']);
+    expect(s.listObjects('query').map((o) => o.name)).toEqual(['QParVille', 'QTotaux']);
+  });
+  it('queries: true with the file only, the tracked file: QTotaux is saved and reads as Access wrote it', async () => {
+    const r = await s.importAccessTables(access, ['Clients', 'Commandes'], undefined, { kind: 'file' }, undefined, undefined, true);
+    expect(r.ok && r.queries).toEqual([{ name: 'QTotaux', remote: 'QTotaux' }]);
+    expect(r.ok && r.report.lines.filter((l) => l.object === 'QTotaux')).toEqual([{ code: 'queryImported', object: 'QTotaux' }]);
   });
   it.skipIf(!present)('without the flag nothing changes', async () => {
     const r = await s.importAccessTables(complet, ['Clients'], undefined, { kind: 'folder', dir: FIXTURE });

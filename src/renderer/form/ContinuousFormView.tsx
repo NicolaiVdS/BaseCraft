@@ -17,13 +17,14 @@ import { visibleRange } from './views';
 
 export interface ContinuousFormProps extends SingleFormProps {
   rowCtx(i: number): RunCtx;   // another row's context (the current row uses x)
+  onRowSelector?: (i: number) => void;   // the selector of another row clicked: moves there (saving this one) and selects it
   onRow(i: number): void;      // another row clicked elsewhere than on a control (its selector, a label, its background)
 }
 
 /** What takes the focus on a click (its focus makes its row current, the form's goRow): the row's click leaves it alone. */
 const TAKES_FOCUS = 'input, textarea, button, label[for], [role="listbox"], [role="radio"], [role="tab"], [tabindex]:not([tabindex="-1"])';
 
-export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, filter, onGo, onNew, onToggleFilter, onRow, printRows }: ContinuousFormProps) {
+export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, filter, onGo, onNew, onToggleFilter, onSelector, onRowSelector, onRow, printRows }: ContinuousFormProps) {
   const { t } = useTranslation();
   const body = useRef<HTMLDivElement>(null);
   const bound = design.recordSource !== null;   // an unbound form: one row, no selector, no navigation bar
@@ -63,7 +64,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
   const selectorOf = (i: number) => {
     if (i !== current) return <div className="frun-selector" style={{ height: rowH }} />;
     return (
-      <div className="frun-selector is-current" data-testid="form-selector" data-selected={x.selected ? "true" : undefined} style={{ height: rowH }}>
+      <div className="frun-selector is-current" data-testid="form-selector" data-selected={x.selected ? "true" : undefined} style={{ height: rowH }} onClick={onSelector}>
         {snap.dirty
           ? <span data-testid="form-dirty" title={t('form.dirty')}><Pencil className="ic ic-sm" aria-hidden /><span className="sr-only">{t('form.dirty')}</span></span>
           : <ChevronRight className="ic ic-sm" aria-hidden />}
@@ -87,7 +88,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
                   armed.current = i;
                   if ((e.target as Element).closest(TAKES_FOCUS)) return;
                   e.preventDefault();   // the focus stays in its control, then follows to the same control on this row
-                  onRow(i);
+                  if (onRowSelector && (e.target as Element).closest('.frun-selector')) onRowSelector(i); else onRow(i);
                 }}
                 onClickCapture={(e) => {
                   // a click begun on another row only moves to it: never a check box ticked or an option chosen by it (the

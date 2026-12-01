@@ -84,7 +84,7 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 | **B — Automatiseren en verspreiden** ✅ | Gebeurtenissen, macro's, AutoExec, BaseCraft Runtime (een database uitvoeren zonder ontwerptoegang) |
 | **C — Samenwerken** ✅ | Gekoppelde tabellen op PostgreSQL, SQL Server, SQLite en Access; gesplitste database en gedeeld gegevensbestand met optimistische vergrendeling; pass-through-query's; migratiewizard naar een server |
 | **D — Python** ✅ | Python-code (Pyodide) in plaats van VBA, met BaseCraft-objecten: modules, Direct-venster, gebeurtenissen, Python-functies in expressies, macro's omzetten naar Python |
-| **E — Access-import** ✅ | Tabellen, gegevens, relaties, query's, formulieren, rapporten en macro's uit `.mdb` / `.accdb`, gekoppelde tabellen opnieuw gekoppeld, VBA bewaard als Python met commentaar, met een importrapport; alles behalve de tabellen en hun gegevens wordt door Microsoft Access zelf gelezen (Windows met Access), of uit een exportmap die op zo'n pc is gemaakt |
+| **E — Access-import** ✅ | Tabellen, gegevens, relaties, query's, formulieren, rapporten en macro's uit `.mdb` / `.accdb`, gekoppelde tabellen opnieuw gekoppeld, VBA bewaard als Python met commentaar, met een importrapport; formulieren, rapporten, macro's en modules worden door Microsoft Access zelf gelezen (Windows met Access), of uit een exportmap die op zo'n pc is gemaakt |
 | **F — Laatste functies voor formulieren en rapporten** ✅ | Tabvolgorde, thema's, afbeeldingen, grafieken (ECharts) |
 | **G — Uitvoeren in de browser** (0.9.0) | Formulieren en rapporten gebruiken in een webbrowser (zonder ontwerp), op een PostgreSQL- of SQL Server-back-end, met accounts en rechten |
 

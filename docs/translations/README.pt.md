@@ -84,7 +84,7 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 | **B — Automatizar e distribuir** ✅ | Eventos, macros, AutoExec, BaseCraft Runtime (executar um banco de dados sem acesso ao design) |
 | **C — Trabalhar em conjunto** ✅ | Tabelas vinculadas em PostgreSQL, SQL Server, SQLite e Access; banco de dados dividido e arquivo de dados compartilhado com bloqueio otimista; consultas pass-through; assistente de migração para um servidor |
 | **D — Python** ✅ | Código Python (Pyodide) no lugar do VBA, com objetos do BaseCraft: módulos, janela Imediata, eventos, funções Python em expressões, converter macros em Python |
-| **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA mantido como Python comentado, com um relatório de importação; tudo exceto as tabelas e os seus dados é lido pelo próprio Microsoft Access (Windows com o Access instalado), ou a partir de uma pasta de exportação criada num PC assim |
+| **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA mantido como Python comentado, com um relatório de importação; os formulários, relatórios, macros e módulos são lidos pelo próprio Microsoft Access (Windows com o Access instalado), ou a partir de uma pasta de exportação criada num PC assim |
 | **F — Últimos recursos de formulários e relatórios** ✅ | Ordem de tabulação, temas, imagens, gráficos (ECharts) |
 | **G — Execução no navegador** (0.9.0) | Formulários e relatórios usados em um navegador web (sem design), com back-end PostgreSQL ou SQL Server, contas e permissões |
 

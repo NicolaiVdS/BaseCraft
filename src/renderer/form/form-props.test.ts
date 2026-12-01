@@ -20,6 +20,7 @@ describe('form-props', () => {
   it('Order By text: fields, brackets, DESC, a table prefix; unknown field is notFound', () => {
     expect(parseOrderBy('[Nom client] DESC, id', info)).toEqual([{ field: 'Nom client', dir: 'desc' }, { field: 'Id', dir: 'asc' }])
     expect(parseOrderBy('Clients.Id desc', info)).toEqual([{ field: 'Id', dir: 'desc' }])
+    expect(parseOrderBy('[Clients].[Nom client] desc', info)).toEqual([{ field: 'Nom client', dir: 'desc' }])
     expect(parseOrderBy('', info)).toEqual([])
     expect(() => parseOrderBy('Zzz', info)).toThrow(/notFound/)
     expect(() => parseOrderBy('Id DESC DESC', info)).toThrow(/badArgument/)

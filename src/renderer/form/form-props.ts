@@ -16,7 +16,7 @@ export function sourceOf(text: string, tables: string[], queries: string[]): Rec
 export function parseOrderBy(text: string, info: SourceInfo | null): SortSpec[] {
   if (!text.trim()) return []
   return text.split(',').map((part) => {
-    const m = /^\s*(\[[^\]]+\]|[^\s\]]+)(?:\s+(asc|desc))?\s*$/i.exec(part)
+    const m = /^\s*(?:\[[^\]]+\]\.)*(\[[^\]]+\]|[^\s\]]+)(?:\s+(asc|desc))?\s*$/i.exec(part)   // `[Form or table].[Field]`: the qualifier is dropped
     if (!m) throw new Error(`bc:badArgument|${part.trim()}`)
     const raw = m[1]!.replace(/^\[|\]$/g, '').replace(/^.*\./, '')
     const f = info?.fields.find((x) => sameName(x.name, raw))

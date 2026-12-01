@@ -12,6 +12,7 @@ import { selectionCriteria } from '../datasheet/filter-model';
 import { PageCache } from '../datasheet/page-cache';
 import type { ConflictChoice } from '../shell/WriteConflictDialog';
 import type { OpenArgs } from '../state/app-state';
+import { parseOrderBy } from './form-props';
 
 export interface FormDataApi {
   describe(ref: RecordSourceRef): Promise<SourceInfo>;
@@ -41,6 +42,7 @@ export interface FormRecordOptions {
   /** Asks the values of a source's parameters (open's, and Python's Record Source); null: declined. */
   ask?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>;
   where?: string;                                                // Where Condition de l'ouverture (R8), envoyée avec chaque page
+  orderBy?: string;                                              // the form's Order By: the sort its records open with
   dataMode?: OpenArgs['dataMode'];                               // R9 : 'add' ouvre sur le nouvel enregistrement, 'readOnly' en lecture seule
   now?: () => Date;
   events?: RecordEvents;
@@ -155,6 +157,7 @@ export class FormRecords {
       const values = await ask(this.info.parameters);
       if (values) this.params = values; else this.declined = true;
     }
+    if (this.opts.orderBy) try { this.sort = parseOrderBy(this.opts.orderBy, this.info); } catch { /* a field the source does not have: unsorted */ }
     this.rebuild(true);
     await this.place(0);
     if (this.opts.dataMode === 'add' && !this.declined) { await this.last(); await this.newRecord(); }

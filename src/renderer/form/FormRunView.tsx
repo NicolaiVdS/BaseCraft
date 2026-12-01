@@ -190,6 +190,7 @@ function recordsFor(doc: DesignDoc, region: string, readOnly: boolean, modal: Mo
     ref: doc.recordSource, ask: asker(modal, region), locale: region, readOnly, allowAdditions: allow('AllowAdditions'), allowEdits: allow('AllowEdits'), allowDeletions: allow('AllowDeletions'),
     ...(childFields?.length ? { link: { childFields, values: null } } : {}),
     ...(args?.where !== undefined ? { where: args.where } : {}), ...(args?.dataMode ? { dataMode: args.dataMode } : {}),
+    ...(typeof doc.props.OrderBy === 'string' && doc.props.OrderBy.trim() ? { orderBy: doc.props.OrderBy } : {}),
     newRecordValues: () => controlDefaults(all, records.snapshot.info ?? NO_INFO, { locale: region, lang: langOf(), now: () => new Date(), callUser: callUserFunction }),
     ...(events ? { events } : {}),
   });
@@ -1580,11 +1581,14 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   };
   const filterState = !hasFilter ? 'none' : filter.active ? 'on' : 'off';
   const onGo = (row: number) => void userAttempt(() => records.goTo(row));
+  const select = (ok: boolean) => { if (ok) hub.form?.selectRecord(); };   // after the save or move settled: the selection resets when the record key changes
+  const onSelector = () => void (snap.dirty ? attempt(() => records.save(true)) : Promise.resolve(true)).then(select);
+  const onRowSelector = (i: number) => void userAttempt(() => records.goTo(i)).then(select);
   const nav = { messages, filter: filterState, onGo, onNew: () => void newRecord(), onToggleFilter: toggleFilter } as const;
   return (
     <>
-      {view === 'single' && <SingleFormView doc={shown} x={x} root={root} printRows={printRows} rowCtx={rowCtx} {...nav} />}
-      {view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onRow={(i) => goRow(i)} {...nav} />}
+      {view === 'single' && <SingleFormView doc={shown} x={x} root={root} onSelector={onSelector} printRows={printRows} rowCtx={rowCtx} {...nav} />}
+      {view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
       {view === 'datasheet' && (
         <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={root} focusHook={focusHook} {...nav}
           ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={(control, at) => void filterMenu({ control, ...at })}

@@ -119,7 +119,7 @@ test('an export folder gives the keys and rules in Table Design', async () => {
     await expect(page.getByTestId('import-export-dir')).toHaveText(EXPORT_DIR);
     await expect(page.getByTestId('import-queries')).toBeChecked();
     await page.getByTestId('import-structure-file').check();
-    await expect(page.getByTestId('import-queries')).toBeHidden();
+    await expect(page.getByTestId('import-queries')).toBeChecked(); // the file alone gives its queries too
     await expect(page.getByTestId('import-designs')).toBeHidden();
     await page.getByTestId('import-structure-folder').check();
     await expect(page.getByTestId('import-queries')).toBeChecked();
