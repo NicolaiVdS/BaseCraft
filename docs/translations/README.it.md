@@ -84,7 +84,7 @@ L'obiettivo: un buon utente di Excel, senza scrivere codice, costruisce in un po
 | **B — Automatizzare e distribuire** ✅ | Eventi, macro, AutoExec, BaseCraft Runtime (eseguire un database senza accesso alla progettazione) |
 | **C — Lavorare insieme** ✅ | Tabelle collegate su PostgreSQL, SQL Server, SQLite e Access; database suddiviso e file dati condiviso con blocco ottimistico; query pass-through; procedura guidata di migrazione verso un server |
 | **D — Python** ✅ | Codice Python (Pyodide) al posto di VBA, con gli oggetti BaseCraft: moduli, finestra Immediata, eventi, funzioni Python nelle espressioni, conversione delle macro in Python |
-| **E — Importazione da Access** ✅ | Tabelle, dati, relazioni, query, maschere, report e macro da `.mdb` / `.accdb`, tabelle collegate ricollegate, VBA conservato come Python commentato, con un rapporto di importazione |
+| **E — Importazione da Access** ✅ | Tabelle, dati, relazioni, query, maschere, report e macro da `.mdb` / `.accdb`, tabelle collegate ricollegate, VBA conservato come Python commentato, con un rapporto di importazione; tutto tranne le tabelle e i loro dati viene letto da Microsoft Access stesso (Windows con Access installato), oppure da una cartella di esportazione creata su un PC di questo tipo |
 | **F — Ultime funzioni di maschere e report** ✅ | Ordine di tabulazione, temi, immagini, grafici (ECharts) |
 | **G — Esecuzione nel browser** (0.9.0) | Maschere e report usati in un browser web (senza progettazione), su un back-end PostgreSQL o SQL Server, con account e permessi |
 
@@ -100,11 +100,11 @@ Le build di anteprima per Windows, macOS e Linux sono nella [pagina delle Releas
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime esegue un database senza accesso alla progettazione: nessuna visualizzazione Struttura, nessuno strumento di progettazione. Puoi darlo alle persone che usano soltanto le tue basi di dati. È un prodotto separato con il proprio programma di installazione, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, per Windows (`.exe` o `.zip`) e Linux (`.deb`, `.AppImage` o `.tar.gz`). I due prodotti possono essere installati affiancati.
+BaseCraft Runtime esegue un database senza accesso alla progettazione: nessuna visualizzazione Struttura, nessuno strumento di progettazione. Puoi darlo alle persone che usano soltanto le tue basi di dati. È un prodotto separato con il proprio programma di installazione, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, per Windows (`.exe` o `.zip`), Linux (`.deb`, `.AppImage` o `.tar.gz`) e macOS su Apple Silicon (`.dmg` o `.zip`). I due prodotti possono essere installati affiancati.
 
 - **Windows:** l'applicazione completa mantiene `.basecraft`: quando entrambi i prodotti sono installati, un doppio clic apre l'applicazione completa, a prescindere dall'ordine di installazione, con un'eccezione: se il Runtime è stato installato solo per l'utente corrente e l'applicazione completa per tutti gli utenti, il file viene aperto dal Runtime. BaseCraft Runtime è elencato sotto *Apri con* (« Ouvrir avec »). Apre i file `.basecraft` con un doppio clic solo quando è installato da solo. Se disinstalli l'applicazione completa e mantieni il Runtime, Windows chiede quale applicazione usare al doppio clic successivo: scegli BaseCraft Runtime.
 - **Linux:** entrambi i prodotti dichiarano `application/x-basecraft`. È il desktop a scegliere quello predefinito; per vederlo, o per cambiarlo, esegui `xdg-mime query default application/x-basecraft` oppure `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` per il Runtime).
-- **macOS:** nessuna build del Runtime per ora. Le build macOS dell'applicazione completa non sono firmate né notarizzate (vedi sopra).
+- **macOS:** come l'applicazione completa, il Runtime non è firmato né notarizzato e non è ancora stato provato su un Mac; dopo averlo copiato, esegui una volta `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"`. È dichiarato come applicazione alternativa per i file `.basecraft`: l'applicazione completa resta quella predefinita, e *Ottieni informazioni › Apri con* permette di cambiarla.
 
 #### Distribuire un database con BaseCraft Runtime
 

@@ -84,7 +84,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 | **B — Automatisieren und verteilen** ✅ | Ereignisse, Makros, AutoExec, BaseCraft Runtime (eine Datenbank ohne Entwurfszugriff ausführen) |
 | **C — Zusammenarbeiten** ✅ | Verknüpfte Tabellen für PostgreSQL, SQL Server, SQLite und Access; geteilte Datenbank und gemeinsame Datendatei mit optimistischem Sperren; Pass-Through-Abfragen; Migrationsassistent für einen Server |
 | **D — Python** ✅ | Python-Code (Pyodide) anstelle von VBA, mit BaseCraft-Objekten: Module, Direktbereich, Ereignisse, Python-Funktionen in Ausdrücken, Makros in Python konvertieren |
-| **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA als kommentierter Python-Code erhalten, mit einem Importbericht |
+| **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA als kommentierter Python-Code erhalten, mit einem Importbericht; alles außer den Tabellen und ihren Daten wird von Microsoft Access selbst gelesen (Windows mit installiertem Access) oder aus einem Exportordner, der auf einem solchen PC erstellt wurde |
 | **F — Letzte Formular- und Berichtsfunktionen** ✅ | Aktivierreihenfolge, Designs, Bilder, Diagramme (ECharts) |
 | **G — Ausführung im Browser** (0.9.0) | Formulare und Berichte im Webbrowser nutzen (ohne Entwurf), mit PostgreSQL- oder SQL-Server-Back-End, Konten und Rechten |
 
@@ -100,11 +100,11 @@ Vorschau-Builds für Windows, macOS und Linux finden Sie auf der [Releases-Seite
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime führt eine Datenbank ohne Entwurfszugriff aus: keine Entwurfsansicht, keine Entwurfswerkzeuge. Sie können es an Personen weitergeben, die Ihre Datenbanken nur benutzen. Es ist ein eigenständiges Produkt mit eigenem Installationsprogramm, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, für Windows (`.exe` oder `.zip`) und Linux (`.deb`, `.AppImage` oder `.tar.gz`). Beide Produkte können nebeneinander installiert werden.
+BaseCraft Runtime führt eine Datenbank ohne Entwurfszugriff aus: keine Entwurfsansicht, keine Entwurfswerkzeuge. Sie können es an Personen weitergeben, die Ihre Datenbanken nur benutzen. Es ist ein eigenständiges Produkt mit eigenem Installationsprogramm, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, für Windows (`.exe` oder `.zip`), Linux (`.deb`, `.AppImage` oder `.tar.gz`) und macOS auf Apple Silicon (`.dmg` oder `.zip`). Beide Produkte können nebeneinander installiert werden.
 
 - **Windows:** Die Vollversion behält `.basecraft`: Sind beide Produkte installiert, öffnet ein Doppelklick die Vollversion, unabhängig von der Installationsreihenfolge, mit einer Ausnahme: Wurde die Runtime nur für den aktuellen Benutzer und die Vollversion für alle Benutzer installiert, öffnet die Runtime die Datei. BaseCraft Runtime erscheint unter *Öffnen mit* (« Ouvrir avec »). Sie öffnet `.basecraft`-Dateien per Doppelklick nur, wenn sie allein installiert ist. Wenn Sie die Vollversion deinstallieren und die Runtime behalten, fragt Windows beim nächsten Doppelklick, welche Anwendung verwendet werden soll: Wählen Sie BaseCraft Runtime.
 - **Linux:** Beide Produkte deklarieren `application/x-basecraft`. Die Desktop-Umgebung bestimmt den Standard; um ihn anzuzeigen oder zu ändern, führen Sie `xdg-mime query default application/x-basecraft` bzw. `xdg-mime default basecraft.desktop application/x-basecraft` aus (`basecraft-runtime.desktop` für die Runtime).
-- **macOS:** Noch kein Runtime-Build. Die macOS-Builds der Vollversion sind nicht signiert oder notarisiert (siehe oben).
+- **macOS:** Wie die Vollversion ist die Runtime nicht signiert, nicht notarisiert und noch nicht auf einem Mac getestet; führen Sie nach dem Kopieren einmal `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"` aus. Sie ist als alternative App für `.basecraft`-Dateien angemeldet: Die Vollversion bleibt Standard, ändern lässt sich das unter *Informationen › Öffnen mit*.
 
 #### Eine Datenbank mit BaseCraft Runtime weitergeben
 

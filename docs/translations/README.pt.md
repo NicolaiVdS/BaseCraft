@@ -84,7 +84,7 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 | **B — Automatizar e distribuir** ✅ | Eventos, macros, AutoExec, BaseCraft Runtime (executar um banco de dados sem acesso ao design) |
 | **C — Trabalhar em conjunto** ✅ | Tabelas vinculadas em PostgreSQL, SQL Server, SQLite e Access; banco de dados dividido e arquivo de dados compartilhado com bloqueio otimista; consultas pass-through; assistente de migração para um servidor |
 | **D — Python** ✅ | Código Python (Pyodide) no lugar do VBA, com objetos do BaseCraft: módulos, janela Imediata, eventos, funções Python em expressões, converter macros em Python |
-| **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA mantido como Python comentado, com um relatório de importação |
+| **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA mantido como Python comentado, com um relatório de importação; tudo exceto as tabelas e os seus dados é lido pelo próprio Microsoft Access (Windows com o Access instalado), ou a partir de uma pasta de exportação criada num PC assim |
 | **F — Últimos recursos de formulários e relatórios** ✅ | Ordem de tabulação, temas, imagens, gráficos (ECharts) |
 | **G — Execução no navegador** (0.9.0) | Formulários e relatórios usados em um navegador web (sem design), com back-end PostgreSQL ou SQL Server, contas e permissões |
 
@@ -100,11 +100,11 @@ As versões de prévia para Windows, macOS e Linux estão na [página de Release
 
 ### BaseCraft Runtime
 
-O BaseCraft Runtime executa um banco de dados sem acesso ao design: sem modo Design, sem ferramentas de design. Você pode entregá-lo a quem apenas usa os seus bancos. É um produto separado, com instalador próprio, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, para Windows (`.exe` ou `.zip`) e Linux (`.deb`, `.AppImage` ou `.tar.gz`). Os dois produtos podem ser instalados lado a lado.
+O BaseCraft Runtime executa um banco de dados sem acesso ao design: sem modo Design, sem ferramentas de design. Você pode entregá-lo a quem apenas usa os seus bancos. É um produto separado, com instalador próprio, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, para Windows (`.exe` ou `.zip`), Linux (`.deb`, `.AppImage` ou `.tar.gz`) e macOS em Apple Silicon (`.dmg` ou `.zip`). Os dois produtos podem ser instalados lado a lado.
 
 - **Windows:** o aplicativo completo fica com o `.basecraft`: quando os dois produtos estão instalados, um clique duplo abre o aplicativo completo, seja qual for a ordem de instalação, com uma exceção: se o Runtime foi instalado só para o usuário atual e o aplicativo completo para todos os usuários, o Runtime abre o arquivo. O BaseCraft Runtime aparece em *Abrir com* (« Ouvrir avec »). Ele só abre arquivos `.basecraft` com um clique duplo quando está instalado sozinho. Se você desinstalar o aplicativo completo e mantiver o Runtime, o Windows perguntará qual aplicativo usar no próximo clique duplo: escolha BaseCraft Runtime.
 - **Linux:** os dois produtos declaram `application/x-basecraft`. O ambiente de desktop escolhe o padrão; para vê-lo ou alterá-lo, execute `xdg-mime query default application/x-basecraft` ou `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` para o Runtime).
-- **macOS:** ainda não há compilação do Runtime. As compilações do aplicativo completo para macOS não são assinadas nem notarizadas (veja acima).
+- **macOS:** como o aplicativo completo, o Runtime não é assinado nem notarizado e ainda não foi testado em um Mac; depois de copiá-lo, execute uma vez `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"`. Ele se declara como aplicativo alternativo para arquivos `.basecraft`: o aplicativo completo continua sendo o padrão, e *Obter informações › Abrir com* permite mudar.
 
 #### Distribuir uma base com o BaseCraft Runtime
 

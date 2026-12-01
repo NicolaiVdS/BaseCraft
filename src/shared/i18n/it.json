@@ -3294,7 +3294,7 @@
     "odbc": { "title": "Importa da un database ODBC", "dsn": "Origine dati (DSN)", "connection": "Oppure stringa di connessione", "modeImport": "Importa i dati di origine in una nuova tabella del database corrente", "modeLink": "Collega all'origine dati creando una tabella collegata" },
     "access": {
       "title": "Importa da Access",
-      "fileOnly": "Le tabelle e i loro dati vengono importati. Le chiavi diverse da un Contatore, gli indici e le regole dei campi non vengono letti; query, maschere, report, macro e moduli non vengono importati.",
+      "fileOnly": "Le tabelle e i loro dati vengono importati. Le chiavi diverse da un Contatore, gli indici e le regole dei campi non vengono letti; query, maschere, report, macro e moduli non vengono importati. Questi vengono letti da Microsoft Access stesso: serve Windows con Access installato, oppure una cartella di esportazione conservata («Conserva la cartella di esportazione») durante un'importazione fatta su un PC di questo tipo.",
       "linked": "Le tabelle collegate di questo file non vengono proposte: {{names}}.",
       "warnSize": "Questo file è grande: l'importazione può richiedere tempo.",
       "missingTables": "Il file non contiene più: {{names}}. Nulla è stato modificato.",

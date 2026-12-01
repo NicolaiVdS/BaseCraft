@@ -3161,7 +3161,7 @@
     "odbc": { "title": "Importer depuis une base de données ODBC", "dsn": "Source de données (DSN)", "connection": "Ou chaîne de connexion", "modeImport": "Importer les données source dans une nouvelle table de la base de données active", "modeLink": "Lier à la source de données en créant une table liée" },
     "access": {
       "title": "Importer depuis Access",
-      "fileOnly": "Les tables et leurs données sont importées. Les clés autres qu'un NuméroAuto, les index et les règles de champ ne sont pas lus ; les requêtes, formulaires, états, macros et modules ne sont pas importés.",
+      "fileOnly": "Les tables et leurs données sont importées. Les clés autres qu'un NuméroAuto, les index et les règles de champ ne sont pas lus ; les requêtes, formulaires, états, macros et modules ne sont pas importés. Ceux-ci sont lus par Microsoft Access lui-même : il faut Windows avec Access installé, ou un dossier d'export conservé (« Conserver le dossier d'export ») lors d'un import fait sur un tel PC.",
       "linked": "Les tables liées de ce fichier ne sont pas proposées : {{names}}.",
       "warnSize": "Ce fichier est volumineux : l'import peut prendre du temps.",
       "missingTables": "Le fichier ne contient plus : {{names}}. Rien n'a été modifié.",

@@ -84,7 +84,7 @@ BaseCraft は、テーブル、クエリ、フォーム、レポート、マク�
 | **B — 自動化と配布** ✅ | イベント、マクロ、AutoExec、BaseCraft Runtime（デザイン機能なしでデータベースを実行） |
 | **C — 共同作業** ✅ | PostgreSQL、SQL Server、SQLite、Access へのリンクテーブル、分割データベースと楽観的ロック付きの共有データファイル、パススルークエリ、サーバーへの移行ウィザード |
 | **D — Python** ✅ | VBA の代わりに、BaseCraft のオブジェクトを扱える Python コード（Pyodide）。モジュール、イミディエイトウィンドウ、イベント、式の中の Python 関数、マクロの Python への変換 |
-| **E — Access のインポート** ✅ | `.mdb` / `.accdb` のテーブル、データ、リレーションシップ、クエリ、フォーム、レポート、マクロ。リンクテーブルは再リンク、VBA はコメント付きの Python として保持、インポートレポート付き |
+| **E — Access のインポート** ✅ | `.mdb` / `.accdb` のテーブル、データ、リレーションシップ、クエリ、フォーム、レポート、マクロ。リンクテーブルは再リンク、VBA はコメント付きの Python として保持、インポートレポート付き。テーブルとそのデータ以外は Microsoft Access 自体が読み取ります（Access がインストールされた Windows が必要）。そのような PC で作成したエクスポートフォルダーからも読み込めます |
 | **F — フォームとレポートの残りの機能** ✅ | タブオーダー、テーマ、画像、グラフ（ECharts） |
 | **G — ブラウザーでの実行** (0.9.0) | Web ブラウザーでフォームとレポートを使用（デザインなし）、PostgreSQL または SQL Server のバックエンド、アカウントと権限 |
 
@@ -100,11 +100,11 @@ Windows、macOS、Linux 向けのプレビュービルドは [Releases ページ
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime は、デザイン機能なしでデータベースを実行します。デザインビューもデザインツールもありません。作成したデータベースを使うだけの人に配布できます。独自のインストーラー `BaseCraft-Runtime-x.y.z-<os>-<arch>` を持つ別製品で、Windows（`.exe` または `.zip`）と Linux（`.deb`、`.AppImage`、`.tar.gz`）向けです。2 つの製品は並べてインストールできます。
+BaseCraft Runtime は、デザイン機能なしでデータベースを実行します。デザインビューもデザインツールもありません。作成したデータベースを使うだけの人に配布できます。独自のインストーラー `BaseCraft-Runtime-x.y.z-<os>-<arch>` を持つ別製品で、Windows（`.exe` または `.zip`）、Linux（`.deb`、`.AppImage`、`.tar.gz`）、Apple シリコン搭載の macOS（`.dmg` または `.zip`）向けです。2 つの製品は並べてインストールできます。
 
 - **Windows:** `.basecraft` の関連付けは完全版のアプリケーションが保持します。両方の製品がインストールされている場合、インストールの順序に関係なく、ダブルクリックすると完全版のアプリケーションが開きます。例外として、Runtime が現在のユーザーのみ、完全版がすべてのユーザー向けにインストールされている場合は、Runtime がファイルを開きます。BaseCraft Runtime は「プログラムから開く」（« Ouvrir avec »）の一覧に表示されます。ダブルクリックで `.basecraft` ファイルを開くのは、Runtime だけがインストールされている場合に限られます。完全版をアンインストールして Runtime を残した場合、次にダブルクリックしたときに Windows がどのアプリケーションを使うか尋ねるので、BaseCraft Runtime を選んでください。
 - **Linux:** どちらの製品も `application/x-basecraft` を宣言します。既定のアプリケーションはデスクトップ環境が決めます。確認または変更するには、`xdg-mime query default application/x-basecraft` または `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime は `basecraft-runtime.desktop`）を実行します。
-- **macOS:** Runtime のビルドはまだありません。完全版の macOS ビルドは署名も公証もされていません（上記参照）。
+- **macOS:** 完全版と同じく、Runtime は署名も公証もされておらず、Mac での動作もまだ確認されていません。コピー後に一度 `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"` を実行してください。`.basecraft` ファイルの代替アプリとして登録されるため、既定は完全版のままです。変更は *情報を見る › このアプリケーションで開く* で行えます。
 
 #### BaseCraft Runtime でデータベースを配布する
 

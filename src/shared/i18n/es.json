@@ -3294,7 +3294,7 @@
     "odbc": { "title": "Importar desde una base de datos ODBC", "dsn": "Origen de datos (DSN)", "connection": "O cadena de conexión", "modeImport": "Importar los datos de origen a una nueva tabla de la base de datos actual", "modeLink": "Vincular al origen de datos creando una tabla vinculada" },
     "access": {
       "title": "Importar desde Access",
-      "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo; no se importan las consultas, formularios, informes, macros ni módulos.",
+      "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo; no se importan las consultas, formularios, informes, macros ni módulos. Estos los lee el propio Microsoft Access: hace falta Windows con Access instalado, o una carpeta de exportación conservada («Conservar la carpeta de exportación») en una importación hecha en un PC así.",
       "linked": "No se ofrecen las tablas vinculadas de este archivo: {{names}}.",
       "warnSize": "Este archivo es grande: la importación puede tardar.",
       "missingTables": "El archivo ya no contiene: {{names}}. No se cambió nada.",

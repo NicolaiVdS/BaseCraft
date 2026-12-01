@@ -3271,7 +3271,7 @@
     "odbc": { "title": "Aus einer ODBC-Datenbank importieren", "dsn": "Datenquelle (DSN)", "connection": "Oder Verbindungszeichenfolge", "modeImport": "Quelldaten in eine neue Tabelle der aktuellen Datenbank importieren", "modeLink": "Mit der Datenquelle verknüpfen, indem eine verknüpfte Tabelle erstellt wird" },
     "access": {
       "title": "Aus Access importieren",
-      "fileOnly": "Tabellen und ihre Daten werden importiert. Andere Schlüssel als ein AutoWert, Indizes und Feldregeln werden nicht gelesen; Abfragen, Formulare, Berichte, Makros und Module werden nicht importiert.",
+      "fileOnly": "Tabellen und ihre Daten werden importiert. Andere Schlüssel als ein AutoWert, Indizes und Feldregeln werden nicht gelesen; Abfragen, Formulare, Berichte, Makros und Module werden nicht importiert. Diese werden von Microsoft Access selbst gelesen: Dafür ist Windows mit installiertem Access nötig oder ein Exportordner, der bei einem Import auf einem solchen PC behalten wurde („Exportordner behalten“).",
       "linked": "Verknüpfte Tabellen dieser Datei werden nicht angeboten: {{names}}.",
       "warnSize": "Diese Datei ist groß: der Import kann einige Zeit dauern.",
       "missingTables": "Die Datei enthält nicht mehr: {{names}}. Es wurde nichts geändert.",

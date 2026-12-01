@@ -84,7 +84,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 | **B — 自动化与分发** ✅ | 事件、宏、AutoExec、BaseCraft Runtime（无设计权限地运行数据库） |
 | **C — 协同工作** ✅ | 链接到 PostgreSQL、SQL Server、SQLite 和 Access 的表；拆分数据库和带乐观锁定的共享数据文件；传递查询；迁移到服务器的迁移向导 |
 | **D — Python** ✅ | 以 Python 代码（Pyodide）取代 VBA，可操作 BaseCraft 对象：模块、立即窗口、事件、表达式中的 Python 函数、将宏转换为 Python |
-| **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 保留为带注释的 Python，并附导入报告 |
+| **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 保留为带注释的 Python，并附导入报告；除表及其数据外，其余内容均由 Microsoft Access 本身读取（需要安装了 Access 的 Windows），或来自在这样的电脑上生成的导出文件夹 |
 | **F — 窗体和报表的其余功能** ✅ | Tab 键次序、主题、图像、图表（ECharts） |
 | **G — 在浏览器中运行** (0.9.0) | 在网页浏览器中使用窗体和报表（不含设计），后端为 PostgreSQL 或 SQL Server，带账户和权限 |
 
@@ -100,11 +100,11 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime 可在没有设计权限的情况下运行数据库：没有设计视图，没有设计工具。你可以把它交给只使用你所建数据库的人。它是一个独立的产品，有自己的安装程序 `BaseCraft-Runtime-x.y.z-<os>-<arch>`，提供 Windows（`.exe` 或 `.zip`）和 Linux（`.deb`、`.AppImage` 或 `.tar.gz`）版本。两个产品可以并排安装。
+BaseCraft Runtime 可在没有设计权限的情况下运行数据库：没有设计视图，没有设计工具。你可以把它交给只使用你所建数据库的人。它是一个独立的产品，有自己的安装程序 `BaseCraft-Runtime-x.y.z-<os>-<arch>`，提供 Windows（`.exe` 或 `.zip`）、Linux（`.deb`、`.AppImage` 或 `.tar.gz`）和 Apple 芯片 macOS（`.dmg` 或 `.zip`）版本。两个产品可以并排安装。
 
 - **Windows：** 完整应用程序保留 `.basecraft` 的关联：当两个产品都已安装时，无论安装顺序如何，双击都会打开完整应用程序；唯一的例外是：如果 Runtime 仅为当前用户安装，而完整应用程序为所有用户安装，则由 Runtime 打开该文件。BaseCraft Runtime 会列在“打开方式”（« Ouvrir avec »）下。仅当它是唯一安装的产品时，双击才会用它打开 `.basecraft` 文件。如果你卸载了完整应用程序而保留 Runtime，下次双击时 Windows 会询问使用哪个应用程序：请选择 BaseCraft Runtime。
 - **Linux：** 两个产品都声明了 `application/x-basecraft`。默认应用由桌面环境决定；要查看或更改它，请运行 `xdg-mime query default application/x-basecraft` 或 `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime 则用 `basecraft-runtime.desktop`）。
-- **macOS：** 暂无 Runtime 构建。完整应用程序的 macOS 构建未经签名或公证（见上文）。
+- **macOS：** 与完整应用程序一样，Runtime 未经签名或公证，也尚未在 Mac 上测试；复制后请运行一次 `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"`。它被声明为 `.basecraft` 文件的备选应用：完整应用程序仍是默认应用，可在 *显示简介 › 打开方式* 中更改。
 
 #### 使用 BaseCraft Runtime 分发数据库
 

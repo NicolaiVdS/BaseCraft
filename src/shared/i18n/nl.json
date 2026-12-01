@@ -3271,7 +3271,7 @@
     "odbc": { "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken" },
     "access": {
       "title": "Importeren uit Access",
-      "fileOnly": "Tabellen en hun gegevens worden geïmporteerd. Andere sleutels dan een AutoNummering, indexen en veldregels worden niet gelezen; query's, formulieren, rapporten, macro's en modules worden niet geïmporteerd.",
+      "fileOnly": "Tabellen en hun gegevens worden geïmporteerd. Andere sleutels dan een AutoNummering, indexen en veldregels worden niet gelezen; query's, formulieren, rapporten, macro's en modules worden niet geïmporteerd. Die worden door Microsoft Access zelf gelezen: daarvoor is Windows met Access nodig, of een exportmap die is bewaard (“De exportmap bewaren”) bij een import op zo'n pc.",
       "linked": "Gekoppelde tabellen van dit bestand worden niet aangeboden: {{names}}.",
       "warnSize": "Dit bestand is groot: het importeren kan even duren.",
       "missingTables": "Het bestand bevat niet meer: {{names}}. Er is niets gewijzigd.",

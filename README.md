@@ -99,7 +99,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 | **B — Automate and distribute** ✅ | Events, macros, AutoExec, BaseCraft Runtime (run a database without design access) |
 | **C — Work together** ✅ | Linked tables on PostgreSQL, SQL Server, SQLite and Access; split database and shared data file with optimistic locking; pass-through queries; migration wizard to a server |
 | **D — Python** ✅ | Python code (Pyodide) in place of VBA, with BaseCraft objects: modules, Immediate window, events, Python functions in expressions, Convert Macros to Python |
-| **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA kept as commented Python, with an import report |
+| **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA kept as commented Python, with an import report; everything but the tables and their data is read by Microsoft Access itself (Windows with Access installed), or from an export folder made on such a PC |
 | **F — Last form and report features** ✅ | Tab order, themes, images, charts (ECharts) |
 | **G — Browser runtime** (0.9.0) | Forms and reports used in a web browser (no design), on a PostgreSQL or SQL Server back end, with accounts and rights |
 
@@ -115,11 +115,11 @@ Preview builds for Windows, macOS and Linux are on the [Releases page](https://g
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime runs a database without design access: no Design view, no design tools. You can give it to the people who only use your bases. It is a separate product with its own installer, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, for Windows (`.exe` or `.zip`) and Linux (`.deb`, `.AppImage` or `.tar.gz`). The two products can be installed side by side.
+BaseCraft Runtime runs a database without design access: no Design view, no design tools. You can give it to the people who only use your bases. It is a separate product with its own installer, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, for Windows (`.exe` or `.zip`), Linux (`.deb`, `.AppImage` or `.tar.gz`) and macOS on Apple silicon (`.dmg` or `.zip`). The two products can be installed side by side.
 
 - **Windows:** the full application keeps `.basecraft`: when both products are installed, a double-click opens the full application, whatever the install order, with one exception: if the Runtime was installed for the current user only and the full application for all users, the Runtime opens the file. BaseCraft Runtime is listed under *Open with* (« Ouvrir avec »). It opens `.basecraft` files on a double-click only when it is installed alone. If you uninstall the full application and keep the Runtime, Windows asks which application to use at the next double-click: choose BaseCraft Runtime.
 - **Linux:** both products declare `application/x-basecraft`. The desktop chooses the default; to see it, or to change it, run `xdg-mime query default application/x-basecraft` or `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` for the Runtime).
-- **macOS:** no Runtime build yet. The macOS builds of the full application are not signed or notarized (see above).
+- **macOS:** like the full application, the Runtime is not signed, not notarized and not tested on a Mac yet; after copying it, run `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"` once. It is declared as an alternate application for `.basecraft` files: the full application stays the default, and *Get Info › Open with* changes it.
 
 #### Distributing a base with BaseCraft Runtime
 
@@ -161,7 +161,7 @@ Database Tools › Split Database (« Fractionner la base de données ») moves 
 
   This support matrix comes from a concurrent-write spike run on one PC over a virtual network; the validation on two real machines is pending.
 
-- **Not supported:** Samba shares (a NAS, a Linux server). Linux workstations (and macOS ones, while macOS is on hold) open a data file on a network share **read-only**: their SMB client cannot take SQLite's write lock.
+- **Not supported:** Samba shares (a NAS, a Linux server). Linux and macOS workstations open a data file on a network share **read-only**: their SMB client cannot take SQLite's write lock.
 - **Size:** 10 to 20 workstations on a local network. Every workstation must run a BaseCraft release that has the shared data file, or a later one: an older release does not know the shared mode and gets no write-conflict check.
 - **Paths:** use UNC paths (`\\server\share\Ventes_donnees.basecraft`) rather than mapped drive letters, which differ from one PC to another.
 - **No synchronized folder** (OneDrive, Dropbox, Google Drive…): sync tools copy half-written files, so a data file there opens read-only.
