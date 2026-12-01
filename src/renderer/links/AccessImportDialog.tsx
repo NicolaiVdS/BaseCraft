@@ -67,7 +67,7 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
               <ul>
                 {lines.map((l, i) => (
                   <li key={i} data-testid={`report-line-${l.code}`}>
-                    {rt(`import.report.line.${lineKey(l)}`, { object: l.object, part: l.part, n: l.n, reason: l.reason })}
+                    {rt(`import.report.line.${lineKey(l)}`, { object: l.object, part: l.part, n: l.n, todo: l.todo, reason: l.reason })}
                   </li>
                 ))}
               </ul>

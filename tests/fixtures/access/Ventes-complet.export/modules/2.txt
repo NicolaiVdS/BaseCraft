@@ -1,0 +1,69 @@
+Option Compare Database
+Option Explicit
+
+Public Const TAUX_TVA As Double = 0.2
+Public NbAppels As Long
+
+Declare Function GetTickCount Lib "kernel32" () As Long
+
+Public Function TotalTTC(ByVal ht As Double) As Double
+    TotalTTC = ht * (1 + TAUX_TVA)
+End Function
+
+Public Sub Compter(ByRef n As Long)
+    n = n + 1
+    NbAppels = NbAppels + 1
+End Sub
+
+Public Sub Utiliser()
+    Dim k As Long
+    k = 5
+    Compter k
+    MsgBox k
+End Sub
+
+Public Function Categorie(ByVal montant As Double) As String
+    Select Case montant
+        Case Is >= 1000
+            Categorie = "Gros"
+        Case 100 To 999
+            Categorie = "Moyen"
+        Case Else
+            Categorie = "Petit"
+    End Select
+End Function
+
+Public Function NomClient(ByVal id As Long) As String
+    NomClient = Nz(DLookup("Nom", "Clients", "[N°] = " & id), "")
+End Function
+
+Public Function SommeMontants() As Double
+    Dim rs As DAO.Recordset
+    Dim s As Double
+    Set rs = CurrentDb.OpenRecordset("Commandes")
+    Do While Not rs.EOF
+        s = s + rs!Montant
+        rs.MoveNext
+    Loop
+    rs.Close
+    SommeMontants = s
+End Function
+
+Public Sub ExporterClients()
+    DoCmd.SetWarnings False
+    DoCmd.TransferSpreadsheet acExport, acSpreadsheetTypeExcel12Xml, "Clients", "C:\Temp\clients.xlsx", True
+    DoCmd.SetWarnings True
+End Sub
+
+Public Function Diviser(ByVal a As Double, ByVal b As Double) As Double
+    On Error Resume Next
+    Diviser = a / b
+    If Err.Number <> 0 Then Diviser = 0
+    On Error GoTo 0
+End Function
+
+Public Sub OuvrirExcel()
+    Dim app As Object
+    Set app = CreateObject("Excel.Application")
+    app.Visible = True
+End Sub

@@ -21,7 +21,9 @@ function fake(name: string, over: Partial<FormInstance> = {}): FormInstance {
     value: () => str('Dupont'), setValue: vi.fn(async () => {}), setProperty: vi.fn(), property: () => num(3), activeControl: () => 'Nom', newRecord: () => false, dirty: () => false, previousControl: () => null,
     goToRecord: vi.fn(async () => {}), goToControl: vi.fn(), applyFilter: vi.fn(async () => {}), showAllRecords: vi.fn(async () => {}),
     find: vi.fn(async () => true), searchForRecord: vi.fn(async () => true), requery: vi.fn(async () => {}), saveRecord: vi.fn(async () => {}), undoRecord: vi.fn(),
-    deleteRecord: vi.fn(async () => {}), refreshRecord: vi.fn(async () => {}), ...over,
+    deleteRecord: vi.fn(async () => {}), refreshRecord: vi.fn(async () => {}),
+    formProp: vi.fn(() => str('Clients')), setFormProp: vi.fn(async () => {}), recordsRequest: () => null, subform: () => null,
+    list: vi.fn(async () => ({ rowSource: 'Villes', rows: [[1, 'Lyon', 'FR'], [2, 'Paris', 'FR']], bound: [1, 2], index: 1 })), ...over,
   }
   offs.push(registerForm(f))
   return f
@@ -53,6 +55,72 @@ describe('forms', () => {
     expect(await o['forms.name']!(['x'])).toBeNull()
     expect(await o['forms.list']!([])).toEqual(['Clients'])
     await expect(o['form.get']!(['Autre', 'a', 'value'])).rejects.toMatchObject({ code: 'notOpen' })
+  })
+})
+
+describe('Python form properties, list controls and subforms (Task 10)', () => {
+  it('form.prop.get / set pass the property to the form, name is the form own name', async () => {
+    const f = fake('Clients')
+    const o = h()
+    expect(await o['form.prop.get']!(['Clients', 'name'])).toBe('Clients')
+    expect(await o['form.prop.get']!(['Clients', 'record_source'])).toBe('Clients')
+    expect(f.formProp).toHaveBeenCalledWith('recordSource')
+    await o['form.prop.set']!(['Clients', 'record_source', 'Autre'])
+    expect(f.setFormProp).toHaveBeenCalledWith('recordSource', str('Autre'))
+    await o['form.prop.set']!(['Clients', 'dirty', false])
+    expect(f.setFormProp).toHaveBeenCalledWith('dirty', { t: 'bool', v: false })
+    await o['form.prop.set']!(['Clients', 'bookmark', 7])
+    expect(f.setFormProp).toHaveBeenLastCalledWith('bookmark', num(7))
+    for (const [py, wire] of [['filter', 'filter'], ['filter_on', 'filterOn'], ['order_by', 'orderBy'], ['order_by_on', 'orderByOn'], ['caption', 'caption'], ['open_args', 'openArgs'],
+      ['new_record', 'newRecord'], ['dirty', 'dirty'], ['bookmark', 'bookmark']]) {
+      await o['form.prop.get']!(['Clients', py])
+      expect(f.formProp).toHaveBeenLastCalledWith(wire)
+    }
+    await expect(o['form.prop.get']!(['Clients', 'zzz'])).rejects.toMatchObject({ code: 'badArgument' })
+    await expect(o['form.prop.set']!(['Absent', 'filter', 'x'])).rejects.toMatchObject({ code: 'notOpen' })
+  })
+  it('refresh reads the current record again', async () => {
+    const f = fake('Clients')
+    await h()['form.do']!(['Clients', 'refresh', []])
+    expect(f.refreshRecord).toHaveBeenCalled()
+  })
+  it('control.call: requery, setFocus, column (selected row, given row, none)', async () => {
+    const f = fake('Clients')
+    const o = h()
+    await o['control.call']!(['Clients', 'Liste', 'requery', []])
+    expect(f.requery).toHaveBeenCalledWith('Liste')
+    await o['control.call']!(['Clients', 'Liste', 'setFocus', []])
+    expect(f.goToControl).toHaveBeenCalledWith('Liste')
+    expect(await o['control.call']!(['Clients', 'Liste', 'column', [1, null]])).toBe('Paris')
+    expect(await o['control.call']!(['Clients', 'Liste', 'column', [1, 0]])).toBe('Lyon')
+    expect(await o['control.call']!(['Clients', 'Liste', 'column', [0, 5]])).toBeNull()
+    await expect(o['control.call']!(['Clients', 'Liste', 'zap', []])).rejects.toMatchObject({ code: 'badArgument' })
+  })
+  it('row_source, list_count and list_index read the list; list_index sets the value, row_source the property', async () => {
+    const f = fake('Clients')
+    const o = h()
+    expect(await o['form.get']!(['Clients', 'Liste', 'rowSource'])).toBe('Villes')
+    expect(await o['form.get']!(['Clients', 'Liste', 'listCount'])).toBe(2)
+    expect(await o['form.get']!(['Clients', 'Liste', 'listIndex'])).toBe(1)
+    await o['form.set']!(['Clients', 'Liste', 'listIndex', 0])
+    expect(f.setValue).toHaveBeenCalledWith('Liste', num(1))
+    await o['form.set']!(['Clients', 'Liste', 'listIndex', -1])
+    expect(f.setValue).toHaveBeenLastCalledWith('Liste', null)
+    await expect(o['form.set']!(['Clients', 'Liste', 'listIndex', 9])).rejects.toMatchObject({ code: 'badArgument' })
+    await expect(o['form.set']!(['Clients', 'Liste', 'listCount', 1])).rejects.toMatchObject({ code: 'badArgument' })
+    await o['form.set']!(['Clients', 'Liste', 'rowSource', 'SELECT 1'])
+    expect(f.setProperty).toHaveBeenCalledWith('Liste', 'rowSource', str('SELECT 1'))
+  })
+  it('a subform path reaches the form its control shows', async () => {
+    const inner = fake('Lignes')
+    const outer = fake('Clients', { subform: (c) => (c === 'Sub' ? inner : null) })
+    const o = h()
+    expect(outer.subform('Sub')).toBe(inner)
+    await o['form.set']!(['ClientsSub', 'Qte', 'value', 3])
+    expect(inner.setValue).toHaveBeenCalledWith('Qte', num(3))
+    await o['form.do']!(['ClientsSub', 'requery', []])
+    expect(inner.requery).toHaveBeenCalled()
+    await expect(o['form.prop.get']!(['ClientsNope', 'name'])).rejects.toMatchObject({ code: 'notFound' })
   })
 })
 

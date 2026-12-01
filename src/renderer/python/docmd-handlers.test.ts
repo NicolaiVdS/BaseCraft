@@ -107,6 +107,13 @@ describe('docmd handlers', () => {
     await expect(h['expr.eval']!(['[Nope]![x]'])).rejects.toThrow()
     await expect(h['expr.eval']!(['[x]'])).rejects.toThrow()
   })
+  it('expr.call runs a library function by name; an unknown name is refused', async () => {
+    const h = docmdHandlers()
+    expect(await h['expr.call']!(['Left', ['abcdef', 2]])).toBe('ab')
+    expect(await h['expr.call']!(['len', ['abc']])).toBe(3)
+    expect(await h['expr.call']!(['Nz', [null, 0]])).toBe(0)
+    await expect(h['expr.call']!(['NoSuchFn', []])).rejects.toMatchObject({ code: 'unknownFunction' })
+  })
   it('expr.eval modes: bool follows the engine truthiness, text its conversion of an argument', async () => {
     const h = docmdHandlers()
     expect(await h['expr.eval']!(['[TempVars]![absent] <> 0', 'bool'])).toBe(false)   // Null: the If is not taken

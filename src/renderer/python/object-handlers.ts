@@ -1,8 +1,8 @@
 // What Python's forms, reports, me, screen, tempvars and app proxies ask of the window (D2 R6). Every handler is wrapped by `handled`.
 import { foldName } from '../../shared/field-types'
 import { sectionName } from '../../shared/design/events'
-import { valueToWire, wireToValue } from '../../shared/python/values'
-import { formNamed, formOfTab, listOpenForms, listOpenReports, resolveObjectMember, type FormInstance, type RecordTarget, type SettableProperty } from '../form/form-instances'
+import { sqlToWire, valueToWire, wireToValue } from '../../shared/python/values'
+import { formNamed, formOfTab, listOpenForms, listOpenReports, resolveObjectMember, type FormInstance, type FormProp, type RecordTarget, type SettableProperty } from '../form/form-instances'
 import { MAX_TEMP_VARS } from '../macro/engine'
 import { setOnBand } from '../macro/macro-shell'
 import { tempVars } from '../macro/temp-vars'
@@ -12,9 +12,19 @@ import { handled } from './handler-error'
 import type { BridgeHandler } from './python-host'
 
 const bad = (what: unknown): never => { throw new Error(`bc:badArgument|${String(what)}`) }
-const form = (n: unknown): FormInstance => formNamed(String(n)) ?? ((): never => { throw new Error(`bc:notOpen||${String(n)}`) })()
-const PROPS = new Set(['enabled', 'visible', 'locked', 'left', 'top', 'width', 'height', 'foreColor', 'backColor', 'caption', 'value'])
+/** A form by name; `FormSubDeeper` is the form shown by the subform control Sub of Form (Me.Sub.form). */
+export const formOf = (n: unknown): FormInstance => {
+  const [top = '', ...subs] = String(n).split('')
+  let f = formNamed(top) ?? ((): never => { throw new Error(`bc:notOpen||${top}`) })()
+  for (const c of subs) f = f.subform(c) ?? ((): never => { throw new Error(`bc:notFound||${c}`) })()
+  return f
+}
+const PROPS = new Set(['enabled', 'visible', 'locked', 'left', 'top', 'width', 'height', 'foreColor', 'backColor', 'caption', 'value', 'rowSource'])
 const prop = (p: unknown): SettableProperty => (PROPS.has(String(p)) ? (p as SettableProperty) : bad(p))
+const LIST_PROPS = new Set(['listCount', 'listIndex'])
+const FORM_PROPS: Record<string, FormProp> = { record_source: 'recordSource', filter: 'filter', filter_on: 'filterOn', order_by: 'orderBy', order_by_on: 'orderByOn', caption: 'caption',
+  open_args: 'openArgs', dirty: 'dirty', new_record: 'newRecord', bookmark: 'bookmark' }
+const formProp = (p: unknown): FormProp => (Object.hasOwn(FORM_PROPS, String(p)) ? FORM_PROPS[String(p)]! : bad(p))
 
 const METHODS: Record<string, (f: FormInstance, a: unknown[]) => unknown> = {
   requery: (f, [c]) => f.requery(c == null ? undefined : String(c)),
@@ -26,6 +36,7 @@ const METHODS: Record<string, (f: FormInstance, a: unknown[]) => unknown> = {
   refreshRecord: (f) => f.refreshRecord(),
   applyFilter: (f, [w]) => f.applyFilter(String(w)),
   showAllRecords: (f) => f.showAllRecords(),
+  refresh: (f) => f.refreshRecord(),
 }
 
 export function objectHandlers(o: { projectName(): string | null; activeTab(): DocTab | null }): Record<string, BridgeHandler> {
@@ -33,20 +44,43 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
     'forms.list': async () => listOpenForms().map((f) => f.name),
     'forms.name': async ([n]) => formNamed(String(n))?.name ?? null,
     'form.get': async ([f, c, p]) => {
-      const x = form(f)
+      const x = formOf(f)
+      if (LIST_PROPS.has(String(p))) { const l = await x.list(String(c)); return p === 'listCount' ? l.rows.length : l.index }
+      if (p === 'rowSource') return (await x.list(String(c))).rowSource
       return valueToWire(p === 'value' ? x.value(String(c)) : x.property(String(c), prop(p)))
     },
     'form.set': async ([f, c, p, v]) => {
-      const x = form(f)
+      const x = formOf(f)
+      if (p === 'listCount') bad(p)
+      if (p === 'listIndex') {   // Access: the row's bound value becomes the control's value; -1: none
+        const l = await x.list(String(c)), i = Number(v)
+        if (!Number.isInteger(i) || i < -1 || i >= l.rows.length) bad(i)
+        await x.setValue(String(c), i < 0 ? null : wireToValue(sqlToWire(l.bound[i]!, undefined)))
+        return null
+      }
       if (p === 'value') await x.setValue(String(c), wireToValue(v))
       else await x.setProperty(String(c), prop(p), wireToValue(v))
       return null
     },
     'form.do': async ([f, m, a]) => {
-      const x = form(f)
+      const x = formOf(f)
       const run = Object.hasOwn(METHODS, String(m)) ? METHODS[String(m)]! : bad(m)
       await run(x, Array.isArray(a) ? a : [])
       return null
+    },
+    'form.prop.get': async ([f, p]) => {
+      const x = formOf(f)
+      return p === 'name' ? x.name : valueToWire(x.formProp(formProp(p)))
+    },
+    'form.prop.set': async ([f, p, v]) => { await formOf(f).setFormProp(formProp(p), wireToValue(v)); return null },
+    'control.call': async ([f, c, m, a]) => {
+      const x = formOf(f), args = Array.isArray(a) ? a : []
+      if (m === 'requery') return void (await x.requery(String(c)))
+      if (m === 'setFocus') return void (await x.goToControl(String(c)))
+      if (m !== 'column') return bad(m)
+      const l = await x.list(String(c)), n = Number(args[0]), row = args[1] == null ? l.index : Number(args[1])
+      if (!Number.isInteger(n) || n < 0) bad(n)
+      return row >= 0 && row < l.rows.length ? sqlToWire(l.rows[row]![n] ?? null, undefined) : null   // Access: Null for no row
     },
     'reports.name': async ([n]) => listOpenReports().find((r) => foldName(r.name) === foldName(String(n)))?.name ?? null,
     'report.get': async ([r, c]) => valueToWire(await resolveObjectMember(['Reports', String(r), String(c)])),

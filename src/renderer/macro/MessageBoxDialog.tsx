@@ -18,7 +18,7 @@ export function closeAnswer(buttons: MsgBoxButtons): MsgBoxAnswer {
 }
 const ICONS = { critical: CircleX, warning: TriangleAlert, question: CircleHelp, information: Info } as const;
 
-function MessageBox({ message, type, buttons, onClose }: { message: string; type: MessageBoxType; buttons: MsgBoxButtons; onClose(v: MsgBoxAnswer): void }) {
+function MessageBox({ message, type, buttons, defaultButton, onClose }: { message: string; type: MessageBoxType; buttons: MsgBoxButtons; defaultButton?: number; onClose(v: MsgBoxAnswer): void }) {
   const { t } = useTranslation();
   const Icon = type === 'none' ? null : ICONS[type];
   return (
@@ -29,16 +29,16 @@ function MessageBox({ message, type, buttons, onClose }: { message: string; type
       </div>
       <div className="modal-buttons">
         {BUTTONS[buttons].map((b, i) => (
-          <button key={b} type="button" className={`btn${i === 0 ? ' btn-primary' : ''}`} data-testid={`macro-msgbox-${b}`} onClick={() => onClose(b)}>{t(`dialog.button.${b}`)}</button>
+          <button key={b} type="button" className={`btn${i === 0 ? ' btn-primary' : ''}`} data-testid={`macro-msgbox-${b}`} onClick={() => onClose(b)} {...(defaultButton === i + 1 ? { 'data-autofocus': true } : {})}>{t(`dialog.button.${b}`)}</button>
         ))}
       </div>
     </div>
   );
 }
 
-export async function showMessageBox(modal: ModalApi, a: { message: string; title: string; type: MessageBoxType; buttons?: MsgBoxButtons }): Promise<MsgBoxAnswer> {
+export async function showMessageBox(modal: ModalApi, a: { message: string; title: string; type: MessageBoxType; buttons?: MsgBoxButtons; defaultButton?: number }): Promise<MsgBoxAnswer> {
   const buttons = a.buttons ?? 'ok';
-  const r = await modal.custom<MsgBoxAnswer>((close) => createElement(MessageBox, { message: a.message, type: a.type, buttons, onClose: close }),
+  const r = await modal.custom<MsgBoxAnswer>((close) => createElement(MessageBox, { message: a.message, type: a.type, buttons, defaultButton: a.defaultButton, onClose: close }),
     { titleKey: 'macro.msgbox.title', titleParams: { title: a.title } });
   return r ?? closeAnswer(buttons);
 }

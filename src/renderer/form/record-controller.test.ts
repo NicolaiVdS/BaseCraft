@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeleteResult, RowWriteResult, WriteConflict } from '../../shared/api';
 import type { CellInput, SqlValue } from '../../shared/coerce';
 import { defaultProps, type FieldProps, type FieldType } from '../../shared/field-types';
@@ -139,6 +139,54 @@ async function opened(o: Partial<FormRecordOptions> & { info?: SourceInfo; rows?
   await r.open();
   return r;
 }
+
+describe('FormRecords, Python record source and recordset', () => {
+  it('setSource describes the new source, drops sort and filters, reads from the start', async () => {
+    const r = await opened();
+    await r.setSort([{ field: 'Nom', dir: 'desc' }]);
+    await r.setAppliedFilter("Ville = 'Lyon'");
+    api.info = commandes; api.rows = [[1, 1, 2, 3], [2, 1, 5, 6]]; api.rowids = [10, 11];
+    expect(await r.setSource({ kind: 'table', name: 'Commandes' })).toBe(true);
+    expect(api.describes.at(-1)).toEqual({ kind: 'table', name: 'Commandes' });
+    expect(r.snapshot).toMatchObject({ status: 'ready', index: 0, total: 2, sort: [], appliedFilter: null });
+    expect(r.snapshot.info).toBe(commandes);
+    expect(api.pages.at(-1)).toMatchObject({ offset: 0 });
+    expect(r.request).toMatchObject({ ref: { kind: 'table', name: 'Commandes' }, sort: [], filter: [] });
+  });
+  it('setSource tells its listeners, exposes the live source, asks the parameters of the new source, and drops a link its fields do not fit', async () => {
+    const ask = vi.fn(async () => ({ P: 5 } as Record<string, CellInput>));
+    const r = await opened({ ask, link: { childFields: ['Nom'], values: ['Dupont'] } });
+    const changed = vi.fn(); r.onSourceChange(changed);
+    expect(r.source).toEqual({ kind: 'table', name: 'Clients' });
+    api.info = { ...commandes, parameters: [{ name: 'P', type: 'number' } as never] }; api.rows = [[1, 1, 2, 3]]; api.rowids = [10];
+    expect(await r.setSource({ kind: 'query', name: 'QP' })).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(r.source).toEqual({ kind: 'query', name: 'QP' });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(api.pages.at(-1)).toMatchObject({ params: { P: 5 } });
+    expect(api.pages.at(-1)?.filter).toBeUndefined();   // the old link (field Nom) is gone: the new source has no such field
+    ask.mockResolvedValueOnce(null as never);
+    expect(await r.setSource({ kind: 'query', name: 'QP' })).toBe(false);   // parameters declined: no records
+    expect(await r.setSource(null)).toBe(true);
+    expect(r.source).toBeNull();
+  });
+  it('setSource null makes the form unbound; a source that does not describe shows the error', async () => {
+    const r = await opened();
+    expect(await r.setSource(null)).toBe(true);
+    expect(r.snapshot).toMatchObject({ status: 'ready', total: 0 });
+    expect(r.request).toBeNull();
+    api.describeError = new Error('bc:notFound');
+    expect(await r.setSource({ kind: 'table', name: 'X' })).toBe(false);
+    expect(r.snapshot.status).toBe('error');
+  });
+  it('request gives the sort, filters and Where Condition a recordset reads with; find passes each row key', async () => {
+    const r = await opened({ where: 'Ville = 1' });
+    await r.setSort([{ field: 'Nom', dir: 'asc' }]);
+    await r.setAppliedFilter('N° > 1');
+    expect(r.request).toEqual({ ref: { kind: 'table', name: 'Clients' }, sort: [{ field: 'Nom', dir: 'asc' }], filter: [], where: '(Ville = 1) And (N° > 1)' });
+    expect(await r.find((_v, id) => id === 3, { from: -1, dir: 'down' })).toBe(2);
+  });
+});
 
 describe('FormRecords', () => {
   it('opens on first record', async () => { const r = await opened(); expect(r.snapshot).toMatchObject({ status: 'ready', index: 0, total: 3, isNew: false, dirty: false }); });

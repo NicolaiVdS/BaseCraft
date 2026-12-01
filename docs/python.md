@@ -50,7 +50,7 @@ answer = msgbox("Delete this?", "yes_no")
 name = inputbox("Your name?")
 ```
 
-`msgbox(prompt, buttons="ok", title="BaseCraft", icon=None)` shows a message and returns what the user clicked, as a word.
+`msgbox(prompt, buttons="ok", title="BaseCraft", icon=None, default=None)` shows a message and returns what the user clicked, as a word. `default` is the number of the button (1 = the first from the left) that has the focus when the box opens, so Enter chooses it: `msgbox("Delete?", "yes_no", default=2)` opens on No.
 
 | `buttons` | Buttons shown | Possible answers |
 |---|---|---|
@@ -138,6 +138,26 @@ Names of forms, reports and controls are used as stored and are not case-sensiti
 | `db.open_recordset(source, params=None)`, `db.execute(sql, params=None)` | Data (below). |
 
 Values go both ways as Python values: text, numbers, `True`/`False`, `None` (empty) and `datetime.datetime` for dates (a `datetime.date` is stored at midnight; numpy numbers are converted).
+
+### Form, control and recordset members for converted VBA
+
+The code the VBA converter writes uses these; they work in any function.
+
+| In Python | What it does |
+|---|---|
+| `form.record_source`, `filter`, `filter_on`, `order_by`, `order_by_on`, `caption`, `dirty`, `bookmark` (also `me.<name> = v`) | Reads or sets the form's property. Setting `record_source` (a table, a query or SQL; empty for none), `order_by` (`"Name DESC, [Id]"`) or `filter` + `filter_on = True` reads the records again. `dirty = False` saves the record. `bookmark = rs.bookmark` moves the form to that record. `caption` is kept for reading back; the tab still shows the form's name. |
+| `form.new_record`, `form.open_args`, `form.name` | Read-only. `open_args` is always `None`: BaseCraft's OpenForm has no OpenArgs. |
+| `form.recordset` | The form's records (with its sort, filter and Where Condition) as a recordset that starts on the form's current record and is tied to the form, as `Me.Recordset` in Access: `move_first/last/next/previous`, `find_first` and `bookmark = ...` move the form. Walking it with `for row in rs` only reads. Past the last (or before the first) record the form stays on it. |
+| `form.recordset_clone` | The same records, starting on the form's current record, but independent: moving it does not move the form. |
+| a control named like a form member (`caption`, `filter`, `dirty`, `bookmark`, `record_source`, `recordset`...) | Reach it as `forms.F["caption"]` or `me["caption"]`: the attribute is the form's property. |
+| `form.refresh()` | Shows the changes others made to the current record. |
+| `ctl.requery()`, `ctl.set_focus()` | A control's actions. |
+| `combo.row_source`, `list_count`, `list_index` | A combo or list box's rows source (read/write), number of rows and the row of its value (`list_index = n` picks that row; `-1` none). `list_count` is read-only. |
+| `combo.column(n, row=None)` | Column `n` (0 = the first, hidden ones included) of the selected row, or of row `row`; `None` when there is no such row. |
+| `subform_ctl.form` | The form a subform control shows: `me.Lines.form.Qty.value`, `forms.F.Lines.form.requery()`. |
+| `rs.find_first(criteria)`, `rs.no_match`, `rs.bookmark` | Moves to the first record for which a filter expression such as `[Id] = 2` is true; `no_match` is `True` when there is none. `bookmark` identifies the current record and can be set back. |
+
+Setting a name that is not a form property (`forms.F.foo = 1`) raises an error; it never creates an attribute.
 
 ### `docmd`: macro actions
 
@@ -234,6 +254,47 @@ In **Form Design** or **Report Design**, **Tools** › **Convert Macros to Pytho
 Instead of `=function()`, an event can be set to `[Event Procedure]`: it runs a function of the object's own module, as Access runs VBA in a form's class module. The module is named `Form_<name>` or `Report_<name>` (characters Python does not accept become `_`) and the function `<Control>_<Event>`: `cmdValider_Click`, `Montant_BeforeUpdate`; `Form_Open`, `Form_Current` for the form itself, `Report_Open`, and `Detail_Format` for a report section. `me` is the object, as in any event. A missing module or function does nothing.
 
 In the Property Sheet's Event tab, choose **...** and **Code Builder**: BaseCraft sets `[Event Procedure]`, creates the module and the function if needed, and opens it. **...** on an `[Event Procedure]` opens it again. **View Code** does the same for the selected control's event, and opens the object's module when nothing is bound. Code-behind modules appear under *Modules*; their functions are not offered to `=function()` events. The module belongs to its form or report: renaming the object renames the module, copying it (Copy and Paste, or a copy under a new name) copies the module, and deleting it deletes the module, as one operation. Two names that would give the same module name (`A B` and `A_B`) are refused with a message, as is a name whose module already exists for another object.
+
+## VBA converted from Access
+
+From 0.8.0, when you import an Access database, BaseCraft converts its VBA to Python (0.7.0 and earlier keep it as commented Python): standard modules, class modules, and the code behind forms and reports. Nothing is run during the import, and the conversion is the same every time for the same VBA. A module or procedure never stops the import; what cannot be carried is reported.
+
+**What is converted**
+- Procedures: `Sub` and `Function` (with `Optional` arguments and default values), `Property Get/Let/Set`, `If`, `Select Case`, `For`, `For Each`, `Do`, `While`, `With`, arrays, `Const`, `Exit`.
+- Event procedures of forms, reports and controls (`cmdOk_Click`, `Form_Open`...), wired as `[Event Procedure]` (see *Code-behind*).
+- `Me`, `Forms!F!Control`, `DoCmd` (to `docmd`; `DoCmd.RunSQL` becomes `db.execute(...)`, and with a `UseTransaction` argument it gets a TODO), `CurrentDb` (`Execute`, `OpenRecordset`), `MsgBox` and `InputBox`. `DoCmd.TransferSpreadsheet` exporting to `.xlsx` becomes `docmd.export_with_formatting`; an import, a link, an old `.xls` format, a range, `HasFieldNames False`, a table or query name that is not in the database (or is both a table and a query), or a file name that cannot be written as text gets a TODO.
+- Recordsets: `OpenRecordset`, `MoveNext`, `EOF`, `AddNew`, `Edit`, `Update`, `FindFirst`, `rs!Field`. The members are described in *Form, control and recordset members for converted VBA*, above.
+- Error handling: `On Error Resume Next` (each statement then carries on after an error, and `Err` keeps the error), `On Error GoTo 0`, and the classic handler (`On Error GoTo ErrHandler ... Exit Sub ... ErrHandler:`). It becomes `try` / `except` only when the procedure is a Sub or a Function whose protected part ends with `Exit Sub` (or `Exit Function` in a Function), with no `On Error` statement in the protected part and no `On Error GoTo <label>` in the handler (`On Error Resume Next` and `On Error GoTo 0` in the handler are converted; an `On Error Resume Next` before the `On Error GoTo` line is too), and the handler ends with `Resume <exit label>` (a label whose only statement is `Exit Sub` or `Exit Function`) or simply ends. Otherwise the `On Error GoTo` line gets a TODO, and so does the handler's label, unless it is an exit label. `Resume Next` and other `Resume` forms at the end of a handler get a TODO. An `On Error` statement inside a block (`If`, a loop, `Select`...) gets a TODO, and its procedure gets one TODO line at its top: check which statements ignore errors.
+- Class modules (`Private` fields, properties, methods, `Class_Initialize`) as Python classes; `Dim o As New Cls` and `Set o = New Cls`. On an instance of a class module, `For Each` over it gets a TODO; when the class has a default member, that member (`o(1)`, or `o` used as a value) gets a TODO too.
+- Public variables and constants of other modules, called by their module name.
+
+**The original VBA is kept.** Each converted module keeps the original VBA text, hidden: it is not shown in the editor and does not run. Nothing is lost if the conversion has a TODO.
+
+**`# TODO VBA (line n, reason): <VBA line>`.** When a line cannot be translated with certainty, BaseCraft does not guess: it writes the original line as a comment, with its line number in the original VBA and a reason, and the rest of the module still works. A procedure that needs such lines calls on you to finish them by hand: search the module for `TODO VBA`. The import report gives the number of TODO per module.
+
+| Reason | What it means |
+|---|---|
+| `unparsed` | BaseCraft did not understand the statement. |
+| `unknownName` | The name is not a procedure, variable, constant or function BaseCraft knows (for example a procedure that lives in a library). |
+| `unknownMember` | A property or method of a form, control or object that has no equivalent in BaseCraft. The most common case is DAO chains through `CurrentDb`, such as `QueryDefs`, `Parameters` and `Fields`. |
+| `office` | Automation of Excel, Word or another Office program. |
+| `createObject` | `CreateObject` or `GetObject`: BaseCraft cannot start other programs. |
+| `shell` | `Shell`, `Environ`, `WScript` or another call to the operating system. |
+| `files` | Reading or writing a file (`Open`, `Print #`, `Dir`, `Kill`...): Python in BaseCraft cannot reach your disk. |
+| `declare` | A `Declare` of a Windows API function. |
+| `byRef` | An argument passed `ByRef` that the procedure changes: a Python function cannot change its caller's variable. |
+| `onErrorGoto` | An `On Error GoTo` that is not the classic handler shape. |
+| `goto` | `GoTo` or `GoSub`. |
+| `eventArg` | An event argument (`Cancel`, `KeyAscii`...) that BaseCraft's event does not give. |
+| `implements` | `Implements` another class. |
+| `withEvents` | A `WithEvents` variable. |
+| `userType` | A `Type ... End Type` user-defined type. |
+| `terminate` | `Class_Terminate`: Python has no moment when an object ends that is as certain. |
+| `approx` | A translation that is close but not identical (for example an `As New` variable first used later, or a `Property Let` with several arguments). |
+
+**`basecraft.vba`.** The converted code starts with `from basecraft import vba` and uses it to keep VBA's behaviour: `None` is Null and `vba.EMPTY` is Empty (an unset `Variant`); a missing `Optional` argument is `vba.MISSING`. Operators go through `vba.add`, `vba.and_`, `vba.s`... when a Null or a text-and-number mix could appear, so `Null + 1` is Null and `"1" + 2` is 3 as in Access. Text is compared like Access does it: without regard to case when the module says `Option Compare Database` or `Option Compare Text` (Access writes `Option Compare Database` in every new module), and exactly, with case, when it says `Option Compare Binary` or has no `Option Compare` line. Integer division `\` becomes `vba.idiv`, which rounds its operands first, as VBA does. A value that may be Null or Empty (a field, a control, a `Variant`, `Nz(x)`) assigned to a `String`, number, `Boolean` or `Date` variable or Function result goes through `vba.to_str`, `vba.to_num`, `vba.to_bool` or `vba.to_date`, as VBA converts on assignment: Empty becomes `""`, 0, `False` or day zero, Null raises error 94, and a whole-number type rounds (banker's rounding) and raises Overflow (6) outside its range. `vba.Replace` compares exactly (binary) unless its `compare` argument is 1. It also has the built-ins converted code calls: `vba.Nz`, `vba.IIf`, `vba.IsNull`, `vba.Left`, `vba.Mid`, `vba.InStr`, `vba.Val`, `vba.DLookup` and the other domain functions, `vba.Collection`, and any other function of the expression library by name. You can use them in your own code.
+
+**Modules imported by BaseCraft 0.6.0** were kept as commented VBA. Open such a module and click **Convert VBA to Python** (module editor ribbon, or the navigation pane's menu on the module). BaseCraft asks for confirmation and replaces the comments with Python; Ctrl+Z in the editor undoes it. The command only works on a module you have not edited since the import.
 
 ## Autocomplete
 

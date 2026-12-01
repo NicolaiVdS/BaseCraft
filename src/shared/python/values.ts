@@ -1,8 +1,9 @@
 // Values on the Python bridge (D2 R4): one wire form both ways. Pure, shared.
 import type { Value } from '../expr/ast'
-import { date, bool, fromSerial, num, str, toSerial } from '../expr/library'
+import { date, bool, EMPTY, fromSerial, num, str, toSerial } from '../expr/library'
 import type { CellInput, SqlValue } from '../coerce'
 
+/** `{ $empty: true }` (VBA Empty) is only ever sent by `basecraft.vba`, to the expression library's functions (`expr.call`). */
 export type Wire = null | number | string | boolean | { $date: string }
 
 const bad = (): never => { throw new Error('bc:badValue') }
@@ -19,6 +20,7 @@ export function wireToValue(w: unknown): Value {
   if (typeof w === 'number') return num(w)
   if (typeof w === 'string') return str(w)
   if (typeof w === 'boolean') return bool(w)
+  if (typeof w === 'object' && w !== null && (w as { $empty?: unknown }).$empty === true && Object.keys(w).length === 1) return EMPTY
   return isDate(w) ? date(toSerial(w.$date)) : bad()
 }
 

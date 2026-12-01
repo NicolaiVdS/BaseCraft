@@ -918,7 +918,38 @@ Attribute VB_Exposed = False
 Option Compare Database
 
 Private Sub Form_Current()
-    
+    Me!Ville = UCase(Me!Ville)
+    Me.Remarque.Visible = Not IsNull(Me!Remarque)
     Debug.Print "Bonjour"
-    
+End Sub
+
+Private Sub Ville_AfterUpdate()
+    If Len(Me!Ville & "") = 0 Then
+        MsgBox "Ville vide", vbExclamation
+        Exit Sub
+    End If
+    Forms!FClients!Nom = Forms!FClients!Nom & " (" & Me!Ville & ")"
+End Sub
+
+Private Sub Commande25_Click()
+    Dim reponse As VbMsgBoxResult
+    reponse = MsgBox("Ouvrir les commandes ?", vbYesNo + vbQuestion, "Clients")
+    If reponse = vbYes Then
+        DoCmd.OpenForm "FClients", , , "[N°] = " & Me![N°]
+    End If
+    DoCmd.SetWarnings False
+    DoCmd.RunSQL "UPDATE Clients SET Actif = True WHERE [N°] = " & Me![N°]
+    DoCmd.SetWarnings True
+    Me.Requery
+End Sub
+
+Public Sub Parcourir()
+    Dim rs As DAO.Recordset
+    Set rs = Me.Recordset
+    rs.MoveFirst
+    Do While Not rs.EOF
+        Me!Nom = rs!Nom
+        rs.MoveNext
+    Loop
+    Shell "notepad.exe", vbNormalFocus
 End Sub

@@ -46,7 +46,8 @@
       "format": "書式",
       "pageSetup": "ページ設定",
       "printPreview": "印刷プレビュー",
-      "macroDesign": "マクロ デザイン"
+      "macroDesign": "マクロ デザイン",
+      "moduleDesign": "モジュール"
     },
     "group": {
       "window": "ウィンドウ",
@@ -366,6 +367,7 @@
       "macroRun": "実行",
       "singleStep": "ステップ実行",
       "convertMacros": "マクロを Python に変換",
+      "convertVba": "VBA を Python に変換",
       "expandActions": "アクションを展開",
       "collapseActions": "アクションを折りたたむ",
       "expandAll": "すべて展開",
@@ -525,7 +527,8 @@
       "printPreview": "印刷プレビュー(&V)",
       "refreshLink": "リンクの更新",
       "convertToLocal": "ローカル テーブルに変換",
-      "linkedTableManager": "リンク テーブル マネージャー"
+      "linkedTableManager": "リンク テーブル マネージャー",
+      "convertVba": "VBA を Python に変換"
     },
     "renameTitle": "テーブル名の変更",
     "renameLabel": "新しい名前",
@@ -2691,6 +2694,7 @@
     "badName": "モジュール名は Python の名前である必要があります。英数字と _ を使用し、先頭に数字は使えず、Python の予約語も使えません。",
     "syntaxError": "構文エラー、{{line}} 行目: {{message}}",
     "exportsUnavailable": "モジュールは保存されましたが、関数を読み取れませんでした: Python が起動しませんでした。",
+    "convertVba": { "title": "VBA を Python に変換", "confirm": "コメントになっている VBA が Python に置き換えられます。エディターで Ctrl+Z を押すと元に戻せます。", "confirmSaved": "コメントになっている VBA が Python に置き換えられます。", "notCommented": "このモジュールは編集されています。変更されていないインポート済みの VBA モジュールのみ変換できます。", "changed": "変換中にモジュールが変更されたため、何も置き換えられませんでした。コマンドをもう一度実行してください。" },
     "saveFirstTitle": "モジュールを保存",
     "saveFirst": "モジュール「{{name}}」の変更を保存しますか?"
   },
@@ -3362,10 +3366,11 @@
         "macroConditionKeptIn": "「{{object}}」：条件 {{part}} をそのまま保持しました。",
         "macroArgumentDroppedIn": "「{{object}}」：引数 {{part}} は引き継がれません。",
         "macroSkipped": "マクロ「{{object}}」はインポートされませんでした：{{reason}}。",
-        "moduleImported": "モジュール「{{object}}」: VBA はコメントとして保持されました({{n}} 行)。Python で書き直してください。",
-        "moduleImportedAs": "モジュール「{{part}}」を「{{object}}」としてインポートしました: VBA はコメントとして保持されました({{n}} 行)。Python で書き直してください。",
+        "moduleConverted": "モジュール「{{object}}」: VBA を Python に変換しました({{n}} 行、手作業で仕上げる箇所 {{todo}} 件、TODO 付き)。",
+        "moduleConvertedAs": "モジュール「{{part}}」を「{{object}}」としてインポートしました: VBA を Python に変換しました({{n}} 行、手作業で仕上げる箇所 {{todo}} 件、TODO 付き)。",
+        "moduleNotConverted": "モジュール「{{object}}」: VBA を変換できなかったため、コメントとして保持しました。",
         "moduleSkipped": "モジュール「{{object}}」はインポートされませんでした: {{reason}}。",
-        "codeBehindImported": "「{{object}}」: VBA コードはモジュール {{part}} にコメントとして保持されました({{n}} 行)。Python で書き直してください。",
+        "codeBehindConverted": "「{{object}}」: コードを {{part}} で Python に変換しました({{n}} 行、TODO {{todo}} 件)。",
         "codeBehindSkipped": "「{{object}}」: VBA コードはインポートされませんでした: {{reason}}。",
         "designEventProcedure": "「{{object}}」: イベント プロシージャ {{part}} を Python で書き直してください。",
         "noQueries": "クエリはインポートされません。",

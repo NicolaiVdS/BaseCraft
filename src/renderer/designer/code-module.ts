@@ -1,6 +1,7 @@
 // B6: the code-behind module of a form or report: created on demand, with the event procedure the user is going to write.
 import { codeBehindModule } from '../../shared/python/code-behind'
 import { sameName } from '../../shared/field-types'
+import { moduleDefForSave, parseModuleDef } from '../../shared/python/module-def'
 import { api } from '../bridge'
 import { pythonHost } from '../python/python-host'
 import { shellDispatch } from '../shell/modal-tab'
@@ -11,7 +12,8 @@ const defLine = (source: string, fn: string): number => source.split(/\r?\n/).fi
 export async function saveModuleSource(module: string, source: string): Promise<void> {
   let exports: { name: string; params: string[] }[] = [], down = false
   try { exports = (await pythonHost().exports(source)).exports } catch { down = true }
-  const r = await api.objects.save('module', module, { formatVersion: '1.0', source, exports }, null)
+  const stored = (await api.objects.get('module', module))?.definition   // null = a new module; any other failure propagates (no save: the original VBA must not be lost)
+  const r = await api.objects.save('module', module, moduleDefForSave(stored == null ? null : parseModuleDef(stored), source, exports), null)
   if (!r.ok) throw new Error(`bc:${r.reason}`)
   shellDispatch({ type: 'objectSaved', kind: 'module', name: module })
   if (!down && pythonHost().state() !== 'off') await pythonHost().reset()

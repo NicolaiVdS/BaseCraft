@@ -144,7 +144,8 @@ function Dialog({ req, onDone }: { req: Request; onDone: (v: unknown) => void })
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>(req.kind === 'custom' ? FOCUSABLE : `input, [data-testid="modal-btn-${def}"]`);
+    const q = (sel: string) => ref.current?.querySelector<HTMLElement>(sel);
+    const first = req.kind === 'custom' ? q('[data-autofocus]') ?? q(FOCUSABLE) : q(`input, [data-testid="modal-btn-${def}"]`);
     first?.focus();
     if (first instanceof HTMLInputElement) first.select();
     return () => before?.focus?.();

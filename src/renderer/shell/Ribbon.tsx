@@ -143,9 +143,10 @@ export function Ribbon({ ctx, onFile }: { ctx: RibbonContext; onFile: () => void
       );
     }
     const on = commandState(c.id)?.active ?? c.active?.(ctx);
+    const enabled = commandEnabled(c.id, ctx);
     return (
-      <button key={c.id} data-testid={`cmd-${c.id}`} data-cmd={c.id} className={`${size}${on ? ' is-on' : ''}`} title={tipOf(label, c.id)}
-        aria-label={iconOnly ? label : undefined} aria-pressed={c.active ? !!on : undefined} disabled={!commandEnabled(c.id, ctx)}
+      <button key={c.id} data-testid={`cmd-${c.id}`} data-cmd={c.id} className={`${size}${on ? ' is-on' : ''}`} title={(!enabled && commandState(c.id)?.tip) || tipOf(label, c.id)}
+        aria-label={iconOnly ? label : undefined} aria-pressed={c.active ? !!on : undefined} disabled={!enabled}
         aria-haspopup={c.popup === 'dialog' ? 'dialog' : c.popup ? 'menu' : undefined} aria-expanded={c.popup ? openPopupOf() === c.id : undefined}
         onMouseDown={KEEP_FOCUS.has(c.id) ? (e) => e.preventDefault() : undefined}
         onContextMenu={onQat(c.id)} onClick={(e) => { setClickedButton(e.currentTarget); runCommand(c.id); }}>

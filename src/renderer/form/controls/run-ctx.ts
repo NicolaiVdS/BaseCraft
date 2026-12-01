@@ -12,6 +12,7 @@ import type { RecordSourceRef, SourceField, SourceInfo } from '../../../shared/r
 import { editText, type LookupList } from '../../datasheet/datasheet-cells';
 import type { ComboOption } from '../../shell/combobox-model';
 import { typedValue, type CalcResult } from '../calc';
+import type { FormInstance } from '../form-instances';
 import { boundField, controlTexts, isUnbound } from '../control-values';
 import { rowOfText, rowOfValue } from '../row-source';
 import type { FormRecords, RecordSnapshot } from '../record-controller';
@@ -76,11 +77,13 @@ export interface RunnerApi {
   saveLayout(): Promise<boolean>;         // those widths saved in each form (its subforms' first); false: a save failed
   dropLayout(): void;                     // those widths forgotten
   requery(ask: boolean): Promise<boolean>;   // Requery (its master's): read again, its record saved first, its subforms too; ask: Shift+F9 (its parameters asked again)
+  instance: FormInstance;                 // the form as Python reaches it (Me.Sub.Form)
 }
 
 /** A combo or list box's rows (LookupData with the text of each value), what AutoExpand compares, and how the reading went. */
-export interface ListState { data: LookupList; options: ComboOption[]; truncated: boolean; error?: unknown }
-export const NO_LIST: ListState = { data: { rows: [], widths: [], text: new Map() }, options: [], truncated: false };
+/** `cells`: every column of every row (hidden ones too), what Python's column(n) reads. */
+export interface ListState { data: LookupList; options: ComboOption[]; truncated: boolean; cells: SqlValue[][]; error?: unknown }
+export const NO_LIST: ListState = { data: { rows: [], widths: [], text: new Map() }, options: [], truncated: false, cells: [] };
 
 /** An unbound input's value, and the text typed in a text box (shown as typed). */
 export interface UnboundValue { value: Value; text?: string }

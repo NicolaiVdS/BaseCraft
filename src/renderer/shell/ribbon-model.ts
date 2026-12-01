@@ -285,6 +285,7 @@ export type CommandId =
   | 'macroRun'
   | 'singleStep'
   | 'convertMacros'
+  | 'convertVba'
   | 'expandActions'
   | 'collapseActions'
   | 'expandAll'
@@ -367,6 +368,8 @@ export const modeGuard = (tabId: string): ModeGuard | undefined => {
 
 /** The shell's own handler, for a document's handler that leaves the command to it (Clipboard outside the designer's surface). */
 export function runShellCommand(id: CommandId): void { void Promise.resolve(registry.get(SHELL_SCOPE)?.[id]?.()).catch(reportError); }
+/** Runs a command of a given tab's own handlers, whichever tab is active (the Navigation Pane acting on an open document). */
+export function runCommandOn(tabId: string, id: CommandId): Promise<void> { return Promise.resolve(registry.get(tabId)?.[id]?.()) }
 export function isCommandAvailable(id: CommandId): boolean { return handler(id) !== undefined; }
 export function setActiveCommandTab(tabId: string | null): void { if (activeTab !== tabId) { activeTab = tabId; changed(); } }
 export function setCommandContext(ctx: RibbonContext): void {
@@ -388,7 +391,7 @@ export const commandsVersion = (): number => version;
 /** A document's own state of a command, past its entry's rule (A3 Task 9: a query's SQL view shows SQL View pressed and
  *  Design View not, and turns Design View off when only SQL can show the query). A tab's views each register their own
  *  (a form's run view, the design behind it): they merge, the later one winning a shared id; each unregisters only its own. */
-export interface CommandState { enabled?: boolean; active?: boolean }
+export interface CommandState { enabled?: boolean; active?: boolean; tip?: string /* shown on the button while it is disabled: why */ }
 const states = new Map<string, Partial<Record<CommandId, CommandState>>[]>();
 export function registerCommandStates(tabId: string, s: Partial<Record<CommandId, CommandState>>): () => void {
   const own = { ...s };
@@ -475,6 +478,7 @@ export type RibbonTabId =
   | 'pageSetup'
   | 'printPreview'
   | 'macroDesign'
+  | 'moduleDesign'
 
 /** passive: shown in its context without being selected (Table Fields and Table: a datasheet keeps Home, as in Access). */
 export interface RibbonTab {
@@ -971,6 +975,12 @@ export const RIBBON: RibbonTab[] = [
       group('expandCollapse', macroCmd('expandActions', UnfoldVertical), macroCmd('collapseActions', FoldVertical), macroCmd('expandAll', ChevronsDown),
         macroCmd('collapseAll', ChevronsUp)),
       group('showHide', { ...macroCmd('actionCatalog', BookOpen, 'lg'), active: off }, { ...macroCmd('showAllActions', ListChecks), active: off }),
+    ],
+  },
+  // The module editor's tab, shown beside Home without taking over (passive). Convert VBA to Python: the editor's command state says whether the open text is untouched imported VBA.
+  {
+    id: 'moduleDesign', labelKey: 'ribbon.tab.moduleDesign', contextual: true, passive: true, visible: designOf('module'), groups: [
+      group('tools', { id: 'convertVba', icon: FileCode2, labelKey: 'ribbon.cmd.convertVba', size: 'lg', enabled: (c) => designOf('module')(c) && !c.readOnly }),
     ],
   },
 ];

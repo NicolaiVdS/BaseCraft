@@ -125,7 +125,7 @@ describe('row source', () => {
 
   it('no Row Source -> empty list, no error', async () => {
     const none = await loadRowSource(combo({}), null, fakeApi, ctx);
-    expect(none).toEqual({ data: { rows: [], widths: [1440] }, truncated: false });
+    expect(none).toEqual({ data: { rows: [], widths: [1440] }, truncated: false, cells: [] });
   });
 
   it('the row of a typed text (case and accents ignored) and of a stored or typed value', () => {

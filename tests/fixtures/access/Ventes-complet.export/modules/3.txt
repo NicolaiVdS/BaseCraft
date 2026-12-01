@@ -1,0 +1,28 @@
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Compare Database
+Option Explicit
+
+Private lignes As Collection
+Public Titre As String
+
+Private Sub Class_Initialize()
+    Set lignes = New Collection
+End Sub
+
+Public Property Get Nombre() As Long
+    Nombre = lignes.Count
+End Property
+
+Public Sub Ajouter(ByVal montant As Double)
+    lignes.Add montant
+End Sub
+
+Public Function Total() As Double
+    Dim v As Variant
+    For Each v In lignes
+        Total = Total + v
+    Next v
+End Function

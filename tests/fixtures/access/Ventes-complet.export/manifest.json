@@ -38,6 +38,16 @@
                         "type":  "module",
                         "name":  "ModOutils",
                         "file":  "modules/1.txt"
+                    },
+                    {
+                        "type":  "module",
+                        "name":  "ModVentes",
+                        "file":  "modules/2.txt"
+                    },
+                    {
+                        "type":  "module",
+                        "name":  "Panier",
+                        "file":  "modules/3.txt"
                     }
                 ],
     "errors":  [

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
   tables: { list: vi.fn() }, objects: { list: vi.fn() },
@@ -6,12 +6,14 @@ const api = vi.hoisted(() => ({
   rows: { insert: vi.fn(), update: vi.fn(), delete: vi.fn() },
   queries: { runAction: vi.fn() },
   attachments: { list: vi.fn(), read: vi.fn(), saveTo: vi.fn() },
+  app: { getSettings: vi.fn(async () => ({ region: 'en-US' })) },
 }))
 vi.mock('../bridge', () => ({ api }))
 vi.mock('../i18n', () => ({
   i18n: { language: 'en', exists: (k: string) => /^dialog\.error\.(notFound|badArgument|notUpdatable|runSqlSelect|saveRefused|saveRefused_record)$/.test(k),
     t: (k: string, p?: Record<string, string>) => `${k}${p ? JSON.stringify(p) : ''}` },
 }))
+import { registerForm, type FormInstance } from '../form/form-instances'
 import { dbHandlers } from './db-handlers'
 
 const fields = [{ name: 'Id', type: 'autoNumber', props: {} }, { name: 'Montant', type: 'currency', props: {} },
@@ -38,6 +40,12 @@ describe('db handlers', () => {
     await open('SELECT * FROM Commandes')
     expect(api.sources.describe).toHaveBeenLastCalledWith({ kind: 'sql', sql: 'SELECT * FROM Commandes' }, undefined)
     await expect(h['db.open']!(['Nope', null])).rejects.toThrow(/notFound/)
+  })
+
+  it('close releases a handle: 100 open/close pairs leave an older handle usable', async () => {
+    const outer = (await open('Commandes')).handle
+    for (let i = 0; i < 100; i++) { const { handle } = await open('Commandes'); expect(await h['db.close']!([handle])).toBeNull() }
+    await expect(h['db.page']!([outer, 0, 1])).resolves.toBeDefined()
   })
 
   it('page converts dates and Yes/No by field type', async () => {
@@ -120,5 +128,45 @@ describe('db.execute refusals', () => {
     const ro = (await open('SELECT * FROM Commandes')).handle
     await expect(h['db.attachments']!([ro, 3, 'Pieces'])).rejects.toThrow(/badArgument/)
     await expect(h['db.attachments']!([t, 3, 'Id'])).rejects.toThrow(/badArgument/)
+  })
+})
+
+describe('recordsets taken from a form, find and bookmark (Task 10)', () => {
+  const regs: (() => void)[] = []
+  afterEach(() => { regs.splice(0).forEach((f) => f()) })
+  const form = (request: unknown) => {
+    regs.push(registerForm({ name: 'Clients', tabId: 't', recordsRequest: () => request } as unknown as FormInstance))
+  }
+
+  it('form.recordset opens the form source with its sort, filters, Where Condition and parameters, and pages with them', async () => {
+    const filter = [{ field: 'Id', criteria: { kind: 'equals', value: 1 } }]
+    form({ ref: { kind: 'table', name: 'Commandes' }, sort: [{ field: 'Id', dir: 'desc' }], filter, where: 'Id > 0', params: { p: 1 } })
+    const r = (await h['form.recordset']!(['clients', false])) as { handle: number; total: number }
+    expect(r.total).toBe(3)
+    expect(api.sources.describe).toHaveBeenLastCalledWith({ kind: 'table', name: 'Commandes' }, { p: 1 })
+    expect(api.sources.page).toHaveBeenLastCalledWith({ kind: 'table', name: 'Commandes' }, { offset: 0, limit: 1, params: { p: 1 }, sort: [{ field: 'Id', dir: 'desc' }], filter, where: 'Id > 0', fresh: true })
+    await h['db.page']!([r.handle, 0, 1000])
+    expect(api.sources.page).toHaveBeenLastCalledWith({ kind: 'table', name: 'Commandes' }, { offset: 0, limit: 1000, params: { p: 1 }, sort: [{ field: 'Id', dir: 'desc' }], filter, where: 'Id > 0' })
+  })
+  it('form.recordset: an unbound form has no records; a form that is not open is notOpen', async () => {
+    form(null)
+    await expect(h['form.recordset']!(['Clients', true])).rejects.toThrow(/notFound/)
+    await expect(h['form.recordset']!(['Absent', true])).rejects.toMatchObject({ code: 'notOpen' })
+  })
+  it('db.find: the first row for a criteria, by position; null when none', async () => {
+    const { handle } = await open('Commandes')
+    api.sources.page.mockResolvedValue({ rows: [[1, 10, null, 0], [2, 20, null, 0], [3, 30, null, 0]], rowids: [11, 12, 13], total: 3 })
+    expect(await h['db.find']!([handle, '[Montant] > 15', null])).toBe(1)
+    expect(await h['db.find']!([handle, '[Id] = 3', null])).toBe(2)
+    expect(await h['db.find']!([handle, '[Id] = 9', null])).toBeNull()
+    await expect(h['db.find']!([handle, '[Zzz] = 1', null])).rejects.toBeDefined()
+  })
+  it('db.find with a bookmark finds the row by its key, across pages', async () => {
+    const { handle } = await open('Commandes')
+    const rows = (n: number, from: number) => Array.from({ length: n }, (_, i) => [from + i, 0, null, 0])
+    api.sources.page.mockImplementation(async (_r: unknown, q: { offset: number }) =>
+      q.offset === 0 ? { rows: rows(1000, 0), rowids: Array.from({ length: 1000 }, (_, i) => i), total: 1001 } : { rows: rows(1, 1000), rowids: [1000], total: 1001 })
+    expect(await h['db.find']!([handle, null, 1000])).toBe(1000)
+    expect(await h['db.find']!([handle, null, 5000])).toBeNull()
   })
 })

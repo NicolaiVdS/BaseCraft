@@ -12,12 +12,15 @@ import js
 from _bc_bridge import call as _call
 from pyodide.ffi import JsException
 
+from ._markers import EMPTY, MISSING
 from .errors import BaseCraftError
 
 _FMT = '%Y-%m-%d %H:%M:%S'
 
 
 def _clean(v):
+    if v is EMPTY or v is MISSING:  # Null on the host side: Access writes Null for Empty; expr.call gets $empty (vba._host)
+        return None
     # json.dumps emits NaN/Infinity (JSON.parse rejects) and raises on non-str keys
     if isinstance(v, float) and not math.isfinite(v):
         return str(v)

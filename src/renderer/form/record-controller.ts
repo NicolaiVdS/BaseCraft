@@ -38,6 +38,8 @@ export interface FormRecordOptions {
   link?: { childFields: string[]; values: SqlValue[] | null };   // null = maître vide : aucun enregistrement, pas d'ajout
   newRecordValues?: () => Promise<Record<string, CellInput>>;    // valeurs par défaut des contrôles (tâche 7)
   params?: Record<string, CellInput>;                            // valeurs des paramètres de la source, envoyées avec chaque page
+  /** Asks the values of a source's parameters (open's, and Python's Record Source); null: declined. */
+  ask?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>;
   where?: string;                                                // Where Condition de l'ouverture (R8), envoyée avec chaque page
   dataMode?: OpenArgs['dataMode'];                               // R9 : 'add' ouvre sur le nouvel enregistrement, 'readOnly' en lecture seule
   now?: () => Date;
@@ -49,6 +51,7 @@ export interface FormRecordOptions {
   /** C3 R9: the record was deleted by another user: the view says so, then the changes go and the records are read again. */
   onDeleted?(): Promise<void>;
 }
+export interface RecordsRequest { ref: RecordSourceRef; sort: SortSpec[]; filter: FieldFilter[]; where?: string; params?: Record<string, CellInput> }
 export type RecordError = { field: string; code: FieldErrorCode | 'controlValidation' | 'noMaster'; message?: string; table?: string };
 export interface RecordSnapshot {
   status: 'loading' | 'ready' | 'error'; error?: unknown;        // rejet de describe/page (la vue l'affiche avec errorMessage)
@@ -119,6 +122,7 @@ export class FormRecords {
   private beforeDepth = 0;                // BeforeInsert / BeforeUpdate being awaited: a save, move or delete then would deadlock
   private saved: { isNew: boolean; rec: number } | null = null;   // the write just done: its After events, once `saving` is cleared
   private link: FormRecordOptions['link'];
+  private ref: RecordSourceRef | null;   // the source: the definition's, until Python sets Record Source
   private params: FormRecordOptions['params'];
   private declined = false;               // the source's parameters were not given: no rows, no additions
   private hooks: (() => Promise<boolean>)[] = [];
@@ -138,12 +142,13 @@ export class FormRecords {
   constructor(private readonly api: FormDataApi, private readonly opts: FormRecordOptions) {
     this.link = opts.link;
     this.params = opts.params;
+    this.ref = opts.ref;
   }
 
   /** `ask`: the source's parameters, asked once before the first page when it has some and no `params` were given. False:
    *  declined (null), the records stay empty with no additions (the view closes, or a subform shows an empty frame). */
   async open(ask?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>): Promise<boolean> {
-    const ref = this.opts.ref;
+    const ref = this.ref;
     if (!ref) { this.status = 'ready'; this.emit(); return true; }
     try { this.info = await this.api.describe(ref); } catch (e) { this.status = 'error'; this.error = e; this.emit(); return true; }
     if (!this.params && ask && this.info.parameters.length) {
@@ -341,6 +346,36 @@ export class FormRecords {
     }
   }
 
+  /** Python's Record Source (Access re-queries): saved first, the source described again, sort and filters dropped, read from the start. */
+  async setSource(ref: RecordSourceRef | null): Promise<boolean> {
+    if (!(await this.leave())) return false;
+    this.ref = ref;
+    this.info = null; this.status = 'loading'; this.error = undefined;
+    this.sort = []; this.filter = []; this.applied = null; this.params = undefined; this.declined = false;
+    this.sourceListeners.forEach((l) => l());
+    if (!ref) { this.link = undefined; this.rebuild(); this.status = 'ready'; this.emit(); return true; }
+    try { this.info = await this.api.describe(ref); } catch (e) { this.status = 'error'; this.error = e; this.emit(); return false; }
+    const names = this.info.fields.map((f) => f.name);
+    if (this.link && !this.link.childFields.every((n) => names.some((x) => sameName(x, n)))) this.link = undefined;   // its child fields are not in the new source
+    if (this.opts.ask && this.info.parameters.length) {   // as open(): the parameters are asked before the first page
+      const values = await this.opts.ask(this.info.parameters);
+      if (values) this.params = values; else this.declined = true;
+    }
+    this.rebuild(true);
+    const placed = await this.place(0);
+    return placed && !this.declined;
+  }
+  /** `cb` runs when Python replaces the source: what the view kept for the old one (its filter state) is dropped. */
+  onSourceChange(cb: () => void): () => void { this.sourceListeners.add(cb); return () => { this.sourceListeners.delete(cb); }; }
+  private readonly sourceListeners = new Set<() => void>();
+  /** The source the records are read from now (the definition's until Python sets Record Source). */
+  get source(): RecordSourceRef | null { return this.ref; }
+  /** What a Python Recordset over these records reads: the source, and the sort, filters, Where Condition and parameters in force. */
+  get request(): RecordsRequest | null {
+    if (!this.ref) return null;
+    const where = andWhere(this.opts.where, this.applied);
+    return { ref: this.ref, sort: this.sort, filter: [...this.filter, ...this.linked()], ...(where !== undefined && { where }), ...(this.params && { params: this.params }) };
+  }
   setSort(sort: SortSpec[]): Promise<boolean> { return this.reread(() => { this.sort = sort; }); }
   /** `applied` given: ApplyFilter's Where Condition too (setAppliedFilter), in the same reading. */
   setFilter(filter: FieldFilter[], applied?: string | null): Promise<boolean> {
@@ -351,7 +386,7 @@ export class FormRecords {
 
   /** The index (in the form's order) of the first row passing `test`, read through the pages: after `from` going down, before
    *  it going up (none past either end), or from `from` itself wrapping around for 'all' (each row once). */
-  async find(test: (row: SqlValue[]) => boolean | Promise<boolean>, o: { from: number; dir: 'up' | 'down' | 'all' }): Promise<number | null> {
+  async find(test: (row: SqlValue[], rowid: RowRef) => boolean | Promise<boolean>, o: { from: number; dir: 'up' | 'down' | 'all' }): Promise<number | null> {
     if (this.cache && !this.counted) await this.rowAt(0);
     const n = this.total;
     // ponytail: a linear scan (R13); a server-side locate when bases over 100,000 rows make it slow
@@ -360,7 +395,7 @@ export class FormRecords {
       if (i < 0 || i >= n) return null;
       const row = await this.rowAt(i);
       if (!row) return null;
-      if (await test(row.values)) return i;
+      if (await test(row.values, row.rowid)) return i;
     }
     return null;
   }
@@ -478,7 +513,7 @@ export class FormRecords {
     this.pageError = undefined;
     this.total = 0;
     this.counted = false;
-    const ref = this.opts.ref;
+    const ref = this.ref;
     const info = this.info;
     if (!ref || !info) return;
     if (this.link?.values === null || this.declined) { this.counted = true; return; }
@@ -516,7 +551,7 @@ export class FormRecords {
   /** O2 R14: the source's records under the form's filter but `field`'s criterion (link, Where Conditions and parameters kept),
    *  sorted by `field`, for its filter list; null when the form reads none (an empty master, parameters declined). */
   valuesReader(field: string): ((offset: number, limit: number) => Promise<SourcePage>) | null {
-    const ref = this.opts.ref;
+    const ref = this.ref;
     if (!ref || !this.info || this.link?.values === null || this.declined) return null;
     const filter = [...this.filter.filter((x) => !sameName(x.field, field)), ...this.linked()];
     const where = andWhere(this.opts.where, this.applied);
@@ -608,7 +643,7 @@ export class FormRecords {
    *  (blank: none). Their whole link is sent (typed, else looked up, else the subform's link value, else stored). Only their
    *  columns change; what was typed in them goes, except an edit made meanwhile. Nothing is written; the latest lookup of a link wins. */
   private lookUp(column: string): void {
-    const ref = this.opts.ref, info = this.info;
+    const ref = this.ref, info = this.info;
     if (!ref || ref.kind === 'table' || !info) return;
     const what = lookupFor(info, column);
     if (!what) return;
@@ -678,7 +713,7 @@ export class FormRecords {
       try { defaults = (await this.opts.newRecordValues?.()) ?? {}; } catch (e) { if (rec === this.record) this.rejected(e); return false; }
       values = { ...this.own(defaults), ...this.own(link), ...sent };
     }
-    const ref = this.opts.ref;
+    const ref = this.ref;
     if (!ref || rec !== this.record) return false;
     this.writeError = undefined;
     this.unsure = null;

@@ -100,6 +100,7 @@ it('SetProperty keeps runtime properties (R9) and the views get copies of those 
   expect(told).toBe(2);
   expect(() => h.setProperty('Absent', 'visible', { t: 'bool', v: false })).toThrow('bc:notFound||Absent');
   expect(() => h.setProperty('Nom', 'caption', { t: 'str', v: 'x' })).toThrow('bc:propertyNotSupported');   // a text box has no Caption
+  expect(() => h.setProperty('Nom', 'rowSource', { t: 'str', v: 'SELECT 1' })).toThrow('bc:propertyNotSupported');   // nor a Row Source: only a combo or list box has
   const shown = withOverrides(d, h.overrides);
   const [nom, ville] = shown.sections[0]!.controls;
   expect(nom).toMatchObject({ width: 567, props: { Visible: false } });

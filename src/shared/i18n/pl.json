@@ -46,7 +46,8 @@
       "format": "Formatowanie",
       "pageSetup": "Ustawienia strony",
       "printPreview": "Podgląd wydruku",
-      "macroDesign": "Projekt makra"
+      "macroDesign": "Projekt makra",
+      "moduleDesign": "Moduł"
     },
     "group": {
       "window": "Okno",
@@ -366,6 +367,7 @@
       "macroRun": "Uruchom",
       "singleStep": "Krok po kroku",
       "convertMacros": "Konwertuj makra na Python",
+      "convertVba": "Konwertuj VBA na Python",
       "expandActions": "Rozwiń akcje",
       "collapseActions": "Zwiń akcje",
       "expandAll": "Rozwiń wszystko",
@@ -525,7 +527,8 @@
       "printPreview": "Po&dgląd wydruku",
       "refreshLink": "Odśwież połączenie",
       "convertToLocal": "Konwertuj na tabelę lokalną",
-      "linkedTableManager": "Menedżer tabel połączonych"
+      "linkedTableManager": "Menedżer tabel połączonych",
+      "convertVba": "Konwertuj &VBA na Python"
     },
     "renameTitle": "Zmiana nazwy tabeli",
     "renameLabel": "Nowa nazwa",
@@ -2760,6 +2763,7 @@
     "badName": "Nazwa modułu musi być nazwą Pythona: litery, cyfry i _, nie może zaczynać się od cyfry ani być słowem zastrzeżonym Pythona.",
     "syntaxError": "Błąd składni, wiersz {{line}}: {{message}}",
     "exportsUnavailable": "Moduł został zapisany, ale nie udało się odczytać jego funkcji: Python nie uruchomił się.",
+    "convertVba": { "title": "Konwertuj VBA na Python", "confirm": "Zakomentowany kod VBA zostanie zastąpiony kodem Python. Cofnij za pomocą Ctrl+Z w edytorze.", "confirmSaved": "Zakomentowany kod VBA zostanie zastąpiony kodem Python.", "notCommented": "Ten moduł został zmieniony; można przekonwertować tylko niezmieniony zaimportowany moduł VBA.", "changed": "Moduł zmienił się podczas konwersji: nic nie zostało zastąpione. Uruchom polecenie ponownie." },
     "saveFirstTitle": "Zapisz moduł",
     "saveFirst": "Czy zapisać zmiany w module „{{name}}”?"
   },
@@ -3431,10 +3435,11 @@
         "macroConditionKeptIn": "„{{object}}”: warunek {{part}} zachowany bez zmian.",
         "macroArgumentDroppedIn": "„{{object}}”: argument {{part}} nie został przeniesiony.",
         "macroSkipped": "Makro „{{object}}” nie zostało zaimportowane: {{reason}}.",
-        "moduleImported": "Moduł „{{object}}”: VBA zachowany jako komentarze ({{n}} wierszy), do przepisania w Pythonie.",
-        "moduleImportedAs": "Moduł „{{part}}” zaimportowano jako „{{object}}”: VBA zachowany jako komentarze ({{n}} wierszy), do przepisania w Pythonie.",
+        "moduleConverted": "Moduł „{{object}}”: VBA przekonwertowany na Python ({{n}} wierszy, {{todo}} do dokończenia ręcznie, oznaczone TODO).",
+        "moduleConvertedAs": "Moduł „{{part}}” zaimportowano jako „{{object}}”: VBA przekonwertowany na Python ({{n}} wierszy, {{todo}} do dokończenia ręcznie, oznaczone TODO).",
+        "moduleNotConverted": "Moduł „{{object}}”: nie udało się przekonwertować VBA, zachowano jako komentarze.",
         "moduleSkipped": "Moduł „{{object}}” nie został zaimportowany: {{reason}}.",
-        "codeBehindImported": "„{{object}}”: jego kod VBA zachowano jako komentarze w module {{part}} ({{n}} wierszy), do przepisania w Pythonie.",
+        "codeBehindConverted": "„{{object}}”: kod przekonwertowany na Python w {{part}} ({{n}} wierszy, {{todo}} TODO).",
         "codeBehindSkipped": "„{{object}}”: jego kod VBA nie został zaimportowany: {{reason}}.",
         "designEventProcedure": "„{{object}}”: procedura zdarzenia {{part}} do przepisania w Pythonie.",
         "noQueries": "Kwerendy nie są importowane.",

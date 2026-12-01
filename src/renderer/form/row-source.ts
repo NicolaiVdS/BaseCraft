@@ -41,7 +41,7 @@ const int = (v: unknown, fallback: number): number => (typeof v === 'number' && 
  *  `ctx.passThroughs`: pass-through queries, refused (C6 R9: never a list's source; reading one would run its text). */
 export async function loadRowSource(c: ControlDef, bound: SourceField | null, api: Pick<FormDataApi, 'describe' | 'page'>,
   ctx: { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean; tables: string[]; queries: string[]; passThroughs?: string[] },
-  askParams?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>): Promise<{ data: LookupData; truncated: boolean; error?: unknown }> {
+  askParams?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>): Promise<{ data: LookupData; truncated: boolean; cells: SqlValue[][]; error?: unknown }> {
   const count = int(prop(c, 'ColumnCount'), 1);
   const b = int(prop(c, 'BoundColumn'), 1) - 1;
   const cw = columnWidthsOf(c);
@@ -49,7 +49,7 @@ export async function loadRowSource(c: ControlDef, bound: SourceField | null, ap
   const widths = shown.map((i) => cw?.[i] ?? DEFAULT_COLUMN_WIDTH);
   const source = String(prop(c, 'RowSource') ?? '');
   const withHeads = prop(c, 'ColumnHeads') === true;
-  const empty = (error?: unknown) => ({ data: { rows: [], widths }, truncated: false, ...(error === undefined ? {} : { error }) });
+  const empty = (error?: unknown) => ({ data: { rows: [], widths }, truncated: false, cells: [], ...(error === undefined ? {} : { error }) });
   if (prop(c, 'RowSourceType') === 'valueList') {
     const info = localeInfo(ctx.locale);
     const list = valueListRows({ values: splitValueList(source), columnCount: count, columnHeads: withHeads });
@@ -57,7 +57,7 @@ export async function loadRowSource(c: ControlDef, bound: SourceField | null, ap
       value: r[b] === undefined ? null : bound ? listItemValue(bound, r[b]) : r[b],
       display: shown.map((i) => (i === b && bound ? listItemText(bound.type, r[i] ?? '', info) : r[i] ?? '')),
     }));
-    return { data: { rows, widths, ...(list.heads ? { heads: shown.map((i) => list.heads![i] ?? '') } : {}) }, truncated: false };
+    return { data: { rows, widths, ...(list.heads ? { heads: shown.map((i) => list.heads![i] ?? '') } : {}) }, truncated: false, cells: list.rows.map((r) => r.slice(0, count)) };
   }
   if (source.trim() === '') return empty();
   const ref = toSourceRef(source, ctx.tables, ctx.queries);
@@ -74,7 +74,7 @@ export async function loadRowSource(c: ControlDef, bound: SourceField | null, ap
       display: shown.map((i) => (cols[i] ? texts(cols[i], r[i] ?? null, ctx)[0] : '')),
     }));
     const heads = withHeads ? { heads: shown.map((i) => (cols[i] ? cols[i].props.caption || cols[i].name : '')) } : {};   // as rows.lookup
-    return { data: { rows, widths, ...heads }, truncated: page.total > LIST_MAX };
+    return { data: { rows, widths, ...heads }, truncated: page.total > LIST_MAX, cells: page.rows.map((r) => r.slice(0, count)) };
   } catch (e) {
     return empty(e);
   }

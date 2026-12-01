@@ -18,7 +18,8 @@ import { codeBehindModule } from '../../shared/python/code-behind';
 import type { QueryCatalog } from '../../shared/query/bind';
 import { macroLines } from './access-macros';
 import { renameContext } from './access-queries';
-import { saveCommentedModule, vbaAsPython, vbaLines } from './access-modules';
+import { pyIdent } from '../../shared/vba/symbols';
+import { codeKey, moduleDef, saveModuleDef, type VbaImportEnv } from './access-modules';
 
 type Kind = 'form' | 'report';
 type Named = { remote: string; name: string };
@@ -28,33 +29,42 @@ const NOTE_CODE = { controlReplaced: 'designControlReplaced', eventDropped: 'des
 
 /** Saves the forms and reports of an Access export in `db` and says what became of each. Never throws for an object; never runs one.
  *  `tables`, `queries`: what this import brought ({ remote: name in Access, name: name in BaseCraft }).
- *  `code`: the code of a form or report is saved as the commented Python module `Form_<Name>` / `Report_<Name>`, and its `[Event Procedure]` events stay. */
-export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: { tables: Named[]; queries: Named[] }, catalog?: QueryCatalog, opts?: { code?: boolean }):
+ *  `vba`: the env of the import (buildVbaEnv): the code of a form or report is converted and saved as the Python module `Form_<Name>` / `Report_<Name>`,
+ *  its `[Event Procedure]` events stay, and an `=Fn()` event stays when Fn is a public of a standard module of the import. */
+export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: { tables: Named[]; queries: Named[] }, catalog?: QueryCatalog, opts?: { vba?: VbaImportEnv }):
   { forms: Named[]; reports: Named[]; lines: ReportLine[] } {
+  const vba = opts?.vba;
+  const keepCall = vba ? (fn: string) => [...vba.modules.values()].some((m) => m.kind === 'module' && m.publics.some((p) => pyIdent(p) === fn)) : undefined;
   const taken: Record<Kind, string[]> = { form: listObjects(db, 'form').map((o) => o.name), report: listObjects(db, 'report').map((o) => o.name) };
   const seen: Record<Kind, string[]> = { form: [], report: [] };
+  /** The code of this object is not carried (skipped object, refused name, failed save): nothing may name its module. */
+  const forget = (kind: Kind, remote: string): void => { vba?.modules.delete(codeKey(kind, remote)); vba?.forms.delete(codeKey(kind, remote)); };
   const lines: ReportLine[][] = designs.map(() => []);
   const saved: { i: number; kind: Kind; remote: string; name: string; conv: ConvertedDesign; module?: string; refused?: boolean; tooLong?: boolean }[] = [];
   // 1 and 2: names, then every object saved before any source is resolved (a subform may point at a later form)
   designs.forEach((d, i) => {
-    const skip = (reason: string): void => { lines[i] = [{ code: 'designSkipped', object: d.name, reason }]; };
+    const skip = (reason: string): void => { forget(d.kind, d.name); lines[i] = [{ code: 'designSkipped', object: d.name, reason }]; };
     const duplicate = seen[d.kind].some((x) => sameName(x, d.name));
     seen[d.kind].push(d.name);
-    if (duplicate) return skip('duplicate');
+    if (duplicate) { lines[i] = [{ code: 'designSkipped', object: d.name, reason: 'duplicate' }]; return; } // the first one's code is not its
     if (d.text === null) return skip('unreadable');
     let name: string | null = null;
     try {
-      let conv = convertAccessDesign(d.text, d.kind);
+      let conv = convertAccessDesign(d.text, d.kind, { keepCall });
       if (validateDesignDoc(conv.doc).length) return skip('notRead');
       name = uniqueName(d.name, taken[d.kind]).normalize('NFC');
       let module: string | undefined;
       let refused = false;
       let tooLong = false;
-      if (opts?.code && conv.code !== null) { // the module of the code: refused when another form or report, or another module, has that name
+      if (vba && conv.code !== null) { // the module of the code: refused when another form or report, or another module, has that name
         const m = codeBehindModule(d.kind, name);
         tooLong = [...m].length > 64;
         refused = tooLong || codeBehindRefusal(db, d.kind, name) !== null || listObjects(db, 'module').some((x) => sameName(x.name, m));
-        if (!refused) { module = m; conv = convertAccessDesign(d.text, d.kind, { keepProcedures: true }); }
+        if (!refused) { module = m; conv = convertAccessDesign(d.text, d.kind, { keepProcedures: true, keepCall }); }
+      }
+      if (vba && conv.code !== null) { // the one place that decides the module's name: the env follows it
+        const e = vba.modules.get(codeKey(d.kind, d.name));
+        if (refused) forget(d.kind, d.name); else if (e) e.python = module!;
       }
       if (!saveObject(db, d.kind, name, conv.doc, null).ok) { name = null; return skip('nameInvalid'); }
       if (!getObject(db, d.kind, name)) throw new Error('unreadable'); // saved but not readable back (over the size limit)
@@ -135,15 +145,24 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     }
     if (!saveObject(db, kind, name, doc, name).ok || !getObject(db, kind, name)) throw new Error('not saved');
     if (refused) out.push({ code: 'codeBehindSkipped', object, reason: tooLong ? 'nameTooLong' : 'nameTaken' });
-    if (module !== undefined) {
-      out.push(saveCommentedModule(db, module, vbaAsPython(module, conv.code!)) ? { code: 'codeBehindImported', object, part: module, n: vbaLines(conv.code!).length }
-        : { code: 'codeBehindSkipped', object, reason: 'notSaved' });
-    }
     lines[i] = out;
   } catch {
     failed.add(i);
+    forget(kind, remote);
     try { deleteObject(db, kind, name); } catch { /* nothing more to undo */ }
     lines[i] = [{ code: 'designSkipped', object: remote, reason: 'notRead' }];
+  }
+  // 6: the code, after every object is decided: the env then holds only the modules that will be saved (a failed save forgets its entry)
+  for (const { i, kind, remote, name, conv, module } of saved) {
+    if (module === undefined || failed.has(i)) continue;
+    try {
+      const key = codeKey(kind, remote);
+      const { def, converted } = moduleDef(conv.code!, { kind, name: key, python: module, env: { ...vba!, form: vba!.forms.get(key) } });
+      const ok = saveModuleDef(db, module, def);
+      if (!ok) { forget(kind, remote); if (vba) vba.lost = true; }
+      lines[i]!.push(!ok ? { code: 'codeBehindSkipped', object: name, reason: 'notSaved' }
+        : converted ? { code: 'codeBehindConverted', object: name, part: module, n: converted.lines, todo: converted.notes.length } : { code: 'moduleNotConverted', object: name });
+    } catch { forget(kind, remote); if (vba) vba.lost = true; lines[i]!.push({ code: 'codeBehindSkipped', object: name, reason: 'notSaved' }); }
   }
   const list = (kind: Kind) => saved.filter((s) => s.kind === kind && !failed.has(s.i)).flatMap((s) => {
     try { const o = getObject(db, kind, s.name); return o ? [{ name: o.name, remote: s.remote }] : []; } catch { return []; }

@@ -7,22 +7,29 @@ from .errors import BaseCraftError
 PAGE = 1000
 
 
+class RecordsetClosed(BaseCraftError):
+    """Access to a recordset after its Close (VBA error 91, mapped in vba.py)."""
+
+
 class Attachment:
     """One file of an Attachment cell: `name`, `type` (lowercase extension), `size`, `data` (bytes, read when first used), `save_to(path)`."""
 
-    def __init__(self, where, info):
+    def __init__(self, where, info, live):
         self._where, self._id = where, info['id']
         self.name, self.type, self.size = info['name'], info['type'], info['bytes']
+        self._live = live  # the recordset's check: raises RecordsetClosed once it is closed
         self._data = None
 
     @property
     def data(self):
+        self._live()
         if self._data is None:
             self._data = base64.b64decode(call('db.attachmentData', [*self._where, self._id]))
         return self._data
 
     def save_to(self, path):
         """Writes the file to `path` (absolute; a program or script file, or a file that exists, is refused)."""
+        self._live()
         call('db.attachmentSave', [*self._where, self._id, str(path)])
 
     def __repr__(self):
@@ -43,12 +50,13 @@ class Row:
         raise KeyError(name)
 
     def __getitem__(self, name):
+        self._rs._live()
         key = self._key(name)
         if self._rs._types.get(key) == 'attachment':  # the files of the cell, not the count the datasheet shows
             if not self._values[key] or self._rowid is None:
                 return []
             where = [self._rs._handle, self._rowid, key]
-            return [Attachment(where, i) for i in call('db.attachments', where)]
+            return [Attachment(where, i, self._rs._live) for i in call('db.attachments', where)]
         return self._values[key]
 
     def get(self, name, default=None):
@@ -58,48 +66,85 @@ class Row:
             return default
 
     def to_dict(self):
+        self._rs._live()
         return dict(self._values)
 
     def update(self, values):
+        self._rs._live()
         values = {self._key(k): v for k, v in values.items()}
         call('db.save', [self._rs._handle, self._rowid, values])
         self._values.update(values)
 
     def delete(self):
+        self._rs._live()
         call('db.delete', [self._rs._handle, self._rowid])
         if self._gone is not None:
             self._gone.add(self._pos)
 
 
 class Recordset:
-    def __init__(self, info):
+    def __init__(self, info, form=None, follow=False):
+        # form: the open form this recordset reads (starts at its current record); follow: every move sets the form's bookmark
         self._handle = info['handle']
-        self.fields = [f['name'] for f in info['fields']]
+        self._fields = [f['name'] for f in info['fields']]
         self._types = {f['name']: f['type'] for f in info['fields']}
-        self.updatable = info['updatable']
+        self._updatable = info['updatable']
         self._total = info['total']
+        self._closed = False
         # DAO cursor (separate from `for row in rs`): position, current row, pending edit values (None: not editing)
         self._pos, self._cur, self._edit, self._new, self._deleted, self._fresh = 0, None, None, False, False, False
+        self._no_match = False
+        self._form, self._follow = form, follow
+        if form is not None:  # starts at the form's current record (none: the first row)
+            mark = call('form.prop.get', [form, 'bookmark'])
+            i = None if mark is None else call('db.find', [self._handle, None, mark])
+            if i is not None:
+                self._pos = i
+
+    def _live(self):
+        if self._closed:  # nothing cached is returned after close: the host handle is gone
+            raise RecordsetClosed('Recordset is closed')
+
+    @property
+    def fields(self):
+        self._live()
+        return self._fields
+
+    @property
+    def updatable(self):
+        self._live()
+        return self._updatable
 
     def __len__(self):
+        self._live()
         return self._total
+
+    def close(self):
+        if not self._closed:
+            self._closed = True
+            call('db.close', [self._handle])
 
     # ---- DAO-style cursor: move_*, eof/bof, rs["Name"], edit/add_new/update/cancel_update/delete ----
     # ponytail: one row fetched per move (db.page limit 1); batch it if a loop over a huge table is too slow.
     def _load(self):
+        self._live()
         page = call('db.page', [self._handle, self._pos, 1]) if 0 <= self._pos < self._total else {'rows': []}
         self._cur = Row(self, dict(zip(self.fields, page['rows'][0])), page['rowids'][0]) if page['rows'] else None
         self._fresh = True
 
     def _ensure(self):  # the first row is read on first use, so a loop with `for row in rs` costs nothing more
+        self._live()
         if not self._fresh:
             self._load()
 
     def _go(self, pos):
+        self._live()
         if self._edit is not None:
             raise BaseCraftError('Move without Update or CancelUpdate: finish the edit first')
         self._pos, self._deleted = max(-1, min(pos, self._total)), False
         self._load()
+        if self._follow and self._cur is not None:  # past either end (EOF/BOF) the form stays on the last/first record, as in Access
+            call('form.prop.set', [self._form, 'bookmark', self._cur._rowid])
 
     @property
     def eof(self):
@@ -113,6 +158,7 @@ class Recordset:
 
     @property
     def record_count(self):
+        self._live()
         return self._total
 
     def move_first(self):
@@ -127,6 +173,33 @@ class Recordset:
     def move_previous(self):
         self._go(self._pos - 1)
 
+    def find_first(self, criteria):
+        """Moves to the first record (from the start) for which the criteria (a filter expression, `[Id] = 2`) is true; else `no_match` is True and the cursor stays."""
+        self._live()
+        i = call('db.find', [self._handle, str(criteria), None])
+        self._no_match = i is None
+        if i is not None:
+            self._go(i)
+
+    @property
+    def no_match(self):
+        """True when the last find_first found no record."""
+        self._live()
+        return self._no_match
+
+    @property
+    def bookmark(self):
+        """A value that identifies the current record: set it back (here, or on a form's `bookmark`) to return to it."""
+        return self._row()._rowid
+
+    @bookmark.setter
+    def bookmark(self, mark):
+        self._live()
+        i = call('db.find', [self._handle, None, mark])
+        if i is None:
+            raise BaseCraftError('Bookmark not found: the record is gone')
+        self._go(i)
+
     def _row(self):
         self._ensure()
         if self._cur is None or self._deleted:
@@ -140,6 +213,7 @@ class Recordset:
         raise KeyError(name)
 
     def __getitem__(self, name):
+        self._live()
         if self._edit is not None and self._new:
             return self._edit.get(self._known(name))
         if self._edit is not None and self._known(name) in self._edit:
@@ -147,6 +221,7 @@ class Recordset:
         return self._row()[name]
 
     def __setitem__(self, name, value):
+        self._live()
         if self._edit is None:
             raise BaseCraftError('Update or CancelUpdate without AddNew or Edit: call edit() or add_new() first')
         self._edit[self._known(name)] = value
@@ -156,11 +231,13 @@ class Recordset:
         self._edit, self._new = {}, False
 
     def add_new(self):
+        self._live()
         if self._edit is not None:
             raise BaseCraftError('Finish the current edit with update() or cancel_update() first')
         self._edit, self._new = {}, True
 
     def update(self):
+        self._live()
         if self._edit is None:
             raise BaseCraftError('Update or CancelUpdate without AddNew or Edit')
         values, new = self._edit, self._new
@@ -172,6 +249,7 @@ class Recordset:
             self._load()
 
     def cancel_update(self):
+        self._live()
         self._edit, self._new = None, False
 
     def delete(self):
@@ -188,6 +266,7 @@ class Recordset:
         # Deletes made by other means during the loop (e.g. db.execute) are not compensated.
         gone, nxt = set(), 0
         while True:
+            self._live()
             offset = nxt - sum(1 for p in gone if p < nxt)
             page = call('db.page', [self._handle, offset, PAGE])
             for values, rowid in zip(page['rows'], page['rowids']):
@@ -197,9 +276,11 @@ class Recordset:
                 return
 
     def add(self, values):
+        self._live()
         call('db.save', [self._handle, None, values])
 
     def to_pandas(self):
+        self._live()
         import pandas
         return pandas.DataFrame([r.to_dict() for r in self], columns=self.fields)
 

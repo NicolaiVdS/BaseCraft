@@ -16,7 +16,7 @@ import type { QueryCatalog } from '../../shared/query/bind';
 import { accessLinkedTables, relinkTables } from './access-links';
 import { importDesigns } from './access-designs';
 import { importMacros } from './access-macros';
-import { importModules } from './access-modules';
+import { brokenEnv, buildVbaEnv, importModules, settleCalls, settleVba, type VbaImportEnv } from './access-modules';
 import { importQueries } from './access-queries';
 import { withStructure } from './access-structure';
 
@@ -172,10 +172,19 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           if (e instanceof Error && e.message === 'bc:cancelled') throw e;
         }
       }
+      // pass 1 of the VBA converter, before any form, report or module is saved. A failure of the whole pass gives the broken env: the code of the
+      // modules, forms and reports is still saved, as commented VBA (moduleNotConverted), the VBA kept
+      let vba: VbaImportEnv | undefined;
+      if (d.modules) {
+        try {
+          vba = buildVbaEnv(d.front, { modules: d.modules, designs: d.designs ?? [], queries,
+            tables: known.map((t) => ({ ...t, fields: d.structure?.tables.find((x) => sameName(x.name, t.remote))?.fields.map((f) => f.name) ?? [] })) });
+        } catch { vba = brokenEnv(); }
+      }
       if (d.designs) {
         // a savepoint of its own: a failure no object explains undoes the forms and reports only
         try {
-          const f = inTransaction(d.front, () => importDesigns(d.front, d.designs!, { tables: known, queries }, catalog, { code: d.modules !== undefined }));
+          const f = inTransaction(d.front, () => importDesigns(d.front, d.designs!, { tables: known, queries }, catalog, { vba }));
           forms = f.forms; reports = f.reports;
           designLines.push(...f.lines);
           designsRead = true;
@@ -197,7 +206,13 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
       if (d.modules) {
         // a savepoint of its own: a failure no module explains undoes the modules only
         try {
-          const m = inTransaction(d.front, () => importModules(d.front, d.modules!));
+          const m = inTransaction(d.front, () => {
+            const r = importModules(d.front, d.modules!, vba!);
+            // every save is done: nothing may name a module that is not saved, nor keep an `=Fn()` event that no saved module has
+            settleVba(d.front, vba!, [designLines, r.lines]);
+            designLines.push(...settleCalls(d.front, vba!, [...forms.map((f) => ({ kind: 'form' as const, name: f.name })), ...reports.map((f) => ({ kind: 'report' as const, name: f.name }))]));
+            return r;
+          });
           modules = m.modules;
           macroLinesOut.push(...m.lines);
           modulesOk = true;

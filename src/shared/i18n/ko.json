@@ -46,7 +46,8 @@
       "format": "서식",
       "pageSetup": "페이지 설정",
       "printPreview": "인쇄 미리 보기",
-      "macroDesign": "매크로 디자인"
+      "macroDesign": "매크로 디자인",
+      "moduleDesign": "모듈"
     },
     "group": {
       "window": "창",
@@ -366,6 +367,7 @@
       "macroRun": "실행",
       "singleStep": "한 단계씩 실행",
       "convertMacros": "매크로를 Python으로 변환",
+      "convertVba": "VBA를 Python으로 변환",
       "expandActions": "동작 확장",
       "collapseActions": "동작 축소",
       "expandAll": "모두 확장",
@@ -525,7 +527,8 @@
       "printPreview": "인쇄 미리 보기(&V)",
       "refreshLink": "연결 새로 고침",
       "convertToLocal": "로컬 테이블로 변환",
-      "linkedTableManager": "연결된 테이블 관리자"
+      "linkedTableManager": "연결된 테이블 관리자",
+      "convertVba": "VBA를 Python으로 변환"
     },
     "renameTitle": "테이블 이름 바꾸기",
     "renameLabel": "새 이름",
@@ -2691,6 +2694,7 @@
     "badName": "모듈 이름은 Python 이름이어야 합니다. 문자, 숫자, _ 만 사용할 수 있고 숫자로 시작할 수 없으며 Python 예약어도 안 됩니다.",
     "syntaxError": "구문 오류, {{line}}번째 줄: {{message}}",
     "exportsUnavailable": "모듈은 저장되었지만 함수를 읽을 수 없습니다: Python이 시작되지 않았습니다.",
+    "convertVba": { "title": "VBA를 Python으로 변환", "confirm": "주석 처리된 VBA가 Python으로 바뀝니다. 편집기에서 Ctrl+Z로 실행 취소할 수 있습니다.", "confirmSaved": "주석 처리된 VBA가 Python으로 바뀝니다.", "notCommented": "이 모듈은 편집되었습니다. 수정하지 않은 가져온 VBA 모듈만 변환할 수 있습니다.", "changed": "변환 중에 모듈이 변경되어 아무것도 바뀌지 않았습니다. 명령을 다시 실행하세요." },
     "saveFirstTitle": "모듈 저장",
     "saveFirst": "모듈 '{{name}}'의 변경 내용을 저장하시겠습니까?"
   },
@@ -3362,10 +3366,11 @@
         "macroConditionKeptIn": "“{{object}}”: 조건 {{part}}을(를) 작성된 그대로 유지했습니다.",
         "macroArgumentDroppedIn": "“{{object}}”: 인수 {{part}}은(는) 가져오지 않았습니다.",
         "macroSkipped": "매크로 “{{object}}”을(를) 가져오지 않았습니다: {{reason}}.",
-        "moduleImported": "모듈 “{{object}}”: VBA가 주석으로 유지되었습니다({{n}}줄). Python으로 다시 작성하세요.",
-        "moduleImportedAs": "모듈 “{{part}}”을(를) “{{object}}”(으)로 가져왔습니다: VBA가 주석으로 유지되었습니다({{n}}줄). Python으로 다시 작성하세요.",
+        "moduleConverted": "모듈 “{{object}}”: VBA를 Python으로 변환했습니다({{n}}줄, 직접 마무리할 곳 {{todo}}개, TODO로 표시됨).",
+        "moduleConvertedAs": "모듈 “{{part}}”을(를) “{{object}}”(으)로 가져왔습니다: VBA를 Python으로 변환했습니다({{n}}줄, 직접 마무리할 곳 {{todo}}개, TODO로 표시됨).",
+        "moduleNotConverted": "모듈 “{{object}}”: VBA를 변환하지 못해 주석으로 유지했습니다.",
         "moduleSkipped": "모듈 “{{object}}”을(를) 가져오지 못했습니다: {{reason}}.",
-        "codeBehindImported": "“{{object}}”: VBA 코드가 모듈 {{part}}에 주석으로 유지되었습니다({{n}}줄). Python으로 다시 작성하세요.",
+        "codeBehindConverted": "“{{object}}”: 코드를 {{part}}에서 Python으로 변환했습니다({{n}}줄, TODO {{todo}}개).",
         "codeBehindSkipped": "“{{object}}”: VBA 코드를 가져오지 못했습니다: {{reason}}.",
         "designEventProcedure": "“{{object}}”: 이벤트 프로시저 {{part}}을(를) Python으로 다시 작성하세요.",
         "noQueries": "쿼리는 가져오지 않습니다.",

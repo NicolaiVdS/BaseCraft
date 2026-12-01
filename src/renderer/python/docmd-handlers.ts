@@ -1,7 +1,7 @@
 // Python's `docmd` (D2 R7): the same rule set as macros. `docmd.<action>()` goes through the macro shell's `perform`.
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast'
 import { evaluate, truthy, type EvalEnv } from '../../shared/expr/evaluate'
-import { infoOf, toText } from '../../shared/expr/library'
+import { infoOf, LIBRARY, toText } from '../../shared/expr/library'
 import { bindMembers } from '../../shared/expr/members'
 import { parseCanonical, serialize } from '../../shared/expr/parser'
 import { withUserFunctions } from '../../shared/expr/user-functions'
@@ -105,6 +105,12 @@ export function docmdHandlers(): Record<string, BridgeHandler> {
       if (mode === 'bool') return truthy(v, infoOf(h.locale)) === true
       if (mode === 'text') return v === null ? '' : toText(v, infoOf(h.locale))
       return valueToWire(v)
+    }),
+    // `basecraft.vba` built-ins: [name, args] -> the expression library's function of that name (case-insensitive)
+    'expr.call': handled(async ([name, args]) => {
+      const key = Object.keys(LIBRARY).find((k) => k.toLowerCase() === String(name).toLowerCase())
+      if (!key) throw new Error(`bc:unknownFunction|${String(name)}`)
+      return valueToWire(LIBRARY[key]!((Array.isArray(args) ? args : []).map(wireToValue), exprEnv(callHost())))
     }),
     'docmd.runMacro': async ([name]) => {
       let outcome

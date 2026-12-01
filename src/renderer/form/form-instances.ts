@@ -3,15 +3,20 @@
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast';
 import { fail, fromSerial } from '../../shared/expr/library';
 import { parseCanonical } from '../../shared/expr/parser';
-import type { CellInput } from '../../shared/coerce';
+import type { CellInput, SqlValue } from '../../shared/coerce';
+import type { RecordsRequest } from './record-controller';
 import { foldName, sameName } from '../../shared/field-types';
 import { tempVars } from '../macro/temp-vars';
 
 export type RecordTarget = 'previous' | 'next' | 'first' | 'last' | 'goTo' | 'new';
-export type SettableProperty = 'enabled' | 'visible' | 'locked' | 'left' | 'top' | 'width' | 'height' | 'foreColor' | 'backColor' | 'caption' | 'value';
+export type SettableProperty = 'enabled' | 'visible' | 'locked' | 'left' | 'top' | 'width' | 'height' | 'foreColor' | 'backColor' | 'caption' | 'value' | 'rowSource';
 /** `asFormatted` (the Find dialog's « Rechercher les champs mis en forme », O2 R10): the text shown, else the stored value's text. */
 export interface FindOptions { what: string; match: 'anywhere' | 'whole' | 'start'; matchCase: boolean; search: 'up' | 'down' | 'all'; onlyCurrentField: boolean; findFirst: boolean;
   asFormatted?: boolean }
+/** The form properties Python reads and sets (Task 10); `bookmark` is the current record's key (null: none). */
+export type FormProp = 'recordSource' | 'filter' | 'filterOn' | 'orderBy' | 'orderByOn' | 'caption' | 'dirty' | 'newRecord' | 'openArgs' | 'bookmark';
+/** A combo or list box as Python reads it: its row source text, every column of every row, the bound values, the row of the control's value (-1: none). */
+export interface ListView { rowSource: string; rows: SqlValue[][]; bound: SqlValue[]; index: number }
 export interface FormInstance {
   name: string; tabId: string;
   /** R11: the control (with the value being typed), else the source field, of the current record; else ExprRuntimeError('unknownField'). */
@@ -54,6 +59,17 @@ export interface FormInstance {
   /** E6b: moves to the first (last; next or previous from the current one) record of the form's records, filter and sort as shown, for which
    *  the condition is true: false and no move when none. Rejects the expression's failure (does not parse, unknown field). */
   searchForRecord(where: string, record: 'previous' | 'next' | 'first' | 'last'): Promise<boolean>;
+  /** Task 10: a form property as Python reads it; throws bc:propertyNotSupported for an unknown one. */
+  formProp(p: FormProp): Value;
+  /** Task 10: sets it (a record source, sort or filter re-queries; dirty = false saves; bookmark moves to that record); rejects
+   *  bc:propertyNotSupported (new record, open args), bc:badArgument, bc:cantGoToRecord (no record with that bookmark). */
+  setFormProp(p: FormProp, v: Value): Promise<void>;
+  /** Task 10: the records as a Python Recordset reads them (source, sort, filters, Where Condition, parameters); null: unbound. */
+  recordsRequest(): RecordsRequest | null;
+  /** Task 10: the combo or list box `control`; rejects bc:notFound||<name>, bc:propertyNotSupported (not a list). */
+  list(control: string): Promise<ListView>;
+  /** Task 10: the form of the subform control `control` (Me.Sub.Form); null when it has none (not shown, no form). */
+  subform(control: string): FormInstance | null;
   /** None: the form's records; a list: its rows; a subform: its records. */
   requery(control?: string): Promise<void>;
   /** A refused save rejects bc:saveRefused. A save, a move, a requery or a delete asked while a Before Update / Before Insert

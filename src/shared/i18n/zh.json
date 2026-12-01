@@ -46,7 +46,8 @@
       "format": "格式",
       "pageSetup": "页面设置",
       "printPreview": "打印预览",
-      "macroDesign": "宏设计"
+      "macroDesign": "宏设计",
+      "moduleDesign": "模块"
     },
     "group": {
       "window": "窗口",
@@ -366,6 +367,7 @@
       "macroRun": "运行",
       "singleStep": "单步",
       "convertMacros": "将宏转换为 Python",
+      "convertVba": "将 VBA 转换为 Python",
       "expandActions": "展开操作",
       "collapseActions": "折叠操作",
       "expandAll": "全部展开",
@@ -525,7 +527,8 @@
       "printPreview": "打印预览(&V)",
       "refreshLink": "刷新链接",
       "convertToLocal": "转换为本地表",
-      "linkedTableManager": "链接表管理器"
+      "linkedTableManager": "链接表管理器",
+      "convertVba": "将 VBA 转换为 Python"
     },
     "renameTitle": "重命名表",
     "renameLabel": "新名称",
@@ -2691,6 +2694,7 @@
     "badName": "模块名必须是 Python 名称：由字母、数字和 _ 组成，不能以数字开头，也不能是 Python 保留字。",
     "syntaxError": "语法错误，第 {{line}} 行：{{message}}",
     "exportsUnavailable": "模块已保存，但无法读取其函数：Python 未启动。",
+    "convertVba": { "title": "将 VBA 转换为 Python", "confirm": "注释形式的 VBA 将被 Python 替换。可在编辑器中按 Ctrl+Z 撤消。", "confirmSaved": "注释形式的 VBA 将被 Python 替换。", "notCommented": "此模块已被编辑；只有未修改的已导入 VBA 模块才能转换。", "changed": "转换期间模块已更改：未替换任何内容。请再次运行该命令。" },
     "saveFirstTitle": "保存模块",
     "saveFirst": "是否保存对模块“{{name}}”的更改？"
   },
@@ -3362,10 +3366,11 @@
         "macroConditionKeptIn": "“{{object}}”：条件 {{part}} 按原样保留。",
         "macroArgumentDroppedIn": "“{{object}}”：参数 {{part}} 未保留。",
         "macroSkipped": "宏“{{object}}”未导入：{{reason}}。",
-        "moduleImported": "模块“{{object}}”:VBA 已保留为注释({{n}} 行),需用 Python 重写。",
-        "moduleImportedAs": "模块“{{part}}”已导入为“{{object}}”:VBA 已保留为注释({{n}} 行),需用 Python 重写。",
+        "moduleConverted": "模块“{{object}}”:VBA 已转换为 Python({{n}} 行,{{todo}} 处需手动完成,已标记 TODO)。",
+        "moduleConvertedAs": "模块“{{part}}”已导入为“{{object}}”:VBA 已转换为 Python({{n}} 行,{{todo}} 处需手动完成,已标记 TODO)。",
+        "moduleNotConverted": "模块“{{object}}”:无法转换 VBA,已保留为注释。",
         "moduleSkipped": "模块“{{object}}”未导入:{{reason}}。",
-        "codeBehindImported": "“{{object}}”:其 VBA 代码已作为注释保留在模块 {{part}} 中({{n}} 行),需用 Python 重写。",
+        "codeBehindConverted": "“{{object}}”:代码已在 {{part}} 中转换为 Python({{n}} 行,{{todo}} 个 TODO)。",
         "codeBehindSkipped": "“{{object}}”:其 VBA 代码未导入:{{reason}}。",
         "designEventProcedure": "“{{object}}”:事件过程 {{part}} 需用 Python 重写。",
         "noQueries": "不会导入查询。",

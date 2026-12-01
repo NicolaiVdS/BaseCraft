@@ -3,6 +3,7 @@ import { loadPyodide, type PyodideInterface } from 'pyodide'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { installBasecraftLib } from '../renderer/python/install-lib'
+import { CONTROL_METHODS, CONTROL_PROPS, FORM_METHODS, FORM_PROPS, RECORDSET_MEMBERS } from '../shared/python/members'
 
 const dir = join(__dirname, 'basecraft')
 const files = Object.fromEntries(
@@ -353,6 +354,69 @@ def err(exc, f):
     expect(run(imp + 'next(iter(rs)).to_dict()["Pieces"]')).toBe(2)   // the plain dict keeps the count
   })
 
+  it('a closed recordset refuses every read and move, with no host call', () => {
+    handler = (m) => (m === 'db.open' ? { handle: 4, fields: [{ name: 'Nom', type: 'shortText' }], updatable: true, total: 2 }
+      : m === 'db.page' ? { rows: [['A']], rowids: [1] } : null)
+    const probes = ['len(rs)', 'rs.fields', 'rs.updatable', 'rs.record_count', 'rs["Nom"]', 'rs.eof', 'rs.bof', 'rs.move_next()', 'rs.move_first()',
+      'list(rs)', 'rs.edit()', 'rs.add_new()', 'rs.add({"Nom": "x"})', 'rs["Nom"] = "x"', 'rs.to_pandas()']
+    run(imp + `rs = db.open_recordset("T")
+rs.close()
+rs.close()`)
+    for (const p of probes) {
+      calls = []
+      expect(run(imp + `try:
+    ${p}
+    out = "read"
+except BaseCraftError:
+    out = "refused"
+out`), p).toBe('refused')
+      expect(calls, p).toEqual([])
+    }
+  })
+  it('a row read before close is refused after close', () => {
+    handler = (m) => (m === 'db.open' ? { handle: 4, fields: [{ name: 'Nom', type: 'shortText' }], updatable: true, total: 2 }
+      : m === 'db.page' ? { rows: [['A']], rowids: [1] } : null)
+    expect(run(imp + `from basecraft.errors import BaseCraftError
+rs = db.open_recordset("T")
+r = next(iter(rs))
+rs.close()
+try:
+    r["Nom"]
+    out = "read"
+except BaseCraftError:
+    out = "refused"
+out`)).toBe('refused')
+  })
+  it('an attachment obtained before close refuses data and save_to after close, with no host call', () => {
+    table({
+      'db.open': { handle: 4, fields: [{ name: 'Nom', type: 'shortText' }, { name: 'Pieces', type: 'attachment' }], updatable: true, total: 1 },
+      'db.page': { rows: [['A', 2]], rowids: [1] },
+      'db.attachments': [{ id: 5, name: 'a.txt', type: 'txt', bytes: 2 }],
+      'db.attachmentData': 'QUI=',
+      'db.attachmentSave': null
+    })
+    run(imp + 'rs = db.open_recordset("T"); files = rs["Pieces"]; rs.close()')
+    calls = []
+    expect(run(imp + `out = []
+for probe in (lambda: files[0].data, lambda: files[0].save_to("C:/out/a.txt")):
+    try:
+        probe()
+        out.append("read")
+    except BaseCraftError:
+        out.append("refused")
+out`).toJs()).toEqual(['refused', 'refused'])
+    expect(calls).toEqual([])
+  })
+  it('a closed-recordset access sets vba.err.number to 91', () => {
+    handler = (m) => (m === 'db.open' ? { handle: 4, fields: [{ name: 'Nom', type: 'shortText' }], updatable: true, total: 1 }
+      : m === 'db.page' ? { rows: [['A']], rowids: [1] } : null)
+    expect(run(imp + `from basecraft import vba
+rs = db.open_recordset("T")
+rs.close()
+with vba.resume_next():
+    rs["Nom"]
+vba.err.number`)).toBe(91)
+  })
   it('DAO-style recordset cursor', () => {
     const data = [{ id: 1, n: 'a' }, { id: 2, n: 'b' }, { id: 3, n: 'c' }]
     table({
@@ -431,5 +495,161 @@ for r in rs:
 n`)).toBe(1501)
       expect(data.length).toBe(1501)
     })
+  })
+})
+
+describe('object model additions for converted VBA (Task 10)', () => {
+  const sent = (m: string) => calls.filter(([x]) => x === m).map(([, a]) => a)
+  const table = (t: Record<string, unknown>) => {
+    handler = (m, a) => { const v = t[m]; return typeof v === 'function' ? (v as (a: unknown[]) => unknown)(a) : (v ?? null) }
+  }
+  const imp = `from basecraft.objects import forms, me, Form, Control, FORM_RW
+from basecraft.data import db, Recordset
+from basecraft.errors import BaseCraftError
+def err(exc, f):
+    try:
+        f()
+    except exc as e:
+        return str(e)
+`
+  const ev = { 'event.current': { kind: 'form', name: 'F', control: 'Btn', event: 'OnClick' }, 'forms.name': (a: unknown[]) => a[0] }
+  const noise = ['forms.name', 'event.current']
+
+  it('every name of members.ts has a Python implementation', () => {
+    const names = JSON.stringify({ cp: CONTROL_PROPS, cm: CONTROL_METHODS, fp: FORM_PROPS, fm: FORM_METHODS, rs: RECORDSET_MEMBERS })
+    const r = run(imp + `import json, basecraft.objects as o
+names = json.loads(${JSON.stringify(names)})
+missing = [n for n in names['cp'] if not (n in o._PROPS or hasattr(Control, n))]
+missing += [n for n in names['cm'] if not hasattr(Control, n)]
+missing += [n for n in names['fp'] + names['fm'] if not hasattr(Form, n)]
+missing += [n for n in names['rs'] if not hasattr(Recordset, n)]
+missing`).toJs()
+    expect(r).toEqual([])
+  })
+
+  it('me.<form property> = v goes to the host; other names are refused', () => {
+    table(ev)
+    run(imp + 'me.record_source = "Q"; me.filter = "Id = 1"; me.filter_on = True; me.order_by = "Id DESC"; me.order_by_on = True; me.caption = "T"; me.dirty = False; me.bookmark = 7')
+    expect(sent('form.prop.set')).toEqual([['F', 'record_source', 'Q'], ['F', 'filter', 'Id = 1'], ['F', 'filter_on', true], ['F', 'order_by', 'Id DESC'], ['F', 'order_by_on', true],
+      ['F', 'caption', 'T'], ['F', 'dirty', false], ['F', 'bookmark', 7]])
+    expect(run(imp + 'err(AttributeError, lambda: setattr(me, "zzz", 1))')).toContain('me.<Control>.value')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(me, "new_record", True))')).toContain('me.<Control>.value')
+  })
+
+  it('form properties read through the host; forms.F.x = v never creates an attribute', () => {
+    table({ ...ev, 'form.prop.get': (a: unknown[]) => `${(a as string[])[1]}!` })
+    expect(run(imp + '[forms.F.record_source, forms.F.filter, forms.F.filter_on, forms.F.order_by, forms.F.order_by_on, forms.F.caption, forms.F.open_args, forms.F.dirty, forms.F.new_record, forms.F.bookmark, me.dirty]').toJs())
+      .toEqual(['record_source!', 'filter!', 'filter_on!', 'order_by!', 'order_by_on!', 'caption!', 'open_args!', 'dirty!', 'new_record!', 'bookmark!', 'dirty!'])
+    expect(sent('form.prop.get')[0]).toEqual(['F', 'record_source'])
+    run(imp + 'forms.F.caption = "x"; forms.F.dirty = False')
+    expect(sent('form.prop.set')).toEqual([['F', 'caption', 'x'], ['F', 'dirty', false]])
+    expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F, "zzz", 1))')).toContain('not a form property')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F, "new_record", 1))')).toContain('read-only')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F, "name", "x"))')).toContain('read-only')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F, "recordset", 1))')).toContain('read-only')
+    expect(run(imp + 'f = forms.F\ntry:\n    f.zzz = 1\nexcept AttributeError:\n    pass\n"zzz" in vars(f)')).toBe(false)
+    expect(run(imp + 'forms.F.name')).toBe('F')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F.Total, "list_count", 3))')).toContain('read-only')
+  })
+
+  it('form.refresh, control requery / set_focus / column and the list properties', () => {
+    table({ 'forms.name': 'F', 'control.call': 'col', 'form.get': 4 })
+    run(imp + 'forms.F.refresh(); forms.F.Combo1.requery(); forms.F.Combo1.set_focus()')
+    expect(sent('form.do')).toEqual([['F', 'refresh', []]])
+    expect(sent('control.call')).toEqual([['F', 'Combo1', 'requery', []], ['F', 'Combo1', 'setFocus', []]])
+    expect(run(imp + '[forms.F.Combo1.column(1), forms.F.Combo1.column(0, 2)]').toJs()).toEqual(['col', 'col'])
+    expect(sent('control.call').slice(2)).toEqual([['F', 'Combo1', 'column', [1, null]], ['F', 'Combo1', 'column', [0, 2]]])
+    calls.length = 0
+    run(imp + 'c = forms.F.Combo1; c.row_source; c.list_count; c.list_index; c.row_source = "SELECT 1"; c.list_index = 2')
+    expect(sent('form.get')).toEqual([['F', 'Combo1', 'rowSource'], ['F', 'Combo1', 'listCount'], ['F', 'Combo1', 'listIndex']])
+    expect(sent('form.set')).toEqual([['F', 'Combo1', 'rowSource', 'SELECT 1'], ['F', 'Combo1', 'listIndex', 2]])
+    expect(run(imp + 'forms.F.Combo1.name')).toBe('Combo1')
+  })
+
+  it('a subform control exposes its form: me.Sub.form.C, forms.F.Sub.form.requery()', () => {
+    table({ ...ev, 'form.get': 9, 'form.prop.get': 'Lignes' })
+    run(imp + 'me.Sub.form.Qte.value; me.Sub.form.Qte.value = 3; forms.F.Sub.form.requery(); forms.F.Sub.form.Total.visible')
+    expect(calls.filter(([m]) => !noise.includes(m))).toEqual([
+      ['form.get', ['F\x1fSub', 'Qte', 'value']], ['form.set', ['F\x1fSub', 'Qte', 'value', 3]],
+      ['form.do', ['F\x1fSub', 'requery', []]], ['form.get', ['F\x1fSub', 'Total', 'visible']]])
+    expect(run(imp + 'forms.F.Sub.form.name')).toBe('Lignes')
+  })
+
+  describe("a form's recordset", () => {
+    const data = [{ id: 11, n: 'a' }, { id: 12, n: 'b' }, { id: 13, n: 'c' }]
+    let mark: number | null
+    const setup = () => {
+      mark = 12   // the form's current record
+      table({
+        'forms.name': 'F',
+        'form.recordset': () => ({ handle: 3, fields: [{ name: 'n', type: 'text' }], updatable: true, total: data.length }),
+        'form.prop.get': () => mark,
+        'form.prop.set': (a: unknown[]) => { mark = a[2] as number; return null },
+        'db.page': (a: unknown[]) => { const [, off, lim] = a as number[]; const r = data.slice(off, off + lim); return { rows: r.map((x) => [x.n]), rowids: r.map((x) => x.id), total: data.length } },
+        'db.find': (a: unknown[]) => {
+          const [, crit, m] = a as [number, string | null, number | null]
+          const i = data.findIndex((x) => (m !== null ? x.id === m : crit === 'Id = 2' ? x.id === 12 : crit === "[n] = 'c'" && x.id === 13))
+          return i < 0 ? null : i
+        },
+      })
+    }
+    it('Me.Recordset reads the current record and moves the form; the clone starts there but does not move it', () => {
+      setup()
+      expect(run(imp + 'rs = forms.F.recordset_clone; (isinstance(rs, Recordset), isinstance(forms.F.recordset, Recordset))').toJs()).toEqual([true, true])
+      expect(sent('form.recordset')).toEqual([['F', true], ['F', false]])
+      expect(run(imp + 'rs = forms.F.recordset_clone; rs["n"]')).toBe('b')           // the form's current record, not the first
+      run(imp + 'rs.move_next()')
+      expect(mark).toBe(12)                                                          // the clone is independent
+      expect(run(imp + 'rs["n"]')).toBe('c')
+      expect(run(imp + 'me = forms.F; me.recordset["n"]')).toBe('b')
+      run(imp + 'forms.F.recordset.move_next()')
+      expect(mark).toBe(13)                                                          // moving Me.Recordset moves the form
+      run(imp + 'rs = forms.F.recordset; rs.move_first()')                           // Set rs = Me.Recordset ... rs.MoveFirst
+      expect(mark).toBe(11)
+      run(imp + 'rs.move_next(); rs.move_next(); rs.move_next()')                    // past the last record: the form stays on it
+      expect(run(imp + 'rs.eof')).toBe(true)
+      expect(mark).toBe(13)
+      run(imp + 'rs.move_first(); rs.move_previous()')                               // before the first: it stays on the first
+      expect(mark).toBe(11)
+    })
+    it('find_first and the bookmark setter move the form; no_match leaves it', () => {
+      setup()
+      run(imp + `rs = forms.F.recordset; rs.find_first("[n] = 'c'")`)
+      expect(run(imp + '(rs.no_match, rs["n"], rs.bookmark)').toJs()).toEqual([false, 'c', 13])
+      expect(mark).toBe(13)
+      run(imp + `rs.find_first("[n] = 'zz'")`)
+      expect(run(imp + 'rs.no_match')).toBe(true)
+      expect(mark).toBe(13)
+      run(imp + 'rs.bookmark = 11')
+      expect(mark).toBe(11)
+      expect(run(imp + 'err(BaseCraftError, lambda: setattr(rs, "bookmark", 99))')).toContain('Bookmark')
+    })
+    it('a plain recordset (no form): find_first, no_match and bookmark; VBA-shaped criteria go to the host unchanged', () => {
+      setup()
+      expect(run(imp + 'rs = forms.F.recordset_clone; rs.find_first("Id = 2"); (rs.no_match, rs["n"], rs.bookmark)').toJs()).toEqual([false, 'b', 12])
+      expect(sent('db.find').at(-1)).toEqual([3, 'Id = 2', null])
+      expect(run(imp + 'rs.find_first("Id = 9"); (rs.no_match, rs["n"])').toJs()).toEqual([true, 'b'])
+      expect(run(imp + 'rs.bookmark = 13; rs["n"]')).toBe('c')
+      expect(run(imp + 'rs.move_first(); m = rs.bookmark; rs.move_last(); rs.bookmark = m; rs["n"]')).toBe('a')
+      for (const crit of ["[Nom] = 'x'", '[D] = #1/31/2026#', "[Nom] Like 'A*'"]) {
+        run(imp + `rs.find_first(${JSON.stringify(crit)})`)
+        expect(sent('db.find').at(-1)).toEqual([3, crit, null])   // sent as written: the host evaluates it
+      }
+      table(ev)
+      calls.length = 0
+      run(imp + 'me.bookmark = 12')
+      expect(sent('form.prop.set')).toEqual([['F', 'bookmark', 12]])
+    })
+  })
+
+  it('msgbox default= picks the button that has the focus, validated against the button count', () => {
+    handler = () => 'no'
+    run("msgbox('Sure?', 'yes_no', default=2)")
+    expect(calls[0]).toEqual(['ui.msgbox', ['Sure?', 'yes_no', 'BaseCraft', null, 2]])
+    const bad = (code: string) => { try { run(code) } catch (e) { return (e as { type?: string }).type } }
+    expect(bad("msgbox('a', 'ok', default=2)")).toBe('ValueError')
+    expect(bad("msgbox('a', 'yes_no_cancel', default=0)")).toBe('ValueError')
+    expect(bad("msgbox('a', 'yes_no', default=True)")).toBe('ValueError')
+    expect(sent('ui.msgbox')).toHaveLength(1)
   })
 })

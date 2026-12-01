@@ -43,9 +43,10 @@ export type ReportCode =
   | 'macroNotConverted'   // approximated object — the macro's rows are kept as comments
   | 'macroArgumentDropped' // approximated object, part: `<Action>.<Argument>`
   | 'macroSkipped'        // ignored      object: macro's name in Access, reason: 'duplicate' | 'unreadable' | 'notRead' | 'nameInvalid'
-  | 'moduleImported'      // approximated object: module's name here, part: its name in Access when it changed, n: VBA lines kept as comments
+  | 'moduleConverted'     // approximated object: module's name here, part: its name in Access when it changed, n: Python lines, todo: lines left to finish by hand
+  | 'moduleNotConverted'  // approximated object: module or form or report — the converter failed, its VBA is kept as comments
   | 'moduleSkipped'       // ignored      object: module's name in Access, reason: 'duplicate' | 'unreadable' | 'notSaved'
-  | 'codeBehindImported'  // approximated object: the form or report, part: its module, n: VBA lines kept as comments
+  | 'codeBehindConverted' // approximated object: the form or report, part: its module, n: Python lines, todo: lines left to finish by hand
   | 'codeBehindSkipped'   // ignored      object: the form or report, reason: 'nameTaken' | 'nameTooLong' | 'notSaved' — its [Event Procedure] events are dropped (nameTaken)
   | 'designEventProcedure' // approximated object: the form or report, part: the procedure to write in its module
   | 'noQueries'           // ignored      one line per import with macros and forms and reports but without queries: queries
@@ -68,11 +69,11 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
   designEventDropped: 'ignored', designExpressionKept: 'approximated', designSectionDropped: 'ignored', designControlRenamed: 'approximated',
   designPageDefault: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
   macroImported: 'carried', macroActionComment: 'approximated', macroElseLost: 'approximated', macroConditionKept: 'approximated', macroNotConverted: 'approximated',
-  macroArgumentDropped: 'approximated', macroSkipped: 'ignored', moduleImported: 'approximated', moduleSkipped: 'ignored', codeBehindImported: 'approximated',
+  macroArgumentDropped: 'approximated', macroSkipped: 'ignored', moduleConverted: 'approximated', moduleNotConverted: 'approximated', moduleSkipped: 'ignored', codeBehindConverted: 'approximated',
   codeBehindSkipped: 'ignored', designEventProcedure: 'approximated', noQueries: 'ignored', noDesigns: 'ignored', noQueriesDesigns: 'ignored',
 };
 
-export interface ReportLine { code: ReportCode; object?: string; part?: string; n?: number; reason?: string }
+export interface ReportLine { code: ReportCode; object?: string; part?: string; n?: number; todo?: number; reason?: string }
 export interface ImportReport { source: string /* the file's name, no folder */; lines: ReportLine[] }
 
 /** `name`: the local name offered (the Access name, numbered when in use); `remote`: the Access name. */
@@ -94,7 +95,7 @@ export type AccessImportResult =
 /** The text key (after `import.report.line.`) of a line: structureNotRead with an object, and propertyDropped or indexDropped without a field or index, have their own sentence. */
 export const lineKey = ({ code, object, part, reason }: ReportLine): string =>
   code === 'structureNotRead' && object !== undefined ? 'structureNotReadTable' : code === 'propertyDropped' && part === undefined ? 'propertyDroppedTable' : code === 'indexDropped' && part === undefined ? 'indexDroppedTable'
-    : code === 'queryImported' && part !== undefined ? 'queryImportedAs' : code === 'formImported' && part !== undefined ? 'formImportedAs' : code === 'reportImported' && part !== undefined ? 'reportImportedAs' : code === 'macroImported' && part !== undefined ? 'macroImportedAs' : code === 'moduleImported' && part !== undefined ? 'moduleImportedAs'
+    : code === 'queryImported' && part !== undefined ? 'queryImportedAs' : code === 'formImported' && part !== undefined ? 'formImportedAs' : code === 'reportImported' && part !== undefined ? 'reportImportedAs' : code === 'macroImported' && part !== undefined ? 'macroImportedAs' : code === 'moduleConverted' && part !== undefined ? 'moduleConvertedAs'
     : reason === 'embedded' && /^macro(ElseLost|NotConverted|ActionComment|ConditionKept|ArgumentDropped)$/.test(code) ? `${code}In`
     : code === 'designEventDropped' ? `designEventDropped_${reason}` : code === 'tableLinked' && reason !== undefined ? `tableLinked_${reason}` : code === 'designSourceMissing' && part === undefined ? 'designSourceNotRead' : code === 'queryPassThrough' && part === undefined ? 'queryPassThroughPlain' : code;
 
@@ -109,8 +110,8 @@ export function reportText(r: ImportReport, t: (key: string, params?: Record<str
     if (!lines.length) continue;
     out += `${t(`import.report.level.${level}`)}\n`;
     for (const l of lines) {
-      const { object, part, n, reason } = l;
-      const params = Object.fromEntries(Object.entries({ object, part, n, reason }).filter(([, v]) => v !== undefined));
+      const { object, part, n, todo, reason } = l;
+      const params = Object.fromEntries(Object.entries({ object, part, n, todo, reason }).filter(([, v]) => v !== undefined));
       out += `${t(`import.report.line.${lineKey(l)}`, params).trim()}\n`;
     }
   }

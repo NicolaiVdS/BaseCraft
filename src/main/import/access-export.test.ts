@@ -64,7 +64,7 @@ describe('access-export', () => {
   it('readAccessExport: the committed folder of Ventes-complet', () => {
     const r = readAccessExport(FIXTURE, SRC);
     expect(r.ok && r.export.tables.map((t) => t.name).sort()).toEqual(['Clients', 'Commandes', 'Divers']);
-    expect(r.ok && r.export.manifest.objects.length).toBe(6);
+    expect(r.ok && r.export.manifest.objects.length).toBe(8);
   });
   it('readAccessExport: another source, truncated JSON, a wrong format number, a missing key', () => {
     expect(readAccessExport(FIXTURE, 'Autre.accdb')).toEqual({ ok: false, reason: 'otherSource' });

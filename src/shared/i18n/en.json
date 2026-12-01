@@ -46,7 +46,8 @@
       "format": "Format",
       "pageSetup": "Page Setup",
       "printPreview": "Print Preview",
-      "macroDesign": "Macro Design"
+      "macroDesign": "Macro Design",
+      "moduleDesign": "Module"
     },
     "group": {
       "window": "Window",
@@ -366,6 +367,7 @@
       "macroRun": "Run",
       "singleStep": "Single Step",
       "convertMacros": "Convert Macros to Python",
+      "convertVba": "Convert VBA to Python",
       "expandActions": "Expand Actions",
       "collapseActions": "Collapse Actions",
       "expandAll": "Expand All",
@@ -523,7 +525,8 @@
       "printPreview": "Print Pre&view",
       "refreshLink": "Refresh Link",
       "convertToLocal": "Convert to Local Table",
-      "linkedTableManager": "Linked Table Manager"
+      "linkedTableManager": "Linked Table Manager",
+      "convertVba": "Convert &VBA to Python"
     },
     "renameTitle": "Rename table",
     "renameLabel": "New name",
@@ -2683,6 +2686,7 @@
     "badName": "A module name must be a Python name: letters, digits and _, not starting with a digit, and not a Python keyword.",
     "syntaxError": "Syntax error, line {{line}}: {{message}}",
     "exportsUnavailable": "The module was saved, but its functions could not be read: Python did not start.",
+    "convertVba": { "title": "Convert VBA to Python", "confirm": "The commented VBA is replaced by Python. Undo with Ctrl+Z in the editor.", "confirmSaved": "The commented VBA is replaced by Python.", "notCommented": "This module was edited; only an untouched imported VBA module can be converted.", "changed": "The module changed while converting: nothing was replaced. Run the command again." },
     "saveFirstTitle": "Save Module",
     "saveFirst": "Do you want to save changes to the module '{{name}}'?"
   },
@@ -3275,10 +3279,11 @@
         "macroConditionKeptIn": "“{{object}}”: condition {{part}} kept as written.",
         "macroArgumentDroppedIn": "“{{object}}”: argument {{part}} not carried.",
         "macroSkipped": "Macro “{{object}}” not imported: {{reason}}.",
-        "moduleImported": "Module “{{object}}”: VBA kept as comments ({{n}} lines), to rewrite in Python.",
-        "moduleImportedAs": "Module “{{part}}” imported as “{{object}}”: VBA kept as comments ({{n}} lines), to rewrite in Python.",
+        "moduleConverted": "Module “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
+        "moduleConvertedAs": "Module “{{part}}” imported as “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
+        "moduleNotConverted": "Module “{{object}}”: VBA could not be converted, kept as comments.",
         "moduleSkipped": "Module “{{object}}” not imported: {{reason}}.",
-        "codeBehindImported": "“{{object}}”: its VBA code is kept as comments in the module {{part}} ({{n}} lines), to rewrite in Python.",
+        "codeBehindConverted": "“{{object}}”: code converted to Python in {{part}} ({{n}} lines, {{todo}} TODO).",
         "codeBehindSkipped": "“{{object}}”: its VBA code is not imported: {{reason}}.",
         "designEventProcedure": "“{{object}}”: event procedure {{part}} to rewrite in Python.",
         "noQueries": "Queries are not imported.",

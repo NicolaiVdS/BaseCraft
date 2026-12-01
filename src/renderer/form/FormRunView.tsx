@@ -47,10 +47,11 @@ import { boundField, controlTexts, isRichBox, isUnbound } from './control-values
 import { richState, runRich, type RichState } from './rich-edit';
 import { Swatches } from '../datasheet/SheetColors';
 import { RibbonPopup } from '../designer/RibbonPopup';
-import type { ListState, RunCtx, RunnerApi, SubformHost, UnboundValue } from './controls/run-ctx';
+import { NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
 import { parseFormDoc } from './form-def';
 import { FormEvents, withOverrides } from './form-events';
 import { callUserFunction } from '../python/expr-call';
+import { instanceOf } from './instance-of';
 import { onUserFunctionsChanged } from '../python/user-function-names';
 import { formCancelled, formReady, memberValue, registerForm, type FindOptions, type FormInstance } from './form-instances';
 import './form-nav-menu';
@@ -99,37 +100,6 @@ export async function leaveSheetLayout(d: { widths: Record<string, number>; /** 
   const r = await d.confirm({ titleKey: 'form.saveFirstTitle', messageKey: d.messageKey ?? 'form.saveLayout', params: { name: d.name }, buttons: ['yes', 'no', 'cancel'] });
   if (r === 'no') { d.others?.drop(); return true; }
   return r === 'yes' && (!own || (await d.save(d.widths))) && (!d.others || (await d.others.save()));
-}
-
-/** The tab's form in the registry ([Forms]!, the form actions), registered before On Open: its values and runtime properties
- *  from then on (its events'); the other actions once it shows (before: bc:actionNotRun), GoToRecord from On Load. */
-function instanceOf(name: string, tabId: string, hub: () => FormEvents | null): FormInstance {
-  const ops = () => { const o = hub()?.form; if (!o) throw new Error('bc:actionNotRun'); return o; };
-  return {
-    name, tabId,
-    value: (c) => { const h = hub(); if (!h) throw new ExprRuntimeError('unknownField', c); return h.value(c); },
-    property: (c, p) => { const h = hub(); if (!h) throw new Error(`bc:notFound||${c}`); return p === 'value' ? h.value(c) : h.property(c, p); },
-    activeControl: () => hub()?.focused ?? null,
-    previousControl: () => hub()?.previous ?? null,
-    selectRecord: () => ops().selectRecord(), copyRecord: () => ops().copyRecord(), pasteRecord: async () => ops().pasteRecord(), printRecord: async () => ops().printRecord(), printAll: async () => ops().printAll(),
-    newRecord: () => hub()?.records?.snapshot.isNew ?? false,
-    dirty: () => hub()?.records?.snapshot.dirty ?? false,   // each keystroke of a bound control is in the record's pending values
-    setProperty: (c, p, v) => {
-      const h = hub();
-      if (!h) throw new Error('bc:actionNotRun');
-      return p === 'value' ? ops().setValue(c, v) : h.setProperty(c, p, v);
-    },
-    goToRecord: async (r, offset) => {
-      const h = hub();
-      if (!h) throw new Error('bc:cantGoToRecord');
-      return h.form ? h.form.goToRecord(r, offset) : h.goToRecord(r, offset);
-    },
-    setValue: async (c, v) => ops().setValue(c, v), goToControl: async (c) => ops().goToControl(c),
-    applyFilter: async (w) => ops().applyFilter(w), showAllRecords: async () => ops().showAllRecords(), find: async (o) => ops().find(o),
-    searchForRecord: async (w, r) => ops().searchForRecord(w, r),
-    requery: async (c) => ops().requery(c), saveRecord: async () => ops().saveRecord(), undoRecord: () => ops().undoRecord(),
-    deleteRecord: async (w) => ops().deleteRecord(w), refreshRecord: async () => ops().refreshRecord(),
-  };
 }
 
 export function FormRunView(p: DocViewProps) {
@@ -217,7 +187,7 @@ function recordsFor(doc: DesignDoc, region: string, readOnly: boolean, modal: Mo
   };
   const records: FormRecords = new FormRecords(dataApi, {
     onConflict, onDeleted: () => showRecordDeleted(modal),
-    ref: doc.recordSource, locale: region, readOnly, allowAdditions: allow('AllowAdditions'), allowEdits: allow('AllowEdits'), allowDeletions: allow('AllowDeletions'),
+    ref: doc.recordSource, ask: asker(modal, region), locale: region, readOnly, allowAdditions: allow('AllowAdditions'), allowEdits: allow('AllowEdits'), allowDeletions: allow('AllowDeletions'),
     ...(childFields?.length ? { link: { childFields, values: null } } : {}),
     ...(args?.where !== undefined ? { where: args.where } : {}), ...(args?.dataMode ? { dataMode: args.dataMode } : {}),
     newRecordValues: () => controlDefaults(all, records.snapshot.info ?? NO_INFO, { locale: region, lang: langOf(), now: () => new Date(), callUser: callUserFunction }),
@@ -312,6 +282,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   useEffect(() => onUserFunctionsChanged(() => setCalcTick((n) => n + 1)), []);   // D3 R5: a Python function added, removed or edited
   const [filter, setFilterState] = useState<FilterState>(NO_FILTER);
   const filterRef = useRef(filter);
+  useEffect(() => records.onSourceChange(() => { filterRef.current = NO_FILTER; setFilterState(NO_FILTER); }), [records]);   // Python's Record Source: the old source's criteria go
   const [menu, setMenu] = useState<FilterMenuState | null>(null);
   const built = useRef(new Map<string, BuiltList>()); // what each field's list last set (R14)
   const [finding, setFinding] = useState(0);   // Home › Find: the Find dialog is open (O2 R10; its key: each opening starts it again)
@@ -398,7 +369,12 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const putOwn = (next: Record<string, RecordError>) => { ownRef.current = next; setOwnErrors(next); };
 
   // combo and list boxes: their rows, read when the form opens, after Shift+F9 and after each of the form's own saves (L4)
-  const listCtls = useMemo(() => all.filter((c) => c.kind === 'comboBox' || c.kind === 'listBox'), [all]);
+  // a Row Source set from Python (SetProperty-like override) replaces the definition's
+  const rowSourceKey = JSON.stringify(Object.entries(overrides).flatMap(([n, o]) => (Object.hasOwn(o, 'RowSource') ? [[n, o.RowSource]] : [])));
+  const listCtls = useMemo(() => all.filter((c) => c.kind === 'comboBox' || c.kind === 'listBox').map((c) => {
+    const o = overrides[c.name];
+    return o && Object.hasOwn(o, 'RowSource') ? { ...c, props: { ...c.props, RowSource: o.RowSource } } : c;
+  }), [all, rowSourceKey]);   // eslint-disable-line react-hooks/exhaustive-deps -- overrides by their Row Source text
   const [lists, setLists] = useState<Record<string, ListState>>({});
   // a bound combo's text typed that matched no row (Limit To List compares it with the shown texts, the combo shows it as typed)
   const [typedTexts, setTypedTexts] = useState<Record<string, string>>({});
@@ -413,14 +389,17 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   useEffect(clearTyped, [shownKey]);   // another record (or the record saved): its entry was its own
   const listsRef = useRef(lists);
   listsRef.current = lists;
+  const listsNow = useRef<Record<string, ListState>>({});   // the latest read, before it is rendered (Python's list_count…)
+  const listWork = useRef<Promise<void>>(Promise.resolve());
   const [listTick, setListTick] = useState(0);
   const listLatest = useRef(new Latest());
   const listParams = useRef(new Map<string, Promise<Record<string, CellInput> | null>>());
-  const waitInfo = doc.recordSource !== null && !info && snap.status !== 'error';   // a bound value is converted for its field
+  const liveSource = records.source;   // Python's Record Source replaces the definition's
+  const waitInfo = liveSource !== null && !info && snap.status !== 'error';   // a bound value is converted for its field
   useEffect(() => {
     if (!listCtls.length || waitInfo) return;
     const tok = listLatest.current.next();
-    void (async () => {
+    listWork.current = (async () => {
       let tables: string[] = [], queries: string[] = [];
       try {
         const [ts, os] = await Promise.all([api.tables.list(), api.objects.list()]);
@@ -440,7 +419,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       };
       const read = await Promise.all(listCtls.map((c) => loadRowSource(c, info ? boundField(c, info) : null, dataApi, ctx, ask(c))));
       if (!listLatest.current.isCurrent(tok)) return;
-      setLists(Object.fromEntries(listCtls.map((c, i) => [c.name, { ...read[i], data: lookupList(read[i].data), options: listOptions(read[i].data) }])));
+      listsNow.current = Object.fromEntries(listCtls.map((c, i) => [c.name, { ...read[i], data: lookupList(read[i].data), options: listOptions(read[i].data) }]));
+      setLists(listsNow.current);
     })();
   }, [listCtls, waitInfo, info, display, listTick, snap.saves]);
   const extraOf = () => Object.fromEntries(Object.entries(unboundRef.current).map(([k, u]) => [k, u.value]));
@@ -877,7 +857,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
 
   // a record being edited here or in a subform: the tab is dirty (its bullet; an action query on its sources is refused)
   const [subDirty, setSubDirty] = useState<Record<string, RecordSourceRef[]>>({});
-  const dirtySources = [...(snap.dirty && doc.recordSource ? [doc.recordSource] : []), ...Object.values(subDirty).flat()];
+  const dirtySources = [...(snap.dirty && liveSource ? [liveSource] : []), ...Object.values(subDirty).flat()];
   const dirtyKey = JSON.stringify(dirtySources);
   useEffect(() => { embed?.dirty(dirtySources); }, [embed, dirtyKey]);   // eslint-disable-line react-hooks/exhaustive-deps -- by their text
   useEffect(() => () => embed?.dirty([]), [embed]);
@@ -944,7 +924,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   };
   const filterField = async () => {
     const at = focusedField();
-    const ref = doc.recordSource;
+    const ref = records.source;
     if (!at || !ref || !(await attempt(() => records.save()))) return;
     const current = filterRef.current.items.find((x) => sameName(x.field, at.f.name))?.criteria ?? '';
     let initial = current;
@@ -969,7 +949,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const filterMenu = async (header?: { control: string; x: number; y: number }) => {
     if (header) lastFocused.current = header.control;   // a column header's drop-down (Datasheet view): that column's field, as the focused one
     const at = focusedField();
-    const ref = doc.recordSource;
+    const ref = records.source;
     if (!at || !ref || !(await attempt(() => records.save()))) return;
     const info = records.snapshot.info;
     if (!info) return;
@@ -1208,6 +1188,17 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       if (i !== here) await hub.goToRecord('goTo', i + 1);   // saved first; the current record: nothing saved
       return true;
     },
+    subform: (n) => subs.current.get(named(n).name)?.instance ?? null,
+    list: async (n) => {
+      const c = named(n);
+      if (c.kind !== 'comboBox' && c.kind !== 'listBox') throw new Error('bc:propertyNotSupported');
+      await listWork.current;
+      const st = listsNow.current[c.name] ?? NO_LIST;
+      const v = hub.value(c.name);
+      const key = v === null || v.t === 'empty' ? null : v.t === 'bool' ? (v.v ? -1 : 0) : v.t === 'date' ? null : v.v;   // ponytail: a date value finds no row; the stored text is the key
+      const bound = st.data.rows.map((r) => r.value);
+      return { rowSource: String(prop(shownByName.get(c.name) ?? c, 'RowSource') ?? ''), rows: st.cells, bound, index: key === null ? -1 : bound.findIndex((b) => b !== null && String(b) === String(key)) };
+    },
     requery: async (n) => {
       if (!n) { notInBefore(); must(await refresh(true), 'actionCancelled'); return; }
       const c = named(n);
@@ -1251,7 +1242,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     // every record: a print-only block (PrintAllRows) renders the detail once per record, its rows read first; it goes with the marks, in the same finally
     printAll: async () => {
       refuseDatasheet(view);
-      if (!records.snapshot.info || doc.recordSource === null) return withPrintMarks(root.current, () => api.forms.printRecord());   // unbound: the form as it is
+      if (!records.snapshot.info || records.source === null) return withPrintMarks(root.current, () => api.forms.printRecord());   // unbound: the form as it is
       if (printingAll.current) throw new Error('bc:commandUnavailable');
       printingAll.current = true;
       try {
@@ -1337,7 +1328,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (!embed) return undefined;
     embed.register({
       run: (cmd) => cmds.current.run(cmd), leave: (reason) => cmds.current.leave(reason), save: () => cmds.current.saveAll(),
-      focusIn: () => cmds.current.focusIn(),
+      focusIn: () => cmds.current.focusIn(), instance: instanceOf(name, '', () => hub),
       layoutDirty: () => cmds.current.ownLayout.dirty(), saveLayout: () => cmds.current.ownLayout.save(), dropLayout: () => cmds.current.ownLayout.drop(),
       // its master's Requery: read again, unless the master's values changed and no new parameters were given (its link effect reads it then)
       requery: (ask) => cmds.current.refresh(ask, embed.childFields.length > 0 && JSON.stringify(embed.current()) !== applied.current),
@@ -1487,7 +1478,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     );
   }
   if (selectionSeen.current !== shownKey) { selectionSeen.current = shownKey; selection.current = null; }
-  const x: RunCtx = { selected: selection.current === shownKey, snap, info, results, defaults: shownDefaults, display, t, focused, errors, stops, labels, id: (n) => `${viewId}-${n}`, edit, unbound, editUnbound, events, givenBack: (n) => givenBack.current === n, pages, setPage, lists, typed: typedTexts, setTyped, sub, chart: { source: doc.recordSource, params: records.sourceParams, version: snap.saves + chartTick },
+  const x: RunCtx = { selected: selection.current === shownKey, snap, info, results, defaults: shownDefaults, display, t, focused, errors, stops, labels, id: (n) => `${viewId}-${n}`, edit, unbound, editUnbound, events, givenBack: (n) => givenBack.current === n, pages, setPage, lists, typed: typedTexts, setTyped, sub, chart: { source: liveSource, params: records.sourceParams, version: snap.saves + chartTick },
     raise: raiseCtl, input, update };
   /** Another record, made current; then the focus on `n` there (the control clicked: already focused), else on the last control. */
   const goRow = (i: number, n?: string) => void userAttempt(() => records.goTo(i)).then((ok) => {

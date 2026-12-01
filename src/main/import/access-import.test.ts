@@ -234,15 +234,17 @@ describe('importAccess', () => {
       expect(listObjects(front, 'macro').map((o) => o.name)).toEqual(['MOuvrirEtat']);
     });
 
-    it.skipIf(!present)('with the modules: saved as comments, the form code-behind too, no "not imported" line', async () => {
+    it.skipIf(!present)('with the modules: converted to Python, the form code-behind too, no "not imported" line', async () => {
       const front = memoryBase(); const ex = readExport();
       const res = await run(front, open('Ventes-complet.accdb'), pair, { structure: ex, queries: readExportQueries(FIXTURE, ex), designs: readExportDesigns(FIXTURE, ex), macros: readExportMacros(FIXTURE, ex), modules: readExportModules(FIXTURE, ex) });
       const lines = res.ok ? res.report.lines : [];
-      expect(lines).toContainEqual({ code: 'moduleImported', object: 'ModOutils', n: 5 });
-      expect(lines).toContainEqual(expect.objectContaining({ code: 'codeBehindImported', object: 'FClients', part: 'Form_FClients' }));
+      // TODOs by hand: ModVentes 5 (Declare, the ByRef Sub and its call, CreateObject, an Office member), the form's code 2 (Debug.Print, Shell), the others 0
+      expect(lines.filter((l) => l.code === 'moduleConverted').map((l) => [l.object, l.todo])).toEqual([['ModOutils', 0], ['ModVentes', 5], ['Panier', 0]]);
+      expect(lines).toContainEqual({ code: 'codeBehindConverted', object: 'FClients', part: 'Form_FClients', n: expect.any(Number), todo: 2 });
+      expect(lines.some((l) => l.code === 'moduleNotConverted')).toBe(false);
       expect(lines.some((l) => ['macrosOnly', 'designsOnly', 'formsOnly', 'tablesOnly', 'noQueries', 'noDesigns', 'noQueriesDesigns'].includes(l.code))).toBe(false);
-      expect(res.ok && res.modules).toEqual([{ name: 'ModOutils', remote: 'ModOutils' }]);
-      expect(listObjects(front, 'module').map((o) => o.name).sort()).toEqual(['Form_FClients', 'ModOutils']);
+      expect(res.ok && res.modules.map((m) => m.name)).toEqual(['ModOutils', 'ModVentes', 'Panier']);
+      expect(listObjects(front, 'module').map((o) => o.name).sort()).toEqual(['Form_FClients', 'ModOutils', 'ModVentes', 'Panier']);
     });
 
     it.skipIf(!present)('a failing module savepoint gives the "not imported" final line, and so does a failing macro one', async () => {

@@ -21,10 +21,10 @@ const NO_INFO: SourceInfo = { fields: [], updatable: false, parameters: [] };
 const failed = (e: unknown): false => { console.error(e); return false; };
 
 /** What the running view does for a macro's form actions (the registered instance passes them on). */
-export type FormOps = Omit<FormInstance, 'name' | 'tabId' | 'value' | 'setProperty' | 'property' | 'activeControl' | 'previousControl' | 'newRecord' | 'dirty'>;
+export type FormOps = Omit<FormInstance, 'name' | 'tabId' | 'value' | 'setProperty' | 'property' | 'activeControl' | 'previousControl' | 'newRecord' | 'dirty' | 'formProp' | 'setFormProp' | 'recordsRequest'>;
 /** Runtime properties (R9), by control name: a ControlDef property (`Visible`…) or its geometry (`left`…), as stored. */
 export type Overrides = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-const PROPS: Partial<Record<SettableProperty, string>> = { enabled: 'Enabled', visible: 'Visible', locked: 'Locked', foreColor: 'ForeColor', backColor: 'BackColor', caption: 'Caption' };
+const PROPS: Partial<Record<SettableProperty, string>> = { enabled: 'Enabled', visible: 'Visible', locked: 'Locked', foreColor: 'ForeColor', backColor: 'BackColor', caption: 'Caption', rowSource: 'RowSource' };
 const GEOMETRY = new Set(['left', 'top', 'width', 'height']);
 
 /** The design with its runtime properties: copies of the controls that have some (the others, and their sections, unchanged). */
@@ -55,6 +55,10 @@ export class FormEvents {
   /** Resolves once the running view has shown (its form actions set): On Load runs then. */
   readonly shown: Promise<void>;
   private showDone: () => void = () => {};
+  /** Python's Form.Caption: kept until the form closes (null: the definition's). */
+  caption: string | null = null;
+  /** The definition's Caption. */
+  get designCaption(): string { return typeof this.doc.props.Caption === 'string' ? this.doc.props.Caption : ''; }
   /** SetProperty's runtime properties (R9): they last until the form closes. */
   overrides: Overrides = {};
   private listeners = new Set<() => void>();

@@ -16,11 +16,11 @@ test('recette E (folder): the macro, the module ModOutils and the code-behind of
     app = l.app;
     const page = l.page;
     await importTables(page, ['Clients', 'Commandes', 'Divers'], 'folder', { macros: true });
-    for (const code of ['macroImported', 'moduleImported', 'codeBehindImported', 'designEventProcedure']) {
+    for (const code of ['macroImported', 'moduleConverted', 'codeBehindConverted', 'designEventProcedure']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
     await expect(page.getByTestId('report-line-fieldSkipped').first()).toContainText('Photo');
-    await expect(page.getByTestId('report-line-moduleImported')).toContainText('ModOutils');
+    await expect(page.getByTestId('report-line-moduleConverted').first()).toContainText('ModOutils');
     await expect(page.getByTestId('report-line-macroImported')).toContainText('MOuvrirEtat');
     await expect(page.getByTestId('report-line-macrosOnly')).toHaveCount(0);
     await page.getByTestId('import-close').click();

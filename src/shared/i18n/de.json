@@ -46,7 +46,8 @@
       "format": "Format",
       "pageSetup": "Seite einrichten",
       "printPreview": "Seitenansicht",
-      "macroDesign": "Makroentwurf"
+      "macroDesign": "Makroentwurf",
+      "moduleDesign": "Modul"
     },
     "group": {
       "window": "Fenster",
@@ -366,6 +367,7 @@
       "macroRun": "Ausführen",
       "singleStep": "Einzelschritt",
       "convertMacros": "Makros in Python konvertieren",
+      "convertVba": "VBA in Python konvertieren",
       "expandActions": "Aktionen erweitern",
       "collapseActions": "Aktionen reduzieren",
       "expandAll": "Alle erweitern",
@@ -525,7 +527,8 @@
       "printPreview": "Seiten&ansicht",
       "refreshLink": "Verknüpfung aktualisieren",
       "convertToLocal": "In lokale Tabelle konvertieren",
-      "linkedTableManager": "Verknüpfte-Tabellen-Manager"
+      "linkedTableManager": "Verknüpfte-Tabellen-Manager",
+      "convertVba": "&VBA in Python konvertieren"
     },
     "renameTitle": "Tabelle umbenennen",
     "renameLabel": "Neuer Name",
@@ -2714,6 +2717,7 @@
     "badName": "Ein Modulname muss ein Python-Name sein: Buchstaben, Ziffern und _, nicht mit einer Ziffer beginnend und kein reserviertes Python-Wort.",
     "syntaxError": "Syntaxfehler, Zeile {{line}}: {{message}}",
     "exportsUnavailable": "Das Modul wurde gespeichert, aber seine Funktionen konnten nicht gelesen werden: Python wurde nicht gestartet.",
+    "convertVba": { "title": "VBA in Python konvertieren", "confirm": "Das auskommentierte VBA wird durch Python ersetzt. Mit Strg+Z im Editor rückgängig machen.", "confirmSaved": "Das auskommentierte VBA wird durch Python ersetzt.", "notCommented": "Dieses Modul wurde bearbeitet; nur ein unveränderter importierter VBA-Modul kann konvertiert werden.", "changed": "Das Modul wurde während der Umwandlung geändert: nichts wurde ersetzt. Führen Sie den Befehl erneut aus." },
     "saveFirstTitle": "Modul speichern",
     "saveFirst": "Möchten Sie die Änderungen am Modul „{{name}}“ speichern?"
   },
@@ -3385,10 +3389,11 @@
         "macroConditionKeptIn": "„{{object}}“: Bedingung {{part}} unverändert beibehalten.",
         "macroArgumentDroppedIn": "„{{object}}“: Argument {{part}} nicht übernommen.",
         "macroSkipped": "Makro „{{object}}“ nicht importiert: {{reason}}.",
-        "moduleImported": "Modul „{{object}}“: VBA als Kommentare behalten ({{n}} Zeilen), in Python neu zu schreiben.",
-        "moduleImportedAs": "Modul „{{part}}“ als „{{object}}“ importiert: VBA als Kommentare behalten ({{n}} Zeilen), in Python neu zu schreiben.",
+        "moduleConverted": "Modul „{{object}}“: VBA in Python umgewandelt ({{n}} Zeilen, {{todo}} von Hand zu beenden, mit TODO markiert).",
+        "moduleConvertedAs": "Modul „{{part}}“ als „{{object}}“ importiert: VBA in Python umgewandelt ({{n}} Zeilen, {{todo}} von Hand zu beenden, mit TODO markiert).",
+        "moduleNotConverted": "Modul „{{object}}“: VBA konnte nicht umgewandelt werden, als Kommentare behalten.",
         "moduleSkipped": "Modul „{{object}}“ nicht importiert: {{reason}}.",
-        "codeBehindImported": "„{{object}}“: Der VBA-Code bleibt als Kommentare im Modul {{part}} ({{n}} Zeilen), in Python neu zu schreiben.",
+        "codeBehindConverted": "„{{object}}“: Code in Python umgewandelt in {{part}} ({{n}} Zeilen, {{todo}} TODO).",
         "codeBehindSkipped": "„{{object}}“: Der VBA-Code wird nicht importiert: {{reason}}.",
         "designEventProcedure": "„{{object}}“: Ereignisprozedur {{part}} in Python neu zu schreiben.",
         "noQueries": "Abfragen werden nicht importiert.",

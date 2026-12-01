@@ -28,4 +28,14 @@ describe('ui handlers', () => {
     await expect(h['ui.msgbox']!(['Sûr ?', 'yes_no', 'T', null])).resolves.toBe('no') // closed: R11
     expect(custom).toHaveBeenCalledOnce()
   })
+
+  it('ui.msgbox passes the default button (1-based) to the dialog', async () => {
+    const custom = vi.fn().mockResolvedValue('yes')
+    const h = uiHandlers({ custom } as unknown as ModalApi)
+    await h['ui.msgbox']!(['Sûr ?', 'yes_no', 'T', null, 2])
+    const el = (custom.mock.calls[0]![0] as (c: () => void) => { props: { defaultButton?: number } })(() => {})
+    expect(el.props.defaultButton).toBe(2)
+    await h['ui.msgbox']!(['Sûr ?', 'yes_no', 'T', null])
+    expect((custom.mock.calls[1]![0] as (c: () => void) => { props: { defaultButton?: number } })(() => {}).props.defaultButton).toBeUndefined()
+  })
 })

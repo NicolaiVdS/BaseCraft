@@ -55,6 +55,7 @@
     "dist:runtime:win": "electron-vite build --mode runtime && npm run licenses && electron-builder --config electron-builder.runtime.cjs --win --x64 --publish never",
     "dist:runtime:win:signed": "electron-vite build --mode runtime && npm run licenses && electron-builder --config electron-builder.runtime.sign.cjs --win --x64 --publish never",
     "dist:runtime:linux": "electron-vite build --mode runtime && npm run licenses && electron-builder --config electron-builder.runtime.cjs --linux --x64 --publish never",
+    "vba:measure": "node scripts/run-ts.mjs scripts/vba-measure.ts",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run --configLoader runner",
     "e2e": "electron-vite build && electron-vite build --mode runtime && npm run build:cli && playwright test",

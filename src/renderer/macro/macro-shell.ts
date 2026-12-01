@@ -87,7 +87,7 @@ async function propertyValue(p: SettableProperty, text: string, region: LocaleIn
       const n = Number(t);   // an Access colour number: a long in BGR order
       return str(`#${[n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff].map((c) => c.toString(16).padStart(2, '0')).join('')}`);
     }
-    case 'caption': return str(text);
+    case 'caption': case 'rowSource': return str(text);
     case 'value': {
       // a literal (canonical: 12.5, "a", #2026-01-31#, True, Null, -3), else the text itself
       try {

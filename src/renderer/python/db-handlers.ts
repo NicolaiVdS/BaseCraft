@@ -3,19 +3,25 @@ import type { QueryRef, RowWriteResult } from '../../shared/api'
 import type { CellInput } from '../../shared/coerce'
 import { sameName, type FieldDef } from '../../shared/field-types'
 import { localeInfo } from '../../shared/locale-format'
-import { toSourceRef, type RecordSourceRef, type SourceInfo } from '../../shared/record-source'
+import { toSourceRef, type RecordSourceRef, type SourceInfo, type SourcePageRequest } from '../../shared/record-source'
 import { isSelectBody } from '../../shared/query/ast'
 import { parseSql } from '../../shared/query/sql-parser'
 import { sqlToWire, wireToCell } from '../../shared/python/values'
 import { api } from '../bridge'
+import { rowTest } from '../form/search-record'
+import { memberValue } from '../form/form-instances'
 import { fieldErrorParams } from '../datasheet/record-messages'
 import { i18n } from '../i18n'
 import { refusalMessage } from '../query/run-action'
+import { callUserFunction } from './expr-call'
 import { handled } from './handler-error'
+import { formOf } from './object-handlers'
 import type { BridgeHandler } from './python-host'
 
 const MAX_HANDLES = 64
-type Source = { ref: RecordSourceRef; info: SourceInfo; params?: Record<string, CellInput> }
+const PAGE = 1000
+/** `extra`: what a form's records read with besides the source (sort, filters, Where Condition), for a recordset taken from a form. */
+type Source = { ref: RecordSourceRef; info: SourceInfo; params?: Record<string, CellInput>; extra?: Pick<SourcePageRequest, 'sort' | 'filter' | 'where'> }
 type Errors = Extract<RowWriteResult, { errors: unknown }>['errors']
 
 const bad = (what: string): never => { throw new Error(`bc:badArgument|${what}`) }
@@ -42,6 +48,14 @@ export function dbHandlers(): Record<string, BridgeHandler> {
     if (ref.kind === 'table') return { table: ref.name, field: f.name }
     return info.updatable && f.origin && info.keyTable !== undefined && sameName(f.origin.table, info.keyTable) ? f.origin : bad('attachment')
   }
+  const openSource = async (ref: RecordSourceRef, p: Record<string, CellInput> | undefined, extra?: Source['extra']) => {
+    const info = await api.sources.describe(ref, p)
+    const page = await api.sources.page(ref, { offset: 0, limit: 1, ...(p && { params: p }), ...extra, fresh: true })
+    if (sources.size >= MAX_HANDLES) sources.delete(sources.keys().next().value!)
+    const handle = next++
+    sources.set(handle, { ref, info, params: p, ...(extra && { extra }) })
+    return { handle, fields: info.fields.map((f) => ({ name: f.name, type: f.type })), updatable: info.updatable, total: page.total }
+  }
   const writable = (s: Source): Source => (s.info.updatable ? s : (() => { throw new Error('bc:notUpdatable') })())
 
   const handlers: Record<string, BridgeHandler> = {
@@ -49,17 +63,34 @@ export function dbHandlers(): Record<string, BridgeHandler> {
       const [tables, queries] = await Promise.all([api.tables.list(), api.objects.list('query')])
       const ref = toSourceRef(String(src), tables.map((t) => t.name), queries.map((q) => q.name))
       if (!ref) throw new Error(`bc:notFound|unknownSource|${src}`)
-      const p = params ? cells(params) : undefined
-      const info = await api.sources.describe(ref, p)
-      const page = await api.sources.page(ref, { offset: 0, limit: 1, ...(p && { params: p }), fresh: true })
-      if (sources.size >= MAX_HANDLES) sources.delete(sources.keys().next().value!)
-      const handle = next++
-      sources.set(handle, { ref, info, params: p })
-      return { handle, fields: info.fields.map((f) => ({ name: f.name, type: f.type })), updatable: info.updatable, total: page.total }
+      return openSource(ref, params ? cells(params) : undefined)
     },
+    // the form's records as a recordset: its source with the sort, filters, Where Condition and parameters in force (a snapshot: moving it does not move the form)
+    'form.recordset': async ([f]) => {
+      const q = formOf(f).recordsRequest()
+      if (!q) throw new Error('bc:notFound|unknownSource|')
+      return openSource(q.ref, q.params, { ...(q.sort.length && { sort: q.sort }), ...(q.filter.length && { filter: q.filter }), ...(q.where !== undefined && { where: q.where }) })
+    },
+    // the position of the first row passing the DAO criteria (or whose key is the bookmark), read from the start; null: none
+    'db.find': async ([h, criteria, mark]) => {
+      const s = source(h)
+      let test: ((row: never) => Promise<boolean>) | null = null
+      if (criteria != null) {
+        const st = await api.app.getSettings()
+        test = rowTest(String(criteria), s.info.fields, { locale: st.region, lang: i18n.language.startsWith('fr') ? 'fr' : 'en', now: () => new Date(), member: memberValue, callUser: callUserFunction })
+      }
+      for (let offset = 0; ; offset += PAGE) {
+        const page = await api.sources.page(s.ref, { offset, limit: PAGE, ...(s.params && { params: s.params }), ...s.extra })
+        for (let i = 0; i < page.rows.length; i++) {
+          if (mark != null ? page.rowids[i] === mark || String(page.rowids[i]) === String(mark) : await test!(page.rows[i] as never)) return offset + i
+        }
+        if (page.rows.length < PAGE) return null
+      }
+    },
+    'db.close': async ([h]) => { sources.delete(h as number); return null },
     'db.page': async ([h, offset, limit]) => {
       const s = source(h)
-      const page = await api.sources.page(s.ref, { offset: Number(offset), limit: Number(limit), ...(s.params && { params: s.params }) })
+      const page = await api.sources.page(s.ref, { offset: Number(offset), limit: Number(limit), ...(s.params && { params: s.params }), ...s.extra })
       return { rows: page.rows.map((r) => r.map((v, i) => sqlToWire(v, s.info.fields[i]?.type))), rowids: page.rowids, total: page.total }
     },
     'db.attachments': async ([h, rowid, field]) => { const a = attachmentOf(h, field); return api.attachments.list(a.table, a.field, rowid as never) },

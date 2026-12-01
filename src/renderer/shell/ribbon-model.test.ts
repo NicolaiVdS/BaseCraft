@@ -667,6 +667,27 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
     expect(ids.filter((id) => commandEnabled(id, ctx({ kind: 'macro', mode: 'design', embedded: true })))).toEqual(ids.filter((id) => id !== 'macroRun' && id !== 'singleStep'));
   });
 
+  it('Module tab › Convert VBA to Python: a module in the editor of a writable base; the editor command state says whether its text is untouched imported VBA', () => {
+    const tab = RIBBON.find((t) => t.id === 'moduleDesign')!
+    const c = tab.groups.flatMap((g) => g.commands).find((x) => x.id === 'convertVba')!
+    expect(c.planned).toBeUndefined()
+    expect(c.enabled(ctx({ kind: 'module', mode: 'design' }))).toBe(true)
+    expect(c.enabled(ctx({ kind: 'module', mode: 'design', readOnly: true }))).toBe(false)
+    expect(c.enabled(ctx({ kind: 'macro', mode: 'design' }))).toBe(false)
+    expect(tab.passive).toBe(true)
+    expect(visibleTabs(ctx({ kind: 'module', mode: 'design' })).map((t) => t.id)).toContain('moduleDesign')
+    expect(visibleTabs(ctx({ kind: 'macro', mode: 'design' })).map((t) => t.id)).not.toContain('moduleDesign')
+    // the editor's state turns it off (an edited module) and says why
+    const off = registerCommandStates('t1', { convertVba: { enabled: false, tip: 'edited' } })
+    setActiveCommandTab('t1')
+    const offReg = registerCommands('t1', { convertVba: () => {} })
+    expect(commandEnabled('convertVba', ctx({ kind: 'module', mode: 'design' }))).toBe(false)
+    expect(commandState('convertVba')?.tip).toBe('edited')
+    off()
+    expect(commandEnabled('convertVba', ctx({ kind: 'module', mode: 'design' }))).toBe(true)
+    offReg(); setActiveCommandTab(null)
+  })
+
   it('Macro Design › Convert Macros to Python (D4): a named macro in Design view of a writable base only', () => {
     const c = RIBBON.find((t) => t.id === 'macroDesign')!.groups.find((g) => g.id === 'tools')!.commands.find((x) => x.id === 'convertMacros')!;
     expect(c.planned).toBeUndefined();
@@ -1119,6 +1140,9 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
           "tools: macroRun singleStep convertMacros",
           "expandCollapse: expandActions collapseActions expandAll collapseAll",
           "showHide: actionCatalog showAllActions",
+        ],
+        "moduleDesign": [
+          "tools: convertVba",
         ],
         "pageSetup": [
           "pageSize: pageSize margins showMargins printDataOnly",

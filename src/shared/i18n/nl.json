@@ -46,7 +46,8 @@
       "format": "Opmaak",
       "pageSetup": "Pagina-instelling",
       "printPreview": "Afdrukvoorbeeld",
-      "macroDesign": "Macro-ontwerp"
+      "macroDesign": "Macro-ontwerp",
+      "moduleDesign": "Module"
     },
     "group": {
       "window": "Venster",
@@ -366,6 +367,7 @@
       "macroRun": "Uitvoeren",
       "singleStep": "Stap voor stap",
       "convertMacros": "Macro’s converteren naar Python",
+      "convertVba": "VBA naar Python converteren",
       "expandActions": "Acties uitvouwen",
       "collapseActions": "Acties samenvouwen",
       "expandAll": "Alles uitvouwen",
@@ -525,7 +527,8 @@
       "printPreview": "Afdruk&voorbeeld",
       "refreshLink": "Koppeling vernieuwen",
       "convertToLocal": "Converteren naar lokale tabel",
-      "linkedTableManager": "Beheer gekoppelde tabellen"
+      "linkedTableManager": "Beheer gekoppelde tabellen",
+      "convertVba": "&VBA naar Python converteren"
     },
     "renameTitle": "Tabel hernoemen",
     "renameLabel": "Nieuwe naam",
@@ -2714,6 +2717,7 @@
     "badName": "Een modulenaam moet een Python-naam zijn: letters, cijfers en _, niet beginnend met een cijfer en geen gereserveerd Python-woord.",
     "syntaxError": "Syntaxisfout, regel {{line}}: {{message}}",
     "exportsUnavailable": "De module is opgeslagen, maar de functies ervan konden niet worden gelezen: Python is niet gestart.",
+    "convertVba": { "title": "VBA naar Python converteren", "confirm": "De VBA in commentaar wordt vervangen door Python. Maak ongedaan met Ctrl+Z in de editor.", "confirmSaved": "De VBA in commentaar wordt vervangen door Python.", "notCommented": "Deze module is bewerkt; alleen een ongewijzigde geïmporteerde VBA-module kan worden geconverteerd.", "changed": "De module is tijdens de conversie gewijzigd: er is niets vervangen. Voer de opdracht opnieuw uit." },
     "saveFirstTitle": "Module opslaan",
     "saveFirst": "Wilt u de wijzigingen in de module '{{name}}' opslaan?"
   },
@@ -3385,10 +3389,11 @@
         "macroConditionKeptIn": "“{{object}}”: voorwaarde {{part}} ongewijzigd bewaard.",
         "macroArgumentDroppedIn": "“{{object}}”: argument {{part}} niet overgenomen.",
         "macroSkipped": "Macro “{{object}}” niet geïmporteerd: {{reason}}.",
-        "moduleImported": "Module “{{object}}”: VBA bewaard als opmerkingen ({{n}} regels), te herschrijven in Python.",
-        "moduleImportedAs": "Module “{{part}}” geïmporteerd als “{{object}}”: VBA bewaard als opmerkingen ({{n}} regels), te herschrijven in Python.",
+        "moduleConverted": "Module “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
+        "moduleConvertedAs": "Module “{{part}}” geïmporteerd als “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
+        "moduleNotConverted": "Module “{{object}}”: VBA kon niet worden omgezet, bewaard als opmerkingen.",
         "moduleSkipped": "Module “{{object}}” niet geïmporteerd: {{reason}}.",
-        "codeBehindImported": "“{{object}}”: de VBA-code is bewaard als opmerkingen in de module {{part}} ({{n}} regels), te herschrijven in Python.",
+        "codeBehindConverted": "“{{object}}”: code omgezet naar Python in {{part}} ({{n}} regels, {{todo}} TODO).",
         "codeBehindSkipped": "“{{object}}”: de VBA-code is niet geïmporteerd: {{reason}}.",
         "designEventProcedure": "“{{object}}”: gebeurtenisprocedure {{part}} te herschrijven in Python.",
         "noQueries": "Query's worden niet geïmporteerd.",
