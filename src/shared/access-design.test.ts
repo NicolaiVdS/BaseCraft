@@ -7,6 +7,7 @@ import { readEvent } from './design/events';
 import { readLayouts, reflow } from './design/layout';
 import { flattenControls, validateDesignDoc, type DesignDoc } from './design/model';
 import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
+import { parsePictureDataUrl, pictureDataUrl, sniffPicture } from './pictures';
 import { readReport, type GroupLevel } from './report/model';
 
 vi.mock('./access-macro', async (orig) => { const m = await orig<typeof import('./access-macro')>(); return { ...m, convertAccessMacro: vi.fn(m.convertAccessMacro) }; });
@@ -26,6 +27,18 @@ describe('control cap', () => {
 
 describe('measured on real applications (E4 task 6)', () => {
   const ctlBlock = (type: string, name: string, extra: string) => `    Begin ${type}\n     Name ="${name}"\n     Width =1000\n     Height =300\n${extra}    End\n`;
+  it('an embedded picture is carried: the file Access kept (ImageData) or its bitmap (PictureData) as a PNG', () => {
+    const hexBlock = (name: string, b: number[]) => `     ${name} = Begin\n      0x${b.map((x) => x.toString(16).padStart(2, '0')).join('')}\n     End\n`;
+    const dib = [40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, ...Array(24).fill(0), 3, 2, 1, 0];   // one pixel, 24 bits
+    const png = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3];
+    const r = convertAccessDesign(wrap(ctlBlock('Image', 'A', hexBlock('PictureData', dib) + '     Picture ="logo.bmp"\n') + ctlBlock('Image', 'B', hexBlock('ImageData', png))
+      + ctlBlock('Image', 'C', hexBlock('PictureData', [1, 2, 3])) + ctlBlock('Image', 'D', hexBlock('PictureData', dib) + '     PictureType =2\n     Picture ="shared"\n')), 'form');
+    const pic = (n: string) => ctl(r.doc, n).props.Picture;
+    expect(sniffPicture(parsePictureDataUrl(pic('A'))!.bytes)).toBe('png');
+    expect(pic('B')).toBe(pictureDataUrl('png', Uint8Array.from(png)));
+    expect([pic('C'), pic('D')]).toEqual([undefined, undefined]);
+    expect(Object.fromEntries(r.ignored)).toEqual({ PictureData: 2, PictureType: 1, Picture: 1 });   // C: not a bitmap; D: a shared picture
+  });
   it('what changes nothing once imported is not counted: design-view settings, twins, caches, settings that are off', () => {
     const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
       convertAccessDesign(`Begin ${kind}\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n   AutoHeight =1\n   Begin\n${controls}   End\n  End\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');

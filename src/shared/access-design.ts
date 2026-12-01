@@ -12,6 +12,8 @@ import type { ControlDef, ControlKind, DesignDoc, SectionDef, SectionKind } from
 import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
 import { MAX_TWIPS, foldName, isValidObjectName } from './field-types';
 import { DEFAULT_COLUMNS, type GroupLevel } from './report/model';
+import { dibToPng } from './dib-png';
+import { PICTURE_MAX_BYTES, pictureDataUrl, sniffPicture } from './pictures';
 
 export interface DesignNote {
   code: 'controlReplaced' /* part: control, reason: Access block type */ | 'eventDropped' /* part, reason: 'procedure' | 'expression' | 'embeddedMacro' */
@@ -167,6 +169,12 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
     if (d.editor === 'color' || v !== defaultFor(d, target, kind)) props[m.to] = v;   // colours: BaseCraft's defaults follow the theme, Access's do not
   }
   if (target !== 'form') for (const n of POSITION) if (typeof x.get(n) === 'number') done.add(n);
+  if (DESC.get('Picture')!.appliesTo.includes(target) && (x.get('PictureType') ?? 0) === 0) {   // an embedded picture; a shared or linked one is not carried
+    const own = blockBytes(b.props.get('ImageData')), dib = blockBytes(b.props.get('PictureData'));   // ImageData: the file as it was (PNG...); PictureData: a bitmap
+    const bytes = own && sniffPicture(own) ? own : dib && dibToPng(dib, PICTURE_MAX_BYTES);
+    const format = bytes && bytes.length <= PICTURE_MAX_BYTES ? sniffPicture(bytes) : null;
+    if (bytes && format) { props.Picture = pictureDataUrl(format, bytes); for (const n of ['PictureData', 'ImageData', 'Picture', 'PictureType']) done.add(n); }
+  }
   const owner = target === 'form' ? 'Form' : who.access;
   for (const ev of EVENTS) {
     const d = DESC.get(ev)!;
