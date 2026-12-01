@@ -92,7 +92,7 @@ Nicht geplant: VBA ausführen (ab 0.8.0 wird es beim Import in Python übersetzt
 
 ## Download
 
-Vorschau-Builds für Windows, macOS und Linux finden Sie auf der [Releases-Seite](https://github.com/gdsolutions-dev/BaseCraft/releases). Es sind frühe Vorschauversionen: Sichern Sie wichtige Daten.
+BaseCraft ist kostenlos und Open Source ([AGPL-3.0](../../LICENSE)). Vorschau-Builds für Windows, macOS und Linux finden Sie auf der [Releases-Seite](https://github.com/gdsolutions-dev/BaseCraft/releases). Es sind frühe Vorschauversionen: Sichern Sie wichtige Daten.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (Installationsprogramm) oder `.zip` (portabel). Die Builds sind von SARL IN SET signiert. Da das Zertifikat neu ist, kann Windows SmartScreen noch eine Weile warnen: Wählen Sie *Weitere Informationen* und dann *Trotzdem ausführen*.
 - **macOS (Apple Silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` oder `.zip`. **Noch nicht auf einem Mac getestet:** Diese Builds werden von der CI erzeugt, aber noch niemand hat sie ausgeführt; bitte melden Sie Probleme in den Issues. Sie sind außerdem nicht notarisiert: Führen Sie nach dem Kopieren von BaseCraft nach „Programme“ einmal `xattr -dr com.apple.quarantine /Applications/BaseCraft.app` aus, sonst meldet macOS die App als beschädigt.
@@ -100,7 +100,7 @@ Vorschau-Builds für Windows, macOS und Linux finden Sie auf der [Releases-Seite
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime führt eine Datenbank ohne Entwurfszugriff aus: keine Entwurfsansicht, keine Entwurfswerkzeuge. Sie können es an Personen weitergeben, die Ihre Datenbanken nur benutzen. Es ist ein eigenständiges Produkt mit eigenem Installationsprogramm, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, für Windows (`.exe` oder `.zip`), Linux (`.deb`, `.AppImage` oder `.tar.gz`) und macOS auf Apple Silicon (`.dmg` oder `.zip`). Beide Produkte können nebeneinander installiert werden.
+BaseCraft Runtime führt eine Datenbank ohne Entwurfszugriff aus: keine Entwurfsansicht, keine Entwurfswerkzeuge. Sie können es an Personen weitergeben, die Ihre Datenbanken nur benutzen. Es ist kostenlos, wie die Vollversion. Es ist ein eigenständiges Produkt mit eigenem Installationsprogramm, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, für Windows (`.exe` oder `.zip`), Linux (`.deb`, `.AppImage` oder `.tar.gz`) und macOS auf Apple Silicon (`.dmg` oder `.zip`). Beide Produkte können nebeneinander installiert werden.
 
 - **Windows:** Die Vollversion behält `.basecraft`: Sind beide Produkte installiert, öffnet ein Doppelklick die Vollversion, unabhängig von der Installationsreihenfolge, mit einer Ausnahme: Wurde die Runtime nur für den aktuellen Benutzer und die Vollversion für alle Benutzer installiert, öffnet die Runtime die Datei. BaseCraft Runtime erscheint unter *Öffnen mit* (« Ouvrir avec »). Sie öffnet `.basecraft`-Dateien per Doppelklick nur, wenn sie allein installiert ist. Wenn Sie die Vollversion deinstallieren und die Runtime behalten, fragt Windows beim nächsten Doppelklick, welche Anwendung verwendet werden soll: Wählen Sie BaseCraft Runtime.
 - **Linux:** Beide Produkte deklarieren `application/x-basecraft`. Die Desktop-Umgebung bestimmt den Standard; um ihn anzuzeigen oder zu ändern, führen Sie `xdg-mime query default application/x-basecraft` bzw. `xdg-mime default basecraft.desktop application/x-basecraft` aus (`basecraft-runtime.desktop` für die Runtime).

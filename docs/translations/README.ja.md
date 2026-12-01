@@ -92,7 +92,7 @@ BaseCraft は、テーブル、クエリ、フォーム、レポート、マク�
 
 ## ダウンロード
 
-Windows、macOS、Linux 向けのプレビュービルドは [Releases ページ](https://github.com/gdsolutions-dev/BaseCraft/releases)にあります。初期のプレビュー版ですので、重要なデータはバックアップを取ってください。
+BaseCraft は無料のオープンソースソフトウェアです（[AGPL-3.0](../../LICENSE)）。Windows、macOS、Linux 向けのプレビュービルドは [Releases ページ](https://github.com/gdsolutions-dev/BaseCraft/releases)にあります。初期のプレビュー版ですので、重要なデータはバックアップを取ってください。
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe`（インストーラー）または `.zip`（ポータブル版）。ビルドには SARL IN SET の署名が付いています。証明書が新しいため、しばらくは Windows SmartScreen が警告を表示することがあります。その場合は「詳細情報」を選んでから「実行」を選んでください。
 - **macOS（Apple シリコン）:** `BaseCraft-x.y.z-mac-arm64.dmg` または `.zip`。**Mac ではまだテストしていません。** これらのビルドは CI で生成されていますが、誰も実行していません。問題があれば issue で報告してください。公証（notarization）も受けていないため、BaseCraft を「アプリケーション」にコピーした後で、一度 `xattr -dr com.apple.quarantine /Applications/BaseCraft.app` を実行してください。実行しないと、macOS がアプリを「壊れている」と報告します。
@@ -100,7 +100,7 @@ Windows、macOS、Linux 向けのプレビュービルドは [Releases ページ
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime は、デザイン機能なしでデータベースを実行します。デザインビューもデザインツールもありません。作成したデータベースを使うだけの人に配布できます。独自のインストーラー `BaseCraft-Runtime-x.y.z-<os>-<arch>` を持つ別製品で、Windows（`.exe` または `.zip`）、Linux（`.deb`、`.AppImage`、`.tar.gz`）、Apple シリコン搭載の macOS（`.dmg` または `.zip`）向けです。2 つの製品は並べてインストールできます。
+BaseCraft Runtime は、デザイン機能なしでデータベースを実行します。デザインビューもデザインツールもありません。作成したデータベースを使うだけの人に配布できます。完全版と同じく無料です。独自のインストーラー `BaseCraft-Runtime-x.y.z-<os>-<arch>` を持つ別製品で、Windows（`.exe` または `.zip`）、Linux（`.deb`、`.AppImage`、`.tar.gz`）、Apple シリコン搭載の macOS（`.dmg` または `.zip`）向けです。2 つの製品は並べてインストールできます。
 
 - **Windows:** `.basecraft` の関連付けは完全版のアプリケーションが保持します。両方の製品がインストールされている場合、インストールの順序に関係なく、ダブルクリックすると完全版のアプリケーションが開きます。例外として、Runtime が現在のユーザーのみ、完全版がすべてのユーザー向けにインストールされている場合は、Runtime がファイルを開きます。BaseCraft Runtime は「プログラムから開く」（« Ouvrir avec »）の一覧に表示されます。ダブルクリックで `.basecraft` ファイルを開くのは、Runtime だけがインストールされている場合に限られます。完全版をアンインストールして Runtime を残した場合、次にダブルクリックしたときに Windows がどのアプリケーションを使うか尋ねるので、BaseCraft Runtime を選んでください。
 - **Linux:** どちらの製品も `application/x-basecraft` を宣言します。既定のアプリケーションはデスクトップ環境が決めます。確認または変更するには、`xdg-mime query default application/x-basecraft` または `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime は `basecraft-runtime.desktop`）を実行します。

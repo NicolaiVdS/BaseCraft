@@ -92,7 +92,7 @@ Fora do planejamento: executar VBA (a partir da 0.8.0 ele é traduzido para Pyth
 
 ## Download
 
-As versões de prévia para Windows, macOS e Linux estão na [página de Releases](https://github.com/gdsolutions-dev/BaseCraft/releases). São prévias iniciais: mantenha backups dos dados importantes.
+O BaseCraft é gratuito e de código aberto ([AGPL-3.0](../../LICENSE)). As versões de prévia para Windows, macOS e Linux estão na [página de Releases](https://github.com/gdsolutions-dev/BaseCraft/releases). São prévias iniciais: mantenha backups dos dados importantes.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (instalador) ou `.zip` (portátil). As compilações são assinadas pela SARL IN SET. Como o certificado é novo, o Windows SmartScreen ainda pode exibir um aviso por algum tempo: escolha *Mais informações* e depois *Executar assim mesmo*.
 - **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` ou `.zip`. **Ainda não testado em um Mac:** essas compilações são geradas pela CI, mas ninguém as executou; relate qualquer problema nas issues. Elas também não são notarizadas: depois de copiar o BaseCraft para Aplicativos, execute `xattr -dr com.apple.quarantine /Applications/BaseCraft.app` uma vez, ou o macOS informará que o aplicativo está danificado.
@@ -100,7 +100,7 @@ As versões de prévia para Windows, macOS e Linux estão na [página de Release
 
 ### BaseCraft Runtime
 
-O BaseCraft Runtime executa um banco de dados sem acesso ao design: sem modo Design, sem ferramentas de design. Você pode entregá-lo a quem apenas usa os seus bancos. É um produto separado, com instalador próprio, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, para Windows (`.exe` ou `.zip`), Linux (`.deb`, `.AppImage` ou `.tar.gz`) e macOS em Apple Silicon (`.dmg` ou `.zip`). Os dois produtos podem ser instalados lado a lado.
+O BaseCraft Runtime executa um banco de dados sem acesso ao design: sem modo Design, sem ferramentas de design. Você pode entregá-lo a quem apenas usa os seus bancos. É gratuito, como o aplicativo completo. É um produto separado, com instalador próprio, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, para Windows (`.exe` ou `.zip`), Linux (`.deb`, `.AppImage` ou `.tar.gz`) e macOS em Apple Silicon (`.dmg` ou `.zip`). Os dois produtos podem ser instalados lado a lado.
 
 - **Windows:** o aplicativo completo fica com o `.basecraft`: quando os dois produtos estão instalados, um clique duplo abre o aplicativo completo, seja qual for a ordem de instalação, com uma exceção: se o Runtime foi instalado só para o usuário atual e o aplicativo completo para todos os usuários, o Runtime abre o arquivo. O BaseCraft Runtime aparece em *Abrir com* (« Ouvrir avec »). Ele só abre arquivos `.basecraft` com um clique duplo quando está instalado sozinho. Se você desinstalar o aplicativo completo e mantiver o Runtime, o Windows perguntará qual aplicativo usar no próximo clique duplo: escolha BaseCraft Runtime.
 - **Linux:** os dois produtos declaram `application/x-basecraft`. O ambiente de desktop escolhe o padrão; para vê-lo ou alterá-lo, execute `xdg-mime query default application/x-basecraft` ou `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` para o Runtime).

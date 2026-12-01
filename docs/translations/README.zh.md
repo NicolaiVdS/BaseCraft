@@ -92,7 +92,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 
 ## 下载
 
-适用于 Windows、macOS 和 Linux 的预览版构建发布在 [Releases 页面](https://github.com/gdsolutions-dev/BaseCraft/releases)。它们只是早期预览版：请备份重要数据。
+BaseCraft 免费且开源（[AGPL-3.0](../../LICENSE)）。适用于 Windows、macOS 和 Linux 的预览版构建发布在 [Releases 页面](https://github.com/gdsolutions-dev/BaseCraft/releases)。它们只是早期预览版：请备份重要数据。
 
 - **Windows：** `BaseCraft-x.y.z-win-x64.exe`（安装程序）或 `.zip`（便携版）。构建由 SARL IN SET 签名。由于证书是新的，Windows SmartScreen 在一段时间内仍可能发出警告：请选择“更多信息”，然后选择“仍要运行”。
 - **macOS（Apple 芯片）：** `BaseCraft-x.y.z-mac-arm64.dmg` 或 `.zip`。**尚未在 Mac 上测试：** 这些构建由 CI 生成，但还没有人运行过；如有任何问题，请在 issues 中反馈。它们也未经公证：将 BaseCraft 复制到“应用程序”后，请运行一次 `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`，否则 macOS 会提示应用已损坏。
@@ -100,7 +100,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime 可在没有设计权限的情况下运行数据库：没有设计视图，没有设计工具。你可以把它交给只使用你所建数据库的人。它是一个独立的产品，有自己的安装程序 `BaseCraft-Runtime-x.y.z-<os>-<arch>`，提供 Windows（`.exe` 或 `.zip`）、Linux（`.deb`、`.AppImage` 或 `.tar.gz`）和 Apple 芯片 macOS（`.dmg` 或 `.zip`）版本。两个产品可以并排安装。
+BaseCraft Runtime 可在没有设计权限的情况下运行数据库：没有设计视图，没有设计工具。你可以把它交给只使用你所建数据库的人。它与完整应用程序一样免费。它是一个独立的产品，有自己的安装程序 `BaseCraft-Runtime-x.y.z-<os>-<arch>`，提供 Windows（`.exe` 或 `.zip`）、Linux（`.deb`、`.AppImage` 或 `.tar.gz`）和 Apple 芯片 macOS（`.dmg` 或 `.zip`）版本。两个产品可以并排安装。
 
 - **Windows：** 完整应用程序保留 `.basecraft` 的关联：当两个产品都已安装时，无论安装顺序如何，双击都会打开完整应用程序；唯一的例外是：如果 Runtime 仅为当前用户安装，而完整应用程序为所有用户安装，则由 Runtime 打开该文件。BaseCraft Runtime 会列在“打开方式”（« Ouvrir avec »）下。仅当它是唯一安装的产品时，双击才会用它打开 `.basecraft` 文件。如果你卸载了完整应用程序而保留 Runtime，下次双击时 Windows 会询问使用哪个应用程序：请选择 BaseCraft Runtime。
 - **Linux：** 两个产品都声明了 `application/x-basecraft`。默认应用由桌面环境决定；要查看或更改它，请运行 `xdg-mime query default application/x-basecraft` 或 `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime 则用 `basecraft-runtime.desktop`）。

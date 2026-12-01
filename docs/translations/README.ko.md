@@ -92,7 +92,7 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 
 ## 다운로드
 
-Windows, macOS, Linux용 프리뷰 빌드는 [릴리스 페이지](https://github.com/gdsolutions-dev/BaseCraft/releases)에 있습니다. 초기 프리뷰이므로 중요한 데이터는 백업해 두세요.
+BaseCraft는 무료 오픈 소스 소프트웨어입니다([AGPL-3.0](../../LICENSE)). Windows, macOS, Linux용 프리뷰 빌드는 [릴리스 페이지](https://github.com/gdsolutions-dev/BaseCraft/releases)에 있습니다. 초기 프리뷰이므로 중요한 데이터는 백업해 두세요.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe`(설치 프로그램) 또는 `.zip`(휴대용). 빌드는 SARL IN SET이 서명했습니다. 인증서가 새것이라 한동안 Windows SmartScreen이 경고할 수 있습니다. *추가 정보*를 선택한 다음 *실행*을 선택하세요.
 - **macOS(Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` 또는 `.zip`. **아직 Mac에서 테스트하지 않았습니다.** 이 빌드는 CI에서 만들어지지만 실제로 실행해 본 사람이 없습니다. 문제가 있으면 이슈로 알려 주세요. 공증(notarization)도 되어 있지 않으므로, BaseCraft를 Applications에 복사한 뒤 `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`을 한 번 실행해야 합니다. 그렇지 않으면 macOS가 앱이 손상되었다고 알립니다.
@@ -100,7 +100,7 @@ Windows, macOS, Linux용 프리뷰 빌드는 [릴리스 페이지](https://githu
 
 ### BaseCraft Runtime
 
-BaseCraft Runtime은 디자인 접근 없이 데이터베이스를 실행합니다. 디자인 보기도 디자인 도구도 없습니다. 만들어 둔 데이터베이스를 사용하기만 하는 사람들에게 배포할 수 있습니다. 별도의 제품이며 전용 설치 프로그램 `BaseCraft-Runtime-x.y.z-<os>-<arch>`가 있고, Windows(`.exe` 또는 `.zip`), Linux(`.deb`, `.AppImage` 또는 `.tar.gz`), Apple 실리콘 macOS(`.dmg` 또는 `.zip`)용으로 제공됩니다. 두 제품은 나란히 설치할 수 있습니다.
+BaseCraft Runtime은 디자인 접근 없이 데이터베이스를 실행합니다. 디자인 보기도 디자인 도구도 없습니다. 만들어 둔 데이터베이스를 사용하기만 하는 사람들에게 배포할 수 있습니다. 전체 애플리케이션과 마찬가지로 무료입니다. 별도의 제품이며 전용 설치 프로그램 `BaseCraft-Runtime-x.y.z-<os>-<arch>`가 있고, Windows(`.exe` 또는 `.zip`), Linux(`.deb`, `.AppImage` 또는 `.tar.gz`), Apple 실리콘 macOS(`.dmg` 또는 `.zip`)용으로 제공됩니다. 두 제품은 나란히 설치할 수 있습니다.
 
 - **Windows:** `.basecraft`는 전체 애플리케이션이 유지합니다. 두 제품이 모두 설치되어 있으면 설치 순서와 관계없이 더블 클릭 시 전체 애플리케이션이 열립니다. 한 가지 예외는 Runtime이 현재 사용자 전용으로, 전체 애플리케이션이 모든 사용자용으로 설치된 경우로, 이때는 Runtime이 파일을 엽니다. BaseCraft Runtime은 *연결 프로그램*(« Ouvrir avec ») 목록에 나타납니다. 단독으로 설치된 경우에만 더블 클릭으로 `.basecraft` 파일을 엽니다. 전체 애플리케이션을 제거하고 Runtime만 남기면 다음 더블 클릭 때 Windows가 사용할 애플리케이션을 물으니, BaseCraft Runtime을 선택하세요.
 - **Linux:** 두 제품 모두 `application/x-basecraft`를 선언합니다. 기본값은 데스크톱 환경이 정합니다. 확인하거나 바꾸려면 `xdg-mime query default application/x-basecraft` 또는 `xdg-mime default basecraft.desktop application/x-basecraft`(Runtime은 `basecraft-runtime.desktop`)를 실행하세요.
