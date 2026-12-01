@@ -1688,6 +1688,7 @@
     "AllowEdits": "Allow Edits",
     "AllowDeletions": "Allow Deletions",
     "OrderBy": "Order By",
+    "InputMask": "Input Mask",
     "ControlSource": "Control Source",
     "RowSourceType": "Row Source Type",
     "RowSource": "Row Source",

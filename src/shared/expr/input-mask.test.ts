@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMask, checkMasked, MaskSyntaxError, maskFills, parseMask, renderMask, skipToLiteral } from './input-mask';
+import { applyMask, checkMasked, MaskSyntaxError, maskFills, parseMask, renderMask, skipToLiteral, typeInto } from './input-mask';
 
 describe('input mask (brief)', () => {
   it('phone mask', () => {
@@ -106,5 +106,19 @@ describe('input mask (fix round 1)', () => {
     expect(skipToLiteral(m, 2, '-')).toBeNull(); // already past it
     expect(skipToLiteral(parseMask('00-00'), 1, '-')).toBeNull(); // a required slot is not skipped
     expect(skipToLiteral(m, 1, '/')).toBeNull();
+  });
+});
+
+describe('typeInto (the typing step of a masked box)', () => {
+  const mask = parseMask('99-00');
+  it('each character goes to the next slot that takes it; a refused one is dropped', () => {
+    expect(typeInto(mask, ['', '', '', ''], 0, 0, '1a2')).toEqual({ fills: ['1', '2', '', ''], k: 2 });
+  });
+  it('the slots of the selection are cleared first; typing past the last slot is dropped', () => {
+    expect(typeInto(mask, ['1', '2', '3', '4'], 1, 3, '9')).toEqual({ fills: ['1', '9', '', '4'], k: 2 });
+    expect(typeInto(mask, ['1', '2', '3', ''], 3, 3, '45')).toEqual({ fills: ['1', '2', '3', '4'], k: 4 });
+  });
+  it('a later literal jumps past the optional slots before it', () => {
+    expect(typeInto(mask, ['', '', '', ''], 0, 0, '1-2')).toEqual({ fills: ['1', '', '2', ''], k: 3 });
   });
 });

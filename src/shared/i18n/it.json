@@ -1724,6 +1724,7 @@
     "AllowEdits": "Consenti modifiche",
     "AllowDeletions": "Consenti eliminazioni",
     "OrderBy": "Ordina per",
+    "InputMask": "Maschera di input",
     "ControlSource": "Origine controllo",
     "RowSourceType": "Tipo origine riga",
     "RowSource": "Origine riga",

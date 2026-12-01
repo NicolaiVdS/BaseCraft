@@ -1688,6 +1688,7 @@
     "AllowEdits": "Modif autorisée",
     "AllowDeletions": "Suppression autorisée",
     "OrderBy": "Tri par",
+    "InputMask": "Masque de saisie",
     "ControlSource": "Source contrôle",
     "RowSourceType": "Origine source",
     "RowSource": "Contenu",

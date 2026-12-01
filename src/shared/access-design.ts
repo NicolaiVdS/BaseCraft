@@ -13,6 +13,7 @@ import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
 import { MAX_TWIPS, foldName, isValidObjectName } from './field-types';
 import { DEFAULT_COLUMNS, type GroupLevel } from './report/model';
 import { dibToPng } from './dib-png';
+import { parseMask } from './expr/input-mask';
 import { PICTURE_MAX_BYTES, pictureDataUrl, sniffPicture } from './pictures';
 
 export interface DesignNote {
@@ -92,6 +93,7 @@ const SPECIAL: Record<string, Conv> = {
   ShowDatePicker: table(['never', 'forDates']),
   DecimalPlaces: (v) => (v === 255 ? 'auto' : typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 15 ? String(v) : undefined),
   RowSourceType: rowSourceType,
+  InputMask: (v) => { try { parseMask(String(v)); return String(v); } catch { return undefined; } },   // a mask this engine does not read is counted
   OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 && x.get('OrderByOnLoad') !== 0 ? v : undefined),   // only a sort Access applies when the form opens
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
 };
@@ -104,7 +106,7 @@ const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
-  'AllowEdits', 'AllowDeletions', 'OrderBy', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {

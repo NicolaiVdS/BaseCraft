@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ControlDef } from '../../shared/design/model';
 import { defaultProps, type FieldProps, type FieldType } from '../../shared/field-types';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
-import { boundField, controlTexts, isUnbound } from './control-values';
+import { boundField, controlMask, controlTexts, maskedStart, isUnbound } from './control-values';
+import { parseMask } from '../../shared/expr/input-mask';
+import { editText } from '../datasheet/datasheet-cells';
 
 const NBSP = String.fromCharCode(0xa0); // fr-FR percent (as in format.test.ts)
 const bound = (field: string, props: Record<string, unknown> = {}): ControlDef =>
@@ -46,5 +48,33 @@ describe('isUnbound', () => {
     for (const kind of ['textBox', 'checkBox', 'optionGroup', 'comboBox', 'listBox'] as const) expect(isUnbound({ ...bound(''), kind, props: {} })).toBe(true);
     expect(isUnbound({ ...bound('Nom'), kind: 'comboBox' })).toBe(false);
     expect(isUnbound({ ...bound(''), kind: 'label', props: {} })).toBe(false);
+  });
+});
+
+describe('controlMask (a text box\'s Input Mask)', () => {
+  it('the control\'s mask shows a text stored without its literals; none on a field no mask applies to, or unreadable', () => {
+    const c = bound('Tel', { InputMask: '00-00' });
+    expect(controlTexts(c, sf('Tel', 'shortText'), '1234', undefined, { locale: 'fr-FR', lang: 'fr' }).display).toBe('12-34');
+    expect(controlMask(c, sf('Tel', 'shortText'))?.slots.length).toBe(5);
+    expect([controlMask(c, sf('Tel', 'longText')), controlMask(bound('Tel', { InputMask: 'abc;9' }), sf('Tel', 'shortText')), controlMask(bound('Tel'), sf('Tel', 'shortText'))]).toEqual([null, null, null]);
+  });
+});
+
+describe('maskedStart (what a masked box starts from)', () => {
+  const day = sf('Jour', 'dateTime'), fr = 'fr-FR';
+  const start = (mask: string, stored: string) => maskedStart(parseMask(mask), day, editText(day, stored, fr), fr);
+  it('a date under a two-digit-year mask starts with the year the mask has room for, when it reads back as the same date', () => {
+    expect(editText(day, '2024-03-12 00:00:00', fr)).toBe('12/03/2024');
+    expect(start('00/00/00', '2024-03-12 00:00:00')).toBe('12/03/24');
+    expect(start('00/00/0000', '2024-03-12 00:00:00')).toBe('12/03/2024');
+  });
+  it('null when typing through the mask would change the value: a year the two digits read as another century, a time the mask has no room for', () => {
+    expect(start('00/00/00', '1924-03-12 00:00:00')).toBeNull();
+    expect(start('00/00/0000', '2024-03-12 14:30:00')).toBeNull();
+  });
+  it('a time without its seconds; a text that fills the mask, null for one that does not', () => {
+    expect(start('00:00', '1899-12-30 14:30:00')).toBe('14:30');
+    const tel = (v: string) => maskedStart(parseMask('00-00'), sf('Tel', 'shortText'), v, fr);
+    expect([tel('1234'), tel('12-34'), tel('+3312345'), tel('')]).toEqual(['1234', '12-34', null, '']);
   });
 });

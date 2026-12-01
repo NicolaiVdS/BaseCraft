@@ -47,6 +47,13 @@ describe('measured on real applications (E4 task 6)', () => {
     expect([notAtLoad.doc.props.OrderBy, [...notAtLoad.ignored.keys()].sort()]).toEqual([undefined, ['OrderBy', 'OrderByOn', 'OrderByOnLoad']]);
     expect(form('OrderBy ="Nom"').doc.props.OrderBy).toBeUndefined();   // Order By On is off
   });
+  it('Input Mask of a form text box is carried; one this engine does not read, or a report\'s, is counted', () => {
+    const box = (name: string, mask: string) => ctlBlock('TextBox', name, `     InputMask ="${mask}"\n`);
+    const f = convertAccessDesign(wrap(box('A', '00\\\\ 00;;_') + box('B', 'abc;9')), 'form');
+    expect([ctl(f.doc, 'A').props.InputMask, ctl(f.doc, 'B').props.InputMask, Object.fromEntries(f.ignored)]).toEqual(['00\\ 00;;_', undefined, { InputMask: 1 }]);
+    const r = convertAccessDesign(wrap(box('A', '00;;_')).replace('Begin Form', 'Begin Report'), 'report');
+    expect([ctl(r.doc, 'A').props.InputMask, r.ignored.get('InputMask')]).toEqual([undefined, 1]);
+  });
   it('what changes nothing once imported is not counted: design-view settings, twins, caches, settings that are off', () => {
     const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
       convertAccessDesign(`Begin ${kind}\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n   AutoHeight =1\n   Begin\n${controls}   End\n  End\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');

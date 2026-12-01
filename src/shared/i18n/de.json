@@ -1713,6 +1713,7 @@
     "AllowEdits": "Bearbeiten zulassen",
     "AllowDeletions": "Löschen zulassen",
     "OrderBy": "Sortiert nach",
+    "InputMask": "Eingabeformat",
     "ControlSource": "Steuerelementinhalt",
     "RowSourceType": "Herkunftstyp",
     "RowSource": "Datensatzherkunft",

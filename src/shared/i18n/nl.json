@@ -1713,6 +1713,7 @@
     "AllowEdits": "Bewerken toegestaan",
     "AllowDeletions": "Verwijderen toegestaan",
     "OrderBy": "Sorteren op",
+    "InputMask": "Invoermasker",
     "ControlSource": "Besturingselementbron",
     "RowSourceType": "Type rijbron",
     "RowSource": "Rijbron",

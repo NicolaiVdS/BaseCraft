@@ -1,7 +1,9 @@
 // Valeur d'un contrôle dépendant (Control Source = un champ) : champ lié et textes affiché / modifiable. Module pur.
-import type { CellInput, SqlValue } from '../../shared/coerce';
 import type { ControlDef } from '../../shared/design/model';
-import { sameName } from '../../shared/field-types';
+import { coerce, type CellInput, type SqlValue } from '../../shared/coerce';
+import { checkMasked, parseMask, type Mask } from '../../shared/expr/input-mask';
+import { infoOf } from '../../shared/expr/library';
+import { MASK_TYPES, sameName } from '../../shared/field-types';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
 import { texts } from '../datasheet/datasheet-cells';
 
@@ -24,12 +26,36 @@ export function dp(v: unknown): 'auto' | number | undefined {
   return typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : undefined;
 }
 
+/** The Input Mask of a text box bound to a field a mask applies to (MASK_TYPES); null: none, or one that cannot be read. */
+export function controlMask(c: ControlDef, f: SourceField | null): Mask | null {
+  const text = c.props.InputMask;
+  if (c.kind !== 'textBox' || !f || typeof text !== 'string' || !text || !MASK_TYPES.includes(f.type)) return null;
+  try { return parseMask(text); } catch { return null; }
+}
+
+/** The text a masked box starts from, for a stored value whose edit text is `edit`. A text: `edit`, when it fills the mask. A
+ *  number or a date: `edit`, or the same value written shorter (a two-digit year, no `:00` seconds, the time alone), provided it
+ *  fills the mask and reads back as the same value. Null otherwise: typing through the mask would cut the value (a phone number
+ *  longer than the mask, a year it has no room for), so the box is edited without its mask and the mask is not checked. */
+export function maskedStart(mask: Mask, f: SourceField, edit: string, locale: string): string | null {
+  if (edit === '') return edit;
+  if (f.type === 'shortText') return checkMasked({ ...mask, storeLiterals: true }, edit).ok ? edit : null;
+  const info = infoOf(locale), value = coerce(f, edit, info);
+  if (!value.ok) return null;
+  const shorter = [edit, edit.replace(/^\S+ /, '')].flatMap((t) => [t, t.replace(/:00$/, '')]).flatMap((t) => [t, t.replace(/(\D)\d\d(\d\d)(?!\d)/, '$1$2')]);
+  for (const t of shorter) {
+    const r = checkMasked({ ...mask, storeLiterals: true }, t), back = r.ok ? coerce(f, r.stored, info) : null;
+    if (back?.ok && back.value === value.value) return t;
+  }
+  return null;
+}
+
 /** Typed text as is; otherwise the field's texts with the control's Format and DecimalPlaces winning over the field's. */
 export function controlTexts(c: ControlDef, f: SourceField, stored: SqlValue, pending: CellInput | undefined,
   ctx: { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean }): { display: string; edit: string } {
   if (pending !== undefined) { const t = pending === null ? '' : String(pending); return { display: t, edit: t }; }
   const format = (typeof c.props.Format === 'string' && c.props.Format) || f.props.format;
-  const props = { ...f.props, format, decimalPlaces: dp(c.props.DecimalPlaces) ?? f.props.decimalPlaces };
+  const props = { ...f.props, format, decimalPlaces: dp(c.props.DecimalPlaces) ?? f.props.decimalPlaces, ...(controlMask(c, f) ? { inputMask: c.props.InputMask as string } : {}) };
   const [display, edit] = texts({ ...f, props }, stored, ctx);
   return { display, edit };
 }

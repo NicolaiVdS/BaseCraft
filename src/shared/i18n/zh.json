@@ -1702,6 +1702,7 @@
     "AllowEdits": "允许编辑",
     "AllowDeletions": "允许删除",
     "OrderBy": "排序依据",
+    "InputMask": "输入掩码",
     "ControlSource": "控件来源",
     "RowSourceType": "行来源类型",
     "RowSource": "行来源",

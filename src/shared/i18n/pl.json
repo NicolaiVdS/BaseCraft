@@ -1735,6 +1735,7 @@
     "AllowEdits": "Zezwalaj na edycję",
     "AllowDeletions": "Zezwalaj na usuwanie",
     "OrderBy": "Uporządkuj według",
+    "InputMask": "Maska wprowadzania",
     "ControlSource": "Źródło formantu",
     "RowSourceType": "Typ źródła wierszy",
     "RowSource": "Źródło wierszy",

@@ -1724,6 +1724,7 @@
     "AllowEdits": "Permitir Edições",
     "AllowDeletions": "Permitir Exclusões",
     "OrderBy": "Ordenar Por",
+    "InputMask": "Máscara de Entrada",
     "ControlSource": "Origem do Controle",
     "RowSourceType": "Tipo de Origem da Linha",
     "RowSource": "Origem da Linha",

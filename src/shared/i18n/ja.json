@@ -1702,6 +1702,7 @@
     "AllowEdits": "レコードの編集",
     "AllowDeletions": "レコードの削除",
     "OrderBy": "並べ替え",
+    "InputMask": "定型入力",
     "ControlSource": "コントロール ソース",
     "RowSourceType": "値集合タイプ",
     "RowSource": "値集合ソース",

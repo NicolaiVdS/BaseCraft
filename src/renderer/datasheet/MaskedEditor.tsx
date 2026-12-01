@@ -3,12 +3,11 @@
 // correction de glide-keyboard, qui agit sur tout éditeur de #portal).
 import type { ProvideEditorCallbackResult, ProvideEditorComponent, TextCell } from '@glideapps/glide-data-grid';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { fitSlot, maskFills, parseMask, renderMask, skipToLiteral, type Mask, type MaskSlot } from '../../shared/expr/input-mask';
+import { maskFills, parseMask, renderMask, typeInto, type Mask } from '../../shared/expr/input-mask';
 import { takeFirstChar } from './glide-keyboard';
 
 function makeEditor(mask: Mask): ProvideEditorComponent<TextCell> {
   const at = mask.slots.flatMap((s, i) => (s.kind === 'input' ? [i] : [])); // caret position of each input slot
-  const slot = (k: number) => mask.slots[at[k]] as Extract<MaskSlot, { kind: 'input' }>;
   /** The input slot at or after a caret position. */
   const slotAt = (pos: number) => { const k = at.findIndex((p) => p >= pos); return k < 0 ? at.length : k; };
   const caretOf = (k: number) => (k < at.length ? at[k] : mask.slots.length);
@@ -42,15 +41,8 @@ function makeEditor(mask: Mask): ProvideEditorComponent<TextCell> {
       const range = (): [number, number] => { const s = el.selectionStart ?? 0, k = slotAt(s); return [k, Math.max(k, slotAt(el.selectionEnd ?? s))]; };
       /** Clears the slots [k, end), then types `text` from k; a refused character (a letter in a digit slot…) is dropped. */
       const type = ([k, end]: [number, number], text: string) => {
-        const next = current.current.map((c, j) => (j >= k && j < end ? '' : c));
-        for (const ch of text) {
-          if (k >= at.length) break;
-          const c = fitSlot(slot(k), ch);
-          if (c !== null) { next[k++] = c; continue; }
-          const j = skipToLiteral(mask, k, ch); // the literal of a later position: past it, the optional slots before it left empty
-          if (j !== null) { next.fill('', k, j); k = j; }
-        }
-        update(next, k);
+        const r = typeInto(mask, current.current, k, end, text);
+        update(r.fills, r.k);
       };
       let composing: [number, number] | null = null; // the selection when an IME composition started
       // Typed text (AltGr, dead keys), paste and deletions, at the caret; any other edit is refused.

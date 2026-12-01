@@ -1702,6 +1702,7 @@
     "AllowEdits": "편집 가능",
     "AllowDeletions": "삭제 가능",
     "OrderBy": "정렬 기준",
+    "InputMask": "입력 마스크",
     "ControlSource": "컨트롤 원본",
     "RowSourceType": "행 원본 형식",
     "RowSource": "행 원본",

@@ -1,15 +1,17 @@
 // Zone de texte : <input>, ou <textarea> au-delà de deux lignes ou sur un champ Texte long. Liée : texte affiché, ou modifiable
 // pendant la saisie ; calculée : son résultat (#Erreur, #Nom?) ; liée à un champ inconnu : #Nom?.
 import { CalendarDays } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { entryCaret } from '../../datasheet/edit-keys';
 import { currentSettings } from '../../settings-store';
 import { typedValue } from '../calc';
-import { controlTexts, isRichBox, isUnbound } from '../control-values';
+import { maskFills, renderMask } from '../../../shared/expr/input-mask';
+import { controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from '../control-values';
 import { pickedText, pickerDay, showsDatePicker } from '../date-picker';
 import { controlEnabled, prop } from '../run-model';
 import { RichTextCtl } from './RichTextCtl';
 import { ctlAttrs, fieldOf, unboundText, type CtlProps } from './run-ctx';
+import { useMaskedInput } from './use-masked-input';
 
 /** A box on a Rich Text field is the rich editor (the choice is the field's, so it never changes under a mounted box). */
 export function TextBoxCtl(p: CtlProps) {
@@ -47,13 +49,28 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
     clicked.current = false;
   }, [focused]);
   const { disabled, readOnly } = controlEnabled(c, x.snap, b?.f ?? null);
+  // Input Mask: while the box is edited it shows the mask (literals, placeholders) and types slot by slot
+  const maskText = prop(c, 'InputMask'), maskType = b?.f.type;
+  const mask = useMemo(() => controlMask(c, b?.f ?? null), [maskText, maskType]);
+  // decided when the box is entered (and again once an entry is undone): a stored value the mask would cut is edited without it
+  const unfit = useRef(false);
+  let start: string | null = value;
+  if (!focused) unfit.current = false;
+  else if (mask && b && !(b.pending !== undefined && (unfit.current || renderMask(mask, maskFills(mask, value)) === value))) {
+    // the stored value, or a text something else than the masked typing put in the box (the date picker, a macro)
+    start = maskedStart(mask, b.f, value, x.display.locale);
+    unfit.current = start === null;
+  }
+  const masking = focused && !disabled && !readOnly && x.snap.status === 'ready' && !unfit.current ? mask : null;
+  if (masking) value = renderMask(masking, maskFills(masking, start ?? value));
+  useMaskedInput(el, masking, value, (text) => { if (b) { x.edit(b.f, text); x.input(c); } });
   const lines = (Number(prop(c, 'FontSize')) || 10) * 20 * 1.2;   // a line of text, in twips
   const attrs = ctlAttrs(c, x);
   const props = {
     ...attrs, ref: el, className: 'frun-text', style, value, disabled, readOnly,
     onMouseDown: (e: { target: EventTarget | null }) => { clicked.current = true; attrs.onMouseDown?.(e); },
     onChange: (e: { target: { value: string } }) => {
-      if (readOnly) return;
+      if (readOnly || masking) return;   // a masked box is written by useMaskedInput alone
       if (unbound) x.editUnbound(c, typedValue(e.target.value, x.display.locale), e.target.value);
       else if (b) x.edit(b.f, e.target.value);
       x.input(c);
@@ -88,5 +105,5 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
       </div>
     );
   }
-  return c.height > 2 * lines || b?.f.type === 'longText' ? <textarea {...props} /> : <input {...props} />;
+  return !mask && (c.height > 2 * lines || b?.f.type === 'longText') ? <textarea {...props} /> : <input {...props} />;
 }

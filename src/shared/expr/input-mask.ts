@@ -66,6 +66,21 @@ export function skipToLiteral(mask: Mask, k: number, ch: string): number | null 
   return null;
 }
 
+/** Typing `text` over the input slots [k, end) of `fills`: those slots are cleared, then each character goes to the next slot
+ *  that takes it; one no slot takes is dropped, unless it is a later literal (skipToLiteral). The new fills and the slot the caret is at. */
+export function typeInto(mask: Mask, fills: readonly string[], k: number, end: number, text: string): { fills: string[]; k: number } {
+  const inputs = mask.slots.filter((s): s is Extract<MaskSlot, { kind: 'input' }> => s.kind === 'input');
+  const next = fills.map((c, j) => (j >= k && j < end ? '' : c));
+  for (const ch of text) {
+    if (k >= inputs.length) break;
+    const c = fitSlot(inputs[k]!, ch);
+    if (c !== null) { next[k++] = c; continue; }
+    const j = skipToLiteral(mask, k, ch); // the literal of a later position: past it, the optional slots before it left empty
+    if (j !== null) { next.fill('', k, j); k = j; }
+  }
+  return { fills: next, k };
+}
+
 /**
  * Each input slot's character ('' empty), filled left to right from `text`. A literal is taken when the text has it (a value
  * may come with or without its literals); the placeholder leaves its slot empty; a character an optional slot refuses leaves

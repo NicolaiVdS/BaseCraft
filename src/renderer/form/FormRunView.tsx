@@ -43,7 +43,8 @@ import { fromStored, toStored } from '../../shared/expr/evaluate';
 import { infoOf, toText } from '../../shared/expr/library';
 import type { EventName } from '../../shared/design/events';
 import { buildCalcEnv, checkControlRule, controlDefaults, FAILED, Latest, parseExpr, unboundDefaults, type CalcResult } from './calc';
-import { boundField, controlTexts, isRichBox, isUnbound } from './control-values';
+import { boundField, controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from './control-values';
+import { checkMasked } from '../../shared/expr/input-mask';
 import { richState, runRich, type RichState } from './rich-edit';
 import { Swatches } from '../datasheet/SheetColors';
 import { RibbonPopup } from '../designer/RibbonPopup';
@@ -479,15 +480,25 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
    *  then its Validation Rule. A bound control's error joins the record's control errors (they block its save), an unbound
    *  one's the form's own errors; a check that passes takes its error away. The control's error now, else null. */
   const checkRule = async (c: ControlDef): Promise<RecordError | null> => {
-    const s = records.snapshot, key = recKey();
+    let s = records.snapshot;
+    const key = recKey();
     const info = s.info ?? NO_INFO;
     const f = boundField(c, info);
     const list = c.kind === 'comboBox' && prop(c, 'LimitToList') === true ? listsRef.current[c.name] : undefined;
     let err: RecordError | null = null;
     if (f) {
       const k = Object.keys(s.pending).find((n) => sameName(n, f.name));
-      const typed = k === undefined ? undefined : s.pending[k];
-      if (typed !== undefined && list && outOfList(list.data, typed, typedRef.current[c.name], (v) => editText(f, v, region))) {
+      let typed = k === undefined ? undefined : s.pending[k];
+      // Input Mask: what was typed in a text field must fill it, and is kept as the mask stores it (with or without the literals).
+      // A number or a date: the mask only guides the typing (TextBoxCtl); what does not fill it is left to the field's own reading
+      const was = s.values[info.fields.indexOf(f)] ?? null;
+      const own = typeof typed === 'string' && typed !== '' ? controlMask(c, f) : null;
+      const mask = own && maskedStart(own, f, was === null ? '' : editText(f, was, region), region) !== null ? own : null;   // a stored value outside the mask: edited without it
+      const masked = mask && checkMasked(f.type === 'shortText' ? mask : { ...mask, storeLiterals: true }, typed as string);
+      if (masked && masked.ok && masked.stored !== typed) { typed = masked.stored; records.edit(f.name, typed, { silent: true }); s = records.snapshot; }
+      if (masked && !masked.ok && f.type === 'shortText') {
+        err = { field: f.name, code: 'mask' };
+      } else if (typed !== undefined && list && outOfList(list.data, typed, typedRef.current[c.name], (v) => editText(f, v, region))) {
         err = { field: f.name, code: 'notInList' };
       } else if (typed !== undefined) {
         const env = await buildCalcEnv(all, info, storedOf(s), s.pending, base, extraOf());
