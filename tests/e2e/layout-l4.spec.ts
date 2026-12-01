@@ -29,7 +29,7 @@ test('Design view: an empty layout cell is visible and selectable', async () => 
     await expect(cell).toBeVisible();
     await cell.click();
     await expect(cell).toHaveAttribute('aria-pressed', 'true');
-    await cur(page).getByTestId('ctl-Texte2').click({ modifiers: ['Control'] });
+    await cur(page).getByTestId('ctl-Texte2').click({ modifiers: ['ControlOrMeta'] });
     await expect(cell).toHaveAttribute('aria-pressed', 'true');
     await expect(cur(page).getByTestId('ctl-Texte2')).toHaveAttribute('aria-pressed', 'true');
   } finally {
@@ -54,10 +54,10 @@ test('Design view: merge a control with its empty neighbour, undo', async () => 
     await page.getByTestId('cmd-insertRight').click();
     const w0 = await width();
     await cur(page).getByTestId('ctl-Texte1').click();
-    await cur(page).getByTestId('cell-L1-0-2').click({ modifiers: ['Control'] });
+    await cur(page).getByTestId('cell-L1-0-2').click({ modifiers: ['ControlOrMeta'] });
     await page.getByTestId('cmd-merge').click();
     await expect.poll(width).toBeGreaterThan(w0);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(width).toBe(w0);
   } finally {
     await app.close();

@@ -12,7 +12,8 @@ const defLine = (source: string, fn: string): number => source.split(/\r?\n/).fi
 export async function saveModuleSource(module: string, source: string): Promise<void> {
   let exports: { name: string; params: string[] }[] = [], down = false
   try { exports = (await pythonHost().exports(source)).exports } catch { down = true }
-  const stored = (await api.objects.get('module', module))?.definition   // null = a new module; any other failure propagates (no save: the original VBA must not be lost)
+  const exists = (await api.objects.list('module')).some((m) => sameName(m.name, module))   // objects.get throws bc:notFound on a new module
+  const stored = exists ? (await api.objects.get('module', module)).definition : null   // a failed read propagates (no save: the original VBA must not be lost)
   const r = await api.objects.save('module', module, moduleDefForSave(stored == null ? null : parseModuleDef(stored), source, exports), null)
   if (!r.ok) throw new Error(`bc:${r.reason}`)
   shellDispatch({ type: 'objectSaved', kind: 'module', name: module })

@@ -69,7 +69,7 @@ async function setModule(page: Page, source: string) {
   await open(page, 'module', 'Calculs')
   await expect(page.getByTestId('module-editor')).toBeVisible()
   await page.locator('.cm-content').click()
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.insertText(source)
   await page.keyboard.press('Control+s')
   await page.waitForTimeout(500)
@@ -86,7 +86,7 @@ test('Python in calculated controls, rules, reports and macros; typing never los
 
     // typing key by key in the bound control while the calculated one calls Python: every character arrives, no veil
     await ctl(page, 'Prix').click()
-    await page.keyboard.press('Control+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('123,45', { delay: 40 })
     await expect(page.getByTestId('python-veil')).toHaveCount(0)
     await expect(ctl(page, 'Prix')).toHaveValue('123,45')
@@ -97,7 +97,7 @@ test('Python in calculated controls, rules, reports and macros; typing never los
 
     // a control Validation Rule calling Python: 200 is refused with the control's Validation Text
     await ctl(page, 'Prix').click()
-    await page.keyboard.press('Control+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('200')
     await ctl(page, 'CRemise').click()
     await expect(page.getByTestId('modal')).toContainText('Trop cher')

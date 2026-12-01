@@ -52,7 +52,7 @@ test('recette L4: merge, split, padding, margins, gridlines, anchoring, reopen, 
     await pick('Nom');
     await page.getByTestId('cmd-insertRight').click();
     await pick('Nom');
-    await d.getByTestId('cell-L1-0-2').click({ modifiers: ['Control'] });
+    await d.getByTestId('cell-L1-0-2').click({ modifiers: ['ControlOrMeta'] });
     await page.getByTestId('cmd-merge').click();
     await save();
     await expect.poll(async () => ctl(await getDoc(page), 'Nom').width).toBeGreaterThan(w0);

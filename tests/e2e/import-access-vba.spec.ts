@@ -179,7 +179,7 @@ test('Convert VBA to Python on modules imported as comments: from the editor (un
     // Ctrl+Z puts the commented text back
     await editor(page).locator('.cm-content').click();
     await expect(editor(page).locator('.cm-content')).toBeFocused();
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => editorText(editor(page))).toBe(first);
     // again, then saved
     await page.getByTestId('ribbon-tab-moduleDesign').click();

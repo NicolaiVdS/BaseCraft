@@ -77,7 +77,7 @@ test('Rich Text: field property, edit with the ribbon, kept after reopen; hostil
       await expect(page.getByTestId(`cmd-${id}`), id).toBeEnabled();
     }
     await page.keyboard.type('Bonjour');
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.getByTestId('cmd-textBold').click();
     await expect(editor.locator('b')).toHaveText('Bonjour');
     await expect(page.getByTestId('cmd-textBold')).toHaveAttribute('aria-pressed', 'true');

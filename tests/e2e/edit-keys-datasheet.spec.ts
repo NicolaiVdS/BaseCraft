@@ -280,7 +280,7 @@ test('the grid taking the focus back from an open editor (a late focus): the nex
     const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;
     await page.mouse.click(b.x + colLeft(1) + 20, b.y + 34 + 15);   // the selected cell again: its editor
     await expect(editor(page)).toBeFocused();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('D');
     // what Glide's focus() does when a deferred call lands now: the selected cell's accessible copy, the editor still open
     const steal = () => cell(page, 1, 0).evaluate((e: HTMLElement) => e.focus());

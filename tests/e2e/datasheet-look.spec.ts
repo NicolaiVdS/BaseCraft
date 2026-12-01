@@ -122,7 +122,7 @@ test('a too-narrow number column shows ####, copy gives the value; unticked, the
     await narrow();
     const dateOn = await settled(colLeft(2) + 41, colLeft(2) + 80);
     await clickAt(page, colLeft(2) + 20, 0, 30, 2);
-    await page.keyboard.press('Control+c');
+    await page.keyboard.press('ControlOrMeta+c');
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toMatch(/^12.345.678,90.€$/);
     await page.keyboard.press('F2');
     await expect(page.locator('#portal textarea')).toHaveValue(/^12345678,9/);

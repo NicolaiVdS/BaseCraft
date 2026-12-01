@@ -207,7 +207,7 @@ test('a datasheet: the dialog closed, a click then fast typing loses no key', as
       await page.keyboard.press('Control+f');
       await vis(page, 'find-cancel').click();
       await clickCell(page, 1, row);   // the selected cell again: its editor, while the dialog's focus is still to come
-      await page.keyboard.press('Control+a');
+      await page.keyboard.press('ControlOrMeta+a');
       await page.keyboard.type('Dupond');
       await expect(page.locator('#portal textarea')).toHaveValue('Dupond');
       await page.keyboard.press('Escape');

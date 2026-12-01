@@ -59,12 +59,12 @@ test('Design view clipboard: copy, cut, paste controls in forms and reports, bet
     await expect(page.getByTestId('nav-item-form-Copie de B')).toBeVisible();
     await expect(cur(page).getByTestId('designer')).toBeVisible();   // form A still in Design view
     await ctl(page, 'Texte1').click();
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+v');
     await expect(controls).toHaveCount(3);
 
     // Ctrl+C, Ctrl+V: the copy below the original, renamed, its label with it, selected
-    await page.keyboard.press('Control+c');
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+c');
+    await page.keyboard.press('ControlOrMeta+v');
     await expect(ctl(page, 'Texte2')).toBeVisible();
     await expect(page.getByTestId('cmd-paste')).toBeEnabled();
     await expect(ctl(page, 'Étiquette2')).toHaveText('Nom:');
@@ -72,10 +72,10 @@ test('Design view clipboard: copy, cut, paste controls in forms and reports, bet
     const [x1, y1] = await pos(page, 'Texte1'), [x2, y2] = await pos(page, 'Texte2');
     expect(x2).toBe(x1); expect(y2).toBeGreaterThan(y1);
     // Ctrl+Z: the paste is one undo step; Ctrl+Y brings it back
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(ctl(page, 'Texte2')).toHaveCount(0);
     await expect(ctl(page, 'Étiquette2')).toHaveCount(0);
-    await page.keyboard.press('Control+y');
+    await page.keyboard.press('ControlOrMeta+y');
     await expect(ctl(page, 'Étiquette2')).toBeVisible();
     await page.keyboard.press('Control+s');
     await expect.poll(async () => find(await getDoc(page, 'form', 'A'), 'Texte2')).toMatchObject({
@@ -86,7 +86,7 @@ test('Design view clipboard: copy, cut, paste controls in forms and reports, bet
 
     // a multi-selection through Home › Clipboard: relative positions kept
     await ctl(page, 'Texte1').click();
-    await ctl(page, 'Commande1').click({ modifiers: ['Control'] });
+    await ctl(page, 'Commande1').click({ modifiers: ['ControlOrMeta'] });
     await page.getByTestId('ribbon-tab-home').click();
     await page.getByTestId('cmd-copy').click();
     await page.getByTestId('cmd-paste').click();
@@ -97,15 +97,15 @@ test('Design view clipboard: copy, cut, paste controls in forms and reports, bet
 
     // Ctrl+X on one control, then Ctrl+Z: one undo step; Home › Cut does the same
     await ctl(page, 'Commande2').click();
-    await page.keyboard.press('Control+x');
+    await page.keyboard.press('ControlOrMeta+x');
     await expect(ctl(page, 'Commande2')).toHaveCount(0);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(ctl(page, 'Commande2')).toBeVisible();
     await ctl(page, 'Commande2').click();
     await page.getByTestId('cmd-cut').click();
     await expect(ctl(page, 'Commande2')).toHaveCount(0);
     await ctl(page, 'Texte1').click();
-    await page.keyboard.press('Control+v');   // the cut control back where it was (its place is free), in the selected control's section
+    await page.keyboard.press('ControlOrMeta+v');   // the cut control back where it was (its place is free), in the selected control's section
     await expect(ctl(page, 'Commande2')).toBeVisible();
     expect(Math.abs((await pos(page, 'Commande2'))[1] - b2)).toBeLessThanOrEqual(1);
 
@@ -113,20 +113,20 @@ test('Design view clipboard: copy, cut, paste controls in forms and reports, bet
     await ctl(page, 'Commande1').click();
     const caption = page.getByTestId('prop-Caption');
     await caption.click();
-    await caption.press('Control+a');
-    await caption.press('Control+c');
-    await caption.press('End');
-    await caption.press('Control+v');
+    await caption.press('ControlOrMeta+a');
+    await caption.press('ControlOrMeta+c');
+    await caption.press('ArrowRight');   // the caret after the selection (End moves no caret in a macOS text box)
+    await caption.press('ControlOrMeta+v');
     await expect(caption).toHaveValue('OKOK');
     await expect(controls).toHaveCount(6);
 
     // from one form to another: copy Texte1 and Commande1, paste in B's Detail
     await ctl(page, 'Texte1').click();
-    await ctl(page, 'Commande1').click({ modifiers: ['Control'] });
-    await page.keyboard.press('Control+c');
+    await ctl(page, 'Commande1').click({ modifiers: ['ControlOrMeta'] });
+    await page.keyboard.press('ControlOrMeta+c');
     await design(page, 'form', 'B');
     await cur(page).getByTestId('section-detail').click();
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+v');
     await expect(ctl(page, 'Texte1')).toBeVisible();
     await expect(ctl(page, 'Étiquette1')).toHaveText('Nom:');
     await expect(ctl(page, 'Commande1')).toBeVisible();
@@ -134,19 +134,19 @@ test('Design view clipboard: copy, cut, paste controls in forms and reports, bet
     // to a report: the text box, its label and the command button (a report control, as in Access) are pasted
     await design(page, 'report', 'R');
     await cur(page).getByTestId('section-detail').click();
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+v');
     await expect(ctl(page, 'Texte1')).toBeVisible();
     await expect(ctl(page, 'Étiquette1')).toBeVisible();
     await expect(ctl(page, 'Commande1')).toBeVisible();
     await expect(cur(page).locator('[data-ctl]')).toHaveCount(4);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(cur(page).locator('[data-ctl]')).toHaveCount(1);
 
     // a cut from the page header, then Ctrl+V with nothing selected: back in the page header, under its own name
     await ctl(page, 'lblTitre').click();
-    await page.keyboard.press('Control+x');
+    await page.keyboard.press('ControlOrMeta+x');
     await expect(ctl(page, 'lblTitre')).toHaveCount(0);
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+v');
     await expect(cur(page).locator('.dz-block', { has: page.getByTestId('section-pageHeader') }).getByTestId('ctl-lblTitre')).toHaveText('Titre');
   } finally {
     await app.close();
