@@ -49,7 +49,7 @@ test('overlapping windows: windows in the client area, move, resize, z-order, mi
     await page.getByTestId('owin-title-Clients').click();
     await expect(page.getByTestId('owin-Clients')).toHaveAttribute('data-front', 'true');
     await expect(page.getByTestId('owin-form-FClients')).toHaveAttribute('data-front', 'false');
-    expect(await z('owin-Clients')).toBeGreaterThan(await z('owin-form-FClients'));
+    await expect.poll(async () => (await z('owin-Clients')) - (await z('owin-form-FClients'))).toBeGreaterThan(0);   // the order follows the front window one render later
 
     // move by the title bar (the form is behind Clients: Switch Windows brings it back in front)
     await switchTo(page, 'form-FClients');

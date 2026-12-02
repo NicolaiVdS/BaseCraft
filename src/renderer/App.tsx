@@ -525,6 +525,12 @@ function Shell() {
       if (e.ctrlKey && (e.key === 'Cancel' || e.code === 'Pause') && pythonHost().state() === 'running') { e.preventDefault(); pythonHost().interrupt(); return; }
       if (pythonHost().busy()) return; // the veil makes the window inert: no shortcut runs under a Python call
       if (e.ctrlKey && !e.altKey && !e.metaKey && ['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); zoomBy(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); return; }   // C6: interface zoom
+      // macOS has no keyboard shortcut menu: Shift+F10 asks the focused element for its menu, as Windows and Linux do by themselves
+      if (navigator.platform.startsWith('Mac') && e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        document.activeElement?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        return;
+      }
       if (dialogInFront()) return; // a dialog or the backstage is in front (a Query Builder's tab is served)
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();

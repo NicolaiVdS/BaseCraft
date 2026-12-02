@@ -141,7 +141,8 @@ export function QbeGrid({ design, boxes, ctx, readOnly, selected, invalid, table
       if (readOnly || col >= cols.length || to < 0 || to >= cols.length) return;
       e.preventDefault();
       onMoveColumn(col, to);
-      requestAnimationFrame(() => focus(row, to)); // the moved cell keeps the focus
+      // the moved cell keeps the focus; not when the user is already in another cell by then (a late frame would take the typing with it)
+      requestAnimationFrame(() => { const a = document.activeElement; if (a === el || !table.contains(a)) focus(row, to); });
       return;
     }
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

@@ -121,7 +121,7 @@ test('click then type keeps the focus', async () => {
     await le.click();
     await expect(vis(page, 'form-ctl-Le-calendar')).toBeVisible();
     await expect(le).toBeFocused();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('06/03/2026');
     await expect(le).toBeFocused();
     await expect(le).toHaveValue('06/03/2026');

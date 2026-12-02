@@ -44,7 +44,7 @@ test('a form text box with an Input Mask: shown with its literals, typed slot by
 
     // typing over the whole text: digits only, the literals are passed over
     await tel(page).click();
-    await page.keyboard.press('Control+A');
+    await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('98x7');
     await expect(tel(page)).toHaveValue('98 7_ __');
     // not filled: leaving the box is refused, nothing is saved
@@ -57,7 +57,7 @@ test('a form text box with an Input Mask: shown with its literals, typed slot by
     // filled: Backspace clears the slot before the caret, then the rest is typed
     await tel(page).click();
     await page.keyboard.press('End');
-    await page.keyboard.press('Control+A');
+    await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('987');
     await page.keyboard.press('Backspace');
     await expect(tel(page)).toHaveValue('98 __ __');
@@ -72,7 +72,7 @@ test('a form text box with an Input Mask: shown with its literals, typed slot by
     const jour = vis(page, 'form-ctl-Jour');
     await jour.click();
     await expect(jour).toHaveValue('12/03/24');
-    await page.keyboard.press('Control+A');
+    await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('150324');
     await expect(jour).toHaveValue('15/03/24');
     await page.keyboard.press('Shift+Enter');

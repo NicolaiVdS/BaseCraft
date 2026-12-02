@@ -26,7 +26,7 @@ const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:vi
 const width = (page: Page, _col: number) => shown(page, 'form-datasheet').getByTestId('data-grid-canvas').evaluate((c: HTMLCanvasElement) => {
   const k = c.width / c.getBoundingClientRect().width, d = c.getContext('2d')!.getImageData(0, 3 * k, c.width, 1).data;
   const lum = (i: number) => d[i * 4]! + d[i * 4 + 1]! + d[i * 4 + 2]!;
-  for (let i = Math.round(60 * k); i < c.width - 1; i++) if (lum(i) < lum(i - 3) - 30 && lum(i) < lum(i + 3) - 30) return i / k - 44;
+  for (let i = Math.round(60 * k); i < c.width - 1; i++) if (lum(i) < lum(i - 3) - 15 && lum(i) < lum(i + 3) - 15) return i / k - 44;   // 15: a line at a fractional x is drawn over two pixels, each half as dark
   return 0;
 });
 const near = (page: Page, px: number) => expect.poll(async () => Math.abs((await width(page, 0)) - px)).toBeLessThanOrEqual(2);

@@ -269,7 +269,8 @@ test('Macro EMailDatabaseObject saves the report as a PDF and prepares a mail dr
     await expect.poll(() => mailed(app)).toBeTruthy();
     const mail = (await mailed(app))!;
     pdf = mail.pdf;
-    expect(pdf.startsWith(join(tmpdir(), 'BaseCraft-mail'))).toBe(true);
+    // the application's own temporary folder: macOS gives it the user's, whatever TMPDIR says
+    expect(pdf.startsWith(join(await app.evaluate(({ app: a }) => a.getPath('temp')), 'BaseCraft-mail'))).toBe(true);
     expect(basename(pdf)).toBe('Factures par client.pdf');
     expect(readFileSync(pdf).subarray(0, 4).toString()).toBe('%PDF');
     expect(mail.url.startsWith('mailto:a%40example.com,b%40example.com?')).toBe(true);

@@ -762,7 +762,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       } else if ((e.key === 'PageDown' || e.key === 'PageUp') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();   // Access: the next or previous record, the focus staying in this control
         void userAttempt(() => (e.key === 'PageDown' ? records.next() : records.previous())).then((ok) => { if (ok) requestAnimationFrame(enterCaret); });
-      } else if ((e.key === 'Home' || e.key === 'End') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+      } else if ((e.key === 'Home' || e.key === 'End') && e.ctrlKey !== e.metaKey && !e.shiftKey && !e.altKey) {   // Ctrl, or Cmd on macOS
         e.preventDefault();   // Access: the first field of the first record, the last field of the last record
         const first = e.key === 'Home';
         const d = shown.sections.find((x) => x.kind === 'detail');
