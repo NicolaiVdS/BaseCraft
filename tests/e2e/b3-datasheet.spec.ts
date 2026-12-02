@@ -163,6 +163,36 @@ test('table datasheet: a key typed once Tab has closed the editor goes to the ne
   } finally { await app.close(); }
 });
 
+// a slow machine (CPU throttled): the editor closed by Tab is gone before the move is drawn (a render later); a key typed in
+// between went into the field left (recette-a1 on CI)
+test('table datasheet: a key typed once Tab has closed the editor, before the move is drawn, goes to the next field', async () => {
+  const { app, page } = await launchApp({ args: [people()] });
+  try {
+    await page.getByTestId('nav-item-Gens').dblclick();
+    const sheet = page.locator('[data-testid="datasheet"]:visible');
+    const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
+    const editor = page.getByTestId('grid-editor-portal').locator('textarea');
+    const cdp = await page.context().newCDPSession(page);
+    const rows = [[1, 'Abel', 'Lyon'], [2, 'Bea', 'Paris'], [3, 'Cleo', 'Nice']];
+    for (let row = 3; row < 8; row++) {
+      await page.mouse.click(b.x + colLeft(1) + 20, b.y + 34 + row * 30 + 15);   // the new-record row, Nom
+      await expect(editor).toBeFocused();
+      await page.keyboard.type(`N${row}`);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+      await page.keyboard.press('Tab');
+      await expect(editor).toHaveCount(0);
+      await page.keyboard.press('V');
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await expect(editor).toBeFocused();
+      await page.keyboard.press('Enter');   // saves the row
+      await expect(editor).toHaveCount(0);
+      await expect(sheet).not.toHaveAttribute('aria-busy', 'true');
+      rows.push([row + 1, `N${row}`, 'V']);
+      await expect.poll(() => rowsOf(page, 'Gens')).toEqual(rows);
+    }
+  } finally { await app.close(); }
+});
+
 test("a form's Datasheet view: a burst across two fields with no delay is kept", async () => {
   const { app, page } = await launchApp({ args: [seedBase('fx-b3b-form', (db) => {
     createTable(db, t('Gens', [f('N°', 'autoNumber'), f('Nom', 'shortText'), f('Ville', 'shortText')]));

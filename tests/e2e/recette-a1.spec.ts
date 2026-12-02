@@ -25,12 +25,16 @@ async function closeEditor(page: Page, key: 'Enter' | 'Tab') {
   await expect(cellEditor(page)).toHaveCount(0);
   await expect(page.getByTestId('datasheet')).not.toHaveAttribute('aria-busy', 'true');
 }
-/** Typing on the selected cell opens its editor with the first key; the rest goes to the editor once it is open. */
+/** Typing on the selected cell opens its editor with the first key; the rest goes to the editor once it is open. Not waiting
+ *  for its focus: after a click, Glide focuses the grid a frame later, on a loaded machine after the key opened the editor; the
+ *  next key goes into the editor all the same (useEditKeys, edit-keys-datasheet's « late focus » test). Empty cells only. */
 async function typeIntoCell(page: Page, text: string) {
   await expect(page.getByTestId('datasheet').locator('td[role=gridcell]:focus')).toHaveCount(1);
   await page.keyboard.press(text[0]);
-  await expect(cellEditor(page)).toBeFocused();
+  await expect(cellEditor(page)).toHaveValue(text[0]);
   await page.keyboard.type(text.slice(1));
+  await expect(cellEditor(page)).toHaveValue(text);
+  await expect(cellEditor(page)).toBeFocused();
 }
 /** Starts a record on the trailing row (Nom's editor opens), then fills Nom, Ville, Inscrit and Solde, skipping Actif; Enter saves the row. */
 async function addRecord(page: Page, row: number, [nom, ville, inscrit, solde]: string[]) {
@@ -72,7 +76,8 @@ test('recette A1', async () => {
   const apps = [app];
   try {
     await page.getByTestId('bs-new').click();
-    await expect(page.getByTestId('nav-pane')).toBeVisible();
+    // the new base starts its data process: seconds on a loaded machine (4 s measured, 6 apps at once), as launchApp's open
+    await expect(page.getByTestId('nav-pane')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('ribbon-tab-create').click();
     await page.getByTestId('cmd-createTableDesign').click();
     await expect(page.getByTestId('doc-tab-Table1')).toBeVisible();
@@ -92,7 +97,8 @@ test('recette A1', async () => {
     await page.keyboard.press('Control+s');
     await page.getByTestId('modal-input').fill('Clients');
     await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('nav-item-Clients')).toBeVisible();
+    // the table is created by the data process: 150 ms typically, over 5 s now and then on a loaded machine (6 apps at once)
+    await expect(page.getByTestId('nav-item-Clients')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('doc-tab-Clients')).not.toContainText('•');
 
     // 3. three records

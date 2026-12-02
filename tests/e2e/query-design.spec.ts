@@ -209,6 +209,30 @@ test('Query Design commands: Add Tables, Query Type, Insert/Delete Columns, Buil
   }
 });
 
+test('a « * » column: its Field cell entered and left stays valid; « Clients.* » typed in a Field cell makes one', async () => {
+  const { app, page } = await launchApp({ args: [seedSalesE2E('qbe-star')], env: FR });
+  try {
+    await page.getByTestId('nav-item-query-QClientsLyon').click({ button: 'right' });
+    await page.getByTestId('nav-menu-design').click();
+    const c = (id: string) => doc(page).getByTestId(id);
+    await expect(c('qbe-cell-field-0')).toHaveValue('*');
+    // entered and left without typing: no error (an unreadable cell blocks saving)
+    await c('qbe-cell-field-0').focus();
+    await c('qbe-cell-field-0').press('Tab');
+    await expect(c('qbe-cell-field-0')).toHaveAttribute('aria-invalid', 'false');
+    await expect(c('qbe-cell-field-0-error')).toHaveCount(0);
+    // typed, as in Access: the Table row takes the box, the cell shows « * »
+    await type(page, 'qbe-cell-field-2', 'Clients.*');
+    await expect(c('qbe-cell-field-2-error')).toHaveCount(0);
+    await expect(c('qbe-cell-field-2')).toHaveValue('*');
+    await expect(c('qbe-cell-table-2')).toHaveValue('Clients');
+    await page.keyboard.press('Control+s');
+    await expect.poll(() => sqlOf(page, 'QClientsLyon')).toContain('[Clients].*');   // saved: no cell refuses it
+  } finally {
+    await app.close();
+  }
+});
+
 test('the Lookup tab\'s « … » opens the Query Builder over the Row Source and writes back its SQL', async () => {
   const { app, page } = await launchApp({ args: [seedSalesE2E('qbe-lookup')], env: FR });
   try {

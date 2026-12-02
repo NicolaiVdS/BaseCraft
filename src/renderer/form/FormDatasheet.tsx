@@ -22,7 +22,7 @@ import { pasteAllowed } from '../datasheet/datasheet-cells';
 import { currentBaseOptions } from '../shell/startup';
 import { sameName } from '../../shared/field-types';
 import { useModal } from '../shell/Modal';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { AttachmentsDialog, type AttachmentTarget } from '../datasheet/AttachmentsDialog';
 import { lookupEditor } from '../datasheet/LookupEditor';
 import { NavigationBar } from '../datasheet/NavigationBar';
@@ -220,7 +220,8 @@ export function FormDatasheet(p: FormDatasheetProps) {
   const keysEnv = useRef<EditKeysEnv>(null!);
   keysEnv.current = {
     cellAt: (item) => cellAt.current(item), selected: () => live.current.sel.current,
-    cols: () => columns.length, rows: () => count, moveTo: ([col, row]) => select(cellSelection(col, row)), pastEnd: p.onTabOut, busy: () => live.current.busy,
+    cols: () => columns.length, rows: () => count, pastEnd: p.onTabOut, busy: () => live.current.busy,
+    moveTo: ([col, row]) => flushSync(() => select(cellSelection(col, row))),   // drawn at once, as DatasheetView's
   };
   const releaseKeys = useEditKeys(wrap, keysEnv);
   useEffect(() => { if (!snap.busy) releaseKeys(); }, [snap.busy]);   // eslint-disable-line react-hooks/exhaustive-deps

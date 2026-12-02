@@ -8,7 +8,7 @@ import { ExprSyntaxError, type ExprErrorCode } from '../../shared/expr/ast';
 import { toCanonical, toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { refinedCode, withUserFunctions } from '../../shared/expr/user-functions';
 import { exprErrorText } from './error-text';
-import { named, plainField, splitAlias } from '../../shared/query/qbe';
+import { named, plainField, splitAlias, starField } from '../../shared/query/qbe';
 import type { BuilderContext } from './builder-model';
 import { useModal } from '../shell/Modal';
 import { ExpressionBuilder } from './ExpressionBuilder';
@@ -64,8 +64,9 @@ export function ExpressionField({ id, testId, value, criteria = false, ctx, fiel
     try {
       const { alias, expr } = parts(text);
       parsed = expr.trim();
+      const star = query?.alias ? starField(parsed) : undefined;   // a query's Field cell: `*`, `T.*`, which no expression reads
       // aggregates only where a group exists (a report) or a query grid cell says
-      return { canonical: text === '' ? undefined : named(alias?.trim(), toCanonical(expr.trim(), ctx, { ...query, criteria, fields, aggregates: query?.aggregates ?? aggregates, ...(userFunctions ? { functions: withUserFunctions() } : {}) })) };
+      return { canonical: text === '' ? undefined : named(alias?.trim(), star ?? toCanonical(expr.trim(), ctx, { ...query, criteria, fields, aggregates: query?.aggregates ?? aggregates, ...(userFunctions ? { functions: withUserFunctions() } : {}) })) };
     } catch (e) {
       return { code: e instanceof ExprSyntaxError ? refinedCode(e, parsed) : 'tooComplex' }; // RangeError: nesting too deep
     }

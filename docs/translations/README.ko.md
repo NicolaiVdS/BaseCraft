@@ -84,7 +84,7 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 | **B — 자동화와 배포** ✅ | 이벤트, 매크로, AutoExec, BaseCraft Runtime(디자인 접근 없이 데이터베이스 실행) |
 | **C — 함께 작업** ✅ | PostgreSQL, SQL Server, SQLite, Access의 연결 테이블, 분할 데이터베이스와 낙관적 잠금이 적용된 공유 데이터 파일, 패스스루 쿼리, 서버로의 마이그레이션 마법사 |
 | **D — Python** ✅ | VBA 대신 BaseCraft 개체를 다루는 Python 코드(Pyodide): 모듈, 직접 실행 창, 이벤트, 식 안의 Python 함수, 매크로를 Python으로 변환 |
-| **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 폼, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 주석이 달린 Python으로 보존, 가져오기 보고서 포함. 폼, 보고서, 매크로, 모듈은 Microsoft Access가 직접 읽으며(Access가 설치된 Windows 필요), 그런 PC에서 만든 내보내기 폴더에서도 읽을 수 있습니다 |
+| **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 폼, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 주석이 달린 Python으로 보존, 가져오기 보고서 포함. 폼, 보고서, 매크로, 모듈은 Microsoft Access가 직접 읽으며(Access가 설치된 Windows 필요), 그런 PC에서 만든 내보내기 폴더에서도 읽을 수 있습니다. 쿼리는 0.8.0부터 파일 자체에서 읽습니다(그 전에는 Access가 읽음) |
 | **F — 폼과 보고서의 남은 기능** ✅ | 탭 순서, 테마, 이미지, 차트(ECharts) |
 | **G — 브라우저에서 실행** (0.9.0) | 웹 브라우저에서 폼과 보고서 사용(디자인 제외), PostgreSQL 또는 SQL Server 백엔드, 계정과 권한 |
 

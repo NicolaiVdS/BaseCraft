@@ -88,6 +88,12 @@ export function splitAlias(field: string): { alias?: string; expr: string } {
 }
 /** A `*` column (`N: *` when it counts with an alias): `[T].*`, or Count(*) under Total Count. */
 const isStar = (c: QbeColumn): boolean => splitAlias(c.field).expr.trim() === '*';
+/** A Field cell's `*` or `T.*` as typed or shown (`Clients.*`, `[Lignes de commande].*`), in canonical form (`*`, `[T].*`);
+ *  undefined for anything else. The expression parser never reads these: the cell's own check asks here first. */
+export function starField(text: string): string | undefined {
+  const m = /^\s*(?:(\[(?:[^\]]|\]\])+\]|[\p{L}_][\p{L}\p{N}_]*)\s*\.\s*)?\*\s*$/u.exec(text);
+  return m ? (m[1] === undefined ? '*' : `${m[1].startsWith('[') ? m[1] : bracket(m[1])}.*`) : undefined;
+}
 const aliasText = (a: string): string => (/^[^\s[\]:"'#](?:[^[\]:"'#]*[^\s[\]:"'#])?$/.test(a) ? a : bracket(a));
 export const named = (alias: string | undefined, s: string): string => (alias === undefined ? s : `${aliasText(alias)}: ${s}`);
 

@@ -3,7 +3,7 @@ import { f, t as table } from '../test-fixtures';
 import type { JoinKind, ParamDecl } from './ast';
 import { bindQuery, type QueryCatalog } from './bind';
 import { printSql } from './print';
-import { fromQbe, normalizeQbe, plainField, toQbe, type QbeColumn, type QbeDesign, type QbeKind, type QbeTotal } from './qbe';
+import { fromQbe, normalizeQbe, plainField, starField, toQbe, type QbeColumn, type QbeDesign, type QbeKind, type QbeTotal } from './qbe';
 import { parseSql } from './sql-parser';
 
 const SQL1 = 'SELECT [Clients].[Nom], [Commandes].[Montant]\nFROM [Clients] INNER JOIN [Commandes] ON [Clients].[N°] = [Commandes].[Client]\nWHERE [Commandes].[Le] >= [Date début :]\nORDER BY [Commandes].[Montant] DESC;';
@@ -275,6 +275,18 @@ describe('property: a tree the grid makes comes back from its grid unchanged', (
       tested++;
     }
     expect(tested).toBeGreaterThan(400);
+  });
+});
+
+describe('starField (a Field cell\'s « * » and « T.* », which no expression reads)', () => {
+  it('gives the canonical form, the table bracketed', () => {
+    expect(starField('*')).toBe('*');
+    expect(starField(' Clients.* ')).toBe('[Clients].*');
+    expect(starField('[Lignes de commande].*')).toBe('[Lignes de commande].*');
+    expect(starField('[a]]b] . *')).toBe('[a]]b].*');
+  });
+  it('is nothing else', () => {
+    for (const s of ['', '[Montant] * 2', 'Clients.Nom', 'Count(*)', 'Lignes de commande.*', '2.*', '*.*']) expect(starField(s)).toBeUndefined();
   });
 });
 

@@ -1,4 +1,5 @@
 // Mode Feuille de données : grille virtualisée (Glide), enregistrement par ligne comme Access, tri, filtres, barre de navigation.
+import { flushSync } from 'react-dom';
 import {
   CompactSelection, DataEditor, GridCellKind, type DataEditorRef, type DrawCellCallback, type EditableGridCell, type GridCell,
   type GridColumn, type GridKeyEventArgs, type GridSelection, type Item, type ProvideEditorCallback, type ProvideEditorCallbackResult,
@@ -1499,7 +1500,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     // the keys move through the grid's columns (hidden fields skipped, frozen ones first)
     cellAt: ([c, r]) => cellAt.current([fieldOf(c), r]), selected: () => mapSelection(live.current.selection, gridOf).current,
     cols: () => orderRef.current.length, rows: () => rows.current.count + (rows.current.adding ? 1 : 0) + (live.current.ro ? 0 : 1), // past a new record: another one
-    moveTo: ([col, row]) => select(cellSelection(fieldOf(col), row)), busy: () => busyRef.current,
+    // drawn at once (flushSync): the Tab that closed an editor also renders it first, at a higher priority, with the old selection,
+    // and a key typed before the move was drawn went into the cell left (a slow machine)
+    moveTo: ([col, row]) => flushSync(() => select(cellSelection(fieldOf(col), row))), busy: () => busyRef.current,
   };
   const releaseKeys = useEditKeys(wrap, keysEnv);
   useEffect(() => { if (!busy) releaseKeys(); }, [busy]);   // eslint-disable-line react-hooks/exhaustive-deps
