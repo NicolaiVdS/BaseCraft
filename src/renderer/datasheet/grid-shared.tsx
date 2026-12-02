@@ -110,6 +110,16 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
   // the cell a key move has just left: the selection is React state, read back one render later; until it has changed the held keys wait
   // (typed at once they went, now and then, into the cell left)
   const left = useRef<Item | null>(null);
+  // the cell a key move within the row asked for (another row: its save holds the keys, `busy`; it can be refused): moveTo sets the selection at once, but a render already under way can write the old one back and
+  // Glide shows it a few ms more; a key typed then (the editor closed, nothing busy) went into the cell left: it waits until the
+  // selection is the cell asked for, 300 ms at most
+  const asked = useRef<{ cell: Item; at: number } | null>(null);
+  const behind = (): boolean => {
+    const a = asked.current, c = env.current?.selected()?.cell;
+    if (a && c && (c[0] !== a.cell[0] || c[1] !== a.cell[1]) && performance.now() - a.at < 300) return true;   // ponytail: a fixed bound, Glide gives no event when it has rendered a move
+    asked.current = null;
+    return false;
+  };
   /** Once the row is saved: the characters held go to the selected cell in one go (its editor opened by them), then Enter or Tab as typed. */
   const release = () => {
     const w = wrap.current, keys = held.current;
@@ -135,6 +145,7 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
         return;
       }
       left.current = null;
+      if (behind() && tries < 400) { setTimeout(() => go(tries + 1), 5); return; }
       if (!(inGrid(at) && !env.current?.busy?.() && (!c || at.getAttribute('data-testid') === `glide-cell-${c[0] + 1}-${c[1]}`)) && tries < 400) { setTimeout(() => go(tries + 1), 5); return; }   // the selected cell focused
       let text = '';
       while (keys[0]?.key.length === 1) text += keys.shift()!.key;
@@ -153,8 +164,9 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
       if (!(e.isTrusted || replayed.current.has(e)) || e.defaultPrevented || e.isComposing || e.keyCode === 229 || !w || !g || !(target instanceof Element)) return;
       // the grid took the focus back while its editor stays open (a late focus() after a click opened it): the key is the
       // editor's, never Glide's type-to-edit (which keeps the editor's first text and drops this key)
-      if (!replayed.current.has(e) && (g.busy?.() || releasing.current || moving.current) && (moving.current || target.closest('[data-testid="data-grid-canvas"]')) && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || (moving.current && e.key.startsWith('Arrow'))) && e.ctrlKey === e.altKey && !e.metaKey) {
+      if (!replayed.current.has(e) && (g.busy?.() || releasing.current || moving.current || behind()) && (moving.current || target.closest('[data-testid="data-grid-canvas"]')) && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || (moving.current && e.key.startsWith('Arrow'))) && e.ctrlKey === e.altKey && !e.metaKey) {
         e.preventDefault(); e.stopImmediatePropagation(); held.current.push(e);   // a row being saved: kept, sent when it is done
+        if (!releasing.current && !moving.current && !g.busy?.()) release();   // held by behind() alone: nothing else sends it
         return;
       }
       const stray = owner === w && w.contains(target) && target.closest('[data-testid="data-grid-canvas"]') ? openEntry() : null;
@@ -203,7 +215,7 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
       const move = (): void => {
         if (m.to === 'field') {
           const n = nextCell([at[0], at[1]], m.dir, g.cols(), g.rows(), m.stopAtEnds);
-          if (n) { if (n[0] !== at[0] || n[1] !== at[1]) left.current = [at[0], at[1]]; g.moveTo(n); } else if (!m.stopAtEnds) g.pastEnd?.(m.dir);
+          if (n) { if (n[0] !== at[0] || n[1] !== at[1]) left.current = [at[0], at[1]]; if (n[1] === at[1]) asked.current = { cell: n, at: performance.now() }; g.moveTo(n); } else if (!m.stopAtEnds) g.pastEnd?.(m.dir);
         } else if (m.to === 'record') {
           const row = at[1] + m.dir;
           if (row >= 0 && row < g.rows()) { left.current = [at[0], at[1]]; g.moveTo([at[0], row]); }

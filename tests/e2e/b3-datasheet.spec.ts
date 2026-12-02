@@ -136,6 +136,33 @@ test('table datasheet: on the new record, a value typed right after Tab goes to 
   } finally { await app.close(); }
 });
 
+// Tab closes the editor and asks for the move, the selection follows one render later: a key typed in between (the editor gone,
+// nothing busy) went now and then into the field left; it waits for the selection (about 1 time in 40 before, 30 tries here)
+test('table datasheet: a key typed once Tab has closed the editor goes to the next field', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchApp({ args: [people()] });
+  try {
+    await page.getByTestId('nav-item-Gens').dblclick();
+    const sheet = page.locator('[data-testid="datasheet"]:visible');
+    const editor = page.getByTestId('grid-editor-portal').locator('textarea');
+    for (let i = 0; i < 30; i++) {
+      const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
+      await page.mouse.click(b.x + colLeft(1) + 20, b.y + 34 + 3 * 30 + 15);   // the new-record row, Nom
+      await expect(editor).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(editor).toHaveCount(0);
+      await expect(sheet).not.toHaveAttribute('aria-busy', 'true');
+      await page.keyboard.press('P');
+      await expect(editor).toBeFocused();
+      expect((await editor.boundingBox())!.x - b.x, `try ${i}`).toBeGreaterThan(colLeft(2) - 5);   // the editor is Ville's
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(editor).toHaveCount(0);
+      await page.keyboard.press('Escape');
+    }
+  } finally { await app.close(); }
+});
+
 test("a form's Datasheet view: a burst across two fields with no delay is kept", async () => {
   const { app, page } = await launchApp({ args: [seedBase('fx-b3b-form', (db) => {
     createTable(db, t('Gens', [f('N°', 'autoNumber'), f('Nom', 'shortText'), f('Ville', 'shortText')]));
