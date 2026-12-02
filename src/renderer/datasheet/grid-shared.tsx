@@ -164,9 +164,10 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
       if (!(e.isTrusted || replayed.current.has(e)) || e.defaultPrevented || e.isComposing || e.keyCode === 229 || !w || !g || !(target instanceof Element)) return;
       // the grid took the focus back while its editor stays open (a late focus() after a click opened it): the key is the
       // editor's, never Glide's type-to-edit (which keeps the editor's first text and drops this key)
-      if (!replayed.current.has(e) && (g.busy?.() || releasing.current || moving.current || behind()) && (moving.current || target.closest('[data-testid="data-grid-canvas"]')) && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || (moving.current && e.key.startsWith('Arrow'))) && e.ctrlKey === e.altKey && !e.metaKey) {
+      if (!replayed.current.has(e) && (g.busy?.() || releasing.current || moving.current || held.current.length > 0 || behind()) && (moving.current || target.closest('[data-testid="data-grid-canvas"]')) && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || (moving.current && e.key.startsWith('Arrow'))) && e.ctrlKey === e.altKey && !e.metaKey) {
         e.preventDefault(); e.stopImmediatePropagation(); held.current.push(e);   // a row being saved: kept, sent when it is done
-        if (!releasing.current && !moving.current && !g.busy?.()) release();   // held by behind() alone: nothing else sends it
+        // held by behind() alone, or behind keys a save held that is just done (its release not run yet: a key typed then went first)
+        if (!releasing.current && !moving.current && !g.busy?.()) release();   // nothing else sends them
         return;
       }
       const stray = owner === w && w.contains(target) && target.closest('[data-testid="data-grid-canvas"]') ? openEntry() : null;
