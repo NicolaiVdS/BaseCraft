@@ -310,3 +310,18 @@ describe('formatBand: Python functions (D3 R3)', () => {
     } finally { setUserFunctions([]); }
   });
 });
+
+describe('Input Mask of a report text box', () => {
+  it('a text is shown with the literals of the mask; a value that does not fill it, or a box with a Format, as it is', async () => {
+    const b = await fmt(sec([tb('A', 'Client', { InputMask: '00\\ 00\\ 00;;_' }), tb('B', 'Client', { InputMask: '00\\ 00;;_' }), tb('C', 'Client', { InputMask: '00\\ 00\\ 00;;_', Format: '@@' }), tb('D', 'Client')]), row({ Client: '123456' }));
+    expect([text(b, 'A'), text(b, 'B'), text(b, 'D')]).toEqual(['12 34 56', '123456', '123456']);
+    expect(text(b, 'C')).not.toBe('12 34 56');
+  });
+});
+
+describe('Text Format of a report text box', () => {
+  it('rich on a field that is not: drawn as its HTML; plain on a rich field: the stored text', async () => {
+    const b = await fmt(sec([tb('R', 'Note', { TextFormat: 'rich' }), tb('P', 'Note')]), row({ Note: '<div><b>gras</b></div>' }));
+    expect([item(b, 'R').rich?.html, text(b, 'R'), item(b, 'P').rich, text(b, 'P')]).toEqual(['<div><b>gras</b></div>', 'gras', undefined, '<div><b>gras</b></div>']);
+  });
+});

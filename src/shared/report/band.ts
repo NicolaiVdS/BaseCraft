@@ -6,12 +6,13 @@ import { aggregateArgType } from '../expr/aggregate';
 import { ExprRuntimeError, ExprSyntaxError, type Value } from '../expr/ast';
 import { evaluate } from '../expr/evaluate';
 import { formatValue } from '../expr/format';
+import { maskedDisplay } from '../expr/input-mask';
 import { infoOf, num, truthy } from '../expr/library';
 import { resolveColor } from '../design/colors';
 import { firstMatch } from '../design/format-conditions';
 import { sameName } from '../field-types';
 import type { ControlSource, ControlSpec, ReportIssue, SectionSpec } from './model';
-import { richToPlain } from '../rich-text';
+import { richToPlain, showsRich } from '../rich-text';
 import { lineHeight, measure, wrap } from './text';
 import { computeAggregate, rowField, type AggSpec } from './totals';
 import type { Border, LaidOutItem, LayoutEnv, ReportData, SectionEvent, SubLayout } from './types';
@@ -139,12 +140,16 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
     const at = { name: c.name, left: c.left, top: c.top, width: c.width, height: c.height };
     switch (c.kind) {
       case 'label': case 'textBox': case 'comboBox': case 'listBox': {   // a list box prints its bound value, as a combo box does
-        // a text box on a Rich Text field: measured as its text (lists marked), drawn as its HTML
+        // a text box shown as Rich Text (its own Text Format, else its field's): measured as its text (lists marked), drawn as its HTML
         const bound = c.kind === 'textBox' && c.source.kind === 'field' ? c.source.name : null;
-        const rich = bound !== null && data.fields.some((f) => f.type === 'longText' && f.props.textFormat === 'rich' && sameName(f.name, bound));
+        const rich = bound !== null && data.fields.some((f) => f.type === 'longText' && sameName(f.name, bound) && showsRich(c.textFormat, f.props.textFormat));
+        const format = c.format ?? defaultFormat(c.source, data);
         let text = c.kind === 'label' ? c.caption
-          : has ? formatValue(v, c.format ?? defaultFormat(c.source, data), { locale: env.locale, lang: env.lang, decimalPlaces: c.decimalPlaces ?? 'auto', ...(env.fourDigitYear ? { fourDigitYear: true } : {}) })
+          : has ? formatValue(v, format, { locale: env.locale, lang: env.lang, decimalPlaces: c.decimalPlaces ?? 'auto', ...(env.fourDigitYear ? { fourDigitYear: true } : {}) })
           : failed.get(c.name) ?? '';
+        // a text without a Format is shown through the Input Mask (the box's, else its field's), as in a form
+        const mask = c.inputMask ?? (bound !== null ? data.fields.find((f) => f.type === 'shortText' && sameName(f.name, bound))?.props.inputMask : undefined);
+        if (c.kind === 'textBox' && v?.t === 'str' && !format && mask) text = maskedDisplay(mask, v.v);
         // conditional formatting: the first rule that holds for this row (the control's value is the subject; fields of the row only)
         const fmt = c.conditions && c.kind !== 'label' ? await firstMatch(c.conditions, v, { field: event.field, now: () => env.now(), locale: env.locale, lang: env.lang,
           ...(env.member ? { member: env.member } : {}), ...(env.callUser ? { callUser: env.callUser } : {}) }) : null;

@@ -2,8 +2,10 @@
 import { convertAccessMacro, parseAccessMacro } from './access-macro';
 import { AccessTextError, blockBytes, parseAccessText, type AccessBlock } from './access-text';
 import { accessPage } from './access-page';
+import { readConditions, readConditions14, type AccessCondition } from './access-conditions';
 import { resolveAccess } from './access-design-defaults';
 import { EVENTS, readEvent } from './design/events';
+import { writeConditions, type CondOp, type FormatCondition } from './design/format-conditions';
 import { CELL_PROPS, readLayouts, reflow, sectionRef, withLayouts, type CellProps, type Layout, type LayoutCell, type SectionRef } from './design/layout';
 import { EVENT_PROCEDURE, procedureName } from './python/code-behind';
 import { parsePythonCall } from './python/call-text';
@@ -45,9 +47,10 @@ const hex = (n: number) => `#${[n & 255, (n >> 8) & 255, (n >> 16) & 255].map((b
 // System colours (index = n & 0xff of a negative colour) as Windows paints them.
 const SYSTEM_COLORS = new Map([[5, '#ffffff'], [8, '#000000'], [15, '#f0f0f0'], [18, '#000000'], [13, '#0078d7'], [14, '#ffffff'], [16, '#a0a0a0'], [17, '#6d6d6d'],
   [12, '#ababab'], [4, '#f0f0f0'], [24, '#ffffe1'], [23, '#000000'], [6, '#646464'], [20, '#ffffff'], [21, '#696969'], [22, '#e3e3e3']]);
+const rgb = (v: number): `#${string}` | undefined => (v >= 0 ? (v <= 0xffffff ? hex(v) as `#${string}` : undefined) : SYSTEM_COLORS.get(v & 0xff) as `#${string}` | undefined);
 const color: Conv = (v) => {
   if (typeof v !== 'number' || !Number.isInteger(v)) return undefined;
-  return v >= 0 ? (v <= 0xffffff ? hex(v) : undefined) : SYSTEM_COLORS.get(v & 0xff);
+  return rgb(v);
 };
 // Line styles of Access (BorderLineStyle; the gridlines count the same from 0 transparent, 1 solid): dots are 3-4 (4-5 for gridlines).
 const lineOf = (ls: Raw | undefined) => (typeof ls !== 'number' ? undefined : ls === 0 || ls === 7 ? 'solid' : ls === 3 || ls === 4 ? 'dotted' : 'dashed');
@@ -93,6 +96,7 @@ const SPECIAL: Record<string, Conv> = {
   ShowDatePicker: table(['never', 'forDates']),
   DecimalPlaces: (v) => (v === 255 ? 'auto' : typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 15 ? String(v) : undefined),
   RowSourceType: rowSourceType,
+  TextFormat: (v) => (v === 1 ? 'rich' : null),   // 0, plain: the field decides here
   InputMask: (v) => { try { parseMask(String(v)); return String(v); } catch { return undefined; } },   // a mask this engine does not read is counted
   OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 && x.get('OrderByOnLoad') !== 0 ? v : undefined),   // only a sort Access applies when the form opens
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
@@ -106,7 +110,7 @@ const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
-  'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
@@ -181,6 +185,17 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
     const format = bytes && bytes.length <= PICTURE_MAX_BYTES ? sniffPicture(bytes) : null;
     if (bytes && format) { props.Picture = pictureDataUrl(format, bytes); for (const n of ['PictureData', 'ImageData', 'Picture', 'PictureType']) done.add(n); }
   }
+  if (target === 'textBox' || target === 'comboBox') {   // conditional formatting: ConditionalFormat14 holds every rule, ConditionalFormat (alone in an older file) the first three
+    const names = ['ConditionalFormat', 'ConditionalFormat14'].filter((n) => b.props.has(n));
+    const new14 = blockBytes(b.props.get('ConditionalFormat14')), old = blockBytes(b.props.get('ConditionalFormat'));
+    const rules = new14 ? readConditions14(new14) : old ? readConditions(old) : null;
+    let unread = false;
+    const { list, whole } = rules ? conditionsOf(rules, x.get('BackStyle') === 0, () => { unread = true; }) : { list: [], whole: false };
+    if (unread) x.kept();
+    const text = writeConditions(list);
+    if (text !== undefined) props.FormatConditions = text;
+    for (const n of whole ? names : names.slice(1)) done.add(n);   // not wholly carried: counted once, under its first name
+  }
   const owner = target === 'form' ? 'Form' : who.access;
   for (const ev of EVENTS) {
     const d = DESC.get(ev)!;
@@ -213,6 +228,28 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
 }
 
 /** The SaveAsText properties of a control layout. LayoutGroup is a sequential index 1:1 with GroupTable; ColumnInfo (combo boxes) is unrelated. */
+const FIELD_VALUE_OPS: readonly (CondOp | undefined)[] = ['between', undefined, 'equal', 'notEqual', 'greater', 'less', 'greaterEqual', 'lessEqual'];   // 1: not between, no such rule here
+/** Access's conditional formatting rules as BaseCraft's. `whole`: false when a rule, or a part of one, has no equivalent here:
+ *  « field has focus », « not between », a rule without its expression, a rule that disables the control, a system colour BaseCraft
+ *  does not know. Such a rule is left out (the others keep their order), such a part is dropped.
+ *  An expression BaseCraft does not read is kept as written (`kept`), as a Control Source is.
+ *  `transparent`: the box's Back Style. Access then does not paint the rule's back colour (measured: a report printed to PDF). */
+function conditionsOf(rules: AccessCondition[], transparent: boolean, kept: () => void): { list: FormatCondition[]; whole: boolean } {
+  const canonical = (t: string) => { try { return serialize(parseCanonical(t)); } catch { kept(); return t; } };
+  const list: FormatCondition[] = [];
+  let whole = true;
+  for (const r of rules) {
+    const op = r.type === 1 ? 'expression' : r.type === 0 ? FIELD_VALUE_OPS[r.operator] : undefined;
+    if (!op || !r.a.trim() || (op === 'between' && !r.b.trim())) { whole = false; continue; }
+    const a = canonical(r.a), b = op === 'between' ? canonical(r.b) : '';
+    const fore = rgb(r.fore), back = transparent ? undefined : rgb(r.back);
+    if (!r.enabled || !fore || (!transparent && !back)) whole = false;
+    list.push({ op, a, ...(op === 'between' ? { b } : {}), ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}),
+      ...(fore ? { fore } : {}), ...(back ? { back } : {}) });
+  }
+  return { list, whole };
+}
+
 const LAYOUT_PROPS = new Set(['GroupTable', 'LayoutGroup', 'RowStart', 'RowEnd', 'ColumnStart', 'ColumnEnd']);
 /** A member of a control layout (or an empty cell: name null), as Access wrote it. `nested`: not a top-level control of a section. */
 interface LCell { id: number; si: number; nested: boolean; name: string | null; label: boolean; box: [number, number, number, number]; props: Record<string, unknown>; held: string[]; slot: number[] }

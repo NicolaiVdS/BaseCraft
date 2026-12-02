@@ -1714,6 +1714,7 @@
     "AllowDeletions": "Löschen zulassen",
     "OrderBy": "Sortiert nach",
     "InputMask": "Eingabeformat",
+    "TextFormat": "Textformat",
     "ControlSource": "Steuerelementinhalt",
     "RowSourceType": "Herkunftstyp",
     "RowSource": "Datensatzherkunft",
@@ -1892,6 +1893,11 @@
     "RowSourceType": {
       "tableQuery": "Tabelle/Abfrage",
       "valueList": "Wertliste"
+    },
+    "TextFormat": {
+      "auto": "Wie das Feld",
+      "plain": "Nur Text",
+      "rich": "Rich-Text"
     },
     "PictureType": {
       "embedded": "Eingebettet",

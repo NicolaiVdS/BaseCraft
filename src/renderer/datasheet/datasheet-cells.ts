@@ -6,7 +6,7 @@ import type { FieldDef, FieldType, LookupProps, TableDesign } from '../../shared
 import { defaultInput } from '../../shared/expr/evaluate';
 import type { Value } from '../../shared/expr/ast';
 import { formatValue } from '../../shared/expr/format';
-import { checkMasked, parseMask } from '../../shared/expr/input-mask';
+import { maskedDisplay } from '../../shared/expr/input-mask';
 import { date, num, str, toSerial } from '../../shared/expr/library';
 import { richToPlain } from '../../shared/rich-text';
 import { formatCurrency, formatDateTime, formatNumber, localeInfo, type LocaleInfo } from '../../shared/locale-format';
@@ -25,21 +25,11 @@ const STORED_DATE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/;
 export function texts(field: FieldDef, v: SqlValue, ctx: { locale: string; lang?: 'fr' | 'en'; fourDigitYear?: boolean }): [string, string] {
   const [shown, edit] = plainTexts(field, v, ctx.locale);
   const p = field.props;
-  if (!p.format) return [p.type === 'shortText' && p.inputMask && typeof v === 'string' ? throughMask(p.inputMask, v) : shown, edit];
+  if (!p.format) return [p.type === 'shortText' && p.inputMask && typeof v === 'string' ? maskedDisplay(p.inputMask, v) : shown, edit];
   const value = formatable(v, p.type);
   if (value === undefined) return [shown, edit]; // stored by another tool as something else: shown as stored
   const lang = ctx.lang ?? (ctx.locale.toLowerCase().startsWith('fr') ? 'fr' : 'en');
   return [formatValue(value, p.format, { locale: ctx.locale, lang, decimalPlaces: p.decimalPlaces, ...(ctx.fourDigitYear ? { fourDigitYear: true } : {}) }), edit];
-}
-
-/** A text stored without its literals is shown with them, as Access does; one that does not match (or a bad mask): as stored. */
-function throughMask(mask: string, v: string): string {
-  try {
-    const r = checkMasked({ ...parseMask(mask), storeLiterals: true }, v);
-    return r.ok ? r.stored : v;
-  } catch {
-    return v;
-  }
 }
 
 /** The stored value as an expression Value (an exact Decimal text goes through a double: formats show at most 15 digits). */

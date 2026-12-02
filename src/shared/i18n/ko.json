@@ -1703,6 +1703,7 @@
     "AllowDeletions": "삭제 가능",
     "OrderBy": "정렬 기준",
     "InputMask": "입력 마스크",
+    "TextFormat": "텍스트 형식",
     "ControlSource": "컨트롤 원본",
     "RowSourceType": "행 원본 형식",
     "RowSource": "행 원본",
@@ -1881,6 +1882,11 @@
     "RowSourceType": {
       "tableQuery": "테이블/쿼리",
       "valueList": "값 목록"
+    },
+    "TextFormat": {
+      "auto": "필드와 동일",
+      "plain": "일반 텍스트",
+      "rich": "서식 있는 텍스트"
     },
     "PictureType": {
       "embedded": "포함",

@@ -1689,6 +1689,7 @@
     "AllowDeletions": "Allow Deletions",
     "OrderBy": "Order By",
     "InputMask": "Input Mask",
+    "TextFormat": "Text Format",
     "ControlSource": "Control Source",
     "RowSourceType": "Row Source Type",
     "RowSource": "Row Source",
@@ -1867,6 +1868,11 @@
     "RowSourceType": {
       "tableQuery": "Table/Query",
       "valueList": "Value List"
+    },
+    "TextFormat": {
+      "auto": "As the field",
+      "plain": "Plain Text",
+      "rich": "Rich Text"
     },
     "PictureType": {
       "embedded": "Embedded",

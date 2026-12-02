@@ -1714,6 +1714,7 @@
     "AllowDeletions": "Verwijderen toegestaan",
     "OrderBy": "Sorteren op",
     "InputMask": "Invoermasker",
+    "TextFormat": "Tekstindeling",
     "ControlSource": "Besturingselementbron",
     "RowSourceType": "Type rijbron",
     "RowSource": "Rijbron",
@@ -1892,6 +1893,11 @@
     "RowSourceType": {
       "tableQuery": "Tabel/query",
       "valueList": "Waardelijst"
+    },
+    "TextFormat": {
+      "auto": "Zoals het veld",
+      "plain": "Tekst zonder opmaak",
+      "rich": "Opgemaakte tekst"
     },
     "PictureType": {
       "embedded": "Ingesloten",

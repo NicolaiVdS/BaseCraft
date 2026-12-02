@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { convertAccessDesign } from './access-design';
 import { convertAccessMacro } from './access-macro';
 import { readEvent } from './design/events';
+import { readConditions } from './design/format-conditions';
 import { readLayouts, reflow } from './design/layout';
 import { flattenControls, validateDesignDoc, type DesignDoc } from './design/model';
 import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
@@ -47,12 +48,36 @@ describe('measured on real applications (E4 task 6)', () => {
     expect([notAtLoad.doc.props.OrderBy, [...notAtLoad.ignored.keys()].sort()]).toEqual([undefined, ['OrderBy', 'OrderByOn', 'OrderByOnLoad']]);
     expect(form('OrderBy ="Nom"').doc.props.OrderBy).toBeUndefined();   // Order By On is off
   });
-  it('Input Mask of a form text box is carried; one this engine does not read, or a report\'s, is counted', () => {
+  it('Text Format: a Rich Text box stays one; plain leaves the choice to the field', () => {
+    const f = convertAccessDesign(wrap(ctlBlock('TextBox', 'R', '     TextFormat =1\n') + ctlBlock('TextBox', 'P', '     TextFormat =0\n')), 'form');
+    expect([ctl(f.doc, 'R').props.TextFormat, ctl(f.doc, 'P').props.TextFormat, [...f.ignored.keys()]]).toEqual(['rich', undefined, []]);
+  });
+  it('Input Mask of a text box is carried, in a form and in a report; one this engine does not read is counted', () => {
     const box = (name: string, mask: string) => ctlBlock('TextBox', name, `     InputMask ="${mask}"\n`);
     const f = convertAccessDesign(wrap(box('A', '00\\\\ 00;;_') + box('B', 'abc;9')), 'form');
     expect([ctl(f.doc, 'A').props.InputMask, ctl(f.doc, 'B').props.InputMask, Object.fromEntries(f.ignored)]).toEqual(['00\\ 00;;_', undefined, { InputMask: 1 }]);
     const r = convertAccessDesign(wrap(box('A', '00;;_')).replace('Begin Form', 'Begin Report'), 'report');
-    expect([ctl(r.doc, 'A').props.InputMask, r.ignored.get('InputMask')]).toEqual([undefined, 1]);
+    expect([ctl(r.doc, 'A').props.InputMask, r.ignored.get('InputMask')]).toEqual(['00;;_', undefined]);
+  });
+  it('conditional formatting: the rules of ConditionalFormat14 (else ConditionalFormat) become Format Conditions', () => {
+    const blob = (name: string, hex: string) => `     ${name} = Begin\n      0x${hex}\n     End\n`;
+    const THREE_14 = '01000300000000000000020000000100000002020300140506000100000031000000000000000000001405060000000000000000000100000000000000010000000302030024050600050000005b0041005d003c003000000000000000000000240506000000000000000000000000000000000001ff000004020300340506000100000035000100000036000000000000340506000000000000000000';
+    const THREE = '010000008000000003000000000000000200000000000000020000000100000002020300140506000100000000000000040000000a00000001000000030203002405060000000000000000000c0000000e00000001ff0000040203003405060031000000000000005b0041005d003c0030000000000000003500000036000000';
+    const NOT_BETWEEN_14 = '0100010000000000000001000000010000000202030014050600020000003100300002000000320030000000000000140506000000000000000000', FOCUS = '0100000068000000010000000200000000000000000000000200000001000000020203001405060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
+    const r = convertAccessDesign(wrap(ctlBlock('TextBox', 'A', blob('ConditionalFormat', THREE) + blob('ConditionalFormat14', THREE_14))
+      + ctlBlock('TextBox', 'B', '     BackStyle =0\n' + blob('ConditionalFormat', THREE))
+      + ctlBlock('TextBox', 'C', blob('ConditionalFormat', THREE) + blob('ConditionalFormat14', NOT_BETWEEN_14))
+      + ctlBlock('ComboBox', 'D', blob('ConditionalFormat', FOCUS))
+      + ctlBlock('TextBox', 'E', blob('ConditionalFormat14', '0100'))), 'form');
+    const rules = (n: string) => readConditions(ctl(r.doc, n).props.FormatConditions);
+    expect(rules('A')).toEqual([
+      { op: 'equal', a: '1', fore: '#020203', back: '#140506' },
+      { op: 'expression', a: '[A] < 0', fore: '#030203', back: '#240506' },
+      { op: 'between', a: '5', b: '6', bold: true, fore: '#040203', back: '#340506' },
+    ]);
+    expect(rules('B').map((x) => [x.fore, x.back])).toEqual([['#020203', undefined], ['#030203', undefined], ['#040203', undefined]]);   // a transparent box: Access does not paint the rule's back colour
+    expect([rules('C'), rules('D'), rules('E')]).toEqual([[], [], []]);   // not between, field has focus: no such rule here; E: bytes that are not rules
+    expect(Object.fromEntries(r.ignored)).toEqual({ ConditionalFormat: 2, ConditionalFormat14: 1 });   // C and D once each; E under the only name it has
   });
   it('what changes nothing once imported is not counted: design-view settings, twins, caches, settings that are off', () => {
     const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
@@ -62,8 +87,8 @@ describe('measured on real applications (E4 task 6)', () => {
       'DatasheetFontName ="Calibri"', 'DatasheetFontHeight =11', 'DatasheetGridlinesBehavior =3'];
     const text = ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
     expect(keys(root(noise, text))).toEqual(['AccessKey']);
-    expect(keys(root(['Filter ="[A]=1"'], ctlBlock('TextBox', 'T', '     ControlSource ="A"\n     TextFormat =1\n     CurrencySymbol ="€"\n')))).toEqual(['TextFormat']);   // a filter not applied at opening; rich text stays counted (here the field decides, and the import does not check it)
-    expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual(['Filter', 'FilterOnLoad', 'TextFormat']);
+    expect(keys(root(['Filter ="[A]=1"'], ctlBlock('TextBox', 'T', '     ControlSource ="A"\n     TextFormat =1\n     CurrencySymbol ="€"\n')))).toEqual([]);   // a filter not applied at opening; Rich Text is the box's Text Format
+    expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual(['Filter', 'FilterOnLoad']);
     // the same settings turned on, or the datasheet look of a form that shows as a datasheet, are still counted
     expect(keys(root(['FilterOnLoad =1', 'OrderByOn = NotDefault']))).toEqual(['FilterOnLoad', 'OrderByOn']);
     expect(keys(root(['DefaultView =2', 'AllowDatasheetView =0', 'DatasheetFontName ="Calibri"']))).toEqual(['DatasheetFontName']);

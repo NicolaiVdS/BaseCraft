@@ -1703,6 +1703,7 @@
     "AllowDeletions": "允许删除",
     "OrderBy": "排序依据",
     "InputMask": "输入掩码",
+    "TextFormat": "文本格式",
     "ControlSource": "控件来源",
     "RowSourceType": "行来源类型",
     "RowSource": "行来源",
@@ -1881,6 +1882,11 @@
     "RowSourceType": {
       "tableQuery": "表/查询",
       "valueList": "值列表"
+    },
+    "TextFormat": {
+      "auto": "与字段相同",
+      "plain": "纯文本",
+      "rich": "格式文本"
     },
     "PictureType": {
       "embedded": "嵌入",

@@ -162,3 +162,28 @@ test('Rich Text: field property, edit with the ribbon, kept after reopen; hostil
   }
   expect(problems).toEqual([]);
 });
+
+test('a text box set to Rich Text shows a field that is not as rich text (a linked table says nothing of its fields); the same value in a plain box stays as stored', async () => {
+  const STORED = `<div><b>gras</b> et <font color="#FF0000">rouge</font></div>${HOSTILE}`;
+  const base = seedBase('rich-box', (db) => {
+    createTable(db, t('Notes', [f('N°', 'autoNumber'), f('Texte', 'longText')]));
+    db.prepare(`INSERT INTO "Notes"("Texte") VALUES (?)`).run(STORED);
+    seedForm(db, 'Fiche', { ...FORM, sections: [{ kind: 'detail', height: 4600, props: {}, controls: [
+      { ...box, props: { ...box.props, TextFormat: 'rich' } },
+      { ...box, name: 'Brut', top: 2300, props: { ControlSource: 'Texte', TabIndex: 1 } }] }] });
+  });
+  const { app, page } = await launchApp({ args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-form-Fiche').dblclick();
+    const rich = cur(page).getByTestId('form-ctl-Texte');
+    await expect(rich.locator('b').first()).toHaveText('gras');
+    await expect(rich).toContainText('rouge');
+    await expect(rich).not.toContainText('<b>');
+    await expect(rich.locator('img, script, a')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __pwn?: number }).__pwn)).toBeUndefined();
+    expect(await rich.evaluate((e) => e.innerHTML)).not.toMatch(/onerror|onclick|javascript:|<script/i);
+    await expect(cur(page).getByTestId('form-ctl-Brut')).toHaveValue(STORED);
+  } finally {
+    await app.close();
+  }
+});

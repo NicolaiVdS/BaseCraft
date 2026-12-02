@@ -131,3 +131,14 @@ export function checkMasked(mask: Mask, value: string): { ok: true; stored: stri
   const stored = mask.slots.map((s) => (s.kind === 'input' ? fills[k++] || ' ' : mask.storeLiterals ? s.ch : '')).join('');
   return { ok: true, stored };
 }
+
+/** A text stored without its literals is shown with them, as Access does; one that does not fill the mask (or a mask that
+ *  cannot be read): as stored. */
+export function maskedDisplay(mask: string, v: string): string {
+  try {
+    const r = checkMasked({ ...parseMask(mask), storeLiterals: true }, v);
+    return r.ok ? r.stored : v;
+  } catch {
+    return v;
+  }
+}

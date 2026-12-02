@@ -134,3 +134,8 @@ export function richToPlain(html: string): string {
   }
   return out.replace(/\n+$/, '');
 }
+
+/** Whether a text box on a Long Text field shows and edits it as rich text: the box's own Text Format when it says plain or
+ *  rich, else the field's (a linked table's field does not say). */
+export const showsRich = (box: unknown, field: 'plain' | 'rich' | undefined): boolean => (box === 'rich' || box === 'plain' ? box === 'rich' : field === 'rich');
+

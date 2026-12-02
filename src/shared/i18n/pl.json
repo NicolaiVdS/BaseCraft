@@ -1736,6 +1736,7 @@
     "AllowDeletions": "Zezwalaj na usuwanie",
     "OrderBy": "Uporządkuj według",
     "InputMask": "Maska wprowadzania",
+    "TextFormat": "Format tekstu",
     "ControlSource": "Źródło formantu",
     "RowSourceType": "Typ źródła wierszy",
     "RowSource": "Źródło wierszy",
@@ -1914,6 +1915,11 @@
     "RowSourceType": {
       "tableQuery": "Tabela/kwerenda",
       "valueList": "Lista wartości"
+    },
+    "TextFormat": {
+      "auto": "Jak w polu",
+      "plain": "Zwykły tekst",
+      "rich": "Tekst sformatowany"
     },
     "PictureType": {
       "embedded": "Osadzony",

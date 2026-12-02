@@ -72,7 +72,7 @@ export type ReportIssue = { code: 'unknownField' | 'invalidExpression' | 'groupi
 export type ControlSource = { kind: 'none' } | { kind: 'error' } | { kind: 'field'; name: string }
   | { kind: 'expr'; expr: Expr; aggs: AggSpec[]; usesPage: boolean; usesPages: boolean };
 export interface ControlSpec { kind: ControlKind; name: string; left: number; top: number; width: number; height: number;
-  source: ControlSource; caption: string; format?: string; decimalPlaces?: 'auto' | number; visible: boolean; canGrow: boolean; canShrink: boolean;
+  source: ControlSource; caption: string; format?: string; inputMask?: string; textFormat?: 'plain' | 'rich'; decimalPlaces?: 'auto' | number; visible: boolean; canGrow: boolean; canShrink: boolean;
   font: FontSpec; color: string; back: string | null; border: Border | null; align: 'general' | 'left' | 'center' | 'right';
   /** Control Margins (twips): the text inset. */
   margin: { top: number; right: number; bottom: number; left: number };
@@ -227,7 +227,8 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     return {
       kind, name, left: twips(c.left, name), top: twips(c.top, name), width: twips(c.width, name), height: twips(c.height, name),
       source: source(r('ControlSource') as string, name, 'invalidExpression', pageSection ? 'aggregateNotAllowed' : undefined),
-      caption: r('Caption') as string, ...(format === '' ? {} : { format }), decimalPlaces: places === 'auto' ? 'auto' : Number(places),
+      caption: r('Caption') as string, ...(format === '' ? {} : { format }), ...(kind === 'textBox' && p.InputMask ? { inputMask: String(p.InputMask) } : {}),
+      ...(kind === 'textBox' && (p.TextFormat === 'rich' || p.TextFormat === 'plain') ? { textFormat: p.TextFormat } : {}), decimalPlaces: places === 'auto' ? 'auto' : Number(places),
       visible: r('Visible') as boolean, canGrow: r('CanGrow') as boolean, canShrink: r('CanShrink') as boolean,
       font, color: link ? '#0563c1' : readColor(p, 'ForeColor', target, theme),
       back: r('BackStyle') === 'transparent' ? null : readColor(p, 'BackColor', target, theme),

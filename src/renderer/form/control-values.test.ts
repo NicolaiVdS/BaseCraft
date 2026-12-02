@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ControlDef } from '../../shared/design/model';
 import { defaultProps, type FieldProps, type FieldType } from '../../shared/field-types';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
-import { boundField, controlMask, controlTexts, maskedStart, isUnbound } from './control-values';
+import { boundField, controlMask, controlTexts, isRichBox, maskedStart, isUnbound } from './control-values';
 import { parseMask } from '../../shared/expr/input-mask';
 import { editText } from '../datasheet/datasheet-cells';
 
@@ -76,5 +76,20 @@ describe('maskedStart (what a masked box starts from)', () => {
     expect(start('00:00', '1899-12-30 14:30:00')).toBe('14:30');
     const tel = (v: string) => maskedStart(parseMask('00-00'), sf('Tel', 'shortText'), v, fr);
     expect([tel('1234'), tel('12-34'), tel('+3312345'), tel('')]).toEqual(['1234', '12-34', null, '']);
+  });
+});
+
+describe('Text Format of a text box', () => {
+  const note = (props: Partial<FieldProps> = {}) => sf('Note', 'longText', props);
+  it('the box decides when it says plain or rich, else its Long Text field does', () => {
+    expect([isRichBox(bound('Note'), note()), isRichBox(bound('Note'), note({ textFormat: 'rich' }))]).toEqual([false, true]);
+    expect([isRichBox(bound('Note', { TextFormat: 'rich' }), note()), isRichBox(bound('Note', { TextFormat: 'plain' }), note({ textFormat: 'rich' }))]).toEqual([true, false]);
+    expect(isRichBox(bound('Note', { TextFormat: 'auto' }), note({ textFormat: 'rich' }))).toBe(true);
+    expect(isRichBox(bound('Nom', { TextFormat: 'rich' }), sf('Nom', 'shortText'))).toBe(false);   // rich text is a Long Text's
+  });
+  it('outside the rich editor (a datasheet, a list) a rich box shows its text, a plain one what is stored', () => {
+    const ctx = { locale: 'fr-FR', lang: 'fr' } as const;
+    expect(controlTexts(bound('Note', { TextFormat: 'rich' }), note(), '<div><b>gras</b></div>', undefined, ctx).display).toBe('gras');
+    expect(controlTexts(bound('Note', { TextFormat: 'plain' }), note({ textFormat: 'rich' }), '<b>gras</b>', undefined, ctx).display).toBe('<b>gras</b>');
   });
 });

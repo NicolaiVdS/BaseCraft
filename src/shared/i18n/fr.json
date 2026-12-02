@@ -1689,6 +1689,7 @@
     "AllowDeletions": "Suppression autorisée",
     "OrderBy": "Tri par",
     "InputMask": "Masque de saisie",
+    "TextFormat": "Format du texte",
     "ControlSource": "Source contrôle",
     "RowSourceType": "Origine source",
     "RowSource": "Contenu",
@@ -1867,6 +1868,11 @@
     "RowSourceType": {
       "tableQuery": "Table/Requête",
       "valueList": "Liste valeurs"
+    },
+    "TextFormat": {
+      "auto": "Comme le champ",
+      "plain": "Texte brut",
+      "rich": "Texte enrichi"
     },
     "PictureType": {
       "embedded": "Incorporé",

@@ -118,7 +118,8 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('AllowDeletions', 'data', 'bool', ['form'], true),
   p('OrderBy', 'data', 'text', ['form'], ''), // the sort the form opens with: `Field [DESC], ...` (form-props parseOrderBy)
   p('ControlSource', 'data', 'controlSource', [...BOUND, 'attachment'], ''), // a field name, or `=` + canonical expression
-  p('InputMask', 'data', 'text', ['textBox'], '', FORM_ONLY), // Access's mask syntax (expr/input-mask); a bound text box only
+  p('InputMask', 'data', 'text', ['textBox'], ''), // Access's mask syntax (expr/input-mask); a form: a bound text box is typed through it; a report: a text is shown through it
+  p('TextFormat', 'data', 'enum', ['textBox'], 'auto', { options: ['auto', 'plain', 'rich'] }), // on a Long Text field; auto: as the field says (rich-text showsRich)
   p('RowSourceType', 'data', 'enum', LISTS, 'tableQuery', { options: ['tableQuery', 'valueList'] }),
   p('RowSource', 'data', 'rowSource', LISTS, ''),
   p('BoundColumn', 'data', 'number', LISTS, 1, { min: 1, max: 20, integer: true }),

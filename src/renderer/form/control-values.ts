@@ -4,6 +4,7 @@ import { coerce, type CellInput, type SqlValue } from '../../shared/coerce';
 import { checkMasked, parseMask, type Mask } from '../../shared/expr/input-mask';
 import { infoOf } from '../../shared/expr/library';
 import { MASK_TYPES, sameName } from '../../shared/field-types';
+import { showsRich } from '../../shared/rich-text';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
 import { texts } from '../datasheet/datasheet-cells';
 
@@ -55,12 +56,13 @@ export function controlTexts(c: ControlDef, f: SourceField, stored: SqlValue, pe
   ctx: { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean }): { display: string; edit: string } {
   if (pending !== undefined) { const t = pending === null ? '' : String(pending); return { display: t, edit: t }; }
   const format = (typeof c.props.Format === 'string' && c.props.Format) || f.props.format;
-  const props = { ...f.props, format, decimalPlaces: dp(c.props.DecimalPlaces) ?? f.props.decimalPlaces, ...(controlMask(c, f) ? { inputMask: c.props.InputMask as string } : {}) };
+  const props = { ...f.props, format, decimalPlaces: dp(c.props.DecimalPlaces) ?? f.props.decimalPlaces, ...(controlMask(c, f) ? { inputMask: c.props.InputMask as string } : {}),
+    ...(f.type === 'longText' ? { textFormat: showsRich(c.props.TextFormat, f.props.textFormat) ? 'rich' as const : 'plain' as const } : {}) };
   const [display, edit] = texts({ ...f, props }, stored, ctx);
   return { display, edit };
 }
 
-/** A text box bound to a Long Text field whose Text Format is Rich Text: edited and shown as its HTML subset (rich-text.ts). */
+/** A text box bound to a Long Text field shown as Rich Text (the box's Text Format, else the field's): edited and shown as its HTML subset (rich-text.ts). */
 export function isRichBox(c: ControlDef, f: SourceField | null): boolean {
-  return c.kind === 'textBox' && f?.type === 'longText' && f.props.textFormat === 'rich';
+  return c.kind === 'textBox' && f?.type === 'longText' && showsRich(c.props.TextFormat, f.props.textFormat);
 }

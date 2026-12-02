@@ -1703,6 +1703,7 @@
     "AllowDeletions": "レコードの削除",
     "OrderBy": "並べ替え",
     "InputMask": "定型入力",
+    "TextFormat": "テキスト形式",
     "ControlSource": "コントロール ソース",
     "RowSourceType": "値集合タイプ",
     "RowSource": "値集合ソース",
@@ -1881,6 +1882,11 @@
     "RowSourceType": {
       "tableQuery": "テーブル/クエリ",
       "valueList": "値リスト"
+    },
+    "TextFormat": {
+      "auto": "フィールドに従う",
+      "plain": "テキスト",
+      "rich": "リッチ テキスト"
     },
     "PictureType": {
       "embedded": "埋め込み",

@@ -1725,6 +1725,7 @@
     "AllowDeletions": "Permitir eliminaciones",
     "OrderBy": "Ordenar por",
     "InputMask": "Máscara de entrada",
+    "TextFormat": "Formato de texto",
     "ControlSource": "Origen del control",
     "RowSourceType": "Tipo de origen de la fila",
     "RowSource": "Origen de la fila",
@@ -1903,6 +1904,11 @@
     "RowSourceType": {
       "tableQuery": "Tabla/Consulta",
       "valueList": "Lista de valores"
+    },
+    "TextFormat": {
+      "auto": "Como el campo",
+      "plain": "Texto sin formato",
+      "rich": "Texto enriquecido"
     },
     "PictureType": {
       "embedded": "Incrustada",

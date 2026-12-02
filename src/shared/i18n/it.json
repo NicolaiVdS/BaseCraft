@@ -1725,6 +1725,7 @@
     "AllowDeletions": "Consenti eliminazioni",
     "OrderBy": "Ordina per",
     "InputMask": "Maschera di input",
+    "TextFormat": "Formato testo",
     "ControlSource": "Origine controllo",
     "RowSourceType": "Tipo origine riga",
     "RowSource": "Origine riga",
@@ -1903,6 +1904,11 @@
     "RowSourceType": {
       "tableQuery": "Tabella/Query",
       "valueList": "Elenco valori"
+    },
+    "TextFormat": {
+      "auto": "Come il campo",
+      "plain": "Testo normale",
+      "rich": "Rich Text"
     },
     "PictureType": {
       "embedded": "Incorporata",
