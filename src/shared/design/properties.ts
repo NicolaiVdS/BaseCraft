@@ -30,7 +30,7 @@ const BOUND: ControlKind[] = ['textBox', 'checkBox', 'optionGroup', 'comboBox', 
 const LISTS: ControlKind[] = ['comboBox', 'listBox'];
 const TEXT: ControlKind[] = ['label', 'textBox', 'comboBox', 'listBox', 'commandButton', 'toggleButton'];
 const BOXED: ControlKind[] = ['label', 'textBox', 'comboBox', 'listBox', 'optionGroup', 'commandButton', 'toggleButton', 'rectangle', 'image', 'subform', 'navigationControl'];   // le graphique a ses propres lignes (ChartBack*, ChartBorder*)
-const BORDERED: ControlKind[] = ['label', 'textBox', 'checkBox', 'comboBox', 'listBox', 'optionGroup', 'rectangle', 'line', 'image', 'subform', 'attachment'];
+const BORDERED: ControlKind[] = ['label', 'textBox', 'checkBox', 'comboBox', 'listBox', 'optionGroup', 'rectangle', 'line', 'image', 'subform', 'attachment', 'commandButton'];
 /** Controls that take the keyboard focus in the tab order (Tab Stop, Tab Index, Status Bar Text). */
 const INPUTS: ControlKind[] = [...BOUND, 'commandButton'];
 const CLICKABLE: ControlKind[] = ['label', 'textBox', 'comboBox', 'listBox', 'checkBox', 'optionGroup', 'optionButton', 'commandButton', 'toggleButton', 'image', 'tabControl', 'chart'];
@@ -90,6 +90,12 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   }),
   p('BorderWidth', 'format', 'number', BORDERED, 0, { min: 0, max: 6, integer: true }), // px; 0 = hairline, drawn 1 px wide as in Access
   p('BorderColor', 'format', 'color', BORDERED, 'theme:border'),
+  p('Shape', 'format', 'enum', ['commandButton'], 'rounded', { options: ['rounded', 'rectangle'], ...FORM_ONLY }), // the corners; a printed button is a rectangle
+  // A command button under the pointer, then held down (form.css .frun-looks). Absent: Hover as the button is, Pressed as Hover.
+  p('HoverColor', 'format', 'color', ['commandButton'], undefined, FORM_ONLY),
+  p('PressedColor', 'format', 'color', ['commandButton'], undefined, FORM_ONLY),
+  p('HoverForeColor', 'format', 'color', ['commandButton'], undefined, FORM_ONLY),
+  p('PressedForeColor', 'format', 'color', ['commandButton'], undefined, FORM_ONLY),
   ...SIDES.flatMap((s) => [
     p(`GridlineStyle${s}`, 'format', 'enum', GRIDLINED, 'transparent', { options: ['transparent', 'solid', 'dashed', 'dotted'] }),
     p(`GridlineWidth${s}`, 'format', 'number', GRIDLINED, 1, { min: 0, max: 6, integer: true }),

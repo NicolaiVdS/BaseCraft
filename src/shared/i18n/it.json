@@ -1726,6 +1726,11 @@
     "OrderBy": "Ordina per",
     "InputMask": "Maschera di input",
     "TextFormat": "Formato testo",
+    "HoverColor": "Colore al passaggio",
+    "PressedColor": "Colore premuto",
+    "HoverForeColor": "Colore primo piano al passaggio",
+    "PressedForeColor": "Colore primo piano premuto",
+    "Shape": "Forma",
     "ControlSource": "Origine controllo",
     "RowSourceType": "Tipo origine riga",
     "RowSource": "Origine riga",
@@ -1904,6 +1909,10 @@
     "RowSourceType": {
       "tableQuery": "Tabella/Query",
       "valueList": "Elenco valori"
+    },
+    "Shape": {
+      "rounded": "Arrotondata",
+      "rectangle": "Rettangolo"
     },
     "TextFormat": {
       "auto": "Come il campo",

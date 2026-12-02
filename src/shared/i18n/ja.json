@@ -1704,6 +1704,11 @@
     "OrderBy": "並べ替え",
     "InputMask": "定型入力",
     "TextFormat": "テキスト形式",
+    "HoverColor": "ポイント時の色",
+    "PressedColor": "クリック時の色",
+    "HoverForeColor": "ポイント時の前景色",
+    "PressedForeColor": "クリック時の前景色",
+    "Shape": "図形",
     "ControlSource": "コントロール ソース",
     "RowSourceType": "値集合タイプ",
     "RowSource": "値集合ソース",
@@ -1882,6 +1887,10 @@
     "RowSourceType": {
       "tableQuery": "テーブル/クエリ",
       "valueList": "値リスト"
+    },
+    "Shape": {
+      "rounded": "角丸",
+      "rectangle": "四角形"
     },
     "TextFormat": {
       "auto": "フィールドに従う",

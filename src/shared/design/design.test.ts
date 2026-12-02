@@ -133,7 +133,7 @@ describe('property catalog', () => {
 
   it('in a report, every color default resolves to a light hex; a report text box draws no box', () => {
     const targets = [...SECTION_KINDS, ...CONTROL_KINDS] as const;
-    for (const p of PROPERTY_CATALOG.filter((x) => x.editor === 'color')) {
+    for (const p of PROPERTY_CATALOG.filter((x) => x.editor === 'color' && (!x.objects || x.objects.includes('report')))) {   // a form-only colour (a button under the pointer) has none in a report
       for (const target of targets.filter((x) => p.appliesTo.includes(x))) {
         expect(resolveColor(defaultFor(p, target, 'report'), 'light'), `${p.name} ${target}`).toMatch(/^#[0-9a-f]{6}$/);
       }

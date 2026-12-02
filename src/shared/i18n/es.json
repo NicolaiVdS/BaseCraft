@@ -1726,6 +1726,11 @@
     "OrderBy": "Ordenar por",
     "InputMask": "Máscara de entrada",
     "TextFormat": "Formato de texto",
+    "HoverColor": "Color al pasar el puntero",
+    "PressedColor": "Color presionado",
+    "HoverForeColor": "Color de primer plano al pasar el puntero",
+    "PressedForeColor": "Color de primer plano presionado",
+    "Shape": "Forma",
     "ControlSource": "Origen del control",
     "RowSourceType": "Tipo de origen de la fila",
     "RowSource": "Origen de la fila",
@@ -1904,6 +1909,10 @@
     "RowSourceType": {
       "tableQuery": "Tabla/Consulta",
       "valueList": "Lista de valores"
+    },
+    "Shape": {
+      "rounded": "Redondeada",
+      "rectangle": "Rectángulo"
     },
     "TextFormat": {
       "auto": "Como el campo",

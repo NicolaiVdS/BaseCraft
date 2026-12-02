@@ -1715,6 +1715,11 @@
     "OrderBy": "Sorteren op",
     "InputMask": "Invoermasker",
     "TextFormat": "Tekstindeling",
+    "HoverColor": "Aanwijskleur",
+    "PressedColor": "Kleur bij indrukken",
+    "HoverForeColor": "Voorgrondkleur bij aanwijzen",
+    "PressedForeColor": "Voorgrondkleur bij indrukken",
+    "Shape": "Vorm",
     "ControlSource": "Besturingselementbron",
     "RowSourceType": "Type rijbron",
     "RowSource": "Rijbron",
@@ -1893,6 +1898,10 @@
     "RowSourceType": {
       "tableQuery": "Tabel/query",
       "valueList": "Waardelijst"
+    },
+    "Shape": {
+      "rounded": "Afgerond",
+      "rectangle": "Rechthoek"
     },
     "TextFormat": {
       "auto": "Zoals het veld",

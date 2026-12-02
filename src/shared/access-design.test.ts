@@ -48,6 +48,20 @@ describe('measured on real applications (E4 task 6)', () => {
     expect([notAtLoad.doc.props.OrderBy, [...notAtLoad.ignored.keys()].sort()]).toEqual([undefined, ['OrderBy', 'OrderByOn', 'OrderByOnLoad']]);
     expect(form('OrderBy ="Nom"').doc.props.OrderBy).toBeUndefined();   // Order By On is off
   });
+  it('a command button: themed, its border, its corners and its colours under the pointer are carried; classic, the grey face Access draws', () => {
+    const themedForm = (controls: string) => `Begin Form\n Begin\n  Begin CommandButton\n   UseTheme =1\n   Shape =1\n   Gradient =12\n   BackColor =255\n   BorderColor =65280\n   HoverColor =16711680\n   PressedColor =8421504\n   HoverForeColor =16777215\n  End\n  Begin Section\n   Height =1000\n   Begin\n${controls}   End\n  End\n End\nEnd\n`;
+    const r = convertAccessDesign(themedForm(ctlBlock('CommandButton', 'A', '') + ctlBlock('CommandButton', 'B', '     Shape =0\n     Gradient =0\n     HoverColor =65535\n     BorderWidth =2\n     Shape =0\n')
+      + ctlBlock('CommandButton', 'C', '     UseTheme =0\n     BackColor =16711680\n     BorderColor =16711935\n     HoverColor =1\n') + ctlBlock('CommandButton', 'D', '     Gradient =5\n     Shape =4\n')), 'form');
+    const look = (n: string) => { const p = ctl(r.doc, n).props; return [p.BackColor, p.BorderColor, p.BorderWidth, p.Shape, p.HoverColor, p.PressedColor, p.HoverForeColor, p.PressedForeColor]; };
+    expect(look('A')).toEqual(['#ff0000', '#00ff00', undefined, undefined, '#0000ff', '#808080', '#ffffff', undefined]);   // the form's default button
+    expect(look('B')).toEqual(['#ff0000', '#00ff00', 2, 'rectangle', '#ffff00', '#808080', '#ffffff', undefined]);
+    expect(look('C')).toEqual(['#f0f0f0', undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(Object.fromEntries(r.ignored)).toEqual({ Gradient: 1, Shape: 1 });   // D: a gradient, a shape that is not a rectangle
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    // a form from before Access 2010 says nothing of Use Theme: classic
+    const old = convertAccessDesign(wrap(ctlBlock('CommandButton', 'A', '     BackColor =255\n     ForeColor =255\n')), 'form');
+    expect([ctl(old.doc, 'A').props.BackColor, ctl(old.doc, 'A').props.ForeColor, [...old.ignored.keys()]]).toEqual(['#f0f0f0', '#ff0000', []]);
+  });
   it('Text Format: a Rich Text box stays one; plain leaves the choice to the field', () => {
     const f = convertAccessDesign(wrap(ctlBlock('TextBox', 'R', '     TextFormat =1\n') + ctlBlock('TextBox', 'P', '     TextFormat =0\n')), 'form');
     expect([ctl(f.doc, 'R').props.TextFormat, ctl(f.doc, 'P').props.TextFormat, [...f.ignored.keys()]]).toEqual(['rich', undefined, []]);
@@ -85,7 +99,7 @@ describe('measured on real applications (E4 task 6)', () => {
     const keys = (r: ReturnType<typeof root>) => [...r.ignored.keys()].sort();
     const noise = ['AllowDesignChanges = NotDefault', 'ShowPageMargins =0', 'FitToScreen =1', 'DatasheetGridlinesColor12 =0', 'Left =100', 'Top =200', 'FilterOnLoad =0', 'AllowDatasheetView =0', 'DividingLines = NotDefault',
       'DatasheetFontName ="Calibri"', 'DatasheetFontHeight =11', 'DatasheetGridlinesBehavior =3'];
-    const text = ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
+    const text = ctlBlock('Label', 'L', '     TextFontFamily =34\n     TextFontCharSet =0\n') + ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
     expect(keys(root(noise, text))).toEqual(['AccessKey']);
     expect(keys(root(['Filter ="[A]=1"'], ctlBlock('TextBox', 'T', '     ControlSource ="A"\n     TextFormat =1\n     CurrencySymbol ="€"\n')))).toEqual([]);   // a filter not applied at opening; Rich Text is the box's Text Format
     expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual(['Filter', 'FilterOnLoad']);
@@ -98,10 +112,10 @@ describe('measured on real applications (E4 task 6)', () => {
   });
   it('pure bookkeeping is never counted, what has an effect still is', () => {
     const head = ['EventProcPrefix ="Form"', 'DisplayOnSharePointSite =1', 'NoSaveCTIWhenDisabled =1', 'GridY =24', 'TabularFamily =0', 'Cycle =1'].map((l) => ` ${l}\n`).join('');
-    const btn = ['ThemeFontIndex =1', 'QuickStyle =10', 'QuickStyleMask =-1', 'WebImagePaddingTop =1', 'WebImagePaddingBottom =1', 'WebImagePaddingLeft =1', 'WebImagePaddingRight =1', 'HoverColor =123'].map((l) => `     ${l}\n`).join('');
+    const btn = ['ThemeFontIndex =1', 'QuickStyle =10', 'QuickStyleMask =-1', 'WebImagePaddingTop =1', 'WebImagePaddingBottom =1', 'WebImagePaddingLeft =1', 'WebImagePaddingRight =1', 'HoverColor =123', 'Bevel =1'].map((l) => `     ${l}\n`).join('');
     const combo = '     RowSourceTypeInt =1\n     RowSourceType ="Value List"\n';
     const r = convertAccessDesign(`Begin Form\n${head} Begin\n  Begin Section\n   Height =1000\n   Begin\n${ctlBlock('CommandButton', 'B', btn)}${ctlBlock('ComboBox', 'C', combo)}   End\n  End\n End\nEnd\n`, 'form');
-    expect([...r.ignored.keys()].sort()).toEqual(['Cycle', 'HoverColor']);
+    expect([...r.ignored.keys()].sort()).toEqual(['Bevel', 'Cycle']);   // Hover Color: this button is a classic one, Access draws it grey whatever it says
   });
   it('ColumnWidth: a positive width is carried, -1 (the default) is not', () => {
     const d = convertAccessDesign(wrap(ctlBlock('TextBox', 'A', '     ColumnWidth =2400\n') + ctlBlock('TextBox', 'B', '     ColumnWidth =-1\n')), 'form');

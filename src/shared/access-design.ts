@@ -96,6 +96,7 @@ const SPECIAL: Record<string, Conv> = {
   ShowDatePicker: table(['never', 'forDates']),
   DecimalPlaces: (v) => (v === 255 ? 'auto' : typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 15 ? String(v) : undefined),
   RowSourceType: rowSourceType,
+  Shape: (v) => (v === 0 ? 'rectangle' : v === 1 ? null : undefined),   // 1: a rounded rectangle, what a button is here; the other shapes have no equivalent
   TextFormat: (v) => (v === 1 ? 'rich' : null),   // 0, plain: the field decides here
   InputMask: (v) => { try { parseMask(String(v)); return String(v); } catch { return undefined; } },   // a mask this engine does not read is counted
   OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 && x.get('OrderByOnLoad') !== 0 ? v : undefined),   // only a sort Access applies when the form opens
@@ -110,7 +111,7 @@ const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
-  'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
@@ -132,16 +133,24 @@ const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1
 // Pure bookkeeping, no visible effect: theme indexes, VBA's procedure prefix, web/SharePoint publishing, the design grid, quick-style presets (their colours are carried), the numeric twin of RowSourceType.
 // Also without effect once imported: what only the design views use (AllowDesignChanges, obsolete; ShowPageMargins, FitToScreen and a section's AutoHeight, Layout view), the twins
 // (UnicodeAccessKey of AccessKey, DatasheetGridlinesColor12 of DatasheetGridlinesColor) and the caches (ObjectPalette of a picture, BaseInfo of a RowSource, ColLCID).
-const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColLCID|CurrencySymbol)$/.test(n)
+const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColLCID|CurrencySymbol|TextFontFamily|TextFontCharSet)$/.test(n)
   || /(ThemeColorIndex|Tint|Shade)$/.test(n) || n.startsWith('Prt');
 /** A value that changes nothing here: a setting that is off for a thing BaseCraft does not have, the datasheet look of an object that never shows as a datasheet,
  *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width in a report. */
 const OFF_IS_NOTHING = new Set(['FilterOnLoad', 'OrderByOn', 'AllowDatasheetView', 'DividingLines']);
+// A command button Access draws in the classic way (Use Theme off, or a form from before Access 2010): the grey face of Windows, whatever
+// these say (measured: a form printed to PDF; face #f0f0f0, no Back Color, no Border Color).
+const THEMED_BUTTON = new Set(['BackColor', 'OldBorderStyle', 'BorderLineStyle', 'BorderWidth', 'BorderColor', 'HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor']);
+const CLASSIC_FACE = '#f0f0f0';
+const BUTTON_COLOURS = ['HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor'];
 function moot(n: string, target: PropertyTarget, kind: 'form' | 'report', x: X): boolean {
   const root = target === 'form' || target === 'report';
   if (OFF_IS_NOTHING.has(n) && root) return x.get(n) === 0 || (kind === 'report' && n !== 'FilterOnLoad' && n !== 'OrderByOn');   // a report has no datasheet view and no dividing lines
   if (/^Datasheet/.test(n) && root) return kind === 'report' || (x.get('DefaultView') !== 2 && x.get('AllowDatasheetView') === 0);
   if (n === 'Left' || n === 'Top') return root;
+  if (n === 'Gradient') return x.get(n) === 0;   // no gradient: the flat face a button has here
+  if (n === 'UseTheme') return target === 'commandButton' || x.get(n) === 1;   // a button: followed (THEMED_BUTTON); elsewhere the themed drawing is the one there is here
+  if (THEMED_BUTTON.has(n) && target === 'commandButton') return x.get('UseTheme') !== 1;
   if (n === 'Filter') return root && x.get('FilterOnLoad') === 0;   // the last filter used, not applied when the object opens
   if (n === 'TabIndex') return target === 'image';
   return n === 'ColumnWidth' && kind === 'report';
@@ -168,6 +177,7 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
     const d = descriptorFor(m.to, target)!;   // BorderStyle has a form descriptor and a control one
     if (m.to === 'BorderStyle' && (from === 'BorderStyle') !== (target === 'form')) continue;   // the form's BorderStyle (window) is not the controls' line style (OldBorderStyle)
     if (!d.appliesTo.includes(target) || (d.objects && !d.objects.includes(kind)) || (from === 'Width' && target !== 'form' && target !== 'report')) continue;
+    if (target === 'commandButton' && THEMED_BUTTON.has(from) && x.get('UseTheme') !== 1) { if (from === 'BackColor') props.BackColor = CLASSIC_FACE; continue; }   // a classic button: not drawn from these (moot)
     const own = b.props.has(from);
     if (d.default === undefined && !own) continue;   // no default to compare with: only what the object says
     const raw = x.get(from);
@@ -184,6 +194,12 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
     const bytes = own && sniffPicture(own) ? own : dib && dibToPng(dib, PICTURE_MAX_BYTES);
     const format = bytes && bytes.length <= PICTURE_MAX_BYTES ? sniffPicture(bytes) : null;
     if (bytes && format) { props.Picture = pictureDataUrl(format, bytes); for (const n of ['PictureData', 'ImageData', 'Picture', 'PictureType']) done.add(n); }
+  }
+  if (target === 'commandButton' && kind === 'form' && x.get('UseTheme') === 1) {   // a themed button's colours under the pointer and held down, its own or its form's default
+    for (const n of BUTTON_COLOURS) {
+      const v = x.get(n), c = typeof v === 'number' ? rgb(v) : undefined;
+      if (c) { props[n] = c; done.add(n); }
+    }
   }
   if (target === 'textBox' || target === 'comboBox') {   // conditional formatting: ConditionalFormat14 holds every rule, ConditionalFormat (alone in an older file) the first three
     const names = ['ConditionalFormat', 'ConditionalFormat14'].filter((n) => b.props.has(n));

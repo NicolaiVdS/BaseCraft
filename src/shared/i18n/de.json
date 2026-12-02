@@ -1715,6 +1715,11 @@
     "OrderBy": "Sortiert nach",
     "InputMask": "Eingabeformat",
     "TextFormat": "Textformat",
+    "HoverColor": "Hoverfarbe",
+    "PressedColor": "Farbe bei Gedrückt",
+    "HoverForeColor": "Hovervordergrundfarbe",
+    "PressedForeColor": "Vordergrundfarbe bei Gedrückt",
+    "Shape": "Form",
     "ControlSource": "Steuerelementinhalt",
     "RowSourceType": "Herkunftstyp",
     "RowSource": "Datensatzherkunft",
@@ -1893,6 +1898,10 @@
     "RowSourceType": {
       "tableQuery": "Tabelle/Abfrage",
       "valueList": "Wertliste"
+    },
+    "Shape": {
+      "rounded": "Abgerundet",
+      "rectangle": "Rechteck"
     },
     "TextFormat": {
       "auto": "Wie das Feld",

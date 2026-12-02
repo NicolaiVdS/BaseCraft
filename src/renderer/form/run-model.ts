@@ -2,7 +2,7 @@
 // option choisie d'un groupe d'options.
 import type { CSSProperties } from 'react';
 import type { SqlValue } from '../../shared/coerce';
-import { colorCss, type ColorValue } from '../../shared/design/colors';
+import { colorCss, isColorValue, type ColorValue } from '../../shared/design/colors';
 import type { FormatCondition } from '../../shared/design/format-conditions';
 import type { Mode, Theme } from '../../shared/design/theme';
 import { flattenControls, type ControlDef, type ControlKind, type DesignDoc, type SectionDef } from '../../shared/design/model';
@@ -99,6 +99,7 @@ export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
     if (b === 'transparent') st.borderStyle = 'none';
     else Object.assign(st, { borderStyle: b, borderWidth: Math.max(1, Number(prop(c, 'BorderWidth')) || 0), borderColor: color(c, 'BorderColor', ctx) });   // 0: a hairline (A5)
   }
+  if (applies(c, 'Shape') && prop(c, 'Shape') === 'rectangle') st.borderRadius = 0;
   if (applies(c, 'FontName')) {
     const name = String(prop(c, 'FontName') || 'Inter');
     const f = resolveFont(name, ctx?.theme);
@@ -110,8 +111,23 @@ export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
       textDecoration: prop(c, 'FontUnderline') === true ? 'underline' : 'none',
     });
   }
+  Object.assign(st, buttonLooks(c, st, ctx));
   // Control Margins: the text inset, only on the text-bearing kinds; added to the stylesheet's own inset (--bc-ix/--bc-iy, 0 in print); a side at 0 adds nothing
   return Object.assign(st, marginInset(c));
+}
+
+/** The CSS variable a button with colours of its own under the pointer carries (CommandButtonCtl then takes the class `frun-looks`). */
+export const HOVER_VAR = '--bc-hover-back';
+/** A command button's colours under the pointer and held down, as the CSS variables form.css reads; none when it sets none of
+ *  the four. Each one falls back: Hover on the button's own colour, Pressed on Hover. A transparent face (Back Style) stays so. */
+function buttonLooks(c: ControlDef, look: CSSProperties, ctx?: ThemeCtx): CSSProperties {
+  if (!applies(c, 'HoverColor')) return {};
+  const own = (n: string) => (isColorValue(c.props[n]) ? color(c, n, ctx) : undefined);
+  const hover = own('HoverColor'), pressed = own('PressedColor'), hoverFore = own('HoverForeColor'), pressedFore = own('PressedForeColor');
+  if (!hover && !pressed && !hoverFore && !pressedFore) return {};
+  const back = String(look.background), fore = String(look.color), flat = back === 'transparent';
+  const hb = flat ? back : hover ?? back, hf = hoverFore ?? fore;
+  return { [HOVER_VAR]: hb, '--bc-hover-fore': hf, '--bc-pressed-back': flat ? back : pressed ?? hb, '--bc-pressed-fore': pressedFore ?? hf } as CSSProperties;
 }
 
 /** Control Margins as CSS padding (the text inset; the box keeps its size). */

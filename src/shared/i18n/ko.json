@@ -1704,6 +1704,11 @@
     "OrderBy": "정렬 기준",
     "InputMask": "입력 마스크",
     "TextFormat": "텍스트 형식",
+    "HoverColor": "가리킬 때 색",
+    "PressedColor": "누를 때 색",
+    "HoverForeColor": "가리킬 때 전경색",
+    "PressedForeColor": "누를 때 전경색",
+    "Shape": "도형",
     "ControlSource": "컨트롤 원본",
     "RowSourceType": "행 원본 형식",
     "RowSource": "행 원본",
@@ -1882,6 +1887,10 @@
     "RowSourceType": {
       "tableQuery": "테이블/쿼리",
       "valueList": "값 목록"
+    },
+    "Shape": {
+      "rounded": "둥근 모서리",
+      "rectangle": "직사각형"
     },
     "TextFormat": {
       "auto": "필드와 동일",

@@ -148,7 +148,17 @@ try {
         Write-Utf8 (Join-Path $Out $file) ([string]$o.q.SQL)
         $objects.Add([ordered]@{ type = $type; name = $name; file = $file; queryType = [int]$o.q.Type; connect = ([string]$o.q.Connect).Split(';')[0]; returnsRecords = [bool]$o.q.ReturnsRecords })
       } else {
-        if (-not $scratch) { $app.NewCurrentDatabase((Join-Path $work 'scratch.accdb')); $scratch = $true }
+        if (-not $scratch) {
+          $app.NewCurrentDatabase((Join-Path $work 'scratch.accdb')); $scratch = $true
+          # The source's theme first: its resources (a table, so nothing of the source runs) and the name of its theme. An object brought
+          # into a base that has another theme is saved with that theme's fonts and colours in place of its own (measured against
+          # SaveAsText run in the source itself: Calibri came out as Aptos, the colours as those of the Office of the day).
+          try {
+            $app.DoCmd.TransferDatabase(0, 'Microsoft Access', $copy, 0, 'MSysResources', 'MSysResources')
+            $theme = Prop $dao 'Theme Resource Name'
+            if ($null -ne $theme) { $s = $app.CurrentDb(); $s.Properties.Append($s.CreateProperty('Theme Resource Name', 10, [string]$theme)) }
+          } catch { }   # a file from before themes has neither: its objects are saved as they are
+        }
         $k = $o.k
         $app.DoCmd.TransferDatabase(0, 'Microsoft Access', $copy, $k[2], $name, $name)
         $file = "$($k[3])/$($seq[$type]).$($k[4])"

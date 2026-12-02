@@ -1690,6 +1690,11 @@
     "OrderBy": "Tri par",
     "InputMask": "Masque de saisie",
     "TextFormat": "Format du texte",
+    "HoverColor": "Couleur pointage",
+    "PressedColor": "Couleur enfoncé",
+    "HoverForeColor": "Couleur texte pointage",
+    "PressedForeColor": "Couleur texte enfoncé",
+    "Shape": "Forme",
     "ControlSource": "Source contrôle",
     "RowSourceType": "Origine source",
     "RowSource": "Contenu",
@@ -1868,6 +1873,10 @@
     "RowSourceType": {
       "tableQuery": "Table/Requête",
       "valueList": "Liste valeurs"
+    },
+    "Shape": {
+      "rounded": "Arrondie",
+      "rectangle": "Rectangle"
     },
     "TextFormat": {
       "auto": "Comme le champ",

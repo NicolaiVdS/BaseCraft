@@ -1737,6 +1737,11 @@
     "OrderBy": "Uporządkuj według",
     "InputMask": "Maska wprowadzania",
     "TextFormat": "Format tekstu",
+    "HoverColor": "Kolor po wskazaniu",
+    "PressedColor": "Kolor po naciśnięciu",
+    "HoverForeColor": "Kolor pierwszego planu po wskazaniu",
+    "PressedForeColor": "Kolor pierwszego planu po naciśnięciu",
+    "Shape": "Kształt",
     "ControlSource": "Źródło formantu",
     "RowSourceType": "Typ źródła wierszy",
     "RowSource": "Źródło wierszy",
@@ -1915,6 +1920,10 @@
     "RowSourceType": {
       "tableQuery": "Tabela/kwerenda",
       "valueList": "Lista wartości"
+    },
+    "Shape": {
+      "rounded": "Zaokrąglony",
+      "rectangle": "Prostokąt"
     },
     "TextFormat": {
       "auto": "Jak w polu",

@@ -11,7 +11,7 @@ import { ctlAttrs, hasLabel, labelTarget, type RunCtx } from './controls/run-ctx
 import { twipsToPx } from '../designer/units';
 import { BUILTIN_THEMES, DEFAULT_THEME, shade } from '../../shared/design/theme';
 import { cssFamily } from '../../shared/fonts';
-import { controlEnabled, controlLook, controlStyle, gridlineStyle, errorsByControl, layoutLabels, optionGroupValue, tabSequence } from './run-model';
+import { controlEnabled, controlLook, controlStyle, gridlineStyle, errorsByControl, HOVER_VAR, layoutLabels, optionGroupValue, tabSequence } from './run-model';
 
 const ctl = (kind: ControlKind, name: string, props: Record<string, unknown> = {}, at = { left: 0, top: 0, width: 1000, height: 300 }): ControlDef =>
   ({ kind, name, ...at, props });
@@ -218,5 +218,26 @@ describe('style with the effective theme (F2)', () => {
   it('a theme font that is not embedded falls back without throwing', () => {
     const odd = { ...second, fonts: { name: 'x', major: 'Comic Sans MS', minor: 'Comic Sans MS' } };
     expect(() => controlStyle(box, { theme: odd, mode: 'light' })).not.toThrow();
+  });
+});
+
+describe('a command button: border, corners, colours under the pointer and held down', () => {
+  it('the hairline border of every control unless it says otherwise; Shape rectangle squares its corners', () => {
+    const plain = controlLook(ctl('commandButton', 'B'));
+    expect([plain.borderStyle, plain.borderWidth, plain.borderRadius, HOVER_VAR in plain]).toEqual(['solid', 1, undefined, false]);
+    const look = controlLook(ctl('commandButton', 'B', { BorderColor: '#00ff00', BorderWidth: 3, Shape: 'rectangle' }));
+    expect([look.borderColor, look.borderWidth, look.borderRadius]).toEqual(['#00ff00', 3, 0]);
+    expect(controlLook(ctl('commandButton', 'B', { BorderStyle: 'transparent' })).borderStyle).toBe('none');
+  });
+  it('Hover falls back on the button\'s own colour, Pressed on Hover; a transparent face stays so; a toggle button has none', () => {
+    const vars = (props: Record<string, unknown>, kind: ControlKind = 'commandButton') => {
+      const l = controlLook(ctl(kind, 'B', props)) as Record<string, unknown>;
+      return [l['--bc-hover-back'], l['--bc-hover-fore'], l['--bc-pressed-back'], l['--bc-pressed-fore']];
+    };
+    expect(vars({ BackColor: '#111111', ForeColor: '#222222', HoverColor: '#333333' })).toEqual(['#333333', '#222222', '#333333', '#222222']);
+    expect(vars({ BackColor: '#111111', ForeColor: '#222222', PressedColor: '#444444', HoverForeColor: '#555555', PressedForeColor: '#666666' })).toEqual(['#111111', '#555555', '#444444', '#666666']);
+    expect(vars({ BackStyle: 'transparent', ForeColor: '#222222', HoverColor: '#333333', PressedColor: '#444444' })).toEqual(['transparent', '#222222', 'transparent', '#222222']);
+    expect(vars({ HoverColor: 'red' })).toEqual([undefined, undefined, undefined, undefined]);   // not a colour BaseCraft holds
+    expect(vars({ HoverColor: '#333333' }, 'toggleButton')).toEqual([undefined, undefined, undefined, undefined]);
   });
 });

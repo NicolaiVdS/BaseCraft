@@ -1690,6 +1690,11 @@
     "OrderBy": "Order By",
     "InputMask": "Input Mask",
     "TextFormat": "Text Format",
+    "HoverColor": "Hover Color",
+    "PressedColor": "Pressed Color",
+    "HoverForeColor": "Hover Fore Color",
+    "PressedForeColor": "Pressed Fore Color",
+    "Shape": "Shape",
     "ControlSource": "Control Source",
     "RowSourceType": "Row Source Type",
     "RowSource": "Row Source",
@@ -1868,6 +1873,10 @@
     "RowSourceType": {
       "tableQuery": "Table/Query",
       "valueList": "Value List"
+    },
+    "Shape": {
+      "rounded": "Rounded",
+      "rectangle": "Rectangle"
     },
     "TextFormat": {
       "auto": "As the field",

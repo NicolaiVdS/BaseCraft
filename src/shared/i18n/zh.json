@@ -1704,6 +1704,11 @@
     "OrderBy": "排序依据",
     "InputMask": "输入掩码",
     "TextFormat": "文本格式",
+    "HoverColor": "悬停颜色",
+    "PressedColor": "按下颜色",
+    "HoverForeColor": "悬停前景色",
+    "PressedForeColor": "按下前景色",
+    "Shape": "形状",
     "ControlSource": "控件来源",
     "RowSourceType": "行来源类型",
     "RowSource": "行来源",
@@ -1882,6 +1887,10 @@
     "RowSourceType": {
       "tableQuery": "表/查询",
       "valueList": "值列表"
+    },
+    "Shape": {
+      "rounded": "圆角",
+      "rectangle": "矩形"
     },
     "TextFormat": {
       "auto": "与字段相同",
