@@ -42,6 +42,12 @@ describe('field controls', () => {
     expect(c.top + c.height).toBe(MAX_TWIPS); expect(c.left + c.width).toBe(MAX_TWIPS); expect(c.children![0].top).toBe(c.top);
   });
   it('check box is narrow', () => expect(boundControlWithLabel(doc, field('Actif', { type: 'yesNo' }), { section: 0, left: 2000, top: 0 }, opts)[0]).toMatchObject({ kind: 'checkBox', width: 284 }));
+  it('a Long Text field: New Line In Field in a form, as in the forms Access builds; nothing in a report', () => {
+    const at = { section: 0, left: 2000, top: 0 }, note = field('Note', { type: 'longText' });
+    expect(boundControlWithLabel(doc, note, at, opts)[0].props.EnterKeyBehavior).toBe('newLine');
+    expect(boundControlWithLabel(doc, field('Ville'), at, opts)[0].props).not.toHaveProperty('EnterKeyBehavior');
+    expect(boundControlWithLabel(doc, note, at, { ...opts, objectKind: 'report' })[0].props).not.toHaveProperty('EnterKeyBehavior');
+  });
   it('lookup copied one to one', () => {
     const [v] = boundControlWithLabel(doc, field('Pays', { lookup: { kind: 'values', values: ['FR', 'BE'], limitToList: true, columnCount: 1, columnWidths: [0, 1417], boundColumn: 1 } }),
       { section: 0, left: 2000, top: 0 }, opts);

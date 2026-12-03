@@ -9,7 +9,8 @@ export interface EditKey {
   editing: boolean;       // R3's edit mode (a grid: its editor is open)
   grid: boolean;          // a Glide grid (Up/Down are records there, Glide's own)
   continuous: boolean;    // Continuous Forms view (R7)
-  multiline: boolean;     // a textarea (Enter, Up/Down stay in the text)
+  multiline: boolean;     // a textarea (Up/Down stay in the text)
+  newLine: boolean;       // Enter makes a new line there (a text box whose Enter Key Behavior is New Line In Field)
 }
 export type EditMove =
   | { to: 'pass' }                                   // the key does what it does today
@@ -25,7 +26,7 @@ const PASS: EditMove = { to: 'pass' };
 export function editKey(k: EditKey, p: EditPrefs): EditMove {
   if (k.composing || k.ctrl || k.alt || k.meta || k.shift) return PASS;
   if (k.key === 'Enter') {
-    if (k.multiline) return PASS;
+    if (k.newLine) return PASS;
     return p.moveAfterEnter === 'nextField' ? { to: 'field', dir: 1, stopAtEnds: false } : p.moveAfterEnter === 'nextRecord' ? { to: 'record', dir: 1 } : { to: 'stay' };
   }
   if (k.key === 'F2') return { to: 'caret', at: k.editing ? 'all' : 'end' };

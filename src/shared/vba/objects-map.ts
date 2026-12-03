@@ -8,12 +8,13 @@ import { CONTROL_METHODS, CONTROL_PROPS, FORM_METHODS, FORM_PROPS, RECORDSET_MEM
 import { callE, cond, expr, fail, pyStr, TodoErr, varRef, type Ctx, type E, type TodoReason, type Ty } from './emit-expr'
 import { walk } from './emit'
 import { classMember, memberAccess } from './classes'
-import { accessIdent, byAccessIdent } from './symbols'
+import { accessIdent, byAccessIdent, pyIdent } from './symbols'
 
 type Kind = 'me' | 'forms' | 'form' | 'ctl' | 'db' | 'rs' | 'docmd' | 'fn' | 'val' | 'bound' | 'oos' | 'tv' | 'screen' | 'qd'
 /** `py`: Python text. `val`: a read value (`lv`: it can be assigned). `bound`: `base.name` waiting for its arguments. `oos`: an object we do not map.
- *  `valueOnly`: a field of the record source that has no control (it only has a value). `tv`: TempVars. `qd`: a query definition (`db.query_def`). */
-interface Node { k: Kind; py: string; ty?: Ty; lv?: boolean; exact?: boolean; answer?: boolean; field?: boolean; base?: Node; name?: string; reason?: TodoReason; valueOnly?: boolean }
+ *  `valueOnly`: a field of the record source that has no control (it only has a value). `tv`: TempVars. `qd`: a query definition (`db.query_def`).
+ *  `proc`: a `bound` whose name is a Public procedure of a form's module, reached through the form (`form.Proc(args)`). */
+interface Node { k: Kind; py: string; ty?: Ty; lv?: boolean; exact?: boolean; answer?: boolean; field?: boolean; base?: Node; name?: string; reason?: TodoReason; valueOnly?: boolean; proc?: boolean }
 
 /** Methods and properties of Access's Form and Report objects (Microsoft Learn, office/vba/api/access.form and access.report, plus older names):
  *  `Me.X` naming one that BaseCraft does not have is a TODO, any other unknown `Me.X` can only be a field of the record source. */
@@ -269,9 +270,14 @@ function formMember(b: Node, name: string, c: Ctx): Node {
   if (FORM_METHODS.includes(m)) return { k: 'bound', py: '', base: b, name }
   if (f === 'undo') return { k: 'bound', py: '', base: b, name: 'UndoRecord' } // `Me.Undo` gives back the record as it was
   if (ACCESS_FORM_MEMBERS.has(f)) return fail('unknownMember') // a member of Access's forms that BaseCraft does not have
-  // a Public procedure of a form's own module reached through the form (`Me.Parent.Recalc`, `Forms!F.Total2`) is no control: `me` would not be that form in it
-  if (b.k === 'form' && [...c.env.modules.values()].some((x) => (x.kind === 'form' || x.kind === 'report') && x.publics.some((p) => foldName(p) === f))) return fail('unknownMember')
-  if (b.k === 'form') return ctlOf(b, name, c) // other forms' controls are unknown here: mapped by name
+  if (b.k === 'form') {
+    // a Public procedure of a form's own module reached through the form (`Me.Parent.Recalc`, `Forms!F.Total2`) is no control: `form.Proc()` runs it, `me`
+    // being that form in it. Which form is not known here: the name is taken where any form's module has it (a report's is not reached this way).
+    const owners = [...c.env.modules.values()].filter((x) => (x.kind === 'form' || x.kind === 'report') && x.publics.some((p) => foldName(p) === f))
+    const pub = owners.find((x) => x.kind === 'form')?.publics.find((p) => foldName(p) === f)
+    if (owners.length) return pub ? { k: 'bound', py: '', base: b, name: pub, proc: true } : fail('unknownMember')
+    return ctlOf(b, name, c) // other forms' controls are unknown here: mapped by name
+  }
   // neither a control nor a member of the form: a field of the record source. Certain only when its fields are not known (a query, an SQL text) and the
   // name is not one VBA may have rewritten (`A_B` can be the field `A B`).
   return !c.env.form?.fields.length && !name.includes('_') ? { ...ctlOf(b, name, c), valueOnly: true } : fail('unknownMember')
@@ -564,6 +570,7 @@ function callBound(b: Node, args: Arg[], c: Ctx): Node {
       noArgs(args)
       return val(`${base.py}.${m}()`)
     case 'me': case 'form':
+      if (b.proc) return val(`${ref(base.py, pyIdent(name))}(${argTexts(args, c)})`)
       if (f === 'controls') return byKey(base, keyArg(args), c)
       if (m === 'requery' && args.length > 1) return fail('approx')
       return val(`${base.py}.${m}(${argTexts(args, c)})`)

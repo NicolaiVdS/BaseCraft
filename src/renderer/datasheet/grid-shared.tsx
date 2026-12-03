@@ -190,7 +190,7 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
           key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, composing: false,
           caret: entry ? { start: entry.selectionStart ?? 0, end: entry.selectionEnd ?? 0, length: entry.value.length }
             : text === null ? null : { start: 0, end: text.length, length: text.length },
-          editing, grid: true, continuous: false, multiline: false,
+          editing, grid: true, continuous: false, multiline: false, newLine: false,
         }, s);
       if (m.to === 'pass') {
         if (stray) typeInto(e);

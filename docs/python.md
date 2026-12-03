@@ -150,6 +150,7 @@ The code the VBA converter writes uses these; they work in any function.
 | `form.recordset` | The form's records (with its sort, filter and Where Condition) as a recordset that starts on the form's current record and is tied to the form, as `Me.Recordset` in Access: `move_first/last/next/previous`, `find_first` and `bookmark = ...` move the form. Walking it with `for row in rs` only reads. Past the last (or before the first) record the form stays on it. |
 | `form.recordset_clone` | The same records, starting on the form's current record, but independent: moving it does not move the form. |
 | `form.parent` (`me.parent`) | The form that shows this one in a subform control, as `Me.Parent` in Access: `me.parent.Total.requery()`, `me.parent.Name.value`. In the procedures of a form shown in a subform control, `me` is that subform (the one of the record on screen), and `screen.active_form` is the form that holds it. A form that is in no subform control raises an error. Read-only. |
+| `form.MyProc(args)` (`me.parent.MyProc()`, `forms.F.MyProc(1)`) | Runs the procedure `MyProc` of that form's own module (`Form_F`) and gives its result, as `Me.Parent.MyProc` or `Forms!F.MyProc` in Access. In that procedure `me` is that form, not the form whose event is running. The form must be open, and the name must not be one of the form's own members (`requery`, `filter`...). |
 | a control named like a form member (`caption`, `filter`, `dirty`, `bookmark`, `record_source`, `recordset`...) | Reach it as `forms.F["caption"]` or `me["caption"]`: the attribute is the form's property. |
 | `form.refresh()` | Shows the changes others made to the current record. |
 | `ctl.requery()`, `ctl.set_focus()` | A control's actions. |
@@ -273,7 +274,7 @@ From 0.8.0, when you import an Access database, BaseCraft converts its VBA to Py
 - An argument left out (`Edit t, , 3`): the arguments after it are passed by name, for a procedure of the database or a method of a class module. A `.Name` or `!Field` written after a space is a member of the `With` object, as in VBA.
 - `Me.Field` for a field of the record source that has no control, when the form is based on a query or an SQL text (the fields of a table are known, and a name that is none of them gets a TODO). A name VBA writes with `_` for a control or field whose name has a space or another character (`Me.Customer_ID` for `Customer ID`) is found; a name with `_` that matches nothing gets a TODO. `Me.MyProc` calls the module's own procedure, and `Me.Undo` is `me.undo_record()`.
 - A recordset behind a property or a method of a class module, or a Function, declared `As DAO.Recordset`: its members are converted as a recordset's.
-- `Me.Parent` in the code of a form shown in a subform control (`Me.Parent.Total.Requery`, `Me.Parent.Form.Name`, `Set f = Me.Parent`) to `me.parent`. A procedure of the parent's own module called through it (`Me.Parent.MyProc`) gets a TODO.
+- `Me.Parent` in the code of a form shown in a subform control (`Me.Parent.Total.Requery`, `Me.Parent.Form.Name`, `Set f = Me.Parent`) to `me.parent`. A Public procedure of a form's own module called through the form (`Me.Parent.MyProc 1`, `x = Forms!F.MyFunc(2)`) becomes `me.parent.MyProc(1)`, `forms.F.MyFunc(2)`: it runs with `me` being that form. An argument passed by name there gets a TODO.
 - `CurrentDb.QueryDefs("q")` with `.Parameters("p") = v`, `.Parameters!p`, `qdf!p` and `.OpenRecordset` to `db.query_def("q")`. A parameter or a query chosen by its number, the query's `SQL` and `Execute` get a TODO.
 - `TempVars` (`TempVars!x`, `TempVars("x")`, `.Add`, `.Remove`, `.RemoveAll`) to `tempvars`; `Screen.ActiveForm` and `Screen.ActiveControl`; `Beep` and `Debug.Print`. `Quit` and `Application.Quit` get a TODO: converted, they would close BaseCraft whenever a check that is not converted (a file, a linked table) answers no.
 - `Split`, `Join`, `UBound`, `LBound`, `InStrRev`, `Asc`, `Chr`, `Array`, and `ReDim Preserve` of an array with one dimension. The DAO and comparison constants (`dbOpenDynaset`, `vbBinaryCompare`...) and the Access constants BaseCraft knows (`acNewRec`, `acCmdSaveRecord`...) are their numbers when used as values.
@@ -286,7 +287,7 @@ From 0.8.0, when you import an Access database, BaseCraft converts its VBA to Py
 |---|---|
 | `unparsed` | BaseCraft did not understand the statement. |
 | `unknownName` | The name is not a procedure, variable, constant or function BaseCraft knows (for example a procedure that lives in a library). |
-| `unknownMember` | A property or method of a form, control or object that has no equivalent in BaseCraft. The most common case is DAO chains through `CurrentDb`, such as `QueryDefs`, `Parameters` and `Fields`. |
+| `unknownMember` | A property or method of a form, control or object that has no equivalent in BaseCraft, for example `Me.AllowEdits` or the `SQL` of a query definition. |
 | `office` | Automation of Excel, Word or another Office program. |
 | `createObject` | `CreateObject` or `GetObject`: BaseCraft cannot start other programs. |
 | `shell` | `Shell`, `Environ`, `WScript` or another call to the operating system. |

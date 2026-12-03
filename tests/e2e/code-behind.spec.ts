@@ -112,6 +112,7 @@ test('the module follows its form: rename, copy, delete; a name giving the same 
 // a form shown in a subform control: `me` in its procedures is that instance, `me.parent` the form that holds it
 const SUB_SOURCE = [
   'def cmdUp_Click():', '    me.parent.Remarque.value = f"{me.parent.Nom.value}:{me.Montant.value}"', '',
+  'def cmdProc_Click():', '    me.Charge.value = me.parent.Marque(me.Montant.value)', '',   // a procedure of the module of the form that holds it
   'def Form_Open():', '    me.cmdUp.caption = "Haut"', '',
   'def Form_Load():', '    me.Charge.value = "oui"', '',
   'def Form_Current():', '    me.Courant.value = me.Montant.value', ''].join('\n')
@@ -119,19 +120,19 @@ const EVENTS = { OnOpen: '[Event Procedure]', OnLoad: '[Event Procedure]', OnCur
 const bound = (table: string, controls: ControlDef[], props: Record<string, unknown> = {}): DesignDoc => ({ ...form(controls, { Width: 9000, ...props }), recordSource: { kind: 'table', name: table } })
 // `holder`: an event of FFiche whose procedure writes in the form of its subform control
 const subBase = (holder?: 'Load' | 'Current') => seedBase('code-behind-subform', (db) => {
-  if (holder) {
-    const h = saveObject(db, 'module', 'Form_FFiche', { formatVersion: '1.0', source: `def Form_${holder}():\n    me.Lignes.form.cmdUp.caption = "Fiche"\n`,
-      exports: [{ name: `Form_${holder}`, params: [] }] }, null)
-    if (!h.ok) throw new Error(h.reason)
-  }
+  const h = saveObject(db, 'module', 'Form_FFiche', { formatVersion: '1.0',
+    source: `${holder ? `def Form_${holder}():\n    me.Lignes.form.cmdUp.caption = "Fiche"\n\n` : ''}def Marque(texte):\n    me.Remarque.value = f"{me.name}:{me.Nom.value}:{texte}"\n    return me.Nom.value\n`,
+    exports: [...(holder ? [{ name: `Form_${holder}`, params: [] }] : []), { name: 'Marque', params: ['texte'] }] }, null)
+  if (!h.ok) throw new Error(h.reason)
   createTable(db, t('Clients', [f('N°', 'autoNumber'), f('Nom', 'shortText')]))
   createTable(db, t('Commandes', [f('N°', 'autoNumber'), f('Client', 'number', { numberSize: 'longInteger' }), f('Montant', 'number', { numberSize: 'longInteger' })]))
   db.exec(`INSERT INTO "Clients"("Nom") VALUES ('Dupont'), ('Martin')`)
   db.exec(`INSERT INTO "Commandes"("Client", "Montant") VALUES (2, 20), (1, 10)`)   // alone, FLignes starts on 20; under Dupont, on 10
   const m = saveObject(db, 'module', 'Form_FLignes', { formatVersion: '1.0', source: SUB_SOURCE,
-    exports: ['cmdUp_Click', 'Form_Open', 'Form_Load', 'Form_Current'].map((name) => ({ name, params: [] })) }, null)
+    exports: ['cmdUp_Click', 'cmdProc_Click', 'Form_Open', 'Form_Load', 'Form_Current'].map((name) => ({ name, params: [] })) }, null)
   if (!m.ok) throw new Error(m.reason)
   seedForm(db, 'FLignes', bound('Commandes', [box('textBox', 'Montant', 100, { ControlSource: 'Montant' }), box('commandButton', 'cmdUp', 600, { Caption: 'Up', OnClick: '[Event Procedure]' }),
+    { ...box('commandButton', 'cmdProc', 600, { Caption: 'Proc', OnClick: '[Event Procedure]' }), left: 4100, width: 800 },
     box('textBox', 'Charge', 1100), box('textBox', 'Courant', 1600)], EVENTS))
   seedForm(db, 'FFiche', bound('Clients', [box('textBox', 'Nom', 100, { ControlSource: 'Nom' }), box('textBox', 'Remarque', 500),
     { kind: 'subform', name: 'Lignes', left: 100, top: 1000, width: 5000, height: 1300, props: { SourceObject: 'FLignes', LinkMasterFields: 'N°', LinkChildFields: 'Client' } }],
@@ -147,6 +148,20 @@ test('in a subform, me is the subform and me.parent the form that holds it', asy
     await expect(ctl('Montant')).toHaveValue('10', { timeout: 60_000 })
     await ctl('cmdUp').click()
     await expect(ctl('Remarque')).toHaveValue('Dupont:10', { timeout: 120_000 })
+  } finally { await app.close() }
+})
+
+test("a subform's code runs a procedure of the module of the form that holds it (me.parent.Proc): me is that form in it, and its result comes back", async () => {
+  test.setTimeout(240_000)
+  const { app, page } = await launchApp({ env: { BASECRAFT_REGION: 'fr-FR' }, args: [subBase()] })
+  try {
+    await page.getByTestId('nav-item-form-FFiche').dblclick()
+    const sub = (n: string) => page.getByTestId('form-ctl-Lignes').getByTestId(`form-ctl-${n}`)
+    await expect(sub('Charge')).toHaveValue('oui', { timeout: 60_000 })
+    await sub('cmdProc').click()
+    await expect(page.getByTestId('form-ctl-Remarque')).toHaveValue('FFiche:Dupont:10', { timeout: 120_000 })
+    await expect(sub('Charge')).toHaveValue('Dupont')   // after the call, `me` is the subform again
+    await expect(page.getByTestId('modal')).toHaveCount(0)
   } finally { await app.close() }
 })
 

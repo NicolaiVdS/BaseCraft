@@ -58,5 +58,6 @@ export function boundControlWithLabel(doc: DesignDoc, f: SourceField, at: { sect
   const label: ControlDef = { kind: 'label', name: uniqueName(doc, `${name}_${opts.labelSuffix}`), left: left - LABEL_WIDTH, top, width: LABEL_WIDTH - LABEL_GAP,
     height: HEIGHT, props: { Caption: `${f.props.caption || f.name}:` } };
   return [{ kind, name, left, top, width, height,
-    props: { ControlSource: f.name, ...(opts.objectKind === 'form' ? { TabIndex: tabIndex } : {}), ...lookupProps(f, kind) }, children: [label] }];
+    // a Long Text field's text box: New Line In Field, as the forms Access builds itself (measured on its instant form)
+    props: { ControlSource: f.name, ...(opts.objectKind === 'form' ? { TabIndex: tabIndex, ...(kind === 'textBox' && f.type === 'longText' ? { EnterKeyBehavior: 'newLine' } : {}) } : {}), ...lookupProps(f, kind) }, children: [label] }];
 }

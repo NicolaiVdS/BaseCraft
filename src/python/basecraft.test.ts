@@ -585,6 +585,21 @@ missing`).toJs()
     expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F.Sub.form, "parent", 1))')).toContain('read-only')
   })
 
+  it("form.Proc(args) runs that procedure of the form's module, where me is that form (VBA: Me.Parent.Proc, Forms!F.Proc)", () => {
+    mods.Form_Fiche = 'def Recalcule(n, plus=0):\n    me.Total.value = n + plus\n    me.requery()\n    return me.name\ndef _cache():\n    pass'
+    mods.Form_Lignes = 'def Form_Current():\n    me.Qte.value = 1'
+    table({ ...ev, 'event.current': { kind: 'form', name: 'F\x1fSub', control: null, event: 'OnCurrent' }, 'form.module': 'Form_Fiche', 'modules.source': (a: unknown[]) => mods[a[0] as string] ?? null,
+      // the requery raises an event of the subform while the procedure runs: the host runs its function, where `me` is the event's form
+      'form.do': () => { py.runPython("import basecraft.modules as m\nm.call('Form_Lignes', 'Form_Current', [])"); return null } })
+    run('import basecraft.modules as m\nm.reset()')
+    expect(run(imp + 'r = me.parent.Recalcule(2, plus=3)\nme.Qte.value\nr')).toBe('F')
+    expect(calls.filter(([m]) => !noise.includes(m) && m !== 'modules.source')).toEqual([
+      ['form.module', ['F']], ['form.set', ['F', 'Total', 'value', 5]], ['form.do', ['F', 'requery', []]], ['form.set', ['F\x1fSub', 'Qte', 'value', 1]], ['form.get', ['F\x1fSub', 'Qte', 'value']]])
+    expect(run(imp + 'err(LookupError, lambda: me.parent.Absent())')).toContain('Form_Fiche.Absent')
+    expect(run(imp + 'err(LookupError, lambda: forms.F["_cache"]())')).toContain('Form_Fiche._cache')
+    expect(run(imp + 'err(TypeError, lambda: Control("report", "R", "x")())')).toContain('form')
+  })
+
   it('a query definition keeps the values of its parameters: db.query_def', () => {
     table({ 'db.open': { handle: 1, fields: [{ name: 'Total', type: 'number' }], updatable: false, total: 0 } })
     run(imp + 'q = db.query_def("rVentes"); q.parameters["Annee"] = 2020; q.parameters["[Mois]"] = 3; q.parameters["annee"] = 2021\nrs = q.open_recordset()\nplain = db.query_def("rTout").open_recordset()')

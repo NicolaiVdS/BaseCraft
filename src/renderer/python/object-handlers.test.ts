@@ -122,6 +122,13 @@ describe('Python form properties, list controls and subforms (Task 10)', () => {
     expect(inner.requery).toHaveBeenCalled()
     await expect(o['form.prop.get']!(['ClientsNope', 'name'])).rejects.toMatchObject({ code: 'notFound' })
   })
+  it('form.module: the code module of a form, also of the form a subform control shows', async () => {
+    fake('Clients', { subform: (c) => (c === 'Sub' ? fake('Lignes de commande') : null) })
+    const o = h()
+    expect(await o['form.module']!(['Clients'])).toBe('Form_Clients')
+    expect(await o['form.module']!(['Clients\x1fSub'])).toBe('Form_Lignes_de_commande')
+    await expect(o['form.module']!(['Absent'])).rejects.toMatchObject({ code: 'notOpen' })
+  })
 })
 
 describe('event stack', () => {

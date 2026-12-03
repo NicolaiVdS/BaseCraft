@@ -35,12 +35,20 @@ class Finder(importlib.abc.MetaPathFinder):
         return importlib.util.spec_from_loader(name, _Loader(source))
 
 
-def call(module, fn, args):
+held = []  # one entry per call under way: the form that `me` is in it (`form.Proc()`), None for a function the host runs (`me` is the event's form)
+
+
+def call(module, fn, args, kw=None, me=None):
+    """`me`: the form (its path) whose module procedure this is, run through the form (objects.Control.__call__)."""
     mod = importlib.import_module(module)
     f = getattr(mod, fn, None)
     if not (getattr(mod, '__bc_user__', False) and not fn.startswith('_') and inspect.isfunction(f) and f.__module__ == module):
         raise LookupError(f'{module}.{fn} is not a public function of a BaseCraft module')
-    return f(*args)
+    held.append(me)
+    try:
+        return f(*args, **(kw or {}))
+    finally:
+        held.pop()
 
 
 def _imports(source):

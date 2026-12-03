@@ -1,6 +1,7 @@
 // What Python's forms, reports, me, screen, tempvars and app proxies ask of the window (D2 R6). Every handler is wrapped by `handled`.
 import { foldName } from '../../shared/field-types'
 import { sectionName } from '../../shared/design/events'
+import { codeBehindModule } from '../../shared/python/code-behind'
 import { sqlToWire, valueToWire, wireToValue } from '../../shared/python/values'
 import { formNamed, formOfTab, listOpenForms, listOpenReports, resolveObjectMember, SUB_SEP, type FormInstance, type FormProp, type RecordTarget, type SettableProperty } from '../form/form-instances'
 import { MAX_TEMP_VARS } from '../macro/engine'
@@ -73,6 +74,7 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
       return p === 'name' ? x.name : valueToWire(x.formProp(formProp(p)))
     },
     'form.prop.set': async ([f, p, v]) => { await formOf(f).setFormProp(formProp(p), wireToValue(v)); return null },
+    'form.module': async ([f]) => codeBehindModule('form', formOf(f).name),   // `form.Proc()`: the procedure is looked for there
     'control.call': async ([f, c, m, a]) => {
       const x = formOf(f), args = Array.isArray(a) ? a : []
       if (m === 'requery') return void (await x.requery(String(c)))

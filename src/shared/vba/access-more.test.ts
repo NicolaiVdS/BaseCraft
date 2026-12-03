@@ -138,11 +138,16 @@ describe('QueryDefs and their parameters', () => {
 })
 
 describe('a procedure of another form', () => {
-  it("is not taken for a control: Me.Parent.MyProc and Forms!F.MyProc stay a TODO", () => {
-    const e: VbaEnv = { ...formEnv([]), modules: new Map([...env.modules, ['Form_Fiche', { python: 'Form_Fiche', kind: 'form', publics: ['Recalcule', 'Total2'] }]]) }
-    expect(sub('Me.Parent.Recalcule\nx = Me.Parent.Total2\ny = Forms!Fiche.Total2\nz = Me.Parent.Total', { kind: 'form', env: e })).toEqual([
-      '# TODO VBA (line 2, unknownMember): Me.Parent.Recalcule', '# TODO VBA (line 3, unknownMember): x = Me.Parent.Total2', '# TODO VBA (line 4, unknownMember): y = Forms!Fiche.Total2',
-      'z = me.parent.Total.value',
+  const e: VbaEnv = { ...formEnv([]), modules: new Map([...env.modules, ['Form_Fiche', { python: 'Form_Fiche', kind: 'form', publics: ['Recalcule', 'Total2'] }],
+    ['Report_Etat', { python: 'Report_Etat', kind: 'report', publics: ['Imprime'] }]]) }
+  it('is no control: Me.Parent.MyProc and Forms!F.MyProc run it through the form (`me` is that form in it), spelled as it is declared', () => {
+    expect(sub('Me.Parent.Recalcule\nMe.Parent.recalcule 1, x\nCall Forms!Fiche.Recalcule(2)\nx = Me.Parent.Total2\ny = Forms!Fiche.Total2(1)\nz = Me.Parent.Total', { kind: 'form', env: e })).toEqual([
+      'me.parent.Recalcule()', 'me.parent.Recalcule(1, x)', 'forms.Fiche.Recalcule(2)', 'x = me.parent.Total2()', 'y = forms.Fiche.Total2(1)', 'z = me.parent.Total.value',
+    ])
+  })
+  it('stays a TODO with an argument by name, when given a value, and for a procedure of a report', () => {
+    expect(sub('Me.Parent.Recalcule n:=1\nMe.Parent.Total2 = 1\nMe.Parent.Imprime', { kind: 'form', env: e })).toEqual([
+      '# TODO VBA (line 2, approx): Me.Parent.Recalcule n:=1', '# TODO VBA (line 3, approx): Me.Parent.Total2 = 1', '# TODO VBA (line 4, unknownMember): Me.Parent.Imprime', 'pass',
     ])
   })
 })

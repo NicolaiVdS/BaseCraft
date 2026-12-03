@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../shared/settings-defaults';
 import { editKey, entryCaret, nextCell, type EditKey } from './edit-keys';
 
 const P = DEFAULT_SETTINGS;
-const k = (key: string, o: Partial<EditKey> = {}): EditKey => ({ key, shift: false, ctrl: false, alt: false, meta: false, composing: false, caret: null, editing: false, grid: false, continuous: false, multiline: false, ...o });
+const k = (key: string, o: Partial<EditKey> = {}): EditKey => ({ key, shift: false, ctrl: false, alt: false, meta: false, composing: false, caret: null, editing: false, grid: false, continuous: false, multiline: false, newLine: false, ...o });
 const text = (start: number, end: number, length: number) => ({ caret: { start, end, length } });
 
 describe('editKey', () => {
@@ -11,7 +11,8 @@ describe('editKey', () => {
     expect(editKey(k('Enter'), P)).toEqual({ to: 'field', dir: 1, stopAtEnds: false });
     expect(editKey(k('Enter'), { ...P, moveAfterEnter: 'nextRecord' })).toEqual({ to: 'record', dir: 1 });
     expect(editKey(k('Enter'), { ...P, moveAfterEnter: 'none' })).toEqual({ to: 'stay' });
-    expect(editKey(k('Enter', { multiline: true }), P)).toEqual({ to: 'pass' });
+    expect(editKey(k('Enter', { multiline: true, newLine: true }), P)).toEqual({ to: 'pass' });
+    expect(editKey(k('Enter', { multiline: true }), P)).toEqual({ to: 'field', dir: 1, stopAtEnds: false });   // a tall box left on Default (Access)
     expect(editKey(k('Enter', { shift: true }), P)).toEqual({ to: 'pass' });
     expect(editKey(k('Enter', { composing: true }), P)).toEqual({ to: 'pass' });
     expect(editKey(k('Enter'), { ...P, cursorStopsAtEnds: true })).toEqual({ to: 'field', dir: 1, stopAtEnds: false });   // the stop: arrows only

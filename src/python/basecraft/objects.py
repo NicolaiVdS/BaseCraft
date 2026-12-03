@@ -1,4 +1,5 @@
 """Python object model over the bridge (R6, R7). Proxies keep names only; every access asks the host."""
+from . import modules
 from ._bridge import call
 
 _PROPS = {'value', 'visible', 'enabled', 'locked', 'caption', 'fore_color', 'back_color', 'left', 'top', 'width', 'height', 'row_source', 'list_count', 'list_index'}
@@ -37,6 +38,15 @@ class Control:
     def column(self, n, row=None):
         """Column `n` (0-based, hidden ones too) of the selected row of a combo or list box, or of row `row`; None when there is none."""
         return self._call('column', n, row)
+
+    def __call__(self, *args, **kw):
+        """`form.Proc(args)`: no control but the procedure `Proc` of the form's own module, run with `me` being that form
+        (VBA's `Me.Parent.Proc`, `Forms!F.Proc`)."""
+        kind, owner, name = self._k
+        if kind != 'form':
+            raise TypeError('only a procedure of the module of a form can be called this way')
+        # ponytail: the packages that module imports are not loaded here (a run under way cannot wait for them); they are once an event of that form has run
+        return modules.call(call('form.module', [owner]), name, args, kw, me=owner)
 
     def __getattr__(self, prop):
         if prop not in _PROPS:
@@ -224,6 +234,8 @@ class Reports(_Collection):
 
 class _Me:
     def _target(self):
+        if modules.held and modules.held[-1] is not None:  # in a procedure run through its form (`form.Proc()`): that form
+            return Form(modules.held[-1])
         cur = call('event.current', [])
         if cur is None:
             raise RuntimeError('me is only available in a function run by an event')

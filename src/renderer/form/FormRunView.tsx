@@ -591,7 +591,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
   });
-  /** The form's Default or Cancel button, which Enter and Esc click in Access (the focus staying where it is): the first shown and enabled one, on the current record. */
+  /** The form's Default or Cancel button, which Enter and Esc give the focus to and click (measured in Access): the first shown and enabled one, on the current record. */
   const formButton = (which: 'Default' | 'Cancel'): HTMLElement | undefined => {
     for (const k of shown.sections.flatMap((s) => flattenControls(s.controls))) {
       if (k.kind !== 'commandButton' || prop(k, which) !== true || prop(k, 'Enabled') === false) continue;
@@ -656,9 +656,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const checked = (c: ControlDef) => {
     void queue(() => checkRule(c)).then((err) => { setCalcTick((n) => n + 1); if (err) void showRefusal({ name: c.name, err }); });
   };
-  /** Escape: once, the control's change; again (nothing left on it), the whole record, unless `fieldOnly` (a Cancel button takes Esc: Access
-   *  then gives back the data of the control that has the focus, and the button's own action decides for the record). */
-  const undo = (c: ControlDef, fieldOnly = false) => {
+  /** Escape: once, the control's change; again (nothing left on it), the whole record. */
+  const undo = (c: ControlDef) => {
     const s = records.snapshot;
     const f = s.info ? boundField(c, s.info) : null;
     const was = atFocus.current[c.name];
@@ -671,7 +670,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     } else if (f && Object.keys(s.pending).some((k) => sameName(k, f.name))) {
       records.undoField(f.name);
       setTyped(c.name, undefined);
-    } else if (!fieldOnly) {
+    } else {
       records.undoRecord();
       clearTyped();
     }
@@ -779,16 +778,24 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     onClick: (e?: { detail: number }) => { if ((e?.detail ?? 0) <= 1) queueMicrotask(() => void raiseCtl('OnClick', c.name)); },
     onDoubleClick: () => { void raiseCtl('OnDblClick', c.name); },
     onKeyDown: (e: KeyboardEvent) => {
-      // Access: Enter clicks the Default button, unless a button has the focus (it takes Enter itself) or Enter makes a new line there
+      // Access (measured): Enter makes a new line only in a text box whose Enter Key Behavior says so; a tall box left on Default gives
+      // Enter to the Default button, or moves on, as any other control
+      const newLine = e.target instanceof HTMLTextAreaElement && prop(c, 'EnterKeyBehavior') === 'newLine';
+      // Access (measured): Enter gives the focus to the Default button (the entry in progress becomes the control's value, as on leaving
+      // it) and clicks it, unless a button has the focus (it takes Enter itself) or Enter makes a new line there
       const byDefault = e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.defaultPrevented && c.kind !== 'commandButton'
-        && !(e.target instanceof HTMLTextAreaElement) ? formButton('Default') : undefined;
+        && !newLine ? formButton('Default') : undefined;
       if (byDefault) {
         e.preventDefault();
+        byDefault.focus();
         byDefault.click();
       } else if (e.key === 'Escape') {
-        const cancel = formButton('Cancel');   // Access: the entry in progress is undone and the Cancel button is clicked
+        // Access (measured): Esc undoes what it undoes without a Cancel button (the entry in progress; none: the record), then the
+        // Cancel button gets the focus and is clicked; pressed again there, the record is undone and the button clicked again
+        const cancel = formButton('Cancel');
         if (c.kind !== 'tabControl' || cancel) e.preventDefault();   // the strip holds no entry: the record stays as it is
-        if (c.kind !== 'tabControl') undo(c, !!cancel);
+        if (c.kind !== 'tabControl') undo(c);
+        cancel?.focus();
         cancel?.click();
       } else if ((e.key === 'PageDown' || e.key === 'PageUp') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();   // Access: the next or previous record, the focus staying in this control
@@ -800,6 +807,9 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         const seq = d ? tabSequence(d, pages) : [];
         const n = first ? seq[0] : seq[seq.length - 1];
         void userAttempt(() => (first ? records.first() : records.last())).then((ok) => { if (ok && n) requestAnimationFrame(() => focusCtl(n)); });
+      } else if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.target instanceof HTMLTextAreaElement) {
+        e.preventDefault();   // Access: Ctrl+Enter makes a new line where Enter does not
+        document.execCommand('insertText', false, '\n');   // ponytail: multi-line boxes only, an <input> holds no line break
       } else if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         void attempt(() => records.save(true)); // Save Record: sent again after a lost save too (C4 I1)
@@ -813,7 +823,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         const m = editKey({
           key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, composing: e.nativeEvent.isComposing || e.keyCode === 229,
           caret: text && { start: text.selectionStart ?? 0, end: text.selectionEnd ?? 0, length: text.value.length },
-          editing: editMode.current === c.name, grid: false, continuous: view === 'continuous', multiline: el instanceof HTMLTextAreaElement,
+          editing: editMode.current === c.name, grid: false, continuous: view === 'continuous', multiline: el instanceof HTMLTextAreaElement, newLine,
         }, currentSettings());
         if (m.to === 'pass') return;
         if (m.to === 'field') { if (tabFrom(c.name, m.dir, { stop: m.stopAtEnds })) e.preventDefault(); return; }
