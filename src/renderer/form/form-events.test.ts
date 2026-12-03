@@ -75,6 +75,21 @@ it('control events raised while an event macro runs nest inside it (R6), on its 
   expect(order).toEqual(['queued before', 'inner', 'after']);
 });
 
+it('subsLoaded: at once with no subform loading, else once the last one is done (Access loads them before their master)', async () => {
+  const h = new FormEvents(doc({}), 'F', base);
+  let done = false;
+  await h.subsLoaded();
+  h.subLoading(true);
+  h.subLoading(true);
+  void h.subsLoaded().then(() => { done = true; });
+  h.subLoading(false);
+  await tick();
+  expect(done).toBe(false);
+  h.subLoading(false);
+  await tick();
+  expect(done).toBe(true);
+});
+
 it('a control event that throws resolves false (the chain goes on) and its error is logged, not swallowed', async () => {
   const h = new FormEvents(doc({}), 'F', base);
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -129,4 +144,15 @@ it('an [Event Procedure] is raised like a macro (B6)', () => {
   expect(h.has('OnLoad')).toBe(true);
   void h.raise('OnLoad');
   expect(runs[0]!.binding).toEqual({ kind: 'procedure' });
+});
+
+it('a form shown in a subform control says where it is: its events carry the path of that instance (Python `me`, `me.parent`)', () => {
+  const sub = new FormEvents(doc({ OnLoad: '[Event Procedure]' }), 'Lignes', base, 'Clients\x1fSub');
+  void sub.raise('OnLoad');
+  expect(runs[0]!.ctx.object).toEqual({ kind: 'form', name: 'Lignes' });
+  expect(runs[0]!.ctx.path).toBe('Clients\x1fSub');
+  const top = new FormEvents(doc({ OnLoad: '[Event Procedure]' }), 'Clients', base);
+  void top.raise('OnLoad');
+  expect(top.path).toBe('Clients');
+  expect(runs[1]!.ctx.path).toBeUndefined();
 });

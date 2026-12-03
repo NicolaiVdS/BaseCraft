@@ -1,5 +1,5 @@
 // Largeur colonne d'un formulaire (Feuille de données) de bout en bout : largeur tirée gardée au passage Formulaire <-> Feuille de
-// données sans question, question d'enregistrement à la fermeture (Annuler, Oui, Non), propriété Largeur colonne (cm) en Création.
+// données sans question, question d'enregistrement à la fermeture (Annuler, Oui, Non), propriété Largeur colonne (cm) en Création ; Ordre colonne.
 import { test, expect, type Page } from '@playwright/test';
 import { createTable } from '../../src/main/db/schema';
 import type { ControlDef, DesignDoc } from '../../src/shared/design/model';
@@ -147,3 +147,20 @@ for (const answer of ['yes', 'no'] as const) {
     }
   });
 }
+
+test('Column Order: in the Datasheet view the controls that have one come first, the others after in tab order', async () => {
+  const withOrder: DesignDoc = { ...plain, props: { DefaultView: 'datasheet' },
+    sections: plain.sections.map((s) => (s.kind === 'detail' ? { ...s, controls: [fld('Nom', 200), { ...fld('Ville', 700), props: { ControlSource: 'Ville', ColumnOrder: 1 } }] } : s)) };
+  const base = seedBase('fx-ordre-colonne', (db) => {
+    createTable(db, t('Clients', [f('Nom', 'shortText'), f('Ville', 'shortText')]));
+    db.exec(`INSERT INTO "Clients"("Nom", "Ville") VALUES ('Dupont', 'Lyon')`);
+    seedForm(db, 'Ordre', withOrder);
+  });
+  const { app, page } = await launchApp({ args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-form-Ordre').dblclick();
+    await expect(shown(page, 'form-datasheet').locator('th[role=columnheader]')).toHaveText(['Ville', 'Nom']);
+  } finally {
+    await app.close();
+  }
+});

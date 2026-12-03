@@ -1695,6 +1695,7 @@
     "ColumnWidths": "Szerokości kolumn",
     "BackStyle": "Styl tła",
     "BackColor": "Kolor tła",
+    "AlternateBackColor": "Alternatywny kolor tła",
     "BorderStyle": "Styl obramowania",
     "BorderWidth": "Szerokość obramowania",
     "GridlineStyleTop": "Styl linii siatki: górna",
@@ -1759,6 +1760,7 @@
     "GridX": "Siatka X",
     "GridY": "Siatka Y",
     "RecordSelectors": "Selektory rekordów",
+    "ScrollBars": "Paski przewijania",
     "AutoResize": "Automatyczna zmiana rozmiaru",
     "AutoCenter": "Automatyczne wyśrodkowanie",
     "ControlBox": "Menu sterowania",
@@ -1856,10 +1858,16 @@
     "WaterfallTotalColor": "Kolor sumy wykresu kaskadowego",
     "WaterfallShowTotal": "Pokaż sumę wykresu kaskadowego",
     "ColumnHeads": "Nagłówki kolumn",
-    "ColumnWidth": "Szerokość kolumny"
+    "ColumnWidth": "Szerokość kolumny",
+    "ColumnOrder": "Kolejność kolumny",
+    "EnterKeyBehavior": "Zachowanie klawisza Enter",
+    "Default": "Domyślny",
+    "Cancel": "Anuluj"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "Domyślne", "newLine": "Nowy wiersz w polu"},
     "MinMaxButtons": {"none": "Brak", "min": "Przycisk Minimalizuj", "max": "Przycisk Maksymalizuj", "both": "Oba"},
+    "ScrollBars": {"neither": "Brak", "horizontal": "Tylko poziomy", "vertical": "Tylko pionowy", "both": "Oba"},
     "LegendPosition": {"top": "Góra", "bottom": "Dół", "left": "Lewo", "right": "Prawo"},
     "ChartType": {"columnClustered": "Kolumnowy grupowany", "columnStacked": "Kolumnowy skumulowany", "columnStacked100": "Kolumnowy skumulowany 100%", "barClustered": "Słupkowy grupowany", "barStacked": "Słupkowy skumulowany", "barStacked100": "Słupkowy skumulowany 100%", "line": "Liniowy", "lineStacked": "Liniowy skumulowany", "lineStacked100": "Liniowy skumulowany 100%", "area": "Warstwowy grupowany", "areaStacked": "Warstwowy skumulowany", "areaStacked100": "Warstwowy skumulowany 100%", "pie": "Kołowy", "radar": "Radarowy", "radarFilled": "Radarowy wypełniony", "combo": "Kombinowany", "doughnut": "Pierścieniowy", "arc": "Łuk", "scatter": "Punktowy", "bubble": "Bąbelkowy", "boxWhisker": "Pudełkowy", "funnel": "Lejek", "pareto": "Pareto", "waterfall": "Wodospad", "wordCloud": "Chmura słów"},
     "ChartDateGroup": {"none": "Brak", "year": "Rok", "quarter": "Kwartał", "month": "Miesiąc", "day": "Dzień"},

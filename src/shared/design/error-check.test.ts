@@ -86,6 +86,12 @@ describe('keyboard shortcut keys in captions', () => {
     expect(checkDesign(d, 'form', ['Name'], ALL).map((i) => [i.code, i.control])).toEqual([['shortcutDuplicate', 'Dup'], ['shortcutInvalid', 'Bad']].sort());
     expect(checkDesign(d, 'form', ['Name'], { ...ALL, shortcut: false })).toEqual([]);
   });
+  it('a tab control: each page caption may carry a key, which shows that page', () => {
+    const d = doc([ctl('tabControl', 'Onglets', 0, 0, { Pages: ['&Général', 'Dé&tails', 'R && D'] }), ctl('commandButton', 'Dup', 0, 900, { Caption: '&Tout' })]);
+    expect(shortcutFor(d, 'g')).toEqual({ key: 'g', control: 'Onglets', target: 'Onglets', button: false, page: 0 });
+    expect(shortcutFor(d, 'T')).toMatchObject({ target: 'Onglets', page: 1 });
+    expect(checkDesign(d, 'form', [], ALL).map((i) => [i.code, i.control])).toEqual([['shortcutDuplicate', 'Dup']]);
+  });
 });
 
 describe('ribbon customization setting', () => {

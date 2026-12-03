@@ -131,8 +131,8 @@ describe('code-behind', () => {
     expect(def.vba?.source).toBe('Form_FClients');
     expect(def.vba?.text).toContain('Private Sub Form_Current()');
     expect(def.vba?.text).not.toContain('\r');
-    // by hand: Debug.Print and Shell
-    expect(r.lines).toContainEqual({ code: 'codeBehindConverted', object: 'FClients', part: 'Form_FClients', n: expect.any(Number), todo: 2 });
+    // by hand: Shell (Debug.Print is `print`)
+    expect(r.lines).toContainEqual({ code: 'codeBehindConverted', object: 'FClients', part: 'Form_FClients', n: expect.any(Number), todo: 1 });
     expect(r.lines).toContainEqual({ code: 'designEventProcedure', object: 'FClients', part: 'Form_Current' });
   });
 
@@ -238,7 +238,7 @@ describe('fix round 1', () => {
     const d = forms();
     const e2 = envOf([], d);
     const code = convertAccessDesign(d[0]!.text!, 'form').code!;
-    expect(convert.convertVba(code, { kind: 'form', name: 'Form_FClients', env: { ...e2, form: e2.forms.get('Form_FClients') } }).notes.map((n) => n.reason).sort()).toEqual(['shell', 'unknownMember']);
+    expect(convert.convertVba(code, { kind: 'form', name: 'Form_FClients', env: { ...e2, form: e2.forms.get('Form_FClients') } }).notes.map((n) => n.reason).sort()).toEqual(['shell']);
   });
 
   it('one module that throws in pass 1 leaves the others (and the code of forms) alone', () => {

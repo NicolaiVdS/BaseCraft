@@ -285,9 +285,50 @@ class Recordset:
         return pandas.DataFrame([r.to_dict() for r in self], columns=self.fields)
 
 
+class _Parameters(dict):
+    """The values given to a query's parameters, by name: without regard to case, with or without the brackets."""
+
+    @staticmethod
+    def _key(name):
+        n = str(name).strip()
+        return n[1:-1] if n.startswith('[') and n.endswith(']') else n
+
+    def _find(self, name):
+        k = self._key(name).casefold()
+        return next((x for x in self if x.casefold() == k), None)
+
+    def __getitem__(self, name):
+        k = self._find(name)
+        if k is None:
+            raise KeyError(name)
+        return dict.__getitem__(self, k)
+
+    def __setitem__(self, name, value):
+        dict.__setitem__(self, self._find(name) or self._key(name), value)
+
+    def __contains__(self, name):
+        return self._find(name) is not None
+
+
+class QueryDef:
+    """A saved query and the values of its parameters (as DAO's `CurrentDb.QueryDefs("q")`): `q.parameters["x"] = v`, then `q.open_recordset()`."""
+
+    def __init__(self, source, name):
+        self._db = source
+        self.name = name
+        self.parameters = _Parameters()
+
+    def open_recordset(self):
+        return self._db.open_recordset(self.name, dict(self.parameters) or None)
+
+
 class Db:
     def open_recordset(self, source, params=None):
         return Recordset(call('db.open', [source, params]))
+
+    def query_def(self, name):
+        """The saved query `name`, to give its parameters their values before it is opened."""
+        return QueryDef(self, name)
 
     def execute(self, sql, params=None):
         return call('db.execute', [sql, params])

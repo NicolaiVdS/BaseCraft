@@ -145,6 +145,26 @@ describe('layoutReport: bands and scopes', () => {
     expect(count('groupFooter', 0)).toEqual(['60', '5']);
     expect(r.pages[1]!.bands.slice(0, 3).map((x) => lv(x) + (x.repeated ? '*' : ''))).toEqual(['pageHeader', 'groupHeader0*', 'groupHeader1*']);
   });
+  it('Alternate Back Color as Access prints it: a header and its footer every other group, from the start of the group around them; the Detail every other row, from the start of its innermost group', async () => {
+    const paint = (c: DesignDoc, kind: SectionKind, level: number | undefined, back: string, alt: string) => Object.assign(c.sections.find((s) => s.kind === kind && s.groupLevel === level)!.props, { BackColor: back, AlternateBackColor: alt });
+    const d = edit(FACTURES_REPORT, (c) => {
+      (c.props.grouping as GroupLevel[]).push({ expression: '=[Montant]>1', order: 'asc', header: true, footer: true, keepTogether: 'no' });
+      c.sections.push({ kind: 'groupHeader', groupLevel: 1, height: 340, props: { RepeatSection: true }, controls: [] }, { kind: 'groupFooter', groupLevel: 1, height: 340, props: {}, controls: [] });
+      paint(c, 'groupHeader', 0, '#000010', '#000011'); paint(c, 'groupFooter', 0, '#000020', '#000021');
+      paint(c, 'groupHeader', 1, '#000030', '#000031'); paint(c, 'groupFooter', 1, '#000040', '#000041'); paint(c, 'detail', undefined, '#000050', '#000051');
+    });
+    const r = await run(d, rowsOf('Durand', 'Dupont'));
+    const backs = (s: SectionKind, level?: number) => r.pages.flatMap((p) => p.bands.filter((b) => b.section === s && b.groupLevel === level && !b.repeated)).map((b) => b.back!.slice(-2));
+    // Dupont: one inner group of 60 rows; Durand: two, of 3 and 2 rows
+    expect(backs('groupHeader', 0)).toEqual(['10', '11']); expect(backs('groupFooter', 0)).toEqual(['20', '21']);
+    expect(backs('groupHeader', 1)).toEqual(['30', '30', '31']); expect(backs('groupFooter', 1)).toEqual(['40', '40', '41']);
+    expect(backs('detail')).toEqual([...Array.from({ length: 60 }, (_, i) => (i % 2 ? '51' : '50')), '50', '51', '50', '50', '51']);
+    expect(r.pages[1]!.bands.filter((b) => b.repeated).map((b) => b.back)).toEqual(['#000010', '#000030']);   // a repeated header keeps its group's colour
+    // a level that only sorts restarts nothing; without the property, the Back Color alone
+    const flat = edit(FACTURES_REPORT, (c) => { c.props.grouping = [{ expression: 'Client', order: 'asc', header: false, footer: false, keepTogether: 'no' }]; c.sections = c.sections.filter((s) => !s.kind.startsWith('group')); paint(c, 'detail', undefined, '#000050', '#000051'); });
+    expect(bands(await run(flat), 'detail').map((b) => b.back!.slice(-2))).toEqual(Array.from({ length: 75 }, (_, i) => (i % 2 ? '51' : '50')));
+    expect(new Set(bands(await run(), 'detail').map((b) => b.back)).size).toBe(1);
+  });
   it('a band sits at the body left, as wide as the report but never wider than the page; bands go down each page', async () => {
     const r = await run(edit(FACTURES_REPORT, (c) => { c.props.Width = 20000; }));
     expect(r).toMatchObject({ width: 11906, height: 16838 }); expect(r.pages.every((p) => p.bands.every((b) => b.left === 567 && b.width === 10772))).toBe(true);

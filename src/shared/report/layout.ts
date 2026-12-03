@@ -18,9 +18,9 @@ import { ReportLoadError, type LaidOutBand, type LaidOutItem, type LaidOutPage, 
 export const MAX_PAGES = 10000;
 
 /** A band to print: its section, its row (null for the report sections) and its total scope. */
-interface Job { s: SectionSpec; row: number | null; scope: number[]; starts?: Span[] /* groups whose first band it is */; closes?: Span[] /* … last band */ }
+interface Job { s: SectionSpec; row: number | null; scope: number[]; starts?: Span[] /* groups whose first band it is */; closes?: Span[] /* … last band */; alt?: boolean /* drawn on the section's Alternate Back Color */ }
 /** A group of one level: its bands are jobs[first..last]; `scope` is the one array every band of the group passes to formatBand. */
-interface Span { level: number; first: number; last: number; firstDetail: number; scope: number[]; header?: Job }
+interface Span { level: number; first: number; last: number; firstDetail: number; scope: number[]; header?: Job; alt: boolean }
 interface Page { number: number; bands: LaidOutBand[]; y: number; phTop: number | null /* null: not yet reserved (page 1) */; body: boolean;
   first: number | null; last: number | null /* rows of its first and last Detail */;
   col: number /* the column of the body block in use */; base: number /* the block's top (under the Page Header) */; bottom: number /* the lowest bottom of the block so far */ }
@@ -76,6 +76,9 @@ export async function sortAndGroup(spec: ReportSpec, data: ReportData, env: Layo
  * the footers of the groups it ends (innermost first); Report Footer. A group of level L starts when key L or an outer key
  * changes (`compare` = 0 is equal); a level with neither header nor footer only sorts. A group's bands share one scope
  * array, the Detail its innermost group's, the report sections `order`: formatBand then computes each total once.
+ * Alternate Back Color, as Access prints it (measured on reports printed to PDF): a group's header and footer take it every
+ * other group of their level, counted from the start of the group around them; the Detail every other row, counted from the
+ * start of its innermost group (a level that only sorts restarts nothing).
  */
 function bandSequence(spec: ReportSpec, order: number[], keys: Value[][], info: LocaleInfo): Job[] {
   const n = order.length, levels = spec.grouping.length;
@@ -87,25 +90,28 @@ function bandSequence(spec: ReportSpec, order: number[], keys: Value[][], info: 
   });
   const grouped = spec.grouping.flatMap((_, L) => (spec.groupHeaders[L] || spec.groupFooters[L] ? [L] : [])), inner = [...grouped].reverse();
   const jobs: Job[] = [], spans: Span[] = [], open: Span[] = [];
+  const begun: number[] = []; let rows = 0;   // per level: the groups begun in the group around it; the Details of the innermost group
   if (spec.reportHeader) jobs.push({ s: spec.reportHeader, row: null, scope: order });
   for (let i = 0; i < n; i++) {
     for (const L of grouped) {
       if (brk[i]! > L) continue;
       let end = i + 1;
       while (end < n && brk[end]! > L) end++;
-      const sp: Span = { level: L, first: jobs.length, last: -1, firstDetail: -1, scope: order.slice(i, end) };
+      const sp: Span = { level: L, first: jobs.length, last: -1, firstDetail: -1, scope: order.slice(i, end), alt: (begun[L] = (begun[L] ?? 0) + 1) % 2 === 0 };
+      for (const M of grouped) if (M > L) begun[M] = 0;
+      rows = 0;
       spans.push(open[L] = sp);
       const h = spec.groupHeaders[L];
-      if (h) jobs.push(sp.header = { s: h, row: order[i]!, scope: sp.scope });
+      if (h) jobs.push(sp.header = { s: h, row: order[i]!, scope: sp.scope, alt: sp.alt });
     }
     if (spec.detail) {
       for (const L of grouped) if (open[L]!.firstDetail < 0) open[L]!.firstDetail = jobs.length;
-      jobs.push({ s: spec.detail, row: order[i]!, scope: grouped.length > 0 ? open[grouped.at(-1)!]!.scope : order });
+      jobs.push({ s: spec.detail, row: order[i]!, scope: grouped.length > 0 ? open[grouped.at(-1)!]!.scope : order, alt: rows++ % 2 === 1 });
     }
     for (const L of inner) {
       if (i + 1 < n && brk[i + 1]! > L) continue;
       const f = spec.groupFooters[L];
-      if (f) jobs.push({ s: f, row: order[i]!, scope: open[L]!.scope });
+      if (f) jobs.push({ s: f, row: order[i]!, scope: open[L]!.scope, alt: open[L]!.alt });
       open[L]!.last = jobs.length - 1;
     }
   }
@@ -281,7 +287,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     const band = async (f: FormattedBand, job: Job, top: number, from: number, to: number, flag?: 'repeated' | 'continued'): Promise<LaidOutBand> => {
       const whole = fullWidth(job.s);
       const b: LaidOutBand = { section: job.s.kind, ...(job.s.groupLevel === undefined ? {} : { groupLevel: job.s.groupLevel }), top, left: whole ? g.bodyLeft : colX(pg.col), width: whole ? width : colW,
-        height: to - from, back: job.s.back, ...(flag === 'repeated' ? { repeated: true as const } : flag === 'continued' ? { continued: true as const } : {}),
+        height: to - from, back: (job.alt && job.s.altBack) || job.s.back, ...(flag === 'repeated' ? { repeated: true as const } : flag === 'continued' ? { continued: true as const } : {}),
         items: from === 0 && to >= f.height ? f.items : slice(f.items, from, to) };
       f.event.page = pg.number; f.event.cancel = false;
       await env.hooks?.onPrint?.(f.event);

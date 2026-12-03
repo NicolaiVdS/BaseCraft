@@ -15,7 +15,7 @@ const HOSTILE = join(ROOT, 'tests/helpers/make-hostile-access.ps1');
 const FIX = join(ROOT, 'tests/fixtures/access');
 const complet = join(FIX, 'Ventes-complet.accdb');
 
-type Manifest = { format: number; source: string; errors: unknown[]; objects: { type: string; name: string; file: string }[] };
+type Manifest = { format: number; source: string; dpi: number; errors: unknown[]; objects: { type: string; name: string; file: string }[] };
 type Structure = { tables: { name: string; indexes: { primary: boolean; foreign: boolean; fields: { name: string; desc: boolean }[] }[] }[] };
 const TIMEOUT = 120_000;
 
@@ -75,6 +75,17 @@ describe.skipIf(!accessInstalled)('access-export.ps1', () => {
     expect(processAlive(pidOf(r.stdout))).toBe(false);
     const m = manifest(r.out);
     expect(m.objects.map((o) => `${o.type} ${o.name}`).sort()).toEqual(['form Demarrage', 'macro AutoExec', 'module ModHostile']);
+    // Access worked at 100 % whatever the scale of this screen: at another scale it moves the positions and sizes it saves.
+    expect(m.dpi).toBe(96);
+  }, TIMEOUT);
+
+  // COM gives the Access that has waited longest to whoever asks: without a gate, two exports get each other's.
+  it('two exports started together: each has its own Access, at 100 %', async () => {
+    const out = () => { const d = join(fresh(), 'out'); fs.mkdirSync(d); return d; };   // apart: each run checks its own parent folder
+    const [a, b] = await Promise.all([run(hostile.path, '', out()), run(hostile.path, '', out())]);
+    expect([a.code, b.code, a.stderr, b.stderr]).toEqual([0, 0, '', '']);
+    expect(pidOf(a.stdout)).not.toBe(pidOf(b.stdout));
+    expect([manifest(a.out).dpi, manifest(b.out).dpi]).toEqual([96, 96]);
   }, TIMEOUT);
 
   // Control: without it the proof above could pass because the hostile base is inert. Opened by Access with macros

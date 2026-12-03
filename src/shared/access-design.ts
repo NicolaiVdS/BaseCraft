@@ -4,6 +4,7 @@ import { AccessTextError, blockBytes, parseAccessText, type AccessBlock } from '
 import { accessPage } from './access-page';
 import { readConditions, readConditions14, type AccessCondition } from './access-conditions';
 import { resolveAccess } from './access-design-defaults';
+import { captionParts } from './design/access-keys';
 import { EVENTS, readEvent } from './design/events';
 import { writeConditions, type CondOp, type FormatCondition } from './design/format-conditions';
 import { CELL_PROPS, readLayouts, reflow, sectionRef, withLayouts, type CellProps, type Layout, type LayoutCell, type SectionRef } from './design/layout';
@@ -100,7 +101,11 @@ const SPECIAL: Record<string, Conv> = {
   TextFormat: (v) => (v === 1 ? 'rich' : null),   // 0, plain: the field decides here
   InputMask: (v) => { try { parseMask(String(v)); return String(v); } catch { return undefined; } },   // a mask this engine does not read is counted
   OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 && x.get('OrderByOnLoad') !== 0 ? v : undefined),   // only a sort Access applies when the form opens
+  ScrollBars: table(['neither', 'horizontal', 'vertical', 'both']),   // the form's (a text box's: moot)
+  AlternateBackColor: (v, x, d) => (v === -2 || v === x.get('BackColor') ? null : color(v, x, d)),   // -2: No Color; the Back Color again alternates nothing either
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
+  EnterKeyBehavior: table(['default', 'newLine']),
+  ColumnOrder: (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v + 1 : undefined),   // the text counts from 0, the object model (and the catalogue) from 1
 };
 const SIDES = ['Top', 'Bottom', 'Left', 'Right'];
 for (const s of SIDES) SPECIAL[`GridlineStyle${s}`] = gridline;
@@ -113,7 +118,7 @@ for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visibl
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
   'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
-  'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth',
+  'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
   MAP.set(n, { to: n, conv: SPECIAL[n] ?? BY_EDITOR[DESC.get(n)!.editor]! });
 }
@@ -132,17 +137,20 @@ const CARRIED_ELSEWHERE = new Set(['RecordSource', 'Name']);   // RecordSource: 
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
 // Pure bookkeeping, no visible effect: theme indexes, VBA's procedure prefix, web/SharePoint publishing, the design grid, quick-style presets (their colours are carried), the numeric twin of RowSourceType.
 // Also without effect once imported: what only the design views use (AllowDesignChanges, obsolete; ShowPageMargins, FitToScreen and a section's AutoHeight, Layout view), the twins
-// (UnicodeAccessKey of AccessKey, DatasheetGridlinesColor12 of DatasheetGridlinesColor) and the caches (ObjectPalette of a picture, BaseInfo of a RowSource, ColLCID).
-const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColLCID|CurrencySymbol|TextFontFamily|TextFontCharSet)$/.test(n)
+// (UnicodeAccessKey of AccessKey, DatasheetGridlinesColor12 of DatasheetGridlinesColor) and the caches (ObjectPalette of a picture, BaseInfo of a RowSource, ColLCID;
+// ColumnInfo, a combo box's note of each column's caption and format: Access writes it again itself when it loads the form from text, and the combo box's text
+// follows the field's own format whatever the note says, as here (measured on a form printed to PDF; the dropped list itself was not seen)).
+const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColumnInfo|ColLCID|CurrencySymbol|TextFontFamily|TextFontCharSet)$/.test(n)
   || /(ThemeColorIndex|Tint|Shade)$/.test(n) || n.startsWith('Prt');
 /** A value that changes nothing here: a setting that is off for a thing BaseCraft does not have, the datasheet look of an object that never shows as a datasheet,
- *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width in a report. */
+ *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width or place and the keys of a report. */
 const OFF_IS_NOTHING = new Set(['FilterOnLoad', 'OrderByOn', 'AllowDatasheetView', 'DividingLines']);
 // A command button Access draws in the classic way (Use Theme off, or a form from before Access 2010): the grey face of Windows, whatever
 // these say (measured: a form printed to PDF; face #f0f0f0, no Back Color, no Border Color).
 const THEMED_BUTTON = new Set(['BackColor', 'OldBorderStyle', 'BorderLineStyle', 'BorderWidth', 'BorderColor', 'HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor']);
 const CLASSIC_FACE = '#f0f0f0';
 const BUTTON_COLOURS = ['HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor'];
+const REPORT_NOTHING = new Set(['ColumnWidth', 'ColumnOrder', 'EnterKeyBehavior', 'Default', 'Cancel']);   // a report is only printed here: no datasheet, no key
 function moot(n: string, target: PropertyTarget, kind: 'form' | 'report', x: X): boolean {
   const root = target === 'form' || target === 'report';
   if (OFF_IS_NOTHING.has(n) && root) return x.get(n) === 0 || (kind === 'report' && n !== 'FilterOnLoad' && n !== 'OrderByOn');   // a report has no datasheet view and no dividing lines
@@ -153,7 +161,11 @@ function moot(n: string, target: PropertyTarget, kind: 'form' | 'report', x: X):
   if (THEMED_BUTTON.has(n) && target === 'commandButton') return x.get('UseTheme') !== 1;
   if (n === 'Filter') return root && x.get('FilterOnLoad') === 0;   // the last filter used, not applied when the object opens
   if (n === 'TabIndex') return target === 'image';
-  return n === 'ColumnWidth' && kind === 'report';
+  // Scroll Bars: a report is only printed here; a text box with a vertical bar is what a text box of several lines is here (its bar comes when the text is longer)
+  if (n === 'ScrollBars') return root ? kind === 'report' : target === 'textBox' && (kind === 'report' || x.get(n) === 2);
+  // the shortcut key the caption's « & » gives (access-keys.ts): said twice
+  if (n === 'AccessKey') { const cap = x.get('Caption'), k = x.get(n); return typeof cap === 'string' && typeof k === 'number' && captionParts(cap).key.toLocaleUpperCase() === String.fromCharCode(k).toLocaleUpperCase() && k > 0; }
+  return REPORT_NOTHING.has(n) && kind === 'report';
 }
 /** The property says what Access would give without it. */
 function restates(b: AccessBlock, n: string, defaults: ReadonlyMap<string, AccessBlock>): boolean {

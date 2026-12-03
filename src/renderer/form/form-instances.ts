@@ -96,6 +96,8 @@ function register<T extends { name: string }>(list: T[], x: T): () => void {
 export const registerForm = (f: FormInstance): (() => void) => register(forms, f);
 /** While the report is being laid out (its events and its own expressions). */
 export const registerReport = (r: ReportInstance): (() => void) => register(reports, r);
+/** Joins a form's name and the names of the subform controls down to an instance (`Top␟Sub␟Deeper`): the address Python's proxies use (objects.py `_SUB`). */
+export const SUB_SEP = '\u001f';
 export const formNamed = (name: string): FormInstance | undefined => forms.find((f) => sameName(f.name, name));
 export const formOfTab = (tabId: string): FormInstance | undefined => forms.find((f) => f.tabId === tabId);
 export const listOpenForms = (): readonly FormInstance[] => forms;

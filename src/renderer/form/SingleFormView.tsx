@@ -11,6 +11,7 @@ import { type RunCtx, readOnlyNote } from './controls/run-ctx';
 import { FormSection } from './FormSection';
 import { PrintAllRows } from './PrintAllRows';
 import { useAnchored } from './use-anchored';
+import { scrollStyle } from './views';
 
 export interface SingleFormProps {
   doc: DesignDoc; x: RunCtx; root: RefObject<HTMLDivElement>;
@@ -35,7 +36,7 @@ export function SingleFormView({ doc: design, x, root, messages, filter, onGo, o
   return (
     <div className={selectors ? "frun frun-sel" : "frun"} ref={root} data-testid="form-run">
       {header && <div className="frun-fixed"><FormSection doc={doc} section={header} x={x} width={width} /></div>}
-      <div className="frun-body" ref={body} style={overflow}>
+      <div className="frun-body" ref={body} style={scrollStyle(design, overflow)} data-testid="form-body">
         {detail && (
           <div className="frun-detail">
             {selectors && (

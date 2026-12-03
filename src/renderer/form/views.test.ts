@@ -6,7 +6,7 @@ import { cmToTwips, flattenControls } from '../../shared/design/model';
 import { pxToTwips, twipsToPx } from '../designer/units';
 import { readLayouts } from '../../shared/design/layout';
 import { createLayout, membersOf, removeLayout } from '../../shared/design/layout-edit';
-import { allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, visibleRange, withColumnWidths } from './views';
+import { allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, scrollStyle, visibleRange, withColumnWidths } from './views';
 
 const ctl = (kind: ControlKind, name: string, props: Record<string, unknown> = {}, children?: ControlDef[]): ControlDef =>
   ({ kind, name, left: 0, top: 0, width: 1500, height: 300, props, ...(children ? { children } : {}) });
@@ -39,6 +39,14 @@ describe('form views', () => {
     expect(visibleRange(-50, 300, 30, 10)).toEqual([0, 10]);   // overscrolled (elastic): from the first row
   });
 
+  it('Scroll Bars: a hidden bar clips its axis, over what the anchoring holds; neither bar: the body scrolls and shows none', () => {
+    const of = (v?: string, held?: Record<string, unknown>) => scrollStyle(docWith(v ? { ScrollBars: v } : {}), held);
+    expect([of(), of('both'), of('nonsense')]).toEqual([undefined, undefined, undefined]);
+    expect([of('vertical'), of('horizontal'), of('neither')]).toEqual([{ overflowX: 'hidden' }, { overflowY: 'hidden' }, { scrollbarWidth: 'none' }]);
+    expect(of('vertical', { overflowX: undefined, overflowY: 'hidden' })).toEqual({ overflowX: 'hidden', overflowY: 'hidden' });
+    expect(of('both', { overflowY: 'hidden' })).toEqual({ overflowY: 'hidden' });
+  });
+
   it('datasheet columns: un contrôle membre d’une disposition prend la largeur naturelle de son champ, pas celle de la colonne de données', () => {
     const inf: SourceInfo = { ...info, fields: [sf('N°', 'autoNumber'), sf('Date', 'dateTime'), sf('Libre', 'number')] };
     const d = docWith({}, [
@@ -54,6 +62,22 @@ describe('form views', () => {
     expect(cols.map((c) => c.title)).toEqual(['N°', 'Nom du client', 'Ville', 'Total']);
     expect(cols.map((c) => c.field)).toEqual(['N°', 'Nom', 'Ville', null]);
     expect(cols[0]).toEqual({ control: 'N°', field: 'N°', title: 'N°', width: 100 });
+  });
+
+  it('datasheet columns: those with a Column Order first, by its value, then the others in tab order (measured in Access)', () => {
+    const _ = undefined;
+    const names = (orders: (number | undefined)[], tabs = [0, 1, 2, 3], head?: number) => {
+      const d = docWith({}, ['a', 'b', 'c', 'd'].map((n, i) => ctl('textBox', n, { TabIndex: tabs[i], ...(orders[i] === undefined ? {} : { ColumnOrder: orders[i] }) })));
+      if (head !== undefined) d.sections[0].controls[0].props.ColumnOrder = head;
+      return datasheetColumns(d, info).map((c) => c.control).join('');
+    };
+    expect(names([3, 1, 4, 2])).toBe('bdac');
+    expect(names([_, _, _, 1])).toBe('dabc');
+    expect(names([3, _, _, _])).toBe('abcd');   // alone with one: first, its value is no position
+    expect(names([11, 4, _, _])).toBe('bacd');
+    expect(names([2, 2, _, 1])).toBe('dabc');   // the same value twice: tab order
+    expect(names([_, _, 1, _], [3, 2, 1, 0])).toBe('cdba');
+    expect(names([_, _, _, _], [0, 1, 2, 3], 1)).toBe('abcd');   // a header control is no column, whatever its Column Order
   });
 
   it('datasheet columns: an option group is one column (not its options), a control with no label shows its name', () => {

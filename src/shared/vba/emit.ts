@@ -3,11 +3,11 @@ import { foldName } from '../field-types'
 import type { ModuleExport } from '../python/bridge'
 import type { Arg, Decl, DimVar, Expr, Proc, Stmt, VbaModule } from './ast'
 import {
-  callE, coerceAssign, cond, condText, compare, defaultFor, expr, fail, moduleMemberRef, notText, objExpr, otherVarRef, procRef, returnsValue, TodoErr, tyOf, varRef, wrap,
+  callE, coerceAssign, cond, condText, compare, defaultFor, expr, fail, moduleMemberRef, normType, notText, objExpr, otherVarRef, procRef, returnsValue, TodoErr, tyOf, varRef, wrap,
   type Ctx, type E, type Ty, type TodoReason, type VarInfo, type VbaNote, type WithFrame,
 } from './emit-expr'
-import { classAssign, classMembers, classNew, isLifecycle, lateInit, memberIdent, moduleProps, refType } from './classes'
-import { eventParams, mapStmt, objectE } from './objects-map'
+import { classAssign, classMembers, classNew, isLifecycle, lateInit, memberIdent, moduleProps, refType, udtField, udtNew, udtOf, udtOk, udtValue, type Udt } from './classes'
+import { eventParams, mapStmt, meOwn, objectE } from './objects-map'
 import { pyIdent, scanModule, symbols, type VbaEnv } from './symbols'
 
 const IND = '    '
@@ -190,16 +190,18 @@ function block(body: Stmt[], c: Ctx): string[] {
 
 /** Initial value of a declared variable (`Dim`, `ReDim`, module variable). */
 function initFor(v: DimVar, c: Ctx): string {
+  const udt = v.isNew ? null : udtNew(v.type, c) // a variable of a user type holds a value of its own from the start
   if (v.isArray) {
     if (v.dims.length === 0) return '[]'
     if (v.dims.length > 1) return fail('approx')
     const d = v.dims[0]
     if (d.lo && !(d.lo.t === 'num' && Number(d.lo.v) === 0)) return fail('approx')
     const n = d.hi.t === 'num' && /^\d+$/.test(d.hi.v) ? String(Number(d.hi.v) + 1) : `${wrap(expr(d.hi, c), 9)} + 1`
+    if (udt) return `[${udt} for _ in range(${n})]` // one value per element, not one shared by all
     return `[${defaultFor(v.type)}] * ${/^\d+$/.test(n) ? n : `(${n})`}`
   }
   if (v.isNew) return foldName(v.type ?? '') === 'collection' ? 'vba.Collection()' : classNew(v.type ?? '', c)?.s ?? fail('approx')
-  return defaultFor(v.type)
+  return udt ?? defaultFor(v.type)
 }
 const varName = (v: DimVar, c: Ctx): string => varRef(v.name, c)
 
@@ -215,11 +217,23 @@ function valueTarget(t: Extract<Stmt, { t: 'assign' }>['target'], c: Ctx): strin
     const r = c.sym.resolveCall(t.fn.name, c.proc).r
     return r === 'local' || r === 'global' ? callE(t.fn, t.args, c).s : fail('approx') // array element `a[i]`; `f(1) = x` / `Mid(s, 1) = x` have no Python form
   }
+  if (t.t === 'call' && t.fn.t === 'member' && refType(t.fn.obj, c)?.k === 'type') return callE(t.fn, t.args, c).s // element of an array field of a user type
   if (t.t === 'member') return moduleMemberRef(t, c, true)?.ref ?? fail('unknownMember') // `Mod.X = v` for another module's Public variable
   return fail('unknownMember')
 }
 
-function stmtInner(s: Stmt, c: Ctx): string[] {
+/** `ReDim Preserve a(n)`: the same list, cut or filled up to `n + 1` elements. */
+function preserveStmt(v: DimVar, c: Ctx): string {
+  const type = v.type ?? (c.types.get(foldName(v.name)) ?? c.globalTypes.get(foldName(v.name)))?.type
+  const d = v.dims[0]
+  if (v.dims.length !== 1 || (d.lo && !(d.lo.t === 'num' && Number(d.lo.v) === 0)) || udtOf(type, c)) return fail('approx')
+  const n = d.hi.t === 'num' && /^\d+$/.test(d.hi.v) ? String(Number(d.hi.v) + 1) : `${wrap(expr(d.hi, c), 9)} + 1`
+  return `${varName(v, c)} = vba.preserve(${varName(v, c)}, ${n}, ${defaultFor(type)})`
+}
+
+function stmtInner(s0: Stmt, c: Ctx): string[] {
+  const own = s0.t === 'assign' ? meOwn(s0.target, c) : null // `Me.X = v` where X is a property or variable of the form's own module
+  const s: Stmt = own && s0.t === 'assign' ? { ...s0, target: own } : s0
   const h = stmtHook(s, c)
   if (h) return h
   switch (s.t) {
@@ -234,12 +248,12 @@ function stmtInner(s: Stmt, c: Ctx): string[] {
       return []
     }
     case 'redim': {
-      if (s.preserve) return fail('approx')
+      if (s.preserve) return s.vars.map((v) => preserveStmt(v, c))
       return s.vars.map((v) => `${varName(v, c)} = ${initFor({ ...v, type: v.type ?? (c.types.get(foldName(v.name)) ?? c.globalTypes.get(foldName(v.name)))?.type }, c)}`)
     }
     case 'assign': {
       const tgt = valueTarget(s.target, c)
-      return [`${tgt} = ${s.set ? objExpr(s.value, c).s : coerceAssign(s.target, expr(s.value, c), c)}`]
+      return [`${tgt} = ${s.set ? objExpr(s.value, c).s : udtValue(s.value, coerceAssign(s.target, expr(s.value, c), c), c)}`]
     }
     case 'call': {
       if (s.callee.t !== 'name' && s.callee.t !== 'member' && s.callee.t !== 'bang') return fail('approx')
@@ -559,7 +573,12 @@ function procLines(p: Proc, c: Ctx, o: ProcOpts = {}): { lines: string[]; name: 
   c.types = new Map()
   for (const x of p.params) c.types.set(foldName(x.name), { t: tyOf(x.type), type: x.type, arr: /\(\)$/.test(x.type ?? '') })
   walk(p.body, (s) => {
-    if (s.t === 'dim' || s.t === 'redim') for (const v of s.vars) c.types.set(foldName(v.name), { t: tyOf(v.type, undefined), arr: v.isArray, type: v.type })
+    if (s.t !== 'dim' && s.t !== 'redim') return
+    for (const v of s.vars) {
+      const k = foldName(v.name)
+      const type = v.type ?? (s.t === 'redim' ? c.types.get(k)?.type : undefined) // a ReDim without `As` keeps the type of the Dim
+      c.types.set(k, { t: tyOf(type, undefined), arr: v.isArray, type })
+    }
   })
   const dropped = eventParams(p, c) // event arguments are not passed by BaseCraft (spec 5.7)
   const params = p.params.filter((x) => !dropped.has(foldName(x.name))).map((x) => paramText(x, c))
@@ -603,7 +622,7 @@ function procLines(p: Proc, c: Ctx, o: ProcOpts = {}): { lines: string[]; name: 
   const head = [...propLead, ...byRefTodo, ...(o.decorator ? [o.decorator] : []), `def ${name}(${(c.kind === 'class' ? ['self', ...params] : params).join(', ')}):`]
   const inner: string[] = []
   if (globals.length) inner.push(`global ${globals.join(', ')}`)
-  if (returnsValue(p)) inner.push(`result = ${defaultFor(p.retType)}`)
+  if (returnsValue(p)) inner.push(`result = ${udtNew(p.retType, c) ?? defaultFor(p.retType)}`)
   inner.push(...consts, ...dims)
   inner.push(...body)
   if (returnsValue(p)) inner.push('return result')
@@ -725,6 +744,53 @@ function simpleToEnd(src: string[], from: number, closer: RegExp): number {
   return from
 }
 
+/** A `Type` as a Python class: one attribute per field, set to the field's initial value; the comments of the block stay with their fields. */
+function typeClass(d: Extract<Decl, { kind: 'type' }>, c: Ctx, comments: Map<number, string>): string[] {
+  const end = simpleToEnd(c.src, d.line, /^\s*End\s+Type\b/i)
+  const out: string[] = []
+  for (let n = d.line + 1; n <= end; n++) {
+    const fields = d.fields.filter((f) => f.line === n)
+    const cm = comments.get(n)
+    if (!fields.length) { if (cm !== undefined) out.push(cm ? `# ${cm}` : '#') }
+    else fields.forEach((f, k) => out.push(`self.${memberIdent(f.name)} = ${initFor(f, c)}${cm && k === fields.length - 1 ? `  # ${cm}` : ''}`))
+  }
+  if (!out.some(isCode)) out.push('pass')
+  return [`class ${pyIdent(d.name)}:`, ...ind(['def __init__(self):', ...ind(out)])]
+}
+/** The Enum type names and the user types `m` sees: its own, and the Public ones of the other standard modules (`Mod.T`; `T` alone when one module has it). */
+function typesInSight(m: VbaModule, o: { name: string; env: VbaEnv }): { enums: Set<string>; udts: Map<string, Udt> } {
+  const self = foldName(o.name)
+  const others = [...o.env.modules].filter(([k, x]) => x.kind === 'module' && foldName(k) !== self)
+  const enums = new Set([...m.decls.flatMap((d) => (d.kind === 'enum' ? [d.name] : [])), ...others.flatMap(([, x]) => x.enums ?? [])].map(foldName))
+  const udts = new Map<string, Udt>()
+  const owners = new Map<string, number>()
+  for (const [, x] of others) for (const t of x.types ?? []) owners.set(foldName(t.name), (owners.get(foldName(t.name)) ?? 0) + 1)
+  for (const [k, x] of others) {
+    for (const t of x.types ?? []) {
+      const u: Udt = { name: t.name, py: `${x.python}.${pyIdent(t.name)}()`, module: x.python, fields: t.fields.map((f) => ({ ...f, type: normType(f.type, { enums }) })) }
+      udts.set(`${foldName(k)}.${foldName(t.name)}`, u)
+      if (owners.get(foldName(t.name)) === 1) udts.set(foldName(t.name), u)
+    }
+  }
+  for (const d of m.decls) {
+    if (d.kind !== 'type' || !udtOk(d.fields)) continue
+    const u: Udt = { name: d.name, py: `${pyIdent(d.name)}()`, fields: d.fields.map((f) => ({ ...udtField(f), type: normType(f.type, { enums }) })) }
+    udts.set(foldName(d.name), u)
+    udts.set(`${self}.${foldName(d.name)}`, u)
+  }
+  return { enums, udts }
+}
+/** Every declared type of the module that names an Enum becomes `Long` (variables, fields, parameters, results). */
+function enumTypesAsLong(m: VbaModule, enums: Set<string>): void {
+  const fix = (v: { type?: string }): void => { v.type = normType(v.type, { enums }) }
+  for (const d of m.decls) (d.kind === 'var' || d.kind === 'const' ? d.vars : d.kind === 'type' ? d.fields : []).forEach(fix)
+  for (const p of m.procs) {
+    p.params.forEach(fix)
+    p.retType = normType(p.retType, { enums })
+    walk(p.body, (s) => { if (s.t === 'dim' || s.t === 'redim') s.vars.forEach(fix) })
+  }
+}
+
 /** A procedure as Python; the whole procedure as comments with one TODO when it cannot be written (never an exception out of the converter). */
 function procBlock(p: Proc, c: Ctx, o: ProcOpts = {}, reason0?: TodoReason): { lines: string[]; ok: boolean; name: string; params: string[] } {
   c.proc = p
@@ -782,7 +848,8 @@ function emitClass(m: VbaModule, c: Ctx, items: Item[], typeRanges: [number, num
   const initBody = init.some(isCode) ? init : [...init, 'pass']
   const parts: string[][] = [['def __init__(self):', ...ind(initBody)], ...inside.map((i) => i.lines)]
   parts.forEach((ls, k) => { if (k) cls.push(''); cls.push(...ind(ls)) })
-  return { body: [...head, ...(head.length ? ['', ''] : []), ...cls], imports: [...c.imports].sort(), exports: [], notes: c.notes }
+  const types = items.filter((i) => i.proc).flatMap((i) => [...i.lines, '', '']) // the class module's own `Type`s: classes before it
+  return { body: [...head, ...(head.length ? ['', ''] : []), ...types, ...cls], imports: [...c.imports].sort(), exports: [], notes: c.notes }
 }
 
 /** The procedures of one property name: getter `@property`, setter `@x.setter`; a setter alone is `x = property(None, _set_x)`. */
@@ -819,9 +886,12 @@ function propGroup(group: Proc[], c: Ctx): string[] {
 }
 
 export function emitModule(m: VbaModule, text: string, o: { kind: 'module' | 'class' | 'form' | 'report'; name: string; env: VbaEnv }): Emitted {
+  const { enums, udts } = typesInSight(m, o)
+  enumTypesAsLong(m, enums)
   const scan = scanModule(m)
   const sym = symbols(m, o.env, o.name)
   const c: Ctx = {
+    udts, enums,
     sym, env: o.env, kind: o.kind, name: o.name, proc: null,
     privates: new Set(o.kind === 'module' ? scan.privates.map(foldName) : []),
     retTypes: new Map(m.procs.filter((p) => p.retType).map((p) => [foldName(p.name), p.retType!])),
@@ -843,7 +913,8 @@ export function emitModule(m: VbaModule, text: string, o: { kind: 'module' | 'cl
   for (const d of m.decls) {
     if (d.kind === 'var' || d.kind === 'const') {
       for (const v of d.vars) {
-        const t: Ty = v.type ? tyOf(v.type) : d.kind === 'const' && v.value ? (v.value.t === 'str' ? 'str' : v.value.t === 'num' ? 'num' : 'any') : tyOf(undefined, undefined)
+        const lit = v.value?.t === 'unary' && v.value.op === '-' ? v.value.e : v.value // `Const X = -1` is a number too
+        const t: Ty = v.type ? tyOf(v.type) : d.kind === 'const' && lit ? (lit.t === 'str' && lit === v.value ? 'str' : lit.t === 'num' ? 'num' : 'any') : tyOf(undefined, undefined)
         c.globalTypes.set(foldName(v.name), { t, arr: v.isArray, type: v.type })
       }
     } else if (d.kind === 'enum') for (const x of d.members) c.globalTypes.set(foldName(x.name), { t: 'num', arr: false })
@@ -852,13 +923,14 @@ export function emitModule(m: VbaModule, text: string, o: { kind: 'module' | 'cl
   const typeRanges: [number, number][] = []
   for (const d of m.decls) {
     if (d.kind === 'type') typeRanges.push([d.line, simpleToEnd(c.src, d.line, /^\s*End\s+Type\b/i)])
+    const asClass = d.kind === 'type' && udts.get(foldName(d.name))?.fields.length === d.fields.length && udtOk(d.fields)
     let lines: string[]
     try {
-      lines = declLines(d, c)
+      lines = asClass ? typeClass(d, c, m.comments) : declLines(d, c)
     } catch {
       lines = todoLines(c, d.line, d.line, 'unparsed')
     }
-    items.push({ line: d.line, lines, proc: false })
+    items.push({ line: d.line, lines, proc: asClass }) // a class stands apart like a procedure
   }
   const exports: ModuleExport[] = []
   if (o.kind === 'class') return emitClass(m, c, items, typeRanges)

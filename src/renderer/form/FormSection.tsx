@@ -1,7 +1,7 @@
 // Une section d'un formulaire en mode Formulaire : ses contrôles à leur place (twips -> px), dans l'ordre du document (z-order),
 // chaque étiquette attachée liée à son contrôle, chaque erreur sous le contrôle lié au champ.
 import { Fragment, type ReactNode } from 'react';
-import { colorCss, type ColorValue } from '../../shared/design/colors';
+import { colorCss, isColorValue, type ColorValue } from '../../shared/design/colors';
 import type { ControlDef, DesignDoc, SectionDef } from '../../shared/design/model';
 import { pictureCss } from '../../shared/design/picture-css';
 import { defaultFor, effectiveProp, PROPERTY_CATALOG } from '../../shared/design/properties';
@@ -78,10 +78,12 @@ function renderControl(c: ControlDef, x: RunCtx, tc: ThemeCtx, origin: ControlDe
   );
 }
 
-export function FormSection({ doc, section, x, width }: { doc: DesignDoc; section: SectionDef; x: RunCtx; width: number }) {
+/** `alt`: every other row of a continuous or printed form, drawn on the section's Alternate Back Color when it has one. */
+export function FormSection({ doc, section, x, width, alt }: { doc: DesignDoc; section: SectionDef; x: RunCtx; width: number; alt?: boolean }) {
   const tc = useDocTheme();
   const picture = useDocPicture(doc.props);
-  const back = colorCss(effectiveProp(section.props, 'BackColor', section.kind, 'form'), (defaultFor(BACK, section.kind, 'form') ?? 'theme:surface') as ColorValue, tc);
+  const own = alt && isColorValue(section.props.AlternateBackColor) ? section.props.AlternateBackColor : effectiveProp(section.props, 'BackColor', section.kind, 'form');
+  const back = colorCss(own, (defaultFor(BACK, section.kind, 'form') ?? 'theme:surface') as ColorValue, tc);
   // DOM order: the tab stops in tab order, then the rest; the paint order stays the document's (z-index)
   const seq = tabSequence(section, x.pages);
   const rank = (i: number) => { const k = seq.indexOf(section.controls[i].name); return k < 0 ? seq.length + i : k; };

@@ -87,7 +87,8 @@ export interface ControlSpec { kind: ControlKind; name: string; left: number; to
   /** A tab control: its page captions (Pages). */
   pages?: string[] }
 export interface SectionSpec { kind: SectionKind; groupLevel?: number; height: number; visible: boolean; canGrow: boolean; canShrink: boolean;
-  keepTogether: boolean; repeatSection: boolean; forceNewPage: 'none' | 'before' | 'after' | 'beforeAndAfter'; back: string | null; controls: ControlSpec[] }
+  keepTogether: boolean; repeatSection: boolean; forceNewPage: 'none' | 'before' | 'after' | 'beforeAndAfter'; back: string | null;
+  /** Alternate Back Color (Detail, group header and footer): the back colour of every other one (layout.ts bandSequence); absent: none. */ altBack?: string; controls: ControlSpec[] }
 /** Columns (Access's Page Setup > Columns): the body's Detail and group bands flow in `count` columns of the printable width,
  *  `spacing` twips apart. `across`: Across, then Down (a row of records, then the next row), else Down, then Across. One column
  *  is the page as it always was. */
@@ -274,6 +275,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
       visible: r('Visible') as boolean, canGrow: r('CanGrow') as boolean, canShrink: r('CanShrink') as boolean,
       keepTogether: r('KeepTogether') as boolean, repeatSection: r('RepeatSection') as boolean,
       forceNewPage: r('ForceNewPage') as SectionSpec['forceNewPage'], back: readColor(p, 'BackColor', kind, theme),
+      ...(r('AlternateBackColor') === undefined ? {} : { altBack: readColor(p, 'AlternateBackColor', kind, theme) }),
       controls: [...cells(s, kind === 'pageHeader' || kind === 'pageFooter'), ...controls(s.controls, kind === 'pageHeader' || kind === 'pageFooter')],
     };
   };

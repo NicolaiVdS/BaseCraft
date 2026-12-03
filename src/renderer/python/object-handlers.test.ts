@@ -139,6 +139,11 @@ describe('event stack', () => {
     await o['event.cancel']!([])
     expect(topEvent()!.cancelled).toBe(false)
     expect(await o['screen.active']!([])).toEqual({ form: 'Clients', control: 'Bouton' })
+    // an event of a form shown in a subform control: `me` is that instance (its path), the active form is the one that holds it
+    const popSub = pushEvent(ctx({ object: { kind: 'form', name: 'Lignes' }, path: 'Clients\x1fSub', control: 'Qte' }))
+    expect(await o['event.current']!([])).toEqual({ kind: 'form', name: 'Clients\x1fSub', control: 'Qte', event: 'OnClick' })
+    expect(await o['screen.active']!([])).toEqual({ form: 'Clients', control: 'Sub' })
+    popSub()
     popOuter()
     expect(topEvent()).toBeNull()
   })

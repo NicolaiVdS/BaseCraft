@@ -1662,6 +1662,7 @@
     "ColumnWidths": "列宽",
     "BackStyle": "背景样式",
     "BackColor": "背景色",
+    "AlternateBackColor": "备用背景色",
     "BorderStyle": "边框样式",
     "BorderWidth": "边框宽度",
     "GridlineStyleTop": "网格线样式(上)",
@@ -1726,6 +1727,7 @@
     "GridX": "网格线 X",
     "GridY": "网格线 Y",
     "RecordSelectors": "记录选择器",
+    "ScrollBars": "滚动条",
     "AutoResize": "自动调整大小",
     "AutoCenter": "自动居中",
     "ControlBox": "控制框",
@@ -1823,10 +1825,16 @@
     "WaterfallTotalColor": "瀑布图合计颜色",
     "WaterfallShowTotal": "显示瀑布图合计",
     "ColumnHeads": "列标题",
-    "ColumnWidth": "列宽"
+    "ColumnWidth": "列宽",
+    "ColumnOrder": "列顺序",
+    "EnterKeyBehavior": "Enter 键行为",
+    "Default": "默认",
+    "Cancel": "取消"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "默认", "newLine": "字段中换行"},
     "MinMaxButtons": {"none": "无", "min": "最小化按钮", "max": "最大化按钮", "both": "两者都有"},
+    "ScrollBars": {"neither": "两者均无", "horizontal": "只水平", "vertical": "只垂直", "both": "两者都有"},
     "LegendPosition": {"top": "顶部", "bottom": "底部", "left": "左侧", "right": "右侧"},
     "ChartType": {"columnClustered": "簇状柱形图", "columnStacked": "堆积柱形图", "columnStacked100": "百分比堆积柱形图", "barClustered": "簇状条形图", "barStacked": "堆积条形图", "barStacked100": "百分比堆积条形图", "line": "折线图", "lineStacked": "堆积折线图", "lineStacked100": "百分比堆积折线图", "area": "簇状面积图", "areaStacked": "堆积面积图", "areaStacked100": "百分比堆积面积图", "pie": "饼图", "radar": "雷达图", "radarFilled": "填充雷达图", "combo": "组合图", "doughnut": "圆环图", "arc": "弧形图", "scatter": "散点图", "bubble": "气泡图", "boxWhisker": "箱形图", "funnel": "漏斗图", "pareto": "帕累托图", "waterfall": "瀑布图", "wordCloud": "词云"},
     "ChartDateGroup": {"none": "无", "year": "年", "quarter": "季度", "month": "月", "day": "日"},

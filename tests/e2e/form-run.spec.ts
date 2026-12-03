@@ -196,6 +196,24 @@ test('navigate, edit and save; a refused save: message box, error under the cont
   });
 });
 
+test('the focus given back after the refusal box is not taken again from the control the user has moved to since (a late frame)', async () => {
+  type Held = { held: FrameRequestCallback[]; raf: typeof requestAnimationFrame };
+  await withForm(await seedClients('fx-focus-tardif'), async ({ page, ctl, next }) => {
+    await ctl('Ville').fill('Zzz');
+    await next.click();
+    await expect(page.getByTestId('modal')).toBeVisible();
+    // the frames held back from here, as a busy machine delays them
+    await page.evaluate(() => { const w = window as unknown as Held; w.held = []; w.raf = window.requestAnimationFrame; window.requestAnimationFrame = (cb) => w.held.push(cb); });
+    await page.getByTestId('modal-btn-ok').click();
+    await expect(ctl('Ville')).toBeFocused();
+    await ctl('Nom').focus();
+    await page.evaluate(() => { const w = window as unknown as Held; window.requestAnimationFrame = w.raf; for (const cb of w.held) cb(performance.now()); });
+    await expect(ctl('Nom')).toBeFocused();
+    await page.keyboard.press('Escape');   // nothing typed in Nom: the whole record
+    await expect(ctl('Ville')).toHaveValue('Lyon');
+  });
+});
+
 test('Tab: Nom -> Ville -> Actif, then the next record; new record with Shift+Enter; delete asks first (No by default)', async () => {
   await withForm(await seedClients('fx-tab'), async ({ page, input, count, dirty, ctl }) => {
     await ctl('Nom').click();

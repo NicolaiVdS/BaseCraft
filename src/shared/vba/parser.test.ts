@@ -141,6 +141,21 @@ describe('statements', () => {
     expect([sx(c4.callee), c4.args.length]).toEqual(['Foo', 1])
     expect(one('Foo')).toMatchObject({ t: 'call', args: [] })
   })
+  it('a `.x` or `!x` after a space is a member of the With object (an argument), not a member of what stands before', () => {
+    const call = (src: string): [string, string[]] => { const c = one(src) as K<'call'>; return [sx(c.callee), c.args.map((a) => sx(a.value))] }
+    expect(call('Foo .Name, 2')).toEqual(['Foo', ['_.Name', '2']])
+    expect(call('Inv.Proc ![Field Name]')).toEqual(['Inv.Proc', ['_!Field Name']])
+    expect(call('Inv.Proc !Qty, .Total')).toEqual(['Inv.Proc', ['_!Qty', '_.Total']])
+    expect(call('rs.MoveNext')).toEqual(['rs.MoveNext', []])
+    expect(ex('rs!Qty + Me.Total.Value')).toBe('(rs!Qty + Me.Total.Value)')
+    expect(ex('Foo(.Name, !Qty)')).toBe('Foo(_.Name,_!Qty)')
+    expect(sx((one('.Total = !Qty') as K<'assign'>).target)).toBe('_.Total')
+  })
+  it('a name may hold `°` (`N°`) and the letters `µ`, `ª`, `º`', () => {
+    expect(ex('Me.N° + µm')).toBe('(Me.N° + µm)')
+    const c = one('OpenIt Me.N°, 2') as K<'call'>
+    expect([sx(c.callee), c.args.map((a) => sx(a.value))]).toEqual(['OpenIt', ['Me.N°', '2']])
+  })
   it('named arguments', () => {
     expect(ex('F(a, x:=1, y:=2)')).toBe('F(a,x:=1,y:=2)')
     const c = one('DoCmd.Close acForm, "F", Save:=acSaveNo') as K<'call'>

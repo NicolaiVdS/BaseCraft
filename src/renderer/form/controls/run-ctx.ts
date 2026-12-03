@@ -56,10 +56,13 @@ export interface RunCtx {
 export interface SubformHost {
   records: FormRecords;                   // its records: their link values, leave hooks
   ancestors: string[];                    // its name and the forms above it (a subform already among them is recursive)
+  path: string;                           // where its form is for Python (FormEvents.path): a subform's is this, then its control's name
   readOnly: boolean; active: boolean; region: string;
   root: RefObject<HTMLDivElement>;        // the master's form: the focus leaving a subform toward it saves the subform's record
   enter(name: string): Promise<boolean>;  // the focus entering a subform: the master's record saved first (refused: focus back on it)
   register(name: string, api: RunnerApi | null): void;
+  instance(name: string, form: FormInstance | null): void;   // its subform's form as Python reaches it (Me.Sub.Form), from that form's On Open on
+  loading(on: boolean): void;             // a subform control's form will load / has started (or will not show): the master's On Load waits for it
   exit(name: string, dir: 1 | -1): void;  // out of the subform (Ctrl+Tab, Tab past its last control): the master's next or previous stop
   focusOf(name: string): void;            // the focus is in the subform: the master's control focused, for its commands
   filterOf(name: string, has: boolean): void;   // the subform (or the one the focus is in, inside it) is filtered: Toggle Filter
@@ -77,7 +80,6 @@ export interface RunnerApi {
   saveLayout(): Promise<boolean>;         // those widths saved in each form (its subforms' first); false: a save failed
   dropLayout(): void;                     // those widths forgotten
   requery(ask: boolean): Promise<boolean>;   // Requery (its master's): read again, its record saved first, its subforms too; ask: Shift+F9 (its parameters asked again)
-  instance: FormInstance;                 // the form as Python reaches it (Me.Sub.Form)
 }
 
 /** A combo or list box's rows (LookupData with the text of each value), what AutoExpand compares, and how the reading went. */

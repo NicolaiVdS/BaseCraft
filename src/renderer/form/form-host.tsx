@@ -150,7 +150,7 @@ function previewBody(c: ControlDef, display: PropertySheetContext['display'], un
     case 'tabControl': {
       const v = prop(c, 'Pages');
       const pages = Array.isArray(v) ? v.map(String) : [];
-      return <div className="fz fz-tabs" style={st}><div className="fz-tabstrip">{pages.map((x, i) => <span key={i} className={i === 0 ? 'is-on' : ''} data-tab-page={i} data-testid={`tabpage-${c.name}-${i}`}>{x}</span>)}</div></div>;
+      return <div className="fz fz-tabs" style={st}><div className="fz-tabstrip">{pages.map((x, i) => <span key={i} className={i === 0 ? 'is-on' : ''} data-tab-page={i} data-testid={`tabpage-${c.name}-${i}`}><Caption text={x} /></span>)}</div></div>;
     }
   }
 }

@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS (2026-11-29): build and unit tests only, no e2e or benches (owner: no interactive session); unsigned installers.
+        # macOS (2026-11-29): build and unit tests only, no e2e or benches (owner: no interactive session); installers signed and notarized
+        # where the secrets exist (2026-12-03, scripts/mac-dist.sh).
         os: [windows-latest, ubuntu-latest, macos-latest]
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false
@@ -104,9 +105,17 @@ jobs:
       - name: Installers (Windows)
         if: runner.os == 'Windows'
         run: npx electron-builder --win --x64 --publish never
+      # Signed (Developer ID) and notarized where the repository has the secrets, unsigned elsewhere: scripts/mac-dist.sh.
+      # The secrets go to these two steps only.
       - name: Installers (macOS)
         if: runner.os == 'macOS'
-        run: npx electron-builder --mac --arm64 --publish never
+        run: bash scripts/mac-dist.sh dist
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # ponytail: .deb needs author.email (decision gate, Task 13); once set, drop "AppImage tar.gz" to build all targets.
       - name: Installers (Linux)
         if: runner.os == 'Linux'
@@ -130,7 +139,13 @@ jobs:
         run: npx electron-builder --config electron-builder.runtime.cjs --win --x64 --publish never
       - name: Runtime installers (macOS)
         if: runner.os == 'macOS'
-        run: npx electron-builder --config electron-builder.runtime.cjs --mac --arm64 --publish never
+        run: bash scripts/mac-dist.sh dist-runtime --config electron-builder.runtime.cjs
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # ponytail: same .deb limitation as the full application above.
       - name: Runtime installers (Linux)
         if: runner.os == 'Linux'

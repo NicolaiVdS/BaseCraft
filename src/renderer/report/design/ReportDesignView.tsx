@@ -286,7 +286,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
         const r = await api.objects.save('report', name, def, doc.isNew ? null : doc.name);
         if (r.ok) {
           savedDoc.current = def;
-          send({ type: 'saved' });
+          send({ type: 'saved', doc: def });
           loaded.current = { name, token: doc.reloadToken + 1 };   // objectSaved l'augmente : ce n'est pas une modification venue d'ailleurs
           dispatch(doc.isNew ? { type: 'objectSaved', kind: 'report', name, tabId: doc.id } : { type: 'objectSaved', kind: 'report', name });
           return true;

@@ -1673,6 +1673,7 @@
     "ColumnWidths": "Kolombreedten",
     "BackStyle": "Achtergrondstijl",
     "BackColor": "Achtergrondkleur",
+    "AlternateBackColor": "Alternatieve achtergrondkleur",
     "BorderStyle": "Randstijl",
     "BorderWidth": "Randbreedte",
     "GridlineStyleTop": "Rasterlijnstijl boven",
@@ -1737,6 +1738,7 @@
     "GridX": "Raster X",
     "GridY": "Raster Y",
     "RecordSelectors": "Recordkiezers",
+    "ScrollBars": "Schuifbalken",
     "AutoResize": "Automatisch formaat",
     "AutoCenter": "Automatisch centreren",
     "ControlBox": "Systeemmenuvak",
@@ -1834,10 +1836,16 @@
     "WaterfallTotalColor": "Kleur van het totaal in de watervalgrafiek",
     "WaterfallShowTotal": "Totaal van de watervalgrafiek tonen",
     "ColumnHeads": "Kolomkoppen",
-    "ColumnWidth": "Kolombreedte"
+    "ColumnWidth": "Kolombreedte",
+    "ColumnOrder": "Kolomvolgorde",
+    "EnterKeyBehavior": "Functie Enter-toets",
+    "Default": "Standaard",
+    "Cancel": "Annuleren"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "Standaard", "newLine": "Nieuwe regel in veld"},
     "MinMaxButtons": {"none": "Geen", "min": "Knop Minimaliseren", "max": "Knop Maximaliseren", "both": "Beide"},
+    "ScrollBars": {"neither": "Geen", "horizontal": "Alleen horizontaal", "vertical": "Alleen verticaal", "both": "Beide"},
     "LegendPosition": {"top": "Boven", "bottom": "Onder", "left": "Links", "right": "Rechts"},
     "ChartType": {"columnClustered": "Gegroepeerde kolom", "columnStacked": "Kolom, gestapeld", "columnStacked100": "Kolom, gestapeld 100%", "barClustered": "Gegroepeerde balk", "barStacked": "Balk, gestapeld", "barStacked100": "Balk, gestapeld 100%", "line": "Lijn", "lineStacked": "Lijn, gestapeld", "lineStacked100": "Lijn, gestapeld 100%", "area": "Vlak, gegroepeerd", "areaStacked": "Vlak, gestapeld", "areaStacked100": "Vlak, gestapeld 100%", "pie": "Cirkel", "radar": "Radar", "radarFilled": "Gevulde radar", "combo": "Combinatie", "doughnut": "Donut", "arc": "Boog", "scatter": "Spreiding", "bubble": "Bellen", "boxWhisker": "Box-and-whisker", "funnel": "Trechter", "pareto": "Pareto", "waterfall": "Waterval", "wordCloud": "Woordenwolk"},
     "ChartDateGroup": {"none": "Geen", "year": "Jaar", "quarter": "Kwartaal", "month": "Maand", "day": "Dag"},

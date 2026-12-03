@@ -108,7 +108,9 @@ describe('designer model', () => {
     expect(s.selection).toEqual({ kind: 'doc' });
     let h = sel('Ville'); for (let i = 0; i < 120; i++) h = act(h, { type: 'moveBy', dx: i % 2 ? 1 : -1, dy: 0, free: true });
     expect(h.past.length).toBe(100);
-    expect(act(h, { type: 'saved' })).toMatchObject({ dirty: false, past: [], future: [] });
+    expect(act(h, { type: 'saved', doc: h.doc })).toMatchObject({ dirty: false, past: [], future: [] });
+    // changed while it was being written (a slow save): still to be saved, its history kept
+    expect(act(h, { type: 'saved', doc: h.past[h.past.length - 1]! })).toBe(h);
     expect(act(h, { type: 'load', doc: fixture() })).toMatchObject({ dirty: false, past: [], future: [] }); });
   it('rename via setProp Name', () => { const s = act(sel('Nom'), { type: 'setProp', targets: [{ kind: 'control', name: 'Nom' }], name: 'Name', value: 'NomClient' });
     expect(findControl(s.doc, 'NomClient')).not.toBeNull(); expect(s.selection).toEqual({ kind: 'controls', names: ['NomClient'] });
@@ -216,7 +218,7 @@ describe('fix round 1', () => {
     const n = act(u, m(142)); expect(n.future).toHaveLength(0); expect(act(n, { type: 'redo' })).toBe(n);
     let h = sel('Ville'); for (let i = 0; i < 120; i++) h = act(h, m(1));
     expect(h.past).toHaveLength(100); expect(rect({ ...h, doc: h.past[0] }, 'Ville').left).toBe(1134 + 20);
-    const sv = act(sel('Nom'), { type: 'saved' }, m(284), { type: 'undo' }); expect(rect(sv, 'Nom').left).toBe(1134); expect(sv.dirty).toBe(true); });
+    const s0 = sel('Nom'), sv = act(s0, { type: 'saved', doc: s0.doc }, m(284), { type: 'undo' }); expect(rect(sv, 'Nom').left).toBe(1134); expect(sv.dirty).toBe(true); });
   it('objectKind set by the host wins over the inference from the sections (fit, form: / report: defaults)', () => {
     const detailOnly: DesignDoc = { ...threeDoc() };
     expect(documentKind(initDesigner(detailOnly))).toBe('form');                       // inferred: only form sections

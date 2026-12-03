@@ -6,6 +6,8 @@ export type Tok = {
   line: number
   /** Type-declaration suffix stripped from an id or num (`$ % & ! # @`); absent when none. */
   sfx?: string
+  /** A `dot` or `bang` written after a space (or first on its line): a member of the With object. */
+  sp?: boolean
 }
 /** One statement. `line` = first physical line (1-based); statements split by `:` share it. */
 export interface LogicalLine { line: number; physical: string[]; toks: Tok[] }
@@ -19,8 +21,9 @@ const KEYWORDS = new Map(
     .map((w) => [w.toLowerCase(), w]),
 )
 
-const isIdStart = (c: string) => /[A-Za-z_À-￿]/.test(c)
-const isIdChar = (c: string) => /[A-Za-z0-9_À-￿]/.test(c)
+// ª, µ and º are letters below À; ° is accepted inside a name (`N°`, a usual control name)
+const isIdStart = (c: string) => /[A-Za-z_ªµºÀ-￿]/.test(c)
+const isIdChar = (c: string) => /[A-Za-z0-9_ª°µºÀ-￿]/.test(c)
 const isDigit = (c: string) => c >= '0' && c <= '9'
 const PUNCT: Record<string, Tok['k']> = { '(': 'lp', ')': 'rp', ',': 'comma', '.': 'dot', '!': 'bang' }
 
@@ -162,7 +165,9 @@ export function lexVba(text: string): LogicalLine[] {
         }
         const two = s.slice(i, i + 2)
         if (two === ':=' || two === '<>' || two === '<=' || two === '>=') { push({ k: 'op', v: two, line: ln }); i += 2; continue }
-        push({ k: PUNCT[c] ?? 'op', v: c, line: ln })
+        // a `.` or `!` after a space starts a member of the With object (`Foo .Name`), it does not continue what stands before
+        const spaced = (c === '.' || c === '!') && (i === 0 || /\s/.test(s[i - 1]))
+        push({ k: PUNCT[c] ?? 'op', v: c, line: ln, ...(spaced ? { sp: true } : {}) })
         i++
       }
       if (!cont || n >= lines.length) break

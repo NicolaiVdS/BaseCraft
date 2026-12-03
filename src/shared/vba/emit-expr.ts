@@ -2,8 +2,8 @@
 // loop in emit.ts turns it into a `# TODO VBA (line n, reason)` line.
 import { foldName } from '../field-types'
 import type { Arg, Expr, Proc } from './ast'
-import { classNew, collIndex, defaultInstance, memberAccess, memberIdent, modProp, ownMember, refType, type ClassMember, type ModuleProp } from './classes'
-import { isAnswerVar, mapAccess, newReason } from './objects-map'
+import { classNew, collIndex, defaultInstance, memberAccess, memberIdent, modProp, ownMember, refType, type ClassMember, type ModuleProp, type Udt } from './classes'
+import { constNumberOf, isAnswerVar, mapAccess, meOwn, newReason } from './objects-map'
 import { pyIdent, type symbols, type VbaEnv } from './symbols'
 
 export type TodoReason = 'unparsed' | 'unknownName' | 'unknownMember' | 'office' | 'createObject' | 'shell' | 'files' | 'declare'
@@ -67,6 +67,10 @@ export interface Ctx {
   nothing: Set<string>
   /** The expression that may be an object (class instance) rather than its default value: see `objExpr`. */
   objOk: Expr | null
+  /** User types (`Type … End Type`) that are a Python class, by folded name (`tx`, and `mod.tx` for another module's). */
+  udts: Map<string, Udt>
+  /** Folded names of the Enum types in sight: a declared type naming one is a Long. */
+  enums: Set<string>
 }
 
 // precedence levels of the Python operators we emit
@@ -85,6 +89,9 @@ export function tyOf(type?: string, sfx?: string): Ty {
   if (t === '' && sfx) return sfx === '$' ? 'str' : '%&!#@'.includes(sfx) ? 'num' : 'any'
   return 'any'
 }
+/** A declared type as the emitter reads it: the name of an Enum (`Kind`, `Mod.Kind`) is a Long. */
+export const normType = (type: string | undefined, c: { enums: Set<string> }): string | undefined =>
+  (type && c.enums.has(foldName(type.trim().replace(/\(\)$/, '').replace(/^.*\./, ''))) ? (/\(\)$/.test(type) ? 'Long()' : 'Long') : type)
 /** Initial value of a variable of that VBA type (spec 5.7, Declared types). */
 export function defaultFor(type?: string): string {
   const t = (type ?? '').toLowerCase().replace(/\s*\*.*$/, '')
@@ -97,8 +104,8 @@ export function defaultFor(type?: string): string {
 }
 
 const BOOL_FNS = new Set(['isnull', 'isempty', 'ismissing', 'isnumeric', 'isdate', 'isarray', 'isobject', 'cbool'])
-const STR_FNS = new Set(['cstr', 'chr', 'space', 'str', 'hex', 'oct'])
-const NUM_FNS = new Set(['cint', 'clng', 'cdbl', 'csng', 'ccur', 'cbyte'])
+const STR_FNS = new Set(['cstr', 'chr', 'space', 'str', 'hex', 'oct', 'join'])
+const NUM_FNS = new Set(['cint', 'clng', 'cdbl', 'csng', 'ccur', 'cbyte', 'ubound', 'lbound', 'instrrev', 'asc'])
 
 const CMP: Record<string, [string, string]> = {
   '=': ['==', 'eq'], '<>': ['!=', 'ne'], '<': ['<', 'lt'], '<=': ['<=', 'le'], '>': ['>', 'gt'], '>=': ['>=', 'ge'],
@@ -176,7 +183,7 @@ function retTy(name: string, c: Ctx): Ty {
 
 /** `Mod.Fn` (a bare standard-module name, or a public of another module): Python `Module.fn`, adds the import. Null when `e` is neither. */
 /** `Mod.X` for a standard module's Public procedure, Public variable or Public Const; a write target (`write`) is only a variable. */
-export function moduleMemberRef(e: Expr, c: Ctx, write = false): { ref: string; proc: boolean } | null {
+export function moduleMemberRef(e: Expr, c: Ctx, write = false): { ref: string; proc: boolean; module: string } | null {
   if (e.t !== 'member' || !e.obj || e.obj.t !== 'name') return null
   const r = c.sym.resolve(e.obj.name, c.proc)
   if (r.r !== 'module') return null
@@ -186,7 +193,7 @@ export function moduleMemberRef(e: Expr, c: Ctx, write = false): { ref: string; 
   const pub = proc ?? m.vars?.find((p) => foldName(p) === f)
   if (!pub) return write ? null : fail('unknownName')
   c.imports.add(m.python)
-  return { ref: `${m.python}.${pyIdent(pub)}`, proc: proc !== undefined }
+  return { ref: `${m.python}.${pyIdent(pub)}`, proc: proc !== undefined, module: r.module }
 }
 
 /** Ruling R24: a value of unknown (Null-able / Variant) type given to a scalar-typed variable or Function result is converted as VBA does. */
@@ -198,6 +205,11 @@ export function coerceAssign(target: Expr, v: E, c: Ctx): string {
   if (r === 'local' && isOwnResult(target.name, c)) type = c.proc!.retType
   else if (r === 'local' || r === 'global') { const vi = typeInfo(target.name, target.sfx, c); if (vi.arr) return v.s; type = vi.type }
   else return v.s
+  return coerceTo(type, sfx, v)
+}
+/** `v` given to a variable or field declared `type` (or with the name suffix `sfx`). */
+export function coerceTo(type: string | undefined, sfx: string | undefined, v: E): string {
+  if (v.ty !== 'any') return v.s
   const ty = tyOf(type, sfx)
   const ik = type ? type.toLowerCase() : sfx === '%' ? 'integer' : sfx === '&' ? 'long' : ''
   if (ty === 'str') return `vba.to_str(${v.s})`
@@ -221,18 +233,32 @@ function otherProcRef(name: string, module: string, c: Ctx): string {
   return `${m.python}.${pyIdent(pub)}`
 }
 
-function argText(a: Arg[], c: Ctx, named: boolean, callee?: Proc): string {
-  return a.map((x, i) => {
-    if (!x.value) return fail('approx') // omitted argument
-    const prm = callee && (x.name ? callee.params.find((q) => foldName(q.name) === foldName(x.name!)) : callee.params[i])
+export type Prm = { name: string; optional: boolean; paramArray: boolean; type?: string }
+/** `prms`: the parameters of the procedure called, when it is known (its declared spellings are the Python names). */
+export function argText(a: Arg[], c: Ctx, named: boolean, prms?: Prm[]): string {
+  let byName = false // after an omitted Optional argument, the following ones are passed by name
+  const out: string[] = []
+  a.forEach((x, i) => {
+    const prm = prms && (x.name ? prms.find((q) => foldName(q.name) === foldName(x.name!)) : prms[i])
+    if (!x.value) { // omitted argument: the parameter keeps its default
+      if (!named || x.name || !prm?.optional || prm.paramArray) fail('approx')
+      byName = true
+      return
+    }
     const val = (v: Expr): E => (prm && isObjectType(prm.type, c) ? objExpr(v, c) : expr(v, c)) // an instance passed to an object parameter is not its default member
-    if (x.name) { if (!named) fail('approx'); return `${pyIdent(callee ? c.sym.canonical(x.name, callee) : x.name)}=${val(x.value).s}` }
-    return val(x.value).s
-  }).join(', ')
+    if (x.name) { if (!named) fail('approx'); out.push(`${pyIdent(prm?.name ?? x.name)}=${val(x.value).s}`) }
+    else if (byName) out.push(`${pyIdent(!prm || prm.paramArray ? fail('approx') : prm.name)}=${val(x.value).s}`)
+    else out.push(val(x.value).s)
+  })
+  return out.join(', ')
 }
+/** Parameters of a Public procedure of another standard module (an Access name). */
+const sigOf = (module: string, name: string, c: Ctx): Prm[] | undefined => c.env.modules.get(module)?.sigs?.[foldName(name)]
 
 /** A call or index: `fn(args)`. `asStmt`: a variable followed by arguments is not a statement. */
 export function callE(fn: Expr, args: Arg[], c: Ctx, asStmt = false): E {
+  const own = meOwn(fn, c) // `Me.Proc args` in a form module is the module's own procedure
+  if (own) return callE(own, args, c, asStmt)
   if (fn.t === 'name') {
     const r = c.sym.resolveCall(fn.name, c.proc)
     switch (r.r) {
@@ -241,12 +267,12 @@ export function callE(fn: Expr, args: Arg[], c: Ctx, asStmt = false): E {
         if (k) return k
         const mp = modProp(fn, c)
         if (mp) return asStmt ? fail('approx') : atom(`${mp.fn('get')}(${argText(args, c, false)})`, tyOf(mp.retType))
-        return { s: `${procRef(fn.name, c)}(${argText(args, c, true, c.procs.get(foldName(fn.name)))})`, p: P.atom, ty: retTy(fn.name, c) }
+        return { s: `${procRef(fn.name, c)}(${argText(args, c, true, c.procs.get(foldName(fn.name))?.params)})`, p: P.atom, ty: retTy(fn.name, c) }
       }
       case 'otherProc': {
         const mp = modProp(fn, c)
         if (mp) return asStmt ? fail('approx') : atom(`${mp.fn('get')}(${argText(args, c, false)})`)
-        return atom(`${otherProcRef(fn.name, r.module, c)}(${argText(args, c, true)})`)
+        return atom(`${otherProcRef(fn.name, r.module, c)}(${argText(args, c, true, sigOf(r.module, fn.name, c))})`)
       }
       case 'builtin': {
         const f = foldName(fn.name)
@@ -278,7 +304,7 @@ export function callE(fn: Expr, args: Arg[], c: Ctx, asStmt = false): E {
   }
   if (fn.t === 'member' || fn.t === 'bang') {
     const mm = moduleMemberRef(fn, c)
-    if (mm) return atom(`${mm.ref}(${argText(args, c, true)})`)
+    if (mm) return atom(`${mm.ref}(${argText(args, c, true, mm.proc ? sigOf(mm.module, fn.name, c) : undefined)})`)
     return fail('unknownMember')
   }
   return fail('approx')
@@ -369,6 +395,8 @@ export function objExpr(e: Expr, c: Ctx): E {
 const isObjectType = (type: string | undefined, c: Ctx): boolean => !type || /^(variant|object)$/i.test(type) || refType({ t: 'new', type, line: 0 }, c) !== null
 
 export function expr(e: Expr, c: Ctx): E {
+  const own = meOwn(e, c)
+  if (own) return expr(own, c)
   // an instance of a class with a default member stands for that member's value here: not converted (the object uses go through objExpr)
   if ((e.t === 'name' || e.t === 'member' || e.t === 'call') && c.objOk !== e && defaultInstance(e, c)) return fail('approx')
   switch (e.t) {
@@ -423,7 +451,7 @@ function nameE(e: Extract<Expr, { t: 'name' }>, c: Ctx): E {
       const mp = modProp(e, c)
       return ownMember(e.name, [], c) ?? (mp ? atom(`${mp.fn('get')}()`, tyOf(mp.retType)) : { s: `${procRef(e.name, c)}()`, p: P.atom, ty: retTy(e.name, c) })
     }
-    case 'otherVar': return atom(otherVarRef(e.name, r.module, c))
+    case 'otherVar': return atom(otherVarRef(e.name, r.module, c), tyOf(normType(c.env.modules.get(r.module)?.varTypes?.[foldName(e.name)], c)))
     case 'otherProc': return modProp(e, c) ? atom(`${modProp(e, c)!.fn('get')}()`) : atom(`${otherProcRef(e.name, r.module, c)}()`)
     case 'builtin': return r.py === 'vba.err' ? atom('vba.err') : atom(`${r.py}()`)
     case 'const': {
@@ -431,7 +459,10 @@ function nameE(e: Extract<Expr, { t: 'name' }>, c: Ctx): E {
       const ty: Ty = r.py.startsWith('"') ? 'str' : r.py === 'True' || r.py === 'False' ? 'bool' : 'any'
       return atom(r.py, ty)
     }
-    case 'unknown': return fail('unknownName')
+    case 'unknown': { // a DAO, compare or Access constant is its number
+      const n = constNumberOf(e.name)
+      return n === null ? fail('unknownName') : { s: String(n), p: n < 0 ? P.unary : P.atom, ty: 'num' }
+    }
     default: return fail('approx') // member (control name), module, class: Task 6 / 8
   }
 }

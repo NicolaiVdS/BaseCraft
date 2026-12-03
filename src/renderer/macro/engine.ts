@@ -24,6 +24,7 @@ export interface ActionCall { macro: string; action: ActionName; args: ResolvedA
 /** The event a run belongs to. */
 export interface EventContext {
   object: { kind: 'form' | 'report'; name: string }; event: EventName; control?: string;   // the control that raised it (absent: the form, report or section)
+  path?: string;                                 // a form shown in a subform control: where that instance is (`Top␟Sub`, formOf's path), for Python's `me`
   field(name: string): Value | Promise<Value>;   // a bare [Name]: the object's control, else a field of its source; throws unknownField
   cancellable: boolean; cancelled: boolean;      // CancelEvent sets cancelled when cancellable
   report?: SectionEvent;                         // On Format / On Print: the band SetProperty and a bare [Name] act on (R9)

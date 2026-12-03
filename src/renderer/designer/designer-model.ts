@@ -23,7 +23,7 @@ export type ArrangeOp = 'alignLeft' | 'alignRight' | 'alignTop' | 'alignBottom' 
 export interface DesignerState { doc: DesignDoc; selection: Selection; dirty: boolean; past: DesignDoc[]; future: DesignDoc[]; snap: boolean;
   objectKind?: 'form' | 'report' }   // posé par l'hôte au chargement ; absent : déduit des sections
 export type DesignerAction =
-  | { type: 'load'; doc: DesignDoc; objectKind?: 'form' | 'report' } | { type: 'saved' }
+  | { type: 'load'; doc: DesignDoc; objectKind?: 'form' | 'report' } | { type: 'saved'; doc: DesignDoc }   // saved: the design that was written
   | { type: 'select'; selection: Selection } | { type: 'toggleSelect'; name: string } | { type: 'selectCell'; cell: CellRef; add: boolean } | { type: 'selectAll' }
   | { type: 'selectRect'; section: number; rect: Rect; add: boolean; enclosed?: boolean }
   | { type: 'moveBy'; dx: number; dy: number; free?: boolean; drop?: { x: number; y: number } }   // twips ; free = sans aimantation (Alt) ; drop : point de dépôt, relatif à la section
@@ -427,7 +427,7 @@ export const designerReducer = (s: DesignerState, a: DesignerAction): DesignerSt
 export function coreReducer(s: DesignerState, a: DesignerAction): DesignerState {
   switch (a.type) {
     case 'load': return { ...initDesigner(a.doc, a.objectKind ?? s.objectKind), snap: s.snap };
-    case 'saved': return { ...s, dirty: false, past: [], future: [] };
+    case 'saved': return a.doc === s.doc ? { ...s, dirty: false, past: [], future: [] } : s;   // changed while it was being written: still to be saved
     case 'select': return { ...s, selection: a.selection };
     case 'toggleSelect': {
       const names = s.selection.kind === 'controls' ? s.selection.names : [];

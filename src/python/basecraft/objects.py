@@ -102,7 +102,7 @@ class Form(_Owner):
     def __setattr__(self, name, v):
         if name.startswith('_') or name in FORM_RW:  # a data descriptor: the host is asked
             object.__setattr__(self, name, v)
-        elif name in FORM_RO or name in ('name', 'recordset', 'recordset_clone'):
+        elif name in FORM_RO or name in ('name', 'recordset', 'recordset_clone', 'parent'):
             raise AttributeError(f'{name} is read-only')
         else:
             raise AttributeError(f'{name} is not a form property: use forms.F.{name}.value = ... for a control')
@@ -119,6 +119,14 @@ class Form(_Owner):
         """A Recordset on the form's records that starts at its current record and moves on its own (the form does not follow)."""
         from .data import Recordset
         return Recordset(call('form.recordset', [self._name, True]), form=self._name)
+
+    @property
+    def parent(self):
+        """The form that shows this one in a subform control (as Access's `Me.Parent`); an error for a form that is in none."""
+        holder, sep, _ = self._name.rpartition(_SUB)
+        if not sep:  # not an AttributeError: Python would then look for a control named `parent`
+            raise RuntimeError('parent: this form is not shown in a subform control')
+        return Form(holder)
 
     def refresh(self):
         return self._do('refresh')

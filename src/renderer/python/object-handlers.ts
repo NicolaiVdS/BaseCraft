@@ -2,7 +2,7 @@
 import { foldName } from '../../shared/field-types'
 import { sectionName } from '../../shared/design/events'
 import { sqlToWire, valueToWire, wireToValue } from '../../shared/python/values'
-import { formNamed, formOfTab, listOpenForms, listOpenReports, resolveObjectMember, type FormInstance, type FormProp, type RecordTarget, type SettableProperty } from '../form/form-instances'
+import { formNamed, formOfTab, listOpenForms, listOpenReports, resolveObjectMember, SUB_SEP, type FormInstance, type FormProp, type RecordTarget, type SettableProperty } from '../form/form-instances'
 import { MAX_TEMP_VARS } from '../macro/engine'
 import { setOnBand } from '../macro/macro-shell'
 import { tempVars } from '../macro/temp-vars'
@@ -14,7 +14,7 @@ import type { BridgeHandler } from './python-host'
 const bad = (what: unknown): never => { throw new Error(`bc:badArgument|${String(what)}`) }
 /** A form by name; `FormSubDeeper` is the form shown by the subform control Sub of Form (Me.Sub.form). */
 export const formOf = (n: unknown): FormInstance => {
-  const [top = '', ...subs] = String(n).split('')
+  const [top = '', ...subs] = String(n).split(SUB_SEP)
   let f = formNamed(top) ?? ((): never => { throw new Error(`bc:notOpen||${top}`) })()
   for (const c of subs) f = f.subform(c) ?? ((): never => { throw new Error(`bc:notFound||${c}`) })()
   return f
@@ -91,12 +91,14 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
     },
     'event.current': async () => {
       const e = topEvent()
-      return e ? { kind: e.object.kind, name: e.object.name, control: e.control ?? null, event: e.event } : null
+      return e ? { kind: e.object.kind, name: e.path ?? e.object.name, control: e.control ?? null, event: e.event } : null   // `me`: the instance, a subform's by its path
     },
     'event.cancel': async () => { const e = topEvent(); if (e?.cancellable) e.cancelled = true; return null },
     'screen.active': async () => {
       const e = topEvent()
-      if (e?.object.kind === 'form') return { form: e.object.name, control: e.control ?? null }
+      // in a subform's event the active form is the one that holds it, and its active control that subform control (as Access's Screen)
+      const [top = '', sub] = (e?.path ?? '').split(SUB_SEP)
+      if (e?.object.kind === 'form') return sub === undefined ? { form: e.object.name, control: e.control ?? null } : { form: top, control: sub }
       const t = o.activeTab()
       const f = t && formOfTab(t.id)
       return { form: f?.name ?? null, control: f?.activeControl() ?? null }

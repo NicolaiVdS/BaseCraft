@@ -1673,6 +1673,7 @@
     "ColumnWidths": "Spaltenbreiten",
     "BackStyle": "Hintergrundart",
     "BackColor": "Hintergrundfarbe",
+    "AlternateBackColor": "Alternative Hintergrundfarbe",
     "BorderStyle": "Rahmenart",
     "BorderWidth": "Rahmenbreite",
     "GridlineStyleTop": "Gitternetzlinienformat oben",
@@ -1737,6 +1738,7 @@
     "GridX": "Raster X",
     "GridY": "Raster Y",
     "RecordSelectors": "Datensatzmarkierer",
+    "ScrollBars": "Bildlaufleisten",
     "AutoResize": "Automatische Größe",
     "AutoCenter": "Automatisch zentrieren",
     "ControlBox": "Systemmenüfeld",
@@ -1834,10 +1836,16 @@
     "WaterfallTotalColor": "Farbe der Summe im Wasserfall",
     "WaterfallShowTotal": "Summe des Wasserfalls anzeigen",
     "ColumnHeads": "Spaltenüberschriften",
-    "ColumnWidth": "Spaltenbreite"
+    "ColumnWidth": "Spaltenbreite",
+    "ColumnOrder": "Spaltenreihenfolge",
+    "EnterKeyBehavior": "Eingabetastenverhalten",
+    "Default": "Standard",
+    "Cancel": "Abbrechen"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "Standard", "newLine": "Neue Zeile im Feld"},
     "MinMaxButtons": {"none": "Keine", "min": "Min aktiviert", "max": "Max aktiviert", "both": "Beide aktiviert"},
+    "ScrollBars": {"neither": "Keine", "horizontal": "Nur horizontal", "vertical": "Nur vertikal", "both": "Beide"},
     "LegendPosition": {"top": "Oben", "bottom": "Unten", "left": "Links", "right": "Rechts"},
     "ChartType": {"columnClustered": "Gruppierte Säulen", "columnStacked": "Säulen, gestapelt", "columnStacked100": "Säulen, 100 % gestapelt", "barClustered": "Gruppierte Balken", "barStacked": "Balken, gestapelt", "barStacked100": "Balken, 100 % gestapelt", "line": "Linie", "lineStacked": "Linie, gestapelt", "lineStacked100": "Linie, 100 % gestapelt", "area": "Fläche, gruppiert", "areaStacked": "Fläche, gestapelt", "areaStacked100": "Fläche, 100 % gestapelt", "pie": "Kreis", "radar": "Netz", "radarFilled": "Gefülltes Netz", "combo": "Verbund", "doughnut": "Ringdiagramm", "arc": "Bogen", "scatter": "Punkt (XY)", "bubble": "Blase", "boxWhisker": "Kastengrafik", "funnel": "Trichter", "pareto": "Pareto", "waterfall": "Wasserfall", "wordCloud": "Wortwolke"},
     "ChartDateGroup": {"none": "Keine", "year": "Jahr", "quarter": "Quartal", "month": "Monat", "day": "Tag"},

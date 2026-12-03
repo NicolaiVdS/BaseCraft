@@ -54,7 +54,7 @@ import { FormEvents, withOverrides } from './form-events';
 import { callUserFunction } from '../python/expr-call';
 import { instanceOf } from './instance-of';
 import { onUserFunctionsChanged } from '../python/user-function-names';
-import { formCancelled, formReady, memberValue, registerForm, type FindOptions, type FormInstance } from './form-instances';
+import { formCancelled, formReady, memberValue, registerForm, SUB_SEP, type FindOptions, type FormInstance } from './form-instances';
 import './form-nav-menu';
 import { rowTest, searchStart } from './search-record';
 import { copiedRecord, copyRecord, pasteTargets } from './record-clipboard';
@@ -147,6 +147,7 @@ export function FormRunView(p: DocViewProps) {
       // shown before On Load (its records read): its form actions work there (GoToControl, SetValue, ApplyFilter…)
       setLoaded({ doc, records, hub: h, key: ++nextViewId });
       await h.shown;
+      await h.subsLoaded();   // Access loads its subforms first: its On Load and first On Current find them there
       if (!current) return;
       await h.raise('OnLoad');
       if (!current) return;
@@ -209,10 +210,11 @@ export interface EmbedLink {
   filter(has: boolean): void;                  // whether the form with the focus in it (it, or one of its subforms) is filtered
   dirty(sources: RecordSourceRef[]): void;     // the sources with a record being edited, its own and its subforms' (the tab's)
   current(): SqlValue[] | null;                // the master's values now (`values` is those of the last render)
+  loaded(): void;                              // its form has started (its first On Current done), or will not show: the master's On Load may run
 }
 
 /** A subform: the form `name` in its Default View, with its own records, read once (the master's next values filter them). */
-export const EmbeddedForm = memo(function EmbeddedForm({ name, sub, embed, readOnly }: { name: string; sub: SubformHost; embed: EmbedLink; readOnly: boolean }) {
+export const EmbeddedForm = memo(function EmbeddedForm({ name, control, sub, embed, readOnly }: { name: string; control: string; sub: SubformHost; embed: EmbedLink; readOnly: boolean }) {
   const { t } = useTranslation();
   const modal = useModal();
   const [loaded, setLoaded] = useState<{ doc: DesignDoc; records: FormRecords; hub: FormEvents; key: number } | 'missing' | 'cancelled' | null>(null);
@@ -224,17 +226,21 @@ export const EmbeddedForm = memo(function EmbeddedForm({ name, sub, embed, readO
       let doc: DesignDoc;
       try { doc = parseFormDoc(r.definition).doc; } catch { setLoaded('missing'); return; }
       // its own On Open, On Load and On Current when its records open (never registered, R11)
-      const hub = new FormEvents(doc, name, eventBase(sub.region));
+      const hub = new FormEvents(doc, name, eventBase(sub.region), `${sub.path}${SUB_SEP}${control}`);   // Python's `me` in its events is this instance
+      sub.instance(control, instanceOf(name, '', () => hub));   // before its On Open: `me` is already there
       if (await hub.raise('OnOpen')) { if (current) setLoaded('cancelled'); return; }
       if (!current) return;
       const records = hub.records = recordsFor(doc, sub.region, readOnly, modal, embed.childFields, undefined, hub.recordEvents());
       setLoaded({ doc, records, hub, key: ++nextViewId });
       // once, not on each master record; Cancel: an empty frame, no additions
       if (!(await records.open(asker(modal, sub.region))) || !current) return;
+      await hub.shown;
+      await hub.subsLoaded();   // its own subforms first, as its master does
+      if (!current) return;
       await hub.raise('OnLoad');
       if (current) await hub.start();
-    }, () => { if (current) setLoaded('missing'); });
-    return () => { current = false; };
+    }, () => { if (current) setLoaded('missing'); }).finally(() => { if (current) embed.loaded(); });   // (overtaken: the next load says it)
+    return () => { current = false; sub.instance(control, null); };
   }, [name, sub.region, readOnly, fields]);   // eslint-disable-line react-hooks/exhaustive-deps -- the child fields by their text
   if (loaded === 'missing') return <div className="frun-subform-error" role="alert" data-testid="form-subform-error">{t('form.subform.missing', { name })}</div>;
   if (!loaded || loaded === 'cancelled') return null;
@@ -294,6 +300,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const checks = useRef<Promise<void>>(Promise.resolve());
   const shownError = useRef<unknown>(undefined);
   const subs = useRef(new Map<string, RunnerApi>());   // the subform controls' forms, by control name
+  const subForms = useRef(new Map<string, FormInstance>());   // those forms as Python reaches them, there before they show (their On Open)
   const typedIn = useRef(new Set<string>());           // text boxes and combos typed in since they got the focus (their update events)
   const editMode = useRef<string | null>(null);        // R3: the control in edit mode (typed into, clicked into, F2); none: navigation
   const entered = useRef<string | null>(null);         // the control whose Enter has fired and whose Exit has not
@@ -567,7 +574,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       : el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], [role="radio"][tabindex="0"]') ?? el.querySelector<HTMLElement>('[role="radio"]'));
     target?.focus();
   };
-  // Alt + a caption's shortcut key (« &Nom »): a button is clicked, a control whose label has the key gets the focus
+  // Alt + a caption's shortcut key (« &Nom »): a button is clicked, a control whose label has the key gets the focus, a tab control shows the page that has it
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -576,15 +583,31 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       const hit = shortcutFor(doc, e.key);
       if (!hit) return;
       e.preventDefault(); e.stopPropagation();
-      if (hit.button) ownOne<HTMLElement>(`[data-ctl="${CSS.escape(hit.target)}"]`)?.click(); else focusCtl(hit.target);
+      if (hit.page !== undefined) {
+        const tab = ownOne<HTMLElement>(`[data-ctl="${CSS.escape(hit.target)}"]`)?.querySelectorAll<HTMLElement>('[role="tab"]')[hit.page];   // the strip comes before the pages: its own tabs first
+        tab?.click(); tab?.focus();
+      } else if (hit.button) ownOne<HTMLElement>(`[data-ctl="${CSS.escape(hit.target)}"]`)?.click(); else focusCtl(hit.target);
     };
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
   });
-  /** Now, and once rendered (the box gives the focus back on closing), unless another dialog has taken it meanwhile. */
+  /** The form's Default or Cancel button, which Enter and Esc click in Access (the focus staying where it is): the first shown and enabled one, on the current record. */
+  const formButton = (which: 'Default' | 'Cancel'): HTMLElement | undefined => {
+    for (const k of shown.sections.flatMap((s) => flattenControls(s.controls))) {
+      if (k.kind !== 'commandButton' || prop(k, which) !== true || prop(k, 'Enabled') === false) continue;
+      const el = [...(root.current?.querySelectorAll<HTMLElement>(`[data-ctl="${CSS.escape(k.name)}"]`) ?? [])].find((e) => own(e) && !e.closest('[data-row-other]'));
+      if (el) return el;
+    }
+    return undefined;
+  };
+  /** Now, and once rendered (the box gives the focus back on closing), unless another dialog has taken it meanwhile, or the user
+   *  is already in another control of the form by then (a late frame would take the typing with it). */
   const focusBack = (n: string) => {
     focusCtl(n);
-    requestAnimationFrame(() => { if (!document.querySelector('[aria-modal="true"]')) focusCtl(n); });
+    requestAnimationFrame(() => {
+      const at = document.activeElement?.closest<HTMLElement>('[data-ctl]');
+      if (!document.querySelector('[aria-modal="true"]') && !(at && own(at) && at.dataset.ctl !== n)) focusCtl(n);
+    });
   };
   const boxOpen = useRef(false);
   /** After a refused save or move: Access's message box with the first error (in tab order), then the focus on its control.
@@ -633,8 +656,9 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const checked = (c: ControlDef) => {
     void queue(() => checkRule(c)).then((err) => { setCalcTick((n) => n + 1); if (err) void showRefusal({ name: c.name, err }); });
   };
-  /** Escape: once, the control's change; again (nothing left on it), the whole record. */
-  const undo = (c: ControlDef) => {
+  /** Escape: once, the control's change; again (nothing left on it), the whole record, unless `fieldOnly` (a Cancel button takes Esc: Access
+   *  then gives back the data of the control that has the focus, and the button's own action decides for the record). */
+  const undo = (c: ControlDef, fieldOnly = false) => {
     const s = records.snapshot;
     const f = s.info ? boundField(c, s.info) : null;
     const was = atFocus.current[c.name];
@@ -647,7 +671,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     } else if (f && Object.keys(s.pending).some((k) => sameName(k, f.name))) {
       records.undoField(f.name);
       setTyped(c.name, undefined);
-    } else {
+    } else if (!fieldOnly) {
       records.undoRecord();
       clearTyped();
     }
@@ -755,10 +779,17 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     onClick: (e?: { detail: number }) => { if ((e?.detail ?? 0) <= 1) queueMicrotask(() => void raiseCtl('OnClick', c.name)); },
     onDoubleClick: () => { void raiseCtl('OnDblClick', c.name); },
     onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (c.kind === 'tabControl') return;   // the strip holds no entry: the record stays as it is
+      // Access: Enter clicks the Default button, unless a button has the focus (it takes Enter itself) or Enter makes a new line there
+      const byDefault = e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.defaultPrevented && c.kind !== 'commandButton'
+        && !(e.target instanceof HTMLTextAreaElement) ? formButton('Default') : undefined;
+      if (byDefault) {
         e.preventDefault();
-        undo(c);
+        byDefault.click();
+      } else if (e.key === 'Escape') {
+        const cancel = formButton('Cancel');   // Access: the entry in progress is undone and the Cancel button is clicked
+        if (c.kind !== 'tabControl' || cancel) e.preventDefault();   // the strip holds no entry: the record stays as it is
+        if (c.kind !== 'tabControl') undo(c, !!cancel);
+        cancel?.click();
       } else if ((e.key === 'PageDown' || e.key === 'PageUp') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();   // Access: the next or previous record, the focus staying in this control
         void userAttempt(() => (e.key === 'PageDown' ? records.next() : records.previous())).then((ok) => { if (ok) requestAnimationFrame(enterCaret); });
@@ -1200,7 +1231,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       if (i !== here) await hub.goToRecord('goTo', i + 1);   // saved first; the current record: nothing saved
       return true;
     },
-    subform: (n) => subs.current.get(named(n).name)?.instance ?? null,
+    subform: (n) => subForms.current.get(named(n).name) ?? null,
     list: async (n) => {
       const c = named(n);
       if (c.kind !== 'comboBox' && c.kind !== 'listBox') throw new Error('bc:propertyNotSupported');
@@ -1340,7 +1371,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (!embed) return undefined;
     embed.register({
       run: (cmd) => cmds.current.run(cmd), leave: (reason) => cmds.current.leave(reason), save: () => cmds.current.saveAll(),
-      focusIn: () => cmds.current.focusIn(), instance: instanceOf(name, '', () => hub),
+      focusIn: () => cmds.current.focusIn(),
       layoutDirty: () => cmds.current.ownLayout.dirty(), saveLayout: () => cmds.current.ownLayout.save(), dropLayout: () => cmds.current.ownLayout.drop(),
       // its master's Requery: read again, unless the master's values changed and no new parameters were given (its link effect reads it then)
       requery: (ask) => cmds.current.refresh(ask, embed.childFields.length > 0 && JSON.stringify(embed.current()) !== applied.current),
@@ -1465,13 +1496,15 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const cmds = useRef({ leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout });
   cmds.current = { leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout };
   const sub: SubformHost = useMemo(() => ({
-    records, ancestors, readOnly: ro, active, region, root,
+    records, ancestors, path: hub.path, readOnly: ro, active, region, root,
     enter: (n) => cmds.current.enterSub(n),
     register: (n, a) => {
       if (a) { subs.current.set(n, a); return; }
       subs.current.delete(n);
       setSubFilters(({ [n]: _, ...rest }) => rest);
     },
+    instance: (n, f) => { if (f) subForms.current.set(n, f); else subForms.current.delete(n); },
+    loading: (on) => hub.subLoading(on),
     filterOf: (n, has) => setSubFilters((f) => (f[n] === has ? f : { ...f, [n]: has })),
     dirtyOf: (n, sources) => setSubDirty((d) => (JSON.stringify(d[n] ?? []) === JSON.stringify(sources) ? d : { ...d, [n]: sources })),
     leavePage: (tc, page) => cmds.current.leavePage(tc, page),

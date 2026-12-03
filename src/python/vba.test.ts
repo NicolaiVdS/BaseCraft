@@ -80,6 +80,15 @@ describe('basecraft.vba', () => {
     expect(js('[vba.InStr("abc", "c"), vba.InStr(3, "abcabc", "c"), vba.InStr("abc", "X"), vba.InStr("ABC", "b"), vba.InStr("abc", "")]')).toEqual([3, 3, 0, 2, 1])
     expect(js('[vba.Val("12abc"), vba.Val(" 1 2.5"), vba.Val("x"), vba.IIf(1, "a", "b")]')).toEqual([12, 12.5, 0, 'a'])
   })
+  it('arrays: Array, Split, Join, UBound, LBound, preserve; InStrRev, Asc, Chr', () => {
+    expect(js('[vba.Split("a;b;;c", ";"), vba.Split(""), vba.Split("a b"), vba.Split("aXbxc", "x", -1, 1), vba.Split("a;b;c", ";", 2), vba.Split("abc", "")]')).toEqual([['a', 'b', '', 'c'], [], ['a', 'b'], ['a', 'b', 'c'], ['a', 'b;c'], ['abc']])
+    expect(js('[vba.UBound(vba.Split("")), vba.UBound(vba.Array(1, 2, 3)), vba.LBound([5]), vba.Join(vba.Array("a", 1, None), "-"), vba.Join(["a", "b"])]')).toEqual([-1, 2, 0, 'a-1-', 'a b'])
+    expect(js('[vba.preserve([1, 2], 4, 0), vba.preserve([1, 2, 3], 1, 0), vba.preserve([], 2, "")]')).toEqual([[1, 2, 0, 0], [1], ['', '']])
+    expect(js('[vba.InStrRev("a\\\\b\\\\c", "\\\\"), vba.InStrRev("abcabc", "C"), vba.InStrRev("abcabc", "C", -1, 0), vba.InStrRev("abcabc", "b", 4), vba.InStrRev("abc", "x"), vba.InStrRev("", "a"), vba.InStrRev(None, "a")]')).toEqual([4, 6, 0, 2, 0, 0, undefined])
+    expect(js('[vba.Asc("A"), vba.Asc("é"), vba.Asc("€"), vba.Chr(65), vba.Chr(10), vba.Chr(233), vba.Chr(128)]')).toEqual([65, 233, 128, 'A', '\n', 'é', '€'])
+    expect(() => run('vba.UBound([1], 2)')).toThrow()
+    expect(() => run('vba.Split(None)')).toThrow()
+  })
   it('Collection', () => {
     expect(js('c = vba.Collection()\nc.Add("a"); c.Add("b", "K"); c.Add("z", before=1); c.Add("m", after=1)\n[c.Count, len(c), c.Item(1), c.Item("k"), list(c)]'))
       .toEqual([4, 4, 'z', 'b', ['z', 'm', 'a', 'b']])

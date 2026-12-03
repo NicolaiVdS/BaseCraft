@@ -48,4 +48,37 @@ for (const kind of ['form', 'report'] as const) {
       expect(left).toBeGreaterThan(300);   // saved with the nudge
     } finally { await app.close(); }
   });
+
+  test(`${kind} design: a change made while its Ctrl+S is still saving stays to be saved (its tab says so, the close asks)`, async () => {
+    const base = seedBase(`design-save-change-${kind}`, (db) => {
+      if (kind === 'form') seedForm(db, 'Fiche', FICHE);
+      else { const r = saveObject(db, 'report', 'Fiche', ETAT, null); if (!r.ok) throw new Error(r.reason); }
+    });
+    const { app, page } = await launchApp({ args: [base] });
+    const stored = () => page.evaluate(async (k) => {
+      const d = await (window as unknown as { basecraft: { objects: { get(k: string, n: string): Promise<{ definition: DesignDoc }> } } }).basecraft.objects.get(k, 'Fiche');
+      return d.definition.sections.find((x) => x.kind === 'detail')!.controls[0]!.left;
+    }, kind);
+    try {
+      await page.getByTestId(`nav-item-${kind}-Fiche`).click({ button: 'right' });
+      await page.getByTestId('nav-menu-design').click();
+      await page.getByTestId('ctl-Titre').click();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId(`doc-tab-${kind}-Fiche`)).toContainText('•');
+      await slowSave(app);
+      await page.keyboard.press('Control+s');
+      await page.getByTestId('ctl-Titre').click();
+      await page.keyboard.press('ArrowRight');   // moved again, the save under way: not in what is being written
+      await expect.poll(stored, { timeout: 10_000 }).toBeGreaterThan(300);   // the first nudge, written
+      await page.waitForTimeout(500);   // and the save's answer back in the designer
+      // the save over, the design is still modified: its tab says so and the close asks, as for any modified design
+      await expect(page.getByTestId(`doc-tab-${kind}-Fiche`)).toContainText('•');
+      await page.getByTestId(`doc-tab-close-${kind}-Fiche`).click();
+      await expect(page.getByTestId('modal')).toBeVisible();
+      const once = await stored();
+      await page.getByTestId('modal-btn-yes').click();
+      await expect(page.getByTestId(`doc-tab-${kind}-Fiche`)).toHaveCount(0, { timeout: 10_000 });
+      expect(await stored()).toBeGreaterThan(once);   // the second one too
+    } finally { await app.close(); }
+  });
 }

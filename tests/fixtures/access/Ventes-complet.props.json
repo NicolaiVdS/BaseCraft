@@ -24,7 +24,8 @@
                                       "DividingLines":  0,
                                       "FilterOnLoad":  0,
                                       "OrderByOn":  0,
-                                      "AllowDatasheetView":  0
+                                      "AllowDatasheetView":  0,
+                                      "ScrollBars":  3
                                   },
                         "sections":  [
                                          {
@@ -36,7 +37,8 @@
                                                            "CanGrow":  0,
                                                            "CanShrink":  0,
                                                            "KeepTogether":  0,
-                                                           "ForceNewPage":  0
+                                                           "ForceNewPage":  0,
+                                                           "AlternateBackColor":  15921906
                                                        }
                                          },
                                          {
@@ -180,7 +182,9 @@
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
                                                            "HorizontalAnchor":  2,
-                                                           "VerticalAnchor":  0
+                                                           "VerticalAnchor":  0,
+                                                           "Default":  0,
+                                                           "Cancel":  0
                                                        }
                                          },
                                          {
@@ -354,7 +358,9 @@
                                                            "GridlineColor":  10921638,
                                                            "HorizontalAnchor":  0,
                                                            "VerticalAnchor":  0,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0,
+                                                           "EnterKeyBehavior":  0
                                                        }
                                          },
                                          {
@@ -447,7 +453,9 @@
                                                            "GridlineColor":  10921638,
                                                            "HorizontalAnchor":  0,
                                                            "VerticalAnchor":  0,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0,
+                                                           "EnterKeyBehavior":  0
                                                        }
                                          },
                                          {
@@ -540,7 +548,9 @@
                                                            "GridlineColor":  10921638,
                                                            "HorizontalAnchor":  0,
                                                            "VerticalAnchor":  0,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0,
+                                                           "EnterKeyBehavior":  0
                                                        }
                                          },
                                          {
@@ -633,7 +643,9 @@
                                                            "GridlineColor":  10921638,
                                                            "HorizontalAnchor":  0,
                                                            "VerticalAnchor":  0,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0,
+                                                           "EnterKeyBehavior":  0
                                                        }
                                          },
                                          {
@@ -803,7 +815,9 @@
                                                            "GridlineColor":  10921638,
                                                            "HorizontalAnchor":  0,
                                                            "VerticalAnchor":  0,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  2,
+                                                           "EnterKeyBehavior":  1
                                                        }
                                          },
                                          {
@@ -984,7 +998,8 @@
                                       "PopUp":  0,
                                       "Modal":  0,
                                       "FilterOnLoad":  0,
-                                      "OrderByOn":  0
+                                      "OrderByOn":  0,
+                                      "ScrollBars":  3
                                   },
                         "page":  {
                                      "orientation":  1,
@@ -1005,7 +1020,8 @@
                                                            "CanGrow":  1,
                                                            "CanShrink":  1,
                                                            "KeepTogether":  1,
-                                                           "ForceNewPage":  0
+                                                           "ForceNewPage":  0,
+                                                           "AlternateBackColor":  15921906
                                                        }
                                          },
                                          {
@@ -1058,7 +1074,8 @@
                                                            "CanShrink":  1,
                                                            "KeepTogether":  1,
                                                            "RepeatSection":  0,
-                                                           "ForceNewPage":  0
+                                                           "ForceNewPage":  0,
+                                                           "AlternateBackColor":  15921906
                                                        }
                                          },
                                          {
@@ -1070,7 +1087,8 @@
                                                            "CanGrow":  1,
                                                            "CanShrink":  1,
                                                            "KeepTogether":  1,
-                                                           "ForceNewPage":  0
+                                                           "ForceNewPage":  0,
+                                                           "AlternateBackColor":  15921906
                                                        }
                                          },
                                          {
@@ -1083,7 +1101,8 @@
                                                            "CanShrink":  1,
                                                            "KeepTogether":  1,
                                                            "RepeatSection":  0,
-                                                           "ForceNewPage":  0
+                                                           "ForceNewPage":  0,
+                                                           "AlternateBackColor":  15921906
                                                        }
                                          },
                                          {
@@ -1095,7 +1114,8 @@
                                                            "CanGrow":  1,
                                                            "CanShrink":  1,
                                                            "KeepTogether":  1,
-                                                           "ForceNewPage":  0
+                                                           "ForceNewPage":  0,
+                                                           "AlternateBackColor":  15921906
                                                        }
                                          },
                                          {
@@ -1239,7 +1259,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  -2147483609,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -1286,7 +1307,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  -2147483609,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -1953,7 +1975,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  -2147483609,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2000,7 +2023,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2047,7 +2071,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2094,7 +2119,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2141,7 +2167,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2188,7 +2215,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2235,7 +2263,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2282,7 +2311,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2329,7 +2359,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2401,7 +2432,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  -2147483609,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2489,7 +2521,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  -2147483609,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2577,7 +2610,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  -2147483609,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {
@@ -2624,7 +2658,8 @@
                                                            "GridlineWidthRight":  1,
                                                            "GridlineWidthBottom":  1,
                                                            "GridlineColor":  10921638,
-                                                           "DecimalPlaces":  255
+                                                           "DecimalPlaces":  255,
+                                                           "ScrollBars":  0
                                                        }
                                          },
                                          {

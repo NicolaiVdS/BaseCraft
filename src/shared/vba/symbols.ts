@@ -2,8 +2,8 @@
 import { FUNCTION_TABLE } from '../expr/catalog'
 import { foldName } from '../field-types'
 import { pyName } from '../macro/to-python'
-import type { Proc, Stmt, VbaModule } from './ast'
-import type { ClassMember, ModuleProp } from './classes'
+import type { Expr, Proc, Stmt, VbaModule } from './ast'
+import type { ClassMember, ModuleProp, UdtField } from './classes'
 
 export type ModuleEntry = NonNullable<ReturnType<VbaEnv['modules']['get']>>
 
@@ -16,7 +16,15 @@ export interface VbaEnv {
     /** Standard modules: their Property Get / Let / Set (built by `moduleProps`); call sites become `Mod.get_x()` / `Mod.set_x(v)`. */
     props?: ModuleProp[]
     /** Standard modules: names of their Public variables and Public Const names (never in `publics`); another module's bare use of one is `Mod.X`, a write `Mod.X = v` (constants are read-only in VBA). */
-    vars?: string[] }> // key: Access name
+    vars?: string[]
+    /** Standard modules: declared type of their Public variables and typed constants by folded name (`Long` for an Enum member); another module reads `Mod.X.Member` through it. */
+    varTypes?: Record<string, string>
+    /** Standard modules: their Public `Type`s that become a Python class (see `udtOk`), with their fields. */
+    types?: { name: string; fields: UdtField[] }[]
+    /** Standard modules: names of their Public `Enum`s (a variable of one is a Long). */
+    enums?: string[]
+    /** Standard modules: parameters of their Public procedures by folded name (arguments passed by name, or after an omitted one). */
+    sigs?: Record<string, { name: string; optional: boolean; paramArray: boolean; type?: string }[]> }> // key: Access name
   form?: { kind: 'form' | 'report'; controls: string[]; fields: string[] }
   /** Names of the database's tables and queries (built by the import): picks table or query for DoCmd.TransferSpreadsheet. */
   objects?: { tables: string[]; queries: string[] }
@@ -27,7 +35,7 @@ export type Resolved = { r: 'local' } | { r: 'global' } | { r: 'member' } | { r:
 // --- tables (one place) ---
 /** VBA-only built-ins the converter maps (the expression library's functions come from FUNCTION_TABLE). */
 const VBA_ONLY = ['MsgBox', 'InputBox', 'IsEmpty', 'IsMissing', 'DLookup', 'DCount', 'DSum', 'DMax', 'DMin', 'DAvg', 'DFirst', 'DLast', 'Err',
-  'IsNull', 'CStr', 'CInt', 'CLng', 'CDbl', 'CDate', 'CBool', 'Now', 'Date', 'Time']
+  'IsNull', 'CStr', 'CInt', 'CLng', 'CDbl', 'CDate', 'CBool', 'Now', 'Date', 'Time', 'Split', 'Join', 'UBound', 'LBound', 'InStrRev', 'Asc', 'Chr', 'Array']
 const SPECIAL_PY: Record<string, string> = { MsgBox: 'msgbox', InputBox: 'inputbox', Err: 'vba.err' }
 /** Built-in functions by folded name, with the VBA spelling. */
 const BUILTINS = new Map([...Object.keys(FUNCTION_TABLE), ...VBA_ONLY].map((n) => [foldName(n), n]))
@@ -47,6 +55,14 @@ const EXTRA_RESERVED = new Set(['vba', 'print', 'type', 'id', 'self', 'result'])
 export function pyIdent(name: string): string {
   const n = pyName(name)
   return EXTRA_RESERVED.has(foldName(n)) ? `${n}_` : n
+}
+
+/** The identifier Access gives VBA for a control or field name: every character that is no letter, digit or `_` becomes `_`. */
+export const accessIdent = (name: string): string => name.replace(/[^\p{L}\p{Nd}_]/gu, '_')
+/** The one name of `names` that VBA writes as the folded identifier `id`; undefined when none or several do (`A B` and `A-B`). */
+export function byAccessIdent(names: string[], id: string): string | undefined {
+  const hits = [...new Map(names.filter((x) => foldName(accessIdent(x)) === id).map((x) => [foldName(x), x])).values()]
+  return hits.length === 1 ? hits[0] : undefined
 }
 
 // --- pass 1 ---
@@ -90,6 +106,17 @@ function walk(body: Stmt[], declared: Map<string, string>, assigned: Map<string,
   }
 }
 
+/** Folded name a member chain starts from (`a` of `a.b.c`), when it has one. */
+const rootName = (e: Expr): string | null => (e.t === 'name' ? foldName(e.name) : (e.t === 'member' || e.t === 'bang') && e.obj ? rootName(e.obj) : null)
+function ownWalk(body: Stmt[], f: (s: Stmt) => void): void {
+  for (const s of body) {
+    f(s)
+    if (s.t === 'if') { ownWalk(s.then, f); s.elifs.forEach((e) => ownWalk(e.body, f)); if (s.else) ownWalk(s.else, f) }
+    else if (s.t === 'select') s.cases.forEach((k) => ownWalk(k.body, f))
+    else if (s.t === 'for' || s.t === 'forEach' || s.t === 'do' || s.t === 'while' || s.t === 'with') ownWalk(s.body, f)
+  }
+}
+
 type Lookup = (name: string, proc: Proc | null) => Resolved
 const spellings = (xs: string[]): Map<string, string> => new Map(xs.map((x) => [foldName(x), x]))
 
@@ -100,7 +127,10 @@ export function symbols(m: VbaModule, env: VbaEnv, self: string): { resolve: Loo
   const scan = scanModule(m)
   const globalSp = spellings([...scan.globals, ...scan.consts])
   const procSp = spellings([...scan.publics, ...scan.privates])
-  const memberSp = m.kind === 'class' && env.form ? spellings([...env.form.controls, ...env.form.fields]) : new Map<string, string>()
+  const members = m.kind === 'class' && env.form ? [...env.form.controls, ...env.form.fields] : []
+  const memberSp = spellings(members)
+  // the name VBA code writes for a control or field whose name is no identifier (`Customer ID` -> `Customer_ID`)
+  for (const x of members) { const id = foldName(accessIdent(x)); const hit = byAccessIdent(members, id); if (!memberSp.has(id) && hit) memberSp.set(id, hit) }
   const selfKey = foldName(self)
   // a property name assigned inside the class is the property (`self.x = …`), not an implicit local
   const propSp = new Set(m.procs.filter((p) => p.kind.startsWith('prop')).map((p) => foldName(p.name)))
@@ -116,6 +146,8 @@ export function symbols(m: VbaModule, env: VbaEnv, self: string): { resolve: Loo
       for (const x of p.params) if (!declared.has(foldName(x.name))) declared.set(foldName(x.name), x.name)
       const assigned = new Map<string, string>()
       walk(p.body, declared, assigned)
+      // `F.Field = v` inside Function F sets a field of its return value (a user type): the bare name is that value there too
+      if (p.kind === 'function' || p.kind === 'propGet') ownWalk(p.body, (s) => { if (s.t === 'assign' && rootName(s.target) === foldName(p.name)) assigned.set(foldName(p.name), p.name) })
       const all = new Map(declared)
       // implicit local: assigned, undeclared, and not a global / member (VBA then assigns that one); a Function's own name is its return value
       for (const [n, sp] of assigned) if (!globalSp.has(n) && !memberSp.has(n) && !otherPub.has(n) && !all.has(n) && !(propSp.has(n) && n !== foldName(p.name))) all.set(n, sp)

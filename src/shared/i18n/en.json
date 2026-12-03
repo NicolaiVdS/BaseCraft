@@ -1648,6 +1648,7 @@
     "ColumnWidths": "Column Widths",
     "BackStyle": "Back Style",
     "BackColor": "Back Color",
+    "AlternateBackColor": "Alternate Back Color",
     "BorderStyle": "Border Style",
     "BorderWidth": "Border Width",
     "GridlineStyleTop": "Gridline Style Top",
@@ -1712,6 +1713,7 @@
     "GridX": "Grid X",
     "GridY": "Grid Y",
     "RecordSelectors": "Record Selectors",
+    "ScrollBars": "Scroll Bars",
     "AutoResize": "Auto Resize",
     "AutoCenter": "Auto Center",
     "ControlBox": "Control Box",
@@ -1809,10 +1811,16 @@
     "WaterfallTotalColor": "Waterfall total color",
     "WaterfallShowTotal": "Show waterfall total",
     "ColumnHeads": "Column Heads",
-    "ColumnWidth": "Column Width"
+    "ColumnWidth": "Column Width",
+    "ColumnOrder": "Column Order",
+    "EnterKeyBehavior": "Enter Key Behavior",
+    "Default": "Default",
+    "Cancel": "Cancel"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "Default", "newLine": "New Line In Field"},
     "MinMaxButtons": {"none": "None", "min": "Min Enabled", "max": "Max Enabled", "both": "Both Enabled"},
+    "ScrollBars": {"neither": "Neither", "horizontal": "Horizontal Only", "vertical": "Vertical Only", "both": "Both"},
     "LegendPosition": {"top": "Top", "bottom": "Bottom", "left": "Left", "right": "Right"},
     "ChartType": {"columnClustered": "Clustered column", "columnStacked": "Stacked column", "columnStacked100": "100% stacked column", "barClustered": "Clustered bar", "barStacked": "Stacked bar", "barStacked100": "100% stacked bar", "line": "Line", "lineStacked": "Stacked line", "lineStacked100": "100% stacked line", "area": "Clustered area", "areaStacked": "Stacked area", "areaStacked100": "100% stacked area", "pie": "Pie", "radar": "Radar", "radarFilled": "Filled radar", "combo": "Combo", "doughnut": "Doughnut", "arc": "Arc", "scatter": "Scatter", "bubble": "Bubble", "boxWhisker": "Box and whisker", "funnel": "Funnel", "pareto": "Pareto", "waterfall": "Waterfall", "wordCloud": "Word Cloud"},
     "ChartDateGroup": {"none": "None", "year": "Year", "quarter": "Quarter", "month": "Month", "day": "Day"},

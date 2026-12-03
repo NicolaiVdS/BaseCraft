@@ -62,6 +62,27 @@ describe('measured on real applications (E4 task 6)', () => {
     const old = convertAccessDesign(wrap(ctlBlock('CommandButton', 'A', '     BackColor =255\n     ForeColor =255\n')), 'form');
     expect([ctl(old.doc, 'A').props.BackColor, ctl(old.doc, 'A').props.ForeColor, [...old.ignored.keys()]]).toEqual(['#f0f0f0', '#ff0000', []]);
   });
+  it('Alternate Back Color: a colour of its own is carried; No Color (-2), or the Back Color again, is nothing', () => {
+    const sec = (type: string, body: string) => `  Begin ${type}\n   Height =300\n${body}  End\n`;
+    const r = convertAccessDesign('Begin Report\n Begin\n  Begin BreakLevel\n   GroupHeader = NotDefault\n   GroupFooter = NotDefault\n   ControlSource ="G"\n  End\n'
+      + sec('BreakHeader', '   BackColor =255\n   AlternateBackColor =65280\n   AlternateBackThemeColorIndex =1\n   AlternateBackShade =95.0\n') + sec('Section', '   AlternateBackColor =-2\n')
+      + sec('BreakFooter', '   BackColor =255\n   AlternateBackColor =255\n') + ' End\nEnd\n', 'report');
+    expect(r.doc.sections.map((s) => [s.kind, s.props.BackColor, s.props.AlternateBackColor])).toEqual([['groupHeader', '#ff0000', '#00ff00'], ['detail', '#ffffff', undefined], ['groupFooter', '#ff0000', undefined]]);
+    expect([...r.ignored.keys()]).toEqual([]);
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    const f = convertAccessDesign('Begin Form\n Begin\n  Begin Section\n   Height =300\n   AlternateBackColor =15921906\n  End\n End\nEnd\n', 'form');
+    expect([f.doc.sections.find((s) => s.kind === 'detail')!.props.AlternateBackColor, [...f.ignored.keys()]]).toEqual(['#f2f2f2', []]);
+    expect(validateDesignDoc(f.doc)).toEqual([]);
+  });
+  it('Scroll Bars: the form\'s are carried; a text box\'s vertical bar and a report\'s are nothing here', () => {
+    const form = (root: string, box = '') => convertAccessDesign(`Begin Form\n${root} Begin\n  Begin Section\n   Height =1000\n   Begin\n${ctlBlock('TextBox', 'A', box)}   End\n  End\n End\nEnd\n`, 'form');
+    expect(['', ' ScrollBars =0\n', ' ScrollBars =1\n', ' ScrollBars =2\n', ' ScrollBars =3\n'].map((s) => form(s).doc.props.ScrollBars)).toEqual([undefined, 'neither', 'horizontal', 'vertical', undefined]);
+    expect([...form(' ScrollBars =2\n', '     ScrollBars =2\n').ignored.keys()]).toEqual([]);
+    expect(Object.fromEntries(form(' ScrollBars =7\n').ignored)).toEqual({ ScrollBars: 1 });   // a number Access does not use
+    expect(validateDesignDoc(form(' ScrollBars =0\n').doc)).toEqual([]);
+    const rep = convertAccessDesign(`Begin Report\n ScrollBars =1\n Begin\n  Begin Section\n   Height =1000\n   Begin\n${ctlBlock('TextBox', 'A', '     ScrollBars =2\n')}   End\n  End\n End\nEnd\n`, 'report');
+    expect([rep.doc.props.ScrollBars, [...rep.ignored.keys()]]).toEqual([undefined, []]);
+  });
   it('Text Format: a Rich Text box stays one; plain leaves the choice to the field', () => {
     const f = convertAccessDesign(wrap(ctlBlock('TextBox', 'R', '     TextFormat =1\n') + ctlBlock('TextBox', 'P', '     TextFormat =0\n')), 'form');
     expect([ctl(f.doc, 'R').props.TextFormat, ctl(f.doc, 'P').props.TextFormat, [...f.ignored.keys()]]).toEqual(['rich', undefined, []]);
@@ -123,6 +144,24 @@ describe('measured on real applications (E4 task 6)', () => {
     expect(ctl(d.doc, 'A').props.ColumnWidth).toBe(2400);
     expect(ctl(d.doc, 'B').props.ColumnWidth).toBeUndefined();
     expect(d.ignored.get('ColumnWidth')).toBeUndefined();
+  });
+  it('keys: AccessKey only says again the key of the caption; Enter Key Behavior, Default and Cancel are carried; none of them counts in a report', () => {
+    const d = convertAccessDesign(wrap(ctlBlock('CommandButton', 'Ok', '     Caption ="&Fermer"\n     AccessKey =70\n     Default = NotDefault\n')
+      + ctlBlock('CommandButton', 'Non', '     Caption ="Annule&r"\n     AccessKey =114\n     Cancel = NotDefault\n') + ctlBlock('CommandButton', 'Autre', '     Caption ="&Autre"\n     AccessKey =66\n')
+      + ctlBlock('TextBox', 'Notes', '     EnterKeyBehavior = NotDefault\n') + ctlBlock('TextBox', 'Nom', '')), 'form');
+    expect(validateDesignDoc(d.doc)).toEqual([]);
+    expect([ctl(d.doc, 'Ok').props.Default, ctl(d.doc, 'Ok').props.Cancel, ctl(d.doc, 'Non').props.Cancel, ctl(d.doc, 'Non').props.Default]).toEqual([true, undefined, true, undefined]);
+    expect([ctl(d.doc, 'Notes').props.EnterKeyBehavior, ctl(d.doc, 'Nom').props.EnterKeyBehavior]).toEqual(['newLine', undefined]);
+    expect([...d.ignored]).toEqual([['AccessKey', 1]]);   // Autre: a key its caption does not give
+    const r = convertAccessDesign(wrap(ctlBlock('CommandButton', 'Ok', '     Default = NotDefault\n     Cancel = NotDefault\n') + ctlBlock('TextBox', 'Notes', '     EnterKeyBehavior = NotDefault\n')).replace('Begin Form', 'Begin Report'), 'report');
+    expect(r.ignored.size).toBe(0);
+  });
+  it('ColumnOrder: carried from 1, as the object model counts (the text counts from 0); nothing in a report; ColumnInfo is a cache Access writes again itself', () => {
+    const d = convertAccessDesign(wrap(ctlBlock('TextBox', 'A', '     ColumnOrder =0\n') + ctlBlock('ComboBox', 'B', '     ColumnOrder =3\n     ColumnInfo ="\\"\\";\\"\\";\\"10\\";\\"510\\""\n') + ctlBlock('TextBox', 'C', '     ColumnOrder =-1\n')), 'form');
+    expect(validateDesignDoc(d.doc)).toEqual([]);
+    expect(['A', 'B', 'C'].map((n) => ctl(d.doc, n).props.ColumnOrder)).toEqual([1, 4, undefined]);
+    expect([...d.ignored]).toEqual([['ColumnOrder', 1]]);   // -1: not a value Access writes, counted
+    expect(convertAccessDesign(wrap(ctlBlock('TextBox', 'T', '     ColumnOrder =1\n')).replace('Begin Form', 'Begin Report'), 'report').ignored.size).toBe(0);
   });
 });
 

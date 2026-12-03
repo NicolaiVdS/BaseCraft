@@ -2,9 +2,9 @@
 // `o.Prop`, `o.Method(a)`, `o.Prop = v`, `New Cls` and `Collection` members. Pure.
 import { foldName } from '../field-types'
 import { isModuleName } from '../python/module-def'
-import type { Arg, Expr, Proc, Stmt, VbaModule } from './ast'
+import type { Arg, DimVar, Expr, Proc, Stmt, VbaModule } from './ast'
 import { walk } from './emit'
-import { expr, fail, objExpr, tyOf, wrap, type Ctx, type E } from './emit-expr'
+import { argText, coerceTo, expr, fail, objExpr, tyOf, wrap, type Ctx, type E, type Prm } from './emit-expr'
 import { pyIdent } from './symbols'
 
 /** Python name of a class member (field, property, method) and of its uses through `self.` / `obj.` (ruling R17): VBA spelling, only a Python keyword
@@ -22,6 +22,8 @@ export interface ClassMember {
   name: string; k: MemberKind; type?: string
   /** `Attribute <Member>.VB_UserMemId = n` of the export: 0 = the class's default member, -4 = its `For Each` enumerator (`NewEnum`). */
   userMemId?: number
+  /** A method's parameters (arguments passed by name, or after an omitted one). */
+  params?: Prm[]
 }
 /** A Property of a standard module (`get_x` / `set_x` functions): which of Get and Let / Set exist; `dup`: two setters of the name (Let and Set). */
 export interface ModuleProp { name: string; get: boolean; set: boolean; dup?: boolean }
@@ -64,7 +66,7 @@ export function classMembers(m: VbaModule, all = false): ClassMember[] {
   const procs = m.procs.filter((p) => (all || p.isPublic) && !isLifecycle(p.name))
   for (const p of procs) if (p.kind === 'propGet') put({ name: p.name, k: p.params.length ? 'getm' : 'prop', type: p.retType })
   for (const p of procs) if (p.kind === 'propLet' || p.kind === 'propSet') put({ name: p.name, k: 'prop' })
-  for (const p of procs) if (p.kind === 'sub' || p.kind === 'function') put({ name: p.name, k: 'method', type: p.retType })
+  for (const p of procs) if (p.kind === 'sub' || p.kind === 'function') put({ name: p.name, k: 'method', type: p.retType, params: p.params.map((x) => ({ name: x.name, optional: x.optional, paramArray: x.paramArray, type: x.type })) })
   for (const p of procs) {
     const id = userMemId(p)
     const x = out.get(foldName(p.name))
@@ -73,8 +75,42 @@ export function classMembers(m: VbaModule, all = false): ClassMember[] {
   return [...out.values()]
 }
 
+// --- user-defined types (`Type … End Type`): a Python class of attributes ---
+export interface UdtField { name: string; type?: string; isArray: boolean }
+/** `py`: the text that makes an instance (`Tx()`, `Inv.Tx()`); `module`: the Python module to import for it. */
+export interface Udt { name: string; py: string; module?: string; fields: UdtField[] }
+export const udtField = (v: DimVar): UdtField => ({ name: v.name, type: v.type, isArray: v.isArray })
+/** Every field has a certain initial value: no `As New`, an array only dynamic or `(n)` / `(0 To n)` with a literal `n`. */
+export const udtOk = (fields: DimVar[]): boolean => fields.every((v) => !v.isNew
+  && (!v.isArray || v.dims.length === 0 || (v.dims.length === 1 && (!v.dims[0].lo || (v.dims[0].lo.t === 'num' && Number(v.dims[0].lo.v) === 0)) && v.dims[0].hi.t === 'num' && /^\d+$/.test(v.dims[0].hi.v))))
+/** The user type a declared type names (`Tx`, `Mod.Tx`, `Tx()` of an array parameter), or undefined. */
+export const udtOf = (type: string | undefined, c: Ctx): Udt | undefined => (type ? c.udts.get(foldName(type.trim().replace(/\(\)$/, ''))) : undefined)
+/** The text that makes a new value of the type (and its import), or null when `type` is not a user type. */
+export function udtNew(type: string | undefined, c: Ctx): string | null {
+  const u = udtOf(type, c)
+  if (!u) return null
+  if (u.module) c.imports.add(u.module)
+  return u.py
+}
+/** A copy is certain when the type only holds values: text, numbers, dates, booleans and such types (an object or a Variant field may be shared). */
+function copyable(u: Udt, c: Ctx, seen = new Set<Udt>()): boolean {
+  if (seen.has(u)) return true
+  seen.add(u)
+  return u.fields.every((f) => { const inner = udtOf(f.type, c); return inner ? copyable(inner, c, seen) : tyOf(f.type) !== 'any' })
+}
+/** `py`, the text of the value `e`, where VBA copies it: a variable, field or array element of a user type given to another one. */
+export function udtValue(e: Expr, py: string, c: Ctx): string {
+  const r = refType(e, c)
+  if (r?.k !== 'type') return py
+  const resolved = e.t === 'name' ? c.sym.resolve(e.name, c.proc).r : e.t === 'call' && e.fn.t === 'name' ? c.sym.resolveCall(e.fn.name, c.proc).r : ''
+  if (resolved === 'proc' || resolved === 'otherProc' || (e.t === 'call' && e.fn.t === 'member' && refType(e.fn.obj, c)?.k !== 'type')) return py // a Function's result is already a value of its own
+  if (!copyable(r.u, c)) return fail('approx')
+  c.imports.add('copy')
+  return `copy.deepcopy(${py})`
+}
+
 // --- what an expression holds ---
-type Ref = { k: 'class'; key: string } | { k: 'coll' }
+type Ref = { k: 'class'; key: string } | { k: 'coll' } | { k: 'type'; u: Udt }
 
 function classKey(type: string, c: Ctx): string | null {
   const f = foldName(type.trim())
@@ -86,9 +122,14 @@ function asRef(type: string | undefined, c: Ctx): Ref | null {
   if (!type) return null
   const f = foldName(type.trim())
   if (f === 'collection' || f === 'vba.collection') return { k: 'coll' }
+  const u = udtOf(type, c)
+  if (u) return { k: 'type', u }
   const key = classKey(type, c)
   return key ? { k: 'class', key } : null
 }
+const fieldOf = (u: Udt, name: string): UdtField | undefined => u.fields.find((x) => foldName(x.name) === foldName(name))
+/** Declared type of a Public variable of the standard module `module` (an Access name). */
+const otherVarType = (module: string, name: string, c: Ctx): string | undefined => c.env.modules.get(module)?.varTypes?.[foldName(name)]
 function findMember(key: string, name: string, c: Ctx): ClassMember | undefined {
   const list = key === c.name && c.kind === 'class' ? [...c.own.values()] : c.env.modules.get(key)?.members ?? []
   return list.find((x) => foldName(x.name) === foldName(name))
@@ -119,23 +160,44 @@ export function refType(e: Expr | null, c: Ctx): Ref | null {
         return asRef(t, c) ?? (!t || /^(variant|object)$/i.test(t) ? inferNew(e.name, c) : null)
       }
       if (r === 'global') return asRef(c.globalTypes.get(f)?.type, c)
+      const rr = c.sym.resolve(e.name, c.proc)
+      if (rr.r === 'otherVar') return asRef(otherVarType(rr.module, e.name, c), c)
       return r === 'proc' ? asRef(c.retTypes.get(f), c) : null
     }
     case 'new': return asRef(e.type, c)
     case 'member': {
+      if (e.obj?.t === 'name') { // `Mod.X`: a Public variable of a standard module
+        const r = c.sym.resolve(e.obj.name, c.proc)
+        if (r.r === 'module') return asRef(otherVarType(r.module, e.name, c), c)
+      }
       const b = refType(e.obj, c)
+      if (b?.k === 'type') { const f = fieldOf(b.u, e.name); return f && !f.isArray ? asRef(f.type, c) : null }
       return b?.k === 'class' ? asRef(findMember(b.key, e.name, c)?.type, c) : null
     }
     case 'call': {
       if (e.fn.t === 'member') {
         const b = refType(e.fn.obj, c)
+        if (b?.k === 'type') { const f = fieldOf(b.u, e.fn.name); return f?.isArray && e.args.length === 1 ? asRef(f.type, c) : null } // an element of an array field
         const m = b?.k === 'class' ? findMember(b.key, e.fn.name, c) : undefined
         return m && (m.k === 'method' || m.k === 'getm') ? asRef(m.type, c) : null
       }
-      return e.fn.t === 'name' && c.sym.resolveCall(e.fn.name, c.proc).r === 'proc' ? asRef(c.retTypes.get(foldName(e.fn.name)), c) : null
+      if (e.fn.t !== 'name') return null
+      const r = c.sym.resolveCall(e.fn.name, c.proc).r
+      if (r === 'local' || r === 'global') { // an element of an array of a user type
+        const vi = (r === 'local' ? c.types : c.globalTypes).get(foldName(e.fn.name))
+        const u = vi?.arr && e.args.length === 1 ? udtOf(vi.type, c) : undefined
+        return u ? { k: 'type', u } : null
+      }
+      return r === 'proc' ? asRef(c.retTypes.get(foldName(e.fn.name)), c) : null
     }
     default: return null
   }
+}
+
+/** The member `obj.name` of a known class instance, else undefined. */
+export function classMember(obj: Expr | null, name: string, c: Ctx): ClassMember | undefined {
+  const b = refType(obj, c)
+  return b?.k === 'class' ? findMember(b.key, name, c) : undefined
 }
 
 const hasDefault = (key: string, c: Ctx): boolean => (key === c.name && c.kind === 'class' ? [...c.own.values()] : c.env.modules.get(key)?.members ?? []).some((x) => x.userMemId === 0)
@@ -207,7 +269,7 @@ function onMember(o: string, m: ClassMember, args: Arg[], c: Ctx): E {
       if (args.length === 1 && asRef(m.type, c)?.k === 'coll') return collMember(`${o}.${attr}`, 'Item', args, c) // `o.Items(1)` = the collection's Item
       return fail('approx')
     }
-    case 'method': return atom(`${o}.${attr}(${argList(args, c)})`, tyOf(m.type))
+    case 'method': return atom(`${o}.${attr}(${m.params ? argText(args, c, true, m.params) : argList(args, c)})`, tyOf(m.type))
     case 'getm': return args.length ? atom(`${o}.get_${attr.toLowerCase()}(${argList(args, c)})`, tyOf(m.type)) : fail('approx')
   }
 }
@@ -218,6 +280,13 @@ export function memberAccess(e: Extract<Expr, { t: 'member' }>, args: Arg[], c: 
   if (!ref) return null
   const o = objPy(e.obj, c)
   if (ref.k === 'coll') return collMember(o, e.name, args, c)
+  if (ref.k === 'type') {
+    const f = fieldOf(ref.u, e.name)
+    if (!f) return fail('unknownMember')
+    const at = `${o}.${memberIdent(f.name)}`
+    if (!args.length) return atom(at, f.isArray ? 'any' : tyOf(f.type))
+    return f.isArray && args.length === 1 && args[0].value && !args[0].name ? atom(`${at}[${expr(args[0].value, c).s}]`, tyOf(f.type)) : fail('approx')
+  }
   const m = findMember(ref.key, e.name, c)
   return m ? onMember(o, m, args, c) : fail('unknownMember')
 }
@@ -254,6 +323,11 @@ export function classAssign(s: Extract<Stmt, { t: 'assign' }>, c: Ctx): string[]
   if (t.t === 'member') {
     const ref = refType(t.obj, c)
     if (!ref) return null
+    if (ref.k === 'type') {
+      const f = fieldOf(ref.u, t.name)
+      if (!f || f.isArray) return fail(f ? 'approx' : 'unknownMember')
+      return [`${objPy(t.obj, c)}.${memberIdent(f.name)} = ${s.set ? val() : udtValue(s.value, coerceTo(f.type, undefined, expr(s.value, c)), c)}`]
+    }
     const m = ref.k === 'class' ? findMember(ref.key, t.name, c) : undefined
     if (!m) return fail('unknownMember')
     return m.k === 'field' || m.k === 'prop' ? [`${objPy(t.obj, c)}.${memberIdent(m.name)} = ${val()}`] : fail('approx')

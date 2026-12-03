@@ -1,6 +1,7 @@
 // Contrôle onglet : role="tablist" ; chaque page (Pages ?? []) montre les contrôles dont PageIndex est le sien (absent : la première).
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { ControlDef } from '../../../shared/design/model';
+import { Caption } from '../Caption';
 import { prop } from '../run-model';
 import { tipOf, type CtlProps } from './run-ctx';
 
@@ -30,7 +31,7 @@ export function TabCtl({ c, x, style, renderChild }: CtlProps & { renderChild(k:
       <div role="tablist" aria-label={c.name} className="frun-tabstrip" onFocus={ev.onFocus} onBlur={ev.onBlur} onKeyDown={(e) => { keys(e); if (!e.defaultPrevented) ev.onKeyDown(e); }}>
         {pages.map((p, i) => (
           <button key={i} type="button" role="tab" id={`${id}-tab-${i}`} aria-selected={i === page} aria-controls={`${id}-panel`} tabIndex={i === page && x.stops.has(c.name) ? 0 : -1}
-            data-testid={`form-tab-${c.name}-${i}`} onClick={() => void setPage(i)}>{p}</button>
+            data-testid={`form-tab-${c.name}-${i}`} onClick={() => void setPage(i)}><Caption text={p} /></button>
         ))}
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${page}`}>

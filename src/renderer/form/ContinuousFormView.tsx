@@ -13,7 +13,7 @@ import { FormSection } from './FormSection';
 import { PrintAllRows } from './PrintAllRows';
 import { useAnchored } from './use-anchored';
 import type { SingleFormProps } from './SingleFormView';
-import { visibleRange } from './views';
+import { scrollStyle, visibleRange } from './views';
 
 export interface ContinuousFormProps extends SingleFormProps {
   rowCtx(i: number): RunCtx;   // another row's context (the current row uses x)
@@ -74,7 +74,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
   return (
     <div className={selectors ? "frun frun-sel" : "frun"} ref={root} data-testid="form-run">
       {header && <div className="frun-fixed"><FormSection doc={doc} section={header} x={x} width={width} /></div>}
-      <div className="frun-body" ref={body} style={overflow} data-testid="form-rows" onScroll={(e) => setPort({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}>
+      <div className="frun-body" ref={body} style={scrollStyle(design, overflow)} data-testid="form-rows" onScroll={(e) => setPort({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}>
         {detail && (
           // ponytail: one spacer as tall as every row; Chromium caps an element near 33.5 M px (about 800 000 rows of 40 px),
           // beyond that the last rows cannot be scrolled to: scale the scroll position if forms ever get that many
@@ -97,7 +97,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
                   armed.current = null;
                 }}>
                 {selectors && selectorOf(i)}
-                <FormSection doc={doc} section={detail} x={i === current ? x : rowCtx(i)} width={width} />
+                <FormSection doc={doc} section={detail} x={i === current ? x : rowCtx(i)} width={width} alt={i % 2 === 1} />
               </div>
             ))}
           </div>

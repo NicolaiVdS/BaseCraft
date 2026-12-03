@@ -1684,6 +1684,7 @@
     "ColumnWidths": "Larguras de Coluna",
     "BackStyle": "Estilo do Plano de Fundo",
     "BackColor": "Cor do Plano de Fundo",
+    "AlternateBackColor": "Cor do Plano de Fundo Alternativa",
     "BorderStyle": "Estilo da Borda",
     "BorderWidth": "Largura da Borda",
     "GridlineStyleTop": "Estilo da grade superior",
@@ -1748,6 +1749,7 @@
     "GridX": "Grade X",
     "GridY": "Grade Y",
     "RecordSelectors": "Seletores de Registro",
+    "ScrollBars": "Barras de Rolagem",
     "AutoResize": "Redimensionar automaticamente",
     "AutoCenter": "Centralizar automaticamente",
     "ControlBox": "Caixa de controle",
@@ -1845,10 +1847,16 @@
     "WaterfallTotalColor": "Cor do total da cascata",
     "WaterfallShowTotal": "Mostrar o total da cascata",
     "ColumnHeads": "Cabeçalhos de Coluna",
-    "ColumnWidth": "Largura da Coluna"
+    "ColumnWidth": "Largura da Coluna",
+    "ColumnOrder": "Ordem da Coluna",
+    "EnterKeyBehavior": "Comportamento da Tecla Enter",
+    "Default": "Padrão",
+    "Cancel": "Cancelar"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "Padrão", "newLine": "Nova Linha no Campo"},
     "MinMaxButtons": {"none": "Nenhum", "min": "Botão Minimizar", "max": "Botão Maximizar", "both": "Ambos"},
+    "ScrollBars": {"neither": "Nenhuma", "horizontal": "Somente Horizontal", "vertical": "Somente Vertical", "both": "Ambas"},
     "LegendPosition": {"top": "Topo", "bottom": "Base", "left": "Esquerda", "right": "Direita"},
     "ChartType": {"columnClustered": "Coluna agrupada", "columnStacked": "Coluna empilhada", "columnStacked100": "Coluna empilhada 100%", "barClustered": "Barra agrupada", "barStacked": "Barra empilhada", "barStacked100": "Barra empilhada 100%", "line": "Linha", "lineStacked": "Linha empilhada", "lineStacked100": "Linha empilhada 100%", "area": "Área agrupada", "areaStacked": "Área empilhada", "areaStacked100": "Área empilhada 100%", "pie": "Pizza", "radar": "Radar", "radarFilled": "Radar preenchido", "combo": "Combinado", "doughnut": "Anel", "arc": "Arco", "scatter": "Dispersão", "bubble": "Bolhas", "boxWhisker": "Caixa e bigodes", "funnel": "Funil", "pareto": "Pareto", "waterfall": "Cascata", "wordCloud": "Nuvem de palavras"},
     "ChartDateGroup": {"none": "Nenhum", "year": "Ano", "quarter": "Trimestre", "month": "Mês", "day": "Dia"},

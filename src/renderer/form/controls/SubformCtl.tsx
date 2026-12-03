@@ -2,7 +2,7 @@
 // filtrés par les champs pères/fils. Entrer dans le cadre enregistre d'abord l'enregistrement du père ; le quitter vers le père
 // enregistre celui du sous-formulaire (refusé : le focus y reste). Ctrl+Tab en sort. Erreurs : objet introuvable, lien inconnu,
 // formulaire récursif — un cadre avec le message, le père reste utilisable. Sans objet source : un cadre vide.
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { SqlValue } from '../../../shared/coerce';
 import { sameName } from '../../../shared/field-types';
 import { EmbeddedForm, type EmbedLink } from '../FormRunView';
@@ -16,6 +16,9 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   const api = useRef<RunnerApi | null>(null);
   const wanted = useRef(false);   // entered while the master's record was being saved: its form takes the focus once read again
   const source = String(prop(c, 'SourceObject') ?? '').trim();
+  // Access loads a subform before the form that holds it: the master's On Load waits until this form has started, or shows nothing
+  const loading = useRef(false);
+  const settle = () => { if (loading.current) { loading.current = false; sub?.loading(false); } };
   const masterText = String(prop(c, 'LinkMasterFields') ?? ''), childText = String(prop(c, 'LinkChildFields') ?? '');
   const masterF = useMemo(() => splitFields(masterText), [masterText]);
   const childF = useMemo(() => splitFields(childText), [childText]);
@@ -32,6 +35,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
     filter: (has) => sub.filterOf(c.name, has),
     dirty: (sources) => sub.dirtyOf(c.name, sources),
     current: () => (masterF.length ? masterValues(masterF, sub.records.snapshot) : null),
+    loaded: settle,
   } : null), [sub?.records, masterF, childF, key, c.name]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
 
   const info = x.info;
@@ -42,6 +46,11 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   else if (masterF.length !== childF.length || (masterF.length > 0 && x.snap.status === 'ready' && (!info || masterF.some((n) => !info.fields.some((f) => sameName(f.name, n)))))) problem = 'badLink';
   // no Source Object yet: an empty frame, as Access; the master's source being read: empty until it is
   const waiting = !problem && (!source || (masterF.length > 0 && !info));
+  useEffect(() => {
+    if (sub && source && !problem) { loading.current = true; sub.loading(true); }
+    return settle;
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- once: the master's opening
+  useEffect(() => { if (problem) settle(); });   // a message in its frame: no form will start
   const locked = prop(c, 'Locked') === true || prop(c, 'Enabled') === false;
 
   const inFrame = (n: EventTarget | null) => n instanceof Node && !!frame.current?.contains(n);
@@ -73,7 +82,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
       }}>
       {problem
         ? <div className="frun-subform-error" role="alert" data-testid="form-subform-error">{x.t(`form.subform.${problem}`, { name: source })}</div>
-        : !waiting && sub && embed && <EmbeddedForm name={source} sub={sub} embed={embed} readOnly={sub.readOnly || locked} />}
+        : !waiting && sub && embed && <EmbeddedForm name={source} control={c.name} sub={sub} embed={embed} readOnly={sub.readOnly || locked} />}
     </div>
   );
 }

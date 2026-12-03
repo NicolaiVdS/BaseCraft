@@ -73,7 +73,8 @@ export class FormEvents {
   private insertPending = false;
   private readonly all: ControlDef[];
 
-  constructor(private readonly doc: DesignDoc, readonly name: string, private readonly base: { locale: string; lang: 'fr' | 'en'; now(): Date }) {
+  /** `path`: where this instance is for Python (`formOf`): its name, or `Top␟Sub` when it is shown in a subform control. */
+  constructor(private readonly doc: DesignDoc, readonly name: string, private readonly base: { locale: string; lang: 'fr' | 'en'; now(): Date }, readonly path: string = name) {
     this.all = doc.sections.flatMap((s) => flattenControls(s.controls));
     this.shown = new Promise((r) => { this.showDone = r; });
   }
@@ -89,7 +90,7 @@ export class FormEvents {
     const binding = readEvent((c ?? this.doc).props[event]);
     if (binding.kind === 'none' || binding.kind === 'other') return Promise.resolve(false);
     const run = () => runEvent(binding, {
-      object: { kind: 'form', name: this.name }, event, ...(c ? { control: c.name } : {}),
+      object: { kind: 'form', name: this.name }, event, ...(c ? { control: c.name } : {}), ...(this.path !== this.name ? { path: this.path } : {}),
       field: (n) => this.value(n), cancellable: CANCELLABLE.has(event), cancelled: false,
     });
     // Before Insert runs on the first key typed: that key's On Change, queued meanwhile, comes after it (Access's order)
@@ -136,6 +137,15 @@ export class FormEvents {
   get inInsert(): boolean { return this.macros === 0 && this.insertPending; }
   /** The running view has shown. */
   didShow(): void { this.showDone(); }
+  /** Access loads a subform before the form that holds it: On Load waits for the forms of its subform controls (their own On Open,
+   *  On Load and first On Current done, or their frame left empty). `subLoading`: one of them starts loading, or is done. */
+  private subsLoading = 0;
+  private subsWaiting: (() => void)[] = [];
+  subLoading(on: boolean): void {
+    this.subsLoading += on ? 1 : -1;
+    if (this.subsLoading === 0) this.subsWaiting.splice(0).forEach((r) => r());
+  }
+  subsLoaded(): Promise<void> { return this.subsLoading === 0 ? Promise.resolve() : new Promise((r) => { this.subsWaiting.push(r); }); }
   drain(): Promise<unknown> { return this.macros > 0 ? this.nested : this.insertPending ? Promise.resolve() : this.chain; }
 
   /** SetProperty (R9, not `value`): kept until the form closes; throws bc:notFound||<name>, bc:propertyNotSupported. */

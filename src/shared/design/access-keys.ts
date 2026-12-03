@@ -1,5 +1,5 @@
 // Keyboard shortcut keys in captions (Access): « &Nom » underlines N, and Alt+N goes to the control (a button is clicked, a control
-// whose label it is gets the focus); « && » is a literal ampersand. Pure: the Design and Form views draw and answer them, and the error
+// whose label it is gets the focus, a tab control shows the page that has it); « && » is a literal ampersand. Pure: the Design and Form views draw and answer them, and the error
 // checking reports the keys that are invalid or used twice.
 import type { ControlDef, DesignDoc } from './model';
 
@@ -26,18 +26,21 @@ export const plainCaption = (caption: string): string => { const p = captionPart
 export const hasInvalidKey = (caption: string): boolean => /(^|[^&])(&&)*&[^\p{L}\p{N}&]/u.test(caption);
 
 const CAPTIONED = new Set<ControlDef['kind']>(['label', 'commandButton', 'toggleButton']);
-export interface ShortcutTarget { key: string; control: string; /** the control Alt+key acts on: itself (a button) or the control the label belongs to */ target: string; button: boolean }
+/** The captions of a control that may carry a shortcut key: its own, or those of a tab control's pages. */
+const captionsOf = (c: ControlDef): string[] => (c.kind === 'tabControl' ? (Array.isArray(c.props.Pages) ? c.props.Pages.map(String) : [])
+  : CAPTIONED.has(c.kind) && typeof c.props.Caption === 'string' ? [c.props.Caption] : []);
+export interface ShortcutTarget { key: string; control: string; /** the control Alt+key acts on: itself (a button, a tab control) or the control the label belongs to */ target: string; button: boolean;
+  /** a tab control: the page Alt+key shows */ page?: number }
 
 /** Every shortcut key of the document, in reading order: the control that carries it and the one it acts on (a free label acts on nothing). */
 export function shortcutKeys(doc: DesignDoc): ShortcutTarget[] {
   const out: ShortcutTarget[] = [];
   const walk = (cs: ControlDef[], parent?: ControlDef) => {
     for (const c of cs) {
-      const caption = c.props.Caption;
-      if (CAPTIONED.has(c.kind) && typeof caption === 'string') {
+      captionsOf(c).forEach((caption, i) => {
         const { key } = captionParts(caption);
-        if (key) out.push({ key: fold(key), control: c.name, target: c.kind === 'label' ? parent?.name ?? '' : c.name, button: c.kind !== 'label' });
-      }
+        if (key) out.push({ key: fold(key), control: c.name, target: c.kind === 'label' ? parent?.name ?? '' : c.name, button: c.kind === 'commandButton' || c.kind === 'toggleButton', ...(c.kind === 'tabControl' ? { page: i } : {}) });
+      });
       if (c.children) walk(c.children, c);
     }
   };
@@ -55,8 +58,7 @@ export function shortcutIssues(doc: DesignDoc): ShortcutIssue[] {
   const seen = new Set<string>();
   const walk = (cs: ControlDef[]) => {
     for (const c of cs) {
-      const caption = c.props.Caption;
-      if (CAPTIONED.has(c.kind) && typeof caption === 'string') {
+      for (const caption of captionsOf(c)) {
         if (hasInvalidKey(caption)) out.push({ code: 'shortcutInvalid', control: c.name, detail: '' });
         const { key } = captionParts(caption);
         if (key) { const k = fold(key); if (seen.has(k)) out.push({ code: 'shortcutDuplicate', control: c.name, detail: key.toLocaleUpperCase() }); seen.add(k); }

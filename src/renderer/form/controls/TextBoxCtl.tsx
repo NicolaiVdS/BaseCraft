@@ -1,4 +1,4 @@
-// Zone de texte : <input>, ou <textarea> au-delà de deux lignes ou sur un champ Texte long. Liée : texte affiché, ou modifiable
+// Zone de texte : <input>, ou <textarea> au-delà de deux lignes, sur un champ Texte long ou quand Entrée y fait une nouvelle ligne (Enter Key Behavior). Liée : texte affiché, ou modifiable
 // pendant la saisie ; calculée : son résultat (#Erreur, #Nom?) ; liée à un champ inconnu : #Nom?.
 import { CalendarDays } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef } from 'react';
@@ -105,5 +105,5 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
       </div>
     );
   }
-  return !mask && (c.height > 2 * lines || b?.f.type === 'longText') ? <textarea {...props} /> : <input {...props} />;
+  return !mask && (c.height > 2 * lines || b?.f.type === 'longText' || prop(c, 'EnterKeyBehavior') === 'newLine') ? <textarea {...props} /> : <input {...props} />;
 }

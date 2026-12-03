@@ -77,6 +77,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('ColumnWidths', 'format', 'text', LISTS, ''), // integer twips separated by ';' (as Access stores them), shown in cm
   p('ColumnHeads', 'format', 'bool', LISTS, false), // a value list's first row, a table's captions (A2's Lookup tab)
   p('ColumnWidth', 'format', 'twips', BOUND.filter((k) => k !== 'toggleButton'), undefined, FORM_ONLY), // a form control's Datasheet-view column width, integer twips > 0 (absent: automatic)
+  p('ColumnOrder', 'format', 'number', BOUND.filter((k) => k !== 'toggleButton'), undefined, { ...FORM_ONLY, min: 1, integer: true }), // a form control's place among the Datasheet-view columns, from 1 as Access's object model (absent: by tab order, after those that have one; views.ts datasheetColumns)
   p('BackStyle', 'format', 'enum', BOXED, 'normal', {
     options: ['normal', 'transparent'], defaults: { ...each(['label', 'optionGroup', 'rectangle'], 'transparent'), 'report:textBox': 'transparent', 'report:comboBox': 'transparent' },
   }),
@@ -85,6 +86,8 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('BackColor', 'format', 'color', [...SECTION_KINDS, ...BOXED], 'theme:surface', {
     defaults: { ...each(SECTION_KINDS.map((s) => `report:${s}` as const), '#ffffff'), 'report:commandButton': '#e1e1e1', 'report:toggleButton': '#e1e1e1' },   // a printed button has a grey face
   }),
+  // Every other row of the Detail (a continuous form, a printed form, a report) and every other group of a group header or footer, as in Access; absent: no alternation.
+  p('AlternateBackColor', 'format', 'color', ['detail', 'groupHeader', 'groupFooter']),
   p('BorderStyle', 'format', 'enum', BORDERED, 'solid', {
     options: ['transparent', 'solid', 'dashed', 'dotted'], defaults: { label: 'transparent', 'report:textBox': 'transparent', 'report:comboBox': 'transparent', 'report:label': 'transparent' },
   }),
@@ -144,6 +147,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   // A4 additions (only the names the foundation lacked). Left/Top/Height mirror ControlDef/SectionDef fields; Pages has no default (readers use ?? []);
   // PageIndex is deliberately not a descriptor (an internal key of a control placed on a tab page).
   p('RecordSelectors', 'format', 'bool', ['form'], true),
+  p('ScrollBars', 'format', 'enum', ['form'], 'both', { options: ['neither', 'horizontal', 'vertical', 'both'] }), // the bars of the form's body in Form view (views.ts scrollStyle)
   // Form window (backlog C6b): how the form's window looks and behaves in overlapping windows, as a pop-up and as a dialog. A form's border style is
   // BorderStyle, as in Access: the form's own descriptor (none, thin, sizable, dialog), beside the controls' one; a lookup by name passes the target.
   p('AutoResize', 'format', 'bool', ['form'], true),
@@ -168,6 +172,9 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('Name', 'other', 'text', [...CONTROL_KINDS]),
   p('Tag', 'other', 'text', [...CONTROL_KINDS], ''),   // Access's Tag (Remarque): free text the application may read
   p('TabStop', 'other', 'bool', [...INPUTS, 'subform'], true),
+  p('EnterKeyBehavior', 'other', 'enum', ['textBox'], 'default', { ...FORM_ONLY, options: ['default', 'newLine'] }), // newLine: Enter makes a new line in the text box, which is then a multi-line one (TextBoxCtl), as Access's New Line In Field
+  p('Default', 'other', 'bool', ['commandButton'], false, FORM_ONLY), // Enter clicks it, unless a button or a multi-line text box has the focus (FormRunView formButton)
+  p('Cancel', 'other', 'bool', ['commandButton'], false, FORM_ONLY), // Esc clicks it, after giving back the data of the control that has the focus (not the whole record)
   p('TabIndex', 'other', 'number', [...INPUTS, 'subform', 'tabControl'], undefined, { min: 0, integer: true }),
   p('ControlTipText', 'other', 'text', [...CONTROL_KINDS]),
   p('StatusBarText', 'other', 'text', INPUTS),

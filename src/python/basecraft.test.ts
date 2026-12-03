@@ -575,6 +575,24 @@ missing`).toJs()
     expect(run(imp + 'forms.F.Sub.form.name')).toBe('Lignes')
   })
 
+  it('a form shown in a subform control gives the form that holds it: me.parent', () => {
+    table({ ...ev, 'event.current': { kind: 'form', name: 'F\x1fSub', control: null, event: 'OnCurrent' }, 'form.get': 1 })
+    run(imp + 'me.Qte.value; me.parent.Total.value = 2; me.parent.requery(); forms.F.Sub.form.parent.Total.value; forms.F.A.form.B.form.parent.C.value')
+    expect(calls.filter(([m]) => !noise.includes(m))).toEqual([
+      ['form.get', ['F\x1fSub', 'Qte', 'value']], ['form.set', ['F', 'Total', 'value', 2]], ['form.do', ['F', 'requery', []]], ['form.get', ['F', 'Total', 'value']],
+      ['form.get', ['F\x1fA', 'C', 'value']]])
+    expect(run(imp + 'err(RuntimeError, lambda: forms.F.parent)')).toContain('subform')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(forms.F.Sub.form, "parent", 1))')).toContain('read-only')
+  })
+
+  it('a query definition keeps the values of its parameters: db.query_def', () => {
+    table({ 'db.open': { handle: 1, fields: [{ name: 'Total', type: 'number' }], updatable: false, total: 0 } })
+    run(imp + 'q = db.query_def("rVentes"); q.parameters["Annee"] = 2020; q.parameters["[Mois]"] = 3; q.parameters["annee"] = 2021\nrs = q.open_recordset()\nplain = db.query_def("rTout").open_recordset()')
+    expect(sent('db.open')).toEqual([['rVentes', { Annee: 2021, Mois: 3 }], ['rTout', null]])
+    expect(run(imp + 'q = db.query_def("rVentes"); q.parameters["Annee"] = 1; (q.name, q.parameters["ANNEE"], "[annee]" in q.parameters, len(q.parameters))').toJs()).toEqual(['rVentes', 1, true, 1])
+    expect(run(imp + 'err(KeyError, lambda: db.query_def("q").parameters["x"]) is not None')).toBe(true)
+  })
+
   describe("a form's recordset", () => {
     const data = [{ id: 11, n: 'a' }, { id: 12, n: 'b' }, { id: 13, n: 'c' }]
     let mark: number | null

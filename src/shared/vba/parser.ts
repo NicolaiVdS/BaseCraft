@@ -174,6 +174,7 @@ export function parseVba(lines: LogicalLine[], kind: 'module' | 'class'): VbaMod
     let e = primary()
     for (;;) {
       const t = peek()
+      if (t.sp) return e // `Foo .Name`: the next argument, a member of the With object
       if (t.k === 'dot') { p++; e = mk({ t: 'member', obj: e, name: need('id').v }, t.line) }
       else if (t.k === 'bang') { p++; e = mk({ t: 'bang', obj: e, name: need('id').v }, t.line) }
       else if (t.k === 'lp') { p++; const args = argList(true); need('rp'); e = mk({ t: 'call', fn: e, args }, t.line) }
@@ -701,7 +702,8 @@ export function parseVba(lines: LogicalLine[], kind: 'module' | 'class'): VbaMod
         for (let j = start + 1; j < n; j++) {
           if (isEnd(lines[j], bk)) {
             li = j
-            return bk === 'Enum' ? { kind: 'enum', name, isPublic: isPub, members, line } : { kind: 'type', name, isPublic: isPub, fields, line }
+            const pub = scope !== 'private' // an Enum or a Type without a scope word is Public (a Const is Private)
+            return bk === 'Enum' ? { kind: 'enum', name, isPublic: pub, members, line } : { kind: 'type', name, isPublic: pub, fields, line }
           }
           load(j)
           if (peek().k === 'comment') { comments.set(lines[j].line, peek().v); continue }

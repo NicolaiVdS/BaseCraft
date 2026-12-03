@@ -1662,6 +1662,7 @@
     "ColumnWidths": "列幅",
     "BackStyle": "背景スタイル",
     "BackColor": "背景色",
+    "AlternateBackColor": "代替の背景色",
     "BorderStyle": "境界線スタイル",
     "BorderWidth": "境界線幅",
     "GridlineStyleTop": "枠線スタイル (上)",
@@ -1726,6 +1727,7 @@
     "GridX": "グリッドの X",
     "GridY": "グリッドの Y",
     "RecordSelectors": "レコード セレクター",
+    "ScrollBars": "スクロール バー",
     "AutoResize": "自動サイズ調整",
     "AutoCenter": "自動中央揃え",
     "ControlBox": "コントロールボックス",
@@ -1823,10 +1825,16 @@
     "WaterfallTotalColor": "ウォーターフォールの合計の色",
     "WaterfallShowTotal": "ウォーターフォールの合計を表示",
     "ColumnHeads": "列見出し",
-    "ColumnWidth": "列幅"
+    "ColumnWidth": "列幅",
+    "ColumnOrder": "列の順序",
+    "EnterKeyBehavior": "Enter キー入力時動作",
+    "Default": "既定",
+    "Cancel": "キャンセル"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "既定", "newLine": "フィールドに行を追加"},
     "MinMaxButtons": {"none": "なし", "min": "最小化ボタン", "max": "最大化ボタン", "both": "両方"},
+    "ScrollBars": {"neither": "なし", "horizontal": "水平のみ", "vertical": "垂直のみ", "both": "水平/垂直"},
     "LegendPosition": {"top": "上", "bottom": "下", "left": "左", "right": "右"},
     "ChartType": {"columnClustered": "集合縦棒", "columnStacked": "積み上げ縦棒", "columnStacked100": "100% 積み上げ縦棒", "barClustered": "集合横棒", "barStacked": "積み上げ横棒", "barStacked100": "100% 積み上げ横棒", "line": "折れ線", "lineStacked": "積み上げ折れ線", "lineStacked100": "100% 積み上げ折れ線", "area": "集合面", "areaStacked": "積み上げ面", "areaStacked100": "100% 積み上げ面", "pie": "円", "radar": "レーダー", "radarFilled": "塗りつぶしレーダー", "combo": "複合グラフ", "doughnut": "ドーナツ", "arc": "円弧", "scatter": "散布図", "bubble": "バブル", "boxWhisker": "箱ひげ図", "funnel": "じょうご", "pareto": "パレート図", "waterfall": "ウォーターフォール", "wordCloud": "ワードクラウド"},
     "ChartDateGroup": {"none": "なし", "year": "年", "quarter": "四半期", "month": "月", "day": "日"},

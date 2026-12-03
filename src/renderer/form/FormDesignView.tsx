@@ -2,6 +2,7 @@
 // l'ordre de tabulation ; chargement et enregistrement par api.objects (genre 'form').
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { plainCaption } from '../../shared/design/access-keys';
 import type { DesignDoc, SectionDef } from '../../shared/design/model';
 import type { DisplayContext } from '../../shared/expr/localize';
 import { localeInfo } from '../../shared/locale-format';
@@ -231,7 +232,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
         const r = await api.objects.save('form', name, def, doc.isNew ? null : doc.name);
         if (r.ok) {
           savedDoc.current = s.doc;
-          send({ type: 'saved' });
+          send({ type: 'saved', doc: s.doc });
           setNotice({ dropped: 0, badSource: false });   // réécrit sans les contrôles illisibles
           loaded.current = { name, token: doc.reloadToken + 1 };   // objectSaved l'augmente : ce n'est pas une modification venue d'ailleurs
           dispatch(doc.isNew ? { type: 'objectSaved', kind: 'form', name, tabId: doc.id } : { type: 'objectSaved', kind: 'form', name });
@@ -267,7 +268,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const tabOrder = async (scope?: { control: string; page: number }) => {
     const { state: s, readOnly: ro } = live.current;
     const groups = scope
-      ? pageGroup(s.doc, scope.control, scope.page, t('form.tabOrder.pageLabel', { control: scope.control, page: String((findControl(s.doc, scope.control)?.control.props.Pages as unknown[] | undefined)?.[scope.page] || scope.page + 1) }))
+      ? pageGroup(s.doc, scope.control, scope.page, t('form.tabOrder.pageLabel', { control: scope.control, page: plainCaption(String((findControl(s.doc, scope.control)?.control.props.Pages as unknown[] | undefined)?.[scope.page] || scope.page + 1)) }))
       : sectionGroups(s.doc, host.sectionLabel);
     const orders = await modal.custom<string[][]>((close) => <TabOrderDialog groups={groups} readOnly={ro} close={close} />,
       { titleKey: 'ribbon.cmd.tabOrder' });

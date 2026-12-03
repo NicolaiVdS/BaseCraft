@@ -469,6 +469,93 @@ class Collection:
         return len(self._items)
 
 
+# ---- arrays (Python lists, first index 0) and the text built-ins that go with them ----
+
+def Array(*items):
+    return list(items)
+
+
+def _one_dim(dim):
+    if dim is not MISSING and _long(dim) != 1:
+        raise VbaError(9, 'Subscript out of range')
+
+
+def UBound(a, dim=1):
+    """Last index of the array: -1 when it has no element."""
+    _one_dim(dim)
+    return len(a) - 1
+
+
+def LBound(a, dim=1):
+    _one_dim(dim)
+    len(a)
+    return 0
+
+
+def preserve(a, count, default):
+    """`ReDim Preserve a(count - 1)`: the first `count` elements of `a`, filled up with `default`."""
+    n = _long(count)
+    if n < 0:
+        raise VbaError(9, 'Subscript out of range')
+    return (list(a) + [default] * (n - len(a)))[:n]
+
+
+def Split(text, delimiter=' ', limit=-1, compare=0):
+    """Split(text [, delimiter [, limit [, compare]]]): an empty text gives an array without element; compare 1 ignores case."""
+    _no_null(text)
+    t, d = s(text), ' ' if delimiter is MISSING else s(delimiter)
+    n = -1 if limit is MISSING else _long(limit)
+    if t == '' or n == 0:
+        return []
+    if d == '':
+        return [t]
+    flags = re.I if compare is not MISSING and compare is not None and _long(compare) == 1 else 0
+    return re.split(re.escape(d), t, maxsplit=max(n - 1, 0), flags=flags)
+
+
+def Join(a, delimiter=' '):
+    return (' ' if delimiter is MISSING else s(delimiter)).join(s(x) for x in a)
+
+
+def InStrRev(text, find, start=-1, compare=MISSING):
+    """InStrRev(text, find [, start [, compare]]): compare 0 = binary, 1 = text, omitted = text (Option Compare Database), as InStr."""
+    if text is None or find is None:
+        return None
+    t1, t2 = s(text), s(find)
+    at = len(t1) if start is MISSING or _long(start) == -1 else _long(start)
+    if at < 1 and at != len(t1):
+        raise VbaError(5, 'Invalid procedure call or argument')
+    if not (compare is not MISSING and _long(compare) == 0):
+        t1, t2 = t1.casefold(), t2.casefold()
+    if t1 == '' or at > len(t1):
+        return 0
+    if t2 == '':
+        return at
+    return t1.rfind(t2, 0, at) + 1  # rfind is -1 when absent: 0
+
+
+def Asc(text):
+    """Code of the first character, in the Windows code page when it has one there (as Access gives it)."""
+    _no_null(text)
+    t = s(text)
+    if t == '':
+        raise VbaError(5, 'Invalid procedure call or argument')
+    try:
+        return t[0].encode('cp1252')[0]
+    except UnicodeEncodeError:
+        return ord(t[0])
+
+
+def Chr(code):
+    n = _long(code)
+    if not 0 <= n <= 255:
+        raise VbaError(5, 'Invalid procedure call or argument')
+    try:
+        return bytes([n]).decode('cp1252')
+    except UnicodeDecodeError:
+        return chr(n)
+
+
 # ---- the expression library's other built-ins (kept equal to FUNCTION_TABLE in src/shared/expr/catalog.ts by vba.test.ts) ----
 
 _LIBRARY = ('IIf Nz IsNull IsNumeric IsDate Len Left Right Mid Trim LTrim RTrim UCase LCase InStr Replace Space String StrComp Format '

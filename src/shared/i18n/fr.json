@@ -1648,6 +1648,7 @@
     "ColumnWidths": "Largeurs colonnes",
     "BackStyle": "Style fond",
     "BackColor": "Couleur fond",
+    "AlternateBackColor": "Autre couleur fond",
     "BorderStyle": "Style bordure",
     "BorderWidth": "Épaisseur bordure",
     "GridlineStyleTop": "Style du quadrillage supérieur",
@@ -1712,6 +1713,7 @@
     "GridX": "Grille X",
     "GridY": "Grille Y",
     "RecordSelectors": "Afficher sélecteur",
+    "ScrollBars": "Barre défilement",
     "AutoResize": "Redimensionnement automatique",
     "AutoCenter": "Centrage automatique",
     "ControlBox": "Zone de contrôle",
@@ -1809,10 +1811,16 @@
     "WaterfallTotalColor": "Couleur du total de la cascade",
     "WaterfallShowTotal": "Afficher le total de la cascade",
     "ColumnHeads": "En-têtes colonnes",
-    "ColumnWidth": "Largeur colonne"
+    "ColumnWidth": "Largeur colonne",
+    "ColumnOrder": "Ordre colonne",
+    "EnterKeyBehavior": "Touche Entrée",
+    "Default": "Par défaut",
+    "Cancel": "Annuler"
   },
   "propValue": {
+    "EnterKeyBehavior": {"default": "Par défaut", "newLine": "Nouvelle ligne dans le champ"},
     "MinMaxButtons": {"none": "Aucun", "min": "Bouton Réduire", "max": "Bouton Agrandir", "both": "Les deux"},
+    "ScrollBars": {"neither": "Aucune", "horizontal": "Horizontale", "vertical": "Verticale", "both": "Les deux"},
     "LegendPosition": {"top": "Haut", "bottom": "Bas", "left": "Gauche", "right": "Droite"},
     "ChartType": {"columnClustered": "Histogramme groupé", "columnStacked": "Histogramme empilé", "columnStacked100": "Histogramme empilé 100 %", "barClustered": "Barres groupées", "barStacked": "Barres empilées", "barStacked100": "Barres empilées 100 %", "line": "Courbe", "lineStacked": "Courbe empilée", "lineStacked100": "Courbe empilée 100 %", "area": "Zone groupée", "areaStacked": "Zone empilée", "areaStacked100": "Zone empilée 100 %", "pie": "Secteurs", "radar": "Radar", "radarFilled": "Remplissage radar", "combo": "Graphique combiné", "doughnut": "Anneau", "arc": "Arc", "scatter": "Nuage de points", "bubble": "Bulles", "boxWhisker": "Boîte à moustaches", "funnel": "Entonnoir", "pareto": "Pareto", "waterfall": "Cascade", "wordCloud": "Nuage de mots"},
     "ChartDateGroup": {"none": "Aucun", "year": "Année", "quarter": "Trimestre", "month": "Mois", "day": "Jour"},

@@ -5,12 +5,37 @@ import type { Arg, Expr, Proc, Stmt } from './ast'
 import { foldName } from '../field-types'
 import { actionDef, type ActionDef, type ActionName, type ArgDef } from '../macro/catalog'
 import { CONTROL_METHODS, CONTROL_PROPS, FORM_METHODS, FORM_PROPS, RECORDSET_MEMBERS, snake, vbaMember } from '../python/members'
-import { cond, expr, fail, pyStr, TodoErr, varRef, type Ctx, type E, type TodoReason, type Ty } from './emit-expr'
+import { callE, cond, expr, fail, pyStr, TodoErr, varRef, type Ctx, type E, type TodoReason, type Ty } from './emit-expr'
 import { walk } from './emit'
+import { classMember, memberAccess } from './classes'
+import { accessIdent, byAccessIdent } from './symbols'
 
-type Kind = 'me' | 'forms' | 'form' | 'ctl' | 'db' | 'rs' | 'docmd' | 'fn' | 'val' | 'bound' | 'oos'
-/** `py`: Python text. `val`: a read value (`lv`: it can be assigned). `bound`: `base.name` waiting for its arguments. `oos`: an object we do not map. */
-interface Node { k: Kind; py: string; ty?: Ty; lv?: boolean; exact?: boolean; answer?: boolean; field?: boolean; base?: Node; name?: string; reason?: TodoReason }
+type Kind = 'me' | 'forms' | 'form' | 'ctl' | 'db' | 'rs' | 'docmd' | 'fn' | 'val' | 'bound' | 'oos' | 'tv' | 'screen' | 'qd'
+/** `py`: Python text. `val`: a read value (`lv`: it can be assigned). `bound`: `base.name` waiting for its arguments. `oos`: an object we do not map.
+ *  `valueOnly`: a field of the record source that has no control (it only has a value). `tv`: TempVars. `qd`: a query definition (`db.query_def`). */
+interface Node { k: Kind; py: string; ty?: Ty; lv?: boolean; exact?: boolean; answer?: boolean; field?: boolean; base?: Node; name?: string; reason?: TodoReason; valueOnly?: boolean }
+
+/** Methods and properties of Access's Form and Report objects (Microsoft Learn, office/vba/api/access.form and access.report, plus older names):
+ *  `Me.X` naming one that BaseCraft does not have is a TODO, any other unknown `Me.X` can only be a field of the record source. */
+const ACCESS_FORM_MEMBERS = new Set(('GoToPage Move Recalc Refresh Repaint Requery SetFocus Undo Circle Line Print PSet Scale TextHeight TextWidth '
+  + 'ActiveControl AfterDelConfirm AfterFinalRender AfterInsert AfterLayout AfterRender AfterUpdate AllowAdditions AllowDatasheetView AllowDeletions AllowEdits AllowFilters AllowFormView '
+  + 'AllowLayoutView AllowPivotChartView AllowPivotTableView Application AutoCenter AutoResize BeforeDelConfirm BeforeInsert BeforeQuery BeforeRender BeforeScreenTip BeforeUpdate Bookmark '
+  + 'BorderStyle Caption ChartSpace CloseButton CommandBeforeExecute CommandChecked CommandEnabled CommandExecute ControlBox Controls Count CurrentRecord CurrentSectionLeft CurrentSectionTop '
+  + 'CurrentView Cycle DataChange DataEntry DataSetChange DatasheetAlternateBackColor DatasheetBackColor DatasheetBorderLineStyle DatasheetCellsEffect DatasheetColumnHeaderUnderlineStyle '
+  + 'DatasheetFontHeight DatasheetFontItalic DatasheetFontName DatasheetFontUnderline DatasheetFontWeight DatasheetForeColor DatasheetGridlinesBehavior DatasheetGridlinesColor DefaultControl '
+  + 'DefaultView Dirty DisplayOnSharePointSite DividingLines FastLaserPrinting FetchDefaults Filter FilterOn FilterOnLoad FitToScreen Form FrozenColumns GridX GridY HasModule HelpContextId '
+  + 'HelpFile HorizontalDatasheetGridlineStyle Hwnd InputParameters InsideHeight InsideWidth KeyPreview LayoutForPrint MaxRecButton MaxRecords MenuBar MinMaxButtons Modal Module MouseWheel '
+  + 'Moveable Name NavigationButtons NavigationCaption NewRecord OnActivate OnApplyFilter OnClick OnClose OnConnect OnCurrent OnDblClick OnDeactivate OnDelete OnDirty OnDisconnect OnError '
+  + 'OnFilter OnGotFocus OnInsert OnKeyDown OnKeyPress OnKeyUp OnLoad OnLostFocus OnMouseDown OnMouseMove OnMouseUp OnOpen OnResize OnTimer OnUndo OnUnload OpenArgs OrderBy OrderByOn '
+  + 'OrderByOnLoad Orientation Page Pages Painting PaintPalette PaletteSource Parent Picture PictureAlignment PictureData PicturePalette PictureSizeMode PictureTiling PictureType PivotTable '
+  + 'PivotTableChange PopUp Printer Properties PrtDevMode PrtDevNames PrtMip Query RecordLocks RecordSelectors Recordset RecordsetClone RecordsetType RecordSource RecordSourceQualifier '
+  + 'ResyncCommand RibbonName RowHeight ScrollBars Section SelectionChange SelHeight SelLeft SelTop SelWidth ServerFilter ServerFilterByForm ShortcutMenu ShortcutMenuBar SplitFormDatasheet '
+  + 'SplitFormOrientation SplitFormPrinting SplitFormSize SplitFormSplitterBar SplitFormSplitterBarSave SubdatasheetExpanded SubdatasheetHeight Tag TimerInterval Toolbar UniqueTable '
+  + 'UseDefaultPrinter VerticalDatasheetGridlineStyle ViewChange ViewsAllowed Visible Width WindowHeight WindowLeft WindowTop WindowWidth '
+  + 'AllowReportView CurrentX CurrentY DateGrouping DrawMode DrawStyle DrawWidth FillColor FillStyle FitToPage FontBold FontItalic FontName FontSize FontUnderline ForeColor FormatCount '
+  + 'GroupLevel GrpKeepTogether HasData Height Left MoveLayout NextRecord OnNoData OnPage PageFooter PageHeader PicturePages PrintCount PrintSection Report ScaleHeight ScaleLeft ScaleMode '
+  + 'ScaleTop ScaleWidth Shape ShowPageMargins Top '
+  + 'WhatsThisButton AllowDesignChanges AllowUpdating Dynaset Item NewEnum').split(' ').map(foldName))
 
 const PY_KEYWORDS = new Set('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' '))
 /** Attributes of Form / Control proxies that a control of that name would hide. */
@@ -74,12 +99,13 @@ export function eventParams(p: Proc | null, c: Ctx): Set<string> {
 }
 
 // --- variables that hold an object ---
-const OBJECT_KINDS: Kind[] = ['ctl', 'form', 'me', 'db', 'rs', 'oos']
+const OBJECT_KINDS: Kind[] = ['ctl', 'form', 'me', 'db', 'rs', 'oos', 'qd']
 type VarKind = { k: Kind; reason?: TodoReason }
 function typeKind(type?: string): VarKind | null {
   const t = (type ?? '').trim().toLowerCase()
   if (/^(dao\.)?database$/.test(t)) return { k: 'db' }
   if (/^(dao\.)?recordset2?$/.test(t)) return { k: 'rs' }
+  if (/^(dao\.)?querydef$/.test(t)) return { k: 'qd' }
   if (/^(access\.)?form$/.test(t)) return { k: 'form' }
   if (/^(access\.)?(control|textbox|combobox|listbox|checkbox|commandbutton|label|optiongroup|togglebutton|subform|image)$/.test(t)) return { k: 'ctl' }
   const r = progIdReason(t)
@@ -142,7 +168,40 @@ function varNode(name: string, c: Ctx): Node | null {
 }
 
 // --- nodes ---
-const findControl = (c: Ctx, name: string): string | undefined => [...(c.env.form?.controls ?? []), ...(c.env.form?.fields ?? [])].find((x) => foldName(x) === foldName(name))
+/** The control or field of the form the code names: by its name, else by the identifier VBA writes for it (`Customer_ID` for `Customer ID`). */
+const findControl = (c: Ctx, name: string): string | undefined => {
+  const all = [...(c.env.form?.controls ?? []), ...(c.env.form?.fields ?? [])]
+  return all.find((x) => foldName(x) === foldName(name)) ?? byAccessIdent(all, foldName(name))
+}
+/** `Me.X` in a form or report module where `X` is a procedure, property or variable of the module itself (and no control): the bare name. */
+export function meOwn(e: Expr, c: Ctx): Expr | null {
+  if (!isFormModule(c) || e.t !== 'member' || e.obj?.t !== 'name' || foldName(e.obj.name) !== 'me' || findControl(c, e.name)) return null
+  const r = c.sym.resolve(e.name, null).r
+  return r === 'proc' || r === 'global' ? { t: 'name', name: e.name, line: e.line } : null
+}
+/** An expression whose declared type names an Access object (a property `As DAO.Recordset`, a Function `As Form`): that object, with `py()` as its text. */
+function typedNode(type: string | undefined, py: () => string): Node | null {
+  const k = typeKind(type)
+  return k ? { k: k.k, py: k.k === 'oos' ? '' : py(), reason: k.reason } : null
+}
+
+// --- constants that are plain numbers ---
+const NUMBERS: Record<string, number> = {
+  dbOpenTable: 1, dbOpenDynaset: 2, dbOpenSnapshot: 4, dbOpenForwardOnly: 8,
+  dbDenyWrite: 1, dbDenyRead: 2, dbReadOnly: 4, dbAppendOnly: 8, dbInconsistent: 16, dbConsistent: 32, dbSQLPassThrough: 64, dbFailOnError: 128, dbForwardOnly: 256, dbSeeChanges: 512,
+  dbRunAsync: 1024, dbExecDirect: 2048, vbBinaryCompare: 0, vbTextCompare: 1, vbDatabaseCompare: 2,
+}
+let numbers: Map<string, number | null> | null = null
+/** The number of a DAO, compare or Access constant (`dbOpenDynaset`, `vbBinaryCompare`, `acNewRec`, `acCmdSaveRecord`) used as a value, else null. */
+export function constNumberOf(name: string): number | null {
+  if (!numbers) {
+    numbers = new Map(Object.entries(NUMBERS).map(([k, v]) => [foldName(k), v]))
+    const put = (k: string, v: number): void => { const f = foldName(k); numbers!.set(f, numbers!.has(f) && numbers!.get(f) !== v ? null : v) } // two enums disagree: not a certain number
+    for (const [n, k] of Object.entries(ACCMD_NUMBER)) put(k, Number(n))
+    for (const rows of Object.values(ENUMS)) for (const [, n, ...names] of rows) if (n !== null) for (const k of names) put(k, n)
+  }
+  return numbers.get(foldName(name)) ?? null
+}
 const isFormModule = (c: Ctx): boolean => c.kind === 'form' || c.kind === 'report'
 const MSGBOX_ANSWERS: Record<string, string> = { vbok: 'ok', vbcancel: 'cancel', vbabort: 'abort', vbretry: 'retry', vbignore: 'ignore', vbyes: 'yes', vbno: 'no' }
 
@@ -161,6 +220,8 @@ function nameNode(e: Extract<Expr, { t: 'name' }>, c: Ctx): Node | null {
     case 'forms': return { k: 'forms', py: 'forms' }
     case 'currentdb': return { k: 'db', py: 'db' }
     case 'docmd': return { k: 'docmd', py: 'docmd' }
+    case 'tempvars': return { k: 'tv', py: 'tempvars' }
+    case 'screen': return { k: 'screen', py: 'screen' }
     case 'msgbox': case 'inputbox': return { k: 'fn', py: f }
     default: { const reason = OOS_NAMES.get(f); return reason ? { k: 'oos', py: '', reason } : null }
   }
@@ -171,7 +232,7 @@ function withNode(c: Ctx): Node | null {
   const w = c.withs[c.withs.length - 1]
   if (!w || w.failed) return null
   const n = node(w.expr, c)
-  return n && ['me', 'form', 'forms', 'ctl', 'db', 'rs', 'docmd'].includes(n.k) ? { ...n, py: w.py } : null
+  return n && ['me', 'form', 'forms', 'ctl', 'db', 'rs', 'docmd', 'qd'].includes(n.k) ? { ...n, py: w.py } : null
 }
 
 /** A control (or field) of a form, by a name written in the code. */
@@ -201,10 +262,19 @@ function formMember(b: Node, name: string, c: Ctx): Node {
   if (f === 'form' || f === 'controls') return f === 'form' ? b : { k: 'bound', py: '', base: b, name }
   const m = vbaMember(name)
   if (f === 'recordset' || f === 'recordsetclone') return { k: 'rs', py: `${b.py}.${m}` }
+  // the form that shows this one in a subform control (a report has none here)
+  if (f === 'parent' && !(b.k === 'me' && c.kind === 'report')) return { k: 'form', py: `${b.py}.parent` }
   if (b.k === 'me' && findControl(c, name)) return ctlOf(b, name, c)
   if (FORM_PROPS.includes(m)) return propNode(b.py, m)
   if (FORM_METHODS.includes(m)) return { k: 'bound', py: '', base: b, name }
-  return b.k === 'form' ? ctlOf(b, name, c) : fail('unknownMember') // other forms' controls are unknown here: mapped by name
+  if (f === 'undo') return { k: 'bound', py: '', base: b, name: 'UndoRecord' } // `Me.Undo` gives back the record as it was
+  if (ACCESS_FORM_MEMBERS.has(f)) return fail('unknownMember') // a member of Access's forms that BaseCraft does not have
+  // a Public procedure of a form's own module reached through the form (`Me.Parent.Recalc`, `Forms!F.Total2`) is no control: `me` would not be that form in it
+  if (b.k === 'form' && [...c.env.modules.values()].some((x) => (x.kind === 'form' || x.kind === 'report') && x.publics.some((p) => foldName(p) === f))) return fail('unknownMember')
+  if (b.k === 'form') return ctlOf(b, name, c) // other forms' controls are unknown here: mapped by name
+  // neither a control nor a member of the form: a field of the record source. Certain only when its fields are not known (a query, an SQL text) and the
+  // name is not one VBA may have rewritten (`A_B` can be the field `A B`).
+  return !c.env.form?.fields.length && !name.includes('_') ? { ...ctlOf(b, name, c), valueOnly: true } : fail('unknownMember')
 }
 
 function memberNode(b: Node, name: string, c: Ctx): Node {
@@ -212,7 +282,15 @@ function memberNode(b: Node, name: string, c: Ctx): Node {
   switch (b.k) {
     case 'me': case 'form': return formMember(b, name, c)
     case 'val': return b.field && m === 'value' ? b : fail('unknownMember')
+    case 'tv': return ['item', 'add', 'remove', 'removeall', 'count'].includes(foldName(name)) ? { k: 'bound', py: '', base: b, name } : fail('unknownMember')
+    case 'qd': // a query definition only carries its name and the values of its parameters (its SQL, Execute… are not carried)
+      if (m === 'name') return val(`${b.py}.name`, 'str')
+      return ['parameters', 'openrecordset', 'close'].includes(foldName(name)) ? { k: 'bound', py: '', base: b, name } : fail('unknownMember')
+    case 'screen':
+      if (m === 'active_form') return { k: 'form', py: 'screen.active_form' }
+      return m === 'active_control' ? { k: 'ctl', py: 'screen.active_control' } : fail('unknownMember')
     case 'ctl':
+      if (b.valueOnly) return m === 'value' ? propNode(b.py, m) : fail('unknownMember') // a field without a control only has a value
       if (m === 'form') return { k: 'form', py: `${b.py}.form` } // the subform control's form (R12)
       if (CONTROL_PROPS.includes(m)) return propNode(b.py, m)
       return CONTROL_METHODS.includes(m) ? { k: 'bound', py: '', base: b, name } : fail('unknownMember') // `.Text`… (`.Form` and `.Name` are handled above)
@@ -231,7 +309,10 @@ function bangNode(b: Node, name: string, c: Ctx): Node {
     case 'me': case 'form': return ctlOf(b, name, c)
     case 'forms': return { k: 'form', py: ref('forms', name) }
     case 'rs': return fieldNode(`${b.py}[${pyStr(name)}]`)
+    case 'tv': return fieldNode(`tempvars[${pyStr(name)}]`)
+    case 'qd': return fieldNode(`${b.py}.parameters[${pyStr(name)}]`) // `qdf!p`: Parameters is its default member
     case 'bound':
+      if (foldName(b.name!) === 'parameters' && b.base!.k === 'qd') return fieldNode(`${b.base!.py}.parameters[${pyStr(name)}]`)
       if (foldName(b.name!) === 'fields' && b.base!.k === 'rs') return fieldNode(`${b.base!.py}[${pyStr(name)}]`)
       if (foldName(b.name!) === 'controls') return ctlOf(b.base!, name, c)
       return fail('unknownMember')
@@ -470,6 +551,7 @@ function callBound(b: Node, args: Arg[], c: Ctx): Node {
         const [src] = bind(args, ['Name', 'Type', 'Options', 'LockEdits'])
         return src ? { k: 'rs', py: `${base.py}.open_recordset(${expr(src, c).s})` } : fail('approx')
       }
+      if (f === 'querydefs') return { k: 'qd', py: `${base.py}.query_def(${nameKey(args, c)})` }
       return fail('unknownMember')
     }
     case 'rs':
@@ -486,12 +568,38 @@ function callBound(b: Node, args: Arg[], c: Ctx): Node {
       if (m === 'requery' && args.length > 1) return fail('approx')
       return val(`${base.py}.${m}(${argTexts(args, c)})`)
     case 'docmd': return docmdNode(name, args, c)
+    case 'qd':
+      if (f === 'parameters') return fieldNode(`${base.py}.parameters[${nameKey(args, c)}]`)
+      return f === 'openrecordset' ? { k: 'rs', py: `${base.py}.open_recordset()` } : fail('unknownMember') // its Type and Options are not carried, as CurrentDb.OpenRecordset's
+    case 'tv': {
+      if (f === 'count') { noArgs(args); return val('len(tempvars)', 'num') }
+      if (f === 'removeall') { noArgs(args); return val('tempvars.clear()') }
+      if (f === 'add') {
+        const [n, v] = bind(args, ['Name', 'Value'])
+        return n && v ? val(`${tempVar(n, c).py} = ${expr(v, c).s}`) : fail('approx')
+      }
+      const item = tempVar(keyArg(args), c)
+      return f === 'remove' ? val(`del ${item.py}`) : item
+    }
     default: return fail('unknownMember')
   }
+}
+/** The one argument of `QueryDefs("q")` / `Parameters("p")` as Python text: a name only (an index has no certain name). */
+function nameKey(args: Arg[], c: Ctx): string {
+  const key = keyArg(args)
+  const k = expr(key, c)
+  return key.t === 'str' || k.ty === 'str' ? k.s : fail('approx')
+}
+/** `TempVars("n")`: by its name only (an index has no certain name). */
+function tempVar(key: Expr, c: Ctx): Node {
+  const k = expr(key, c)
+  return key.t === 'str' || k.ty === 'str' ? fieldNode(`tempvars[${k.s}]`) : fail('approx')
 }
 function applyCall(f: Node, args: Arg[], c: Ctx): Node {
   switch (f.k) {
     case 'fn': return f.py === 'msgbox' ? msgbox(args, c) : inputbox(args, c)
+    case 'tv': return tempVar(keyArg(args), c)
+    case 'qd': return fieldNode(`${f.py}.parameters[${nameKey(args, c)}]`)
     case 'bound': return callBound(f, args, c)
     case 'me': case 'form': case 'forms': case 'rs': return byKey(f, keyArg(args), c)
     case 'oos': return fail(f.reason!)
@@ -504,12 +612,20 @@ export function node(e: Expr, c: Ctx): Node | null {
   switch (e.t) {
     case 'name': return nameNode(e, c)
     case 'member': case 'bang': {
+      const own = meOwn(e, c)
+      if (own) return node(own, c)
       const b = e.obj ? node(e.obj, c) : withNode(c)
-      return b ? (e.t === 'member' ? memberNode(b, e.name, c) : bangNode(b, e.name, c)) : null
+      if (b) return e.t === 'member' ? memberNode(b, e.name, c) : bangNode(b, e.name, c)
+      return e.t === 'member' ? typedNode(classMember(e.obj, e.name, c)?.type, () => memberAccess(e, [], c)!.s) : null // a class member declared `As DAO.Recordset`…
     }
     case 'call': {
-      const f = node(e.fn, c)
-      return f ? applyCall(f, e.args, c) : null
+      const fn = meOwn(e.fn, c) ?? e.fn
+      // a method of a class or a Function of the module, declared to return a recordset, a form…: the call is that object
+      const method = fn.t === 'member' && (!fn.obj || !node(fn.obj, c)) ? classMember(fn.obj, fn.name, c) : undefined
+      if (method && method.k !== 'field' && method.k !== 'prop') return typedNode(method.type, () => callE(fn, e.args, c).s)
+      const f = node(fn, c)
+      if (f) return applyCall(f, e.args, c)
+      return fn.t === 'name' && c.sym.resolveCall(fn.name, c.proc).r === 'proc' ? typedNode(c.retTypes.get(foldName(fn.name)), () => callE(fn, e.args, c).s) : null
     }
     default: return null
   }
@@ -557,9 +673,11 @@ function assignStmt(s: Extract<Stmt, { t: 'assign' }>, c: Ctx): string[] | null 
   if (t.t === 'name') {
     const f = foldName(t.name)
     if (c.sym.resolve(t.name, c.proc).r === 'local' && eventParams(c.proc, c).has(f)) return f === 'cancel' ? cancelStmt(s.value, c) : fail('eventArg')
+    // a bare control or field name of the form given a value
+    if (!s.set && isFormModule(c) && c.sym.resolve(t.name, c.proc).r === 'member') return [`${ctlOf({ k: 'me', py: 'me' }, t.name, c).py}.value = ${expr(s.value, c).s}`]
     if (!s.set) return null
     const kind = varNode(t.name, c)?.k
-    if (s.value.t === 'name' && foldName(s.value.name) === 'nothing' && (kind === 'rs' || kind === 'db')) return [`${varRef(t.name, c)} = None`]
+    if (s.value.t === 'name' && foldName(s.value.name) === 'nothing' && (kind === 'rs' || kind === 'db' || kind === 'qd')) return [`${varRef(t.name, c)} = None`]
     const o = node(s.value, c)
     return o && o.k === 'ctl' ? [`${varRef(t.name, c)} = ${o.py}`] : null // a control reference, not its value
   }
@@ -572,10 +690,25 @@ function assignStmt(s: Extract<Stmt, { t: 'assign' }>, c: Ctx): string[] | null 
   return n.k === 'val' && n.lv ? [`${n.py} = ${v}`] : fail('approx')
 }
 
+/** Folded name of `e` when it is a name the module does not define (`Beep`, `Debug`), else null. */
+const freeName = (e: Expr | null, c: Ctx): string | null => (e?.t === 'name' && ['unknown', 'builtin'].includes(c.sym.resolve(e.name, c.proc).r) ? foldName(e.name) : null)
+/** `Beep`, `Debug.Print x`. `Quit` and `Application.Quit` stay a TODO on purpose: start-up code runs them when a check fails (a file, a linked table), and
+ *  such checks are often not converted (a Function whose body is a TODO gives False): the converted `Quit` would close BaseCraft at every opening. */
+function smallStmt(s: Extract<Stmt, { t: 'call' }>, c: Ctx): string[] | null {
+  const f = freeName(s.callee, c)
+  const of = s.callee.t === 'member' ? freeName(s.callee.obj, c) : null
+  const m = s.callee.t === 'member' ? foldName(s.callee.name) : ''
+  if (f === 'beep' && !s.args.length) return ['docmd.beep()']
+  if (of === 'debug' && m === 'print') return [`print(${s.args.map((a) => (!a.value || a.name ? fail('approx') : text(a.value, c))).join(', ')})`]
+  return null
+}
+
 function callStmt(s: Extract<Stmt, { t: 'call' }>, c: Ctx): string[] | null {
+  const small = smallStmt(s, c)
+  if (small) return small
   const n = node(s.callee, c)
   if (!n) return null
-  if (n.k === 'bound' && foldName(n.name!) === 'close' && n.base!.k === 'db') return [] // the `db` global is not a handle: nothing to close (`rs.Close` goes to `rs.close()`, which frees the host's handle)
+  if (n.k === 'bound' && foldName(n.name!) === 'close' && (n.base!.k === 'db' || n.base!.k === 'qd')) return [] // the `db` global is not a handle: nothing to close (`rs.Close` goes to `rs.close()`, which frees the host's handle)
   const r = n.k === 'bound' ? callBound(n, s.args, c) : applyCall(n, s.args, c)
   return r.k === 'val' || r.k === 'rs' ? [r.py] : fail('approx')
 }
