@@ -1,7 +1,7 @@
 // Contexte d'exécution partagé par les contrôles d'un formulaire en mode Formulaire : enregistrement courant, résultats des calculs,
 // erreurs, saisie et événements clavier/focus (fournis par la vue).
 import type { TFunction } from 'i18next';
-import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react';
+import { createContext, type CSSProperties, type FocusEvent, type KeyboardEvent, type RefObject } from 'react';
 import type { CellInput, SqlValue } from '../../../shared/coerce';
 import type { EventName } from '../../../shared/design/events';
 import type { ControlDef, SectionDef } from '../../../shared/design/model';
@@ -68,7 +68,11 @@ export interface SubformHost {
   filterOf(name: string, has: boolean): void;   // the subform (or the one the focus is in, inside it) is filtered: Toggle Filter
   dirtyOf(name: string, sources: RecordSourceRef[]): void;   // the subform's sources with a record being edited (its own, deeper ones): the master's tab
   leavePage(tabControl: string, page: number): Promise<boolean>;   // the page left: its subforms saved first (false: refused)
+  follow(name: string): Promise<void>;    // a subform on a page not shown, reached by code: it reads its rows for the master's record first
 }
+
+/** Inside a tab control's page not shown (or a subform there): its subforms stay loaded but do not follow the master's moves, until the page shows or code reaches them. */
+export const HiddenPage = createContext(false);
 
 /** A form running (a subform), as its master drives it. */
 export interface RunnerApi {
@@ -80,6 +84,7 @@ export interface RunnerApi {
   saveLayout(): Promise<boolean>;         // those widths saved in each form (its subforms' first); false: a save failed
   dropLayout(): void;                     // those widths forgotten
   requery(ask: boolean): Promise<boolean>;   // Requery (its master's): read again, its record saved first, its subforms too; ask: Shift+F9 (its parameters asked again)
+  follow(): Promise<void>;                // its rows read for the master's record now, if they are not already (a subform on a page not shown)
 }
 
 /** A combo or list box's rows (LookupData with the text of each value), what AutoExpand compares, and how the reading went. */

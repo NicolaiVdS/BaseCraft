@@ -266,12 +266,14 @@ const tabBase = (holder: boolean) => seedBase('code-behind-tab', (db) => {
   people(db)
   mod(db, 'Form_FLignes', SUB_SOURCE.split('\n'), ['cmdUp_Click', 'cmdProc_Click', 'Form_Open', 'Form_Load', 'Form_Current'])
   mod(db, 'Form_FOnglets', [...(holder ? ['def Form_Load():', '    me.Remarque.value = "avant"', '    me.Lignes.form.cmdUp.caption = "Fiche"', '    me.Remarque.value = "apres"', ''] : []),
-    'def Marque(texte):', '    me.Remarque.value = f"{me.name}:{me.Nom.value}:{texte}"', '    return me.Nom.value', ''], [...(holder ? ['Form_Load'] : []), 'Marque'])
+    'def Marque(texte):', '    me.Remarque.value = f"{me.name}:{me.Nom.value}:{texte}"', '    return me.Nom.value', '',
+    'def cmdLire_Click():', '    me.Remarque.value = f"{me.Feuille.form.Montant.value}:{me.Lignes.form.Courant.value}"', ''], [...(holder ? ['Form_Load'] : []), 'Marque', 'cmdLire_Click'])
   seedForm(db, 'FLignes', bound('Commandes', [box('textBox', 'Montant', 100, { ControlSource: 'Montant' }), box('commandButton', 'cmdUp', 600, { Caption: 'Up', OnClick: '[Event Procedure]' }),
     { ...box('commandButton', 'cmdProc', 600, { Caption: 'Proc', OnClick: '[Event Procedure]' }), left: 4100, width: 800 },
     box('textBox', 'Charge', 1100), box('textBox', 'Courant', 1600)], EVENTS))
   seedForm(db, 'FFeuille', bound('Commandes', [box('textBox', 'N°', 100, { ControlSource: 'N°' }), box('textBox', 'Montant', 600, { ControlSource: 'Montant' })], { DefaultView: 'datasheet' }))
   seedForm(db, 'FOnglets', tall('Clients', 6400, [box('textBox', 'Nom', 100, { ControlSource: 'Nom' }), box('textBox', 'Remarque', 500),
+    { ...box('commandButton', 'cmdLire', 100, { Caption: 'Lire', OnClick: '[Event Procedure]' }), left: 4500, width: 900 },
     { kind: 'tabControl', name: 'Onglets', left: 100, top: 1000, width: 7000, height: 5200, props: { Pages: ['Un', 'Deux'] }, children: [
       { ...box('textBox', 'SurUn', 1600), left: 300 },
       { kind: 'subform', name: 'Lignes', left: 300, top: 1500, width: 6000, height: 2300, props: { SourceObject: 'FLignes', LinkMasterFields: 'N°', LinkChildFields: 'Client', PageIndex: 1 } },
@@ -320,5 +322,34 @@ test("the On Load of a form writes in the form of a subform that is on a tab pag
     await expect(sheet.count).toHaveText('1')
     await sheet.click(1, 0)
     await expect(sheet.cell(1, 0)).toHaveText('10')
+  } finally { await app.close() }
+})
+
+// a subform on a page not shown does not read again on each master move (one read after another over a slow link): its page showing, or code
+// reaching it, reads it for the master's record; one with an On Current of its own still follows each move (its code runs, as in Access)
+test("a subform on a tab page not shown: code reaching it and its page showing find the master record's rows", async () => {
+  test.setTimeout(240_000)
+  const { app, page } = await launchApp({ env: { BASECRAFT_REGION: 'fr-FR' }, args: [tabBase(false)] })
+  try {
+    await page.getByTestId('nav-item-form-FOnglets').dblclick()
+    const nom = page.getByTestId('form-ctl-Nom'), remarque = page.getByTestId('form-ctl-Remarque')
+    await expect(nom).toHaveValue('Dupont', { timeout: 60_000 })
+    await expect(page.getByTestId('form-ctl-Lignes').getByTestId('form-ctl-Courant')).toHaveValue('10', { timeout: 60_000 })   // its On Current has run, hidden
+    await page.getByTestId('form-ctl-cmdLire').click()
+    await expect(remarque).toHaveValue('10:10', { timeout: 60_000 })
+    await nom.click()
+    await page.keyboard.press('PageDown')
+    await expect(nom).toHaveValue('Martin')
+    await page.getByTestId('form-ctl-cmdLire').click()
+    await expect(remarque).toHaveValue('20:20', { timeout: 60_000 })
+    await nom.click()
+    await page.keyboard.press('PageUp')
+    await expect(nom).toHaveValue('Dupont')
+    await page.getByTestId('form-tab-Onglets-1').click()   // no code reached it on this record: its page showing reads it
+    const sheet = formGrid(page, page.getByTestId('form-ctl-Feuille'), [151, 151])
+    await expect(sheet.count).toHaveText('1', { timeout: 30_000 })
+    await expect(sheet.cell(1, 0)).toHaveText('10')
+    await expect(page.getByTestId('form-ctl-Lignes').getByTestId('form-ctl-Courant')).toHaveValue('10')
+    await expect(page.getByTestId('modal')).toHaveCount(0)
   } finally { await app.close() }
 })

@@ -37,6 +37,7 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
     requery: async (c) => ops().requery(c), saveRecord: async () => ops().saveRecord(), undoRecord: () => ops().undoRecord(),
     deleteRecord: async (w) => ops().deleteRecord(w), refreshRecord: async () => ops().refreshRecord(),
     list: async (c) => ops().list(c), subform: (c) => hub()?.form?.subform(c) ?? null,
+    followSubform: async (c) => hub()?.form?.followSubform?.(c),
     recordsRequest: () => hub()?.records?.request ?? null,
     formProp: (p) => {
       const h = hub(), r = h?.records;

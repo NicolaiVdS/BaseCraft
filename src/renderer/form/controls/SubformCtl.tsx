@@ -2,13 +2,13 @@
 // filtrés par les champs pères/fils. Entrer dans le cadre enregistre d'abord l'enregistrement du père ; le quitter vers le père
 // enregistre celui du sous-formulaire (refusé : le focus y reste). Ctrl+Tab en sort. Erreurs : objet introuvable, lien inconnu,
 // formulaire récursif — un cadre avec le message, le père reste utilisable. Sans objet source : un cadre vide.
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import type { SqlValue } from '../../../shared/coerce';
 import { sameName } from '../../../shared/field-types';
 import { EmbeddedForm, type EmbedLink } from '../FormRunView';
 import { masterValues, MAX_SUBFORM_DEPTH, splitFields } from '../links';
 import { prop } from '../run-model';
-import { tipOf, type CtlProps, type RunnerApi } from './run-ctx';
+import { HiddenPage, tipOf, type CtlProps, type RunnerApi } from './run-ctx';
 
 export function SubformCtl({ c, x, style }: CtlProps) {
   const sub = x.print ? undefined : x.sub;   // a print row: a static frame, no registration, no query, no event
@@ -23,9 +23,13 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   const masterF = useMemo(() => splitFields(masterText), [masterText]);
   const childF = useMemo(() => splitFields(childText), [childText]);
   // the master's values; kept while it moves or reads again (its count is then 0 for a moment: never a passing null link)
-  const shown = useRef<SqlValue[] | null>(null);
-  if (!x.snap.busy) shown.current = masterF.length ? masterValues(masterF, x.snap) : null;
-  const values = shown.current;
+  // on a page not shown, once read: kept (no read on each master move; its page showing, or code reaching it, reads it), unless its form
+  // has an On Current (its code runs on each master move, as in Access)
+  const shown = useRef<SqlValue[] | null | undefined>(undefined);
+  const hidden = useContext(HiddenPage);
+  const ownCurrent = useRef(false);
+  if (!x.snap.busy && !(hidden && !ownCurrent.current && shown.current !== undefined)) shown.current = masterF.length ? masterValues(masterF, x.snap) : null;
+  const values = shown.current ?? null;
   const key = JSON.stringify(values);
   const embed = useMemo<EmbedLink | null>(() => (sub ? {
     master: sub.records, childFields: childF, values,
@@ -36,6 +40,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
     dirty: (sources) => sub.dirtyOf(c.name, sources),
     current: () => (masterF.length ? masterValues(masterF, sub.records.snapshot) : null),
     loaded: settle,
+    onCurrent: (has) => { ownCurrent.current = has; },
   } : null), [sub?.records, masterF, childF, key, c.name]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
 
   const info = x.info;

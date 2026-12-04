@@ -67,7 +67,7 @@ export function dbHandlers(): Record<string, BridgeHandler> {
     },
     // the form's records as a recordset: its source with the sort, filters, Where Condition and parameters in force (a snapshot: moving it does not move the form)
     'form.recordset': async ([f]) => {
-      const q = formOf(f).recordsRequest()
+      const q = (await formOf(f)).recordsRequest()
       if (!q) throw new Error('bc:notFound|unknownSource|')
       return openSource(q.ref, q.params, { ...(q.sort.length && { sort: q.sort }), ...(q.filter.length && { filter: q.filter }), ...(q.where !== undefined && { where: q.where }) })
     },

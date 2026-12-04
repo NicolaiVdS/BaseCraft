@@ -70,6 +70,8 @@ export interface FormInstance {
   list(control: string): Promise<ListView>;
   /** Task 10: the form of the subform control `control` (Me.Sub.Form); null when it has none (not shown, no form). */
   subform(control: string): FormInstance | null;
+  /** Before code reaches it: a subform on a tab page not shown reads its rows for the current record (it does not follow the moves while hidden). */
+  followSubform?(control: string): Promise<void>;
   /** None: the form's records; a list: its rows; a subform: its records. */
   requery(control?: string): Promise<void>;
   /** A refused save rejects bc:saveRefused. A save, a move, a requery or a delete asked while a Before Update / Before Insert

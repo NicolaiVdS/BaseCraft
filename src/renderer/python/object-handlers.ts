@@ -14,10 +14,13 @@ import type { BridgeHandler } from './python-host'
 
 const bad = (what: unknown): never => { throw new Error(`bc:badArgument|${String(what)}`) }
 /** A form by name; `FormSubDeeper` is the form shown by the subform control Sub of Form (Me.Sub.form). */
-export const formOf = (n: unknown): FormInstance => {
+export const formOf = async (n: unknown): Promise<FormInstance> => {
   const [top = '', ...subs] = String(n).split(SUB_SEP)
   let f = formNamed(top) ?? ((): never => { throw new Error(`bc:notOpen||${top}`) })()
-  for (const c of subs) f = f.subform(c) ?? ((): never => { throw new Error(`bc:notFound||${c}`) })()
+  for (const c of subs) {
+    await f.followSubform?.(c)   // a subform on a page not shown: its rows for the master's record first
+    f = f.subform(c) ?? ((): never => { throw new Error(`bc:notFound||${c}`) })()
+  }
   return f
 }
 const PROPS = new Set(['enabled', 'visible', 'locked', 'left', 'top', 'width', 'height', 'foreColor', 'backColor', 'caption', 'value', 'rowSource'])
@@ -45,13 +48,13 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
     'forms.list': async () => listOpenForms().map((f) => f.name),
     'forms.name': async ([n]) => formNamed(String(n))?.name ?? null,
     'form.get': async ([f, c, p]) => {
-      const x = formOf(f)
+      const x = await formOf(f)
       if (LIST_PROPS.has(String(p))) { const l = await x.list(String(c)); return p === 'listCount' ? l.rows.length : l.index }
       if (p === 'rowSource') return (await x.list(String(c))).rowSource
       return valueToWire(p === 'value' ? x.value(String(c)) : x.property(String(c), prop(p)))
     },
     'form.set': async ([f, c, p, v]) => {
-      const x = formOf(f)
+      const x = await formOf(f)
       if (p === 'listCount') bad(p)
       if (p === 'listIndex') {   // Access: the row's bound value becomes the control's value; -1: none
         const l = await x.list(String(c)), i = Number(v)
@@ -64,19 +67,19 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
       return null
     },
     'form.do': async ([f, m, a]) => {
-      const x = formOf(f)
+      const x = await formOf(f)
       const run = Object.hasOwn(METHODS, String(m)) ? METHODS[String(m)]! : bad(m)
       await run(x, Array.isArray(a) ? a : [])
       return null
     },
     'form.prop.get': async ([f, p]) => {
-      const x = formOf(f)
+      const x = await formOf(f)
       return p === 'name' ? x.name : valueToWire(x.formProp(formProp(p)))
     },
-    'form.prop.set': async ([f, p, v]) => { await formOf(f).setFormProp(formProp(p), wireToValue(v)); return null },
-    'form.module': async ([f]) => codeBehindModule('form', formOf(f).name),   // `form.Proc()`: the procedure is looked for there
+    'form.prop.set': async ([f, p, v]) => { await (await formOf(f)).setFormProp(formProp(p), wireToValue(v)); return null },
+    'form.module': async ([f]) => codeBehindModule('form', (await formOf(f)).name),   // `form.Proc()`: the procedure is looked for there
     'control.call': async ([f, c, m, a]) => {
-      const x = formOf(f), args = Array.isArray(a) ? a : []
+      const x = await formOf(f), args = Array.isArray(a) ? a : []
       if (m === 'requery') return void (await x.requery(String(c)))
       if (m === 'setFocus') return void (await x.goToControl(String(c)))
       if (m !== 'column') return bad(m)

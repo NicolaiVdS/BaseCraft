@@ -2,7 +2,7 @@
 // mode de l'onglet (M10 : `run` = l'affichage par défaut, formulaire unique ou continu ; `datasheet` = feuille de données). Les
 // trois affichages partagent les enregistrements, la saisie, les règles des contrôles, les calculs, les commandes du ruban, F5
 // et la garde de mode.
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from 'react';
+import { memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { CellInput, SqlValue } from '../../shared/coerce';
@@ -48,7 +48,7 @@ import { checkMasked } from '../../shared/expr/input-mask';
 import { richState, runRich, type RichState } from './rich-edit';
 import { Swatches } from '../datasheet/SheetColors';
 import { RibbonPopup } from '../designer/RibbonPopup';
-import { NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
+import { HiddenPage, NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
 import { parseFormDoc } from './form-def';
 import { FormEvents, withOverrides } from './form-events';
 import { callUserFunction } from '../python/expr-call';
@@ -211,6 +211,7 @@ export interface EmbedLink {
   dirty(sources: RecordSourceRef[]): void;     // the sources with a record being edited, its own and its subforms' (the tab's)
   current(): SqlValue[] | null;                // the master's values now (`values` is those of the last render)
   loaded(): void;                              // its form has started (its first On Current done), or will not show: the master's On Load may run
+  onCurrent(has: boolean): void;               // its form has an On Current: on a page not shown it still follows each master move (its code runs, as in Access)
 }
 
 /** A subform: the form `name` in its Default View, with its own records, read once (the master's next values filter them). */
@@ -228,6 +229,7 @@ export const EmbeddedForm = memo(function EmbeddedForm({ name, control, sub, emb
       // its own On Open, On Load and On Current when its records open (never registered, R11)
       const hub = new FormEvents(doc, name, eventBase(sub.region), `${sub.path}${SUB_SEP}${control}`);   // Python's `me` in its events is this instance
       sub.instance(control, instanceOf(name, '', () => hub));   // before its On Open: `me` is already there
+      embed.onCurrent(hub.has('OnCurrent'));
       if (await hub.raise('OnOpen')) { if (current) setLoaded('cancelled'); return; }
       if (!current) return;
       const records = hub.records = recordsFor(doc, sub.region, readOnly, modal, embed.childFields, undefined, hub.recordEvents());
@@ -1242,6 +1244,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       return true;
     },
     subform: (n) => subForms.current.get(named(n).name) ?? null,
+    followSubform: async (n) => { await subs.current.get(named(n).name)?.follow(); },
     list: async (n) => {
       const c = named(n);
       if (c.kind !== 'comboBox' && c.kind !== 'listBox') throw new Error('bc:propertyNotSupported');
@@ -1362,6 +1365,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   useEffect(() => embed?.master.addLeaveHook(() => cmds.current.saveAll()), [embed?.master]);
   const linkKey = embed && embed.childFields.length ? JSON.stringify(embed.values) : null;
   const applied = useRef('null');   // the records start with no master values
+  // on a page not shown, code may have read it for a later master record (follow): its page showing compares again
+  const hiddenPage = useContext(HiddenPage);
   const badLink = !!embed && embed.childFields.length > 0 && snap.status === 'ready'   // (a source that cannot be read says so)
     && (!info || embed.childFields.some((n) => !info.fields.some((f) => sameName(f.name, n))));
   useEffect(() => {
@@ -1376,7 +1381,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       // (the focused cell may have gone with the rows read again: the focus is then nowhere)
       else if (embed!.focusWanted() || root.current?.closest('.frun-subform')?.contains(document.activeElement)) requestAnimationFrame(() => cmds.current.focusIn());
     });
-  }, [linkKey, info, badLink, snap.saves, snap.dirty]);   // eslint-disable-line react-hooks/exhaustive-deps -- dirty: retried once undone
+  }, [linkKey, info, badLink, snap.saves, snap.dirty, hiddenPage]);   // eslint-disable-line react-hooks/exhaustive-deps -- dirty: retried once undone
   useEffect(() => {
     if (!embed) return undefined;
     embed.register({
@@ -1385,6 +1390,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       layoutDirty: () => cmds.current.ownLayout.dirty(), saveLayout: () => cmds.current.ownLayout.save(), dropLayout: () => cmds.current.ownLayout.drop(),
       // its master's Requery: read again, unless the master's values changed and no new parameters were given (its link effect reads it then)
       requery: (ask) => cmds.current.refresh(ask, embed.childFields.length > 0 && JSON.stringify(embed.current()) !== applied.current),
+      follow: () => cmds.current.follow(),
     });
     return () => embed.register(null);
   }, [embed]);
@@ -1503,8 +1509,15 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     }
     return true;
   };
-  const cmds = useRef({ leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout });
-  cmds.current = { leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout };
+  /** A subform on a page not shown, reached by code: its rows for the master's record now (its link effect then finds them applied when the page shows). */
+  const follow = async (): Promise<void> => {
+    const v = embed?.current() ?? null, key = JSON.stringify(v);
+    if (!embed?.childFields.length || !info || badLink || applied.current === key) return;
+    applied.current = key;
+    if (!(await attempt(() => records.setLink(v))) && applied.current === key) applied.current = 'stale';
+  };
+  const cmds = useRef({ leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow });
+  cmds.current = { leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow };
   const sub: SubformHost = useMemo(() => ({
     records, ancestors, path: hub.path, readOnly: ro, active, region, root,
     enter: (n) => cmds.current.enterSub(n),
@@ -1518,6 +1531,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     filterOf: (n, has) => setSubFilters((f) => (f[n] === has ? f : { ...f, [n]: has })),
     dirtyOf: (n, sources) => setSubDirty((d) => (JSON.stringify(d[n] ?? []) === JSON.stringify(sources) ? d : { ...d, [n]: sources })),
     leavePage: (tc, page) => cmds.current.leavePage(tc, page),
+    follow: async (n) => { await subs.current.get(n)?.follow(); },
     exit: (n, dir) => { cmds.current.tabFrom(n, dir); },
     focusOf: (n) => { lastFocused.current = n; setFocused(n); },
   }), [records, JSON.stringify(ancestors), ro, active, region]);   // eslint-disable-line react-hooks/exhaustive-deps
