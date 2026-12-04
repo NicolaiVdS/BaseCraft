@@ -1,10 +1,18 @@
 // Page setup of an Access report from its PrtMip (margins, columns) and PrtDevMode (orientation, paper) blocks, batch E4. Pure module.
-import { DEFAULT_PAGE_SETUP, MAX_COLUMNS, type ColumnSetup, type PageSetup, type PaperId } from './report/model';
+import { DEFAULT_PAGE_SETUP, MAX_COLUMNS, PAPERS, type ColumnSetup, type PageSetup, type PaperId } from './report/model';
 import { MAX_TWIPS } from './field-types';
 
-// Windows DMPAPER_* numbers; anything else is A4.
-const PAPER = new Map<number, PaperId>([[1, 'letter'], [5, 'legal'], [6, 'statement'], [7, 'executive'], [9, 'a4'], [11, 'a5'], [13, 'b5'], [20, 'env10'],
-  [27, 'envDl'], [28, 'envC5'], [31, 'envC6'], [37, 'envMonarch'], [70, 'a6']]);
+// Windows DMPAPER_* numbers. Any other number (the printer driver's own papers: 4x6, Bristol cards, B5 ISO...)
+// is matched by the device mode's width and length; no match is A4.
+const PAPER = new Map<number, PaperId>([[1, 'letter'], [5, 'legal'], [6, 'statement'], [7, 'executive'], [9, 'a4'], [11, 'a5'], [13, 'b5'],
+  [14, 'p8_5x13'], [20, 'env10'], [27, 'envDl'], [28, 'envC5'], [31, 'envC6'], [37, 'envMonarch'], [38, 'env675'], [43, 'postcardJp'],
+  [69, 'ofuku'], [70, 'a6'], [73, 'chou3'], [74, 'chou4']]);
+
+/** The first paper of the Size list within 0.5 mm of `width` × `length` (tenths of a millimetre, as DEVMODE). */
+function paperBySize(width: number, length: number): PaperId | undefined {
+  const near = (twips: number, tenths: number) => Math.abs(twips * 254 / 1440 - tenths) <= 5;
+  return (Object.keys(PAPERS) as PaperId[]).find((id) => near(PAPERS[id].width, width) && near(PAPERS[id].height, length));
+}
 const ACROSS_THEN_DOWN = 1953;
 
 /** `mip`: the bytes of PrtMip; `devMode`: the bytes of PrtDevMode (ANSI DEVMODE). null when `mip` is absent or shorter than 48 bytes.
@@ -19,7 +27,7 @@ export function accessPage(mip: Uint8Array | null, devMode: Uint8Array | null): 
   if (devMode && devMode.length >= 48) {
     const d = new DataView(devMode.buffer, devMode.byteOffset, devMode.byteLength);
     if (d.getInt16(44, true) === 2) orientation = 'landscape';
-    paper = PAPER.get(d.getInt16(46, true)) ?? paper;
+    paper = PAPER.get(d.getInt16(46, true)) ?? (devMode.length >= 52 ? paperBySize(d.getInt16(50, true), d.getInt16(48, true)) : undefined) ?? paper;
   }
   const page: PageSetup = { orientation, paper, margins: { left, top, right, bottom }, ...(i(16) !== 0 ? { dataOnly: true as const } : {}) };
   const count = Math.min(MAX_COLUMNS, Math.max(1, i(32)));

@@ -28,8 +28,15 @@ app=$(find "$out/mac-arm64" -maxdepth 1 -name '*.app')
 codesign --verify --deep --strict --verbose=2 "$app"
 signature=$(codesign --display --verbose=2 "$app" 2>&1)
 grep -q 'Authority=Developer ID Application' <<< "$signature"   # not an ad-hoc signature
+dmg=$(find "$out" -maxdepth 1 -name '*.dmg')
+codesign --verify --strict --verbose=2 "$dmg"   # signed by electron-builder (dmg.sign in package.json)
 if [ -n "${APPLE_ID:-}" ]; then
   xcrun stapler validate "$app"   # the notarization ticket, stapled by electron-builder
+  # electron-builder notarizes the application only: the signed disk image is sent too, so that Gatekeeper accepts it as
+  # well when it is opened, then given its ticket (its blockmap is left stale: no auto-update reads it).
+  xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+  xcrun stapler staple "$dmg"
+  spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
   echo "macOS installers: signed and notarized"
 else
   echo "macOS installers: signed, not notarized (no APPLE_ID)"

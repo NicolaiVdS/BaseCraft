@@ -19,6 +19,7 @@
     "win": { "target": ["nsis", "zip"] },
     "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64"] }, { "target": "zip", "arch": ["arm64"] }], "category": "public.app-category.productivity" },
+    "dmg": { "sign": true },
     "linux": {
       "target": ["AppImage", "deb", "tar.gz"],
       "category": "Office;Database",
