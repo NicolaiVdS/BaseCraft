@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테이블, 쿼리, 폼, 보고서, 매크로, 코드)을 현대적인 인터페이스로 되살리며, Windows에 얽매이지 않습니다. 데이터베이스에 담긴 모든 것이 **하나의 파일**에 들어 있고, 그 파일은 어떤 SQLite 도구로도 열 수 있는 일반 SQLite 데이터베이스입니다.
 
-> **상태: 초기 개발 단계.** A~F 단계는 프리뷰 0.7.0에서 완료되었으며, Access 가져오기도 포함됩니다. 1.0 이전에는 호환성을 깨는 변경이 있을 수 있습니다.
+> **상태: 초기 개발 단계.** A~F 단계는 프리뷰 0.8.0에서 완료되었으며, Access 가져오기도 포함됩니다. 1.0 이전에는 호환성을 깨는 변경이 있을 수 있습니다.
 
 ## 스크린샷
 
@@ -84,19 +84,19 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 | **B — 자동화와 배포** ✅ | 이벤트, 매크로, AutoExec, BaseCraft Runtime(디자인 접근 없이 데이터베이스 실행) |
 | **C — 함께 작업** ✅ | PostgreSQL, SQL Server, SQLite, Access의 연결 테이블, 분할 데이터베이스와 낙관적 잠금이 적용된 공유 데이터 파일, 패스스루 쿼리, 서버로의 마이그레이션 마법사 |
 | **D — Python** ✅ | VBA 대신 BaseCraft 개체를 다루는 Python 코드(Pyodide): 모듈, 직접 실행 창, 이벤트, 식 안의 Python 함수, 매크로를 Python으로 변환 |
-| **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 폼, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 주석이 달린 Python으로 보존, 가져오기 보고서 포함. 폼, 보고서, 매크로, 모듈은 Microsoft Access가 직접 읽으며(Access가 설치된 Windows 필요), 그런 PC에서 만든 내보내기 폴더에서도 읽을 수 있습니다. 쿼리는 0.8.0부터 파일 자체에서 읽습니다(그 전에는 Access가 읽음) |
+| **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 폼, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 Python으로 변환(변환할 수 없는 부분은 TODO로 표시), 가져오기 보고서 포함. 폼, 보고서, 매크로, 모듈은 Microsoft Access가 직접 읽으며(Access가 설치된 Windows 필요), 그런 PC에서 만든 내보내기 폴더에서도 읽을 수 있습니다. 쿼리는 파일 자체에서 읽습니다 |
 | **F — 폼과 보고서의 남은 기능** ✅ | 탭 순서, 테마, 이미지, 차트(ECharts) |
 | **G — 브라우저에서 실행** (0.9.0) | 웹 브라우저에서 폼과 보고서 사용(디자인 제외), PostgreSQL 또는 SQL Server 백엔드, 계정과 권한 |
 
-계획에 없는 것: VBA 실행(0.8.0부터 가져올 때 Python으로 변환), 여러 사람의 동시 디자인, 웹 브라우저에서의 디자인, 모바일 버전.
+계획에 없는 것: VBA 실행(가져올 때 Python으로 변환), 여러 사람의 동시 디자인, 웹 브라우저에서의 디자인, 모바일 버전.
 
 ## 다운로드
 
 BaseCraft는 무료 오픈 소스 소프트웨어입니다([AGPL-3.0](../../LICENSE)). Windows, macOS, Linux용 프리뷰 빌드는 [릴리스 페이지](https://github.com/gdsolutions-dev/BaseCraft/releases)에 있습니다. 초기 프리뷰이므로 중요한 데이터는 백업해 두세요.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe`(설치 프로그램) 또는 `.zip`(휴대용). 빌드는 SARL IN SET이 서명했습니다. 인증서가 새것이라 한동안 Windows SmartScreen이 경고할 수 있습니다. *추가 정보*를 선택한 다음 *실행*을 선택하세요.
-- **macOS(Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` 또는 `.zip`. **아직 Mac에서 테스트하지 않았습니다.** 이 빌드는 CI에서 만들어지지만 실제로 실행해 본 사람이 없습니다. 문제가 있으면 이슈로 알려 주세요. 공증(notarization)도 되어 있지 않으므로, BaseCraft를 Applications에 복사한 뒤 `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`을 한 번 실행해야 합니다. 그렇지 않으면 macOS가 앱이 손상되었다고 알립니다.
-- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`(`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage`(실행 권한을 부여한 다음 실행) 또는 `.tar.gz`. 0.8.0부터 ARM64용도 제공됩니다: `-linux-arm64.deb`, `-linux-arm64.AppImage`, `-linux-arm64.tar.gz`. **아직 ARM 기기에서 테스트하지 않았습니다.** 문제가 있으면 이슈로 알려 주세요.
+- **macOS(Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` 또는 `.zip`, Apple의 서명 및 공증을 받았습니다. **아직 Mac에서 사용해 보지 않았습니다.** 이 빌드는 CI에서 만들어지지만 아직 설치해 본 사람이 없습니다. 문제가 있으면 이슈로 알려 주세요.
+- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`(`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage`(실행 권한을 부여한 다음 실행) 또는 `.tar.gz`. ARM64용도 제공됩니다: `-linux-arm64.deb`, `-linux-arm64.AppImage`, `-linux-arm64.tar.gz`. **아직 ARM 기기에서 테스트하지 않았습니다.** 문제가 있으면 이슈로 알려 주세요.
 
 ### BaseCraft Runtime
 
@@ -104,7 +104,7 @@ BaseCraft Runtime은 디자인 접근 없이 데이터베이스를 실행합니�
 
 - **Windows:** `.basecraft`는 전체 애플리케이션이 유지합니다. 두 제품이 모두 설치되어 있으면 설치 순서와 관계없이 더블 클릭 시 전체 애플리케이션이 열립니다. 한 가지 예외는 Runtime이 현재 사용자 전용으로, 전체 애플리케이션이 모든 사용자용으로 설치된 경우로, 이때는 Runtime이 파일을 엽니다. BaseCraft Runtime은 *연결 프로그램*(« Ouvrir avec ») 목록에 나타납니다. 단독으로 설치된 경우에만 더블 클릭으로 `.basecraft` 파일을 엽니다. 전체 애플리케이션을 제거하고 Runtime만 남기면 다음 더블 클릭 때 Windows가 사용할 애플리케이션을 물으니, BaseCraft Runtime을 선택하세요.
 - **Linux:** 두 제품 모두 `application/x-basecraft`를 선언합니다. 기본값은 데스크톱 환경이 정합니다. 확인하거나 바꾸려면 `xdg-mime query default application/x-basecraft` 또는 `xdg-mime default basecraft.desktop application/x-basecraft`(Runtime은 `basecraft-runtime.desktop`)를 실행하세요.
-- **macOS:** 전체 애플리케이션과 마찬가지로 Runtime은 서명 및 공증되지 않았고 아직 Mac에서 테스트되지 않았습니다. 복사한 뒤 `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"`를 한 번 실행하세요. `.basecraft` 파일의 대체 앱으로 등록되므로 기본 앱은 전체 애플리케이션으로 유지되며, *정보 가져오기 › 다음으로 열기*에서 바꿀 수 있습니다.
+- **macOS:** 전체 애플리케이션과 마찬가지로 Runtime은 Apple의 서명 및 공증을 받았으며 아직 Mac에서 사용해 보지 않았습니다. `.basecraft` 파일의 대체 앱으로 등록되므로 기본 앱은 전체 애플리케이션으로 유지되며, *정보 가져오기 › 다음으로 열기*에서 바꿀 수 있습니다.
 
 #### BaseCraft Runtime으로 데이터베이스 배포하기
 

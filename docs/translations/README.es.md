@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft recupera la forma de construir pequeñas aplicaciones de datos al estilo Access (tablas, consultas, formularios, informes, macros y código) con una interfaz moderna y sin depender de Windows. Todo lo que contiene una base de datos vive en **un único archivo**, que es una base de datos SQLite normal que cualquier herramienta SQLite puede seguir abriendo.
 
-> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.7.0, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
+> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.8.0, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
 
 ## Capturas de pantalla
 
@@ -84,19 +84,19 @@ El objetivo: que un buen usuario de Excel, sin escribir código, construya en un
 | **B — Automatizar y distribuir** ✅ | Eventos, macros, AutoExec, BaseCraft Runtime (ejecutar una base de datos sin acceso al diseño) |
 | **C — Trabajar en equipo** ✅ | Tablas vinculadas en PostgreSQL, SQL Server, SQLite y Access; base de datos dividida y archivo de datos compartido con bloqueo optimista; consultas de paso a través; asistente de migración a un servidor |
 | **D — Python** ✅ | Código Python (Pyodide) en lugar de VBA, con objetos de BaseCraft: módulos, ventana Inmediato, eventos, funciones Python en expresiones, convertir macros a Python |
-| **E — Importación de Access** ✅ | Tablas, datos, relaciones, consultas, formularios, informes y macros desde `.mdb` / `.accdb`, tablas vinculadas revinculadas, VBA conservado como Python comentado, con un informe de importación; los formularios, informes, macros y módulos los lee el propio Microsoft Access (Windows con Access instalado), o se toma de una carpeta de exportación hecha en un PC así; las consultas se leen del propio archivo a partir de la 0.8.0 (antes, también con Access) |
+| **E — Importación de Access** ✅ | Tablas, datos, relaciones, consultas, formularios, informes y macros desde `.mdb` / `.accdb`, tablas vinculadas revinculadas, VBA convertido a Python (lo que no se puede convertir se marca con un TODO), con un informe de importación; los formularios, informes, macros y módulos los lee el propio Microsoft Access (Windows con Access instalado), o se toma de una carpeta de exportación hecha en un PC así; las consultas se leen del propio archivo |
 | **F — Últimas funciones de formularios e informes** ✅ | Orden de tabulación, temas, imágenes, gráficos (ECharts) |
 | **G — Ejecución en el navegador** (0.9.0) | Formularios e informes usados en un navegador web (sin diseño), sobre un back-end PostgreSQL o SQL Server, con cuentas y permisos |
 
-No previsto: ejecutar VBA (a partir de la 0.8.0 se traduce a Python al importar), diseño simultáneo por varias personas, diseño en un navegador web, una versión móvil.
+No previsto: ejecutar VBA (se traduce a Python al importar), diseño simultáneo por varias personas, diseño en un navegador web, una versión móvil.
 
 ## Descarga
 
 BaseCraft es gratuito y de código abierto ([AGPL-3.0](../../LICENSE)). Las compilaciones preliminares para Windows, macOS y Linux están en la [página de Releases](https://github.com/gdsolutions-dev/BaseCraft/releases). Son versiones preliminares tempranas: conserva copias de seguridad de los datos importantes.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (instalador) o `.zip` (portátil). Las compilaciones están firmadas por SARL IN SET. Como el certificado es nuevo, es posible que Windows SmartScreen siga mostrando una advertencia durante un tiempo: elige *Más información* y después *Ejecutar de todas formas*.
-- **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` o `.zip`. **Aún no probado en un Mac:** estas compilaciones las genera la CI pero nadie las ha ejecutado; informa de cualquier problema en las issues. Tampoco están notarizadas: tras copiar BaseCraft a Aplicaciones, ejecuta una vez `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`, o macOS indicará que la aplicación está dañada.
-- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (hazlo ejecutable y ejecútalo) o `.tar.gz`. A partir de la 0.8.0, también para ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` y `-linux-arm64.tar.gz`. **Aún no probado en un equipo ARM:** informa de cualquier problema en las issues.
+- **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` o `.zip`, firmadas y notarizadas por Apple. **Aún no probado en un Mac:** estas compilaciones las genera la CI y nadie las ha instalado todavía; informa de cualquier problema en las issues.
+- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (hazlo ejecutable y ejecútalo) o `.tar.gz`. También para ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` y `-linux-arm64.tar.gz`. **Aún no probado en un equipo ARM:** informa de cualquier problema en las issues.
 
 ### BaseCraft Runtime
 
@@ -104,7 +104,7 @@ BaseCraft Runtime ejecuta una base de datos sin acceso al diseño: sin vista Dis
 
 - **Windows:** la aplicación completa conserva `.basecraft`: cuando ambos productos están instalados, un doble clic abre la aplicación completa, sea cual sea el orden de instalación, con una excepción: si el Runtime se instaló solo para el usuario actual y la aplicación completa para todos los usuarios, el Runtime abre el archivo. BaseCraft Runtime aparece en *Abrir con* (« Ouvrir avec »). Solo abre archivos `.basecraft` con doble clic cuando está instalado solo. Si desinstalas la aplicación completa y conservas el Runtime, Windows preguntará qué aplicación usar en el siguiente doble clic: elige BaseCraft Runtime.
 - **Linux:** ambos productos declaran `application/x-basecraft`. El escritorio elige el predeterminado; para verlo o cambiarlo, ejecuta `xdg-mime query default application/x-basecraft` o `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` para el Runtime).
-- **macOS:** como la aplicación completa, el Runtime no está firmado ni notarizado y aún no se ha probado en un Mac; después de copiarlo, ejecuta una vez `xattr -dr com.apple.quarantine "/Applications/BaseCraft Runtime.app"`. Se declara como aplicación alternativa para los archivos `.basecraft`: la aplicación completa sigue siendo la predeterminada, y *Obtener información › Abrir con* permite cambiarla.
+- **macOS:** como la aplicación completa, el Runtime está firmado y notarizado por Apple, y aún no se ha probado en un Mac. Se declara como aplicación alternativa para los archivos `.basecraft`: la aplicación completa sigue siendo la predeterminada, y *Obtener información › Abrir con* permite cambiarla.
 
 #### Distribuir una base con BaseCraft Runtime
 
