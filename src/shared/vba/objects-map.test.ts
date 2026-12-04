@@ -179,11 +179,24 @@ describe('event arguments', () => {
     expect(body(vba, 'form', 'Private Sub Form_BeforeUpdate(Cancel As Integer)')).toEqual([
       'if me.dirty:', '    docmd.cancel_event()', 'if vba.true(vba.gt(me.Total.value, 3)):', '    docmd.cancel_event()', 'return'])
   })
-  it('other event arguments: dropped, their uses are TODO eventArg', () => {
-    const src = full('If KeyCode = 13 Then x = 1\nKeyCode = 0', 'Private Sub Total_KeyDown(KeyCode As Integer, Shift As Integer)')
+  it('the arguments BaseCraft gives are read from event, by their place; a key cannot be changed', () => {
+    const src = full('If KeyCode = vbKeyReturn And Shift = acShiftMask Then x = 1\nKeyCode = 0', 'Private Sub Total_KeyDown(KeyCode As Integer, Shift As Integer)')
     expect(src).toContain('def Total_KeyDown():')
-    expect(src).toContain('# TODO VBA (line 2, eventArg): If KeyCode = 13 Then x = 1')
+    expect(src).toContain('event.key_code == 13')
+    expect(src).toContain('event.shift == 1')
     expect(src).toContain('# TODO VBA (line 3, eventArg): KeyCode = 0')
+    expect(body('x = Texte\nRep = acDataErrAdded', 'form', 'Private Sub Total_NotInList(Texte As String, Rep As Integer)')).toEqual(['x = event.new_data', 'event.response = 2'])
+  })
+  it('Response of Before Del Confirm, Status of After Del Confirm', () => {
+    expect(body('If Me!Total > 3 Then Cancel = True\nResponse = acDataErrContinue', 'form', 'Private Sub Form_BeforeDelConfirm(Cancel As Integer, Response As Integer)')).toEqual([
+      'if vba.true(vba.gt(me.Total.value, 3)):', '    docmd.cancel_event()', 'event.response = 0'])
+    expect(body('If Status = acDeleteOK Then x = 1', 'form', 'Private Sub Form_AfterDelConfirm(Status As Integer)')).toEqual(['if event.status == 0:', '    x = 1'])
+  })
+  it('the arguments of the other events: dropped, their uses are TODO eventArg', () => {
+    const src = full('x = Button\ny = Shift', 'Private Sub Total_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)')
+    expect(src).toContain('def Total_MouseDown():')
+    expect(src).toContain('# TODO VBA (line 2, eventArg): x = Button')
+    expect(src).toContain('# TODO VBA (line 3, eventArg): y = Shift')
   })
   it('a Sub whose name is not an event keeps its parameters', () => {
     expect(full('x = Cancel', 'Private Sub Helper_Do(Cancel As Integer)')).toContain('def Helper_Do(Cancel):')

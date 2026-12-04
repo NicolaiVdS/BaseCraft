@@ -26,7 +26,8 @@ export interface FormDataApi {
 }
 /** The form's record events (Access's order and refusals); the view runs their macros. */
 export interface RecordEvents {
-  beforeInsert?(): Promise<boolean>;   // false: cancelled, the new record's entry is undone (R17)
+  beforeInsert?(): Promise<boolean>;   // false: cancelled, the new record's entry is undone (R17); the form's On Dirty comes with it
+  dirty?(): Promise<boolean>;          // On Dirty, the first change of a record that has no Before Insert to run; false: cancelled, the change is undone
   beforeUpdate?(): Promise<boolean>;   // false: the save is refused, the record stays current and dirty (R8)
   afterUpdate?(): Promise<void>;
   afterInsert?(): Promise<void>;
@@ -192,12 +193,13 @@ export class FormRecords {
   }
 
   /** False when refused, with no effect; also while busy (the entry would go to the record being left). The first change of
-   *  the new record raises BeforeInsert (R17), unless `silent` (a macro's SetValue, R18). */
+   *  the new record raises BeforeInsert (R17), the first change of any record On Dirty, unless `silent` (a macro's SetValue, R18;
+   *  measured in Access: a value set by code raises no On Dirty). */
   edit(field: string, input: CellInput, opts?: { silent?: boolean }): boolean {
     const f = this.field(field);
     if (!f || !this.info || !this.editable || f.type === 'autoNumber' || !writableField(f, this.info)) return false;
-    const before = this.opts.events?.beforeInsert;
-    const first = this.isNew && !this.dirty && !opts?.silent && before;
+    const ev = this.opts.events;
+    const first = !this.dirty && !opts?.silent && ((this.isNew && ev?.beforeInsert) || ev?.dirty);
     if (!Object.keys(this.pending).length) this.original = this.values;
     if (this.reloads) this.nav++;   // the rows being read again in the background: this record stays as it is, its entry kept
     this.pending[f.name] = input;

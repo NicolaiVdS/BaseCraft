@@ -37,6 +37,39 @@ it('record events: only those the form has; On Current waits for On Load', async
   expect(runs.map((r) => r.ctx.event)).toEqual(['OnCurrent']);
 });
 
+it('On Dirty: alone on an existing record, after Before Insert on a new one; an event\'s arguments reach its code and come back', async () => {
+  const h = new FormEvents(doc({ BeforeInsert: 'MInsert', OnDirty: 'MDirty', BeforeDelConfirm: 'MConfirm' }), 'F', base);
+  const ev = h.recordEvents();
+  const dirty = ev.dirty!();
+  await tick();   // after the On Key Down running, if any
+  expect(runs.map((r) => r.ctx.event)).toEqual(['OnDirty']);
+  expect(runs[0]!.ctx.cancellable).toBe(true);
+  runs[0]!.done(true);
+  expect(await dirty).toBe(false);   // cancelled: the change is undone
+  const insert = ev.beforeInsert!();
+  await tick();
+  expect(runs.map((r) => r.ctx.event)).toEqual(['OnDirty', 'BeforeInsert']);
+  runs[1]!.done(false);
+  await tick();
+  expect(runs.map((r) => r.ctx.event)).toEqual(['OnDirty', 'BeforeInsert', 'OnDirty']);   // Access's order (measured)
+  runs[2]!.done(false);
+  expect(await insert).toBe(true);
+  const args = { response: 1 };
+  const confirm = h.raise('BeforeDelConfirm', undefined, args);
+  runs[3]!.ctx.args!.response = 0;   // what its code does through Python's event
+  runs[3]!.done(false);
+  expect(await confirm).toBe(false);
+  expect(args.response).toBe(0);
+});
+
+it('the form\'s own On Got Focus before the first On Current, only when no control can take the focus', async () => {
+  void new FormEvents(doc({ OnGotFocus: 'MFocus' }), 'F', base).start();
+  await tick();
+  expect(runs).toHaveLength(0);
+  void new FormEvents(doc({ OnGotFocus: 'MFocus' }), 'F', base).start(true);
+  expect(runs.map((r) => r.ctx.event)).toEqual(['OnGotFocus']);
+});
+
 it('a control\'s events run one after another, after a Before Insert under way; a save waits for them, unless asked from inside one', async () => {
   const h = new FormEvents(doc({ BeforeInsert: 'MInsert' }), 'F', base);
   expect(h.idle()).toBeNull();

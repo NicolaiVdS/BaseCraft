@@ -75,7 +75,7 @@ describe('property sheet model', () => {
     const detailOf = (d: DesignDoc) => d.sections.findIndex((s) => s.kind === 'detail');
     expect(rows(FACTURES_REPORT, 'report', [{ kind: 'section', index: detailOf(FACTURES_REPORT) }], 'event').map((r) => r.d.name)).toEqual(['OnFormat', 'OnPrint']);
     expect(rows(doc, 'form', [{ kind: 'section', index: 1 }], 'event')).toEqual([]);   // a form's Detail has no On Format / On Print
-    expect(rows(FACTURES_REPORT, 'report', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).toEqual(['OnOpen', 'OnClose', 'OnNoData']);
+    expect(rows(FACTURES_REPORT, 'report', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).toEqual(['OnOpen', 'OnLoad', 'OnClose', 'OnNoData']);
     expect(rows(doc, 'form', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).not.toContain('OnNoData');
   });
   it('event values: a macro name or an embedded macro, nothing else', () => {

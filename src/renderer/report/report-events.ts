@@ -1,7 +1,7 @@
-// Report events (B2): On Open, On No Data and On Close of a report, each section's On Format and On Print as the layout's
+// Report events (B2): On Open, On No Data, On Load and On Close of a report, each section's On Format and On Print as the layout's
 // hooks (A5), run by the shell (runEvent, R6); [Reports]![R]![C] while the report is laid out (R11). R9: what a macro sets in
 // On Format / On Print applies to the band being formatted only, every band starting from the design values.
-import { readEvent, sectionName, type EventBinding, type EventName } from '../../shared/design/events';
+import { CANCELLABLE, readEvent, sectionName, type EventBinding, type EventName } from '../../shared/design/events';
 import type { DesignDoc } from '../../shared/design/model';
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast';
 import { fail } from '../../shared/expr/library';
@@ -16,6 +16,9 @@ export interface ReportEvents {
   open(): Promise<boolean>;
   /** On No Data, when the source has no rows; true when cancelled (the report closes, as On Open cancelled: no On Close). */
   noData(): Promise<boolean>;
+  /** On Load, once, for a report shown in a window (measured in Access: Print Preview, after On Open and On No Data; an export raises
+   *  none, and a print is taken as an export: not measured). */
+  load(): Promise<void>;
   /** On Close, once, when the report opened (On Open and On No Data not cancelled): the preview closes, a print or export ends.
    *  It waits for the report's event macros still running (a message box in On Format), never runs inside them. */
   close(): Promise<void>;
@@ -36,12 +39,12 @@ export function bandValue(e: SectionEvent, name: string): Value {
 }
 
 export function reportEvents(doc: DesignDoc, name: string): ReportEvents {
-  let current: SectionEvent | null = null, state: 'new' | 'opening' | 'open' | 'closed' = 'new', registered = 0;
+  let current: SectionEvent | null = null, state: 'new' | 'opening' | 'open' | 'closed' = 'new', registered = 0, loaded = false;
   let pending: Promise<unknown> = Promise.resolve();   // the event macros running
   const run = (binding: EventBinding, event: EventName, report?: SectionEvent): Promise<boolean> => {
     const p = runEvent(binding, {
       object: { kind: 'report', name }, event, field: (n) => (report ? bandValue(report, n) : fail('unknownField')),
-      cancellable: event !== 'OnClose', cancelled: false, ...(report ? { report } : {}),
+      cancellable: CANCELLABLE.has(event), cancelled: false, ...(report ? { report } : {}),
     });
     pending = pending.then(() => p).then(() => {}, () => {});   // each in turn: one failing never cuts the wait for another
     return p;
@@ -71,6 +74,11 @@ export function reportEvents(doc: DesignDoc, name: string): ReportEvents {
       const cancelled = await run(own('OnNoData'), 'OnNoData');
       if (cancelled) state = 'closed';
       return cancelled;
+    },
+    load: async () => {
+      if (loaded || state !== 'open') return;
+      loaded = true;
+      await run(own('OnLoad'), 'OnLoad');
     },
     close: async () => {
       const was = state;

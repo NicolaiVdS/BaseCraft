@@ -132,6 +132,21 @@ describe('Python form properties, list controls and subforms (Task 10)', () => {
 })
 
 describe('event stack', () => {
+  it('event arguments: read by name, set only where the event lets its code answer', async () => {
+    const o = h()
+    expect(await o['event.args']!([])).toEqual({})
+    const e = ctx({ event: 'OnNotInList', args: { new_data: 'z', response: 1 } })
+    const pop = pushEvent(e)
+    expect(await o['event.args']!([])).toEqual({ new_data: 'z', response: 1 })
+    expect(await o['event.setArg']!(['response', 2])).toBe(true)
+    expect(await o['event.setArg']!(['new_data', 'x'])).toBe(false)
+    expect(await o['event.setArg']!(['response', 'x'])).toBe(false)
+    expect(e.args).toEqual({ new_data: 'z', response: 2 })
+    pop()
+    const popKey = pushEvent(ctx({ event: 'OnKeyDown', args: { key_code: 13, shift: 0 } }))
+    expect(await o['event.setArg']!(['key_code', 0])).toBe(false)   // a key cannot be changed
+    popKey()
+  })
   it('me, cancel, report band, screen', async () => {
     const o = h()
     expect(await o['event.current']!([])).toBeNull()

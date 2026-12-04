@@ -188,8 +188,12 @@ describe('A4 catalog additions', () => {
     expect(byName('OnEnter').appliesTo).toEqual(expect.arrayContaining(['optionGroup', 'optionButton', 'commandButton', 'subform']));
     expect(byName('OnEnter').appliesTo).not.toContain('tabControl');
     expect(byName('OnExit').appliesTo).toEqual(byName('OnEnter').appliesTo);
-    expect(byName('OnGotFocus').appliesTo).toEqual(['textBox', 'checkBox', 'comboBox', 'listBox', 'commandButton', 'toggleButton', 'optionButton']);
-    expect(byName('OnLostFocus').appliesTo).toEqual(byName('OnGotFocus').appliesTo);
+    expect(byName('OnGotFocus').appliesTo).toEqual(['form', 'textBox', 'checkBox', 'comboBox', 'listBox', 'commandButton', 'toggleButton', 'optionButton']);   // the form's own: when no control can take the focus
+    expect(byName('OnLostFocus').appliesTo).toEqual(byName('OnGotFocus').appliesTo.slice(1));
+    expect(byName('OnKeyDown').appliesTo).toEqual(byName('OnLostFocus').appliesTo);
+    expect(byName('OnNotInList').appliesTo).toEqual(['comboBox']);
+    for (const n of ['OnDirty', 'BeforeDelConfirm', 'AfterDelConfirm']) expect(byName(n).appliesTo, n).toEqual(['form']);
+    expect(byName('OnLoad').appliesTo).toEqual(['form', 'report']);
     expect(byName('OnClick').appliesTo).toEqual(expect.arrayContaining(['form', 'commandButton', 'optionGroup', 'checkBox', 'optionButton', 'image', 'tabControl']));
     expect(byName('BeforeUpdate').appliesTo).toContain('optionButton');
     expect(byName('AfterUpdate').appliesTo).toContain('optionButton');

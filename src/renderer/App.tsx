@@ -115,6 +115,18 @@ function Shell() {
   const live = useRef({ state, tables, objects, readOnly: false, navSelection, session, settings, ui, navOptions });
   live.current = { state, tables, objects, readOnly: !!session?.readOnly, navSelection, session, settings, ui, navOptions };
   const pythonRunning = usePythonRunning(); // busy(): R4
+  // the veil makes the window inert, which takes the focus from the control being typed in (Python loading for an event of a key):
+  // given back once the call ends, unless something else has it by then
+  const lastFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const on = (e: FocusEvent) => { if (e.target instanceof HTMLElement) lastFocus.current = e.target; };
+    document.addEventListener('focusin', on);
+    return () => document.removeEventListener('focusin', on);
+  }, []);
+  useEffect(() => {
+    const el = lastFocus.current;
+    if (!pythonRunning && el?.isConnected && (!document.activeElement || document.activeElement === document.body)) el.focus();
+  }, [pythonRunning]);
 
   /** Bumped by each read and each settingsChanged broadcast: a read overtaken meanwhile is older, dropped. */
   const settingsGen = useRef(0);

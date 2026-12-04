@@ -21,7 +21,7 @@ const lit = (s: string): string => JSON.stringify(s).replace(/[\u2028\u2029\u008
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029\v\f\u0085]/
 /** Free text placed after a `#`: one line, so it can never open a Python statement. */
 const oneLine = (s: string): string => s.replace(new RegExp(LINE_BREAK.source, 'g'), ' ').replace(/\0/g, ' ')   // NUL is a SyntaxError even in a comment
-const RESERVED = new Set(['msgbox', 'inputbox', 'docmd', 'tempvars', 'forms', 'reports', 'me', 'screen', 'app', 'db', 'eval_expr',
+const RESERVED = new Set(['msgbox', 'inputbox', 'docmd', 'tempvars', 'forms', 'reports', 'me', 'screen', 'app', 'event', 'db', 'eval_expr',
   'range', 'str', 'int', 'Exception', 'suppress', 'datetime', 'eval_cond', 'eval_text', 'localvars'].map(foldName))
 const isBuiltinFn = (n: string): boolean => Object.keys(FUNCTION_TABLE).some((k) => k.toLowerCase() === n.toLowerCase())
 

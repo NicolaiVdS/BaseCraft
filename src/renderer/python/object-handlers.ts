@@ -1,6 +1,6 @@
 // What Python's forms, reports, me, screen, tempvars and app proxies ask of the window (D2 R6). Every handler is wrapped by `handled`.
 import { foldName } from '../../shared/field-types'
-import { sectionName } from '../../shared/design/events'
+import { EVENT_ARGS, sectionName } from '../../shared/design/events'
 import { codeBehindModule } from '../../shared/python/code-behind'
 import { sqlToWire, valueToWire, wireToValue } from '../../shared/python/values'
 import { formNamed, formOfTab, listOpenForms, listOpenReports, resolveObjectMember, SUB_SEP, type FormInstance, type FormProp, type RecordTarget, type SettableProperty } from '../form/form-instances'
@@ -99,6 +99,14 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
       return e ? { kind: e.object.kind, name: e.path ?? e.object.name, control: e.control ?? null, event: e.event } : null   // `me`: the instance, a subform's by its path
     },
     'event.cancel': async () => { const e = topEvent(); if (e?.cancellable) e.cancelled = true; return null },
+    // Python's `event`: what the running event gives its code; a number set on one its code may change is read back by the event
+    'event.args': async () => ({ ...topEvent()?.args }),
+    'event.setArg': async ([n, v]) => {
+      const e = topEvent(), k = String(n)
+      if (!e?.args || EVENT_ARGS[e.event]?.[k] !== 'write' || typeof v !== 'number') return false
+      e.args[k] = v
+      return true
+    },
     'screen.active': async () => {
       const e = topEvent()
       // in a subform's event the active form is the one that holds it, and its active control that subform control (as Access's Screen)

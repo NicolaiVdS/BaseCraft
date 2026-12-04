@@ -11,7 +11,7 @@ import { ctlAttrs, hasLabel, labelTarget, type RunCtx } from './controls/run-ctx
 import { twipsToPx } from '../designer/units';
 import { BUILTIN_THEMES, DEFAULT_THEME, shade } from '../../shared/design/theme';
 import { cssFamily } from '../../shared/fonts';
-import { controlEnabled, controlLook, controlStyle, gridlineStyle, errorsByControl, HOVER_VAR, layoutLabels, optionGroupValue, tabSequence } from './run-model';
+import { controlEnabled, controlLook, controlStyle, formHoldsFocus, gridlineStyle, errorsByControl, HOVER_VAR, layoutLabels, optionGroupValue, tabSequence } from './run-model';
 
 const ctl = (kind: ControlKind, name: string, props: Record<string, unknown> = {}, at = { left: 0, top: 0, width: 1000, height: 300 }): ControlDef =>
   ({ kind, name, ...at, props });
@@ -29,6 +29,14 @@ const snap = { status: 'ready', editable: true, busy: false, info } as RecordSna
 describe('run model', () => {
   it('tab sequence', () => expect(tabSequence(sectionWith(ctl('textBox', 'A', { TabIndex: 1 }), ctl('textBox', 'B', { TabIndex: 0 }),
     ctl('textBox', 'C', { TabStop: false }), ctl('textBox', 'D', { Visible: false })))).toEqual(['B', 'A']));
+
+  it('the form itself holds the focus only when none of its controls can take it', () => {
+    const of = (...controls: ControlDef[]): DesignDoc => ({ ...doc, sections: [sectionWith(...controls)] });
+    expect(formHoldsFocus(of())).toBe(true);
+    expect(formHoldsFocus(of(ctl('label', 'L'), ctl('rectangle', 'R'), ctl('textBox', 'A', { Enabled: false }), ctl('commandButton', 'B', { Visible: false })))).toBe(true);
+    expect(formHoldsFocus(of(ctl('label', 'L'), ctl('textBox', 'A', { TabStop: false })))).toBe(false);   // not a tab stop, yet it takes the focus
+    expect(formHoldsFocus(of(ctl('commandButton', 'B')))).toBe(false);
+  });
 
   it('tab sequence: input controls only, document order without a TabIndex', () =>
     expect(tabSequence(sectionWith(ctl('label', 'L'), ctl('checkBox', 'Y'), ctl('commandButton', 'X'), ctl('rectangle', 'R')))).toEqual(['Y', 'X']));

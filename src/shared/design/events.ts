@@ -1,4 +1,5 @@
-// Closed event list of stage B2 (spec 4.8, rulings R1-R3, R10) and how an event property is read. Pure module.
+// Closed event list of stage B2 (spec 4.8, rulings R1-R3, R10), with the events the Access import asked for since, and how an event
+// property is read. Pure module.
 // An event property holds a macro name (`M` or `M.Sub`), an embedded macro (`{ embedded: MacroDef }`) or, from an import or a
 // later version, any other text that is kept and shown as is and does nothing (stage D). Names are invariant: stored as written.
 import { isValidObjectName, sameName } from '../field-types';
@@ -8,15 +9,29 @@ import { EVENT_PROCEDURE } from '../python/code-behind';
 import { validateMacro, type MacroDef } from '../macro/model';
 import type { SectionDef, SectionKind } from './model';
 
-export type EventName = 'OnOpen' | 'OnLoad' | 'OnCurrent' | 'OnClose' | 'BeforeInsert' | 'AfterInsert' | 'BeforeUpdate' | 'AfterUpdate' | 'OnDelete'
-  | 'OnClick' | 'OnDblClick' | 'OnEnter' | 'OnExit' | 'OnGotFocus' | 'OnLostFocus' | 'OnChange' | 'OnNoData' | 'OnFormat' | 'OnPrint';
+export type EventName = 'OnOpen' | 'OnLoad' | 'OnCurrent' | 'OnClose' | 'BeforeInsert' | 'AfterInsert' | 'BeforeUpdate' | 'AfterUpdate' | 'OnDirty' | 'OnDelete'
+  | 'BeforeDelConfirm' | 'AfterDelConfirm' | 'OnClick' | 'OnDblClick' | 'OnEnter' | 'OnExit' | 'OnGotFocus' | 'OnLostFocus' | 'OnChange' | 'OnNotInList' | 'OnKeyDown'
+  | 'OnNoData' | 'OnFormat' | 'OnPrint';
 
 /** The closed list, in catalogue order. */
-export const EVENTS: readonly EventName[] = ['OnOpen', 'OnLoad', 'OnCurrent', 'OnClose', 'BeforeInsert', 'AfterInsert', 'BeforeUpdate', 'AfterUpdate',
-  'OnDelete', 'OnClick', 'OnDblClick', 'OnEnter', 'OnExit', 'OnGotFocus', 'OnLostFocus', 'OnChange', 'OnNoData', 'OnFormat', 'OnPrint'];
+export const EVENTS: readonly EventName[] = ['OnOpen', 'OnLoad', 'OnCurrent', 'OnClose', 'BeforeInsert', 'AfterInsert', 'BeforeUpdate', 'AfterUpdate', 'OnDirty',
+  'OnDelete', 'BeforeDelConfirm', 'AfterDelConfirm', 'OnClick', 'OnDblClick', 'OnEnter', 'OnExit', 'OnGotFocus', 'OnLostFocus', 'OnChange', 'OnNotInList', 'OnKeyDown',
+  'OnNoData', 'OnFormat', 'OnPrint'];
 
-/** Events whose macro can cancel what they guard (R3: OnDblClick cannot, a BaseCraft control has no default double-click action). */
-export const CANCELLABLE: ReadonlySet<EventName> = new Set<EventName>(['OnOpen', 'BeforeInsert', 'BeforeUpdate', 'OnDelete', 'OnExit', 'OnNoData', 'OnFormat', 'OnPrint']);
+/** Events whose macro can cancel what they guard (R3: OnDblClick cannot, a BaseCraft control has no default double-click action; OnKeyDown
+ *  cannot either: the key has acted by the time its code runs). */
+export const CANCELLABLE: ReadonlySet<EventName> = new Set<EventName>(['OnOpen', 'BeforeInsert', 'BeforeUpdate', 'OnDirty', 'OnDelete', 'BeforeDelConfirm', 'OnExit', 'OnNoData',
+  'OnFormat', 'OnPrint']);
+
+/** What an event gives its code beside Cancel, as Access's event procedures get it (Python's `event`), and whether the code may change the
+ *  value. `response`: 0 goes on without the message, 1 shows it (Access's acDataErrContinue / acDataErrDisplay), 2 says the text was added
+ *  to the list (acDataErrAdded, On Not In List only). `status` (After Del Confirm): 0 deleted, 1 cancelled by code, 2 by the user.
+ *  `key_code`: the key as Windows numbers it; `shift`: 1 Shift + 2 Ctrl + 4 Alt. */
+export const EVENT_ARGS: Partial<Record<EventName, Readonly<Record<string, 'read' | 'write'>>>> = {
+  OnNotInList: { new_data: 'read', response: 'write' }, BeforeDelConfirm: { response: 'write' }, AfterDelConfirm: { status: 'read' },
+  OnKeyDown: { key_code: 'read', shift: 'read' },
+};
+export type EventArgs = Record<string, string | number>;
 
 export interface EmbeddedEvent { embedded: MacroDef }
 export type EventBinding = { kind: 'none' } | { kind: 'macro'; name: string } | { kind: 'embedded'; def: MacroDef } | { kind: 'python'; name: string; args: Expr[]; text: string } | { kind: 'procedure' } | { kind: 'other'; text: string };

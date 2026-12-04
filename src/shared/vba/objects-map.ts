@@ -87,6 +87,16 @@ const isEventStem = (stem: string, c: Ctx): boolean => {
   return f === 'form' || f === 'report' || SECTION_STEM.test(f) || (c.env.form?.controls ?? []).some((x) => foldName(x) === f)
 }
 const eventCache = new WeakMap<Proc, Set<string>>()
+/** The arguments Python's `event` gives, by their place in Access's event procedure (EVENT_ARGS of design/events.ts); null and the events
+ *  not listed: not passed. `response` alone can be given a value: a key has acted by the time the code runs. */
+const EVENT_ARG_NAMES: Record<string, (string | null)[]> = { notinlist: ['new_data', 'response'], keydown: ['key_code', 'shift'], beforedelconfirm: [null, 'response'], afterdelconfirm: ['status'] }
+/** `event.<name>` for a parameter of the event procedure being converted, else null. */
+function eventArg(name: string, c: Ctx): string | null {
+  const p = c.proc
+  if (!p || !eventParams(p, c).has(foldName(name))) return null
+  const a = EVENT_ARG_NAMES[foldName(p.name.slice(p.name.lastIndexOf('_') + 1))]?.[p.params.findIndex((x) => foldName(x.name) === foldName(name))]
+  return a ? `event.${a}` : null
+}
 /** Folded names of the parameters of an event procedure of a form / report: all are dropped from the Python signature. */
 export function eventParams(p: Proc | null, c: Ctx): Set<string> {
   if (!p || (c.kind !== 'form' && c.kind !== 'report') || p.kind !== 'sub' || !p.params.length) return new Set()
@@ -191,6 +201,11 @@ const NUMBERS: Record<string, number> = {
   dbOpenTable: 1, dbOpenDynaset: 2, dbOpenSnapshot: 4, dbOpenForwardOnly: 8,
   dbDenyWrite: 1, dbDenyRead: 2, dbReadOnly: 4, dbAppendOnly: 8, dbInconsistent: 16, dbConsistent: 32, dbSQLPassThrough: 64, dbFailOnError: 128, dbForwardOnly: 256, dbSeeChanges: 512,
   dbRunAsync: 1024, dbExecDirect: 2048, vbBinaryCompare: 0, vbTextCompare: 1, vbDatabaseCompare: 2,
+  // what the events' arguments are compared with or given
+  acDataErrContinue: 0, acDataErrDisplay: 1, acDataErrAdded: 2, acDeleteOK: 0, acDeleteCancel: 1, acDeleteUserCancel: 2, acShiftMask: 1, acCtrlMask: 2, acAltMask: 4,
+  vbKeyBack: 8, vbKeyTab: 9, vbKeyReturn: 13, vbKeyShift: 16, vbKeyControl: 17, vbKeyMenu: 18, vbKeyEscape: 27, vbKeySpace: 32, vbKeyPageUp: 33, vbKeyPageDown: 34, vbKeyEnd: 35, vbKeyHome: 36, vbKeyLeft: 37, vbKeyUp: 38, vbKeyRight: 39, vbKeyDown: 40, vbKeyInsert: 45, vbKeyDelete: 46,
+  ...Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map((k) => [`vbKey${k}`, k.charCodeAt(0)])),
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`vbKeyF${i + 1}`, 112 + i])),
 }
 let numbers: Map<string, number | null> | null = null
 /** The number of a DAO, compare or Access constant (`dbOpenDynaset`, `vbBinaryCompare`, `acNewRec`, `acCmdSaveRecord`) used as a value, else null. */
@@ -210,7 +225,7 @@ function nameNode(e: Extract<Expr, { t: 'name' }>, c: Ctx): Node | null {
   const f = foldName(e.name)
   const r = c.sym.resolve(e.name, c.proc).r
   if (r === 'local' || r === 'global') {
-    if (r === 'local' && eventParams(c.proc, c).has(f)) return fail('eventArg')
+    if (r === 'local' && eventParams(c.proc, c).has(f)) { const a = eventArg(e.name, c); return a ? { k: 'val', py: a, ty: a === 'event.new_data' ? 'str' : 'num' } : fail('eventArg') }
     return varNode(e.name, c)
   }
   if (r === 'member') return isFormModule(c) ? ctlOf({ k: 'me', py: 'me' }, e.name, c) : null
@@ -679,7 +694,10 @@ function assignStmt(s: Extract<Stmt, { t: 'assign' }>, c: Ctx): string[] | null 
   const t = s.target
   if (t.t === 'name') {
     const f = foldName(t.name)
-    if (c.sym.resolve(t.name, c.proc).r === 'local' && eventParams(c.proc, c).has(f)) return f === 'cancel' ? cancelStmt(s.value, c) : fail('eventArg')
+    if (c.sym.resolve(t.name, c.proc).r === 'local' && eventParams(c.proc, c).has(f)) {
+      if (f === 'cancel') return cancelStmt(s.value, c)
+      return eventArg(t.name, c) === 'event.response' ? [`event.response = ${expr(s.value, c).s}`] : fail('eventArg')
+    }
     // a bare control or field name of the form given a value
     if (!s.set && isFormModule(c) && c.sym.resolve(t.name, c.proc).r === 'member') return [`${ctlOf({ k: 'me', py: 'me' }, t.name, c).py}.value = ${expr(s.value, c).s}`]
     if (!s.set) return null

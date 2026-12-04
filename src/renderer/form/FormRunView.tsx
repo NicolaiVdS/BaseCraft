@@ -48,7 +48,7 @@ import { checkMasked } from '../../shared/expr/input-mask';
 import { richState, runRich, type RichState } from './rich-edit';
 import { Swatches } from '../datasheet/SheetColors';
 import { RibbonPopup } from '../designer/RibbonPopup';
-import { HiddenPage, NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
+import { HiddenPage, listChoose, NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
 import { parseFormDoc } from './form-def';
 import { FormEvents, withOverrides } from './form-events';
 import { callUserFunction } from '../python/expr-call';
@@ -60,7 +60,7 @@ import { rowTest, searchStart } from './search-record';
 import { copiedRecord, copyRecord, pasteTargets } from './record-clipboard';
 import { FormRecords, type FormDataApi, type RecordError, type RecordEvents, type RecordSnapshot } from './record-controller';
 import { listOptions, loadRowSource, outOfList, rowOfText } from './row-source';
-import { controlEnabled, errorsByControl, layoutLabels, prop, tabSequence } from './run-model';
+import { controlEnabled, errorsByControl, formHoldsFocus, layoutLabels, prop, tabSequence } from './run-model';
 import { SingleFormView } from './SingleFormView';
 import { ContinuousFormView } from './ContinuousFormView';
 import { FormDatasheet } from './FormDatasheet';
@@ -151,7 +151,7 @@ export function FormRunView(p: DocViewProps) {
       if (!current) return;
       await h.raise('OnLoad');
       if (!current) return;
-      await h.start();   // the first On Current
+      await h.start(formHoldsFocus(withOverrides(doc, h.overrides)));   // its own On Got Focus when no control can take the focus, then the first On Current
       if (!current) return;
       if (records.snapshot.status === 'error') { cancel(); return; }
       ready = true;
@@ -493,7 +493,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const key = recKey();
     const info = s.info ?? NO_INFO;
     const f = boundField(c, info);
-    const list = c.kind === 'comboBox' && prop(c, 'LimitToList') === true ? listsRef.current[c.name] : undefined;
+    const list = c.kind === 'comboBox' && prop(c, 'LimitToList') === true ? listsNow.current[c.name] ?? listsRef.current[c.name] : undefined;   // the latest read (On Not In List has it read again)
     let err: RecordError | null = null;
     if (f) {
       const k = Object.keys(s.pending).find((n) => sameName(n, f.name));
@@ -530,6 +530,38 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (err) putOwn({ ...rest, [c.name]: err }); else if (had) putOwn(rest);
     return err;
   };
+  /** The lists read again, and read: what On Not In List's code added is in them. ponytail: the read starts with the next render, waited
+   *  for by polling (half a second at most); a promise of the read itself if a list ever needs more. */
+  const rereadLists = async (): Promise<void> => {
+    const was = listWork.current;
+    setListTick((k) => k + 1);
+    for (let i = 0; i < 50 && listWork.current === was; i++) await new Promise((r) => setTimeout(r, 10));
+    await listWork.current;
+  };
+  /** Limit To List refused a combo's text: its On Not In List first (measured in Access: each time the control is left, before its
+   *  Before Update). Its code gets the text (`new_data`) and says what comes next (`response`): 1, as without the event, the message; 0 no
+   *  message, the focus stays in the combo; 2 the text was added: the list is read again and the text taken when it is there now (not
+   *  there: the message). The error left (null: the text is taken) and `quiet`: no message for it. Any other error: as it is. */
+  const notInList = async (c: ControlDef, err: RecordError | null | undefined): Promise<{ err: RecordError | null; quiet: boolean }> => {
+    if (err?.code !== 'notInList' || !hub.has('OnNotInList', c)) return { err: err ?? null, quiet: false };
+    const typedNow = () => {
+      const s = records.snapshot, f = s.info ? boundField(c, s.info) : null;
+      const k = f ? Object.keys(s.pending).find((n) => sameName(n, f.name)) : undefined;
+      return f ? typedRef.current[c.name] ?? (k === undefined ? '' : String(s.pending[k] ?? '')) : unboundRef.current[c.name]?.text ?? '';
+    };
+    const text = typedNow();
+    const args = { new_data: text, response: 1 };
+    await hub.raise('OnNotInList', c, args);
+    if (args.response !== 2) return { err, quiet: args.response === 0 };
+    await rereadLists();
+    if (typedNow() !== text) return { err: null, quiet: false };   // typed again meanwhile: that text gets its own check
+    const row = rowOfText((listsNow.current[c.name] ?? NO_LIST).data, text);
+    if (row < 0) return { err, quiet: false };
+    listChoose(c, { ...x, lists: listsNow.current }, row, text);   // the row's bound value, as a text typed that is in the list
+    return { err: (await checkRule(c)) ?? null, quiet: false };
+  };
+  /** A control event's work in its turn (hub.serial), with its result. */
+  const inSerial = <T,>(fn: () => Promise<T>): Promise<T> => new Promise((done, fail) => { void hub.serial(async () => { try { done(await fn()); } catch (e) { fail(e); } return true; }); });
   const queue = <T,>(p: () => Promise<T>): Promise<T | undefined> => {
     const run = checks.current.then(p).catch(() => undefined);   // a failed check blocks nothing
     checks.current = run.then(() => undefined);
@@ -558,8 +590,12 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const wait = hub.idle();
     if (wait) await wait;
     const c = lastFocused.current ? byName.get(lastFocused.current) : undefined;
-    const err = await queue(() => (c ? checkRule(c) : Promise.resolve(null)));
-    if (err || !c || !typedIn.current.has(c.name) || updating.current.has(c.name)) return true;
+    let found = { err: await queue(() => (c ? checkRule(c) : Promise.resolve(null))), quiet: false };
+    // asked from inside the combo (a key: no blur has raised its On Not In List); the focus elsewhere (a ribbon click): its blur did
+    const at = document.activeElement?.closest<HTMLElement>('[data-ctl]');
+    if (c && found.err?.code === 'notInList' && at && own(at) && at.dataset.ctl === c.name) found = await inSerial(() => notInList(c, found.err));
+    if (found.quiet) return false;   // its code asked for no message: nothing saved, nothing said
+    if (found.err || !c || !typedIn.current.has(c.name) || updating.current.has(c.name)) return true;
     return hub.serial(() => updated(c));
   };
 
@@ -592,6 +628,21 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     };
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
+  });
+  // On Key Down (measured in Access: every key, Tab, Enter and Esc too, before anything the key does). ponytail: its code runs once the
+  // key has acted, so it cannot swallow or change the key as Access's KeyCode = 0 does; a key held back and sent again if that is ever needed
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const at = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-ctl]') : null;
+      const c = at && own(at) ? byName.get(at.dataset.ctl ?? '') : undefined;
+      if (!c || !hub.has('OnKeyDown', c)) return;
+      const args = { key_code: e.keyCode, shift: (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) };
+      void hub.keyDown(c, args);
+    };
+    el.addEventListener('keydown', onKey, true);
+    return () => el.removeEventListener('keydown', onKey, true);
   });
   /** The form's Default or Cancel button, which Enter and Esc give the focus to and click (measured in Access): the first shown and enabled one, on the current record. */
   const formButton = (which: 'Default' | 'Cancel'): HTMLElement | undefined => {
@@ -656,7 +707,11 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   /** A check that fails, each time the control is left (a datasheet cell: each time it is edited): its message box, and the
    *  focus stays in the control until the entry is fixed or undone (Access). */
   const checked = (c: ControlDef) => {
-    void queue(() => checkRule(c)).then((err) => { setCalcTick((n) => n + 1); if (err) void showRefusal({ name: c.name, err }); });
+    void queue(() => checkRule(c)).then(async (found) => {
+      const { err, quiet } = await inSerial(() => notInList(c, found));
+      setCalcTick((n) => n + 1);
+      if (err && !quiet) void showRefusal({ name: c.name, err });
+    });
   };
   /** Escape: once, the control's change; again (nothing left on it), the whole record. */
   const undo = (c: ControlDef) => {
@@ -768,10 +823,10 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       const outside = !toBox && !(to && outerRoot()?.contains(to));
       if (outside && entered.current === c.name) away.current = c.name;
       leaving.current = hub.serial(async () => {
-        const err = await check;
+        const { err, quiet } = await notInList(c, await check);
         setCalcTick((n) => n + 1);
         // A check that fails, each time the control is left: its message box, and the focus stays (no Exit, Access)
-        if (err) { void showRefusal({ name: c.name, err }); return false; }
+        if (err) { if (quiet) focusBack(c.name); else void showRefusal({ name: c.name, err }); return false; }
         if (toBox || outside || entered.current !== c.name) return true;
         return exitFrom(c);
       });
@@ -907,8 +962,10 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   useEffect(() => {
     const back = active && !wasActive.current;
     wasActive.current = active;
-    if (back) void quiet(records.reload(), false);
-  }, [active, records]);
+    if (!back) return;
+    void quiet(records.reload(), false);
+    if (!embed && formHoldsFocus(shown)) void raiseCtl('OnGotFocus');   // Access (measured): the form itself, when no control can take the focus
+  }, [active, records]);   // eslint-disable-line react-hooks/exhaustive-deps -- raised when the tab comes back, with the form as it then is
 
   // a record being edited here or in a subform: the tab is dirty (its bullet; an action query on its sources is refused)
   const [subDirty, setSubDirty] = useState<Record<string, RecordSourceRef[]>>({});
@@ -1042,10 +1099,21 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     for (const sf of [...subs.current.values()]) if (!(await sf.save())) return false;
     const table = s.info?.keyTable;
     // On Delete before the confirmation (cancelled: nothing is deleted)
-    if (!table || !s.canDelete || (await hub.raise('OnDelete')) || (confirm && !(await confirmDelete(modal, table, 1)))) { back(); return false; }
-    const r = await quiet(records.deleteCurrent(rec), null);
+    if (!table || !s.canDelete || (await hub.raise('OnDelete'))) { back(); return false; }
+    // Before Del Confirm and After Del Confirm (measured in Access): around the confirmation, also when warnings are off (`confirm`
+    // false: no box); never when the option Confirm record changes is off. Before Del Confirm cancelled: nothing deleted, status 1; its
+    // code may set `response` to 0: no box, the record is deleted. After Del Confirm gets the status: 0 deleted, 1 cancelled by code
+    // (or the delete refused), 2 by the user. ponytail: the record is still the current one in Before Del Confirm (in Access it has left
+    // the form by then, the next one is current, and it comes back when the delete is cancelled): a delete undone after the fact if needed.
+    const told = (await api.app.getSettings()).confirmRecordChanges;
+    const args = { response: 1 };
+    let status = 0;
+    if (told && await hub.raise('BeforeDelConfirm', undefined, args)) status = 1;
+    else if (confirm && !(told && args.response === 0) && !(await confirmDelete(modal, table, 1))) status = 2;
+    const r = status === 0 ? await quiet(records.deleteCurrent(rec), null) : null;
     if (r && !r.ok) await showRelatedRefusal(modal, r);
     back();   // deleted (on the next record) or refused: back to the form
+    if (told) await hub.raise('AfterDelConfirm', undefined, { status: status || (r?.ok ? 0 : 1) });
     return !!r?.ok;
   };
 

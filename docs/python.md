@@ -112,6 +112,30 @@ def verifier():
 
 `me.Control.value` reads or writes a control; `me.name` is the form's name. Outside an event, `me` raises an error: use `forms["Name"]` instead.
 
+### `event`
+
+A few events give their code more than `cancel_event()`, as Access gives its event procedures arguments. `event` holds them while the function runs:
+
+| Event | `event.` | |
+|---|---|---|
+| On Not In List (combo box) | `new_data`, `response` | The text typed. Set `response`: `0` no message (the focus stays in the combo box), `1` Access's message (the default), `2` the text was added to the list: the list is read again and the text taken. |
+| Before Del Confirm (form) | `response` | `0` deletes without asking, `1` asks (the default). `docmd.cancel_event()` keeps the record. |
+| After Del Confirm (form) | `status` | `0` deleted, `1` cancelled by code, `2` cancelled by the user. |
+| On Key Down (control) | `key_code`, `shift` | The key, as Windows numbers it (Enter 13, Esc 27, A 65), and `shift`: 1 Shift + 2 Ctrl + 4 Alt. The key has already acted: it cannot be changed or cancelled. |
+
+```python
+def Ville_NotInList():
+    if msgbox(f"Add {event.new_data}?", buttons="yes_no") == "yes":
+        db.open_recordset("Villes").add({"Nom": event.new_data})
+        event.response = 2
+    else:
+        event.response = 0
+```
+
+Reading a name the event does not give, or setting one it does not let you set, raises `AttributeError`. VBA converted at import reads and sets them the same way (`NewData` becomes `event.new_data`, `Response = acDataErrAdded` becomes `event.response = 2`).
+
+Other events, as in Access: On Dirty (form) runs at the first change of a record, and when cancelled the change is undone; a form's own On Got Focus runs only when none of its controls can take the focus; a report's On Load runs when its preview opens (not when it is printed or exported); Before Del Confirm and After Del Confirm do not run when the option *Confirm record changes* is off.
+
 ### Object reference
 
 Names of forms, reports and controls are used as stored and are not case-sensitive. `forms.Clients` works for names that are valid Python names and not a member of the object; otherwise write `forms["Nom client"]`.

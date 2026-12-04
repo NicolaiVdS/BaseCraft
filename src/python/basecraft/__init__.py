@@ -45,7 +45,7 @@ def install():
     builtins.eval_expr = ui.eval_expr
     builtins.eval_cond = ui.eval_cond
     builtins.eval_text = ui.eval_text
-    for n in ('app', 'forms', 'reports', 'me', 'screen', 'docmd', 'tempvars'):
+    for n in ('app', 'forms', 'reports', 'me', 'screen', 'docmd', 'tempvars', 'event'):
         setattr(builtins, n, getattr(objects, n))
     builtins.db = data.db
     if not any(isinstance(f, modules.Finder) for f in sys.meta_path):

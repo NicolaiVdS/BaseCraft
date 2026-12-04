@@ -8,7 +8,7 @@ import { bindMembers } from '../../shared/expr/members';
 import { parseCanonical, serialize } from '../../shared/expr/parser';
 import { withUserFunctions } from '../../shared/expr/user-functions';
 import { foldName, sameName } from '../../shared/field-types';
-import type { EventName } from '../../shared/design/events';
+import type { EventArgs, EventName } from '../../shared/design/events';
 import type { SectionEvent } from '../../shared/report/types';
 import { actionDef, type ActionDef, type ActionName } from '../../shared/macro/catalog';
 import { parsePythonCall } from '../../shared/python/call-text';
@@ -28,6 +28,7 @@ export interface EventContext {
   field(name: string): Value | Promise<Value>;   // a bare [Name]: the object's control, else a field of its source; throws unknownField
   cancellable: boolean; cancelled: boolean;      // CancelEvent sets cancelled when cancellable
   report?: SectionEvent;                         // On Format / On Print: the band SetProperty and a bare [Name] act on (R9)
+  args?: EventArgs;                              // what the event gives its code beside Cancel (EVENT_ARGS); the code's changes are read back from it
 }
 export interface MacroHost {
   load(name: string): Promise<MacroDef>;            // rejects bc:notFound for an unknown macro

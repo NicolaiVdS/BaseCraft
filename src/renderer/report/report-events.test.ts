@@ -125,6 +125,18 @@ describe('report events', () => {
     expect(detailBands(r)).toHaveLength(0);
   });
 
+  it('On Load: once, for a report that opened; an output of the report raises none', async () => {
+    const doc = withReportProp(FACTURES_REPORT, 'OnLoad', { embedded: m([act('MessageBox', { Message: 'chargé' })]) });
+    const ev = reportEvents(doc, 'F');
+    await ev.load();   // not opened yet
+    expect(showMessageBox).not.toHaveBeenCalled();
+    await ev.open(); await ev.load(); await ev.load();
+    expect(showMessageBox.mock.calls.map((c) => c[1].message)).toEqual(['chargé']);
+    const out = reportEvents(doc, 'F');
+    await layoutSavedReport(fakeApi(doc), 'F', frEnv(), async () => null, undefined, vi.fn(), undefined, () => out);   // a print or an export
+    expect(showMessageBox).toHaveBeenCalledOnce();
+  });
+
   it('On Open cancelled before any row is read; On Close only once opened', async () => {
     const doc = withReportProp(withReportProp(FACTURES_REPORT, 'OnOpen', { embedded: m([act('CancelEvent')]) }), 'OnClose', { embedded: m([act('MessageBox', { Message: 'fermé' })]) });
     const api = fakeApi(doc);

@@ -34,7 +34,7 @@ export function basecraftCompletions(before: string, cat: CompletionCatalog): Co
     return r && { ...r, options: [...r.options, ...opts(FORM_PROPS, 'property')] }
   }
   return members('docmd', DOCMD_NAMES) ?? members('db', ['open_recordset', 'execute']) ?? members('tempvars', ['keys', 'items', 'clear'])
-    ?? members('app', ['current_project', 'quit'], 'property') ?? meMembers()
+    ?? members('app', ['current_project', 'quit'], 'property') ?? members('event', ['new_data', 'response', 'status', 'key_code', 'shift'], 'property') ?? meMembers()
 }
 
 /** D2: a list opened by typing (not after a dot / Ctrl+Space): at least 2 identifier characters, and not a name being declared. */

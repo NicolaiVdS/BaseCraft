@@ -246,6 +246,8 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         if (!live()) return;
         if (!rows.rows.length && await events.current?.noData()) return refused();
         if (!live()) return;
+        await events.current?.load();   // On Load: shown in a window, once (Access)
+        if (!live()) return;
         data.current = rows;
       }
       reportShown(tab.name, true);

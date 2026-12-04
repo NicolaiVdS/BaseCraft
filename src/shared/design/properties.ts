@@ -35,7 +35,7 @@ const BORDERED: ControlKind[] = ['label', 'textBox', 'checkBox', 'comboBox', 'li
 const INPUTS: ControlKind[] = [...BOUND, 'commandButton'];
 const CLICKABLE: ControlKind[] = ['label', 'textBox', 'comboBox', 'listBox', 'checkBox', 'optionGroup', 'optionButton', 'commandButton', 'toggleButton', 'image', 'tabControl', 'chart'];
 const FOCUSABLE: ControlKind[] = [...INPUTS, 'optionButton', 'subform']; // Enter/Exit: the option group has them, the tab control does not
-// Got/Lost Focus: the option group itself has none (its buttons do), nor the form (Access fires them only when no control can take the focus)
+// Got/Lost Focus: the option group itself has none (its buttons do); the form has On Got Focus, which Access fires only when no control can take the focus
 const GOT_FOCUS: PropertyTarget[] = ['textBox', 'checkBox', 'comboBox', 'listBox', 'commandButton', 'toggleButton', 'optionButton'];
 /** Page header and footer can neither grow, shrink, keep together nor force a page (as in Access). */
 const FLOWING: SectionKind[] = SECTION_KINDS.filter((s) => s !== 'pageHeader' && s !== 'pageFooter');
@@ -179,23 +179,29 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('ControlTipText', 'other', 'text', [...CONTROL_KINDS]),
   p('StatusBarText', 'other', 'text', INPUTS),
   // Events (A4: read-only, proprietes.md section 9; B2: the closed list of events.ts, rulings R2); one descriptor per name, targets as in Access.
-  // OnLoad and OnCurrent fire in a report's Report view only, which BaseCraft does not have: forms only.
+  // OnCurrent fires in a report's Report view only, which BaseCraft does not have: forms only. OnLoad fires for a report shown in a window
+  // (measured in Access: Print Preview and Report view, after On Open and On No Data; not for an export).
   p('OnOpen', 'event', 'event', ['form', 'report']),
-  p('OnLoad', 'event', 'event', ['form']),
+  p('OnLoad', 'event', 'event', ['form', 'report']),
   p('OnCurrent', 'event', 'event', ['form']),
   p('OnClose', 'event', 'event', ['form', 'report']),
   p('BeforeInsert', 'event', 'event', ['form']),
   p('AfterInsert', 'event', 'event', ['form']),
   p('BeforeUpdate', 'event', 'event', ['form', ...BOUND, 'optionButton'], undefined, FORM_ONLY),
   p('AfterUpdate', 'event', 'event', ['form', ...BOUND, 'optionButton'], undefined, FORM_ONLY),
+  p('OnDirty', 'event', 'event', ['form']),
   p('OnDelete', 'event', 'event', ['form']),
+  p('BeforeDelConfirm', 'event', 'event', ['form']),
+  p('AfterDelConfirm', 'event', 'event', ['form']),
   p('OnClick', 'event', 'event', ['form', ...CLICKABLE], undefined, FORM_ONLY),
   p('OnDblClick', 'event', 'event', ['form', ...CLICKABLE], undefined, FORM_ONLY),
   p('OnEnter', 'event', 'event', FOCUSABLE, undefined, FORM_ONLY),
   p('OnExit', 'event', 'event', FOCUSABLE, undefined, FORM_ONLY),
-  p('OnGotFocus', 'event', 'event', GOT_FOCUS, undefined, FORM_ONLY),
+  p('OnGotFocus', 'event', 'event', ['form', ...GOT_FOCUS], undefined, FORM_ONLY),
   p('OnLostFocus', 'event', 'event', GOT_FOCUS, undefined, FORM_ONLY),
   p('OnChange', 'event', 'event', ['textBox', 'comboBox', 'tabControl'], undefined, FORM_ONLY),
+  p('OnNotInList', 'event', 'event', ['comboBox'], undefined, FORM_ONLY),
+  p('OnKeyDown', 'event', 'event', GOT_FOCUS, undefined, FORM_ONLY),
   p('OnNoData', 'event', 'event', ['report']),
   p('OnFormat', 'event', 'event', REPORT_SECTIONS, undefined, { objects: ['report'] }),
   p('OnPrint', 'event', 'event', REPORT_SECTIONS, undefined, { objects: ['report'] }),

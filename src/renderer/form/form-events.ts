@@ -4,7 +4,7 @@
 // passent dans une file à elle, imbriquée, que l'action attend. Il garde aussi les propriétés définies par macro (R9) et lit
 // les valeurs du formulaire ([Formulaires]!, R11).
 import type { SqlValue } from '../../shared/coerce';
-import { CANCELLABLE, readEvent, type EventName } from '../../shared/design/events';
+import { CANCELLABLE, readEvent, type EventArgs, type EventName } from '../../shared/design/events';
 import { flattenControls, type ControlDef, type DesignDoc } from '../../shared/design/model';
 import { sameName } from '../../shared/field-types';
 import type { Value } from '../../shared/expr/ast';
@@ -85,16 +85,16 @@ export class FormEvents {
     return k === 'macro' || k === 'embedded' || k === 'python' || k === 'procedure';
   }
 
-  /** Runs the event's macro now; true when it cancels (R7). */
-  raise(event: EventName, c?: ControlDef): Promise<boolean> {
+  /** Runs the event's macro now; true when it cancels (R7). `args`: what the event gives its code, which may change them. */
+  raise(event: EventName, c?: ControlDef, args?: EventArgs): Promise<boolean> {
     const binding = readEvent((c ?? this.doc).props[event]);
     if (binding.kind === 'none' || binding.kind === 'other') return Promise.resolve(false);
     const run = () => runEvent(binding, {
       object: { kind: 'form', name: this.name }, event, ...(c ? { control: c.name } : {}), ...(this.path !== this.name ? { path: this.path } : {}),
-      field: (n) => this.value(n), cancellable: CANCELLABLE.has(event), cancelled: false,
+      field: (n) => this.value(n), cancellable: CANCELLABLE.has(event), cancelled: false, ...(args ? { args } : {}),
     });
-    // Before Insert runs on the first key typed: that key's On Change, queued meanwhile, comes after it (Access's order)
-    return event === 'BeforeInsert' ? run() : this.inMacro(run);
+    // Before Insert and On Dirty run on the first key typed: that key's On Change, queued meanwhile, comes after them (Access's order)
+    return event === 'BeforeInsert' || event === 'OnDirty' ? run() : this.inMacro(run);
   }
 
   /** While the macro runs, the control events it raises go to a chain of its own. ponytail: one chain per form; two event
@@ -114,6 +114,18 @@ export class FormEvents {
       this.nested = run;
       return run;
     }
+    return this.queue(fn);
+  }
+
+  /** On Key Down: a key of the user, never raised by a macro, so always on the form's own chain (after the events raised before it), never
+   *  nested in an event macro running meanwhile (its own On Key Down for the key before). A record's first change waits for it once it
+   *  runs: Access raises On Key Down before On Dirty (measured). */
+  keyDown(c: ControlDef, args: EventArgs): Promise<boolean> {
+    return this.queue(() => { const p = this.raise('OnKeyDown', c, args); this.keying = p; return p; });
+  }
+  private keying: Promise<unknown> = Promise.resolve();
+
+  private queue(fn: () => Promise<boolean>): Promise<boolean> {
     this.queued++;
     const run = this.chain.then(() => this.inserting).then(async () => {
       this.running++;
@@ -179,16 +191,21 @@ export class FormEvents {
   recordEvents(): RecordEvents {
     const ok = (e: EventName) => async () => !(await this.raise(e));
     const done = (e: EventName) => async () => { await this.raise(e); };
+    // the first change of a record: its events one after the other (the first that cancels stops them), the control events raised meanwhile after them
+    const first = (...events: EventName[]) => () => {
+      this.insertPending = true;
+      // after the On Key Down of the key that made it, when it runs already (one Python event at a time: they share `me` and `event`).
+      // ponytail: a key whose On Key Down still waits behind a slower event gets it after On Dirty; a queue position per key if that matters
+      const run = (async () => { await this.keying.catch(() => undefined); for (const e of events) if (!(await ok(e)())) return false; return true; })();
+      const over: Promise<void> = run.then(() => undefined, () => undefined).finally(() => { if (this.inserting === over) this.insertPending = false; });
+      this.inserting = over;
+      return run;
+    };
+    const dirty: EventName[] = this.has('OnDirty') ? ['OnDirty'] : [];
     return {
-      ...(this.has('BeforeInsert') ? {
-        beforeInsert: () => {
-          this.insertPending = true;
-          const run = ok('BeforeInsert')();
-          const over: Promise<void> = run.then(() => undefined, () => undefined).finally(() => { if (this.inserting === over) this.insertPending = false; });
-          this.inserting = over;
-          return run;
-        },
-      } : {}),
+      // Access (measured): a new record's first change raises Before Insert, then On Dirty
+      ...(this.has('BeforeInsert') ? { beforeInsert: first('BeforeInsert', ...dirty) } : {}),
+      ...(dirty.length ? { dirty: first('OnDirty') } : {}),
       ...(this.has('BeforeUpdate') ? { beforeUpdate: ok('BeforeUpdate') } : {}),
       ...(this.has('AfterUpdate') ? { afterUpdate: done('AfterUpdate') } : {}),
       ...(this.has('AfterInsert') ? { afterInsert: done('AfterInsert') } : {}),
@@ -196,9 +213,11 @@ export class FormEvents {
     };
   }
 
-  /** On Load done: the first On Current (the records' own came before On Load), then one for each record made current. */
-  async start(): Promise<void> {
+  /** On Load done: the form's own On Got Focus when no control can take the focus (`formFocus`, Access's order, measured), then the
+   *  first On Current (the records' own came before On Load), then one for each record made current. */
+  async start(formFocus = false): Promise<void> {
     this.loaded = true;
+    if (formFocus) await this.raise('OnGotFocus');
     if (this.records?.snapshot.status !== 'ready') return;
     this.currentRun = this.raise('OnCurrent');
     await this.currentRun;

@@ -698,7 +698,7 @@ describe('RunCode (D2)', () => {
     expect(currentShell()).toBe(d);
     const host = shellHost(d, { singleStep: false });
     await host.runCode!('f', [num(1)]);
-    expect(pythonCall).toHaveBeenCalledWith('Calculs', 'f', [1]);
+    expect(pythonCall).toHaveBeenCalledWith('Calculs', 'f', [1], { quiet: false });
     pythonCall.mockRejectedValueOnce(new Error('py'));
     await expect(host.runCode!('f', [])).rejects.toThrow('py');
   });
@@ -717,7 +717,7 @@ describe('Python events (D2 R3)', () => {
   const py = (text: string): EventBinding => { const c = parsePythonCall(text)!; return { kind: 'python', name: c.name, args: c.args, text }; };
   it('calls the function with the evaluated arguments; returns false when it succeeds', async () => {
     expect(await runEvent(py('=f([Prix])'), ctx({ field: (n) => (n === 'Prix' ? num(5) : null), cancellable: true }))).toBe(false);
-    expect(pythonCall).toHaveBeenCalledWith('Calculs', 'f', [5]);
+    expect(pythonCall).toHaveBeenCalledWith('Calculs', 'f', [5], { quiet: false });   // On Key Down and On Dirty: quiet (run-function.ts TYPING)
   });
   it('cancel_event (cancelled set on the event) cancels; a failure cancels only a cancellable event', async () => {
     const c = ctx({ cancellable: true });

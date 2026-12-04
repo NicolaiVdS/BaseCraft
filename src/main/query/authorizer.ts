@@ -2,6 +2,7 @@
 import { constants, type DatabaseSync, type StatementSync } from 'node:sqlite';
 import { isReservedName } from '../../shared/field-types';
 import { REGISTERED_FUNCTIONS } from '../db/file-format';
+import { ensureTextKeys } from './text-keys';
 
 /** The only actions a compiled statement may take: a SELECT, reading tables, calling functions. Writes go through the write
  *  layer (rules, relations, cascades): INSERT, UPDATE, DELETE are refused like ATTACH, PRAGMA, CREATE_*, DROP_* or a
@@ -22,18 +23,20 @@ export function queryError(e: unknown): unknown {
  * Prepares `sql` under the authorizer, which acts only while the statement is compiled. Allowed: one SELECT, reading only
  * the base's own tables (real, not virtual, not reserved: no `pragma_*`, `dbstat`,
  * `json_each`, temp or attached schema), calling only `count`, `rank`, `row_number` and the registered bc_* functions.
- * `temp`: the one temp table it may read too (a query's snapshot, source.ts). A refusal throws Error('bc:invalidQuery'); a
+ * `temp`: the one temp table it may read too (a query's snapshot, source.ts), with the key tables of its text joins
+ * (text-keys.ts), built here. A refusal throws Error('bc:invalidQuery'); a
  * SQLite limit `bc:invalidQuery|tooComplex|` (queryError).
  */
 export function authorizedPrepare(db: DatabaseSync, sql: string, temp?: string): StatementSync {
   const tables = new Set((db.prepare("SELECT name FROM main.sqlite_schema WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%'").all() as { name: string }[])
     .map((r) => r.name.toLowerCase()).filter((n) => !isReservedName(n)));
+  const keys = ensureTextKeys(db, sql, (name) => tables.has(name.toLowerCase())); // a text join's key tables: made now, readable
   let denied = false;
   let statement = false;
   db.setAuthorizer((action, arg1, arg2, dbName) => {
     if (action === constants.SQLITE_SELECT) statement = true;
     const ok = ALLOWED.has(action)
-      && !(action === constants.SQLITE_READ && ((dbName ?? 'main') === 'main' ? !tables.has((arg1 ?? '').toLowerCase()) : dbName !== 'temp' || temp === undefined || arg1 !== temp))
+      && !(action === constants.SQLITE_READ && ((dbName ?? 'main') === 'main' ? !tables.has((arg1 ?? '').toLowerCase()) : dbName !== 'temp' || !(arg1 === temp || keys.has(arg1 ?? ''))))
       && !(action === constants.SQLITE_FUNCTION && !FUNCTIONS.has((arg2 ?? '').toLowerCase()));
     if (!ok) denied = true;
     return ok ? constants.SQLITE_OK : constants.SQLITE_DENY;

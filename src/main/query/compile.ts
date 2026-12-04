@@ -11,12 +11,16 @@ import { quoteIdent, sameName, type FieldType } from '../../shared/field-types';
 import type { FromItem, SelectQuery } from '../../shared/query/ast';
 import { actionSelect } from '../../shared/query/action-select';
 import { boundArgType, type BoundQuery, type BoundSelect, type BoundSource, type ResolvedRef } from '../../shared/query/bind';
+import { FUNCTIONS } from '../../shared/expr/catalog';
+import { textKeyTable } from './text-keys';
 
 export interface CompiledSelect { sql: string; params: SqlParam[]; hasRowid: boolean /* 1st column = rowid of keyAlias */ }
 export interface CompileOptions { locale: string; fastPath?: boolean /* Task 12, default true */ }
 
 type F = SqlFragment;
 const INT_SIZES = new Set(['byte', 'integer', 'longInteger']);
+/** Functions that return a text (or Null), whatever their arguments. */
+const TEXT_FUNCTIONS = new Set(FUNCTIONS.filter((x) => x.ret === 'shortText' || x.ret === 'longText').map((x) => x.name));
 /** Concatenation in text order: a string is SQL, a fragment brings its parameters. */
 function cat(...xs: (string | F)[]): F {
   const params: SqlParam[] = [];
@@ -184,62 +188,91 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     const plain = ctx(stack, false);
     const grouped = ctx(stack, sel.grouped);
 
-    // A join ON `text = text`: SQLite cannot index bc_* comparisons, so it would scan one side once per row of the other. One
-    // side gets a key column (bc_gkey: texts compareText finds equal share it) in a subquery SQLite will not flatten (LIMIT),
-    // so it indexes it itself, and the ON compares keys. A saved query or derived table always; of two tables the later one
-    // (its rowid kept as bcx_rowid). A Null key never equals: Access's Null = x is Null, the row is out either way.
-    // ponytail: the later table is copied whole, whatever its size; pick the smaller by row count if that is ever too slow.
+    // A join ON `text = text`: SQLite cannot index bc_* comparisons, so it would scan one side once per row of the other. The
+    // ON compares keys instead (bc_gkey: texts compareText finds equal share it), and a side that is a column of a source
+    // brings its key as a column `bcx_k<i>` SQLite finds through an index:
+    // - a table BaseCraft made: joined to the field's temp key table (text-keys.ts: the key of each rowid, indexed, kept
+    //   until the next write) in a subquery SQLite flattens, so both that index and the table's own serve;
+    // - a saved query or derived table: computed in a subquery SQLite will not flatten (LIMIT), which it indexes itself;
+    //   another tool's table (its rowid may be missing) the same way, when it is the later of two tables (its rowid kept).
+    // The other side may be a text expression (Left([Word], 5)): its key is computed for the row. A Null key never equals:
+    // Access's Null = x is Null, the row is out either way.
+    // ponytail: a keyed table that is the Null-extended side of an outer join is not flattened: SQLite copies it for the
+    // statement (no bc_* call, 130 ms for 170,000 rows); `rowid IN (SELECT rid FROM <key table> WHERE k = …)` if that shows.
     type Col = ResolvedRef & { kind: 'column' };
+    /** A side of a keyed equality: a text column (`col`), else a text expression (`key`: its compiled key). */
+    type Side = { col: Col; key?: undefined } | { col?: undefined; key: F };
     const keyed = new Map<BoundSource, Set<number>>();
     const srcOf = (c: Col) => sel.sources.find((x) => x.alias === c.alias)!;
     const colIndex = (s: BoundSource, field: string) => (s.kind === 'table' ? s.design!.fields.map((d) => d.name) : s.inner!.columns.map((d) => d.name)).findIndex((n) => sameName(n, field));
+    const keyFor = (c: Col) => keyed.set(srcOf(c), (keyed.get(srcOf(c)) ?? new Set()).add(colIndex(srcOf(c), c.field)));
+    /** A table BaseCraft made: a real rowid, never shadowed by a field (the designer refuses those names). */
+    const own = (s: BoundSource): boolean => s.kind === 'table' && !s.design!.fields.some((d) => d.props.external === true);
+    /** `x`'s source brings a key column: always, but another tool's table (copied with its rowid, as before) only facing an
+     *  enclosing level's column or an earlier table: never an expression, which it would make it copy, rowid or not. */
+    const brings = (x: Side, other: Side): boolean => {
+      if (!x.col || x.col.depth > 0) return false; // an expression, an enclosing level's column: computed for the row
+      const s = srcOf(x.col), o = other.col?.depth === 0 ? srcOf(other.col) : undefined;
+      if (s.kind !== 'table' || own(s)) return true;
+      return other.col !== undefined && (!o || (o.kind === 'table' && sel.sources.indexOf(s) > sel.sources.indexOf(o)));
+    };
     /** The first `text = text` of a top-level And (the rest, through `cond`), or null: no fast path, none, or the rest holds
-     *  a scalar subquery (bc_one) a false native conjunct would let SQLite skip. An ON compares two columns of this level;
-     *  a WHERE (`correlated`), a column of this level with one of an enclosing level, inner side first. */
-    const textKey = (e: Expr, correlated: boolean): { pair: [Col, Col]; rest: F | null } | null => {
+     *  a scalar subquery (bc_one) a false native conjunct would let SQLite skip. An ON compares a column of this level with
+     *  another column, else with a text expression over columns; a WHERE (`correlated`), a column of this level with one of
+     *  an enclosing level, inner side first. */
+    const textKey = (e: Expr, correlated: boolean): { pair: [Side, Side]; rest: F | null } | null => {
       if (opts.fastPath === false) return null;
       const parts: Expr[] = [];
       const split = (x: Expr): void => { if (x.k === 'bin' && x.op === 'And') { split(x.l); split(x.r); } else parts.push(x); };
       split(e);
       const text = (x?: ResolvedRef): x is Col => x?.kind === 'column' && (x.type === 'shortText' || x.type === 'longText');
-      let pair: [Col, Col] | null = null;
-      const at = parts.findIndex((x) => {
-        if (x.k !== 'bin' || x.op !== '=' || x.l.k !== 'id' || x.r.k !== 'id') return false;
-        const l = qb.refs.get(x.l), r = qb.refs.get(x.r);
-        if (!text(l) || !text(r)) return false;
-        if (!correlated) pair = l.depth === 0 && r.depth === 0 ? [l, r] : null;
-        else pair = l.depth === 0 && r.depth > 0 ? [l, r] : r.depth === 0 && l.depth > 0 ? [r, l] : null;
-        return pair !== null;
+      const colOf = (x: Expr): Col | null => { const r = x.k === 'id' ? qb.refs.get(x) : undefined; return text(r) ? r : null; };
+      /** A text or Null whatever the row (a concatenation, a function that returns a text), read from a column: a key to
+       *  look up, where a constant is a criterion. Not a scalar subquery (bc_one), which may fail the statement. */
+      const exprOf = (x: Expr): F | null => {
+        if (!(x.k === 'bin' && x.op === '&') && !(x.k === 'call' && TEXT_FUNCTIONS.has(x.name))) return null;
+        const v = compileValue(x, plain);
+        return /"a\d+"\./.test(v.sql) && !v.sql.includes('bc_one(') ? cat('bc_gkey(', v, ')') : null;
+      };
+      let pair: [Side, Side] | null = null;
+      const find = (sideOf: (x: Expr) => Side | null): number => parts.findIndex((x) => {
+        if (x.k !== 'bin' || x.op !== '=') return false;
+        const l = sideOf(x.l), r = sideOf(x.r);
+        if (!l || !r) return false;
+        const [dl, dr] = [l.col?.depth, r.col?.depth];
+        if (correlated) pair = dl === 0 && dr! > 0 ? [l, r] : dr === 0 && dl! > 0 ? [r, l] : null;
+        else pair = dl === 0 || dr === 0 ? [l, r] : null;
+        return pair !== null && (brings(pair[0], pair[1]) || brings(pair[1], pair[0]));
       });
+      const colSide = (x: Expr): Side | null => { const col = colOf(x); return col && { col }; };
+      let at = find(colSide);
+      // no two columns: a column and an expression (never both expressions: neither side would have an index)
+      if (at < 0 && !correlated) at = find((x) => colSide(x) ?? ((key) => key && { key })(exprOf(x)));
       if (at < 0) return null;
       const others = parts.filter((_, k) => k !== at);
       const rest = others.length ? cond(others.reduce((l, r): Expr => ({ k: 'bin', op: 'And', l, r })), stack, plain) : null;
       if (rest?.sql.includes('bc_one(')) return null;
+      const [l, r] = pair!;
+      if (brings(l, r)) keyFor(l.col!);
+      if (brings(r, l)) keyFor(r.col!);
       return { pair: pair!, rest };
     };
     const joins = new Map<Expr, ReturnType<typeof textKey>>(); // by ON: textKey compiles the rest, once
-    const keyOf = (c: Col): F => {
-      if (c.depth > 0) return cat('bc_gkey(', column(stack, c), ')'); // an enclosing level's column
-      const s = srcOf(c);
-      if (s.kind === 'table' && !keyed.has(s)) return cat('bc_gkey(', column(stack, c), ')');
-      return { sql: `"${lvl.alias.get(s)}"."bcx_k${colIndex(s, c.field)}"`, params: [] };
+    const keyOf = (x: Side): F => {
+      if (x.key) return x.key;
+      const s = x.col.depth === 0 ? srcOf(x.col) : undefined; // an enclosing level's column: computed for the row
+      if (!s || !keyed.get(s)?.has(colIndex(s, x.col.field))) return cat('bc_gkey(', column(stack, x.col), ')');
+      return { sql: `"${lvl.alias.get(s)}"."bcx_k${colIndex(s, x.col.field)}"`, params: [] };
     };
     const scanJoins = (x: FromItem): void => {
       if (x.k !== 'join') return;
       scanJoins(x.l); scanJoins(x.r);
-      const tj = textKey(x.on, false);
-      joins.set(x.on, tj);
-      if (!tj) return;
-      const wrap = tj.pair.some((c) => srcOf(c).kind !== 'table') ? tj.pair.filter((c) => srcOf(c).kind !== 'table')
-        : [tj.pair.reduce((m, c) => (sel.sources.indexOf(srcOf(c)) > sel.sources.indexOf(srcOf(m)) ? c : m))];
-      for (const c of wrap) keyFor(c);
+      joins.set(x.on, textKey(x.on, false));
     };
-    const keyFor = (c: Col) => keyed.set(srcOf(c), (keyed.get(srcOf(c)) ?? new Set()).add(colIndex(srcOf(c), c.field)));
     q.from.forEach(scanJoins);
     // a correlated subquery's WHERE `inner text = outer text` (Exists, a scalar or In subquery): the inner side keyed the same
-    // way; SQLite builds that index once for the statement, each outer row looks its key up
+    // way, each outer row looks its key up
     const whereKey = q.where && outer.length ? textKey(q.where, true) : null;
-    if (whereKey) keyFor(whereKey.pair[0]);
 
     let i = 0; // sources in binding order: joins flattened left to right
     const fromItem = (x: FromItem): F => {
@@ -255,7 +288,11 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       const keys = [...(keyed.get(s) ?? [])];
       const keyCols = keys.map((k) => `bc_gkey("${s.kind === 'table' ? s.design!.fields[k].name.replace(/"/g, '""') : `c${k}`}") AS "bcx_k${k}"`).join(', ');
       if (s.kind === 'table') {
-        return keys.length ? cat(`(SELECT rowid AS "bcx_rowid", *, ${keyCols} FROM ${quoteIdent(s.design!.name)} LIMIT -1)`, as) : cat(quoteIdent(s.design!.name), as);
+        const table = quoteIdent(s.design!.name);
+        if (!keys.length) return cat(table, as);
+        if (!own(s)) return cat(`(SELECT rowid AS "bcx_rowid", *, ${keyCols} FROM ${table} LIMIT -1)`, as);
+        const key = (k: number) => `temp.${quoteIdent(textKeyTable(s.design!.name, s.design!.fields[k].name))} AS k${k} ON k${k}.rid = t.rowid`;
+        return cat(`(SELECT t.rowid AS "bcx_rowid", t.*, ${keys.map((k) => `k${k}.k AS "bcx_k${k}"`).join(', ')} FROM ${table} AS t${keys.map((k) => ` JOIN ${key(k)}`).join('')})`, as);
       }
       const inner = body(s.inner!, { rowid: mode.rowid, encoded: false });
       return keys.length ? cat(`(SELECT *, ${keyCols} FROM (`, inner, ') LIMIT -1)', as) : cat('(', inner, ')', as);

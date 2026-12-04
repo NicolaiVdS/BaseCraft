@@ -286,6 +286,14 @@ def err(exc, f):
     expect(run(imp + '(screen.active_form.name, screen.active_control.name)').toJs()).toEqual(['F', 'C'])
   })
 
+  it('event: what the running event gives its code', () => {
+    table({ 'event.args': { new_data: 'z', response: 1 }, 'event.setArg': (a: unknown[]) => a[0] === 'response' })
+    expect(run(imp + 'event.response = 2; (event.new_data, event.response)').toJs()).toEqual(['z', 1])
+    expect(sent('event.setArg')).toEqual([['response', 2]])
+    expect(run(imp + 'err(AttributeError, lambda: event.key_code)')).toContain('not given by this event')
+    expect(run(imp + 'err(AttributeError, lambda: setattr(event, "new_data", "x"))')).toContain('cannot be set')
+  })
+
   it('docmd', () => {
     table({})
     run(imp + 'docmd.open_form("DChoix", window_mode="dialog"); docmd.cancel_event(); docmd.run_macro("M"); app.quit(); docmd.close()')

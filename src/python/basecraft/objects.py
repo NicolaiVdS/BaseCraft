@@ -257,6 +257,23 @@ class _Me:
         raise AttributeError(f'me.{name} cannot be set; use me.<Control>.value = ...')
 
 
+class _Event:
+    """What the running event gives its code beside Cancel, as Access's event procedures get it: event.new_data and event.response
+    (On Not In List), event.response (Before Del Confirm), event.status (After Del Confirm), event.key_code and event.shift (On Key Down)."""
+
+    def __getattr__(self, name):
+        if name.startswith('_'):
+            raise AttributeError(name)
+        args = call('event.args', [])
+        if name not in args:
+            raise AttributeError(f'event.{name} is not given by this event')
+        return args[name]
+
+    def __setattr__(self, name, value):
+        if not call('event.setArg', [name, value]):
+            raise AttributeError(f'event.{name} cannot be set in this event')
+
+
 class Screen:
     @property
     def active_form(self):
@@ -344,4 +361,4 @@ class App:
         call('docmd.run', ['quit', [], {}])
 
 
-forms, reports, me, screen, docmd, tempvars, app = Forms(), Reports(), _Me(), Screen(), DoCmd(), TempVars(), App()
+forms, reports, me, screen, docmd, tempvars, app, event = Forms(), Reports(), _Me(), Screen(), DoCmd(), TempVars(), App(), _Event()

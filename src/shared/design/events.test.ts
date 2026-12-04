@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACTURES_REPORT } from '../report/fixtures/factures';
 import { PROPERTY_CATALOG } from './properties';
-import { CANCELLABLE, checkEventValue, EVENTS, readEvent, sectionByName, sectionName } from './events';
+import { CANCELLABLE, checkEventValue, EVENT_ARGS, EVENTS, readEvent, sectionByName, sectionName } from './events';
 
 describe('events', () => {
   it('reads bindings', () => {
@@ -31,8 +31,11 @@ describe('events', () => {
   });
 
   it('closed list', () => {
-    expect(EVENTS).toHaveLength(19);
-    expect([...CANCELLABLE].sort()).toEqual(['BeforeInsert', 'BeforeUpdate', 'OnDelete', 'OnExit', 'OnFormat', 'OnNoData', 'OnOpen', 'OnPrint']);
+    expect(EVENTS).toHaveLength(24);
+    expect([...CANCELLABLE].sort()).toEqual(['BeforeDelConfirm', 'BeforeInsert', 'BeforeUpdate', 'OnDelete', 'OnDirty', 'OnExit', 'OnFormat', 'OnNoData', 'OnOpen', 'OnPrint']);
+    expect(CANCELLABLE.has('OnKeyDown')).toBe(false);   // the key has acted when its code runs
+    for (const e of Object.keys(EVENT_ARGS)) expect(EVENTS, e).toContain(e);
+    expect(Object.entries(EVENT_ARGS).flatMap(([e, a]) => Object.entries(a).filter(([, w]) => w === 'write').map(([n]) => `${e}.${n}`)).sort()).toEqual(['BeforeDelConfirm.response', 'OnNotInList.response']);
     expect(PROPERTY_CATALOG.filter((d) => d.tab === 'event').map((d) => d.name).sort()).toEqual([...EVENTS].sort());
     expect(CANCELLABLE.has('OnDblClick')).toBe(false);   // R3
   });

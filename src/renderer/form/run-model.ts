@@ -35,6 +35,11 @@ const pageOf = (c: ControlDef): number => (typeof c.props.PageIndex === 'number'
 const stops = (c: ControlDef): boolean => (TAB_KINDS.includes(c.kind) || c.kind === 'tabControl')
   && prop(c, 'TabStop') !== false && prop(c, 'Visible') !== false && prop(c, 'Enabled') !== false;
 
+/** Access (measured): the form itself holds the focus, and raises its On Got Focus, only when none of its controls can take it (none
+ *  that is shown and enabled). */
+export const formHoldsFocus = (doc: DesignDoc): boolean => !doc.sections.some((s) => flattenControls(s.controls).some((c) =>
+  (TAB_KINDS.includes(c.kind) || c.kind === 'tabControl') && prop(c, 'Visible') !== false && prop(c, 'Enabled') !== false));
+
 /** The section's controls that Tab stops on, in tab order (TabIndex, then document order): input controls without Tab Stop,
  *  Visible or Enabled false, and tab controls; a tab control is its strip, then the controls of its page shown (`pages`: the
  *  page shown of each tab control, the first by default), in their own tab order. */

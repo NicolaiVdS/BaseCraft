@@ -822,6 +822,18 @@ describe('record events, applied filter, find', () => {
     r.edit('Nom', 'b'); await tick(); expect(n).toBe(2); expect(r.snapshot.dirty).toBe(false);
     r.edit('Nom', 'c', { silent: true }); await tick(); expect(n).toBe(2); expect(r.snapshot.dirty).toBe(true);
   });
+  it('On Dirty on the first change of a record; false undoes it; set by code: none; a new record with Before Insert: that one alone', async () => {
+    let n = 0, inserts = 0; let answer = true;
+    let r = await opened({ events: { dirty: async () => { n++; return answer; } } });
+    r.edit('Nom', 'a'); r.edit('Nom', 'ab'); await tick(); expect(n).toBe(1); expect(r.snapshot.dirty).toBe(true);
+    r.undoRecord(); r.edit('Nom', 'c', { silent: true }); await tick(); expect(n).toBe(1);   // set by code: no On Dirty (measured in Access)
+    r.edit('Nom', 'cd'); await tick(); expect(n).toBe(1);                                     // the record is dirty already
+    r.undoRecord(); answer = false;
+    r.edit('Nom', 'b'); await tick(); expect(n).toBe(2); expect(r.snapshot.dirty).toBe(false);
+    answer = true; await r.newRecord(); r.edit('Nom', 'n'); await tick(); expect(n).toBe(3);   // a new record of a form without Before Insert
+    r = await opened({ events: { dirty: async () => { n++; return true; }, beforeInsert: async () => { inserts++; return true; } } });
+    await r.newRecord(); r.edit('Nom', 'n'); await tick(); expect([n, inserts]).toEqual([3, 1]);   // Before Insert brings the form's On Dirty with it
+  });
   it('BeforeInsert cancelled while a save is asked: refused meanwhile, nothing is inserted', async () => {
     const gate = deferred<boolean>();
     const r = await opened({ events: { beforeInsert: () => gate.promise } });

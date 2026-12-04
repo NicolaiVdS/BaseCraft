@@ -1,7 +1,7 @@
 import builtins
 
 # the names install() puts in builtins: jedi sees them as the module's globals
-_NAMES = ('app', 'forms', 'reports', 'me', 'screen', 'docmd', 'tempvars', 'db', 'msgbox', 'inputbox', 'eval_expr', 'eval_cond', 'eval_text')
+_NAMES = ('app', 'forms', 'reports', 'me', 'screen', 'docmd', 'tempvars', 'event', 'db', 'msgbox', 'inputbox', 'eval_expr', 'eval_cond', 'eval_text')
 
 
 def of(source, line, column):
