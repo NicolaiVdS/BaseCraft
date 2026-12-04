@@ -119,7 +119,7 @@ jobs:
       # ponytail: .deb needs author.email (decision gate, Task 13); once set, drop "AppImage tar.gz" to build all targets.
       - name: Installers (Linux)
         if: runner.os == 'Linux'
-        run: npx electron-builder --linux AppImage tar.gz --x64 --publish never
+        run: npx electron-builder --linux AppImage tar.gz --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ runner.os }}
@@ -149,7 +149,7 @@ jobs:
       # ponytail: same .deb limitation as the full application above.
       - name: Runtime installers (Linux)
         if: runner.os == 'Linux'
-        run: npx electron-builder --config electron-builder.runtime.cjs --linux AppImage tar.gz --x64 --publish never
+        run: npx electron-builder --config electron-builder.runtime.cjs --linux AppImage tar.gz --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-installers-${{ runner.os }}

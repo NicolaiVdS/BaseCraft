@@ -111,7 +111,7 @@ BaseCraft is free and open source ([AGPL-3.0](LICENSE)). Preview builds for Wind
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (installer) or `.zip` (portable). The builds are signed by SARL IN SET. As the certificate is new, Windows SmartScreen may still warn you for a while: choose *More info*, then *Run anyway*.
 - **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` or `.zip`. **Not tested on a Mac yet:** these builds are produced by CI but nobody has run them; please report any problem in the issues. They are not notarized either: after copying BaseCraft to Applications, run `xattr -dr com.apple.quarantine /Applications/BaseCraft.app` once, or macOS reports the app as damaged.
-- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (make it executable, then run it) or `.tar.gz`.
+- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (make it executable, then run it) or `.tar.gz`. From 0.8.0, also for ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` and `-linux-arm64.tar.gz`. **Not tested on an ARM machine yet:** please report any problem in the issues.
 
 ### BaseCraft Runtime
 
@@ -238,10 +238,10 @@ npm test           # unit tests (Vitest)
 npm run typecheck  # TypeScript checks
 npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
-npm run dist:linux # Linux .deb, AppImage and tar.gz, in dist/ (run on Linux)
+npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
 npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz, in dist-runtime/ (run on Linux)
+npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

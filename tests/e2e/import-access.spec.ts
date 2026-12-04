@@ -169,6 +169,47 @@ test('the queries box unticked imports no query', async () => {
   }
 });
 
+// The macro and the modules of the committed export folder, imported into an empty base (no table picked, no query, no form).
+async function importCode(page: Page) {
+  await page.getByTestId('ribbon-tab-externalData').click();
+  await page.getByTestId('cmd-importAccess').click();
+  await page.getByTestId('import-structure-folder').check();
+  await expect(page.getByTestId('import-export-dir')).toHaveText(EXPORT_DIR);
+  await expect(page.getByTestId('import-macros')).toBeChecked();
+  await page.getByTestId('import-queries').uncheck();
+  await page.getByTestId('import-designs').uncheck();
+  await page.getByTestId('link-ok').click();
+  await expect(page.getByTestId('report-line-macroImported')).toBeVisible();
+  await page.getByTestId('import-close').click();
+  await expect(page.getByTestId('nav-item-macro-MOuvrirEtat')).toBeVisible();
+}
+
+test('code brought by an import is not this user\'s own: a base nothing trusts shows the security bar at once', async () => {
+  test.setTimeout(120_000);
+  // The committed Ventes.accdb under the name the export folder was made from: no table is imported, only the folder's code.
+  const copy = join(mkdtempSync(join(tmpdir(), 'basecraft-import-access-')), 'Ventes-complet.accdb');
+  copyFileSync(join(FIXTURES, 'Ventes.accdb'), copy);
+  const env = { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: copy, BASECRAFT_E2E_EXPORT_DIR: EXPORT_DIR };
+  const u = await launchApp({ args: [seedBase('Front', () => {})], untrusted: true, env });
+  try {
+    await expect(u.page.getByTestId('banner-content')).toHaveCount(0); // an empty base has no active content
+    await importCode(u.page);
+    await expect(u.page.getByTestId('banner-content')).toBeVisible(); // the imported code waits for « Activer le contenu »
+    await u.page.getByTestId('banner-enable-content').click();
+    await expect(u.page.getByTestId('banner-content')).toHaveCount(0);
+  } finally {
+    await u.app.close();
+  }
+
+  const tr = await launchApp({ args: [seedBase('Front', () => {})], env }); // in a trusted folder the imported code is enabled
+  try {
+    await importCode(tr.page);
+    await expect(tr.page.getByTestId('banner-content')).toHaveCount(0);
+  } finally {
+    await tr.app.close();
+  }
+});
+
 test('the Runtime has no Access import', async () => {
   test.setTimeout(120_000);
   const { app, page } = await launchApp({ runtime: true, args: [seeded()] });

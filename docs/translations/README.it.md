@@ -96,7 +96,7 @@ BaseCraft è gratuito e open source ([AGPL-3.0](../../LICENSE)). Le build di ant
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (programma di installazione) o `.zip` (portatile). Le build sono firmate da SARL IN SET. Poiché il certificato è nuovo, Windows SmartScreen potrebbe ancora avvisarti per un po' di tempo: scegli *Ulteriori informazioni*, poi *Esegui comunque*.
 - **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` o `.zip`. **Non ancora testato su un Mac:** queste build sono prodotte dalla CI ma nessuno le ha eseguite; segnala qualsiasi problema nelle issue. Inoltre non sono notarizzate: dopo aver copiato BaseCraft in Applicazioni, esegui una volta `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`, altrimenti macOS segnala l'app come danneggiata.
-- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (rendilo eseguibile, poi avvialo) o `.tar.gz`.
+- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (rendilo eseguibile, poi avvialo) o `.tar.gz`. Dalla 0.8.0, anche per ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` e `-linux-arm64.tar.gz`. **Non ancora testato su una macchina ARM:** segnala qualsiasi problema nelle issue.
 
 ### BaseCraft Runtime
 
@@ -145,10 +145,10 @@ npm test           # unit tests (Vitest)
 npm run typecheck  # TypeScript checks
 npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
-npm run dist:linux # Linux .deb, AppImage and tar.gz, in dist/ (run on Linux)
+npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
 npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz, in dist-runtime/ (run on Linux)
+npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

@@ -331,6 +331,8 @@ Like macros, Python code is disabled in a database you have just opened until yo
 
 A database with no active content at all (nothing that would need to be enabled) lets you run code in the Immediate window freely.
 
+Macros, modules and event code brought by an import (from an Access file, for instance) are received, not written by you: unless the database sits in a trusted folder, the security bar appears as soon as the import ends, and nothing of it runs until you click **Enable Content**.
+
 ## BaseCraft Runtime
 
 The Runtime, which runs a database without design access, includes the Python engine, so modules, events and Python functions in expressions keep working there, on Windows (checked) and Linux (built by CI, not yet confirmed). It has no module editor, no Immediate window, no builders and no **View Code**. A Python error shows its box without **Debug**.

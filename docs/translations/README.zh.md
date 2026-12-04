@@ -96,7 +96,7 @@ BaseCraft 免费且开源（[AGPL-3.0](../../LICENSE)）。适用于 Windows、m
 
 - **Windows：** `BaseCraft-x.y.z-win-x64.exe`（安装程序）或 `.zip`（便携版）。构建由 SARL IN SET 签名。由于证书是新的，Windows SmartScreen 在一段时间内仍可能发出警告：请选择“更多信息”，然后选择“仍要运行”。
 - **macOS（Apple 芯片）：** `BaseCraft-x.y.z-mac-arm64.dmg` 或 `.zip`。**尚未在 Mac 上测试：** 这些构建由 CI 生成，但还没有人运行过；如有任何问题，请在 issues 中反馈。它们也未经公证：将 BaseCraft 复制到“应用程序”后，请运行一次 `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`，否则 macOS 会提示应用已损坏。
-- **Linux：** `BaseCraft-x.y.z-linux-amd64.deb`（`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`）、`BaseCraft-x.y.z-linux-x86_64.AppImage`（赋予可执行权限后运行）或 `.tar.gz`。
+- **Linux：** `BaseCraft-x.y.z-linux-amd64.deb`（`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`）、`BaseCraft-x.y.z-linux-x86_64.AppImage`（赋予可执行权限后运行）或 `.tar.gz`。从 0.8.0 起也提供 ARM64 版本：`-linux-arm64.deb`、`-linux-arm64.AppImage` 和 `-linux-arm64.tar.gz`。**尚未在 ARM 设备上测试：** 如有任何问题，请在 issues 中反馈。
 
 ### BaseCraft Runtime
 
@@ -145,10 +145,10 @@ npm test           # unit tests (Vitest)
 npm run typecheck  # TypeScript checks
 npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
-npm run dist:linux # Linux .deb, AppImage and tar.gz, in dist/ (run on Linux)
+npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
 npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz, in dist-runtime/ (run on Linux)
+npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 技术栈：Electron、React、TypeScript、Vite、Glide Data Grid、SQLite。

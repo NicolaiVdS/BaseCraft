@@ -496,14 +496,26 @@ const rowWrite = async <T>(fn: () => Promise<T>): Promise<T> => {
   try { return await fn(); } catch (e) { throw isReadOnly(e) ? new Error('bc:readOnly') : e; }
 };
 
+/** After an import: the code it brought (macros, modules, event properties, action queries) is not this user's own writing (R5
+ *  covers what they author here), so the content is decided again as at an opening: a base nothing trusts shows the security
+ *  bar at once, instead of running the imported code until its next opening. An import that brought none changes nothing. */
+async function decideAfterImport(h: DbHost): Promise<void> {
+  try {
+    if ((await h.session.activeContent()).fingerprint === (enabledFor.get(h) ?? null)) return;
+  } catch { /* decided below: disabled */ }
+  await decideContent(h, true);
+}
+
 /** One import at a time; progress (the data process's importProgress events) goes to the window between blocks of records. */
 async function runImport(run: () => Promise<unknown>): Promise<unknown> {
   if (importing) throw new Error('bc:invalidArgument');
   importing = true;
+  const h = host;
   try {
     return await rowWrite(run);
   } finally {
     importing = false;
+    if (h && host === h) await decideAfterImport(h); // stopped (Stop): the base reopened was decided at its start
   }
 }
 

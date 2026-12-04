@@ -96,7 +96,7 @@ BaseCraft는 무료 오픈 소스 소프트웨어입니다([AGPL-3.0](../../LICE
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe`(설치 프로그램) 또는 `.zip`(휴대용). 빌드는 SARL IN SET이 서명했습니다. 인증서가 새것이라 한동안 Windows SmartScreen이 경고할 수 있습니다. *추가 정보*를 선택한 다음 *실행*을 선택하세요.
 - **macOS(Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` 또는 `.zip`. **아직 Mac에서 테스트하지 않았습니다.** 이 빌드는 CI에서 만들어지지만 실제로 실행해 본 사람이 없습니다. 문제가 있으면 이슈로 알려 주세요. 공증(notarization)도 되어 있지 않으므로, BaseCraft를 Applications에 복사한 뒤 `xattr -dr com.apple.quarantine /Applications/BaseCraft.app`을 한 번 실행해야 합니다. 그렇지 않으면 macOS가 앱이 손상되었다고 알립니다.
-- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`(`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage`(실행 권한을 부여한 다음 실행) 또는 `.tar.gz`.
+- **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`(`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage`(실행 권한을 부여한 다음 실행) 또는 `.tar.gz`. 0.8.0부터 ARM64용도 제공됩니다: `-linux-arm64.deb`, `-linux-arm64.AppImage`, `-linux-arm64.tar.gz`. **아직 ARM 기기에서 테스트하지 않았습니다.** 문제가 있으면 이슈로 알려 주세요.
 
 ### BaseCraft Runtime
 
@@ -145,10 +145,10 @@ npm test           # unit tests (Vitest)
 npm run typecheck  # TypeScript checks
 npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
-npm run dist:linux # Linux .deb, AppImage and tar.gz, in dist/ (run on Linux)
+npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
 npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz, in dist-runtime/ (run on Linux)
+npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 스택: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.
