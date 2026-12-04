@@ -378,7 +378,7 @@ test('a subform on a tab page: another page is refused while its row cannot be s
     await page.getByTestId('form-tab-Pages-1').click();
     await expect(page.getByTestId('form-tab-Pages-1')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('form-ctl-Note')).toBeVisible();
-    await expect(s.frame).toHaveCount(0);
+    await expect(s.frame).toBeHidden();   // still loaded, as in Access
   } finally {
     await app.close();
   }

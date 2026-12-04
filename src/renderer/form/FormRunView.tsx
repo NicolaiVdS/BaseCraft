@@ -1493,7 +1493,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   };
   const focusIn = () => { const n = lastFocused.current ?? firstStop(); if (n) focusCtl(n); };
   // the latest of these for the effects and the subforms' callbacks (declared here, read only once rendered)
-  /** Before a tab control shows another page: the subforms of the page it leaves saved (they go with it); refused: it stays. */
+  /** Before a tab control shows another page: the subforms of the page it leaves saved (the focus leaves them; they stay loaded); refused: it stays. */
   const leavePage = async (tc: string, page: number): Promise<boolean> => {
     if (byName.get(tc)?.kind === 'navigationControl') return (await subs.current.get(tc)?.save()) ?? true;   // D4: the form of the tab left
     const on = (byName.get(tc)?.children ?? []).filter((k) => (typeof k.props.PageIndex === 'number' ? k.props.PageIndex : 0) === page);

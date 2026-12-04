@@ -1,4 +1,5 @@
 // Contrôle onglet : role="tablist" ; chaque page (Pages ?? []) montre les contrôles dont PageIndex est le sien (absent : la première).
+// Les sous-formulaires des autres pages restent chargés, cachés.
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { ControlDef } from '../../../shared/design/model';
 import { Caption } from '../Caption';
@@ -7,7 +8,7 @@ import { tipOf, type CtlProps } from './run-ctx';
 
 export function TabCtl({ c, x, style, renderChild }: CtlProps & { renderChild(k: ControlDef, origin: ControlDef): ReactNode }) {
   const page = x.pages[c.name] ?? 0;
-  /** Another page: the subforms of the page left are saved first (they go with it); refused, the page stays (data safety). */
+  /** Another page: the subforms of the page left are saved first (the focus leaves them); refused, the page stays (data safety). */
   const setPage = async (i: number): Promise<boolean> => {
     if (i === page) return true;
     if (x.sub && !(await x.sub.leavePage(c.name, page))) return false;
@@ -35,7 +36,13 @@ export function TabCtl({ c, x, style, renderChild }: CtlProps & { renderChild(k:
         ))}
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${page}`}>
-        {(c.children ?? []).filter((k) => (typeof k.props.PageIndex === 'number' ? k.props.PageIndex : 0) === page).map((k) => renderChild(k, c))}
+        {(c.children ?? []).map((k) => {
+          const on = (typeof k.props.PageIndex === 'number' ? k.props.PageIndex : 0) === page;
+          // a subform stays loaded while its page is not shown, as in Access: the form's code finds it there (its On Load, its On Current), and it is
+          // found as it was left (its record, what its code wrote)
+          if (k.kind === 'subform') return <div key={k.name} style={{ display: on ? 'contents' : 'none' }}>{renderChild(k, c)}</div>;
+          return on ? renderChild(k, c) : null;
+        })}
       </div>
     </div>
   );
