@@ -29,7 +29,7 @@ describe('design channels', () => {
     for (const ch of DATA_CHANNELS) expect(isDesignChannel(ch)).toBe(false);
   });
   it('what writes the base design is a design channel', () => {
-    for (const ch of [CH.baseCreate, CH.baseSaveAs, CH.baseCompact, CH.baseSaveStartup, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
+    for (const ch of [CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseCompact, CH.baseSaveStartup, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
       expect(isDesignChannel(ch)).toBe(true);
   });
   it('writing the gallery is design, reading it is data', () => {

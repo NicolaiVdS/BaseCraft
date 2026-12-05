@@ -14,7 +14,12 @@ import { parseSql } from '../../shared/query/sql-parser';
 import type { RecordSourceRef } from '../../shared/record-source';
 import { deleteObject, getObject, listObjects, saveObject } from '../db/objects';
 import { codeBehindRefusal } from '../db/code-behind';
-import { isTableName } from '../db/schema';
+import { isTableName, tableDesign } from '../db/schema';
+import { describeQuerySource } from '../query/source';
+import { localeInfo } from '../../shared/locale-format';
+import { LABELS } from '../../shared/design/auto-form';
+import { wizardForm } from '../../shared/design/wizard-form';
+import type { SourceInfo } from '../../shared/record-source';
 import { codeBehindModule } from '../../shared/python/code-behind';
 import type { QueryCatalog } from '../../shared/query/bind';
 import { macroLines } from './access-macros';
@@ -108,6 +113,28 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     if (!here && /\b(SELECT|TRANSFORM|PARAMETERS|DELETE|UPDATE|INSERT|FROM|WHERE|UNION)\b/i.test(bare)) return { ref: null, out: text, missing: [], bad: true };
     return { ref: { kind: here ?? 'table', name: bare }, out: text, missing: [bare], bad: false };
   };
+  /** A subform that shows a table or query directly (`Table.X`) is a datasheet in Access: its own datasheet form here, one per source. Null: not made. */
+  const sheets = new Map<string, string>();
+  const holders = new Map<string, Set<number>>(); // made form -> the objects (indexes) pointing at it: one that fails leaves no orphan
+  const datasheetFor = (source: string, holder: number): string | null => {
+    const r = resolve(source);
+    if (!r.ref || r.ref.kind === 'sql' || r.missing.length || r.bad) return null;
+    const ref = r.ref, key = `${ref.kind}:${foldName(ref.name)}`;
+    if (sheets.has(key)) { holders.get(sheets.get(key)!)!.add(holder); return sheets.get(key)!; }
+    try {
+      const info: SourceInfo = ref.kind === 'table'
+        ? (() => { const d = tableDesign(db, ref.name); return { fields: d.fields.map((f) => ({ name: f.name, type: f.props.type, props: f.props, origin: { table: d.name, field: f.name } })), updatable: true, keyTable: d.name, parameters: [] }; })()
+        : describeQuerySource(db, ref, localeInfo('en-US'));
+      if (info.parameters.length) return null; // a parameter query would ask for its values at opening
+      const name = uniqueName(`${ref.name} subform`, taken.form).normalize('NFC');
+      const doc = wizardForm(ref, ref.name, info, LABELS, 'datasheet');
+      if (!isValidObjectName(name) || validateDesignDoc(doc).length || !saveObject(db, 'form', name, doc, null).ok) return null;
+      taken.form.push(name);
+      sheets.set(key, name);
+      holders.set(name, new Set([holder]));
+      return name;
+    } catch { return null; }
+  };
   const missingLine = (object: string, part: string): ReportLine => ({ code: 'designSourceMissing', object, part });
   const failed = new Set<number>(); // objects skipped in the second pass
   const nameHere = (kind: Kind, remote: string) => saved.find((s) => !failed.has(s.i) && s.kind === kind && sameName(s.remote, remote))?.name;
@@ -134,7 +161,12 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
         const text = p.SourceObject;
         const m = /^(Form|Report|Table|Query)\.(.*)$/i.exec(text.trim());
         const prefix = m?.[1]!.toLowerCase();
-        if (prefix === 'table' || prefix === 'query') { p.SourceObject = ''; out.push({ code: 'designSubformTable', object, part: text }); continue; }
+        if (prefix === 'table' || prefix === 'query') {
+          const made = kind === 'form' ? datasheetFor(m![2]!, i) : null; // a report's subreport shows no form
+          p.SourceObject = made ?? '';
+          out.push(made ? { code: 'designSubformMade', object, part: text, reason: made } : { code: 'designSubformTable', object, part: text });
+          continue;
+        }
         const here = prefix === undefined || prefix === kind ? nameHere(kind, m ? m[2]! : text.trim()) : undefined;
         p.SourceObject = here ?? '';
         if (here === undefined) missing(text);
@@ -150,6 +182,10 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     lines[i] = out;
   } catch {
     failed.add(i);
+    for (const [key, made] of [...sheets]) { // the datasheet forms made for this object alone
+      const h = holders.get(made)!;
+      if (h.delete(i) && !h.size) { try { deleteObject(db, 'form', made); } catch { /* nothing more to undo */ } sheets.delete(key); holders.delete(made); taken.form.splice(taken.form.indexOf(made), 1); }
+    }
     forget(kind, remote);
     try { deleteObject(db, kind, name); } catch { /* nothing more to undo */ }
     lines[i] = [{ code: 'designSkipped', object: remote, reason: 'notRead' }];

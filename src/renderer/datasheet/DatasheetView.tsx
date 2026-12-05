@@ -24,7 +24,8 @@ import { chooseMoreExport, exportSource } from '../exchange/export';
 import type { ExportFormat } from '../../shared/exchange';
 import { commandAnchor, registerCommands, registerCommandStates, registerModeGuard, type CommandId } from '../shell/ribbon-model';
 import { RibbonPopup } from '../designer/RibbonPopup';
-import { design } from '../design/entry';
+import { activeDesign } from '../design/active';
+import { design as designBuild } from '../design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { DATA_EVENTS } from '../../shared/macro/data-macro';
 import { currentBaseOptions, currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
@@ -117,6 +118,7 @@ const COUNT_IDLE_MS = 1500;
 export interface DatasheetProps extends DocViewProps { source?: Exclude<RecordSourceRef, { kind: 'table' }>; params?: Record<string, CellInput> }
 
 export function DatasheetView({ tab, active, readOnly, dispatch, source, params, designOpen, tabs, link }: DatasheetProps) {
+  const design = designBuild && activeDesign();   // null for a runtime base (.basecraftr) as in the Runtime build
   const { t, i18n } = useTranslation();
   const modal = useModal();
   const showError = useErrorDialog();

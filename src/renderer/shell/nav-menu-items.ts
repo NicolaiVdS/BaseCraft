@@ -81,8 +81,8 @@ async function remove(c: NavMenuContext) {
   }
 }
 
-/** The foundation's immediate duplicate (Access's Copy + Paste in one step) until A6's clipboard replaces it (same id). */
-async function copy(c: NavMenuContext) {
+/** (exported: File › Save As › Save Object As runs it) The foundation's immediate duplicate (Access's Copy + Paste in one step) until A6's clipboard replaces it (same id). */
+export async function copy(c: NavMenuContext) {
   const to = await askName(c, 'nav.copyTitle', 'nav.copyLabel', i18n.t('nav.copyDefault', { name: c.name }));
   if (to === null) return;
   const params = { name: c.name, newName: to };

@@ -86,6 +86,7 @@ test('File › Save As opens the copy (title bar, recent files); the open file i
     await expect(page.getByTestId('nav-item-Clients')).toBeVisible(); // opened: File clicked earlier is closed by the opening
     await page.getByTestId('ribbon-tab-file').click();
     await page.getByTestId('bs-save-as').click();
+    await page.getByTestId('saveas-run').click();   // Save Database As, the BaseCraft file: the page's default choice
     await expect(page).toHaveTitle(/^Copie\.basecraft/);
     expect(await page.evaluate(() => (window as any).basecraft.base.state())).toMatchObject({ path: copy, readOnly: false });
     expect(JSON.parse(readFileSync(join(userDataDir, 'settings.json'), 'utf8')).recentFiles[0]).toBe(copy);
@@ -97,6 +98,7 @@ test('File › Save As opens the copy (title bar, recent files); the open file i
     const same = process.platform === 'linux' ? copy : copy.toUpperCase();
     await app.evaluate((_e, p) => { process.env.BASECRAFT_E2E_SAVE_PATH = p; }, same);
     await page.getByTestId('bs-save-as').click();
+    await page.getByTestId('saveas-run').click();   // Save Database As, the BaseCraft file: the page's default choice
     await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.sameFile);
     await page.getByTestId('modal-btn-ok').click();
     expect(await page.evaluate(() => (window as any).basecraft.base.state())).toMatchObject({ path: copy, readOnly: false });

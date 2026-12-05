@@ -6,6 +6,7 @@ describe('fileArg', () => {
     expect(fileArg(['BaseCraft.exe', '--flag', 'C:\\d\\Ventes.BASECRAFT'])).toBe('C:\\d\\Ventes.BASECRAFT');
     expect(fileArg(['/Applications/BaseCraft.app/Contents/MacOS/BaseCraft', '-psn_0_12345'])).toBeNull();
     expect(fileArg(['BaseCraft.exe', '--x.basecraft', 'a.basecraft'])).toBe('a.basecraft');
+    expect(fileArg(['BaseCraft.exe', 'C:\\d\\Ventes.basecraftr'])).toBe('C:\\d\\Ventes.basecraftr');
   });
 });
 

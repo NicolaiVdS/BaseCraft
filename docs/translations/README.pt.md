@@ -81,7 +81,7 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 | Etapa | Conteúdo |
 |---|---|
 | **A — Substituir o Excel** ✅ | Tabelas, relações e expressões, consultas (QBE + SQL), formulários, relatórios com exportação em PDF, importação e exportação de CSV/Excel, instaladores |
-| **B — Automatizar e distribuir** ✅ | Eventos, macros, AutoExec, BaseCraft Runtime (executar um banco de dados sem acesso ao design) |
+| **B — Automatizar e distribuir** ✅ | Eventos, macros, AutoExec, modo runtime (`.basecraftr`: executar um banco de dados sem acesso ao design) |
 | **C — Trabalhar em conjunto** ✅ | Tabelas vinculadas em PostgreSQL, SQL Server, SQLite e Access; banco de dados dividido e arquivo de dados compartilhado com bloqueio otimista; consultas pass-through; assistente de migração para um servidor |
 | **D — Python** ✅ | Código Python (Pyodide) no lugar do VBA, com objetos do BaseCraft: módulos, janela Imediata, eventos, funções Python em expressões, converter macros em Python |
 | **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA convertido em Python (o que não pode ser convertido é marcado com TODO), com um relatório de importação; tudo é lido do próprio ficheiro, no Windows, macOS e Linux (um projeto VBA protegido não é lido); ainda se pode usar o Microsoft Access (Windows) ou uma pasta de exportação criada com ele |
@@ -98,26 +98,23 @@ O BaseCraft é gratuito e de código aberto ([AGPL-3.0](../../LICENSE)). As vers
 - **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` ou `.zip`, assinadas e notarizadas pela Apple. O macOS as abre sem aviso (verificado em um Mac com a versão 0.8.0).
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (torne-o executável e depois execute) ou `.tar.gz`. Também para ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` e `-linux-arm64.tar.gz`. **Ainda não testado em uma máquina ARM:** relate qualquer problema nas issues.
 
-### BaseCraft Runtime
+### Modo runtime: arquivos `.basecraftr`
 
-O BaseCraft Runtime executa um banco de dados sem acesso ao design: sem modo Design, sem ferramentas de design. Você pode entregá-lo a quem apenas usa os seus bancos. É gratuito, como o aplicativo completo. É um produto separado, com instalador próprio, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, para Windows (`.exe` ou `.zip`), Linux (`.deb`, `.AppImage` ou `.tar.gz`) e macOS em Apple Silicon (`.dmg` ou `.zip`). Os dois produtos podem ser instalados lado a lado.
+Como o `.accdr` do Access, uma base salva com a extensão **`.basecraftr`** abre em **modo runtime** no BaseCraft: sem modo Design, sem ferramentas de design, sem importação do Access, modo de execução sempre ativo e sem desvio por Shift das opções de inicialização. É o mesmo formato de arquivo do `.basecraft` (um banco de dados SQLite comum); assim, o BaseCraft é a única coisa que seus usuários precisam instalar. O BaseCraft é gratuito.
 
-- **Windows:** o aplicativo completo fica com o `.basecraft`: quando os dois produtos estão instalados, um clique duplo abre o aplicativo completo, seja qual for a ordem de instalação, com uma exceção: se o Runtime foi instalado só para o usuário atual e o aplicativo completo para todos os usuários, o Runtime abre o arquivo. O BaseCraft Runtime aparece em *Abrir com* (« Ouvrir avec »). Ele só abre arquivos `.basecraft` com um clique duplo quando está instalado sozinho. Se você desinstalar o aplicativo completo e mantiver o Runtime, o Windows perguntará qual aplicativo usar no próximo clique duplo: escolha BaseCraft Runtime.
-- **Linux:** os dois produtos declaram `application/x-basecraft`. O ambiente de desktop escolhe o padrão; para vê-lo ou alterá-lo, execute `xdg-mime query default application/x-basecraft` ou `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` para o Runtime).
-- **macOS:** como o aplicativo completo, o Runtime é assinado e notarizado pela Apple. Ele se declara como aplicativo alternativo para arquivos `.basecraft`: o aplicativo completo continua sendo o padrão, e *Obter informações › Abrir com* permite mudar.
-
-#### Distribuir uma base com o BaseCraft Runtime
-
-1. **Prepare a base** no BaseCraft (o aplicativo completo), em Arquivo › Opções › Banco de Dados Atual: defina o **Título do Aplicativo**, escolha em **Exibir Formulário** o formulário mostrado na abertura e desmarque **Exibir Painel de Navegação** se os usuários devem permanecer nos seus formulários. Uma macro chamada `AutoExec` é executada a cada abertura, depois do formulário de inicialização.
-2. **Visualize** sem o Runtime: marque **Abrir no modo de execução**, depois feche e reabra a base. Mantenha Shift pressionada ao abrir para ignorar as opções de inicialização; o BaseCraft Runtime não tem esse desvio.
-3. **Instale o BaseCraft Runtime** em cada estação, a partir da [página Releases](https://github.com/gdsolutions-dev/BaseCraft/releases).
-4. **Entregue o arquivo `.basecraft`** aos usuários. Eles o abrem com um clique duplo quando o Runtime está instalado sozinho, ou com *Abrir com* caso contrário.
+1. **Prepare a base** no BaseCraft, em Arquivo › Opções › Banco de Dados Atual: defina o **Título do Aplicativo**, escolha em **Exibir Formulário** o formulário mostrado na abertura e desmarque **Exibir Painel de Navegação** se os usuários devem permanecer nos seus formulários. Uma macro chamada `AutoExec` é executada a cada abertura, depois do formulário de inicialização.
+2. **Visualize-a:** marque **Abrir no modo de execução**, depois feche e reabra a base. Mantenha Shift pressionada ao abrir para ignorar as opções de inicialização.
+3. **Salve-a para runtime:** Arquivo › **Guardar para runtime (.basecraftr)**. Isso grava uma cópia verificada e deixa a sua própria base aberta; guarde o seu arquivo `.basecraft` para fazer o design.
+4. **Entregue o arquivo `.basecraftr`** aos usuários, que instalam o BaseCraft a partir da [página Releases](https://github.com/gdsolutions-dev/BaseCraft/releases). Um clique duplo o abre em modo runtime (o BaseCraft registra `.basecraftr`; no Linux ele declara `application/x-basecraft-runtime`).
 5. **Macros e consultas ação:** cada usuário clica uma vez em **Habilitar Conteúdo**, ou um administrador declara a pasta como confiável (veja abaixo).
-6. **Vários usuários:** divida a base com **Dividir Banco de Dados** e coloque o arquivo de dados e o front-end em um compartilhamento. O Runtime abre o front-end a partir de uma cópia local; substitua-o no compartilhamento e cada estação pega a nova versão na próxima abertura.
-7. **Depois de atualizar o BaseCraft:** abra a base uma vez com o aplicativo completo. O BaseCraft Runtime nunca atualiza o formato de uma base e recusa uma base que precise disso.
+6. **Vários usuários:** divida a base com **Dividir Banco de Dados** e coloque o arquivo de dados e o front-end em um compartilhamento. Salve o front-end para runtime; o BaseCraft abre um front-end `.basecraftr` de um compartilhamento a partir de uma cópia local; substitua o front-end no compartilhamento e cada estação pega a nova versão na próxima abertura.
+7. **Depois de atualizar o BaseCraft:** abra o `.basecraft` uma vez para atualizá-lo e salve-o para runtime novamente. Uma base `.basecraftr` nunca atualiza o formato e é recusada quando precisa disso.
 
-O BaseCraft Runtime impede alterações de design; ele não protege os dados. Um arquivo `.basecraft` continua sendo um banco de dados SQLite comum e, a menos que a base o oculte, o Painel de Navegação lista todos os objetos.
+O modo runtime impede alterações de design; ele não protege os dados. Um arquivo `.basecraftr` continua sendo um banco de dados SQLite comum e, a menos que a base o oculte, o Painel de Navegação lista todos os objetos. No Access você renomeia `.accdb` para `.accdr`; no BaseCraft você usa Arquivo › Salvar para runtime, que grava uma cópia verificada (`VACUUM INTO`) e mantém o seu `.basecraft` aberto para design.
 
+#### BaseCraft Runtime (produto separado): substituído
+
+O **BaseCraft Runtime** separado (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) é **substituído pelo BaseCraft e pelo `.basecraftr`**. Ele ainda é publicado nesta versão para que você possa migrar seus usuários e **não será mais publicado depois dela**. Ele também abre arquivos `.basecraftr` (no Windows aparece em *Abrir com*, nunca como padrão; no Linux e no macOS é um aplicativo secundário para eles). Migre para o `.basecraftr` e o BaseCraft agora.
 ### Macros, consultas de ação e pastas confiáveis
 
 As macros e consultas de ação de um banco que você abre ficam desativadas até que você clique em **Habilitar Conteúdo** (« Activer le contenu ») na barra de segurança, ou até que o arquivo esteja em uma pasta que um administrador tenha marcado como confiável. Bancos criados antes da 0.3 que já contêm consultas de ação salvas perguntam uma vez.
@@ -147,7 +144,7 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
+npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
 npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 

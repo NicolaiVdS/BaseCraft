@@ -64,7 +64,7 @@ export const rowRef = (v: unknown): RowRef => (typeof v === 'string' && v.length
 export const rowRefs = (v: unknown): RowRef[] => (Array.isArray(v) ? Array.from(v, rowRef) : bad());
 
 export const basePath = (v: unknown): string =>
-  typeof v === 'string' && isAbsolute(v) && v.toLowerCase().endsWith(FILE_EXTENSION) ? v : bad();
+  typeof v === 'string' && isAbsolute(v) && /\.basecraftr?$/i.test(v) ? v : bad();   // FILE_EXTENSION or RUNTIME_EXTENSION
 
 export function cells(v: unknown): Record<string, CellInput> {
   if (!isObj(v) || !Object.values(v).every(isCell)) bad();

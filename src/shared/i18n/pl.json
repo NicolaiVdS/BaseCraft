@@ -412,6 +412,26 @@
     "new": "Nowa",
     "open": "Otwórz",
     "saveAs": "Zapisz jako",
+    "saveRuntime": "Zapisz dla runtime (.basecraftr)",
+    "saveRuntimeDone": "Zapisano dla runtime: {{path}}. Przekaż ten plik użytkownikom: otworzą go w BaseCraft w trybie runtime (bez projektowania). Twoja baza pozostaje otwarta.",
+    "saveAsPage": {
+      "fileTypes": "Typy plików",
+      "saveDatabase": "Zapisz bazę danych jako",
+      "saveObject": "Zapisz obiekt jako",
+      "dbTypes": "Typy plików bazy danych",
+      "advanced": "Zaawansowane",
+      "basecraft": "Baza danych BaseCraft (*.basecraft)",
+      "basecraftDesc": "Domyślny format bazy danych",
+      "runtime": "Zapisz dla runtime (*.basecraftr)",
+      "runtimeDesc": "Użytkownicy uruchamiają ją bez dostępu do projektowania",
+      "backup": "Utwórz kopię zapasową bazy danych",
+      "backupDesc": "Regularnie twórz kopie zapasowe ważnych baz danych. Dane połączonych tabel nie są w kopii.",
+      "objectTypes": "Typy obiektów bazy danych",
+      "objectDesc": "Zapisz „{{name}}” jako kopię pod nową nazwą.",
+      "noObject": "Otwórz lub zaznacz obiekt, aby zapisać go pod inną nazwą.",
+      "button": "Zapisz jako",
+      "backupDone": "Zapisano kopię zapasową: {{path}}"
+    },
     "compact": "Kompaktuj i napraw",
     "close": "Zamknij",
     "options": "Opcje",
@@ -645,6 +665,8 @@
       "newerMajor": "Ta baza danych została utworzona w nowszej wersji BaseCraft. Zaktualizuj BaseCraft, aby ją otworzyć.",
       "needsMigration": "Ta baza danych musi zostać uaktualniona, co jest niemożliwe, gdy jest tylko do odczytu.",
       "needsDesigner": "Ta baza danych została zapisana w starszej wersji BaseCraft. Otwórz ją raz w BaseCraft (pełnej aplikacji), aby ją uaktualnić.",
+      "needsDesignerRuntime": "Ta baza runtime została zapisana przez wcześniejszą wersję BaseCraft. Otwórz oryginalny plik .basecraft w BaseCraft, aby ją uaktualnić, a następnie ponownie użyj Plik › Zapisz dla runtime.",
+      "runtimeBase": "Ta baza jest otwarta w trybie runtime: nie można zmieniać jej projektu.",
       "cannotOpen": "Nie można otworzyć tego pliku.",
       "exists": "Plik o tej nazwie już istnieje.",
       "invalidArgument": "Żądanie jest nieprawidłowe.",
@@ -2212,6 +2234,7 @@
   "about": {
     "title": "Informacje o programie BaseCraft",
     "titleRuntime": "Informacje o programie BaseCraft Runtime",
+    "runtimeNotice": "BaseCraft Runtime zostaje zastąpiony przez samo BaseCraft: rozpowszechniaj bazy jako pliki .basecraftr (Plik › Zapisz dla runtime), a użytkownicy niech zainstalują BaseCraft. Ten Runtime jest dostępny tylko w tej wersji i nie będzie już publikowany.",
     "version": "Wersja {{version}}",
     "tagline": "Stacjonarna aplikacja bazodanowa w duchu programu Microsoft Access.",
     "licence": "Wolne oprogramowanie na licencji {{licence}}.",
@@ -3351,6 +3374,7 @@
       "skipped": "Nieimportowane kolumny ({{table}}): {{names}}."
     },
     "odbc": { "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną" },
+    "sqlite": { "title": "Importuj z SQLite", "failed": "Te tabele nie zostały zaimportowane: {{list}}." },
     "access": {
       "title": "Importuj z programu Access",
       "fileOnly": "Tabele i ich dane są importowane. Klucze inne niż Autonumerowanie, indeksy i reguły pól nie są odczytywane: odczytuje je sam program Microsoft Access, do czego potrzebny jest system Windows z zainstalowanym programem Access albo folder eksportu zachowany („Zachowaj folder eksportu”) podczas importu wykonanego na takim komputerze. Formularze, raporty, makra i moduły są odczytywane z samego pliku.",
@@ -3412,6 +3436,7 @@
         "duplicate": "inne zapytanie w pliku ma taką samą nazwę",
         "unreadable": "jego tekstu brakuje w folderze eksportu",
         "vbaProtected": "projekt VBA jest chroniony hasłem",
+        "compiled": "plik jest skompilowany (ACCDE lub MDE): nie zawiera kodu źródłowego VBA",
         "fileNotRead": "odczyt z pliku nie powiódł się"
       },
       "line": {
@@ -3458,6 +3483,7 @@
         "designSourceMissing": "„{{object}}”: jego źródło „{{part}}” nie zostało zaimportowane razem z nim; sprawdź, co odczytuje.",
         "designSourceNotRead": "„{{object}}”: jego źródło rekordów nie zostało zrozumiane i pozostaje puste.",
         "designSubformTable": "„{{object}}”: podformularz wyświetla bezpośrednio {{part}}; utwórz z tego formularz i wybierz go jako obiekt źródłowy podformularza.",
+        "designSubformMade": "„{{object}}”: podformularz wyświetla bezpośrednio {{part}}; utworzono formularz „{{reason}}”, który pokazuje go jako arkusz danych.",
         "designsOnly": "Kwerendy, makra i moduły nie są importowane.",
         "macrosOnly": "Makra i moduły nie są importowane.",
         "macroImported": "Makro „{{object}}” zostało zaimportowane.",

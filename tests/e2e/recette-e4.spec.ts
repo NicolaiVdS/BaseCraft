@@ -17,12 +17,12 @@ test('recette E4: the form and the report of Ventes-complet are imported, open a
     app = l.app;
     const page = l.page;
     await importTables(page, ['Clients', 'Commandes', 'Divers'], 'folder');
-    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformTable', 'designPropertiesIgnored']) {
+    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformMade', 'designPropertiesIgnored']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
     await expect(page.getByTestId('report-line-formImported')).toContainText('FClients');
     await expect(page.getByTestId('report-line-reportImported')).toContainText('ECommandes');
-    await expect(page.getByTestId('report-line-designSubformTable')).toContainText('Table.Commandes');
+    await expect(page.getByTestId('report-line-designSubformMade')).toContainText('Table.Commandes');
     await expect(page.getByTestId('report-ignored').locator('li').last()).toHaveAttribute('data-testid', 'report-line-macrosOnly');
     await expect(page.getByTestId('report-line-formsOnly')).toHaveCount(0);
     await page.getByTestId('import-close').click();

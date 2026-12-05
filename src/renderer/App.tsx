@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { isServerKind, type AppInfo, type ObjectSummary, type SessionState, type TableSummary } from '../shared/api';
@@ -7,7 +7,8 @@ import { formulaLang } from '../shared/i18n';
 import { DEFAULT_STARTUP, hasStartup, type StartupOptions } from '../shared/startup';
 import { api, setLoginPrompt, setPasswordPrompt } from './bridge';
 import { applyUi } from './i18n';
-import { design } from './design/entry';
+import { activeDesign } from './design/active';
+import { design as designBuild } from './design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { pythonHost } from './python/python-host';
 import { clearUserFunctions, notifyUserFunctions, refreshUserFunctions } from './python/user-function-names';
 import { PythonVeil, usePythonRunning } from './python/PythonVeil';
@@ -33,7 +34,7 @@ import { ModalProvider, useErrorDialog, useModal } from './shell/Modal';
 import { NavPane } from './shell/NavPane';
 import { showNavigationOptions } from './shell/NavigationOptions';
 import { DEFAULT_NAV_OPTIONS, groupObjects, weekStartOf, type NavObject, type NavOptions } from '../shared/nav-view';
-import { setNavImportText } from './shell/nav-menu-items';
+import { copy as copyObjectAs, setNavImportText } from './shell/nav-menu-items';
 import { setNavImportExcel } from './exchange/exchange-menu';
 import { setNavLeaveTable } from './links/nav-menu-links';
 import './query/nav-menu-query'; // after the foundation's items (a later registration wins by id)
@@ -46,11 +47,11 @@ import { formCancelled, whenFormOpened } from './form/form-instances';
 import { base64ToBytes, bytesToBase64, storedIconPng } from './shell/app-icon';
 import { SHIFT_GRACE_MS, shiftHeld } from './shell/shift-key';
 import { publishSettings, zoomBy } from './settings-store';
-import { baseUi, publishBaseOptions, publishUi, runStartup, type StartupUi } from './shell/startup';
+import { baseUi, publishBaseOptions, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
 import { reportShown } from './report/report-events';
 import { askMacroToRun } from './macro/RunMacroDialog';
 import { localeInfo } from '../shared/locale-format';
-import { PRODUCT_TITLE_KEY, RUNTIME } from '../shared/product';
+import { PRODUCT_TITLE_KEY, isRuntimeBase } from '../shared/product';
 import './report/report-menu'; // A5's Navigation Pane items for reports (C6)
 import './macro/macro-menu'; // B1's Navigation Pane items for macros (C6)
 import './exchange/exchange-menu'; // A6's Navigation Pane items: Export (C6)
@@ -68,7 +69,7 @@ import {
 import { StatusBar } from './shell/StatusBar';
 import { pickSource, setSourceHint } from './shell/SourcePicker';
 import { selectedSource, sourceHint } from './shell/source-picker-model';
-import { appReducer, initialAppState, dialogActivates, editsDesign, isDoc, reopenMode, sameView, type AppAction, type DocTab } from './state/app-state';
+import { appReducer, initialAppState, dialogActivates, editsDesign, isDoc, reopenMode, sameView, type AppAction, type DocKind, type DocTab } from './state/app-state';
 import './shell/shell.css';
 
 export function App() {
@@ -94,16 +95,22 @@ function Shell() {
   const showError = useErrorDialog();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [session, setSession] = useState<SessionState | null | undefined>(undefined); // undefined: not known yet
+  // Runtime mode is per base: published during render so that every child reads it for this base (the designers are then null, as in the Runtime build)
+  const runtimeBase = isRuntimeBase(session?.path);
+  publishRuntime(runtimeBase);
+  const design = designBuild && activeDesign();
   const [tables, setTables] = useState<TableSummary[]>([]);
   const [objects, setObjects] = useState<ObjectSummary[]>([]);
   const [navOptions, setNavOptions] = useState<NavOptions>(DEFAULT_NAV_OPTIONS); // the Navigation Pane's view, kept in the base
   const [backstage, setBackstage] = useState<BackstageView | null>(null);
   const modalTab = useModalTab();
-  const [importing, setImporting] = useState<false | { appendTo?: string; source?: 'text' | 'excel' | 'xml' }>(false);
+  const [importing, setImporting] = useState<false | { appendTo?: string; source?: 'text' | 'excel' | 'xml'; file?: string }>(false);
   const [navSelection, setNavSelection] = useState<{ kind: string; name: string } | null>(null);
   const [state, rawDispatch] = useReducer(appReducer, initialAppState);
   // The UI the base's startup options ask for (B3 R10), set by the startup sequence; the full UI otherwise (BaseCraft Runtime: always run mode).
-  const [ui, setUi] = useState<StartupUi>(baseUi());
+  const [uiState, setUi] = useState<StartupUi>(baseUi());
+  // a runtime base is in run mode from its first render: the [path] effect sets the base UI one render later
+  const ui = useMemo<StartupUi>(() => (runtimeBase && !uiState.runMode ? { ...uiState, ribbon: 'simplified', runMode: true } : uiState), [uiState, runtimeBase]);
   const [appTitle, setAppTitle] = useState(''); // the base's Application Title ('' : BaseCraft's)
   const [formIcon, setFormIcon] = useState<string | null>(null); // the base's icon on form and report tabs (O1 R10), null: their own
   /** The opening whose startup sequence ran (or runs); null: none yet for the open base. */
@@ -253,10 +260,13 @@ function Shell() {
     // R11: every opening starts from the base UI (the full UI; in BaseCraft Runtime, run mode) and the product's own title and icon; its own sequence runs next (below)
     startedFor.current = null;
     blockedAutoExec.current = null;
-    publishUi(baseUi());
+    const runtime = isRuntimeBase(path);   // per base: the Runtime product, or a .basecraftr file
+    publishUi(baseUi(runtime));
     publishBaseOptions(DEFAULT_STARTUP);
     setTextOrder('legacy');
-    setUi(baseUi());
+    setUi(baseUi(runtime));
+    setImporting(false);   // a wizard, or the Immediate window, hidden on a runtime base must not come back on the next base
+    setImmediate({ open: false, seen: false, focus: 0 });
     rawDispatch({ type: 'setNav', visible: true, strip: true });
     setAppTitle('');
     setFormIcon(null);
@@ -280,8 +290,9 @@ function Shell() {
       setAppTitle(o.appTitle);
       if (o.appIcon) void applyIcon(o.appIcon, stillCurrent).then((url) => { if (o.iconForForms && stillCurrent()) setFormIcon(url); });
       // R4: decided once; the grace is waited for only when there is something to bypass. BaseCraft Runtime has no bypass (B5).
-      let bypass = !RUNTIME && shift;
-      if (!RUNTIME && !bypass && hasStartup(o, !!autoExec)) {
+      const runtime = isRuntimeBase(run.path);
+      let bypass = !runtime && shift;
+      if (!runtime && !bypass && hasStartup(o, !!autoExec)) {
         await new Promise((r) => setTimeout(r, SHIFT_GRACE_MS));
         bypass = shiftHeld();
       }
@@ -303,7 +314,7 @@ function Shell() {
           await modal.confirm({ titleKey: PRODUCT_TITLE_KEY, messageKey: 'startup.formNotFound', params: { name }, buttons: ['ok'] });
         },
         stillCurrent,
-      });
+      }, runtime);
       if (autoExecBlocked && stillCurrent()) blockedAutoExec.current = autoExec;
     })().catch((e) => { if (stillCurrent()) void showError(e); });
   }, [session, dispatch, modal, showError]);
@@ -346,8 +357,8 @@ function Shell() {
   }, [modal, t]);
   // C4 R10: a server source without a working login asks it at the first read (bridge.ts); a refused one asks again
   useEffect(() => { setLoginPrompt((key, wrong, untrusted) => askLogin(modal, key, wrong, untrusted)); }, [modal]);
-  useEffect(() => { if (design) setNavImportText((table) => setImporting({ appendTo: table })); }, []);   // no import without the designers (B5)
-  useEffect(() => { if (design) setNavImportExcel((table) => setImporting({ appendTo: table, source: 'excel' })); }, []);
+  useEffect(() => { if (design) setNavImportText((table) => setImporting({ appendTo: table })); }, [design]);   // no import without the designers (B5)
+  useEffect(() => { if (design) setNavImportExcel((table) => setImporting({ appendTo: table, source: 'excel' })); }, [design]);
   useEffect(() => setOpenTabs(() => live.current.state.tabs), []);
   useEffect(() => setShellDispatch(dispatch), [dispatch]);
   // a form's window properties (Pop Up, Modal…) are read when it opens (in any view: a design switched to Form view would otherwise unmount while they load, losing its unsaved edits) and after each save of its design; its Form view is not shown before
@@ -608,6 +619,31 @@ function Shell() {
       .finally(() => { closing.current = false; });
   }), [showError]);
 
+  /** Save As page, Save Database As: Save for runtime and Back Up Database write a copy and leave this base open (the documents have their say first, as Save As). */
+  const saveDatabase = async (choice: 'basecraft' | 'runtime' | 'backup') => {
+    if (choice === 'basecraft') { await switchBase(api.base.saveAs); return; }
+    if (!(await leaveDocuments(live.current.state.tabs))) return;
+    try {
+      const p = await (choice === 'runtime' ? api.base.saveRuntime() : api.base.backup());
+      if (p) await modal.confirm({ titleKey: 'backstage.saveAs', messageKey: choice === 'runtime' ? 'backstage.saveRuntimeDone' : 'backstage.saveAsPage.backupDone', params: { path: p }, buttons: ['ok'] });
+    } catch (e) { await showError(e); }
+  };
+  /** Save Object As acts on the open document if it is a saved object, else on the object selected in the Navigation Pane. */
+  const saveTarget = (): { kind: DocKind; name: string } | null => {
+    const a = live.current.state.tabs.find((x) => x.id === live.current.state.activeId);
+    // an open document that is no saved object (new, embedded, Relationships) is the answer: none, never another object's copy
+    if (a) return !a.isNew && !a.embedded && a.kind !== 'relations' ? { kind: a.kind, name: a.name } : null;
+    const n = live.current.navSelection;
+    return n && ['table', 'query', 'form', 'report', 'macro', 'module'].includes(n.kind) ? { kind: n.kind as DocKind, name: n.name } : null;
+  };
+  const saveObject = async () => {
+    const x = saveTarget();
+    if (!x || !(await leaveDocuments(live.current.state.tabs))) return;
+    setBackstage(null);
+    // the Navigation Pane's duplicate: asks the new name, copies, opens nothing (Access's Save Object As on a saved object)
+    void copyObjectAs({ ...x, readOnly: live.current.readOnly, runtime: false, modal, dispatch, reselect: () => undefined, tabs: live.current.state.tabs });
+  };
+
   const switchBase = async (fn: () => Promise<SessionState | null>, shift = false) => {
     if (!(await leaveDocuments(live.current.state.tabs))) return;
     openShift.current = shift;   // before the call: the new state may reach the window before it returns
@@ -621,12 +657,14 @@ function Shell() {
       await showError(e);
     }
   };
-  /** File › Open: an Access file made a new base beside it; the Access import then opens on it, everything ticked (cancelled: the empty base stays). */
+  /** File › Open: an Access, Excel, text or SQLite file made a new base beside it; the import of that kind then opens on it (Access and
+   *  SQLite: everything ticked; cancelled: the empty base stays). */
   const openFromBackstage = async (p: string | undefined, shift?: boolean) => {
-    let access: string | undefined;
-    await switchBase(async () => { const s = await api.base.open(p); if (!s) return s; const { accessSource, ...state } = s; access = accessSource; return state; }, shift === true);
-    if (access === undefined) return;
-    try { if (await design?.importAccessFrom(modal, access)) dispatch({ type: 'listsChanged' }); } catch (e) { await showError(e); }
+    let from: NonNullable<Awaited<ReturnType<typeof api.base.open>>>['importSource'];
+    await switchBase(async () => { const s = await api.base.open(p); if (!s) return s; const { importSource, ...state } = s; from = importSource; return state; }, shift === true);
+    if (from === undefined) return;
+    if (from.kind === 'excel' || from.kind === 'text') { setImporting({ source: from.kind, file: from.path }); return; }
+    try { if (await (from.kind === 'sqlite' ? design?.importSqliteFrom(modal, from.path) : design?.importAccessFrom(modal, from.path))) dispatch({ type: 'listsChanged' }); } catch (e) { await showError(e); }
   };
   /** false: a document stayed open, or the close failed (a macro's CloseDatabase then fails). */
   const closeBase = async (): Promise<boolean> => {
@@ -771,7 +809,7 @@ function Shell() {
       {ui.statusBar && <StatusBar ctx={ctx} />}
       {importing && session && design && (
         <design.ImportWizard tables={tables} queries={objects.filter((o) => o.kind === 'query').map((o) => o.name)} pendingRow={(name) => hasPendingRow(live.current.state.tabs, name)}
-          source={importing.source} appendTo={importing.appendTo} onClose={() => setImporting(false)} onImported={onImported} />
+          source={importing.source} appendTo={importing.appendTo} file={importing.file} onClose={() => setImporting(false)} onImported={onImported} />
       )}
       {session !== undefined && showBackstage && (
         <Backstage view={backstage ?? 'home'} onView={setBackstage} onBack={session ? () => setBackstage(null) : null}
@@ -779,7 +817,7 @@ function Shell() {
           onNew={() => void switchBase(api.base.create)} onOpen={(p, shift) => void openFromBackstage(p, shift)}
           onCloseBase={() => void closeBase()} readOnly={readOnly} needsRecovery={!!session?.needsRecovery} basePath={session?.path ?? null}
           forms={objects.filter((x) => x.kind === 'form').map((x) => x.name)} onStartupApplied={onStartupApplied} onNavigationOptions={design ? () => void openNavigationOptions() : undefined}
-          onSaveAs={() => void switchBase(api.base.saveAs)} onCompact={() => void compact()} />
+          onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} />
       )}
     </div>
     <PopupHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} onClose={(tab) => void closeTab(tab)} inert={dialogOpen || pythonRunning} formIcon={formIcon} />

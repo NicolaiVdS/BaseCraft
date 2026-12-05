@@ -22,13 +22,13 @@ test('recette E4 + Access: the form and the report read by Access are imported, 
     app = l.app;
     const page = l.page;
     await importTables(page, ['Clients', 'Commandes', 'Divers'], 'access');
-    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformTable', 'designPropertiesIgnored']) {
+    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformMade', 'designPropertiesIgnored']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
     await expect(page.getByTestId('report-line-designPageDefault')).toHaveCount(0); // the live text still has its Prt blocks
     await expect(page.getByTestId('report-ignored').locator('li').last()).toHaveAttribute('data-testid', 'report-line-macrosOnly');
     await page.getByTestId('import-close').click();
-    await checkFormClients(page);
+    await checkFormClients(page, [1620, 345, 10157, 330]); // N° as Access lays it out at 100 % (see checkFormClients)
     await checkReportCommandes(page);
 
     const truth = JSON.parse(readFileSync(join(FIXTURES, 'Ventes-complet.props.json'), 'utf8').replace(/^﻿/, ''));

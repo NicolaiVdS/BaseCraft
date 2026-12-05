@@ -412,6 +412,26 @@
     "new": "Nuevo",
     "open": "Abrir",
     "saveAs": "Guardar como",
+    "saveRuntime": "Guardar para runtime (.basecraftr)",
+    "saveRuntimeDone": "Guardado para runtime: {{path}}. Entregue este archivo a sus usuarios: lo abren con BaseCraft, en modo runtime (sin diseño). Su propia base sigue abierta.",
+    "saveAsPage": {
+      "fileTypes": "Tipos de archivo",
+      "saveDatabase": "Guardar base de datos como",
+      "saveObject": "Guardar objeto como",
+      "dbTypes": "Tipos de archivo de base de datos",
+      "advanced": "Avanzadas",
+      "basecraft": "Base de datos BaseCraft (*.basecraft)",
+      "basecraftDesc": "Formato de base de datos predeterminado",
+      "runtime": "Guardar para runtime (*.basecraftr)",
+      "runtimeDesc": "Los usuarios la ejecutan sin acceso al diseño",
+      "backup": "Hacer copia de seguridad de la base de datos",
+      "backupDesc": "Haga copias de seguridad de las bases de datos importantes con regularidad. Los datos de las tablas vinculadas no están en la copia.",
+      "objectTypes": "Tipos de objetos de base de datos",
+      "objectDesc": "Guardar «{{name}}» como una copia con un nombre nuevo.",
+      "noObject": "Abra o seleccione un objeto para guardarlo con otro nombre.",
+      "button": "Guardar como",
+      "backupDone": "Copia de seguridad guardada: {{path}}"
+    },
     "compact": "Compactar y reparar",
     "close": "Cerrar",
     "options": "Opciones",
@@ -645,6 +665,8 @@
       "newerMajor": "Esta base de datos la creó una versión más reciente de BaseCraft. Actualice BaseCraft para abrirla.",
       "needsMigration": "Esta base de datos debe actualizarse, lo cual es imposible mientras esté en modo de solo lectura.",
       "needsDesigner": "Esta base de datos la guardó una versión anterior de BaseCraft. Ábrala una vez con BaseCraft (la aplicación completa) para actualizarla.",
+      "needsDesignerRuntime": "Esta base runtime fue guardada por una versión anterior de BaseCraft. Abra el archivo .basecraft original con BaseCraft para actualizarlo y vuelva a usar Archivo › Guardar para runtime.",
+      "runtimeBase": "Esta base está abierta en modo runtime: no se puede modificar su diseño.",
       "cannotOpen": "No se puede abrir este archivo.",
       "exists": "Ya existe un archivo con este nombre.",
       "invalidArgument": "La solicitud no es válida.",
@@ -2201,6 +2223,7 @@
   "about": {
     "title": "Acerca de BaseCraft",
     "titleRuntime": "Acerca de BaseCraft Runtime",
+    "runtimeNotice": "BaseCraft Runtime se sustituye por BaseCraft: distribuya sus bases como archivos .basecraftr (Archivo › Guardar para runtime) y haga que sus usuarios instalen BaseCraft. Este Runtime solo se ofrece en esta versión y no se publicará más.",
     "version": "Versión {{version}}",
     "tagline": "Aplicación de base de datos de escritorio en el espíritu de Microsoft Access.",
     "licence": "Software libre bajo la licencia {{licence}}.",
@@ -3328,6 +3351,7 @@
       "skipped": "Columnas no importadas ({{table}}): {{names}}."
     },
     "odbc": { "title": "Importar desde una base de datos ODBC", "dsn": "Origen de datos (DSN)", "connection": "O cadena de conexión", "modeImport": "Importar los datos de origen a una nueva tabla de la base de datos actual", "modeLink": "Vincular al origen de datos creando una tabla vinculada" },
+    "sqlite": { "title": "Importar desde SQLite", "failed": "Estas tablas no se importaron: {{list}}." },
     "access": {
       "title": "Importar desde Access",
       "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo: estos los lee el propio Microsoft Access, para lo que hace falta Windows con Access instalado, o una carpeta de exportación conservada («Conservar la carpeta de exportación») en una importación hecha en un PC así. Los formularios, informes, macros y módulos se leen del propio archivo.",
@@ -3389,6 +3413,7 @@
         "duplicate": "otra consulta del archivo tiene el mismo nombre",
         "unreadable": "su texto falta en la carpeta de exportación",
         "vbaProtected": "el proyecto VBA está protegido con contraseña",
+        "compiled": "el archivo está compilado (ACCDE o MDE): su código fuente VBA no está incluido",
         "fileNotRead": "no se pudo leer del archivo"
       },
       "line": {
@@ -3435,6 +3460,7 @@
         "designSourceMissing": "«{{object}}»: su origen «{{part}}» no se importó con él; compruebe lo que lee.",
         "designSourceNotRead": "«{{object}}»: su origen de registros no se ha entendido y queda vacío.",
         "designSubformTable": "«{{object}}»: un subformulario muestra {{part}} directamente; cree un formulario con él y elíjalo como Objeto de origen del subformulario.",
+        "designSubformMade": "«{{object}}»: un subformulario muestra {{part}} directamente; se creó el formulario «{{reason}}» para mostrarlo como hoja de datos.",
         "designsOnly": "No se importan las consultas, macros ni módulos.",
         "macrosOnly": "Las macros y los módulos no se importan.",
         "macroImported": "Macro «{{object}}» importada.",

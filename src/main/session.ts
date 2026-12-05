@@ -1950,6 +1950,8 @@ export class Session {
         // a VBA project that gave no code (protected, not understood) is said once, when the code is wanted (the macros box)
         if (macros) { macroTexts = readMacroBlobs(r); moduleTexts = vba!.modules; vbaRefused = vba!.refused ?? undefined; }
       }
+      // a compiled file (ACCDE, MDE) has no VBA source whoever exports the rest: said once, whichever structure source was chosen
+      if (macros && vbaRefused === undefined && structure !== undefined && structure.kind !== 'file' && readVbaStorage(r).refused === 'compiled') vbaRefused = 'compiled';
       return await importAccess({ front, r, jet3, source: basename(path), tables: wanted.map((remote, i) => ({ remote, name: names[i]! })),
         linked: r.getTableNames({ normalTables: false, linkedTables: true }).filter((n) => !isAttachmentTable(n)), info: this.info, tick, stopped: () => this.stopAccessImport,
         ...(exported ? { structure: exported } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}), ...(vbaRefused ? { vbaRefused } : {}),

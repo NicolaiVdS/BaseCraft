@@ -410,6 +410,26 @@
     "new": "New",
     "open": "Open",
     "saveAs": "Save As",
+    "saveRuntime": "Save for runtime (.basecraftr)",
+    "saveRuntimeDone": "Saved for runtime: {{path}}. Give this file to your users: they open it with BaseCraft, in runtime mode (no design). Your own base stays open.",
+    "saveAsPage": {
+      "fileTypes": "File Types",
+      "saveDatabase": "Save Database As",
+      "saveObject": "Save Object As",
+      "dbTypes": "Database File Types",
+      "advanced": "Advanced",
+      "basecraft": "BaseCraft Database (*.basecraft)",
+      "basecraftDesc": "Default database format",
+      "runtime": "Save for runtime (*.basecraftr)",
+      "runtimeDesc": "Users run it without design access",
+      "backup": "Back Up Database",
+      "backupDesc": "Back up important databases regularly. The data of linked tables is not in the copy.",
+      "objectTypes": "Database Object Types",
+      "objectDesc": "Save “{{name}}” as a copy under a new name.",
+      "noObject": "Open or select an object to save it under another name.",
+      "button": "Save As",
+      "backupDone": "Backup saved: {{path}}"
+    },
     "compact": "Compact and Repair",
     "close": "Close",
     "options": "Options",
@@ -638,6 +658,8 @@
       "newerMajor": "This database was created by a newer version of BaseCraft. Update BaseCraft to open it.",
       "needsMigration": "This database must be upgraded, which is impossible while it is read-only.",
       "needsDesigner": "This database was saved by an earlier version of BaseCraft. Open it once with BaseCraft (the full application) to upgrade it.",
+      "needsDesignerRuntime": "This runtime database was saved by an earlier version of BaseCraft. Open the original .basecraft file with BaseCraft to upgrade it, then use File › Save for runtime again.",
+      "runtimeBase": "This database is open in runtime mode: it cannot be designed.",
       "cannotOpen": "This file cannot be opened.",
       "exists": "A file with this name already exists.",
       "invalidArgument": "The request is not valid.",
@@ -2165,6 +2187,7 @@
   "about": {
     "title": "About BaseCraft",
     "titleRuntime": "About BaseCraft Runtime",
+    "runtimeNotice": "BaseCraft Runtime is replaced by BaseCraft itself: distribute your bases as .basecraftr files (File › Save for runtime) and have your users install BaseCraft. This Runtime is provided for this release only and will no longer be published afterwards.",
     "version": "Version {{version}}",
     "tagline": "Desktop database application in the spirit of Microsoft Access.",
     "licence": "Free software under the {{licence}} licence.",
@@ -3195,6 +3218,7 @@
       "skipped": "Columns not imported ({{table}}): {{names}}."
     },
     "odbc": { "title": "Import from an ODBC database", "dsn": "Data source (DSN)", "connection": "Or connection string", "modeImport": "Import the source data into a new table in the current database", "modeLink": "Link to the data source by creating a linked table" },
+    "sqlite": { "title": "Import from SQLite", "failed": "These tables were not imported: {{list}}." },
     "access": {
       "title": "Import from Access",
       "fileOnly": "Tables and their data are imported. Keys other than an AutoNumber, indexes and field rules are not read: those are read by Microsoft Access itself, which needs Windows with Access installed, or an export folder kept (“Keep the export folder”) from an import made on such a PC. Forms, reports, macros and modules are read from the file itself.",
@@ -3256,6 +3280,7 @@
         "duplicate": "another query of the file has the same name",
         "unreadable": "its text is missing from the export folder",
         "vbaProtected": "the VBA project is protected by a password",
+        "compiled": "the file is compiled (ACCDE or MDE): its VBA source code is not in it",
         "fileNotRead": "it could not be read from the file"
       },
       "line": {
@@ -3302,6 +3327,7 @@
         "designSourceMissing": "“{{object}}”: its source “{{part}}” was not imported with it; check what it reads.",
         "designSourceNotRead": "“{{object}}”: its record source was not understood and is left empty.",
         "designSubformTable": "“{{object}}”: a subform shows {{part}} directly; make a form of it and choose it as the subform's Source Object.",
+        "designSubformMade": "“{{object}}”: a subform shows {{part}} directly; the form “{{reason}}” was made to show it as a datasheet.",
         "designsOnly": "Queries, macros and modules are not imported.",
         "macrosOnly": "Macros and modules are not imported.",
         "macroImported": "Macro “{{object}}” imported.",

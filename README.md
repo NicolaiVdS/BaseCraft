@@ -105,7 +105,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 | Stage | Content |
 |---|---|
 | **A — Replace Excel** ✅ | Tables, relations and expressions, queries (QBE + SQL), forms, reports with PDF export, CSV/Excel import and export, installers |
-| **B — Automate and distribute** ✅ | Events, macros, AutoExec, BaseCraft Runtime (run a database without design access) |
+| **B — Automate and distribute** ✅ | Events, macros, AutoExec, runtime mode (`.basecraftr`: run a database without design access) |
 | **C — Work together** ✅ | Linked tables on PostgreSQL, SQL Server, SQLite and Access; split database and shared data file with optimistic locking; pass-through queries; migration wizard to a server |
 | **D — Python** ✅ | Python code (Pyodide) in place of VBA, with BaseCraft objects: modules, Immediate window, events, Python functions in expressions, Convert Macros to Python |
 | **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA converted to Python (what cannot be converted is marked with a TODO), with an import report; everything is read from the file itself, on Windows, macOS and Linux (a protected VBA project is not read); Microsoft Access (Windows) or an export folder made with it can still be used |
@@ -122,25 +122,23 @@ BaseCraft is free and open source ([AGPL-3.0](LICENSE)). Preview builds for Wind
 - **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` or `.zip`, signed and notarized by Apple. macOS opens it without a warning (checked on a Mac with version 0.8.0).
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (make it executable, then run it) or `.tar.gz`. Also for ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` and `-linux-arm64.tar.gz`. **Not tested on an ARM machine yet:** please report any problem in the issues.
 
-### BaseCraft Runtime
+### Runtime mode: `.basecraftr` files
 
-BaseCraft Runtime runs a database without design access: no Design view, no design tools. You can give it to the people who only use your bases. It is free, like the full application. It is a separate product with its own installer, `BaseCraft-Runtime-x.y.z-<os>-<arch>`, for Windows (`.exe` or `.zip`), Linux (`.deb`, `.AppImage` or `.tar.gz`) and macOS on Apple silicon (`.dmg` or `.zip`). The two products can be installed side by side.
+Like Access's `.accdr`, a base saved with the extension **`.basecraftr`** opens in **runtime mode** in BaseCraft: no Design view, no design tools, no Access import, run mode always on, and no Shift bypass of the startup options. It is the same file format as `.basecraft` (an ordinary SQLite database), so BaseCraft is the only thing your users install. BaseCraft is free.
 
-- **Windows:** the full application keeps `.basecraft`: when both products are installed, a double-click opens the full application, whatever the install order, with one exception: if the Runtime was installed for the current user only and the full application for all users, the Runtime opens the file. BaseCraft Runtime is listed under *Open with* (« Ouvrir avec »). It opens `.basecraft` files on a double-click only when it is installed alone. If you uninstall the full application and keep the Runtime, Windows asks which application to use at the next double-click: choose BaseCraft Runtime.
-- **Linux:** both products declare `application/x-basecraft`. The desktop chooses the default; to see it, or to change it, run `xdg-mime query default application/x-basecraft` or `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` for the Runtime).
-- **macOS:** like the full application, the Runtime is signed and notarized by Apple. It is declared as an alternate application for `.basecraft` files: the full application stays the default, and *Get Info › Open with* changes it.
-
-#### Distributing a base with BaseCraft Runtime
-
-1. **Prepare the base** in BaseCraft (the full application), under File › Options › Current Database: set **Application Title**, choose the form shown at opening in **Display Form**, and clear **Display Navigation Pane** if users should stay in your forms. A macro named `AutoExec` runs at each opening, after the startup form.
-2. **Preview it** without the Runtime: tick **Open in run mode**, then close and reopen the base. Hold Shift while opening to bypass the startup options; BaseCraft Runtime has no such bypass.
-3. **Install BaseCraft Runtime** on each workstation, from the [Releases page](https://github.com/gdsolutions-dev/BaseCraft/releases).
-4. **Give the `.basecraft` file** to its users. They open it with a double-click when the Runtime is installed alone, with *Open with* otherwise.
+1. **Prepare the base** in BaseCraft, under File › Options › Current Database: set **Application Title**, choose the form shown at opening in **Display Form**, and clear **Display Navigation Pane** if users should stay in your forms. A macro named `AutoExec` runs at each opening, after the startup form.
+2. **Preview it:** tick **Open in run mode**, then close and reopen the base. Hold Shift while opening to bypass the startup options.
+3. **Save it for runtime:** File › **Save for runtime (.basecraftr)**. It writes a checked copy and leaves your own base open; keep your `.basecraft` file to design.
+4. **Give the `.basecraftr` file** to its users, who install BaseCraft from the [Releases page](https://github.com/gdsolutions-dev/BaseCraft/releases). A double-click opens it in runtime mode (BaseCraft registers `.basecraftr`; on Linux it declares `application/x-basecraft-runtime`).
 5. **Macros and action queries:** each user clicks **Enable Content** once, or an administrator trusts the folder (see below).
-6. **Several users:** split the base with **Split Database**, then put the data file and the front-end on a share. The Runtime opens the front-end from a local copy; replace the front-end on the share and each workstation takes the new version at its next opening.
-7. **After updating BaseCraft:** open the base once with the full application. BaseCraft Runtime never upgrades a base's format and refuses a base that needs it.
+6. **Several users:** split the base with **Split Database**, then put the data file and the front-end on a share. Save the front-end for runtime; BaseCraft opens a `.basecraftr` front-end on a share from a local copy; replace the front-end on the share and each workstation takes the new version at its next opening.
+7. **After updating BaseCraft:** open the `.basecraft` once to upgrade it, then save it for runtime again. A `.basecraftr` base never upgrades the format and is refused when it needs it.
 
-BaseCraft Runtime prevents design changes; it does not protect the data. A `.basecraft` file remains an ordinary SQLite database and, unless the base hides it, the Navigation Pane lists every object.
+Runtime mode prevents design changes; it does not protect the data. A `.basecraftr` file remains an ordinary SQLite database and, unless the base hides it, the Navigation Pane lists every object. In Access you rename `.accdb` to `.accdr`; in BaseCraft you use File › Save for runtime, which writes a checked copy (`VACUUM INTO`) and keeps your `.basecraft` open for design.
+
+#### BaseCraft Runtime (separate product): replaced
+
+The separate **BaseCraft Runtime** (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) is **replaced by BaseCraft and `.basecraftr`**. It is still published in this release so that you can move your users over, and it will **no longer be published after it**. It also opens `.basecraftr` files (on Windows it is listed under *Open with*, never the default; on Linux and macOS it is a secondary application for them). Move to `.basecraftr` and BaseCraft now.
 
 ### Macros, action queries and trusted folders
 
@@ -177,7 +175,7 @@ Database Tools › Split Database (« Fractionner la base de données ») moves 
 - **Structure changes** (a new field, a relation, Compact and Repair) need the data file to yourself: open the data file itself, not a front-end; while others are connected, BaseCraft names them and refuses the change. Entering data, forms, queries and reports work while others are connected.
 - **Record locking:** « Aucun » (no locks), as Access's default: when two people change the same record, the second save shows the Write Conflict dialog (Save Record, Copy to Clipboard, Drop Changes). Workstation options (File › Options › Client Settings › Advanced): default open mode, refresh interval (60 s by default), number of update retries and update retry interval.
 - **One front-end per workstation with the full application.** BaseCraft (the full application) opens a front-end in place, with its exclusive lock: give each workstation its own copy of the front-end (on its own disk, or its own file on the share). Two people who open the same front-end file with the full application get it the way any base works: the second one reads only, its links to the data file included.
-- **BaseCraft Runtime** opens a front-end from a share through a local copy (in its user data folder), copied again when the original changes: only the Runtime does this copy for you. Republish the front-end on the share and each workstation takes the new version at its next opening.
+- A **`.basecraftr`** base (and the separate BaseCraft Runtime) opens a front-end from a share through a local copy (in its user data folder), copied again when the original changes: only runtime mode does this copy for you. Republish the front-end on the share and each workstation takes the new version at its next opening.
 
 ### PostgreSQL linked tables
 
@@ -208,7 +206,7 @@ Database Tools › Move Data › To a Server (Move to Server Wizard) moves an ap
 - **What moves:** every local table, with its data, primary key, required fields, literal defaults, indexes and enforced relationships (cascades included; on SQL Server, a cascade that would give a table two paths is created without cascade and the report says so). AutoNumbers continue after the largest number ever given. SQL Server tables get a `bc_rowversion` column for exact conflict checks.
 - **Safety:** a backup copy of the base is made first; the server side is one transaction, so a failure, a lost connection or Stop leaves nothing on the server; then every local table is replaced by its link in one local transaction, or none is.
 - **What stays in the front-end:** validation rules, expression defaults and Allow Zero Length are checked by BaseCraft on every write, not by the server: other programs writing to the tables bypass them. Queries, forms, reports and macros stay in the front-end; the report lists the queries the server cannot run.
-- **Afterwards:** the base is a front-end (« Application frontale »): give it to the workstations, where BaseCraft Runtime opens it from a local copy, and several people enter data at the same time with the Write Conflict dialog.
+- **Afterwards:** the base is a front-end (« Application frontale »): give it to the workstations, where runtime mode (a `.basecraftr` file) opens it from a local copy, and several people enter data at the same time with the Write Conflict dialog.
 - **Import:** External Data › Import › PostgreSQL / SQL Server copies server tables into new local tables (data, types and key; not the other indexes).
 
 ### Reading a `.basecraft` file from Power Query
@@ -249,7 +247,7 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
+npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
 npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 

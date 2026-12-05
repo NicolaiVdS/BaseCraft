@@ -5,14 +5,16 @@ import { useTranslation } from 'react-i18next';
 import type { AppInfo, BasecraftApi, LicenseEntry } from '../../shared/api';
 import type { StartupOptions } from '../../shared/startup';
 import { api } from '../bridge';
-import { PRODUCT_TITLE_KEY, RUNTIME } from '../../shared/product';
-import { design } from '../design/entry';
+import { PRODUCT_TITLE_KEY, RUNTIME, isRuntimeBase } from '../../shared/product';
+import { activeDesign } from '../design/active';
+import { design as designBuild } from '../design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { trapFocus, useErrorDialog } from './Modal';
 import { currentBaseOptions } from './startup';
+import { SaveAsPage, type SaveChoice } from './SaveAsPage';
 import { OptionsPage, type OptionsCategory } from './OptionsPage';
 
 export type Settings = Awaited<ReturnType<BasecraftApi['app']['getSettings']>>;
-export type BackstageView = 'home' | 'options' | 'about';
+export type BackstageView = 'home' | 'options' | 'about' | 'saveAs';
 
 /** File › About: product, version, copyright, licence, and the versions of what BaseCraft is built on. */
 function About() {
@@ -35,6 +37,7 @@ function About() {
       <p className="bs-about-product"><Database className="ic" aria-hidden /><span>{t(PRODUCT_TITLE_KEY)}</span>
         <span className="bs-about-version" data-testid="about-version">{t('about.version', { version: info.version })}</span></p>
       <p className="muted">{t('about.tagline')}</p>
+      {RUNTIME && <p data-testid="about-runtime-notice">{t('about.runtimeNotice')}</p>}
       <p>{info.copyright}</p>
       <p>{t('about.licence', { licence: info.licence })}</p>
       <h2>{t('about.components')}</h2>
@@ -65,7 +68,9 @@ interface Props {
   onNew(): void; onCloseBase(): void;
   /** shift: Shift held on the click or key that asked for it (the base's startup is bypassed, B3 R4). */
   onOpen(path?: string, shift?: boolean): void;
-  readOnly: boolean; onSaveAs(): void; onCompact(): void; // A6
+  readOnly: boolean; onCompact(): void; // A6
+  /** The Save As page (Access's): Save Database As, per choice; Save Object As on the object `saveObjectName` names (null: none). */
+  onSaveDatabase(choice: SaveChoice): void; onSaveObject(): void; saveObjectName: string | null;
   /** Options › Base de données active (B3): the forms to choose from; the title and icon saved, to apply at once (R11). */
   forms: readonly string[]; onStartupApplied(o: StartupOptions): void;
   /** The Navigation Options dialog (the shell's), from Base de données active. */
@@ -82,10 +87,12 @@ const splitPath = (p: string) => {
 };
 
 export function Backstage(p: Props) {
+  const design = designBuild && activeDesign();   // null for a runtime base (.basecraftr) as in the Runtime build
   const { t } = useTranslation();
   const first = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const showError = useErrorDialog();
+  const runtime = isRuntimeBase(p.basePath);
   const [year4, setYear4] = useState(() => currentBaseOptions().fourDigitYear);   // « Cette base de données » (O2 R11), published at each opening
   const [cat, setCat] = useState<OptionsCategory>('general');   // kept while the Backstage stays open
   useEffect(() => { first.current?.focus(); }, []);
@@ -113,18 +120,18 @@ export function Backstage(p: Props) {
           : <div className="bs-back-spacer" />}
         <div className="bs-brand" data-testid="bs-brand"><Database className="ic" aria-hidden />{t(PRODUCT_TITLE_KEY)}</div>
         {item('bs-recent', History, t('backstage.recent'), () => p.onView('home'), { active: p.view === 'home' })}
-        {!RUNTIME && item('bs-new', FilePlus2, t('backstage.new'), p.onNew)}
+        {!runtime && item('bs-new', FilePlus2, t('backstage.new'), p.onNew)}
         {item('bs-open', FolderOpen, t('backstage.open'), (e) => p.onOpen(undefined, e.shiftKey))}
-        {/* BaseCraft Runtime creates and rewrites no base (B5 R4) */}
-        {!RUNTIME && item('bs-save-as', Save, t('backstage.saveAs'), p.onSaveAs, { disabled: !p.hasBase })}
-        {!RUNTIME && item('bs-compact', Wrench, t('backstage.compact'), p.onCompact, { disabled: !p.hasBase || p.readOnly })}
+        {/* BaseCraft Runtime, and a .basecraftr base in the full application, create and rewrite no base (B5 R4) */}
+        {!runtime && item('bs-save-as', Save, t('backstage.saveAs'), () => p.onView('saveAs'), { disabled: !p.hasBase, active: p.view === 'saveAs' })}
+        {!runtime && item('bs-compact', Wrench, t('backstage.compact'), p.onCompact, { disabled: !p.hasBase || p.readOnly })}
         {item('bs-close', FolderClosed, t('backstage.close'), p.onCloseBase, { disabled: !p.hasBase })}
         <div className="bs-sep" />
         {item('bs-options', Settings2, t('backstage.options'), () => p.onView(p.view === 'options' ? 'home' : 'options'), { active: p.view === 'options' })}
         {item('bs-about', Info, t('backstage.about'), () => p.onView(p.view === 'about' ? 'home' : 'about'), { active: p.view === 'about' })}
       </aside>
       <main className="bs-content">
-        {p.view === 'about' ? <About /> : p.view === 'home' ? (
+        {p.view === 'about' ? <About /> : p.view === 'saveAs' && !runtime ? <SaveAsPage hasBase={p.hasBase} objectName={p.saveObjectName} onSaveDatabase={p.onSaveDatabase} onSaveObject={p.onSaveObject} /> : p.view === 'home' || p.view === 'saveAs' ? (
           <section className="bs-panel">
             <h1>{t('backstage.recent')}</h1>
             {p.settings?.recentFiles.length && p.settings.recentCount ? (

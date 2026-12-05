@@ -81,7 +81,7 @@ BaseCraft は、テーブル、クエリ、フォーム、レポート、マク�
 | ステージ | 内容 |
 |---|---|
 | **A — Excel の置き換え** ✅ | テーブル、リレーションと式、クエリ（QBE + SQL）、フォーム、PDF エクスポート付きレポート、CSV/Excel のインポートとエクスポート、インストーラー |
-| **B — 自動化と配布** ✅ | イベント、マクロ、AutoExec、BaseCraft Runtime（デザイン機能なしでデータベースを実行） |
+| **B — 自動化と配布** ✅ | イベント、マクロ、AutoExec、ランタイム モード（`.basecraftr`：デザイン機能なしでデータベースを実行） |
 | **C — 共同作業** ✅ | PostgreSQL、SQL Server、SQLite、Access へのリンクテーブル、分割データベースと楽観的ロック付きの共有データファイル、パススルークエリ、サーバーへの移行ウィザード |
 | **D — Python** ✅ | VBA の代わりに、BaseCraft のオブジェクトを扱える Python コード（Pyodide）。モジュール、イミディエイトウィンドウ、イベント、式の中の Python 関数、マクロの Python への変換 |
 | **E — Access のインポート** ✅ | `.mdb` / `.accdb` のテーブル、データ、リレーションシップ、クエリ、フォーム、レポート、マクロ。リンクテーブルは再リンク、VBA は Python に変換（変換できない部分は TODO で明示）、インポートレポート付き。すべてをファイル自体から読み取ります（Windows、macOS、Linux。保護された VBA プロジェクトは読み取りません）。Microsoft Access（Windows）や、それで作成したエクスポートフォルダーも引き続き使えます |
@@ -98,25 +98,23 @@ BaseCraft は無料のオープンソースソフトウェアです（[AGPL-3.0]
 - **macOS（Apple シリコン）:** `BaseCraft-x.y.z-mac-arm64.dmg` または `.zip`、Apple による署名・公証済み。Mac（バージョン 0.8.0）で確認したところ、macOS は警告なしで開きます。
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`（`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`）、`BaseCraft-x.y.z-linux-x86_64.AppImage`（実行権限を付けてから実行）、または `.tar.gz`。ARM64 版もあります: `-linux-arm64.deb`、`-linux-arm64.AppImage`、`-linux-arm64.tar.gz`。**ARM マシンではまだテストしていません。** 問題があれば issue で報告してください。
 
-### BaseCraft Runtime
+### ランタイム モード: `.basecraftr` ファイル
 
-BaseCraft Runtime は、デザイン機能なしでデータベースを実行します。デザインビューもデザインツールもありません。作成したデータベースを使うだけの人に配布できます。完全版と同じく無料です。独自のインストーラー `BaseCraft-Runtime-x.y.z-<os>-<arch>` を持つ別製品で、Windows（`.exe` または `.zip`）、Linux（`.deb`、`.AppImage`、`.tar.gz`）、Apple シリコン搭載の macOS（`.dmg` または `.zip`）向けです。2 つの製品は並べてインストールできます。
+Access の `.accdr` と同じく、拡張子 **`.basecraftr`** で保存したデータベースは、BaseCraft で**ランタイム モード**で開きます。デザインビューもデザインツールもなく、Access インポートもなく、実行モードが常にオンで、Shift キーによる起動オプションの回避もできません。ファイル形式は `.basecraft`（通常の SQLite データベース）と同じなので、利用者がインストールするのは BaseCraft だけです。BaseCraft は無料です。
 
-- **Windows:** `.basecraft` の関連付けは完全版のアプリケーションが保持します。両方の製品がインストールされている場合、インストールの順序に関係なく、ダブルクリックすると完全版のアプリケーションが開きます。例外として、Runtime が現在のユーザーのみ、完全版がすべてのユーザー向けにインストールされている場合は、Runtime がファイルを開きます。BaseCraft Runtime は「プログラムから開く」（« Ouvrir avec »）の一覧に表示されます。ダブルクリックで `.basecraft` ファイルを開くのは、Runtime だけがインストールされている場合に限られます。完全版をアンインストールして Runtime を残した場合、次にダブルクリックしたときに Windows がどのアプリケーションを使うか尋ねるので、BaseCraft Runtime を選んでください。
-- **Linux:** どちらの製品も `application/x-basecraft` を宣言します。既定のアプリケーションはデスクトップ環境が決めます。確認または変更するには、`xdg-mime query default application/x-basecraft` または `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime は `basecraft-runtime.desktop`）を実行します。
-- **macOS:** 完全版と同じく、Runtime は Apple による署名・公証済みです。`.basecraft` ファイルの代替アプリとして登録されるため、既定は完全版のままです。変更は *情報を見る › このアプリケーションで開く* で行えます。
-
-#### BaseCraft Runtime でデータベースを配布する
-
-1. **データベースを準備します。** BaseCraft（完全版）の ファイル › オプション › 現在のデータベース で、**アプリケーション タイトル** を設定し、**フォームの表示** で起動時に表示するフォームを選びます。利用者をフォーム内にとどめたい場合は **ナビゲーション ウィンドウを表示する** をオフにします。`AutoExec` という名前のマクロは、開くたびに起動フォームの後で実行されます。
-2. **Runtime なしで確認します。** **実行モードで開く** をオンにし、データベースを閉じて開き直します。開くときに Shift キーを押し続けると起動オプションを回避できます。BaseCraft Runtime にはこの回避手段がありません。
-3. **各端末に BaseCraft Runtime をインストールします。** [Releases ページ](https://github.com/gdsolutions-dev/BaseCraft/releases)から入手できます。
-4. **`.basecraft` ファイルを利用者に渡します。** Runtime だけがインストールされている場合はダブルクリックで、それ以外の場合は「プログラムから開く」で開きます。
+1. **データベースを準備します。** BaseCraft の ファイル › オプション › 現在のデータベース で、**アプリケーション タイトル** を設定し、**フォームの表示** で起動時に表示するフォームを選びます。利用者をフォーム内にとどめたい場合は **ナビゲーション ウィンドウを表示する** をオフにします。`AutoExec` という名前のマクロは、開くたびに起動フォームの後で実行されます。
+2. **確認します。** **実行モードで開く** をオンにし、データベースを閉じて開き直します。開くときに Shift キーを押し続けると起動オプションを回避できます。
+3. **ランタイム用に保存します。** ファイル › **ランタイム用に保存 (.basecraftr)**。検証済みのコピーが書き出され、お使いのデータベースは開いたままです。デザインには `.basecraft` ファイルを残しておいてください。
+4. **`.basecraftr` ファイルを利用者に渡します。** 利用者は [Releases ページ](https://github.com/gdsolutions-dev/BaseCraft/releases)から BaseCraft をインストールします。ダブルクリックするとランタイム モードで開きます（BaseCraft が `.basecraftr` を関連付けます。Linux では `application/x-basecraft-runtime` を宣言します）。
 5. **マクロとアクション クエリ：** 各利用者が一度 **コンテンツの有効化** をクリックするか、管理者がフォルダーを信頼済みにします（下記参照）。
-6. **複数の利用者：** **データベースの分割** でデータベースを分割し、データ ファイルとフロントエンドを共有フォルダーに置きます。Runtime はフロントエンドをローカル コピーから開きます。共有フォルダー上のフロントエンドを置き換えると、各端末は次に開くときに新しいバージョンを取得します。
-7. **BaseCraft を更新した後：** 完全版でデータベースを一度開きます。BaseCraft Runtime はデータベースの形式を更新せず、更新が必要なデータベースを開きません。
+6. **複数の利用者：** **データベースの分割** でデータベースを分割し、データ ファイルとフロントエンドを共有フォルダーに置きます。フロントエンドはランタイム用に保存してください。BaseCraft は共有フォルダー上の `.basecraftr` フロントエンドをローカル コピーから開きます。共有フォルダー上のフロントエンドを置き換えると、各端末は次に開くときに新しいバージョンを取得します。
+7. **BaseCraft を更新した後：** `.basecraft` を一度開いて更新し、もう一度ランタイム用に保存します。`.basecraftr` データベースは形式を更新せず、更新が必要な場合は開きません。
 
-BaseCraft Runtime はデザインの変更を防ぎますが、データは保護しません。`.basecraft` ファイルは通常の SQLite データベースのままであり、データベース側で非表示にしない限り、ナビゲーション ウィンドウにはすべてのオブジェクトが表示されます。
+ランタイム モードはデザインの変更を防ぎますが、データは保護しません。`.basecraftr` ファイルは通常の SQLite データベースのままであり、データベース側で非表示にしない限り、ナビゲーション ウィンドウにはすべてのオブジェクトが表示されます。Access では `.accdb` を `.accdr` に名前変更しますが、BaseCraft では ファイル › ランタイム用に保存 を使います。検証済みのコピー（`VACUUM INTO`）が書き出され、`.basecraft` はデザイン用に開いたままになります。
+
+#### BaseCraft Runtime（別製品）：置き換えられました
+
+別製品の **BaseCraft Runtime**（`BaseCraft-Runtime-x.y.z-<os>-<arch>`）は、**BaseCraft と `.basecraftr` に置き換えられました**。利用者を移行できるよう、このリリースではまだ公開していますが、**次のリリース以降は公開されません**。`.basecraftr` ファイルも開けます（Windows では「プログラムから開く」の一覧に表示され、既定にはなりません。Linux と macOS では `.basecraftr` の副次的なアプリケーションです）。`.basecraftr` と BaseCraft に移行してください。
 
 ### マクロ、アクションクエリ、信頼できるフォルダー
 
@@ -147,7 +145,7 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
+npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
 npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 

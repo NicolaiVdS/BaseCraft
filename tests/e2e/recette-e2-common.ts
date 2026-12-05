@@ -279,17 +279,18 @@ type Api = { basecraft: { objects: { get(kind: string, name: string): Promise<{ 
 export const objectDef = (page: Page, kind: 'form' | 'report', name: string) => page.evaluate(([k, n]) => (window as unknown as Api).basecraft.objects.get(k!, n!).then((o) => o.definition), [kind, name]) as Promise<{ recordSource: unknown; props: Record<string, unknown>;
   sections: { kind: string; controls: { name: string; kind: string; left: number; top: number; width: number; height: number; props: Record<string, unknown> }[] }[] }>;
 
-/** FClients in Form view: the first customer's key in the text box N°, Access's numbers for its position, a combo box without a list (the fixture's Modifiable30 has no row source: it cannot open). */
-export async function checkFormClients(page: Page) {
+/** FClients in Form view: the first customer's key in the text box N°, Access's numbers for its position (`geometry` = left, top, width, height of N° in twips: the default is the committed export, made at another screen scale; a live export at 100 % gives 1620, 345, 10157, 330 = LayoutCached* 1620/345/11777/675), a combo box without a list (the fixture's Modifiable30 has no row source: it cannot open). */
+export async function checkFormClients(page: Page, geometry = [1620, 343, 10157, 334]) {
   const clients = await tableRows(page, 'Clients');
   await page.getByTestId('nav-item-form-FClients').dblclick();
-  await expect(page.getByTestId('form-run')).toBeVisible();
+  await expect(page.getByTestId('form-run').first()).toBeVisible();
+  await expect(page.getByTestId('form-ctl-Fille21').getByTestId('form-run')).toBeVisible(); // its subform showed Table.Commandes: the datasheet form made for it
   await expect(page.getByTestId('form-ctl-N°')).toHaveValue(String(clients[0][0]));
   await expect(page.getByTestId('form-ctl-Nom')).toHaveValue(String(clients[0][1]));
   const def = await objectDef(page, 'form', 'FClients');
   expect(def.recordSource).toEqual({ kind: 'table', name: 'Clients' });
-  const n = def.sections.flatMap((x) => x.controls).find((c) => c.name === 'N°')!;
-  expect([n.left, n.top, n.width, n.height]).toEqual([1620, 343, 10157, 334]);
+  const ctl = def.sections.flatMap((x) => x.controls).find((c) => c.name === 'N°')!;
+  expect([ctl.left, ctl.top, ctl.width, ctl.height]).toEqual(geometry);
   await expect(page.getByTestId('form-ctl-Modifiable30-toggle')).toBeDisabled(); // no row source: nothing to list, the arrow is off
   await expect(page.getByTestId('form-ctl-Modifiable30')).toHaveAttribute('aria-expanded', 'false');
   await page.getByTestId('doc-tab-close-form-FClients').click();

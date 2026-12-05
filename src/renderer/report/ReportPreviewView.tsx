@@ -13,7 +13,7 @@ import { currentSettings, fourDigitYear } from '../settings-store';
 import { pageGeometry, readReport, type ColumnSetup, type PageSetup, type ReportIssue } from '../../shared/report/model';
 import { dataOnlyReport, renderPageHtml, reportCss } from '../../shared/report/render';
 import type { LaidOutPage, LaidOutReport, LayoutEnv, ReportData } from '../../shared/report/types';
-import { RUNTIME } from '../../shared/product';
+import { isRuntimeNow } from '../shell/startup';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
 import type { DocViewProps } from '../shell/DocumentTabs';
@@ -296,7 +296,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
   /** The definition `def` (in place of `d`): saved (unless unsaved or the runtime), then laid out again. */
   const applyDoc = async (d: DesignDoc, def: DesignDoc) => {
     if (def === d) return;
-    const r = RUNTIME || unsavedRunDoc.has(tab.id) ? null : await api.objects.save('report', tab.name, def, tab.name);   // unsaved: this preview only
+    const r = isRuntimeNow() || unsavedRunDoc.has(tab.id) ? null : await api.objects.save('report', tab.name, def, tab.name);   // unsaved: this preview only
     if (r && !r.ok) { await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: `dialog.op.${r.reason}`, buttons: ['ok'] }); return; }
     doc.current = def;
     await run('layout');

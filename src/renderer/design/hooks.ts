@@ -23,6 +23,8 @@ export interface DesignHooks {
   seedTemplate(kind: 'form' | 'report', name: string): Promise<void>;
   /** File › Open on an Access file: the Access import on the file the new base was made from (E5). True when something was imported. */
   importAccessFrom(modal: ModalApi, path: string): Promise<boolean>;
+  /** File > Open on a SQLite file: its tables are copied into local tables (linked, then converted). */
+  importSqliteFrom(modal: ModalApi, path: string): Promise<boolean>;
   ImportWizard: typeof ImportTextWizard;
   CurrentDatabaseOptions: typeof CurrentDatabaseOptions;
   tableFieldsCommands: typeof tableFieldsCommands;

@@ -81,7 +81,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 | 阶段 | 内容 |
 |---|---|
 | **A — 取代 Excel** ✅ | 表、关系与表达式、查询（QBE + SQL）、窗体、可导出 PDF 的报表、CSV/Excel 导入导出、安装程序 |
-| **B — 自动化与分发** ✅ | 事件、宏、AutoExec、BaseCraft Runtime（无设计权限地运行数据库） |
+| **B — 自动化与分发** ✅ | 事件、宏、AutoExec、运行时模式（`.basecraftr`：无设计权限地运行数据库） |
 | **C — 协同工作** ✅ | 链接到 PostgreSQL、SQL Server、SQLite 和 Access 的表；拆分数据库和带乐观锁定的共享数据文件；传递查询；迁移到服务器的迁移向导 |
 | **D — Python** ✅ | 以 Python 代码（Pyodide）取代 VBA，可操作 BaseCraft 对象：模块、立即窗口、事件、表达式中的 Python 函数、将宏转换为 Python |
 | **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 转换为 Python（无法转换的部分以 TODO 标出），并附导入报告；所有内容都直接从文件本身读取，支持 Windows、macOS 和 Linux（受保护的 VBA 项目不读取）；仍可使用 Microsoft Access（Windows）或用它生成的导出文件夹 |
@@ -98,26 +98,23 @@ BaseCraft 免费且开源（[AGPL-3.0](../../LICENSE)）。适用于 Windows、m
 - **macOS（Apple 芯片）：** `BaseCraft-x.y.z-mac-arm64.dmg` 或 `.zip`，由 Apple 签名并公证。macOS 打开时不会出现警告（已在 Mac 上用 0.8.0 版本验证）。
 - **Linux：** `BaseCraft-x.y.z-linux-amd64.deb`（`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`）、`BaseCraft-x.y.z-linux-x86_64.AppImage`（赋予可执行权限后运行）或 `.tar.gz`。也提供 ARM64 版本：`-linux-arm64.deb`、`-linux-arm64.AppImage` 和 `-linux-arm64.tar.gz`。**尚未在 ARM 设备上测试：** 如有任何问题，请在 issues 中反馈。
 
-### BaseCraft Runtime
+### 运行时模式：`.basecraftr` 文件
 
-BaseCraft Runtime 可在没有设计权限的情况下运行数据库：没有设计视图，没有设计工具。你可以把它交给只使用你所建数据库的人。它与完整应用程序一样免费。它是一个独立的产品，有自己的安装程序 `BaseCraft-Runtime-x.y.z-<os>-<arch>`，提供 Windows（`.exe` 或 `.zip`）、Linux（`.deb`、`.AppImage` 或 `.tar.gz`）和 Apple 芯片 macOS（`.dmg` 或 `.zip`）版本。两个产品可以并排安装。
+与 Access 的 `.accdr` 一样，以扩展名 **`.basecraftr`** 保存的数据库在 BaseCraft 中以**运行时模式**打开：没有设计视图，没有设计工具，没有 Access 导入，始终处于运行模式，也不能用 Shift 绕过启动选项。它与 `.basecraft` 是同一种文件格式（普通的 SQLite 数据库），因此用户只需安装 BaseCraft。BaseCraft 是免费的。
 
-- **Windows：** 完整应用程序保留 `.basecraft` 的关联：当两个产品都已安装时，无论安装顺序如何，双击都会打开完整应用程序；唯一的例外是：如果 Runtime 仅为当前用户安装，而完整应用程序为所有用户安装，则由 Runtime 打开该文件。BaseCraft Runtime 会列在“打开方式”（« Ouvrir avec »）下。仅当它是唯一安装的产品时，双击才会用它打开 `.basecraft` 文件。如果你卸载了完整应用程序而保留 Runtime，下次双击时 Windows 会询问使用哪个应用程序：请选择 BaseCraft Runtime。
-- **Linux：** 两个产品都声明了 `application/x-basecraft`。默认应用由桌面环境决定；要查看或更改它，请运行 `xdg-mime query default application/x-basecraft` 或 `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime 则用 `basecraft-runtime.desktop`）。
-- **macOS：** 与完整应用程序一样，Runtime 由 Apple 签名并公证。它被声明为 `.basecraft` 文件的备选应用：完整应用程序仍是默认应用，可在 *显示简介 › 打开方式* 中更改。
-
-#### 使用 BaseCraft Runtime 分发数据库
-
-1. **准备数据库。** 在 BaseCraft（完整应用程序）的 文件 › 选项 › 当前数据库 中：设置 **应用程序标题**，在 **显示窗体** 中选择打开时显示的窗体；如果希望用户只停留在您的窗体中，请取消勾选 **显示导航窗格**。名为 `AutoExec` 的宏会在每次打开时、启动窗体之后运行。
-2. **不用 Runtime 进行预览。** 勾选 **以运行模式打开**，然后关闭并重新打开数据库。打开时按住 Shift 键可绕过启动选项；BaseCraft Runtime 没有这种绕过方式。
-3. **在每台工作站上安装 BaseCraft Runtime。** 可从 [Releases 页面](https://github.com/gdsolutions-dev/BaseCraft/releases)下载。
-4. **把 `.basecraft` 文件交给用户。** 只安装了 Runtime 时双击即可打开，否则使用“打开方式”。
+1. **准备数据库。** 在 BaseCraft 的 文件 › 选项 › 当前数据库 中：设置 **应用程序标题**，在 **显示窗体** 中选择打开时显示的窗体；如果希望用户只停留在您的窗体中，请取消勾选 **显示导航窗格**。名为 `AutoExec` 的宏会在每次打开时、启动窗体之后运行。
+2. **预览。** 勾选 **以运行模式打开**，然后关闭并重新打开数据库。打开时按住 Shift 键可绕过启动选项。
+3. **为运行时保存。** 文件 › **另存为运行时文件 (.basecraftr)**。它会写出一个经过检查的副本，并保持您自己的数据库处于打开状态；请保留您的 `.basecraft` 文件用于设计。
+4. **把 `.basecraftr` 文件交给用户。** 用户从 [Releases 页面](https://github.com/gdsolutions-dev/BaseCraft/releases)安装 BaseCraft。双击即可以运行时模式打开（BaseCraft 会注册 `.basecraftr`；在 Linux 上声明为 `application/x-basecraft-runtime`）。
 5. **宏和操作查询：** 每位用户单击一次 **启用内容**，或者由管理员将该文件夹设为受信任（见下文）。
-6. **多位用户：** 使用 **拆分数据库** 拆分数据库，然后把数据文件和前端放到共享文件夹中。Runtime 从本地副本打开前端；替换共享文件夹中的前端后，每台工作站在下次打开时获取新版本。
-7. **更新 BaseCraft 之后：** 用完整应用程序打开数据库一次。BaseCraft Runtime 从不升级数据库的格式，并拒绝打开需要升级的数据库。
+6. **多位用户：** 使用 **拆分数据库** 拆分数据库，然后把数据文件和前端放到共享文件夹中。将前端为运行时保存；BaseCraft 从本地副本打开共享文件夹中的 `.basecraftr` 前端；替换共享文件夹中的前端后，每台工作站在下次打开时获取新版本。
+7. **更新 BaseCraft 之后：** 用 BaseCraft 打开 `.basecraft` 一次以升级它，然后重新为运行时保存。`.basecraftr` 数据库从不升级格式，需要升级时会被拒绝打开。
 
-BaseCraft Runtime 阻止设计更改，但不保护数据。`.basecraft` 文件仍然是普通的 SQLite 数据库；除非数据库将其隐藏，否则导航窗格会列出所有对象。
+运行时模式阻止设计更改，但不保护数据。`.basecraftr` 文件仍然是普通的 SQLite 数据库；除非数据库将其隐藏，否则导航窗格会列出所有对象。在 Access 中，您把 `.accdb` 重命名为 `.accdr`；在 BaseCraft 中，您使用 文件 › 为运行时保存，它会写出一个经过检查的副本（`VACUUM INTO`），并让您的 `.basecraft` 保持打开以便设计。
 
+#### BaseCraft Runtime（独立产品）：已被取代
+
+独立的 **BaseCraft Runtime**（`BaseCraft-Runtime-x.y.z-<os>-<arch>`）**已被 BaseCraft 和 `.basecraftr` 取代**。本版本仍会发布它，以便您让用户完成迁移，**此后将不再发布**。它也能打开 `.basecraftr` 文件（在 Windows 上列在“打开方式”下，绝不是默认应用；在 Linux 和 macOS 上是它们的备选应用）。请现在就迁移到 `.basecraftr` 和 BaseCraft。
 ### 宏、操作查询与受信任文件夹
 
 在你打开的数据库中，宏和操作查询会被禁用，直到你在安全栏中单击**启用内容**（« Activer le contenu »），或者文件位于管理员已信任的文件夹中。0.3 之前创建、且已保存有操作查询的数据库会询问一次。
@@ -147,7 +144,7 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
+npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
 npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 

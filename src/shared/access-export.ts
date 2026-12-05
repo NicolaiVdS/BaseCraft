@@ -49,7 +49,7 @@ export interface AccessExport {
 export interface ExportQuery { name: string; sql: string | null; queryType: number; connect: string }
 /** Why the Access file itself (read without Access, no export folder) did not give an object or its code: its VBA project is
  *  protected by a password, or the bytes were not understood. */
-export type FileReadFailure = 'vbaProtected' | 'fileNotRead'
+export type FileReadFailure = 'vbaProtected' | 'fileNotRead' | 'compiled' // compiled: an ACCDE or MDE, whose VBA source was stripped
 /** A form or report of an export folder. `text` null: the file is missing, empty, over MAX_ACCESS_TEXT or not readable.
  *  Read from the Access file itself: `reason` says why `text` is null; `codeNotRead`: it has code that was not read. */
 export interface ExportDesign { kind: 'form' | 'report'; name: string; text: string | null; reason?: FileReadFailure; codeNotRead?: true }

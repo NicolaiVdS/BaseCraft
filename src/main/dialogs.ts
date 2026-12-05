@@ -3,25 +3,31 @@
 import { app, BrowserWindow, dialog } from 'electron';
 import { join } from 'node:path';
 import { FILE_EXTENSION } from './db/file-format';
+import { OPEN_EXTENSIONS } from './open-formats';
+import { RUNTIME_EXTENSION } from '../shared/product';
 import type { ExportFormat } from '../shared/exchange';
 
-const filters = [{ name: 'BaseCraft', extensions: [FILE_EXTENSION.slice(1)] }];
+const filters = [{ name: 'BaseCraft', extensions: [FILE_EXTENSION.slice(1), RUNTIME_EXTENSION.slice(1)] }];   // Open: both; Save: pickSavePath's `ext`
 export const e2e = () => process.env.BASECRAFT_E2E === '1' && !app.isPackaged;
 
 /** `dir`: the folder the dialog starts in (the default folder or Documents: settings.ts dialogDir). */
-export async function pickSavePath(defaultName: string, dir: string): Promise<string | null> {
+export async function pickSavePath(defaultName: string, dir: string, ext = FILE_EXTENSION): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_SAVE_PATH ?? null;
-  const opts = { defaultPath: join(dir, defaultName), filters };
+  const opts = { defaultPath: join(dir, defaultName), filters: [{ name: 'BaseCraft', extensions: [ext.slice(1)] }] };
   const win = BrowserWindow.getFocusedWindow();
   const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
   if (r.canceled || !r.filePath) return null;
-  return r.filePath.toLowerCase().endsWith(FILE_EXTENSION) ? r.filePath : r.filePath + FILE_EXTENSION;
+  return r.filePath.toLowerCase().endsWith(ext) ? r.filePath : r.filePath + ext;
 }
 
-/** `accessName`: the label of the Access filter, null in the Runtime (File › Open also takes an Access file: ipc.ts openAccessAsBase). */
-export async function pickOpenPath(dir: string, accessName: string | null): Promise<string | null> {
+/** `names`: the labels of the foreign-format filters, null in the Runtime (File › Open also takes those: ipc.ts openSourceAsBase). */
+export async function pickOpenPath(dir: string, names: { access: string; excel: string; text: string; sqlite: string; all: string } | null): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_OPEN_PATH ?? null;
-  const opts = { defaultPath: dir, filters: accessName === null ? filters : [...filters, { name: accessName, extensions: ['accdb', 'mdb'] }], properties: ['openFile' as const] };
+  const foreign = names === null ? [] : [
+    { name: names.access, extensions: OPEN_EXTENSIONS.access }, { name: names.excel, extensions: OPEN_EXTENSIONS.excel },
+    { name: names.text, extensions: OPEN_EXTENSIONS.text }, { name: names.sqlite, extensions: OPEN_EXTENSIONS.sqlite }, { name: names.all, extensions: ['*'] },
+  ];
+  const opts = { defaultPath: dir, filters: [...filters, ...foreign], properties: ['openFile' as const] };
   const win = BrowserWindow.getFocusedWindow();
   const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
   return r.canceled ? null : (r.filePaths[0] ?? null);

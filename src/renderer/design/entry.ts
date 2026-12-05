@@ -8,6 +8,7 @@ import { api } from '../bridge';
 import { relatedGroups } from '../database-tools/dependencies';
 import { loadDepWorld } from '../database-tools/load-world';
 import { importAccessTables } from '../links/AccessImportDialog';
+import { importSqliteTables } from '../links/LinkDialog';
 import { linkedTableManagerItem } from '../links/LinkedTableManager';
 import { MacroDesignView } from '../macro/MacroDesignView';
 import { ImmediateWindow } from '../python/ImmediateWindow';
@@ -49,6 +50,7 @@ export const design: DesignHooks | null = {
   requestFieldList: (kind, name) => (kind === 'form' ? requestFormFieldList : requestReportFieldList)(name),
   seedTemplate,
   importAccessFrom: importAccessTables,
+  importSqliteFrom: importSqliteTables,
   ImportWizard: ImportTextWizard,
   CurrentDatabaseOptions,
   tableFieldsCommands, FIELD_TYPES, moreFieldsFor, addMoreField, setDataType, setFormat, editValidation,

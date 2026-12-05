@@ -103,6 +103,12 @@ it('stops when another base took over', async () => {
   expect(d.calls).not.toContain('runAutoExec:AutoExec');
 });
 
+it('a runtime base (.basecraftr) is run mode in the full build too, with no bypass decided by the caller', async () => {
+  const d = deps();
+  await runStartup({ ...DEFAULT_STARTUP, ribbon: 'full', runMode: false }, null, false, d, true);
+  expect(d.calls).toContain('setUi:simplified:run');
+});
+
 it('the Runtime is always in run mode', () => {
   expect(baseUi(true)).toEqual(RUNTIME_UI); expect(baseUi(false)).toEqual(FULL_UI);
   expect(startupUi(DEFAULT_STARTUP, true)).toEqual(RUNTIME_UI); expect(startupUi({ ...DEFAULT_STARTUP, ribbon: 'full' }, true)).toEqual(RUNTIME_UI);

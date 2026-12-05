@@ -412,6 +412,26 @@
     "new": "新規",
     "open": "開く",
     "saveAs": "名前を付けて保存",
+    "saveRuntime": "ランタイム用に保存 (.basecraftr)",
+    "saveRuntimeDone": "ランタイム用に保存しました: {{path}}。このファイルをユーザーに渡してください。ユーザーは BaseCraft でランタイムモード(デザインなし)で開きます。お使いのデータベースは開いたままです。",
+    "saveAsPage": {
+      "fileTypes": "ファイルの種類",
+      "saveDatabase": "データベースに名前を付けて保存",
+      "saveObject": "オブジェクトに名前を付けて保存",
+      "dbTypes": "データベースのファイルの種類",
+      "advanced": "詳細設定",
+      "basecraft": "BaseCraft データベース (*.basecraft)",
+      "basecraftDesc": "既定のデータベース形式",
+      "runtime": "ランタイム用に保存 (*.basecraftr)",
+      "runtimeDesc": "ユーザーはデザイン アクセスなしで実行します",
+      "backup": "データベースのバックアップ",
+      "backupDesc": "重要なデータベースは定期的にバックアップしてください。リンクテーブルのデータはコピーに含まれません。",
+      "objectTypes": "データベース オブジェクトの種類",
+      "objectDesc": "“{{name}}” を新しい名前でコピーとして保存します。",
+      "noObject": "別の名前で保存するには、オブジェクトを開くか選択してください。",
+      "button": "名前を付けて保存",
+      "backupDone": "バックアップを保存しました: {{path}}"
+    },
     "compact": "最適化/修復",
     "close": "閉じる",
     "options": "オプション",
@@ -645,6 +665,8 @@
       "newerMajor": "このデータベースは、より新しいバージョンの BaseCraft で作成されています。開くには BaseCraft を更新してください。",
       "needsMigration": "このデータベースはアップグレードが必要ですが、読み取り専用のため実行できません。",
       "needsDesigner": "このデータベースは以前のバージョンの BaseCraft で保存されています。アップグレードするには、BaseCraft (フル アプリケーション) で一度開いてください。",
+      "needsDesignerRuntime": "このランタイム用データベースは以前のバージョンの BaseCraft で保存されています。元の .basecraft ファイルを BaseCraft で開いてアップグレードし、もう一度「ファイル › ランタイム用に保存」を実行してください。",
+      "runtimeBase": "このデータベースはランタイムモードで開かれているため、デザインを変更できません。",
       "cannotOpen": "このファイルを開けません。",
       "exists": "この名前のファイルは既に存在します。",
       "invalidArgument": "要求が正しくありません。",
@@ -2179,6 +2201,7 @@
   "about": {
     "title": "BaseCraft のバージョン情報",
     "titleRuntime": "BaseCraft Runtime のバージョン情報",
+    "runtimeNotice": "BaseCraft Runtime は BaseCraft 本体に置き換えられます。データベースは .basecraftr ファイル(ファイル › ランタイム用に保存)として配布し、ユーザーには BaseCraft をインストールしてもらってください。この Runtime は今回のバージョンのみで、以後は公開されません。",
     "version": "バージョン {{version}}",
     "tagline": "Microsoft Access の精神を受け継ぐデスクトップ データベース アプリケーション。",
     "licence": "{{licence}} ライセンスのフリー ソフトウェアです。",
@@ -3282,6 +3305,7 @@
       "skipped": "インポートされなかった列（{{table}}）：{{names}}。"
     },
     "odbc": { "title": "ODBC データベースからインポート", "dsn": "データ ソース (DSN)", "connection": "または接続文字列", "modeImport": "ソース データを現在のデータベースの新しいテーブルにインポートする", "modeLink": "リンク テーブルを作成してデータ ソースにリンクする" },
+    "sqlite": { "title": "SQLite からインポート", "failed": "次のテーブルはインポートされませんでした: {{list}}。" },
     "access": {
       "title": "Access からインポート",
       "fileOnly": "テーブルとそのデータをインポートします。オートナンバー型以外のキー、インデックス、フィールドの規則は読み込まれません。これらは Microsoft Access 自体が読み取るため、Access がインストールされた Windows、またはそのような PC でのインポート時に残した（「エクスポートフォルダーを残す」）エクスポートフォルダーが必要です。フォーム、レポート、マクロ、モジュールはファイル自体から読み取ります。",
@@ -3343,6 +3367,7 @@
         "duplicate": "ファイル内の別のクエリが同じ名前です",
         "unreadable": "そのテキストがエクスポートフォルダーにありません",
         "vbaProtected": "VBA プロジェクトがパスワードで保護されています",
+        "compiled": "ファイルはコンパイル済み (ACCDE または MDE) のため、VBA ソースコードは含まれていません",
         "fileNotRead": "ファイルから読み取れませんでした"
       },
       "line": {
@@ -3389,6 +3414,7 @@
         "designSourceMissing": "「{{object}}」：ソース「{{part}}」は一緒にインポートされていません。読み取り先を確認してください。",
         "designSourceNotRead": "「{{object}}」：レコードソースを解釈できなかったため、空のままです。",
         "designSubformTable": "「{{object}}」：サブフォームが {{part}} を直接表示しています。フォームを作成し、サブフォームのソースオブジェクトとして選択してください。",
+        "designSubformMade": "「{{object}}」：サブフォームが {{part}} を直接表示しています。データシートとして表示するフォーム「{{reason}}」を作成しました。",
         "designsOnly": "クエリ、マクロ、モジュールはインポートされません。",
         "macrosOnly": "マクロとモジュールはインポートされません。",
         "macroImported": "マクロ「{{object}}」をインポートしました。",

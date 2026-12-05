@@ -9,7 +9,7 @@ import { setBusyRetry } from '../db/tx';
 import { localFrontEnd } from '../db/front-end-copy';
 import { systemProbe } from '../db/location-risk';
 import { bcError } from '../ipc-validate';
-import { RUNTIME } from '../../shared/product';
+import { RUNTIME_EXTENSION, isRuntimeBase } from '../../shared/product';
 import type { ExportSource, ExportTextSpec } from '../../shared/exchange';
 import type { ImportPlan, ImportProgress } from '../../shared/import-text';
 import type { ServerKind } from '../../shared/api';
@@ -121,10 +121,11 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     if (o.create) { replaceExisting(o.path); createBaseFile(o.path, o.appVersion, o.sortOrder); }
     else checkBaseFile(o.path);
     const probe = systemProbe();
+    const runtime = isRuntimeBase(o.path);
     const path = o.frontEndCache && !o.create
       ? localFrontEnd(o.path, o.frontEndCache, probe, o.frontEndNetworkDirs ? { networkDirs: o.frontEndNetworkDirs } : {}) : o.path;
     s = Session.open(path, {
-      appVersion: o.appVersion, region: o.region, probe, sessionId: o.sessionId, migrate: !RUNTIME, openMode: o.shared.openMode, runtime: RUNTIME,
+      appVersion: o.appVersion, region: o.region, probe, sessionId: o.sessionId, migrate: !runtime, openMode: o.shared.openMode, runtime,
       ...(path !== o.path ? { origin: o.path } : {}),
       ...(o.fakeServer ? { connectors: { postgresql: testConnector({ rows: E2E_ROWS, tables: E2E_TABLES, native: E2E_NATIVE }), sqlserver: e2eSqlServer() } } : {}),
       ...(o.odbcScript ? { odbcScript: o.odbcScript } : {}), ...(o.fakeOdbc ? { odbcRunner: e2eOdbcRunner() } : {}),
@@ -132,7 +133,10 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
       onStateChanged: (state) => emit({ event: 'stateChanged', state }),
     });
   } catch (e) {
-    throw bcError(e);
+    // a base saved for runtime that needs an upgrade: the way back is the original .basecraft, not "open it with BaseCraft"
+    const err = bcError(e);
+    if (err.message === 'bc:needsDesigner' && o.path.toLowerCase().endsWith(RUNTIME_EXTENSION)) throw new Error('bc:needsDesignerRuntime');
+    throw err;
   }
   const progress = async (p: ImportProgress) => {
     emit({ event: 'importProgress', ...p });

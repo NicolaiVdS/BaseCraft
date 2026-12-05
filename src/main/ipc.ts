@@ -15,13 +15,15 @@ import { isUiLanguage, resolveUiLanguage } from '../shared/i18n';
 import { catalogs } from '../shared/i18n/catalogs';
 import { regionTag } from '../shared/locale-format';
 import { readNavOptions } from '../shared/nav-view';
-import { RUNTIME } from '../shared/product';
+import { RUNTIME, RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
 import { FILE_EXTENSION } from './db/file-format';
+import { backupName } from './backup-name';
 import { HEARTBEAT_MS, keepAlive, releaseIfOurs } from './db/lock';
 import { isDesignChannel } from './design-channels';
 import { pickSpellLanguage, startWinSpell, winSpellTags, type WinSpell } from './spellcheck';
 import { powershellPath } from './import/access-export';
 import { hasAccessSignature } from './links/access';
+import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type OpenSourceKind } from './open-formats';
 import { DbHost, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
 import { accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
@@ -208,8 +210,8 @@ function sharedOptions(): HostOpen['shared'] {
 
 /** The Runtime's local copies of front-ends on a share (C3 R14); the e2e seam names a local folder that counts as a share for
  *  the copy alone (never packaged). */
-function frontEndCopies(): Pick<HostOpen, 'frontEndCache' | 'frontEndNetworkDirs'> {
-  if (!RUNTIME) return {};
+function frontEndCopies(path: string): Pick<HostOpen, 'frontEndCache' | 'frontEndNetworkDirs'> {
+  if (!isRuntimeBase(path)) return {};
   const share = process.env.BASECRAFT_E2E === '1' && !app.isPackaged ? process.env.BASECRAFT_E2E_NETWORK_DIR : undefined;
   return { frontEndCache: join(dir, 'front-ends'), ...(share ? { frontEndNetworkDirs: [share] } : {}) };
 }
@@ -254,7 +256,7 @@ async function startHost(path: string, create: boolean, sessionId: string): Prom
   };
   try {
     const { host: h } = await DbHost.start({ path, create, ...(create ? { sortOrder: settings.newSortOrder } : {}), appVersion: app.getVersion(), region: region(), sessionId, shared: sharedOptions(),
-      ...frontEndCopies(), ...fakeServer(), ...fakeOdbc(), odbcScript: odbcScript() }, onEvent, () => { if (me) hostCrashed(me); });
+      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), odbcScript: odbcScript() }, onEvent, () => { if (me) hostCrashed(me); });
     me = h;
     await pushCredentials(h);
     return h;
@@ -370,16 +372,16 @@ export function openBase(path: string, create = false): Promise<SessionState> {
   }).finally(() => { opening--; });
 }
 
-/** File › Open on an Access file: a new base beside it, under its name (numbered when taken, never overwriting), is created and
- *  opened; the window then offers the Access import on the file (`accessSource`, a path the import may now read). */
-async function openAccessAsBase(access: string): Promise<SessionState & { accessSource: string }> {
-  if (!hasAccessSignature(access)) throw new Error(`bc:linkUnavailable|cannotOpen|${access}`); // before anything is created
-  const stem = basename(access, extname(access));
-  let target = join(dirname(access), stem + FILE_EXTENSION);
-  for (let n = 1; existsSync(target); n++) target = join(dirname(access), `${stem}${n}${FILE_EXTENSION}`);
-  const state = await openBase(target, true);
-  chosenLinks.add(access);
-  return { ...state, accessSource: access };
+/** File > Open on an Access, Excel, text or SQLite file: a new base beside it, under its name (numbered when taken, never
+ *  overwriting), is created and opened; the window then offers the import of that kind on the file (`importSource`, a path the
+ *  import may now read). */
+async function openSourceAsBase(src: string, kind: OpenSourceKind): Promise<SessionState & { importSource: { kind: OpenSourceKind; path: string } }> {
+  const known = kind === 'access' ? hasAccessSignature(src) : kind === 'sqlite' ? hasSqliteSignature(src) : kind === 'excel' ? hasZipSignature(src) : true;
+  if (!known) throw new Error(`bc:linkUnavailable|cannotOpen|${src}`); // before anything is created
+  const state = await openBase(newBasePath(src), true);
+  chosenLinks.add(src);
+  chosenImports.add(src);
+  return { ...state, importSource: { kind, path: src } };
 }
 
 /**
@@ -582,7 +584,12 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
       if (!w || e.sender !== w.webContents) throw new Error('Unauthorized IPC sender');
       // after an opening or a restart (Stop) in progress: the command-line base, a call issued just after Stop
       // M6; the link dialog's typed login, refused, leaves the key's credential as it was (RemoteSources.probe)
-      return baseOps.then(() => fn(...args)).catch((err: unknown) => { if (ch !== CH.linksInspectServer) forgetRefused(err); throw err; });
+      return baseOps.then(() => {
+        // The rule is the Runtime build's own (design-channels.ts): the same channels stay open for a .basecraftr base (data entry, exports,
+        // nav options, themes, saved exports…), classified by design-channels.test.ts. Per call: the open base changes under a running window.
+        if (isDesignChannel(ch) && isRuntimeBase(host?.opened.path)) throw new Error('bc:runtimeBase'); // a .basecraftr base cannot be designed
+        return fn(...args);
+      }).catch((err: unknown) => { if (ch !== CH.linksInspectServer) forgetRefused(err); throw err; });
     });
   };
   // kept in memory only once written: a failed save leaves getSettings as the file is
@@ -670,9 +677,14 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return p === null ? null : openBase(p, true);
   });
   handle(CH.baseOpen, async (p) => {
-    const path = p === undefined ? await pickOpenPath(await startDir(), RUNTIME ? null : catalog().link.filterAccess) : basePath(p);
+    // the foreign formats depend on the base open now (none open: offered); a runtime window (.basecraftr or the Runtime build) offers none
+    const runtime = isRuntimeBase(host?.opened.path);
+    const c = catalog();
+    const names = runtime ? null : { access: c.link.filterAccess, excel: c.exchange.excelFilter, text: c.importText.filterText, sqlite: c.link.filterSqlite, all: c.importText.filterAll };
+    const path = p === undefined ? await pickOpenPath(await startDir(), names) : basePath(p);
     if (path === null) return null;
-    return !RUNTIME && /\.(accdb|mdb)$/i.test(path) ? openAccessAsBase(path) : openBase(path);
+    const kind = runtime ? null : openSourceKind(path);
+    return kind ? openSourceAsBase(path, kind) : openBase(path);
   });
   handle(CH.baseClose, () => closeBase());
   handle(CH.baseState, () => host?.state ?? null);
@@ -687,6 +699,28 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     await whenIdle();
     await need().saveCopy(p);
     return openBase(p);
+  });
+  // Save for runtime: a checked copy as `.basecraftr`; the base stays open (the copy is for the users, not for the designer).
+  handle(CH.baseSaveRuntime, async () => {
+    need();
+    const current = host!.opened.path;
+    const p = await pickSavePath(basename(current, FILE_EXTENSION) + RUNTIME_EXTENSION, await startDir(), RUNTIME_EXTENSION);
+    if (p === null) return null;
+    if (sameFile(p, current)) throw new Error('bc:sameFile');
+    await whenIdle();
+    await need().saveCopy(p);
+    return p;
+  });
+  // Back Up Database (Access's Save As page): <name>_YYYY-MM-DD.basecraft beside the base, a checked copy; the base stays open.
+  handle(CH.baseBackup, async () => {
+    need();
+    const current = host!.opened.path;
+    const p = await pickSavePath(backupName(current, new Date()), dirname(current));
+    if (p === null) return null;
+    if (sameFile(p, current)) throw new Error('bc:sameFile');
+    await whenIdle();
+    await need().saveCopy(p);
+    return p;
   });
   // Compact and Repair (A6): the renderer has closed every document; a read-only session rejects (ReadOnlyError).
   handle(CH.baseCompact, async () => {

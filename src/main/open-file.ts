@@ -1,8 +1,9 @@
 import { FILE_EXTENSION } from './db/file-format';
+import { RUNTIME_EXTENSION } from '../shared/product';
 
 /** The first argument that is a base file (flags and macOS -psn_* are never one). */
 export function fileArg(argv: string[]): string | null {
-  return argv.slice(1).find((a) => !a.startsWith('-') && a.toLowerCase().endsWith(FILE_EXTENSION)) ?? null;
+  return argv.slice(1).find((a) => !a.startsWith('-') && [FILE_EXTENSION, RUNTIME_EXTENSION].some((e) => a.toLowerCase().endsWith(e))) ?? null;
 }
 
 /** One database = one window (spec 4.1): open here when no base is open, else start a new BaseCraft process. */

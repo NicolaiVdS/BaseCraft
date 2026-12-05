@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LinkFileInfo, LinkResult } from '../../shared/api';
 import { api } from '../bridge';
+import { i18n } from '../i18n';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
 
 /** Picks a file (cancelled: nothing), reads its tables (a file that cannot be linked rejects with its reason), then asks which
@@ -17,6 +18,35 @@ export async function linkTables(modal: ModalApi, first?: LinkFileInfo['kind']):
   return (await modal.custom<true>((close) => (
     <LinkForm header={<SourceHeader path={path} kind={info.kind} />} tables={info.tables} create={(names) => api.links.create(path, names)} onClose={close} />
   ), { titleKey: 'link.title' })) === true;
+}
+
+/** File > Open on a SQLite file: every table starts ticked; each one ticked is linked, then converted to a local table (as Convert to
+ *  Local Table does), so the data is copied. A table that cannot be converted loses its link (this import leaves no link behind),
+ *  the others go on, and a message names the tables not imported and why. True when tables were imported. */
+export async function importSqliteTables(modal: ModalApi, path: string): Promise<boolean> {
+  const info = await api.links.inspect(path);
+  const failed: string[] = [];
+  let imported = 0;
+  const create = async (names: string[]): Promise<LinkResult> => {
+    const r = await api.links.create(path, names);
+    if (!r.ok) return r;
+    for (const n of names) {
+      let why: string;
+      try {
+        const c = await api.links.convert(n);
+        if (c.ok) { imported++; continue; }
+        why = i18n.t(`relations.error.${c.reason}`);
+      } catch (e) { const m = errorMessage(e); why = i18n.t(m.key, m.params); }
+      await api.tables.drop(n).catch(() => {}); // the link of a table not copied
+      failed.push(`${n} (${why})`);
+    }
+    return r;
+  };
+  await modal.custom<true>((close) => (
+    <LinkForm header={<SourceHeader path={path} kind={info.kind} />} tables={info.tables} allPicked okKey="import.server.ok" create={create} onClose={close} />
+  ), { titleKey: 'import.sqlite.title' });
+  if (failed.length) await modal.confirm({ titleKey: 'import.sqlite.title', messageKey: 'import.sqlite.failed', params: { list: failed.join(', ') }, buttons: ['ok'] });
+  return imported > 0;
 }
 
 /** The source the tables come from: a file's path or a server's label, and its kind. */

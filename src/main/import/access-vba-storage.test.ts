@@ -286,6 +286,37 @@ describe('readVbaStorage', () => {
     expect(noStream.modules).toEqual([{ name: 'Std', text: null, reason: 'fileNotRead' }]);
     expect(noStream.codeBehind('form', 'Nom Du Form')).toBeNull();
   });
+  describe('compiled files (ACCDE, MDE)', () => {
+    // the real ACCDE: no `dir`, `__SRP_n` streams, a locked project (the module streams are still there)
+    const files = (extra: Record<string, Buffer>, withDir: boolean) => {
+      const dir = Buffer.concat([rec(0x03, [0xe4, 0x04]), rec(0x19, text('Std')), rec(0x1a, text('S1')), rec(0x31, u32(0)), rec(0x21, u32(0)), rec(0x2b, []), rec(0x10, [])]);
+      const proj = 'ID="{X}"\r\nModule=Std\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\n';
+      return readVbaStorage(reader([
+        { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
+        { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
+        { Id: 5, ParentId: 3, Name: 'PROJECT', Lv: Buffer.from(proj, 'latin1') },
+        ...(withDir ? [{ Id: 6, ParentId: 4, Name: 'dir', Lv: container(dir) }] : []),
+        ...Object.entries(extra).map(([n, b], i) => ({ Id: 10 + i, ParentId: 4, Name: n, Lv: b })),
+      ]));
+    };
+    it('says compiled for a project without dir that holds compiled __SRP streams', () => {
+      const v = files({ S1: Buffer.from([1, 2, 3]), __SRP_0: Buffer.from([1, 2, 3]) }, false);
+      expect(v.refused).toBe('compiled');
+      expect(v.modules).toEqual([{ name: 'Std', text: null, reason: 'compiled' }]);
+    });
+    it('an empty source is not a compiled file', () => {
+      const v = files({ S1: container(text('')) }, true);
+      expect(v.refused).toBeNull();
+      expect(v.modules).toEqual([{ name: 'Std', text: '' }]);
+    });
+    it('a damaged file stays "not read": a damaged source, a missing dir without compiled streams', () => {
+      const damaged = files({ S1: Buffer.from([0x01, 0xff, 0xff, 0x00]) }, true);
+      expect(damaged.refused).toBeNull();
+      expect(damaged.modules).toEqual([{ name: 'Std', text: null, reason: 'fileNotRead' }]);
+      const noDir = files({ S1: container(text('x')) }, false);
+      expect(noDir.refused).toBe('fileNotRead');
+    });
+  });
   it('gives nothing for a file without VBA storage', () => {
     expect(readVbaStorage(reader([]))).toMatchObject({ modules: [], locked: false, refused: null });
     const fixture = path.join(__dirname, '../../../tests/fixtures/access/Ventes.accdb');

@@ -8,6 +8,11 @@
   WriteRegStr SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraft\DefaultIcon" "" "$appExe,0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraft\shell\open\command" "" '"$appExe" "%1"'
   WriteRegNone SHELL_CONTEXT "Software\Classes\.basecraft\OpenWithProgids" "BaseCraftRuntime.basecraft"
+  ; .basecraftr (a base saved for runtime): the full application owns it; the Runtime is only offered in "Open with", never the default.
+  WriteRegStr SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraftr" "" "BaseCraft runtime database"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraftr\DefaultIcon" "" "$appExe,0"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraftr\shell\open\command" "" '"$appExe" "%1"'
+  WriteRegNone SHELL_CONTEXT "Software\Classes\.basecraftr\OpenWithProgids" "BaseCraftRuntime.basecraftr"
   ; The default in either hive: the full application may be installed for all users while the Runtime is per user.
   Push $R8
   Push $R9
@@ -28,6 +33,8 @@
 !macro customUnInstall
   DeleteRegKey SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraft"
   DeleteRegValue SHELL_CONTEXT "Software\Classes\.basecraft\OpenWithProgids" "BaseCraftRuntime.basecraft"
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\BaseCraftRuntime.basecraftr"
+  DeleteRegValue SHELL_CONTEXT "Software\Classes\.basecraftr\OpenWithProgids" "BaseCraftRuntime.basecraftr"
   Push $R8
   ReadRegStr $R8 SHELL_CONTEXT "Software\Classes\.basecraft" ""
   ${If} $R8 == "BaseCraftRuntime.basecraft"

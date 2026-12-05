@@ -8,6 +8,11 @@ import { boundControlWithLabel, TAB_KINDS } from './field-controls';
 
 /** Préfixe des noms de contrôles (designer.ctlPrefix.<genre>) et nom d'une page d'onglet (form.tabPage), traduits par la vue. */
 export interface FormLabels { prefix(kind: ControlKind): string; tabPage(n: number): string }
+/** The words the renderer's formLabels(t) resolves to in the en locale (designer.ctlPrefix.*, form.tabPage). */
+const PREFIX: Record<ControlKind, string> = { label: 'Label', textBox: 'Text', checkBox: 'Check', optionGroup: 'Frame', optionButton: 'Option', comboBox: 'Combo',
+  listBox: 'List', commandButton: 'Command', subform: 'Child', image: 'Image', line: 'Line', rectangle: 'Box', pageBreak: 'PageBreak', tabControl: 'TabCtl', toggleButton: 'Toggle', navigationControl: 'Nav', chart: 'Chart', attachment: 'Attachment' };
+export const LABELS = { prefix: (k: ControlKind) => PREFIX[k], tabPage: (n: number) => `Page${n}` };
+
 export const hidden = (kind: SectionKind): SectionDef => ({ kind, height: 0, props: { Visible: false }, controls: [] });
 
 /** Un formulaire vierge : Détail de 4 cm, en-tête et pied masqués à 0, largeur 16 cm. */

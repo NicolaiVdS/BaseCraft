@@ -86,6 +86,8 @@ const api: BasecraftApi = {
     },
     saveAs: () => ipcRenderer.invoke(CH.baseSaveAs),
     compact: () => ipcRenderer.invoke(CH.baseCompact),
+    saveRuntime: () => ipcRenderer.invoke(CH.baseSaveRuntime),
+    backup: () => ipcRenderer.invoke(CH.baseBackup),
     splitPick: () => ipcRenderer.invoke(CH.baseSplitPick),
     split: (p) => ipcRenderer.invoke(CH.baseSplit, p),
     enableContent: () => ipcRenderer.invoke(CH.baseEnableContent),

@@ -4,7 +4,7 @@ import { sameName } from '../shared/field-types';
 import type { RecordSourceRef, SourceInfo } from '../shared/record-source';
 import { flattenControls, validateDesignDoc, type ControlDef, type ControlKind, type DesignDoc, type SectionKind } from '../shared/design/model';
 import { isColorValue } from '../shared/design/colors';
-import { autoForm } from '../shared/design/auto-form';
+import { autoForm, LABELS } from '../shared/design/auto-form';
 import { instantReport } from '../shared/report/instant';
 import { bareName } from '../shared/report/model';
 import { AGGS, CHART_TYPES, CHART_MAX_AXIS, CHART_MAX_SERIES, CHART_MAX_VALUES, DASHES, DATE_GROUPS, GAPS, isLineWidth, LINE_WIDTH, readChartSpec, SERIES_TYPES } from '../shared/chart/spec';
@@ -22,10 +22,7 @@ type Kind = 'form' | 'report';
 const refuse = (message: string): OpOutcome => ({ ok: false, message });
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The words the renderer's formLabels(t) resolves to in the en locale (designer.ctlPrefix.*, form.tabPage). */
-const PREFIX: Record<ControlKind, string> = { label: 'Label', textBox: 'Text', checkBox: 'Check', optionGroup: 'Frame', optionButton: 'Option', comboBox: 'Combo',
-  listBox: 'List', commandButton: 'Command', subform: 'Child', image: 'Image', line: 'Line', rectangle: 'Box', pageBreak: 'PageBreak', tabControl: 'TabCtl', toggleButton: 'Toggle', navigationControl: 'Nav', chart: 'Chart', attachment: 'Attachment' };
-export const LABELS = { prefix: (k: ControlKind) => PREFIX[k], tabPage: (n: number) => `Page${n}` };
+export { LABELS };
 
 const SECTIONS: Record<Kind, readonly SectionKind[]> = { form: ['formHeader', 'detail', 'formFooter'],
   report: ['reportHeader', 'pageHeader', 'groupHeader', 'detail', 'groupFooter', 'pageFooter', 'reportFooter'] };

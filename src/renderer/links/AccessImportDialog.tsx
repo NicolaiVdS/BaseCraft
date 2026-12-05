@@ -27,7 +27,7 @@ export async function importAccessTables(modal: ModalApi, opened?: string): Prom
 }
 
 // The reason of these lines is shown as it is: a control's Access type, a control's new name (the event kind only picks the sentence)
-const RAW_REASONS = ['designControlReplaced', 'designControlRenamed', 'designEventDropped'];
+const RAW_REASONS = ['designControlReplaced', 'designControlRenamed', 'designEventDropped', 'designSubformMade'];
 
 function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { path: string; info: AccessImportInfo; allPicked: boolean; onClose(v: true | null): void; onImported(): void }) {
   const { t } = useTranslation();

@@ -412,6 +412,26 @@
     "new": "新建",
     "open": "打开",
     "saveAs": "另存为",
+    "saveRuntime": "另存为运行时文件 (.basecraftr)",
+    "saveRuntimeDone": "已另存为运行时文件:{{path}}。请把此文件交给用户:他们用 BaseCraft 以运行时模式(无设计功能)打开。您自己的数据库仍保持打开。",
+    "saveAsPage": {
+      "fileTypes": "文件类型",
+      "saveDatabase": "数据库另存为",
+      "saveObject": "对象另存为",
+      "dbTypes": "数据库文件类型",
+      "advanced": "高级",
+      "basecraft": "BaseCraft 数据库 (*.basecraft)",
+      "basecraftDesc": "默认数据库格式",
+      "runtime": "另存为运行时文件 (*.basecraftr)",
+      "runtimeDesc": "用户运行时无法访问设计视图",
+      "backup": "备份数据库",
+      "backupDesc": "请定期备份重要的数据库。链接表的数据不包含在副本中。",
+      "objectTypes": "数据库对象类型",
+      "objectDesc": "将“{{name}}”另存为新名称的副本。",
+      "noObject": "打开或选择一个对象，以另存为其他名称。",
+      "button": "另存为",
+      "backupDone": "备份已保存：{{path}}"
+    },
     "compact": "压缩和修复",
     "close": "关闭",
     "options": "选项",
@@ -645,6 +665,8 @@
       "newerMajor": "此数据库由更新版本的 BaseCraft 创建。请更新 BaseCraft 后再打开。",
       "needsMigration": "此数据库必须升级，但在只读状态下无法升级。",
       "needsDesigner": "此数据库由早期版本的 BaseCraft 保存。请先用 BaseCraft（完整应用程序）打开一次以升级。",
+      "needsDesignerRuntime": "此运行时数据库由旧版 BaseCraft 保存。请用 BaseCraft 打开原始的 .basecraft 文件进行升级,然后再次使用“文件 › 另存为运行时文件”。",
+      "runtimeBase": "此数据库以运行时模式打开:无法更改其设计。",
       "cannotOpen": "无法打开此文件。",
       "exists": "已存在同名文件。",
       "invalidArgument": "请求无效。",
@@ -2179,6 +2201,7 @@
   "about": {
     "title": "关于 BaseCraft",
     "titleRuntime": "关于 BaseCraft Runtime",
+    "runtimeNotice": "BaseCraft Runtime 将由 BaseCraft 本身取代:请以 .basecraftr 文件分发数据库(文件 › 另存为运行时文件),并让用户安装 BaseCraft。此 Runtime 仅在本版本提供,之后不再发布。",
     "version": "版本 {{version}}",
     "tagline": "秉承 Microsoft Access 精神的桌面数据库应用程序。",
     "licence": "基于 {{licence}} 许可证的自由软件。",
@@ -3282,6 +3305,7 @@
       "skipped": "未导入的列（{{table}}）：{{names}}。"
     },
     "odbc": { "title": "从 ODBC 数据库导入", "dsn": "数据源 (DSN)", "connection": "或连接字符串", "modeImport": "将源数据导入当前数据库的新表中", "modeLink": "通过创建链接表来链接到数据源" },
+    "sqlite": { "title": "从 SQLite 导入", "failed": "以下表未能导入：{{list}}。" },
     "access": {
       "title": "从 Access 导入",
       "fileOnly": "将导入表及其数据。自动编号以外的键、索引和字段规则不会被读取：这些内容由 Microsoft Access 本身读取，需要安装了 Access 的 Windows，或在这样的电脑上导入时保留（“保留导出文件夹”）的导出文件夹。窗体、报表、宏和模块从文件本身读取。",
@@ -3343,6 +3367,7 @@
         "duplicate": "文件中的另一个查询同名",
         "unreadable": "其文本在导出文件夹中缺失",
         "vbaProtected": "VBA 项目受密码保护",
+        "compiled": "该文件已编译 (ACCDE 或 MDE)，其中不包含 VBA 源代码",
         "fileNotRead": "无法从文件中读取"
       },
       "line": {
@@ -3389,6 +3414,7 @@
         "designSourceMissing": "“{{object}}”：其源“{{part}}”未随之导入，请检查它读取的内容。",
         "designSourceNotRead": "“{{object}}”：无法理解其记录源，已留空。",
         "designSubformTable": "“{{object}}”：子窗体直接显示 {{part}}；请将其做成窗体，并选作子窗体的源对象。",
+        "designSubformMade": "“{{object}}”：子窗体直接显示 {{part}}；已创建窗体“{{reason}}”，以数据表形式显示它。",
         "designsOnly": "查询、宏和模块不会被导入。",
         "macrosOnly": "不会导入宏和模块。",
         "macroImported": "宏“{{object}}”已导入。",

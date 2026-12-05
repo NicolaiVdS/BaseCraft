@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import type { ObjectSummary, TableSummary } from '../../shared/api';
 import { formatDateTime, isoToStored } from '../../shared/locale-format';
 import { fold, groupObjects, weekStartOf, type NavGroup, type NavObject, type NavOptions } from '../../shared/nav-view';
-import { design } from '../design/entry';
+import { activeDesign } from '../design/active';
+import { design as designBuild } from '../design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { getClip } from '../exchange/object-clipboard';
 import { pasteClip } from '../exchange/paste';
 import type { AppAction, DocTab } from '../state/app-state';
@@ -49,6 +50,7 @@ interface Props {
 }
 
 export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, onOpenOptions, region, visible, onToggle, dispatch, onSelect, runtime, shortcutMenus, strip, openTabOf, tabs }: Props) {
+  const design = designBuild && activeDesign();   // null for a runtime base (.basecraftr) as in the Runtime build
   const { t } = useTranslation();
   const modal = useModal();
   const [query, setQuery] = useState('');

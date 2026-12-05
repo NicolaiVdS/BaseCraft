@@ -412,6 +412,26 @@
     "new": "Nieuw",
     "open": "Openen",
     "saveAs": "Opslaan als",
+    "saveRuntime": "Opslaan voor runtime (.basecraftr)",
+    "saveRuntimeDone": "Opgeslagen voor runtime: {{path}}. Geef dit bestand aan uw gebruikers: zij openen het met BaseCraft, in runtime-modus (zonder ontwerp). Uw eigen database blijft geopend.",
+    "saveAsPage": {
+      "fileTypes": "Bestandstypen",
+      "saveDatabase": "Database opslaan als",
+      "saveObject": "Object opslaan als",
+      "dbTypes": "Databasebestandstypen",
+      "advanced": "Geavanceerd",
+      "basecraft": "BaseCraft-database (*.basecraft)",
+      "basecraftDesc": "Standaarddatabaseformaat",
+      "runtime": "Opslaan voor runtime (*.basecraftr)",
+      "runtimeDesc": "Gebruikers voeren het uit zonder ontwerptoegang",
+      "backup": "Een back-up van de database maken",
+      "backupDesc": "Maak regelmatig een back-up van belangrijke databases. De gegevens van gekoppelde tabellen staan niet in de kopie.",
+      "objectTypes": "Typen databaseobjecten",
+      "objectDesc": "“{{name}}” opslaan als kopie onder een nieuwe naam.",
+      "noObject": "Open of selecteer een object om het onder een andere naam op te slaan.",
+      "button": "Opslaan als",
+      "backupDone": "Back-up opgeslagen: {{path}}"
+    },
     "compact": "Comprimeren en herstellen",
     "close": "Sluiten",
     "options": "Opties",
@@ -645,6 +665,8 @@
       "newerMajor": "Deze database is gemaakt met een nieuwere versie van BaseCraft. Werk BaseCraft bij om de database te openen.",
       "needsMigration": "Deze database moet worden bijgewerkt, wat onmogelijk is zolang hij alleen-lezen is.",
       "needsDesigner": "Deze database is opgeslagen met een eerdere versie van BaseCraft. Open hem één keer met BaseCraft (de volledige toepassing) om hem bij te werken.",
+      "needsDesignerRuntime": "Deze runtime-database is opgeslagen door een eerdere versie van BaseCraft. Open het oorspronkelijke .basecraft-bestand met BaseCraft om het te upgraden en gebruik daarna opnieuw Bestand › Opslaan voor runtime.",
+      "runtimeBase": "Deze database is geopend in runtime-modus: het ontwerp kan niet worden gewijzigd.",
       "cannotOpen": "Dit bestand kan niet worden geopend.",
       "exists": "Er bestaat al een bestand met deze naam.",
       "invalidArgument": "De aanvraag is ongeldig.",
@@ -2190,6 +2212,7 @@
   "about": {
     "title": "Over BaseCraft",
     "titleRuntime": "Over BaseCraft Runtime",
+    "runtimeNotice": "BaseCraft Runtime wordt vervangen door BaseCraft zelf: verspreid uw databases als .basecraftr-bestanden (Bestand › Opslaan voor runtime) en laat uw gebruikers BaseCraft installeren. Deze Runtime wordt alleen in deze versie geleverd en daarna niet meer gepubliceerd.",
     "version": "Versie {{version}}",
     "tagline": "Desktopdatabasetoepassing in de geest van Microsoft Access.",
     "licence": "Vrije software onder de licentie {{licence}}.",
@@ -3305,6 +3328,7 @@
       "skipped": "Niet geïmporteerde kolommen ({{table}}): {{names}}."
     },
     "odbc": { "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken" },
+    "sqlite": { "title": "Importeren uit SQLite", "failed": "Deze tabellen zijn niet geïmporteerd: {{list}}." },
     "access": {
       "title": "Importeren uit Access",
       "fileOnly": "Tabellen en hun gegevens worden geïmporteerd. Andere sleutels dan een AutoNummering, indexen en veldregels worden niet gelezen: die worden door Microsoft Access zelf gelezen, en daarvoor is Windows met Access nodig, of een exportmap die is bewaard (“De exportmap bewaren”) bij een import op zo'n pc. Formulieren, rapporten, macro's en modules worden uit het bestand zelf gelezen.",
@@ -3366,6 +3390,7 @@
         "duplicate": "een andere query van het bestand heeft dezelfde naam",
         "unreadable": "haar tekst ontbreekt in de exportmap",
         "vbaProtected": "het VBA-project is beveiligd met een wachtwoord",
+        "compiled": "het bestand is gecompileerd (ACCDE of MDE): de VBA-broncode zit er niet in",
         "fileNotRead": "het lezen uit het bestand is mislukt"
       },
       "line": {
@@ -3412,6 +3437,7 @@
         "designSourceMissing": "“{{object}}”: de bron “{{part}}” is niet mee geïmporteerd; controleer wat wordt gelezen.",
         "designSourceNotRead": "“{{object}}”: de recordbron is niet begrepen en blijft leeg.",
         "designSubformTable": "“{{object}}”: een subformulier toont {{part}} rechtstreeks; maak er een formulier van en kies dit als bronobject van het subformulier.",
+        "designSubformMade": "“{{object}}”: een subformulier toont {{part}} rechtstreeks; het formulier “{{reason}}” is gemaakt om het als gegevensblad te tonen.",
         "designsOnly": "Query's, macro's en modules worden niet geïmporteerd.",
         "macrosOnly": "Macro's en modules worden niet geïmporteerd.",
         "macroImported": "Macro “{{object}}” geïmporteerd.",

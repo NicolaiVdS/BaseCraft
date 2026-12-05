@@ -401,3 +401,17 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 .owin-btn:hover { background: var(--hover); }
 .owin-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .owin-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; }
+
+/* Coulisse › Enregistrer sous */
+.bs-saveas { max-width: 960px; }
+.bs-saveas-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--bc-space-5); }
+.bs-saveas-types { flex: 0 0 230px; display: flex; flex-direction: column; gap: 2px; }
+.bs-saveas-choices { flex: 1 1 380px; display: flex; flex-direction: column; gap: var(--bc-space-2); align-items: flex-start; }
+.bs-saveas h2 { margin: var(--bc-space-3) 0 var(--bc-space-2); font-size: 13px; font-weight: 650; color: var(--bc-text-muted); }
+.bs-saveas-types h2 { margin-top: 0; }
+.bs-choice { display: flex; align-items: center; gap: var(--bc-space-3); width: 100%; padding: var(--bc-space-2) var(--bc-space-3); border-radius: var(--bc-radius); text-align: left; }
+.bs-choice:hover { background: var(--hover); }
+.bs-choice.is-active { background: var(--accent-soft); }
+.bs-choice > .ic { width: 20px; height: 20px; color: var(--bc-accent); flex: none; }
+.bs-choice-text { display: flex; flex-direction: column; }
+.bs-choice-name { font-weight: 550; }

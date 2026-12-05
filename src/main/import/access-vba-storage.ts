@@ -222,19 +222,22 @@ function read(r: MDBReader): VbaStorage {
   const info = parseVbaProject(projectText.toString('latin1'));
   // what is said when the sources are not read: the standalone modules are named (the project lists them in clear), without text
   // (which forms and reports have code is not looked for then: `refused` gives the report one line for the whole project)
-  const unread = (locked: boolean): VbaStorage => {
-    const refused = locked ? 'vbaProtected' : 'fileNotRead';
+  const unread = (refused: FileReadFailure): VbaStorage => {
+    const locked = refused === 'vbaProtected';
     return { modules: [...info.standalone].map((name) => ({ name, text: null, reason: refused })), codeBehind: () => null, codeNotRead: () => false, locked, refused };
   };
-  if (isVbaProjectLocked(info.fields)) return unread(true);
+  // An ACCDE or MDE (read from a real one): no `dir` stream, compiled `__SRP_n` streams in its place, and the project reads as locked.
+  // A password-protected project keeps its `dir`, so it is told first.
+  if (storage.bytes(code, 'dir') === null && storage.bytes(code, '__SRP_0') !== null) return unread('compiled');
+  if (isVbaProjectLocked(info.fields)) return unread('vbaProtected');
 
   const dirBytes = storage.bytes(code, 'dir');
   const dirRaw = dirBytes && decompressVba(dirBytes);
   const dirFirst = dirRaw && parseVbaDir(dirRaw);
-  if (!dirRaw || !dirFirst) return unread(false);
+  if (!dirRaw || !dirFirst) return unread('fileNotRead');
   const decoder = dirFirst.codePage === null ? null : codePageDecoder(dirFirst.codePage);
   const dir = decoder ? parseVbaDir(dirRaw, (b) => decoder(b)) : dirFirst;
-  if (!dir) return unread(false);
+  if (!dir) return unread('fileNotRead');
   // the names of the PROJECT stream are written in the project's code page, like the sources (the fields read above for the
   // lock are plain ASCII): decoded as Latin-1, a name holding « œ » or « ’ » would not match its module
   const documentNames = decoder ? parseVbaProject(decoder(projectText)).documents : info.documents;

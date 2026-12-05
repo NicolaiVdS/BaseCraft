@@ -6,6 +6,7 @@ import type { DesignDoc } from '../../shared/design/model';
 import { defaultProps, type FieldDef } from '../../shared/field-types';
 import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { getObject, saveObject } from '../db/objects';
+import * as objects from '../db/objects';
 import { createTable } from '../db/schema';
 import { readAccessExport, readExportDesigns } from './access-export';
 import { importDesigns } from './access-designs';
@@ -15,6 +16,12 @@ import * as converter from '../../shared/access-design';
 vi.mock('../../shared/access-design', async (orig) => {
   const real = await orig<typeof import('../../shared/access-design')>();
   return { ...real, convertAccessDesign: vi.fn(real.convertAccessDesign) };
+});
+
+vi.mock('../db/objects', async (orig) => {
+  const real = await orig<typeof import('../db/objects')>();
+  // a holder named Boom fails on its second save (the one after the sources are resolved)
+  return { ...real, saveObject: vi.fn((...a: Parameters<typeof real.saveObject>) => (a[1] === 'form' && a[2] === 'Boom' && a[4] != null ? { ok: false } as ReturnType<typeof real.saveObject> : real.saveObject(...a))) };
 });
 
 const memoryBase = () => { const db = new DatabaseSync(':memory:'); registerFunctions(db); for (const ddl of SYSTEM_DDL) db.exec(ddl); return db; };
@@ -44,8 +51,8 @@ describe('importDesigns', () => {
     expect(def(db, 'form', 'FClients').recordSource).toEqual({ kind: 'table', name: 'Clients' });
     expect(def(db, 'report', 'ECommandes').recordSource).toEqual({ kind: 'table', name: 'Commandes' });
     const codes = r.lines.map((l) => l.code);
-    expect(codes).toEqual(expect.arrayContaining(['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformTable', 'designPropertiesIgnored', 'designPageDefault']));
-    expect(r.lines.find((l) => l.code === 'designSubformTable')).toEqual({ code: 'designSubformTable', object: 'FClients', part: 'Table.Commandes' });
+    expect(codes).toEqual(expect.arrayContaining(['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformMade', 'designPropertiesIgnored', 'designPageDefault']));
+    expect(r.lines.find((l) => l.code === 'designSubformMade')).toEqual({ code: 'designSubformMade', object: 'FClients', part: 'Table.Commandes', reason: 'Commandes subform' });
     expect(r.lines.find((l) => l.code === 'designPropertiesIgnored' && l.object === 'FClients')!.part).toMatch(/^\w+ \(\d+\)(, \w+ \(\d+\))*$/);
   });
   it('renamed tables, queries and forms are followed', () => {
@@ -64,6 +71,47 @@ describe('importDesigns', () => {
     expect(r.forms).toEqual([{ name: 'F', remote: 'F' }, { name: 'Sub1', remote: 'Sub' }]);
     expect(r.lines).toContainEqual({ code: 'formImported', object: 'Sub1', part: 'Sub' });
     expect(r.lines.some((l) => l.code === 'designSourceMissing')).toBe(false);
+  });
+  it('a subform showing a table or query directly gets a datasheet form, shared by the subforms of the same source', () => {
+    saveObject(db, 'query', 'Q1', { formatVersion: '1.0', sql: 'SELECT Client FROM Commandes' }, null);
+    const sub = (n: string, src: string) => ['Begin Subform', ` Name ="${n}"`, ` SourceObject ="${src}"`, ' LinkChildFields ="Client"', ' LinkMasterFields ="Nom"', 'End'].join('\n');
+    const r = importDesigns(db, [withControls('F', 'Clients', [sub('S1', 'Table.Commandes'), sub('S2', 'Table.Commandes'), sub('S3', 'Query.Q'), sub('S4', 'Table.Gone')].join('\n'))],
+      { tables: [{ remote: 'Clients', name: 'Clients' }, { remote: 'Commandes', name: 'Commandes' }], queries: [{ remote: 'Q', name: 'Q1' }] });
+    const p = (n: string) => def(db, 'form', 'F').sections[0]!.controls.find((c) => c.name === n)!.props;
+    expect(p('S1').SourceObject).toBe('Commandes subform');
+    expect(p('S2').SourceObject).toBe('Commandes subform');
+    expect(p('S3').SourceObject).toBe('Q1 subform');
+    expect(p('S1').LinkChildFields).toBe('Client');
+    expect(p('S4').SourceObject).toBe('');
+    const made = def(db, 'form', 'Commandes subform');
+    expect(made.recordSource).toEqual({ kind: 'table', name: 'Commandes' });
+    expect(made.props.DefaultView).toBe('datasheet');
+    expect(made.sections.flatMap((s) => s.controls).filter((c) => c.props.ControlSource).map((c) => c.props.ControlSource)).toEqual(expect.arrayContaining(['Client', 'Produit']));
+    expect(def(db, 'form', 'Q1 subform').recordSource).toEqual({ kind: 'query', name: 'Q1' });
+    expect(r.forms.map((x) => x.name)).toEqual(['F']);
+    expect(r.lines.filter((l) => l.code === 'designSubformMade').map((l) => [l.object, l.part, l.reason])).toEqual([['F', 'Table.Commandes', 'Commandes subform'], ['F', 'Table.Commandes', 'Commandes subform'], ['F', 'Query.Q', 'Q1 subform']]);
+    expect(r.lines.filter((l) => l.code === 'designSubformTable').map((l) => l.part)).toEqual(['Table.Gone']);
+  });
+  it('no datasheet form for a subreport, nor for a parameter query', () => {
+    saveObject(db, 'query', 'P', { formatVersion: '1.0', sql: 'PARAMETERS p Text; SELECT Client FROM Commandes WHERE Client = [p]' }, null);
+    const sub = (src: string) => ['Begin Subform', ' Name ="S"', ` SourceObject ="${src}"`, 'End'].join('\n');
+    const known = { tables: [{ remote: 'Clients', name: 'Clients' }, { remote: 'Commandes', name: 'Commandes' }], queries: [{ remote: 'P', name: 'P' }] };
+    const rep: ExportDesign = { kind: 'report', name: 'R', text: ['Begin Report', ' RecordSource ="Clients"', ' Begin', '  Begin Section', '   Begin', sub('Table.Commandes'), '   End', '  End', ' End', 'End'].join('\n') };
+    const r = importDesigns(db, [rep, withControls('F', 'Clients', sub('Query.P'))], known);
+    expect(r.lines.filter((l) => l.code === 'designSubformTable').map((l) => [l.object, l.part])).toEqual([['R', 'Table.Commandes'], ['F', 'Query.P']]);
+    expect(r.lines.some((l) => l.code === 'designSubformMade')).toBe(false);
+    expect(objects.listObjects(db, 'form').map((o) => o.name)).toEqual(['F']);
+  });
+  it('a datasheet form made for a holder that then fails is deleted, one a surviving holder uses is kept', () => {
+    const sub = ['Begin Subform', ' Name ="S"', ' SourceObject ="Table.Commandes"', 'End'].join('\n');
+    const known = { tables: [{ remote: 'Clients', name: 'Clients' }, { remote: 'Commandes', name: 'Commandes' }], queries: [] };
+    const r = importDesigns(db, [withControls('Boom', 'Clients', sub)], known);
+    expect(r.forms).toEqual([]);
+    expect(objects.listObjects(db, 'form')).toEqual([]);
+    const r2 = importDesigns(db, [withControls('Boom', 'Clients', sub), withControls('Ok', 'Clients', sub)], known);
+    expect(r2.forms.map((x) => x.name)).toEqual(['Ok']);
+    expect(objects.listObjects(db, 'form').map((o) => o.name).sort()).toEqual(['Commandes subform', 'Ok']);
+    expect(def(db, 'form', 'Ok').sections[0]!.controls[0]!.props.SourceObject).toBe('Commandes subform');
   });
   it('a source this import did not bring is flagged, present in the target or not', () => {
     createTable(db, { name: 'Stock', fields: [text('X')] });

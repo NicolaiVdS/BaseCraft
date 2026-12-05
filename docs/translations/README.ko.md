@@ -81,7 +81,7 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 | 단계 | 내용 |
 |---|---|
 | **A — Excel 대체** ✅ | 테이블, 관계와 식, 쿼리(QBE + SQL), 폼, PDF 내보내기가 있는 보고서, CSV/Excel 가져오기 및 내보내기, 설치 프로그램 |
-| **B — 자동화와 배포** ✅ | 이벤트, 매크로, AutoExec, BaseCraft Runtime(디자인 접근 없이 데이터베이스 실행) |
+| **B — 자동화와 배포** ✅ | 이벤트, 매크로, AutoExec, 런타임 모드(`.basecraftr`: 디자인 접근 없이 데이터베이스 실행) |
 | **C — 함께 작업** ✅ | PostgreSQL, SQL Server, SQLite, Access의 연결 테이블, 분할 데이터베이스와 낙관적 잠금이 적용된 공유 데이터 파일, 패스스루 쿼리, 서버로의 마이그레이션 마법사 |
 | **D — Python** ✅ | VBA 대신 BaseCraft 개체를 다루는 Python 코드(Pyodide): 모듈, 직접 실행 창, 이벤트, 식 안의 Python 함수, 매크로를 Python으로 변환 |
 | **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 폼, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 Python으로 변환(변환할 수 없는 부분은 TODO로 표시), 가져오기 보고서 포함. 모든 것을 파일 자체에서 읽습니다(Windows, macOS, Linux. 보호된 VBA 프로젝트는 읽지 않음). Microsoft Access(Windows)나 그것으로 만든 내보내기 폴더도 계속 사용할 수 있습니다 |
@@ -98,25 +98,23 @@ BaseCraft는 무료 오픈 소스 소프트웨어입니다([AGPL-3.0](../../LICE
 - **macOS(Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` 또는 `.zip`, Apple의 서명 및 공증을 받았습니다. macOS에서 경고 없이 열립니다(Mac에서 0.8.0 버전으로 확인했습니다).
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`(`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage`(실행 권한을 부여한 다음 실행) 또는 `.tar.gz`. ARM64용도 제공됩니다: `-linux-arm64.deb`, `-linux-arm64.AppImage`, `-linux-arm64.tar.gz`. **아직 ARM 기기에서 테스트하지 않았습니다.** 문제가 있으면 이슈로 알려 주세요.
 
-### BaseCraft Runtime
+### 런타임 모드: `.basecraftr` 파일
 
-BaseCraft Runtime은 디자인 접근 없이 데이터베이스를 실행합니다. 디자인 보기도 디자인 도구도 없습니다. 만들어 둔 데이터베이스를 사용하기만 하는 사람들에게 배포할 수 있습니다. 전체 애플리케이션과 마찬가지로 무료입니다. 별도의 제품이며 전용 설치 프로그램 `BaseCraft-Runtime-x.y.z-<os>-<arch>`가 있고, Windows(`.exe` 또는 `.zip`), Linux(`.deb`, `.AppImage` 또는 `.tar.gz`), Apple 실리콘 macOS(`.dmg` 또는 `.zip`)용으로 제공됩니다. 두 제품은 나란히 설치할 수 있습니다.
+Access의 `.accdr`와 마찬가지로, 확장명 **`.basecraftr`**로 저장한 데이터베이스는 BaseCraft에서 **런타임 모드**로 열립니다. 디자인 보기도 디자인 도구도 없고, Access 가져오기도 없으며, 실행 모드가 항상 켜져 있고, Shift 키로 시작 옵션을 건너뛸 수도 없습니다. 파일 형식은 `.basecraft`(일반 SQLite 데이터베이스)와 같으므로 사용자가 설치할 것은 BaseCraft뿐입니다. BaseCraft는 무료입니다.
 
-- **Windows:** `.basecraft`는 전체 애플리케이션이 유지합니다. 두 제품이 모두 설치되어 있으면 설치 순서와 관계없이 더블 클릭 시 전체 애플리케이션이 열립니다. 한 가지 예외는 Runtime이 현재 사용자 전용으로, 전체 애플리케이션이 모든 사용자용으로 설치된 경우로, 이때는 Runtime이 파일을 엽니다. BaseCraft Runtime은 *연결 프로그램*(« Ouvrir avec ») 목록에 나타납니다. 단독으로 설치된 경우에만 더블 클릭으로 `.basecraft` 파일을 엽니다. 전체 애플리케이션을 제거하고 Runtime만 남기면 다음 더블 클릭 때 Windows가 사용할 애플리케이션을 물으니, BaseCraft Runtime을 선택하세요.
-- **Linux:** 두 제품 모두 `application/x-basecraft`를 선언합니다. 기본값은 데스크톱 환경이 정합니다. 확인하거나 바꾸려면 `xdg-mime query default application/x-basecraft` 또는 `xdg-mime default basecraft.desktop application/x-basecraft`(Runtime은 `basecraft-runtime.desktop`)를 실행하세요.
-- **macOS:** 전체 애플리케이션과 마찬가지로 Runtime은 Apple의 서명 및 공증을 받았습니다. `.basecraft` 파일의 대체 앱으로 등록되므로 기본 앱은 전체 애플리케이션으로 유지되며, *정보 가져오기 › 다음으로 열기*에서 바꿀 수 있습니다.
-
-#### BaseCraft Runtime으로 데이터베이스 배포하기
-
-1. **데이터베이스를 준비합니다.** BaseCraft(전체 응용 프로그램)의 파일 › 옵션 › 현재 데이터베이스에서 **응용 프로그램 제목**을 설정하고, **양식 표시**에서 열 때 표시할 양식을 선택합니다. 사용자가 양식 안에만 머물러야 한다면 **탐색 창 표시**를 해제합니다. `AutoExec`라는 이름의 매크로는 열 때마다 시작 양식 다음에 실행됩니다.
-2. **Runtime 없이 미리 확인합니다.** **실행 모드로 열기**를 선택한 다음 데이터베이스를 닫고 다시 엽니다. 여는 동안 Shift 키를 누르고 있으면 시작 옵션을 건너뜁니다. BaseCraft Runtime에는 이 우회 방법이 없습니다.
-3. **각 워크스테이션에 BaseCraft Runtime을 설치합니다.** [Releases 페이지](https://github.com/gdsolutions-dev/BaseCraft/releases)에서 받을 수 있습니다.
-4. **`.basecraft` 파일을 사용자에게 전달합니다.** Runtime만 설치된 경우 두 번 클릭하여 열고, 그렇지 않으면 *연결 프로그램*으로 엽니다.
+1. **데이터베이스를 준비합니다.** BaseCraft의 파일 › 옵션 › 현재 데이터베이스에서 **응용 프로그램 제목**을 설정하고, **양식 표시**에서 열 때 표시할 양식을 선택합니다. 사용자가 양식 안에만 머물러야 한다면 **탐색 창 표시**를 해제합니다. `AutoExec`라는 이름의 매크로는 열 때마다 시작 양식 다음에 실행됩니다.
+2. **미리 확인합니다.** **실행 모드로 열기**를 선택한 다음 데이터베이스를 닫고 다시 엽니다. 여는 동안 Shift 키를 누르고 있으면 시작 옵션을 건너뜁니다.
+3. **런타임용으로 저장합니다.** 파일 › **런타임용으로 저장 (.basecraftr)**. 검증된 복사본을 만들고, 작업 중인 데이터베이스는 열린 채로 둡니다. 디자인할 때 쓸 `.basecraft` 파일은 보관하세요.
+4. **`.basecraftr` 파일을 사용자에게 전달합니다.** 사용자는 [Releases 페이지](https://github.com/gdsolutions-dev/BaseCraft/releases)에서 BaseCraft를 설치합니다. 두 번 클릭하면 런타임 모드로 열립니다(BaseCraft가 `.basecraftr`를 등록하며, Linux에서는 `application/x-basecraft-runtime`을 선언합니다).
 5. **매크로와 실행 쿼리:** 각 사용자가 **콘텐츠 사용**을 한 번 클릭하거나, 관리자가 폴더를 신뢰할 수 있는 폴더로 지정합니다(아래 참조).
-6. **여러 사용자:** **데이터베이스 분할**로 데이터베이스를 분할한 다음 데이터 파일과 프런트 엔드를 공유 폴더에 둡니다. Runtime은 로컬 복사본에서 프런트 엔드를 엽니다. 공유 폴더의 프런트 엔드를 교체하면 각 워크스테이션이 다음에 열 때 새 버전을 가져옵니다.
-7. **BaseCraft를 업데이트한 후:** 전체 응용 프로그램으로 데이터베이스를 한 번 엽니다. BaseCraft Runtime은 데이터베이스 형식을 업그레이드하지 않으며, 업그레이드가 필요한 데이터베이스는 열지 않습니다.
+6. **여러 사용자:** **데이터베이스 분할**로 데이터베이스를 분할한 다음 데이터 파일과 프런트 엔드를 공유 폴더에 둡니다. 프런트 엔드는 런타임용으로 저장하세요. BaseCraft는 공유 폴더의 `.basecraftr` 프런트 엔드를 로컬 복사본에서 엽니다. 공유 폴더의 프런트 엔드를 교체하면 각 워크스테이션이 다음에 열 때 새 버전을 가져옵니다.
+7. **BaseCraft를 업데이트한 후:** `.basecraft`를 한 번 열어 업그레이드한 다음 다시 런타임용으로 저장합니다. `.basecraftr` 데이터베이스는 형식을 업그레이드하지 않으며, 업그레이드가 필요하면 열지 않습니다.
 
-BaseCraft Runtime은 디자인 변경을 막을 뿐 데이터를 보호하지는 않습니다. `.basecraft` 파일은 여전히 일반 SQLite 데이터베이스이며, 데이터베이스에서 숨기지 않는 한 탐색 창에 모든 개체가 표시됩니다.
+런타임 모드는 디자인 변경을 막을 뿐 데이터를 보호하지는 않습니다. `.basecraftr` 파일은 여전히 일반 SQLite 데이터베이스이며, 데이터베이스에서 숨기지 않는 한 탐색 창에 모든 개체가 표시됩니다. Access에서는 `.accdb`의 이름을 `.accdr`로 바꾸지만, BaseCraft에서는 파일 › 런타임용으로 저장을 사용합니다. 검증된 복사본(`VACUUM INTO`)을 만들고 `.basecraft`는 디자인용으로 열린 채로 둡니다.
+
+#### BaseCraft Runtime(별도 제품): 대체됨
+
+별도 제품인 **BaseCraft Runtime**(`BaseCraft-Runtime-x.y.z-<os>-<arch>`)은 **BaseCraft와 `.basecraftr`로 대체되었습니다**. 사용자를 옮길 수 있도록 이번 릴리스에서는 계속 배포하지만, **다음 릴리스부터는 배포하지 않습니다**. `.basecraftr` 파일도 열 수 있습니다(Windows에서는 *연결 프로그램* 목록에 나타나며 기본 앱은 되지 않고, Linux와 macOS에서는 보조 애플리케이션입니다). `.basecraftr`와 BaseCraft로 옮기세요.
 
 ### 매크로, 실행 쿼리, 신뢰할 수 있는 폴더
 
@@ -147,7 +145,7 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip, in dist-runtime/ (run on Windows)
+npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
 npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 

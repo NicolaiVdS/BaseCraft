@@ -35,6 +35,11 @@ export function startupUi(o: StartupOptions, runtime = RUNTIME): StartupUi {
   };
 }
 
+let runtimeNow = RUNTIME;
+/** Whether the open base is a runtime base (the Runtime product, or a .basecraftr file): App publishes it at each opening. */
+export function isRuntimeNow(): boolean { return runtimeNow; }
+export function publishRuntime(runtime: boolean): void { runtimeNow = runtime; }
+
 let current = baseUi();
 /** The UI App shows now, for code that is not under App (a datasheet): App publishes it wherever it sets its own. */
 export function currentUi(): StartupUi { return current; }
@@ -60,10 +65,10 @@ export interface StartupDeps {
 }
 
 /** R3 steps 2–4; bypass: nothing. Resolves whether AutoExec stopped on a blocked action (R6). */
-export async function runStartup(o: StartupOptions, autoExec: string | null, bypass: boolean, d: StartupDeps): Promise<{ autoExecBlocked: boolean }> {
+export async function runStartup(o: StartupOptions, autoExec: string | null, bypass: boolean, d: StartupDeps, runtime = RUNTIME): Promise<{ autoExecBlocked: boolean }> {
   const none = { autoExecBlocked: false };
   if (bypass) return none;
-  d.setUi(startupUi(o));
+  d.setUi(startupUi(o, runtime));
   d.setNav(o.showNavPane && !o.runMode);   // run mode hides the Navigation Pane (R10)
   if (o.startupForm) {
     const r = await d.openForm(o.startupForm);

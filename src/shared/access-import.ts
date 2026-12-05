@@ -36,6 +36,7 @@ export type ReportCode =
   | 'designPageDefault'   // approximated object: a report whose page setup was not read
   | 'designSourceMissing' // approximated object, part: a source this import did not bring (absent: the record source was not understood)
   | 'designSubformTable'  // approximated object, part: `Table.X` or `Query.X` shown by a subform
+  | 'designSubformMade'   // approximated object, part: `Table.X` or `Query.X` shown by a subform, reason: the datasheet form made for it
   | 'macroImported'       // carried      object: macro's name here, part: its name in Access when it changed
   | 'macroActionComment'  // approximated object: the macro (or the form or report holding an embedded one), part: `<Owner>.<Event>: <Action>` or `<Action>`, n: how many
   | 'macroElseLost'       // approximated object: as above — the Else blocks of the macro are not carried
@@ -68,7 +69,7 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
   querySkipped: 'ignored', formsOnly: 'ignored',
   formImported: 'carried', reportImported: 'carried', designSkipped: 'ignored', designPropertiesIgnored: 'ignored', designControlReplaced: 'approximated',
   designEventDropped: 'ignored', designExpressionKept: 'approximated', designSectionDropped: 'ignored', designControlRenamed: 'approximated',
-  designPageDefault: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
+  designPageDefault: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', designSubformMade: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
   macroImported: 'carried', macroActionComment: 'approximated', macroElseLost: 'approximated', macroConditionKept: 'approximated', macroNotConverted: 'approximated',
   macroArgumentDropped: 'approximated', macroSkipped: 'ignored', moduleConverted: 'approximated', moduleNotConverted: 'approximated', moduleSkipped: 'ignored', vbaSkipped: 'ignored', codeBehindConverted: 'approximated',
   codeBehindSkipped: 'ignored', designEventProcedure: 'approximated', noQueries: 'ignored', noDesigns: 'ignored', noQueriesDesigns: 'ignored',
@@ -102,7 +103,7 @@ export const lineKey = ({ code, object, part, reason }: ReportLine): string =>
 
 // A reason is a code: shown as the text the Relationships window or the table designer already has, or as this report's own
 const OWN_REASONS = ['tableNotImported', 'violations', 'defaultValue', 'validationRule', 'inputMask', 'lookup',
-  'unknownFunction', 'dataDefinition', 'notRead', 'notBound', 'nameInvalid', 'duplicate', 'unreadable', 'nameTaken', 'nameTooLong', 'notSaved', 'vbaProtected', 'fileNotRead'];
+  'unknownFunction', 'dataDefinition', 'notRead', 'notBound', 'nameInvalid', 'duplicate', 'unreadable', 'nameTaken', 'nameTooLong', 'notSaved', 'vbaProtected', 'fileNotRead', 'compiled'];
 /** The text key of the reason `reason` of a line of code `code`. */
 export const reasonKey = (code: string, reason: string): string =>
   (code === 'designSkipped' || code === 'macroSkipped' || code === 'moduleSkipped') && (reason === 'notRead' || reason === 'duplicate') ? `import.report.reason.design_${reason}`

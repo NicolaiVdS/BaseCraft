@@ -23,13 +23,13 @@ type Done = Extract<ImportResult, { ok: true }>;
 /** pendingRow(table): a datasheet of that table has a row being edited (the import is then refused). */
 /** queries: their names are taken too (tables and queries share one namespace). */
 /** appendTo: "Append to this table" preselected on that table (Navigation Pane › Import › Text File). */
-interface Props { source?: 'text' | 'excel' | 'xml'; tables: TableSummary[]; queries: string[]; pendingRow(table: string): boolean; onClose(): void; onImported(r: { table: string }): void; appendTo?: string }
+interface Props { source?: 'text' | 'excel' | 'xml'; tables: TableSummary[]; queries: string[]; pendingRow(table: string): boolean; onClose(): void; onImported(r: { table: string }): void; appendTo?: string; file?: string }
 
 const DELIMS: [string, string][] = [['\t', 'tab'], [';', 'semicolon'], [',', 'comma'], [' ', 'space']];
 const INDEXED = ['no', 'yesDuplicates', 'yesNoDuplicates'] as const;
 const ENCODING_LABEL: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16 LE' };
 
-export function ImportTextWizard({ source = 'text', tables: all, queries, pendingRow, onClose, onImported, appendTo }: Props) {
+export function ImportTextWizard({ source = 'text', tables: all, queries, pendingRow, onClose, onImported, appendTo, file: given }: Props) {
   const tables = all.filter((x) => !x.link); // appended to: local tables only (C1); a new table's name is checked against all
   const { t } = useTranslation();
   const showError = useErrorDialog();
@@ -37,7 +37,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
   const body = useRef<HTMLDivElement>(null);
   const seq = useRef(0); // only the latest preview request counts
   const touched = useRef(new Set<number>()); // columns whose Indexed the user chose: AutoIndex leaves them alone
-  const [path, setPath] = useState('');
+  const [path, setPath] = useState(given ?? ''); // `given`: the file File > Open made a base from
   const [loaded, setLoaded] = useState<string | null>(null);
   const [pv, setPv] = useState<TextPreview | null>(null);
   const [spec, setSpec] = useState<ImportSpec | null>(null);

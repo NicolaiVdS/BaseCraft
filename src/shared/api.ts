@@ -280,7 +280,7 @@ export interface CascadeChild { table: string; effect: 'deleted' | 'modified' }
 export interface RelationsLayout { tables: Record<string, { x: number; y: number }> }
 
 // Errors cross IPC as rejections whose message contains `bc:<code>`:
-// bc:exists, bc:notBasecraft, bc:newerMajor, bc:needsMigration, bc:needsDesigner (the Runtime never migrates), bc:cannotOpen (base.create/open),
+// bc:exists, bc:notBasecraft, bc:newerMajor, bc:needsMigration, bc:needsDesigner (the Runtime never migrates), bc:needsDesignerRuntime (the same for a .basecraftr base), bc:runtimeBase (a design call on a runtime base), bc:cannotOpen (base.create/open),
 // bc:readOnly (rows writes, relations layout), bc:unsupportedTable (rows.*, sources.*), bc:notFound (objects.get, sources.* on a missing table; a query's missing table or query: bc:notFound|unknownSource|<name>),
 // bc:corruptObject (objects.get of a definition that is not a JSON object), bc:needsRecovery / bc:cannotOpen (data access without a
 // readable connection), bc:noBase, bc:invalidArgument, bc:badIcon (app.setWindowIcon; also thrown by the renderer's iconPng), bc:fontMissing / bc:writeFailed / bc:printFailed (reports.*).
@@ -397,6 +397,8 @@ export const CH = {
   exchangeSavedImportDelete: 'bc:exchange:savedImportDelete',
   baseSaveAs: 'bc:base:saveAs',
   baseCompact: 'bc:base:compact',
+  baseSaveRuntime: 'bc:base:saveRuntime',
+  baseBackup: 'bc:base:backup',
   baseSplitPick: 'bc:base:splitPick',
   baseSplit: 'bc:base:split',
   baseEnableContent: 'bc:base:enableContent',
@@ -513,8 +515,8 @@ export interface BasecraftApi {
   };
   base: {
     create(): Promise<SessionState | null>;
-    /** `accessSource`: an Access file was picked; a new base was made beside it and the window opens the Access import on it. */
-    open(path?: string): Promise<(SessionState & { accessSource?: string }) | null>;
+    /** `importSource`: an Access, Excel, text or SQLite file was picked; a new base was made beside it and the window opens that import on it. */
+    open(path?: string): Promise<(SessionState & { importSource?: { kind: 'access' | 'excel' | 'text' | 'sqlite'; path: string } }) | null>;
     close(): Promise<void>;
     state(): Promise<SessionState | null>;
     takeOverLock(): Promise<SessionState | null>;
@@ -529,6 +531,12 @@ export interface BasecraftApi {
     /** File › Save As (A6): a checked copy of the base at the path chosen in the save dialog, which then becomes the open base
      *  (recent files). null: cancelled. Rejects bc:sameFile (the open file), bc:targetInUse (open elsewhere), bc:copyCorrupt, bc:copyFailed. Allowed read-only. */
     saveAs(): Promise<SessionState | null>;
+    /** Save for runtime: a checked copy as a `.basecraftr` file (the full application opens it in runtime mode); the current base stays open.
+     *  The path saved; null: cancelled. Rejects bc:sameFile, bc:targetInUse, bc:copyCorrupt, bc:copyFailed. Allowed read-only. */
+    saveRuntime(): Promise<string | null>;
+    /** Back Up Database: a checked copy named `<name>_YYYY-MM-DD.basecraft` proposed beside the base; the base stays open. The path saved; null: cancelled.
+     *  Rejects as saveRuntime. */
+    backup(): Promise<string | null>;
     /** Compact and Repair (A6): the renderer has closed every document first. Rejects bc:readOnly, bc:copyFailed, bc:reopenFailed (the base is then closed). */
     compact(): Promise<CompactResult>;
     /** Split Database (C3 R13): the data file's path, chosen in the save dialog (the base's folder, `<name>_donnees.basecraft`
