@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest something BaseCraft should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: The task you are trying to get done, not only the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: access
+    attributes:
+      label: How do you do it in Microsoft Access today?
+      description: If it is an Access feature, its name and how you use it.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, examples, alternatives you have tried.
