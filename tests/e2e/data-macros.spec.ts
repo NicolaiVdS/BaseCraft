@@ -30,7 +30,7 @@ const getMacros = (page: Page): Promise<DataMacros> => page.evaluate(() => (wind
 const rows = async (page: Page, table: string) =>
   (await page.evaluate((n) => (window as any).basecraft.rows.page(n, { offset: 0, limit: 100 }), table)).rows.map((r: { values: unknown[] }) => r.values) as unknown[][];
 const canvas = (page: Page) => page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox().then((b) => b!);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 async function openSheet(page: Page) {
   await page.getByTestId('nav-item-Clients').dblclick();
   await expect(page.getByTestId('datasheet').getByTestId('data-grid-canvas')).toBeVisible();

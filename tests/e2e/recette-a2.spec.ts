@@ -16,8 +16,8 @@ const HEADER = 34, ROW = 30;
 /** The datasheet shown: the other tabs' datasheets stay mounted, hidden, with the same test ids. */
 const view = (page: Page) => page.locator('.datasheet:visible');
 const cell = (page: Page, col: number, row: number) => view(page).getByTestId(`glide-cell-${col + 1}-${row}`);
-const textEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
-const anyEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input');
+const textEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
+const anyEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])');
 const count = (page: Page) => view(page).getByTestId('nav-record-count');
 const rowsOf = async (page: Page, table: string) =>
   ((await page.evaluate((n) => (window as any).basecraft.rows.page(n, { offset: 0, limit: 100 }), table)).rows as { values: unknown[] }[]).map((r) => r.values);

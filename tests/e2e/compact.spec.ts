@@ -22,7 +22,7 @@ function nomsInFile(base: string): unknown[] {
   try { return db.prepare('SELECT Nom FROM Clients ORDER BY rowid').all().map((r) => (r as { Nom: unknown }).Nom); } finally { db.close(); }
 }
 const backups = (base: string) => readdirSync(dirname(base)).filter((f) => f.includes('.backup-'));
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 
 /** A new record in the open Clients datasheet with Âge only (Nom is required): the row stays pending, invalid. */
 async function invalidPendingRow(page: Page) {

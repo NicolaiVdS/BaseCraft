@@ -14,7 +14,7 @@ const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.jso
 const MARKER = 44, HEADER = 34, ROW = 30;
 
 const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 /** Selects cell (col, row): a click on the row's first cell, then the arrows. */
 async function selectCell(page: Page, col: number, row: number) {
   const b = (await page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox())!;

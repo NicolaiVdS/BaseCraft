@@ -183,15 +183,15 @@ export function decryptVbaData(hex: string): Buffer | null {
   return out;
 }
 
-/** True when the PROJECT stream says the project is protected. CMG holds the ProjectProtectionState (MS-OVBA 2.3.1.16), a
- *  4-byte flags value encrypted as 2.4.3.2 says; any state other than 0, a CMG that cannot be decrypted, or a DPB or GC
- *  without a CMG, counts as locked: nothing is read then. */
+/** True when the project is locked for viewing (Access: VBA project properties, « Lock project for viewing »), read on real files
+ *  of both settings: the lock is the ProjectVisibilityState, the GC field (MS-OVBA 2.3.1.17, same encryption as 2.4.3.2): 0xFF visible,
+ *  0 locked. A password alone (CMG state 4, DPB) leaves the code visible in Access, so it is read: the sources are stored without
+ *  encryption either way. A GC that cannot be decrypted or holds another value counts as locked; no GC: locked only if CMG or DPB is there. */
 export function isVbaProjectLocked(fields: Map<string, string>): boolean {
-  const cmg = fields.get('CMG');
-  if (cmg === undefined) return fields.has('DPB') || fields.has('GC');
-  const data = decryptVbaData(cmg.replace(/^"|"$/g, ''));
-  if (!data || data.length !== 4) return true;
-  return data.readUInt32LE(0) !== 0;
+  const gc = fields.get('GC');
+  if (gc === undefined) return fields.has('CMG') || fields.has('DPB'); // a password marker without its visibility field: not read
+  const data = decryptVbaData(gc.replace(/^"|"$/g, ''));
+  return !data || data.length !== 1 || data[0] !== 0xff;
 }
 
 const CODE_PAGE_LABELS: Record<number, string> = { 932: 'shift_jis', 936: 'gbk', 949: 'euc-kr', 950: 'big5', 10000: 'macintosh', 65001: 'utf-8' };

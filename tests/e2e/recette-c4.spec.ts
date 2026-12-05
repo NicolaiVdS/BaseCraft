@@ -80,7 +80,7 @@ async function typeVille(page: Page, row: number, text: string, leave: boolean) 
   await page.keyboard.press(text[0]!);
   await page.keyboard.type(text.slice(1));
   await page.keyboard.press(leave ? 'Enter' : 'Shift+Tab');
-  await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+  await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
   await expect(dirty(page)).toHaveText(leave ? /^[^•]*$/ : /•/);
 }
 /** The login prompt answered (asked once per workstation and session without a remembered password). */

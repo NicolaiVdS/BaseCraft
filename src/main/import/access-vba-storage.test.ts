@@ -145,6 +145,8 @@ function encrypt(data: number[], seed: number, projKey = 0x5a): string {
   return Buffer.from(out).toString('hex').toUpperCase();
 }
 
+const VISIBLE = encrypt([0xff], 0x11); // GC: project visible
+
 describe('lock detection', () => {
   it('decrypts values written by Access (real bytes of two public databases: state 0)', () => {
     expect(decryptVbaData('B8BA166C1A6C1A6C1A6C1A')?.toString('hex')).toBe('00000000');
@@ -153,13 +155,14 @@ describe('lock detection', () => {
   it('round-trips the specification algorithm for every seed', () => {
     for (let seed = 0; seed < 256; seed++) expect(decryptVbaData(encrypt([4, 0, 0, 0], seed))?.toString('hex')).toBe('04000000');
   });
-  it('is locked for any non-zero state (tested on synthetic bytes only)', () => {
-    const field = (state: number[]) => new Map([['CMG', `"${encrypt(state, 0xb8)}"`], ['DPB', '"00"'], ['GC', '"00"']]);
-    expect(isVbaProjectLocked(field([0, 0, 0, 0]))).toBe(false);
-    expect(isVbaProjectLocked(field([4, 0, 0, 0]))).toBe(true);
-    expect(isVbaProjectLocked(field([1, 0, 0, 0]))).toBe(true);
-    expect(isVbaProjectLocked(new Map([['CMG', '"B8BA166C"']]))).toBe(true); // cannot be decrypted: not read
-    expect(isVbaProjectLocked(new Map([['DPB', '"00"']]))).toBe(true); // protection data without its state
+  it('is locked for viewing only when the visibility state (GC) is not 0xFF (real files: password alone = CMG 4 + GC 0xFF)', () => {
+    const cmg = `"${encrypt([4, 0, 0, 0], 0xb8)}"`;
+    const field = (gc: number) => new Map([['CMG', cmg], ['DPB', '"00"'], ['GC', `"${encrypt([gc], 0x11)}"`]]);
+    expect(isVbaProjectLocked(field(0xff))).toBe(false); // password, « Lock project for viewing » unchecked
+    expect(isVbaProjectLocked(field(0))).toBe(true); // locked
+    expect(isVbaProjectLocked(new Map([['CMG', cmg], ['GC', '"B8BA166C"']]))).toBe(true); // GC cannot be decrypted: not read
+    expect(isVbaProjectLocked(new Map([['CMG', cmg], ['DPB', '"00"']]))).toBe(true); // password marker without a visibility field: fail safe
+    expect(isVbaProjectLocked(new Map([['ID', '"{X}"']]))).toBe(false); // no protection field at all
     expect(isVbaProjectLocked(new Map())).toBe(false);
   });
 });
@@ -198,9 +201,9 @@ describe('readVbaStorage', () => {
   const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
   const rec = (id: number, d: Buffer | number[]) => { const b = Buffer.from(d); const h = Buffer.alloc(6); h.writeUInt16LE(id); h.writeUInt32LE(b.length, 2); return Buffer.concat([h, b]); };
   const mod = (name: string, stream: string, type: number) => [rec(0x19, text(name)), rec(0x1a, text(stream)), rec(0x31, u32(0)), rec(type, u32(0)), rec(0x2b, [])];
-  function project(cmg: string, sources: Record<string, string>) {
+  function project(cmg: string, sources: Record<string, string>, gc?: string) {
     const dir = Buffer.concat([rec(0x03, [0xe4, 0x04]), ...mod('Std', 'S1', 0x21), ...mod('Form_Nom Du Form', 'S2', 0x22), ...mod('Report_Etat', 'S3', 0x22), rec(0x10, [])]);
-    const proj = `ID="{X}"\r\nModule=Std\r\nDocClass=Form_Nom Du Form/&H00000000\r\nDocClass=Report_Etat/&H00000000\r\nCMG="${cmg}"\r\nDPB="00"\r\n\r\n[Workspace]\r\n`;
+    const proj = `ID="{X}"\r\nModule=Std\r\nDocClass=Form_Nom Du Form/&H00000000\r\nDocClass=Report_Etat/&H00000000\r\nCMG="${cmg}"\r\nDPB="00"\r\nGC="${gc ?? VISIBLE}"\r\n\r\n[Workspace]\r\n`;
     const rows: Row[] = [
       { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
       { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
@@ -224,7 +227,7 @@ describe('readVbaStorage', () => {
     const cp1252 = (s: string) => Buffer.from([...s].map((c) => ({ 'œ': 0x9c, '’': 0x92 } as Record<string, number>)[c] ?? c.charCodeAt(0)));
     const name = 'Form_Fiche d’œuvre';
     const dir = Buffer.concat([rec(0x03, [0xe4, 0x04]), rec(0x19, cp1252(name)), rec(0x1a, text('S1')), rec(0x31, u32(0)), rec(0x22, u32(0)), rec(0x2b, []), rec(0x10, [])]);
-    const proj = Buffer.concat([text('ID="{X}"\r\nDocClass='), cp1252(name), text('/&H00000000\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\n')]);
+    const proj = Buffer.concat([text('ID="{X}"\r\nDocClass='), cp1252(name), text('/&H00000000\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\nGC="' + VISIBLE + '"\r\n')]);
     const v = readVbaStorage(reader([
       { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
       { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
@@ -235,8 +238,8 @@ describe('readVbaStorage', () => {
     expect(v.codeBehind('form', 'Fiche d’œuvre')).toBe('Option Explicit');
   });
   it('reads no source from a protected project, and names its standalone modules without text', () => {
-    for (const cmg of [encrypt([4, 0, 0, 0], 0xb8), encrypt([1, 0, 0, 0], 0x11), 'B8BA166C1A6C1A6C1A6C1B' /* damaged: counts as protected */]) {
-      const v = readVbaStorage(project(cmg, sources));
+    for (const gc of [encrypt([0], 0x11), 'B8BA166C1A6C1A6C1A6C1B' /* damaged: counts as protected */]) {
+      const v = readVbaStorage(project(encrypt([4, 0, 0, 0], 0xb8), sources, gc));
       expect(v).toMatchObject({ locked: true, refused: 'vbaProtected' });
       expect(v.modules).toEqual([{ name: 'Std', text: null, reason: 'vbaProtected' }]); // the import then says why the module was not read
       expect(v.codeNotRead('form', 'Nom Du Form')).toBe(false); // nothing is known of a form's code: one line of the report says it for the whole project
@@ -248,7 +251,7 @@ describe('readVbaStorage', () => {
     const v = readVbaStorage(reader([
       { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
       { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
-      { Id: 5, ParentId: 3, Name: 'PROJECT', Lv: text('Module=Std\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\n') }, { Id: 6, ParentId: 4, Name: 'dir', Lv: Buffer.from([9, 9, 9]) },
+      { Id: 5, ParentId: 3, Name: 'PROJECT', Lv: text('Module=Std\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\nGC="' + VISIBLE + '"\r\n') }, { Id: 6, ParentId: 4, Name: 'dir', Lv: Buffer.from([9, 9, 9]) },
     ]));
     expect(v).toMatchObject({ locked: false, refused: 'fileNotRead', modules: [{ name: 'Std', text: null, reason: 'fileNotRead' }] });
   });
@@ -266,7 +269,7 @@ describe('readVbaStorage', () => {
     const v = readVbaStorage(reader([
       { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
       { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
-      { Id: 5, ParentId: 3, Name: 'PROJECT', Lv: text('DocClass=Form_A/&H00000000\r\nDocClass=Form_a/&H00000000\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\n') },
+      { Id: 5, ParentId: 3, Name: 'PROJECT', Lv: text('DocClass=Form_A/&H00000000\r\nDocClass=Form_a/&H00000000\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\nGC="' + VISIBLE + '"\r\n') },
       { Id: 6, ParentId: 4, Name: 'dir', Lv: container(dir) },
       { Id: 7, ParentId: 4, Name: 'S1', Lv: container(text('Sub A()\r\n')) }, { Id: 8, ParentId: 4, Name: 'S2', Lv: container(text('Sub B()\r\n')) },
     ]));
@@ -290,7 +293,7 @@ describe('readVbaStorage', () => {
     // the real ACCDE: no `dir`, `__SRP_n` streams, a locked project (the module streams are still there)
     const files = (extra: Record<string, Buffer>, withDir: boolean) => {
       const dir = Buffer.concat([rec(0x03, [0xe4, 0x04]), rec(0x19, text('Std')), rec(0x1a, text('S1')), rec(0x31, u32(0)), rec(0x21, u32(0)), rec(0x2b, []), rec(0x10, [])]);
-      const proj = 'ID="{X}"\r\nModule=Std\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\n';
+      const proj = 'ID="{X}"\r\nModule=Std\r\nCMG="B8BA166C1A6C1A6C1A6C1A"\r\nGC="' + VISIBLE + '"\r\n';
       return readVbaStorage(reader([
         { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
         { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
@@ -324,4 +327,14 @@ describe('readVbaStorage', () => {
     expect(v.modules).toEqual([]);
     expect(v.codeBehind('form', 'Anything')).toBeNull();
   });
+  const dirFixtures = path.join(__dirname, '../../../tests/fixtures/access');
+  const oracle = JSON.parse(fs.readFileSync(path.join(dirFixtures, 'vba-protect-oracle.json'), 'utf8')) as Record<string, { lockedForViewing: boolean; modulesReadableInAccess: { name: string; lines: number }[] }>;
+  for (const [file, want] of Object.entries(oracle).filter(([k]) => k.endsWith('.accdb'))) {
+    it.skipIf(!fs.existsSync(path.join(dirFixtures, file)))(`real file ${file}: lock state and modules as Access shows them`, () => {
+      const v = readVbaStorage(new MDBReader(fs.readFileSync(path.join(dirFixtures, file))));
+      expect(v.locked).toBe(want.lockedForViewing);
+      expect(v.modules.map((m) => ({ name: m.name, lines: m.text === null ? null : m.text.split(/\r?\n/).length }))).toEqual(
+        want.lockedForViewing ? [{ name: 'Module1', lines: null }] : want.modulesReadableInAccess.map((m) => ({ name: m.name, lines: m.lines })));
+    });
+  }
 });

@@ -12,7 +12,7 @@ async function canvas(page: Page) {
   return (await page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox())!;
 }
 const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 /** Clicks a cell of the grid (column index, row index; the trailing row comes after the last record). */
 async function clickCell(page: Page, col: number, row: number) {
   const b = await canvas(page);

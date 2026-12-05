@@ -137,10 +137,10 @@ test('recette C1: a front-end links a BaseCraft data file — datasheet, form an
     await page.keyboard.press('ArrowRight');
     await expect(cell(page, 2, 2)).toBeFocused();
     await page.keyboard.press('M');
-    await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+    await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
     await page.keyboard.type('arseille');
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+    await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
     await expect(page.getByTestId('doc-tab-Clients')).not.toContainText('•');
     await expect.poll(() => inFile(data, `SELECT "Ville" FROM "Clients" WHERE "Nom" = 'Durand'`)).toEqual([{ Ville: 'Marseille' }]);
     await page.getByTestId('doc-tab-close-Clients').click();

@@ -22,7 +22,7 @@ const MARKER = 44, HEADER = 34, ROW = 30;
 /** The shown document (every tab stays mounted, hidden). */
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');
 const cell = (page: Page, col: number, row: number) => doc(page).getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 /** The text with the region's spaces made plain (Windows may write a no-break space before the euro sign). */
 const plain = (s: string) => s.replace(/[  ]/g, ' ');
 const queries = (page: Page) => page.evaluate(() => (window as unknown as Win).basecraft.objects.list('query').then((l) => l.map((o) => o.name)));

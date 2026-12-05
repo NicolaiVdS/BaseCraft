@@ -55,7 +55,7 @@ async function typeAt(page: Page, tab: string, col: number, row: number, text: s
   await page.keyboard.press(text[0]!);
   await page.keyboard.type(text.slice(1));
   await page.keyboard.press(leave ? 'Enter' : 'Shift+Tab');
-  await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+  await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
   await expect(page.getByTestId(`doc-tab-${tab}`)).toHaveText(leave ? /^[^•]*$/ : /•/);
 }
 /** The login prompt answered (asked once per workstation and session without a remembered password). */
@@ -282,7 +282,7 @@ test('C5 acceptance: link SQL Server tables, a parameter query on the server, a 
       await expect(a.page.getByTestId('nav-readonly').filter({ visible: true })).toHaveCount(0);
       const g = (await sheet(a.page).getByTestId('data-grid-canvas').boundingBox())!;
       await a.page.mouse.click(g.x + MARKER + AUTONUMBER + 30, g.y + HEADER + 5 * ROW + ROW / 2); // the new record row: Client
-      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
       await a.page.keyboard.type('2');
       await a.page.keyboard.press('Tab');
       await expect(cell(a.page, 3, 5)).toHaveText('Martin'); // AutoLookup, the row not saved yet
@@ -290,16 +290,16 @@ test('C5 acceptance: link SQL Server tables, a parameter query on the server, a 
       expect(await one(admin, `SELECT COUNT(*) FROM Commandes`)).toBe(5);
       await expect(cell(a.page, 2, 5)).toBeFocused();
       await a.page.keyboard.press('7');
-      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
       await a.page.keyboard.press('Tab'); // Montant → Nom
-      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
       await a.page.keyboard.press('Tab'); // Nom → Ville: the "one" side's own field, on the row not saved yet (final review 7)
       await expect(cell(a.page, 4, 5)).toBeFocused();
       await a.page.keyboard.press('A');
-      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
       await a.page.keyboard.type('nnecy');
       await a.page.keyboard.press('Shift+Tab');
-      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+      await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
       await expect(cell(a.page, 4, 5)).toHaveText('Annecy');
       await a.page.mouse.click(g.x + MARKER + 30, g.y + HEADER + ROW / 2); // another record: the new one is saved
       await expect(a.page.getByTestId('doc-tab-query-QSaisie')).not.toContainText('•');

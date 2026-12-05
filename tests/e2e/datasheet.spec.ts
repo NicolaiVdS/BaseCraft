@@ -38,7 +38,7 @@ async function newRecordAt(page: Page, row: number) {
   await page.mouse.click(b.x + colLeft(1) + 30, b.y + HEADER + row * ROW + ROW / 2);
   await expect(cellEditor(page)).toBeFocused();
 }
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 /** Typing on the selected cell opens its editor with the first key; the rest goes to the editor once it is open. */
 /** A key typing one character, sent as a keyboard would (Playwright's press only knows the US layout); `dead`: after a
  *  dead key (^ then e gives « ê »). */

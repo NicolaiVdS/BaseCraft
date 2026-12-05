@@ -3284,7 +3284,7 @@
       "relinkNote": "Elles restent dans leur fichier Access et sont en lecture seule ici.",
       "backEnd": "Tables liées ({{n}})",
       "backEndMigrate": "Amener les données de la base dorsale dans cette base",
-      "backEndMigrateNote": "Les tables, enregistrements, clés, index et relations sont copiés : les formulaires et les requêtes continuent de fonctionner, sur des tables modifiables.",
+      "backEndMigrateNote": "Les tables, enregistrements, clés, index et relations sont copiés : les formulaires et les requêtes continuent de fonctionner, sur des tables modifiables. C'est une copie : ce qui sera saisi ensuite dans l'appli Access n'apparaîtra pas ici. Choisissez « Relier les tables liées » si d'autres continuent à l'utiliser.",
       "backEndNone": "Laisser de côté les tables liées",
       "backEndSplit": "Puis garder les données dans un fichier de données BaseCraft séparé",
       "backEndRow": "Base dorsale « {{name}} » ({{n}} tables liées) :",

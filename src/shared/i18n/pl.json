@@ -3440,7 +3440,7 @@
       "relinkNote": "Pozostają w swoim pliku Access i są tu tylko do odczytu.",
       "backEnd": "Tabele połączone ({{n}})",
       "backEndMigrate": "Przenieś dane zaplecza do tej bazy",
-      "backEndMigrateNote": "Tabele, rekordy, klucze, indeksy i relacje są kopiowane: formularze i kwerendy działają dalej, na tabelach, które można edytować.",
+      "backEndMigrateNote": "Tabele, rekordy, klucze, indeksy i relacje są kopiowane: formularze i kwerendy działają dalej, na tabelach, które można edytować. To jest kopia: dane wprowadzone później w aplikacji Access nie pojawią się tutaj. Wybierz „Połącz ponownie tabele połączone”, jeśli inni nadal z niej korzystają.",
       "backEndNone": "Pomiń tabele połączone",
       "backEndSplit": "Potem zachowaj dane w osobnym pliku danych BaseCraft",
       "backEndRow": "Zaplecze „{{name}}” ({{n}} tabel połączonych):",

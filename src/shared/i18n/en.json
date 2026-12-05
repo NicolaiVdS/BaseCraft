@@ -3284,7 +3284,7 @@
       "relinkNote": "They stay in their Access file and are read-only here.",
       "backEnd": "Linked tables ({{n}})",
       "backEndMigrate": "Bring the back-end data into this base",
-      "backEndMigrateNote": "Tables, rows, keys, indexes and relationships are copied: the forms and queries keep working, on tables you can edit.",
+      "backEndMigrateNote": "Tables, rows, keys, indexes and relationships are copied: the forms and queries keep working, on tables you can edit. This is a copy: what is entered later in the Access application will not appear here. Choose \"Relink the linked tables\" if others keep using it.",
       "backEndNone": "Leave the linked tables out",
       "backEndSplit": "Then keep the data in a separate BaseCraft data file",
       "backEndRow": "Back-end “{{name}}” ({{n}} linked tables):",

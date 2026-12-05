@@ -143,7 +143,7 @@ test('table datasheet: on the new record, a value typed right after Tab goes to 
     const sheet = page.locator('[data-testid="datasheet"]:visible');
     const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
     await page.mouse.click(b.x + colLeft(1) + 20, b.y + 34 + 3 * 30 + 15);   // the new-record row, Nom
-    await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+    await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
     await page.keyboard.type('Vis');
     await page.keyboard.press('Tab');
     await page.keyboard.type('7');
@@ -161,7 +161,7 @@ test('table datasheet: a key typed once Tab has closed the editor goes to the ne
   try {
     await page.getByTestId('nav-item-Gens').dblclick();
     const sheet = page.locator('[data-testid="datasheet"]:visible');
-    const editor = page.getByTestId('grid-editor-portal').locator('textarea');
+    const editor = page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
     for (let i = 0; i < 30; i++) {
       const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
       await page.mouse.click(b.x + colLeft(1) + 20, b.y + 34 + 3 * 30 + 15);   // the new-record row, Nom
@@ -188,7 +188,7 @@ test('table datasheet: a key typed once Tab has closed the editor, before the mo
     await page.getByTestId('nav-item-Gens').dblclick();
     const sheet = page.locator('[data-testid="datasheet"]:visible');
     const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
-    const editor = page.getByTestId('grid-editor-portal').locator('textarea');
+    const editor = page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
     const cdp = await page.context().newCDPSession(page);
     const rows = [[1, 'Abel', 'Lyon'], [2, 'Bea', 'Paris'], [3, 'Cleo', 'Nice']];
     for (let row = 3; row < 8; row++) {

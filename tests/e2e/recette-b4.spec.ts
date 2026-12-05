@@ -23,7 +23,7 @@ const COL = { client: 1, nom: 3 };
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');
 const vis = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
 const cell = (page: Page, col: number, row: number) => doc(page).getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 const headers = (page: Page) => doc(page).getByTestId('datasheet').locator('th[role=columnheader]');
 const settled = (page: Page) => expect(doc(page).getByTestId('datasheet')).not.toHaveAttribute('aria-busy', 'true');
 const rowsOf = (page: Page, table: string) =>

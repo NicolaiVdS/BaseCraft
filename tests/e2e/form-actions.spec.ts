@@ -389,7 +389,7 @@ test('imported Access delete-record macro works on a form; a converted read-only
     await expect(page.getByTestId('macro-failed')).toHaveCount(0);
     expect(await names()).toEqual(['Durand', 'Éric']);
     // control: the same query opened without DataMode has its new-record row and typing opens the editor
-    const editor = page.getByTestId('grid-editor-portal').locator('textarea');
+    const editor = page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
     const sheet = page.getByTestId('datasheet');
     const typeInFirstCell = async () => {
       const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;

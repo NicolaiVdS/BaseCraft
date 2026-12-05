@@ -12,7 +12,7 @@ const FR = { BASECRAFT_REGION: 'fr-FR' };
 const commandes = t('Commandes', [f('N°', 'autoNumber'), f('DateCommande', 'dateTime'), f('DateLivraison', 'dateTime')]);
 // DatasheetView: row selector width, header and row heights, AutoNumber column width.
 const MARKER = 44, HEADER = 34, ROW = 30, AUTONUMBER = 80;
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 
 test('Table Property Sheet: F4 and the ribbon, a record rule built, saved over existing data, tested and enforced', async () => {
   const base = await seedBase('proprietes-table', async (db) => {

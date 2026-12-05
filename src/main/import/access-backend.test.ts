@@ -232,12 +232,13 @@ describe('importAccess, back-end migrated', () => {
 describe('backEndPlan (what main accepts from the renderer)', () => {
   const picked = copy('Ventes.accdb', 'Picked.accdb'); // a path links.pick returned: an existing file
   const links = new Set([picked]);
-  const splits = new Set(['C:\\a\\Data.basecraft']);
+  const split = join(os.tmpdir(), 'a', 'Data.basecraft'); // absolute on every system: a C:\ path is not absolute on Linux or macOS
+  const splits = new Set([split]);
   it('a boolean or nothing passes; a plan keeps its mode, located paths and split target', () => {
     expect(backEndPlan(undefined, links, splits)).toBeUndefined();
     expect(backEndPlan(true, links, splits)).toBe(true);
-    expect(backEndPlan({ mode: 'migrate', located: { 'Z:\\old.accdb': picked }, split: 'C:\\a\\Data.basecraft' }, links, splits))
-      .toEqual({ mode: 'migrate', located: { 'Z:\\old.accdb': picked }, split: 'C:\\a\\Data.basecraft' });
+    expect(backEndPlan({ mode: 'migrate', located: { 'Z:\\old.accdb': picked }, split }, links, splits))
+      .toEqual({ mode: 'migrate', located: { 'Z:\\old.accdb': picked }, split });
   });
   it('refuses an unknown mode, a path the dialogs did not return, a malformed plan', () => {
     expect(() => backEndPlan({ mode: 'delete' }, links, splits)).toThrow();

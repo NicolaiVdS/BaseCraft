@@ -8,7 +8,7 @@ import { writeXlsx } from './fixtures/xlsx-fixture';
 
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 
 /** The wizard from External Data, the file picked, Link chosen, the steps passed to the finish step, finished. */
 async function link(page: Page, cmd: string, before?: () => Promise<void>) {

@@ -60,10 +60,10 @@ for (const file of ['Ventes.accdb', 'Ventes.mdb', 'Ventes-mdp.accdb', 'Ventes-md
       await page.getByTestId('ribbon-tab-home').click();
       await select(page, 1, 0);
       await page.keyboard.press('D');
-      await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+      await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
       await page.keyboard.type('upond2');
       await page.keyboard.press('Enter');
-      await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+      await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
       await page.keyboard.press('ArrowDown'); // leaving the row saves it
       await expect(page.getByTestId('doc-tab-Clients')).not.toContainText('•');
       await closeTab(page, 'Clients');

@@ -114,10 +114,10 @@ test('filters: by selection, toggle, criteria typed in French, delete while filt
     // A row saved that no longer matches leaves the filtered rows, and the count follows
     await clickCell(page, 2, 0);
     await page.keyboard.press('P');
-    await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+    await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
     await page.keyboard.type('aris');
     await page.keyboard.press('Tab');
-    await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+    await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
     await page.getByTestId('cmd-save').click();
     await expect(count(page)).toHaveText('0');
 
@@ -137,7 +137,7 @@ test('a row saved out of the filter: the next record is not skipped, the new rec
     for (const [Nom, Ville] of [['Dupont', 'Lyon'], ['Martin', 'Lyon'], ['Zola', 'Lyon'], ['Durand', 'Paris']] as const) await insertRow(db, clients, { Nom, Ville }, fr);
   });
   const { app, page } = await launchApp({ enterMovesDown: true, args: [p], env: FR });
-  const editor = page.getByTestId('grid-editor-portal').locator('textarea');
+  const editor = page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
   try {
     await open(page, 'Clients');
     await clickCell(page, 2, 0);

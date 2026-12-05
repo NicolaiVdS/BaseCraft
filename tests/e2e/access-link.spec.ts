@@ -9,7 +9,7 @@ const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.jso
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const FIXTURES = join(__dirname, '../fixtures/access');
 const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 
 /** The fixtures copied to a temp folder (a front-end links the copy, never the committed file). */
 function copies(): { plain: string; locked: string } {

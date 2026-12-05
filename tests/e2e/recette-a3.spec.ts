@@ -21,7 +21,7 @@ const NBSP = '\u00a0';
 /** The shown document (every tab stays mounted, hidden). */
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');
 const cell = (page: Page, col: number, row: number) => doc(page).getByTestId(`glide-cell-${col + 1}-${row}`);
-const anyEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input');
+const anyEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])');
 const count = (page: Page) => doc(page).getByTestId('nav-record-count');
 const rowsOf = (page: Page, table: string) => page.evaluate((n) => (window as unknown as Win).basecraft.rows.page(n, { offset: 0, limit: 100 })
   .then((p) => p.rows.map((r) => r.values)), table);

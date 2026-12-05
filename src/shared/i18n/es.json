@@ -3417,7 +3417,7 @@
       "relinkNote": "Permanecen en su archivo de Access y aquí son de solo lectura.",
       "backEnd": "Tablas vinculadas ({{n}})",
       "backEndMigrate": "Traer los datos del back-end a esta base",
-      "backEndMigrateNote": "Se copian tablas, registros, claves, índices y relaciones: los formularios y las consultas siguen funcionando, sobre tablas editables.",
+      "backEndMigrateNote": "Se copian tablas, registros, claves, índices y relaciones: los formularios y las consultas siguen funcionando, sobre tablas editables. Es una copia: lo que se escriba después en la aplicación de Access no aparecerá aquí. Elija «Volver a vincular las tablas vinculadas» si otros siguen usándola.",
       "backEndNone": "Dejar fuera las tablas vinculadas",
       "backEndSplit": "Después, mantener los datos en un archivo de datos BaseCraft aparte",
       "backEndRow": "Back-end «{{name}}» ({{n}} tablas vinculadas):",

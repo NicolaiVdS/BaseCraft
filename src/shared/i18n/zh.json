@@ -3371,7 +3371,7 @@
       "relinkNote": "这些表仍保留在其 Access 文件中，在此为只读。",
       "backEnd": "链接表 ({{n}})",
       "backEndMigrate": "将后端数据导入此数据库",
-      "backEndMigrateNote": "将复制表、记录、键、索引和关系：窗体和查询继续可用，且基于可编辑的表。",
+      "backEndMigrateNote": "将复制表、记录、键、索引和关系：窗体和查询继续可用，且基于可编辑的表。 这是一份副本：之后在 Access 应用程序中输入的内容不会显示在这里。如果其他人仍在使用它，请选择“重新链接已链接的表”。",
       "backEndNone": "不导入链接表",
       "backEndSplit": "然后将数据保存在单独的 BaseCraft 数据文件中",
       "backEndRow": "后端“{{name}}”({{n}} 个链接表)：",

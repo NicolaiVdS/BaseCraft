@@ -205,7 +205,7 @@ test('the refresh interval: a datasheet and a form show the other workstation’
     // a new record being typed is not refreshed (its row would become B's): saved as A's, then refreshed with no other write
     const bb = (await sheet(a.page).getByTestId('data-grid-canvas').boundingBox())!;
     await a.page.mouse.click(bb.x + 44 + 80 + 30, bb.y + 34 + 5 * 30 + 15);   // the new-record row's Nom: its editor opens
-    await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+    await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
     await a.page.keyboard.type('Grand');
     await b.page.evaluate(() => (window as unknown as { basecraft: { rows: { insert(t: string, v: object): Promise<unknown> } } }).basecraft.rows.insert('Clients', { Nom: 'Moyen' }));
     await expect.poll(() => inFile<{ n: number }>(data, 'SELECT count(*) AS n FROM "Clients"')[0]!.n).toBe(6);
@@ -222,12 +222,12 @@ test('the refresh interval: a datasheet and a form show the other workstation’
     await a.page.mouse.click(bb.x + 44 + 80 + 170 + 30, bb.y + 34 + 2 * 30 + 15);   // Durand's Ville
     await expect(cell(a.page, 2, 2)).toBeFocused();
     await a.page.keyboard.press('F2');
-    await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+    await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
     await bWrites('Nantes');
     await a.page.waitForTimeout(2500); // two refresh intervals and more
     await expect(cell(a.page, 2, 2)).toHaveText('Paris');
     await a.page.keyboard.press('Escape');
-    await expect(a.page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+    await expect(a.page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
     await expect(cell(a.page, 2, 2)).toHaveText('Nantes', { timeout: 5000 });
     await expect(a.page.getByTestId('doc-tab-Clients')).not.toContainText('•');
 

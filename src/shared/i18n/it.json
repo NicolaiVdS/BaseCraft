@@ -3417,7 +3417,7 @@
       "relinkNote": "Restano nel loro file Access e qui sono di sola lettura.",
       "backEnd": "Tabelle collegate ({{n}})",
       "backEndMigrate": "Portare i dati del back-end in questo database",
-      "backEndMigrateNote": "Tabelle, record, chiavi, indici e relazioni vengono copiati: maschere e query continuano a funzionare, su tabelle modificabili.",
+      "backEndMigrateNote": "Tabelle, record, chiavi, indici e relazioni vengono copiati: maschere e query continuano a funzionare, su tabelle modificabili. È una copia: ciò che verrà inserito in seguito nell'applicazione Access non apparirà qui. Scegli «Ricollega le tabelle collegate» se altri continuano a usarla.",
       "backEndNone": "Lascia fuori le tabelle collegate",
       "backEndSplit": "Poi tenere i dati in un file di dati BaseCraft separato",
       "backEndRow": "Back-end «{{name}}» ({{n}} tabelle collegate):",

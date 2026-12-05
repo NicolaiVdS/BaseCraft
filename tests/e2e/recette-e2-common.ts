@@ -177,9 +177,9 @@ export async function checkBehaviour(page: Page) {
 
   await select(page, 4, 0); // Quantité of the first order
   await page.keyboard.press('0');
-  await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+  await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0);
+  await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0);
   await expect(page.getByTestId('datasheet')).not.toHaveAttribute('aria-busy', 'true');
   await page.keyboard.press('ArrowDown'); // leaving the row saves it
   await expect(page.getByTestId('modal')).toContainText('La quantité doit être positive');

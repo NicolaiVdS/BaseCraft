@@ -3394,7 +3394,7 @@
       "relinkNote": "Sie bleiben in ihrer Access-Datei und sind hier schreibgeschützt.",
       "backEnd": "Verknüpfte Tabellen ({{n}})",
       "backEndMigrate": "Daten des Back-Ends in diese Datenbank übernehmen",
-      "backEndMigrateNote": "Tabellen, Datensätze, Schlüssel, Indizes und Beziehungen werden kopiert: Formulare und Abfragen funktionieren weiter, auf bearbeitbaren Tabellen.",
+      "backEndMigrateNote": "Tabellen, Datensätze, Schlüssel, Indizes und Beziehungen werden kopiert: Formulare und Abfragen funktionieren weiter, auf bearbeitbaren Tabellen. Das ist eine Kopie: Was später in der Access-Anwendung eingegeben wird, erscheint hier nicht. Wählen Sie „Verknüpfte Tabellen erneut verknüpfen“, wenn andere sie weiter verwenden.",
       "backEndNone": "Verknüpfte Tabellen auslassen",
       "backEndSplit": "Danach die Daten in einer separaten BaseCraft-Datendatei halten",
       "backEndRow": "Back-End „{{name}}“ ({{n}} verknüpfte Tabellen):",

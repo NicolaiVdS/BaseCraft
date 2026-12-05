@@ -146,7 +146,7 @@ test('recette B: an application built in BaseCraft, used by a third party with B
     await page.mouse.click(box.x + MARKER + 30, box.y + HEADER + ROW / 2);
     await expect(doc(page).getByTestId('glide-cell-1-0')).toBeFocused();
     await page.keyboard.type('X');
-    await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toHaveCount(0); // a read-only cell opens no editor
+    await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toHaveCount(0); // a read-only cell opens no editor
     await page.keyboard.press('Escape');
     await expect(doc(page).getByTestId('glide-cell-1-0')).toHaveText(crosstab[0]![0] as string);
     await expect(page.getByTestId('doc-tab-query-QVentes')).not.toContainText('•');

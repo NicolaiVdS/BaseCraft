@@ -1,0 +1,5 @@
+{
+  "note": "Facts read from the owner's two files (Access: VBProject.Protection, Module1 text). No password data.",
+  "VBAProtect.accdb": { "passwordSet": true, "lockedForViewing": true, "accessProtection": 1, "modulesReadableInAccess": [] },
+  "VBAProtect-sans-verrou.accdb": { "passwordSet": true, "lockedForViewing": false, "accessProtection": 0, "modulesReadableInAccess": [{ "name": "Module1", "lines": 5 }] }
+}

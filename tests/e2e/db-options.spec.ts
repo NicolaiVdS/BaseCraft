@@ -102,7 +102,7 @@ async function expectLocked(page: Page) {
   await openSheet(page, 'Clients');
   await clickCell(page, 0);
   await page.keyboard.press('X');
-  await expect(page.getByTestId('grid-editor-portal').locator('textarea')).toBeFocused();
+  await expect(page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])')).toBeFocused();
   await page.keyboard.type('avier');
   await page.keyboard.press('Control+s');
   await expect.poll(() => api(page).noms()).toEqual(['Xavier', 'Martin', 'Durand', 'Éric']);

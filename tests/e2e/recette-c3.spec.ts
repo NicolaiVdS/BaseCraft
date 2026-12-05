@@ -40,7 +40,7 @@ function workstation(): string {
 const sheet = (page: Page) => page.getByTestId('datasheet').filter({ visible: true });
 const cell = (page: Page, col: number, row: number) => sheet(page).getByTestId(`glide-cell-${col + 1}-${row}`);
 const count = (page: Page) => page.getByTestId('nav-record-count').filter({ visible: true });
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 const dirty = (page: Page) => page.getByTestId('doc-tab-Clients');
 const at = async (page: Page, col: 1 | 2, row: number) => {
   const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;

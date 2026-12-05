@@ -1,6 +1,7 @@
 // External Data › Import › Access (E1): the tables and data of an Access file copied into local tables. The file is picked and read
 // as the link dialog does (a protected file asks its password inside `inspect`, bridge.ts); the password never reaches this dialog
 // nor the report. Step 1 lists the tables (LinkForm), step 2 is the import report: what was carried, approximated or ignored.
+import '../import-text/import-text.css';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lineKey, reasonKey, REPORT_LEVEL, reportText, type AccessImportInfo, type AccessStructureSource, type BackEndPlan, type ImportReport, type ReportLevel } from '../../shared/access-import';
@@ -137,7 +138,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
           {canMigrate && (
             <div>
               <label><input type="radio" name="import-backend" data-testid="import-backend-migrate" checked={mode === 'migrate'} onChange={() => setMode('migrate')} /> {t('import.access.backEndMigrate')}</label>
-              <p className="muted" data-testid="import-backend-note">{t('import.access.backEndMigrateNote')}</p>
+              <p className="iw-hint" role="note" data-testid="import-backend-note">{t('import.access.backEndMigrateNote')}</p>
               <label><input type="checkbox" data-testid="import-backend-split" checked={split !== null} disabled={mode !== 'migrate'} onChange={(e) => { void chooseSplit(e.target.checked); }} /> {t('import.access.backEndSplit')}</label>
               {split !== null && <p className="muted path-text" data-testid="import-backend-split-path">{split}</p>}
             </div>

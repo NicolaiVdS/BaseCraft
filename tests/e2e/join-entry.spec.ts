@@ -21,7 +21,7 @@ const QVIRGULE = 'SELECT Clients.Nom, Commandes.Montant, Commandes.Le FROM Clien
 
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');
 const cell = (page: Page, col: number, row: number) => doc(page).getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 const rowcount = (page: Page) => doc(page).getByTestId('datasheet').locator('table[role=grid]');
 async function grid(page: Page) {
   const c = doc(page).getByTestId('data-grid-canvas');

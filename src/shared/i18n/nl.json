@@ -3394,7 +3394,7 @@
       "relinkNote": "Ze blijven in hun Access-bestand en zijn hier alleen-lezen.",
       "backEnd": "Gekoppelde tabellen ({{n}})",
       "backEndMigrate": "De gegevens van de back-end in deze database halen",
-      "backEndMigrateNote": "Tabellen, records, sleutels, indexen en relaties worden gekopieerd: formulieren en query’s blijven werken, op bewerkbare tabellen.",
+      "backEndMigrateNote": "Tabellen, records, sleutels, indexen en relaties worden gekopieerd: formulieren en query’s blijven werken, op bewerkbare tabellen. Dit is een kopie: wat later in de Access-toepassing wordt ingevoerd, verschijnt hier niet. Kies “Gekoppelde tabellen opnieuw koppelen” als anderen die blijven gebruiken.",
       "backEndNone": "De gekoppelde tabellen weglaten",
       "backEndSplit": "Daarna de gegevens in een apart BaseCraft-gegevensbestand bewaren",
       "backEndRow": "Back-end “{{name}}” ({{n}} gekoppelde tabellen):",

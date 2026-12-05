@@ -14,7 +14,7 @@ const stock = t('Stock', [f('N°', 'autoNumber'), f('Article', 'shortText'), f('
 const MARKER = 44, HEADER = 34, ROW = 30, AUTONUMBER = 80;
 
 const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
-const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea');
+const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
 const rowsOf = async (page: Page) =>
   (await page.evaluate(() => (window as any).basecraft.rows.page('Stock', { offset: 0, limit: 100 }))).rows as { values: unknown[] }[];
 
