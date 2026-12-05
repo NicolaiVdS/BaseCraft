@@ -34,6 +34,8 @@ Open an issue with the feature request form. Tell us what you want to do and how
 5. Keep the pull request focused on one change and describe what it does and why.
 6. Sign the [Contributor License Agreement](CLA.md) when the bot asks (once).
 
+Your pull request is not merged as is: we apply your change in our main repository and credit you as co-author, then close it.
+
 User-facing text goes through the translation files in `src/shared/i18n/`: add new strings to `en.json` and leave the other languages to us if you do not speak them.
 
 ## License
