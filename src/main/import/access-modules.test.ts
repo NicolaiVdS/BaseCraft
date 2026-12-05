@@ -98,6 +98,11 @@ describe('importModules', () => {
       { code: 'moduleSkipped', object: 'Z', reason: 'unreadable' }]);
   });
 
+  it('a module the file itself did not give says why (a protected VBA project, bytes not understood)', () => {
+    const mods = [{ name: 'P', text: null, reason: 'vbaProtected' as const }, { name: 'N', text: null, reason: 'fileNotRead' as const }];
+    expect(importModules(db, mods, envOf(mods)).lines).toEqual([{ code: 'moduleSkipped', object: 'P', reason: 'vbaProtected' }, { code: 'moduleSkipped', object: 'N', reason: 'fileNotRead' }]);
+  });
+
   it('a converter exception: the VBA is kept as comments, moduleNotConverted', () => {
     const mods = readExportModules(FIXTURE, fixture()).slice(0, 1);
     vi.mocked(convert.convertVba).mockImplementationOnce(() => { throw new Error('boom'); });

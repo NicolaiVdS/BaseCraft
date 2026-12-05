@@ -3330,7 +3330,7 @@
     "odbc": { "title": "Importar desde una base de datos ODBC", "dsn": "Origen de datos (DSN)", "connection": "O cadena de conexión", "modeImport": "Importar los datos de origen a una nueva tabla de la base de datos actual", "modeLink": "Vincular al origen de datos creando una tabla vinculada" },
     "access": {
       "title": "Importar desde Access",
-      "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo; no se importan los formularios, informes, macros ni módulos. Estos los lee el propio Microsoft Access: hace falta Windows con Access instalado, o una carpeta de exportación conservada («Conservar la carpeta de exportación») en una importación hecha en un PC así.",
+      "fileOnly": "Se importan las tablas y sus datos. No se leen las claves distintas de un Autonumeración, los índices ni las reglas de campo: estos los lee el propio Microsoft Access, para lo que hace falta Windows con Access instalado, o una carpeta de exportación conservada («Conservar la carpeta de exportación») en una importación hecha en un PC así. Los formularios, informes, macros y módulos se leen del propio archivo.",
       "linked": "No se ofrecen las tablas vinculadas de este archivo: {{names}}.",
       "warnSize": "Este archivo es grande: la importación puede tardar.",
       "missingTables": "El archivo ya no contiene: {{names}}. No se cambió nada.",
@@ -3387,7 +3387,9 @@
         "design_duplicate": "otro objeto del mismo tipo del archivo tiene el mismo nombre",
         "nameInvalid": "su nombre no está permitido",
         "duplicate": "otra consulta del archivo tiene el mismo nombre",
-        "unreadable": "su texto falta en la carpeta de exportación"
+        "unreadable": "su texto falta en la carpeta de exportación",
+        "vbaProtected": "el proyecto VBA está protegido con contraseña",
+        "fileNotRead": "no se pudo leer del archivo"
       },
       "line": {
         "tableImported": "Tabla «{{object}}»: filas importadas: {{n}}.",
@@ -3452,6 +3454,7 @@
         "moduleConvertedAs": "Módulo «{{part}}» importado como «{{object}}»: VBA convertido a Python ({{n}} líneas, {{todo}} por terminar a mano, marcadas TODO).",
         "moduleNotConverted": "Módulo «{{object}}»: no se pudo convertir el VBA, conservado como comentarios.",
         "moduleSkipped": "Módulo «{{object}}» no importado: {{reason}}.",
+        "vbaSkipped": "El código VBA del archivo no se importa: {{reason}}.",
         "codeBehindConverted": "«{{object}}»: código convertido a Python en {{part}} ({{n}} líneas, {{todo}} TODO).",
         "codeBehindSkipped": "«{{object}}»: su código VBA no se importa: {{reason}}.",
         "designEventProcedure": "«{{object}}»: procedimiento de evento {{part}} por reescribir en Python.",

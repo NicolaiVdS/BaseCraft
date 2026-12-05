@@ -27,6 +27,12 @@ function blockEnd(lines: string[], i: number): number {
   throw new AccessTextError('unbalanced')
 }
 
+/** A text between quotes as SaveAsText writes it, on one line: a backslash before `\` and `"`, a control character as a
+ *  backslash and its three octal digits. `unquote` below reads it back. */
+export function quoteAccessText(s: string): string {
+  return '"' + s.replace(/[\\"]/g, '\\$&').replace(/[\x00-\x1f]/g, (c) => '\\' + c.charCodeAt(0).toString(8).padStart(3, '0')) + '"'
+}
+
 // The decoded string of `s` (which starts with a quote), up to the closing quote.
 function unquote(s: string): string {
   let out = ''

@@ -114,7 +114,7 @@ export function importModules(db: DatabaseSync, modules: ExportModule[], env: Vb
     const duplicate = seen.some((x) => sameName(x, m.name));
     seen.push(m.name);
     if (duplicate) { skip('duplicate'); continue; }
-    if (m.text === null) { skip('unreadable'); continue; }
+    if (m.text === null) { skip(m.reason ?? 'unreadable'); continue; }
     try {
       const e = env.modules.get(m.name); // no entry: the VBA did not parse, the converter keeps it as TODO comments
       const name = e?.python ?? pythonModuleName(m.name, listObjects(db, 'module').map((o) => o.name));

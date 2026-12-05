@@ -3353,7 +3353,7 @@
     "odbc": { "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną" },
     "access": {
       "title": "Importuj z programu Access",
-      "fileOnly": "Tabele i ich dane są importowane. Klucze inne niż Autonumerowanie, indeksy i reguły pól nie są odczytywane; formularze, raporty, makra i moduły nie są importowane. Odczytuje je sam program Microsoft Access: potrzebny jest system Windows z zainstalowanym programem Access albo folder eksportu zachowany („Zachowaj folder eksportu”) podczas importu wykonanego na takim komputerze.",
+      "fileOnly": "Tabele i ich dane są importowane. Klucze inne niż Autonumerowanie, indeksy i reguły pól nie są odczytywane: odczytuje je sam program Microsoft Access, do czego potrzebny jest system Windows z zainstalowanym programem Access albo folder eksportu zachowany („Zachowaj folder eksportu”) podczas importu wykonanego na takim komputerze. Formularze, raporty, makra i moduły są odczytywane z samego pliku.",
       "linked": "Tabele połączone z tego pliku nie są oferowane: {{names}}.",
       "warnSize": "Ten plik jest duży: import może potrwać.",
       "missingTables": "Plik nie zawiera już: {{names}}. Nic nie zostało zmienione.",
@@ -3410,7 +3410,9 @@
         "design_duplicate": "inny obiekt tego samego typu w pliku ma taką samą nazwę",
         "nameInvalid": "jego nazwa jest niedozwolona",
         "duplicate": "inne zapytanie w pliku ma taką samą nazwę",
-        "unreadable": "jego tekstu brakuje w folderze eksportu"
+        "unreadable": "jego tekstu brakuje w folderze eksportu",
+        "vbaProtected": "projekt VBA jest chroniony hasłem",
+        "fileNotRead": "odczyt z pliku nie powiódł się"
       },
       "line": {
         "tableImported": "Tabela „{{object}}”: zaimportowane wiersze: {{n}}.",
@@ -3475,6 +3477,7 @@
         "moduleConvertedAs": "Moduł „{{part}}” zaimportowano jako „{{object}}”: VBA przekonwertowany na Python ({{n}} wierszy, {{todo}} do dokończenia ręcznie, oznaczone TODO).",
         "moduleNotConverted": "Moduł „{{object}}”: nie udało się przekonwertować VBA, zachowano jako komentarze.",
         "moduleSkipped": "Moduł „{{object}}” nie został zaimportowany: {{reason}}.",
+        "vbaSkipped": "Kod VBA pliku nie został zaimportowany: {{reason}}.",
         "codeBehindConverted": "„{{object}}”: kod przekonwertowany na Python w {{part}} ({{n}} wierszy, {{todo}} TODO).",
         "codeBehindSkipped": "„{{object}}”: jego kod VBA nie został zaimportowany: {{reason}}.",
         "designEventProcedure": "„{{object}}”: procedura zdarzenia {{part}} do przepisania w Pythonie.",

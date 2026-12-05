@@ -41,7 +41,7 @@ export function importMacros(db: DatabaseSync, macros: ExportMacro[], known: { t
     const duplicate = seen.some((x) => sameName(x, m.name));
     seen.push(m.name);
     if (duplicate) { skip('duplicate'); continue; }
-    if (m.text === null) { skip('unreadable'); continue; }
+    if (m.text === null) { skip(m.reason ?? 'unreadable'); continue; }
     let name: string | null = null;
     try {
       const rows = parseAccessMacro(m.text);

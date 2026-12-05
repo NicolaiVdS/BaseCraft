@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ExportDesign } from '../../shared/access-export';
 import type { ReportLine } from '../../shared/access-import';
 import { convertAccessDesign, type ConvertedDesign } from '../../shared/access-design';
+import type { AccessTheme } from '../../shared/access-theme';
 import { rewriteSql } from '../../shared/autocorrect/sql';
 import { flattenControls, validateDesignDoc } from '../../shared/design/model';
 import { foldName, isValidObjectName, sameName } from '../../shared/field-types';
@@ -31,7 +32,7 @@ const NOTE_CODE = { controlReplaced: 'designControlReplaced', eventDropped: 'des
  *  `tables`, `queries`: what this import brought ({ remote: name in Access, name: name in BaseCraft }).
  *  `vba`: the env of the import (buildVbaEnv): the code of a form or report is converted and saved as the Python module `Form_<Name>` / `Report_<Name>`,
  *  its `[Event Procedure]` events stay, and an `=Fn()` event stays when Fn is a public of a standard module of the import. */
-export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: { tables: Named[]; queries: Named[] }, catalog?: QueryCatalog, opts?: { vba?: VbaImportEnv }):
+export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: { tables: Named[]; queries: Named[] }, catalog?: QueryCatalog, opts?: { vba?: VbaImportEnv; theme?: AccessTheme | null }):
   { forms: Named[]; reports: Named[]; lines: ReportLine[] } {
   const vba = opts?.vba;
   const keepCall = vba ? (fn: string) => [...vba.modules.values()].some((m) => m.kind === 'module' && m.publics.some((p) => pyIdent(p) === fn)) : undefined;
@@ -47,10 +48,10 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     const duplicate = seen[d.kind].some((x) => sameName(x, d.name));
     seen[d.kind].push(d.name);
     if (duplicate) { lines[i] = [{ code: 'designSkipped', object: d.name, reason: 'duplicate' }]; return; } // the first one's code is not its
-    if (d.text === null) return skip('unreadable');
+    if (d.text === null) return skip(d.reason ?? 'unreadable');
     let name: string | null = null;
     try {
-      let conv = convertAccessDesign(d.text, d.kind, { keepCall });
+      let conv = convertAccessDesign(d.text, d.kind, { keepCall, theme: opts?.theme });
       if (validateDesignDoc(conv.doc).length) return skip('notRead');
       name = uniqueName(d.name, taken[d.kind]).normalize('NFC');
       let module: string | undefined;
@@ -60,7 +61,7 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
         const m = codeBehindModule(d.kind, name);
         tooLong = [...m].length > 64;
         refused = tooLong || codeBehindRefusal(db, d.kind, name) !== null || listObjects(db, 'module').some((x) => sameName(x.name, m));
-        if (!refused) { module = m; conv = convertAccessDesign(d.text, d.kind, { keepProcedures: true, keepCall }); }
+        if (!refused) { module = m; conv = convertAccessDesign(d.text, d.kind, { keepProcedures: true, keepCall, theme: opts?.theme }); }
       }
       if (vba && conv.code !== null) { // the one place that decides the module's name: the env follows it
         const e = vba.modules.get(codeKey(d.kind, d.name));
@@ -145,6 +146,7 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     }
     if (!saveObject(db, kind, name, doc, name).ok || !getObject(db, kind, name)) throw new Error('not saved');
     if (refused) out.push({ code: 'codeBehindSkipped', object, reason: tooLong ? 'nameTooLong' : 'nameTaken' });
+    if (vba && designs[i]!.codeNotRead) out.push({ code: 'codeBehindSkipped', object, reason: 'fileNotRead' }); // read from the file itself, its module was not
     lines[i] = out;
   } catch {
     failed.add(i);

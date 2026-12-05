@@ -10,7 +10,7 @@ import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { getObject, listObjects, saveObject } from '../db/objects';
 import { isTableName, tableDesign } from '../db/schema';
 import { findLink } from '../links/store';
-import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery } from '../../shared/access-export';
+import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../../shared/access-export';
 import { loadAccessCache, openAccess } from '../links/access';
 import { readAccessExport, readExportDesigns, readExportMacros, readExportModules, readExportQueries } from './access-export';
 import { importQueries } from './access-queries';
@@ -28,9 +28,9 @@ const all = (db: DatabaseSync, t: string) => db.prepare(`SELECT * FROM "${t}" OR
 const userTables = (db: DatabaseSync) => (db.prepare(`SELECT name FROM pragma_table_list WHERE schema = 'main' AND name NOT LIKE 'bc\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`).all() as { name: string }[]).map((r) => r.name);
 
 type Tables = { remote: string; name: string }[];
-const run = (front: DatabaseSync, r: MDBReader, tables: Tables, o: { linked?: string[]; stopped?: () => boolean; jet3?: boolean; structure?: AccessExport; queries?: ExportQuery[]; designs?: ExportDesign[]; macros?: ExportMacro[]; modules?: ExportModule[] } = {}) =>
+const run = (front: DatabaseSync, r: MDBReader, tables: Tables, o: { linked?: string[]; stopped?: () => boolean; jet3?: boolean; structure?: AccessExport; queries?: ExportQuery[]; designs?: ExportDesign[]; macros?: ExportMacro[]; modules?: ExportModule[]; vbaRefused?: FileReadFailure } = {}) =>
   importAccess({ front, r, jet3: o.jet3 ?? false, source: 'Ventes.accdb', tables, linked: o.linked ?? [], info: localeInfo('fr-FR'),
-    tick: async () => {}, stopped: o.stopped ?? (() => false), structure: o.structure, queries: o.queries, designs: o.designs, macros: o.macros, modules: o.modules });
+    tick: async () => {}, stopped: o.stopped ?? (() => false), structure: o.structure, queries: o.queries, designs: o.designs, macros: o.macros, modules: o.modules, vbaRefused: o.vbaRefused });
 
 const row = (o: Partial<MSysRelRow>): MSysRelRow => ({ szRelationship: 'ClientsCommandes', grbit: 0, ccolumn: 1, icolumn: 0,
   szObject: 'Commandes', szColumn: 'Client', szReferencedObject: 'Clients', szReferencedColumn: 'N°', ...o });
@@ -334,6 +334,13 @@ describe('importAccess', () => {
     expect(listObjects(front, 'form')).toEqual([]);
   });
 
+  it('a VBA project the file did not give (protected, not understood) has one line, before those of its modules', async () => {
+    const res = await run(memoryBase(), double({ T: { columns: [text('A')], rows: [{ A: 'x' }] } }), [{ remote: 'T', name: 'T' }],
+      { queries: [], designs: [], macros: [], modules: [{ name: 'M', text: null, reason: 'vbaProtected' }], vbaRefused: 'vbaProtected' });
+    expect(res.ok && res.report.lines.filter((l) => l.code === 'vbaSkipped' || l.code === 'moduleSkipped'))
+      .toEqual([{ code: 'vbaSkipped', reason: 'vbaProtected' }, { code: 'moduleSkipped', object: 'M', reason: 'vbaProtected' }]);
+  });
+
   it('embedded macros follow the numbered names of this import even without the macros box', async () => {
     const front = memoryBase();
     saveObject(front, 'form', 'F', { sections: [] }, null);
@@ -345,6 +352,24 @@ describe('importAccess', () => {
     const lines = res.ok ? res.report.lines : [];
     expect(lines.some((l) => l.code.startsWith('macro') && l.code !== 'macrosOnly')).toBe(false);
     expect(lines.at(-1)).toEqual({ code: 'designsOnly' });
+  });
+
+  it("a font and a colour linked to the theme are those of the file's own theme; a file without a theme keeps the stored ones", async () => {
+    const box = ['Begin TextBox', ' Name ="T"', ' Left =100', ' Top =100', ' Width =1000', ' Height =300', ' FontName ="Courier New"', ' ThemeFontIndex =0', ' ForeColor =255', ' ForeThemeColorIndex =4', 'End'];
+    const text = ['Begin Form', ' Begin', '  Begin Section', '   Height =1000', '   Begin', ...box.map((l) => `    ${l}`), '   End', '  End', ' End', 'End', ''].join('\n');
+    const designs: ExportDesign[] = [{ kind: 'form', name: 'F', text }];
+    const saved = async (file: string) => {
+      const front = memoryBase();
+      const res = await run(front, open(file), [], { designs });
+      expect(res.ok && res.forms).toEqual([{ name: 'F', remote: 'F' }]);
+      return JSON.stringify(getObject(front, 'form', 'F')!.definition);
+    };
+    const themed = await saved('Ventes.accdb');   // its theme: Aptos Display / Aptos, accent 1 = 156082
+    expect(themed).toContain('"FontName":"Aptos Display"');
+    expect(themed).toContain('"ForeColor":"#156082"');
+    const plain = await saved('Ventes.mdb');      // an .mdb has no theme
+    expect(plain).toContain('"FontName":"Courier New"');
+    expect(plain).toContain('"ForeColor":"#ff0000"');
   });
 
   it('the savepoint removes the queries the real import saved before it threw', async () => {

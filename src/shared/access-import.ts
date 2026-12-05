@@ -45,9 +45,10 @@ export type ReportCode =
   | 'macroSkipped'        // ignored      object: macro's name in Access, reason: 'duplicate' | 'unreadable' | 'notRead' | 'nameInvalid'
   | 'moduleConverted'     // approximated object: module's name here, part: its name in Access when it changed, n: Python lines, todo: lines left to finish by hand
   | 'moduleNotConverted'  // approximated object: module or form or report — the converter failed, its VBA is kept as comments
-  | 'moduleSkipped'       // ignored      object: module's name in Access, reason: 'duplicate' | 'unreadable' | 'notSaved'
+  | 'moduleSkipped'       // ignored      object: module's name in Access, reason: 'duplicate' | 'unreadable' | 'notSaved' | a FileReadFailure
+  | 'vbaSkipped'          // ignored      one line per import from the file alone whose VBA project gave no code at all, reason: a FileReadFailure
   | 'codeBehindConverted' // approximated object: the form or report, part: its module, n: Python lines, todo: lines left to finish by hand
-  | 'codeBehindSkipped'   // ignored      object: the form or report, reason: 'nameTaken' | 'nameTooLong' | 'notSaved' — its [Event Procedure] events are dropped (nameTaken)
+  | 'codeBehindSkipped'   // ignored      object: the form or report, reason: 'nameTaken' | 'nameTooLong' | 'notSaved' | 'fileNotRead' — its [Event Procedure] events are dropped (nameTaken)
   | 'designEventProcedure' // approximated object: the form or report, part: the procedure to write in its module
   | 'noQueries'           // ignored      one line per import with macros and forms and reports but without queries: queries
   | 'noDesigns'           // ignored      one line per import with macros and queries but without forms and reports
@@ -69,7 +70,7 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
   designEventDropped: 'ignored', designExpressionKept: 'approximated', designSectionDropped: 'ignored', designControlRenamed: 'approximated',
   designPageDefault: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
   macroImported: 'carried', macroActionComment: 'approximated', macroElseLost: 'approximated', macroConditionKept: 'approximated', macroNotConverted: 'approximated',
-  macroArgumentDropped: 'approximated', macroSkipped: 'ignored', moduleConverted: 'approximated', moduleNotConverted: 'approximated', moduleSkipped: 'ignored', codeBehindConverted: 'approximated',
+  macroArgumentDropped: 'approximated', macroSkipped: 'ignored', moduleConverted: 'approximated', moduleNotConverted: 'approximated', moduleSkipped: 'ignored', vbaSkipped: 'ignored', codeBehindConverted: 'approximated',
   codeBehindSkipped: 'ignored', designEventProcedure: 'approximated', noQueries: 'ignored', noDesigns: 'ignored', noQueriesDesigns: 'ignored',
 };
 
@@ -98,6 +99,15 @@ export const lineKey = ({ code, object, part, reason }: ReportLine): string =>
     : code === 'queryImported' && part !== undefined ? 'queryImportedAs' : code === 'formImported' && part !== undefined ? 'formImportedAs' : code === 'reportImported' && part !== undefined ? 'reportImportedAs' : code === 'macroImported' && part !== undefined ? 'macroImportedAs' : code === 'moduleConverted' && part !== undefined ? 'moduleConvertedAs'
     : reason === 'embedded' && /^macro(ElseLost|NotConverted|ActionComment|ConditionKept|ArgumentDropped)$/.test(code) ? `${code}In`
     : code === 'designEventDropped' ? `designEventDropped_${reason}` : code === 'tableLinked' && reason !== undefined ? `tableLinked_${reason}` : code === 'designSourceMissing' && part === undefined ? 'designSourceNotRead' : code === 'queryPassThrough' && part === undefined ? 'queryPassThroughPlain' : code;
+
+// A reason is a code: shown as the text the Relationships window or the table designer already has, or as this report's own
+const OWN_REASONS = ['tableNotImported', 'violations', 'defaultValue', 'validationRule', 'inputMask', 'lookup',
+  'unknownFunction', 'dataDefinition', 'notRead', 'notBound', 'nameInvalid', 'duplicate', 'unreadable', 'nameTaken', 'nameTooLong', 'notSaved', 'vbaProtected', 'fileNotRead'];
+/** The text key of the reason `reason` of a line of code `code`. */
+export const reasonKey = (code: string, reason: string): string =>
+  (code === 'designSkipped' || code === 'macroSkipped' || code === 'moduleSkipped') && (reason === 'notRead' || reason === 'duplicate') ? `import.report.reason.design_${reason}`
+    : OWN_REASONS.includes(reason) ? `import.report.reason.${reason}`
+      : code === 'tableUnsupported' || code.startsWith('propertyDropped') ? `designError.${reason}` : `relations.error.${reason}`;
 
 const ORDER: ReportLevel[] = ['ignored', 'approximated', 'carried'];
 

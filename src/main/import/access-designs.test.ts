@@ -9,6 +9,7 @@ import { getObject, saveObject } from '../db/objects';
 import { createTable } from '../db/schema';
 import { readAccessExport, readExportDesigns } from './access-export';
 import { importDesigns } from './access-designs';
+import { brokenEnv } from './access-modules';
 import * as converter from '../../shared/access-design';
 
 vi.mock('../../shared/access-design', async (orig) => {
@@ -79,6 +80,13 @@ describe('importDesigns', () => {
     expect(r.lines.filter((l) => l.code === 'designSkipped').map((l) => [l.object, l.reason])).toEqual([['A', 'unreadable'], ['B', 'notRead'], ['C', 'notRead'], ['bad[name]', 'nameInvalid'], ['ok', 'duplicate']]);
     expect(r.forms).toEqual([{ name: 'Ok', remote: 'Ok' }]);
     expect(r.reports).toEqual([{ name: 'Ok', remote: 'Ok' }]); // a form and a report may share a name
+  });
+  it('read from the file itself: an object not read says so, and a form whose code was not read says it once its code is wanted', () => {
+    const designs: ExportDesign[] = [{ kind: 'form', name: 'A', text: null, reason: 'fileNotRead' }, { ...design('form', 'F', ''), codeNotRead: true }, design('form', 'G', '')];
+    const r = importDesigns(db, designs, none, undefined, { vba: brokenEnv() });
+    expect(r.lines).toEqual([{ code: 'designSkipped', object: 'A', reason: 'fileNotRead' }, { code: 'formImported', object: 'F' }, { code: 'codeBehindSkipped', object: 'F', reason: 'fileNotRead' }, { code: 'formImported', object: 'G' }]);
+    // without the modules (the macros box unticked) no code is imported at all: the closing line of the report says it
+    expect(importDesigns(memoryBase(), designs, none).lines.some((l) => l.code === 'codeBehindSkipped')).toBe(false);
   });
   it('the lines of one object are in order, properties ignored last', () => {
     const r = importDesigns(db, [withControls('F', '', 'Begin WebBrowser\n Name ="W"\nEnd\nBegin TextBox\n Name ="T"\n ZzUnknownProperty =3\n OnClick ="[Event Procedure]"\nEnd')], none);

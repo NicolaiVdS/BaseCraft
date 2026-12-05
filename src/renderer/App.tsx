@@ -27,7 +27,7 @@ import { DocumentTabs } from './shell/DocumentTabs';
 import { OverlappingWindows, windowOps } from './shell/OverlappingWindows';
 import { parseFormDoc } from './form/form-def';
 import { PopupHost } from './shell/PopupHost';
-import { formWinOf, DEFAULT_WIN } from './shell/form-window';
+import { chrome, formWinOf, DEFAULT_WIN } from './shell/form-window';
 import { askLogin } from './shell/LoginDialog';
 import { ModalProvider, useErrorDialog, useModal } from './shell/Modal';
 import { NavPane } from './shell/NavPane';
@@ -68,7 +68,7 @@ import {
 import { StatusBar } from './shell/StatusBar';
 import { pickSource, setSourceHint } from './shell/SourcePicker';
 import { selectedSource, sourceHint } from './shell/source-picker-model';
-import { appReducer, initialAppState, dialogActivates, isDoc, reopenMode, sameView, type AppAction, type DocTab } from './state/app-state';
+import { appReducer, initialAppState, dialogActivates, editsDesign, isDoc, reopenMode, sameView, type AppAction, type DocTab } from './state/app-state';
 import './shell/shell.css';
 
 export function App() {
@@ -558,6 +558,11 @@ function Shell() {
         runCommand('refresh');
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
         if (runCommand('find')) e.preventDefault(); // Find, where a datasheet delivers it
+      } else if (e.key === 'F4' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+        // Ctrl+F4: closes the active object, as its tab's or window's close button does (a form in Form view with Close Button No stays)
+        e.preventDefault();
+        const { state: st } = live.current, tab = st.tabs.find((x) => x.id === st.activeId);
+        if (tab && !(tab.win && !editsDesign(tab.mode) && !chrome(tab.win).close)) void shellRef.current.closeTab(tab);
       } else if (e.key === 'F4' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         if (runCommand('propertySheet')) e.preventDefault(); // Property Sheet, where a view delivers it (form designer)
       }

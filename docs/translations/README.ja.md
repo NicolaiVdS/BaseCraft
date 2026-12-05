@@ -84,7 +84,7 @@ BaseCraft は、テーブル、クエリ、フォーム、レポート、マク�
 | **B — 自動化と配布** ✅ | イベント、マクロ、AutoExec、BaseCraft Runtime（デザイン機能なしでデータベースを実行） |
 | **C — 共同作業** ✅ | PostgreSQL、SQL Server、SQLite、Access へのリンクテーブル、分割データベースと楽観的ロック付きの共有データファイル、パススルークエリ、サーバーへの移行ウィザード |
 | **D — Python** ✅ | VBA の代わりに、BaseCraft のオブジェクトを扱える Python コード（Pyodide）。モジュール、イミディエイトウィンドウ、イベント、式の中の Python 関数、マクロの Python への変換 |
-| **E — Access のインポート** ✅ | `.mdb` / `.accdb` のテーブル、データ、リレーションシップ、クエリ、フォーム、レポート、マクロ。リンクテーブルは再リンク、VBA は Python に変換（変換できない部分は TODO で明示）、インポートレポート付き。フォーム、レポート、マクロ、モジュールは Microsoft Access 自体が読み取ります（Access がインストールされた Windows が必要）。そのような PC で作成したエクスポートフォルダーからも読み込めます。クエリはファイル自体から読み取ります |
+| **E — Access のインポート** ✅ | `.mdb` / `.accdb` のテーブル、データ、リレーションシップ、クエリ、フォーム、レポート、マクロ。リンクテーブルは再リンク、VBA は Python に変換（変換できない部分は TODO で明示）、インポートレポート付き。すべてをファイル自体から読み取ります（Windows、macOS、Linux。保護された VBA プロジェクトは読み取りません）。Microsoft Access（Windows）や、それで作成したエクスポートフォルダーも引き続き使えます |
 | **F — フォームとレポートの残りの機能** ✅ | タブオーダー、テーマ、画像、グラフ（ECharts） |
 | **G — ブラウザーでの実行** (0.9.0) | Web ブラウザーでフォームとレポートを使用（デザインなし）、PostgreSQL または SQL Server のバックエンド、アカウントと権限 |
 
@@ -95,7 +95,7 @@ BaseCraft は、テーブル、クエリ、フォーム、レポート、マク�
 BaseCraft は無料のオープンソースソフトウェアです（[AGPL-3.0](../../LICENSE)）。Windows、macOS、Linux 向けのプレビュービルドは [Releases ページ](https://github.com/gdsolutions-dev/BaseCraft/releases)にあります。初期のプレビュー版ですので、重要なデータはバックアップを取ってください。
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe`（インストーラー）または `.zip`（ポータブル版）。ビルドには SARL IN SET の署名が付いています。証明書が新しいため、しばらくは Windows SmartScreen が警告を表示することがあります。その場合は「詳細情報」を選んでから「実行」を選んでください。
-- **macOS（Apple シリコン）:** `BaseCraft-x.y.z-mac-arm64.dmg` または `.zip`、Apple による署名・公証済み。**Mac ではまだ試していません。** これらのビルドは CI で生成されていますが、まだ誰もインストールしていません。問題があれば issue で報告してください。
+- **macOS（Apple シリコン）:** `BaseCraft-x.y.z-mac-arm64.dmg` または `.zip`、Apple による署名・公証済み。Mac（バージョン 0.8.0）で確認したところ、macOS は警告なしで開きます。
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb`（`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`）、`BaseCraft-x.y.z-linux-x86_64.AppImage`（実行権限を付けてから実行）、または `.tar.gz`。ARM64 版もあります: `-linux-arm64.deb`、`-linux-arm64.AppImage`、`-linux-arm64.tar.gz`。**ARM マシンではまだテストしていません。** 問題があれば issue で報告してください。
 
 ### BaseCraft Runtime
@@ -104,7 +104,7 @@ BaseCraft Runtime は、デザイン機能なしでデータベースを実行�
 
 - **Windows:** `.basecraft` の関連付けは完全版のアプリケーションが保持します。両方の製品がインストールされている場合、インストールの順序に関係なく、ダブルクリックすると完全版のアプリケーションが開きます。例外として、Runtime が現在のユーザーのみ、完全版がすべてのユーザー向けにインストールされている場合は、Runtime がファイルを開きます。BaseCraft Runtime は「プログラムから開く」（« Ouvrir avec »）の一覧に表示されます。ダブルクリックで `.basecraft` ファイルを開くのは、Runtime だけがインストールされている場合に限られます。完全版をアンインストールして Runtime を残した場合、次にダブルクリックしたときに Windows がどのアプリケーションを使うか尋ねるので、BaseCraft Runtime を選んでください。
 - **Linux:** どちらの製品も `application/x-basecraft` を宣言します。既定のアプリケーションはデスクトップ環境が決めます。確認または変更するには、`xdg-mime query default application/x-basecraft` または `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime は `basecraft-runtime.desktop`）を実行します。
-- **macOS:** 完全版と同じく、Runtime は Apple による署名・公証済みですが、Mac ではまだ試していません。`.basecraft` ファイルの代替アプリとして登録されるため、既定は完全版のままです。変更は *情報を見る › このアプリケーションで開く* で行えます。
+- **macOS:** 完全版と同じく、Runtime は Apple による署名・公証済みです。`.basecraft` ファイルの代替アプリとして登録されるため、既定は完全版のままです。変更は *情報を見る › このアプリケーションで開く* で行えます。
 
 #### BaseCraft Runtime でデータベースを配布する
 

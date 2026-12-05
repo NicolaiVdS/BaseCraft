@@ -99,7 +99,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 | **B — Automate and distribute** ✅ | Events, macros, AutoExec, BaseCraft Runtime (run a database without design access) |
 | **C — Work together** ✅ | Linked tables on PostgreSQL, SQL Server, SQLite and Access; split database and shared data file with optimistic locking; pass-through queries; migration wizard to a server |
 | **D — Python** ✅ | Python code (Pyodide) in place of VBA, with BaseCraft objects: modules, Immediate window, events, Python functions in expressions, Convert Macros to Python |
-| **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA converted to Python (what cannot be converted is marked with a TODO), with an import report; forms, reports, macros and modules are read by Microsoft Access itself (Windows with Access installed), or from an export folder made on such a PC; queries are read from the file itself |
+| **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA converted to Python (what cannot be converted is marked with a TODO), with an import report; everything is read from the file itself, on Windows, macOS and Linux (a protected VBA project is not read); Microsoft Access (Windows) or an export folder made with it can still be used |
 | **F — Last form and report features** ✅ | Tab order, themes, images, charts (ECharts) |
 | **G — Browser runtime** (0.9.0) | Forms and reports used in a web browser (no design), on a PostgreSQL or SQL Server back end, with accounts and rights |
 
@@ -110,7 +110,7 @@ Not planned: running VBA (it is translated to Python at import), concurrent desi
 BaseCraft is free and open source ([AGPL-3.0](LICENSE)). Preview builds for Windows, macOS and Linux are on the [Releases page](https://github.com/gdsolutions-dev/BaseCraft/releases). They are early previews: keep backups of important data.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (installer) or `.zip` (portable). The builds are signed by SARL IN SET. As the certificate is new, Windows SmartScreen may still warn you for a while: choose *More info*, then *Run anyway*.
-- **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` or `.zip`, signed and notarized by Apple. **Not tried on a Mac yet:** these builds are produced by CI and nobody has installed them yet; please report any problem in the issues.
+- **macOS (Apple silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` or `.zip`, signed and notarized by Apple. macOS opens it without a warning (checked on a Mac with version 0.8.0).
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (make it executable, then run it) or `.tar.gz`. Also for ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` and `-linux-arm64.tar.gz`. **Not tested on an ARM machine yet:** please report any problem in the issues.
 
 ### BaseCraft Runtime
@@ -119,7 +119,7 @@ BaseCraft Runtime runs a database without design access: no Design view, no desi
 
 - **Windows:** the full application keeps `.basecraft`: when both products are installed, a double-click opens the full application, whatever the install order, with one exception: if the Runtime was installed for the current user only and the full application for all users, the Runtime opens the file. BaseCraft Runtime is listed under *Open with* (« Ouvrir avec »). It opens `.basecraft` files on a double-click only when it is installed alone. If you uninstall the full application and keep the Runtime, Windows asks which application to use at the next double-click: choose BaseCraft Runtime.
 - **Linux:** both products declare `application/x-basecraft`. The desktop chooses the default; to see it, or to change it, run `xdg-mime query default application/x-basecraft` or `xdg-mime default basecraft.desktop application/x-basecraft` (`basecraft-runtime.desktop` for the Runtime).
-- **macOS:** like the full application, the Runtime is signed and notarized by Apple, and not tried on a Mac yet. It is declared as an alternate application for `.basecraft` files: the full application stays the default, and *Get Info › Open with* changes it.
+- **macOS:** like the full application, the Runtime is signed and notarized by Apple. It is declared as an alternate application for `.basecraft` files: the full application stays the default, and *Get Info › Open with* changes it.
 
 #### Distributing a base with BaseCraft Runtime
 

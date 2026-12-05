@@ -40,7 +40,10 @@ import { importTables } from './migrate/import';
 import { importAccess } from './import/access-import';
 import { hasAccess, readAccessExport, readExportDesigns, readExportMacros, readExportModules, readExportQueries, runAccessExport } from './import/access-export';
 import { readSavedQueries } from './import/access-saved-queries';
-import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery } from '../shared/access-export';
+import { readDesignBlobs } from './import/access-design-blobs';
+import { readMacroBlobs } from './import/access-macro-blobs';
+import { readVbaStorage } from './import/access-vba-storage';
+import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../shared/access-export';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource } from '../shared/access-import';
 import { copyRows, deleteRowsWithMacros, insertRow, updateRow, type RowWriteResult } from './db/write-layer';
 import { inTransaction, inTransactionAsync } from './db/tx';
@@ -1906,6 +1909,7 @@ export class Session {
       let designTexts: ExportDesign[] | undefined;
       let macroTexts: ExportMacro[] | undefined;
       let moduleTexts: ExportModule[] | undefined;
+      let vbaRefused: FileReadFailure | undefined;
       if (structure?.kind === 'folder') {
         const read = readAccessExport(structure.dir, basename(path));
         if (!read.ok) return { ok: false, reason: 'export', failure: read.reason };
@@ -1939,10 +1943,16 @@ export class Session {
             return { ok: false, reason: 'export', failure: 'failed' }; // permissions, disk full: not the existing-folder case
           }
         }
-      } else if (queries) queryTexts = readSavedQueries(r); // the file alone: its queries are rebuilt from its system tables
+      } else { // the file alone: its queries are rebuilt from its system tables, its forms and reports from their blobs (research)
+        if (queries) queryTexts = readSavedQueries(r);
+        const vba = designs || macros ? readVbaStorage(r) : undefined; // read once: the code-behind of the designs and the modules
+        if (designs) designTexts = readDesignBlobs(r, vba);
+        // a VBA project that gave no code (protected, not understood) is said once, when the code is wanted (the macros box)
+        if (macros) { macroTexts = readMacroBlobs(r); moduleTexts = vba!.modules; vbaRefused = vba!.refused ?? undefined; }
+      }
       return await importAccess({ front, r, jet3, source: basename(path), tables: wanted.map((remote, i) => ({ remote, name: names[i]! })),
         linked: r.getTableNames({ normalTables: false, linkedTables: true }).filter((n) => !isAttachmentTable(n)), info: this.info, tick, stopped: () => this.stopAccessImport,
-        ...(exported ? { structure: exported } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}),
+        ...(exported ? { structure: exported } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}), ...(vbaRefused ? { vbaRefused } : {}),
         ...(relink ? { relink: { frontEndPath: this.frontEndPath, importedFile: path, open: (p: string) => this.links.accessReader(p).r, catalog: this.qc().catalog } } : {}) });
     } finally {
       this.exportAbort = null;

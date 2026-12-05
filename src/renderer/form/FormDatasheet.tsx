@@ -15,7 +15,7 @@ import { bool, truthy } from '../../shared/expr/library';
 import { editText, measureIn, toCell, truncateNumber, type LookupCell } from '../datasheet/datasheet-cells';
 import { installEditorCommitFix } from '../datasheet/glide-keyboard';
 import {
-  cellEditorOpen, cellSelection, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, ROW_HEIGHT, rowOf, RowPencil, scrollGridToRow, useColumnWidths,
+  cellEditorOpen, cellSelection, focusClickedGrid, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, ROW_HEIGHT, rowOf, RowPencil, scrollGridToRow, useColumnWidths,
   useEditKeys, usePalette, useRowPencil, type EditKeysEnv,
 } from '../datasheet/grid-shared';
 import { pasteAllowed } from '../datasheet/datasheet-cells';
@@ -280,7 +280,7 @@ export function FormDatasheet(p: FormDatasheetProps) {
         <DataEditor ref={editor} theme={palette.theme} columns={gridColumns} rows={count} headerIcons={HEADER_ICONS}
           getCellContent={getCellContent} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection
           gridSelection={sel} onGridSelectionChange={select} onCellEdited={onCellEdited} onKeyDown={onKeyDown}
-          onDelete={onDelete} onPaste={onPaste} onCellActivated={openAttachments} keybindings={{ search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize}
+          onDelete={onDelete} onPaste={onPaste} onCellClicked={() => focusClickedGrid(wrap.current, editor.current)} onCellActivated={openAttachments} keybindings={{ search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize}
           onHeaderMenuClick={(col, b) => { const c = columns[col]; if (c && !resizing.current) p.onHeaderMenu?.(c.control, { x: b.x, y: b.y + b.height }); }}
           onVisibleRegionChanged={() => { if (snap.dirty) scrolled((n) => n + 1); }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={ROW_HEIGHT} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY

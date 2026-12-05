@@ -77,6 +77,13 @@ export function usePalette() {
 
 /** A cell editor is open (Glide's overlay; one in the window at a time, in the tab shown). */
 export const cellEditorOpen = (): boolean => document.querySelector('#portal .gdg-clip-region') !== null;
+/** A click on a cell (onCellClicked). Glide does nothing on a click on its current cell: it swallows the mouse press and focuses
+ *  nothing, so a grid that has not the focus (a subform's, whose first cell is current from the start; a datasheet left for the
+ *  ribbon) would not get it and the keys would go on where they were. The grid takes it, as on any other cell; an editor that this
+ *  click opens takes it afterwards. */
+export function focusClickedGrid(wrap: HTMLElement | null, editor: { focus(): void } | null): void {
+  if (wrap && !wrap.contains(document.activeElement) && !cellEditorOpen()) editor?.focus();
+}
 /** An open cell editor keeps its text until it closes: a click outside closes it and keeps the text (Glide), so does this. */
 export function flushCellEditor(): void {
   if (cellEditorOpen()) document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));

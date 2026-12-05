@@ -234,6 +234,26 @@ test('Form view: the subform follows the master record, adds linked rows, keeps 
   }
 });
 
+// Glide does nothing on a click on its current cell (it swallows the mouse press, focuses nothing): a subform's first cell is one from the start
+test('a click on the cell that is already the current one gives the subform the focus: the keys go there, not to the master', async () => {
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    const s = sub(page);
+    await page.getByTestId('nav-item-form-Fiche client').dblclick();
+    await expect(s.count).toHaveText('2');
+    await page.getByTestId('form-ctl-Nom').click();
+    await expect(s.cell(0, 0)).toHaveAttribute('aria-selected', 'true');   // N° (AutoNumber: no editor opens), never clicked
+    await s.at(0, 0);
+    await expect(s.cell(0, 0)).toBeFocused();
+    await page.keyboard.type('x');   // N° takes no entry (Glide shows its read-only box): typed nowhere, and not in the master's Nom
+    await page.keyboard.press('ArrowRight');
+    await expect(s.cell(1, 0)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('form-ctl-Nom')).toHaveValue('Dupont');
+  } finally {
+    await app.close();
+  }
+});
+
 test('focus: Tab into the subform, Tab past its last column and Ctrl+Tab back to the master; Up and Down move between fields', async () => {
   const { app, page } = await launchApp({ args: [base()], env: FR });
   try {

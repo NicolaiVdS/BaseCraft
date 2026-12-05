@@ -1,8 +1,10 @@
 // Corrections clavier de Glide 6.0.3 et ouverture de son éditeur, au niveau du DOM (Glide n'offre pas d'API pour ouvrir un éditeur avec un texte).
 
 const EDITOR = '#portal .gdg-clip-region';
-/** An open editor's text entry (Glide's textarea, the masked editor's input, the lookup editor's). */
-const ENTRY = `${EDITOR} textarea, ${EDITOR} input`;
+/** An open editor's text entry (Glide's textarea, the masked editor's input, the lookup editor's). Not the disabled one of the box
+ *  Glide shows on a read-only cell: it takes no key and no focus, and a character typed into it went wherever the caret last was
+ *  (a field of the form that holds the subform). */
+const ENTRY = `${EDITOR} textarea:not(:disabled), ${EDITOR} input:not(:disabled)`;
 /** The entries useEditKeys drives for this key (O2 R3–R6); the lookup editor's (a combobox) only for plain Enter and Tab (its
  *  pick is already its value), F2 and the arrows staying with its list. */
 export const isDrivenEntry = (t: Element, e: KeyboardEvent): boolean => t.matches(ENTRY)

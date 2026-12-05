@@ -3307,7 +3307,7 @@
     "odbc": { "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken" },
     "access": {
       "title": "Importeren uit Access",
-      "fileOnly": "Tabellen en hun gegevens worden geïmporteerd. Andere sleutels dan een AutoNummering, indexen en veldregels worden niet gelezen; formulieren, rapporten, macro's en modules worden niet geïmporteerd. Die worden door Microsoft Access zelf gelezen: daarvoor is Windows met Access nodig, of een exportmap die is bewaard (“De exportmap bewaren”) bij een import op zo'n pc.",
+      "fileOnly": "Tabellen en hun gegevens worden geïmporteerd. Andere sleutels dan een AutoNummering, indexen en veldregels worden niet gelezen: die worden door Microsoft Access zelf gelezen, en daarvoor is Windows met Access nodig, of een exportmap die is bewaard (“De exportmap bewaren”) bij een import op zo'n pc. Formulieren, rapporten, macro's en modules worden uit het bestand zelf gelezen.",
       "linked": "Gekoppelde tabellen van dit bestand worden niet aangeboden: {{names}}.",
       "warnSize": "Dit bestand is groot: het importeren kan even duren.",
       "missingTables": "Het bestand bevat niet meer: {{names}}. Er is niets gewijzigd.",
@@ -3364,7 +3364,9 @@
         "design_duplicate": "een ander object van hetzelfde type in het bestand heeft dezelfde naam",
         "nameInvalid": "haar naam is niet toegestaan",
         "duplicate": "een andere query van het bestand heeft dezelfde naam",
-        "unreadable": "haar tekst ontbreekt in de exportmap"
+        "unreadable": "haar tekst ontbreekt in de exportmap",
+        "vbaProtected": "het VBA-project is beveiligd met een wachtwoord",
+        "fileNotRead": "het lezen uit het bestand is mislukt"
       },
       "line": {
         "tableImported": "Tabel “{{object}}”: geïmporteerde rijen: {{n}}.",
@@ -3429,6 +3431,7 @@
         "moduleConvertedAs": "Module “{{part}}” geïmporteerd als “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
         "moduleNotConverted": "Module “{{object}}”: VBA kon niet worden omgezet, bewaard als opmerkingen.",
         "moduleSkipped": "Module “{{object}}” niet geïmporteerd: {{reason}}.",
+        "vbaSkipped": "De VBA-code van het bestand is niet geïmporteerd: {{reason}}.",
         "codeBehindConverted": "“{{object}}”: code omgezet naar Python in {{part}} ({{n}} regels, {{todo}} TODO).",
         "codeBehindSkipped": "“{{object}}”: de VBA-code is niet geïmporteerd: {{reason}}.",
         "designEventProcedure": "“{{object}}”: gebeurtenisprocedure {{part}} te herschrijven in Python.",

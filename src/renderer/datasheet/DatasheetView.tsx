@@ -39,7 +39,7 @@ import { leaveSheetLayout } from '../form/FormRunView';
 import { passThroughOf } from '../../shared/query/definition';
 import { currentSettings, fourDigitYear } from '../settings-store';
 import {
-  cellEditorOpen, cellSelection, flushCellEditor, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, NO_SELECTION, rowOf, RowPencil, scrollGridToRow,
+  cellEditorOpen, cellSelection, flushCellEditor, focusClickedGrid, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, NO_SELECTION, rowOf, RowPencil, scrollGridToRow,
   useColumnWidths, useEditKeys, usePalette, useRowPencil, type EditKeysEnv,
 } from './grid-shared';
 import { findCommands, goToRow, matchText, replaceText, type GoTo } from './find-commands';
@@ -1558,7 +1558,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         <DataEditor ref={editor} theme={theme} verticalBorder={gridlines.vertical} drawCell={look.underline || edge ? drawUnderline : undefined} minColumnWidth={20} maxColumnWidth={2112} columns={gridColumns} freezeColumns={view.frozen} rows={count + (more || adding ? 1 : 0)} headerIcons={HEADER_ICONS}
           getCellContent={gridCell} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection={cellsFor}
           gridSelection={gridSelection} onGridSelectionChange={(s) => select(mapSelection(s, fieldOf))} onCellEdited={([c, r], v) => onCellEdited([fieldOf(c), r], v)} onFinishedEditing={() => refreshIfMissed(false)}
-          onRowAppended={ro || more ? undefined : onRowAppended} onCellClicked={(_, e) => { if (appendClick.current) e.preventDefault(); }} onCellActivated={([c, r]) => openAttachments(fieldOf(c), r)} trailingRowOptions={ro || more ? undefined : { hint: t('datasheet.nav.new'), tint: true }}
+          onRowAppended={ro || more ? undefined : onRowAppended} onCellClicked={(_, e) => { focusClickedGrid(wrap.current, editor.current); if (appendClick.current) e.preventDefault(); }} onCellActivated={([c, r]) => openAttachments(fieldOf(c), r)} trailingRowOptions={ro || more ? undefined : { hint: t('datasheet.nav.new'), tint: true }}
           onDelete={(s) => onDelete(mapSelection(s, fieldOf))} onPaste={onPaste} onKeyDown={onKeyDown} keybindings={{ search: false, activateCell: ' |shift+Enter' }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={rowHeight} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY
           onColumnResize={onColumnResize} onHeaderMenuClick={(col, b) => { if (!resizing.current) void cmds.current.filterMenu(fieldOf(col), { x: b.x, y: b.y + b.height }); }}

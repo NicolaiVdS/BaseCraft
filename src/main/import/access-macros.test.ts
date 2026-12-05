@@ -73,6 +73,10 @@ describe('importMacros', () => {
     expect(r.macros).toEqual([{ name: 'B', remote: 'B' }]);
   });
 
+  it('a macro the file itself did not give says so, not that an export folder lacks it', () => {
+    expect(importMacros(db, [{ name: 'A', text: null, reason: 'fileNotRead' }], none).lines).toEqual([{ code: 'macroSkipped', object: 'A', reason: 'fileNotRead' }]);
+  });
+
   it('an action BaseCraft does not know is kept as a comment and counted', () => {
     const r = importMacros(db, [macro('M', rowText('RunCommand', '4'), rowText('RunCommand', '4'))], none);
     expect(r.lines).toContainEqual({ code: 'macroActionComment', object: 'M', part: 'RunCommand', n: 2 });

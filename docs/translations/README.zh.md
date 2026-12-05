@@ -84,7 +84,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 | **B — 自动化与分发** ✅ | 事件、宏、AutoExec、BaseCraft Runtime（无设计权限地运行数据库） |
 | **C — 协同工作** ✅ | 链接到 PostgreSQL、SQL Server、SQLite 和 Access 的表；拆分数据库和带乐观锁定的共享数据文件；传递查询；迁移到服务器的迁移向导 |
 | **D — Python** ✅ | 以 Python 代码（Pyodide）取代 VBA，可操作 BaseCraft 对象：模块、立即窗口、事件、表达式中的 Python 函数、将宏转换为 Python |
-| **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 转换为 Python（无法转换的部分以 TODO 标出），并附导入报告；窗体、报表、宏和模块由 Microsoft Access 本身读取（需要安装了 Access 的 Windows），或来自在这样的电脑上生成的导出文件夹；查询直接从文件本身读取 |
+| **E — 导入 Access** ✅ | 从 `.mdb` / `.accdb` 导入表、数据、关系、查询、窗体、报表和宏，链接表重新链接，VBA 转换为 Python（无法转换的部分以 TODO 标出），并附导入报告；所有内容都直接从文件本身读取，支持 Windows、macOS 和 Linux（受保护的 VBA 项目不读取）；仍可使用 Microsoft Access（Windows）或用它生成的导出文件夹 |
 | **F — 窗体和报表的其余功能** ✅ | Tab 键次序、主题、图像、图表（ECharts） |
 | **G — 在浏览器中运行** (0.9.0) | 在网页浏览器中使用窗体和报表（不含设计），后端为 PostgreSQL 或 SQL Server，带账户和权限 |
 
@@ -95,7 +95,7 @@ BaseCraft 重现了 Access 构建小型数据应用的方式——表、查询�
 BaseCraft 免费且开源（[AGPL-3.0](../../LICENSE)）。适用于 Windows、macOS 和 Linux 的预览版构建发布在 [Releases 页面](https://github.com/gdsolutions-dev/BaseCraft/releases)。它们只是早期预览版：请备份重要数据。
 
 - **Windows：** `BaseCraft-x.y.z-win-x64.exe`（安装程序）或 `.zip`（便携版）。构建由 SARL IN SET 签名。由于证书是新的，Windows SmartScreen 在一段时间内仍可能发出警告：请选择“更多信息”，然后选择“仍要运行”。
-- **macOS（Apple 芯片）：** `BaseCraft-x.y.z-mac-arm64.dmg` 或 `.zip`，由 Apple 签名并公证。**尚未在 Mac 上试用：** 这些构建由 CI 生成，但还没有人安装过；如有任何问题，请在 issues 中反馈。
+- **macOS（Apple 芯片）：** `BaseCraft-x.y.z-mac-arm64.dmg` 或 `.zip`，由 Apple 签名并公证。macOS 打开时不会出现警告（已在 Mac 上用 0.8.0 版本验证）。
 - **Linux：** `BaseCraft-x.y.z-linux-amd64.deb`（`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`）、`BaseCraft-x.y.z-linux-x86_64.AppImage`（赋予可执行权限后运行）或 `.tar.gz`。也提供 ARM64 版本：`-linux-arm64.deb`、`-linux-arm64.AppImage` 和 `-linux-arm64.tar.gz`。**尚未在 ARM 设备上测试：** 如有任何问题，请在 issues 中反馈。
 
 ### BaseCraft Runtime
@@ -104,7 +104,7 @@ BaseCraft Runtime 可在没有设计权限的情况下运行数据库：没有�
 
 - **Windows：** 完整应用程序保留 `.basecraft` 的关联：当两个产品都已安装时，无论安装顺序如何，双击都会打开完整应用程序；唯一的例外是：如果 Runtime 仅为当前用户安装，而完整应用程序为所有用户安装，则由 Runtime 打开该文件。BaseCraft Runtime 会列在“打开方式”（« Ouvrir avec »）下。仅当它是唯一安装的产品时，双击才会用它打开 `.basecraft` 文件。如果你卸载了完整应用程序而保留 Runtime，下次双击时 Windows 会询问使用哪个应用程序：请选择 BaseCraft Runtime。
 - **Linux：** 两个产品都声明了 `application/x-basecraft`。默认应用由桌面环境决定；要查看或更改它，请运行 `xdg-mime query default application/x-basecraft` 或 `xdg-mime default basecraft.desktop application/x-basecraft`（Runtime 则用 `basecraft-runtime.desktop`）。
-- **macOS：** 与完整应用程序一样，Runtime 由 Apple 签名并公证，尚未在 Mac 上试用。它被声明为 `.basecraft` 文件的备选应用：完整应用程序仍是默认应用，可在 *显示简介 › 打开方式* 中更改。
+- **macOS：** 与完整应用程序一样，Runtime 由 Apple 签名并公证。它被声明为 `.basecraft` 文件的备选应用：完整应用程序仍是默认应用，可在 *显示简介 › 打开方式* 中更改。
 
 #### 使用 BaseCraft Runtime 分发数据库
 

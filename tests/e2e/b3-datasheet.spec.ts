@@ -75,6 +75,23 @@ test('table datasheet: keys typed right after leaving a modified row (its save u
   } finally { await app.close(); }
 });
 
+test('table datasheet: a click on the cell that is already the current one takes the focus back from the ribbon', async () => {
+  const { app, page } = await launchApp({ args: [people()] });
+  try {
+    await page.getByTestId('nav-item-Gens').dblclick();
+    const sheet = page.locator('[data-testid="datasheet"]:visible');
+    const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
+    const click = (col: number, row: number) => page.mouse.click(b.x + colLeft(col) + 20, b.y + 34 + row * 30 + 15);
+    await click(0, 1);                                   // N° (AutoNumber: no editor opens)
+    await expect(sheet.getByTestId('glide-cell-1-1')).toBeFocused();
+    await page.getByTestId('ribbon-tab-create').click();
+    await click(0, 1);
+    await expect(sheet.getByTestId('glide-cell-1-1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(sheet.getByTestId('glide-cell-2-1')).toHaveAttribute('aria-selected', 'true');
+  } finally { await app.close(); }
+});
+
 test("a subform's datasheet: a click on its second row selects it and what is typed goes there", async () => {
   const box = (kind: ControlDef['kind'], name: string, left: number, top: number, props: Record<string, unknown>, width = 1500, height = 340): ControlDef => ({ kind, name, left, top, width, height, props });
   const form = (table: string, detail: ControlDef[], props: Record<string, unknown> = {}): DesignDoc => ({ formatVersion: '1.0', recordSource: { kind: 'table', name: table }, props: { Width: 9000, ...props },

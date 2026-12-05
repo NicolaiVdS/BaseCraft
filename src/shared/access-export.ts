@@ -47,9 +47,14 @@ export interface AccessExport {
 }
 /** A query of an export folder, with its text. `sql` null: the file is missing, empty, over the limit or not readable. */
 export interface ExportQuery { name: string; sql: string | null; queryType: number; connect: string }
-/** A form or report of an export folder. `text` null: the file is missing, empty, over MAX_ACCESS_TEXT or not readable. */
-export interface ExportDesign { kind: 'form' | 'report'; name: string; text: string | null }
-/** A macro or a module of an export folder. `text` null: the file is missing, empty, over MAX_ACCESS_TEXT or not readable. */
-export interface ExportMacro { name: string; text: string | null }
-export interface ExportModule { name: string; text: string | null }
+/** Why the Access file itself (read without Access, no export folder) did not give an object or its code: its VBA project is
+ *  protected by a password, or the bytes were not understood. */
+export type FileReadFailure = 'vbaProtected' | 'fileNotRead'
+/** A form or report of an export folder. `text` null: the file is missing, empty, over MAX_ACCESS_TEXT or not readable.
+ *  Read from the Access file itself: `reason` says why `text` is null; `codeNotRead`: it has code that was not read. */
+export interface ExportDesign { kind: 'form' | 'report'; name: string; text: string | null; reason?: FileReadFailure; codeNotRead?: true }
+/** A macro or a module of an export folder. `text` null: the file is missing, empty, over MAX_ACCESS_TEXT or not readable.
+ *  Read from the Access file itself: `reason` says why `text` is null. */
+export interface ExportMacro { name: string; text: string | null; reason?: FileReadFailure }
+export interface ExportModule { name: string; text: string | null; reason?: FileReadFailure }
 export type ExportFailure = 'noAccess' | 'cannotOpen' | 'timeout' | 'failed' | 'badFolder' | 'otherSource'

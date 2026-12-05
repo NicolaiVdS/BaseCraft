@@ -84,7 +84,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 | **B — Automatisieren und verteilen** ✅ | Ereignisse, Makros, AutoExec, BaseCraft Runtime (eine Datenbank ohne Entwurfszugriff ausführen) |
 | **C — Zusammenarbeiten** ✅ | Verknüpfte Tabellen für PostgreSQL, SQL Server, SQLite und Access; geteilte Datenbank und gemeinsame Datendatei mit optimistischem Sperren; Pass-Through-Abfragen; Migrationsassistent für einen Server |
 | **D — Python** ✅ | Python-Code (Pyodide) anstelle von VBA, mit BaseCraft-Objekten: Module, Direktbereich, Ereignisse, Python-Funktionen in Ausdrücken, Makros in Python konvertieren |
-| **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA in Python umgewandelt (was sich nicht umwandeln lässt, wird mit TODO markiert), mit einem Importbericht; Formulare, Berichte, Makros und Module werden von Microsoft Access selbst gelesen (Windows mit installiertem Access) oder aus einem Exportordner, der auf einem solchen PC erstellt wurde; Abfragen werden aus der Datei selbst gelesen |
+| **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA in Python umgewandelt (was sich nicht umwandeln lässt, wird mit TODO markiert), mit einem Importbericht; alles wird aus der Datei selbst gelesen, unter Windows, macOS und Linux (ein geschütztes VBA-Projekt wird nicht gelesen); Microsoft Access (Windows) oder ein damit erstellter Exportordner kann weiterhin verwendet werden |
 | **F — Letzte Formular- und Berichtsfunktionen** ✅ | Aktivierreihenfolge, Designs, Bilder, Diagramme (ECharts) |
 | **G — Ausführung im Browser** (0.9.0) | Formulare und Berichte im Webbrowser nutzen (ohne Entwurf), mit PostgreSQL- oder SQL-Server-Back-End, Konten und Rechten |
 
@@ -95,7 +95,7 @@ Nicht geplant: VBA ausführen (es wird beim Import in Python übersetzt), gleich
 BaseCraft ist kostenlos und Open Source ([AGPL-3.0](../../LICENSE)). Vorschau-Builds für Windows, macOS und Linux finden Sie auf der [Releases-Seite](https://github.com/gdsolutions-dev/BaseCraft/releases). Es sind frühe Vorschauversionen: Sichern Sie wichtige Daten.
 
 - **Windows:** `BaseCraft-x.y.z-win-x64.exe` (Installationsprogramm) oder `.zip` (portabel). Die Builds sind von SARL IN SET signiert. Da das Zertifikat neu ist, kann Windows SmartScreen noch eine Weile warnen: Wählen Sie *Weitere Informationen* und dann *Trotzdem ausführen*.
-- **macOS (Apple Silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` oder `.zip`, von Apple signiert und notarisiert. **Noch nicht auf einem Mac ausprobiert:** Diese Builds werden von der CI erzeugt, aber noch niemand hat sie installiert; bitte melden Sie Probleme in den Issues.
+- **macOS (Apple Silicon):** `BaseCraft-x.y.z-mac-arm64.dmg` oder `.zip`, von Apple signiert und notarisiert. macOS öffnet sie ohne Warnung (auf einem Mac mit Version 0.8.0 geprüft).
 - **Linux:** `BaseCraft-x.y.z-linux-amd64.deb` (`sudo apt install ./BaseCraft-x.y.z-linux-amd64.deb`), `BaseCraft-x.y.z-linux-x86_64.AppImage` (ausführbar machen, dann starten) oder `.tar.gz`. Auch für ARM64: `-linux-arm64.deb`, `-linux-arm64.AppImage` und `-linux-arm64.tar.gz`. **Noch nicht auf einem ARM-Rechner getestet:** Bitte melden Sie Probleme in den Issues.
 
 ### BaseCraft Runtime
@@ -104,7 +104,7 @@ BaseCraft Runtime führt eine Datenbank ohne Entwurfszugriff aus: keine Entwurfs
 
 - **Windows:** Die Vollversion behält `.basecraft`: Sind beide Produkte installiert, öffnet ein Doppelklick die Vollversion, unabhängig von der Installationsreihenfolge, mit einer Ausnahme: Wurde die Runtime nur für den aktuellen Benutzer und die Vollversion für alle Benutzer installiert, öffnet die Runtime die Datei. BaseCraft Runtime erscheint unter *Öffnen mit* (« Ouvrir avec »). Sie öffnet `.basecraft`-Dateien per Doppelklick nur, wenn sie allein installiert ist. Wenn Sie die Vollversion deinstallieren und die Runtime behalten, fragt Windows beim nächsten Doppelklick, welche Anwendung verwendet werden soll: Wählen Sie BaseCraft Runtime.
 - **Linux:** Beide Produkte deklarieren `application/x-basecraft`. Die Desktop-Umgebung bestimmt den Standard; um ihn anzuzeigen oder zu ändern, führen Sie `xdg-mime query default application/x-basecraft` bzw. `xdg-mime default basecraft.desktop application/x-basecraft` aus (`basecraft-runtime.desktop` für die Runtime).
-- **macOS:** Wie die Vollversion ist die Runtime von Apple signiert und notarisiert und noch nicht auf einem Mac ausprobiert. Sie ist als alternative App für `.basecraft`-Dateien angemeldet: Die Vollversion bleibt Standard, ändern lässt sich das unter *Informationen › Öffnen mit*.
+- **macOS:** Wie die Vollversion ist die Runtime von Apple signiert und notarisiert. Sie ist als alternative App für `.basecraft`-Dateien angemeldet: Die Vollversion bleibt Standard, ändern lässt sich das unter *Informationen › Öffnen mit*.
 
 #### Eine Datenbank mit BaseCraft Runtime weitergeben
 

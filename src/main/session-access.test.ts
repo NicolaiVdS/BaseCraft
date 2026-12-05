@@ -258,6 +258,16 @@ describe('Access import with the exact structure (E2 Task 4)', () => {
     expect(r.ok && r.queries).toEqual([{ name: 'QTotaux', remote: 'QTotaux' }]);
     expect(r.ok && r.report.lines.filter((l) => l.object === 'QTotaux')).toEqual([{ code: 'queryImported', object: 'QTotaux' }]);
   });
+  it('designs and macros with the file only: the forms and reports of Ventes.mdb are read from the file itself', async () => {
+    const mdb = join(dir, 'Ventes.mdb');
+    copyFileSync(fixture('Ventes.mdb'), mdb);
+    const r = await s.importAccessTables(mdb, ['Clients'], undefined, { kind: 'file' }, undefined, undefined, true, true, undefined, true);
+    expect(r.ok && [r.forms.length, r.reports.length]).toEqual([2, 1]);
+    expect([s.listObjects('form').length, s.listObjects('report').length]).toEqual([2, 1]);
+    const lines = r.ok ? r.report.lines : [];
+    expect(lines.filter((l) => /Only$|^no[A-Z]/.test(l.code))).toEqual([]); // no kind of object is left out
+    expect(lines.filter((l) => l.code === 'vbaSkipped' || l.reason === 'unreadable')).toEqual([]); // a file without VBA has no line about it, and none speaks of an export folder
+  });
   it.skipIf(!present)('without the flag nothing changes', async () => {
     const r = await s.importAccessTables(complet, ['Clients'], undefined, { kind: 'folder', dir: FIXTURE });
     expect(r.ok && r.report.lines.at(-1)).toEqual({ code: 'tablesOnly' });

@@ -120,7 +120,7 @@ test('an export folder gives the keys and rules in Table Design', async () => {
     await expect(page.getByTestId('import-queries')).toBeChecked();
     await page.getByTestId('import-structure-file').check();
     await expect(page.getByTestId('import-queries')).toBeChecked(); // the file alone gives its queries too
-    await expect(page.getByTestId('import-designs')).toBeHidden();
+    for (const id of ['import-designs', 'import-macros']) await expect(page.getByTestId(id), id).toBeChecked(); // and its forms, reports, macros and modules, read from the file itself
     await page.getByTestId('import-structure-folder').check();
     await expect(page.getByTestId('import-queries')).toBeChecked();
     await expect(page.getByTestId('import-designs')).toBeChecked();
@@ -138,6 +138,34 @@ test('an export folder gives the keys and rules in Table Design', async () => {
     await expect(page.getByTestId('design-row-4-name')).toHaveValue('Quantité');
     await expect(page.getByTestId('prop-validationRule')).toHaveValue('> 0'); // structure.json's >0, as the designer writes it
     await expect(page.getByTestId('prop-defaultValue')).toHaveValue('1');
+  } finally {
+    await app.close();
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { console.warn(`could not remove the temp folder ${dir}`); }
+  }
+});
+
+test('the file alone brings its forms and reports, read from the file itself', async () => {
+  test.setTimeout(120_000);
+  const dir = mkdtempSync(join(tmpdir(), 'basecraft-import-access-'));
+  const copy = join(dir, 'Ventes.mdb');
+  copyFileSync(join(FIXTURES, 'Ventes.mdb'), copy);
+  const { app, page } = await launchApp({ args: [seedBase('Front', () => {})], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: copy } });
+  try {
+    await page.getByTestId('ribbon-tab-externalData').click();
+    await page.getByTestId('cmd-importAccess').click();
+    await page.getByTestId('import-structure-file').check();
+    await expect(page.getByTestId('import-file-only')).toHaveText(fr.import.access.fileOnly);
+    await expect(page.getByTestId('import-designs-note')).toBeVisible();
+    await page.getByTestId('link-table-Clients').check();
+    await page.getByTestId('link-ok').click();
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-formImported')).toHaveCount(2);
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-reportImported')).toHaveCount(1);
+    // no kind of object is left out, and nothing speaks of an export folder
+    for (const id of ['tablesOnly', 'formsOnly', 'designsOnly', 'macrosOnly', 'designSkipped']) await expect(page.getByTestId(`report-line-${id}`), id).toHaveCount(0);
+    await expect(page.getByTestId('import-report')).not.toContainText(fr.import.report.reason.unreadable);
+    await page.getByTestId('import-close').click();
+    await expect(page.locator('[data-testid^="nav-item-form-"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid^="nav-item-report-"]')).toHaveCount(1);
   } finally {
     await app.close();
     try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { console.warn(`could not remove the temp folder ${dir}`); }

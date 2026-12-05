@@ -3197,7 +3197,7 @@
     "odbc": { "title": "Import from an ODBC database", "dsn": "Data source (DSN)", "connection": "Or connection string", "modeImport": "Import the source data into a new table in the current database", "modeLink": "Link to the data source by creating a linked table" },
     "access": {
       "title": "Import from Access",
-      "fileOnly": "Tables and their data are imported. Keys other than an AutoNumber, indexes and field rules are not read; forms, reports, macros and modules are not imported. Those are read by Microsoft Access itself: this needs Windows with Access installed, or an export folder kept (“Keep the export folder”) from an import made on such a PC.",
+      "fileOnly": "Tables and their data are imported. Keys other than an AutoNumber, indexes and field rules are not read: those are read by Microsoft Access itself, which needs Windows with Access installed, or an export folder kept (“Keep the export folder”) from an import made on such a PC. Forms, reports, macros and modules are read from the file itself.",
       "linked": "Linked tables of this file are not offered: {{names}}.",
       "warnSize": "This file is large: the import may take a while.",
       "missingTables": "The file no longer holds: {{names}}. Nothing was changed.",
@@ -3254,7 +3254,9 @@
         "design_duplicate": "another object of the same type in the file has the same name",
         "nameInvalid": "its name is not allowed",
         "duplicate": "another query of the file has the same name",
-        "unreadable": "its text is missing from the export folder"
+        "unreadable": "its text is missing from the export folder",
+        "vbaProtected": "the VBA project is protected by a password",
+        "fileNotRead": "it could not be read from the file"
       },
       "line": {
         "tableImported": "Table “{{object}}”: rows imported: {{n}}.",
@@ -3319,6 +3321,7 @@
         "moduleConvertedAs": "Module “{{part}}” imported as “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
         "moduleNotConverted": "Module “{{object}}”: VBA could not be converted, kept as comments.",
         "moduleSkipped": "Module “{{object}}” not imported: {{reason}}.",
+        "vbaSkipped": "The VBA code of the file is not imported: {{reason}}.",
         "codeBehindConverted": "“{{object}}”: code converted to Python in {{part}} ({{n}} lines, {{todo}} TODO).",
         "codeBehindSkipped": "“{{object}}”: its VBA code is not imported: {{reason}}.",
         "designEventProcedure": "“{{object}}”: event procedure {{part}} to rewrite in Python.",

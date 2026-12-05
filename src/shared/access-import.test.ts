@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lineKey, REPORT_LEVEL, reportText, type ReportLine } from './access-import';
+import { lineKey, reasonKey, REPORT_LEVEL, reportText, type ReportLine } from './access-import';
+import en from './i18n/en.json';
 
 const t = (k: string, p?: Record<string, unknown>) => `${k}${p ? JSON.stringify(p) : ''}`;
 
@@ -20,6 +21,21 @@ describe('access-import report', () => {
     expect(text).not.toContain('import.report.level.approximated');
     expect(text).toContain('import.report.line.fieldSkipped{"object":"Clients","part":"Photo"}');
     expect(text.endsWith('\n')).toBe(true);
+  });
+  it('the line of a VBA project that was not read is among what is not imported, with its reason', () => {
+    expect(REPORT_LEVEL.vbaSkipped).toBe('ignored');
+    expect(reportText({ source: 'a.accdb', lines: [{ code: 'vbaSkipped', reason: 'vbaProtected' }] }, t)).toContain('import.report.line.vbaSkipped{"reason":"vbaProtected"}\n');
+  });
+  it('the reasons of what the file itself did not give have their own texts, whatever the line', () => {
+    for (const [code, reason] of [['moduleSkipped', 'vbaProtected'], ['moduleSkipped', 'fileNotRead'], ['designSkipped', 'fileNotRead'], ['macroSkipped', 'fileNotRead'],
+      ['codeBehindSkipped', 'fileNotRead'], ['vbaSkipped', 'vbaProtected'], ['vbaSkipped', 'fileNotRead']] as const) {
+      expect(reasonKey(code, reason), `${code} ${reason}`).toBe(`import.report.reason.${reason}`);
+      expect((en.import.report.reason as Record<string, string>)[reason], reason).toBeTruthy();
+    }
+    expect(en.import.report.line.vbaSkipped).toContain('{{reason}}');
+    // the rules that were there: a form, macro or module not understood, a table BaseCraft refuses, a relation
+    expect([reasonKey('moduleSkipped', 'notRead'), reasonKey('querySkipped', 'unreadable'), reasonKey('tableUnsupported', 'x'), reasonKey('relationIgnored', 'sameTable')])
+      .toEqual(['import.report.reason.design_notRead', 'import.report.reason.unreadable', 'designError.x', 'relations.error.sameTable']);
   });
   it('reportText: a structureNotRead line with an object has its own text, the one without keeps the general one', () => {
     const text = reportText({ source: 'Ventes.accdb', lines: [{ code: 'structureNotRead', object: 'Commandes' }, { code: 'structureNotRead' }] }, t);

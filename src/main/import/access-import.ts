@@ -2,7 +2,7 @@
 // is one transaction (all or nothing); relationships are applied after it, one by one, and what cannot be carried goes to the report.
 import type { DatabaseSync } from 'node:sqlite';
 import type MDBReader from 'mdb-reader';
-import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery } from '../../shared/access-export';
+import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../../shared/access-export';
 import type { AccessImportResult, ReportLine } from '../../shared/access-import';
 import type { Relation } from '../../shared/api';
 import { quoteIdent, sameName, type TableDesign } from '../../shared/field-types';
@@ -15,6 +15,7 @@ import { accessDesign, stored } from '../links/access';
 import type { QueryCatalog } from '../../shared/query/bind';
 import { accessLinkedTables, relinkTables } from './access-links';
 import { importDesigns } from './access-designs';
+import { readAccessTheme } from './access-theme';
 import { importMacros } from './access-macros';
 import { brokenEnv, buildVbaEnv, importModules, settleCalls, settleVba, type VbaImportEnv } from './access-modules';
 import { importQueries } from './access-queries';
@@ -71,6 +72,8 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
   macros?: ExportMacro[];
   /** The VBA modules of the export folder (E5), saved as commented Python after the macros; the code of the forms and reports comes with them. */
   modules?: ExportModule[];
+  /** Read from the file alone, its VBA project gave no code at all (protected, or not understood): one line of the report says so. */
+  vbaRefused?: FileReadFailure;
   /** The linked tables of the file become links to their Access files (after the tables, before the queries). `frontEndPath`: this base's
    *  file, `importedFile`: the Access file, `open`: its reader as links/access openAccess does, `catalog`: the session's, which resolves the links. */
   relink?: { frontEndPath: string; importedFile: string; open: (path: string) => MDBReader; catalog?: QueryCatalog } }): Promise<AccessImportResult> {
@@ -182,9 +185,10 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
         } catch { vba = brokenEnv(); }
       }
       if (d.designs) {
+        const theme = await readAccessTheme(d.r);   // fonts and colours linked to the theme are the file's theme's (null: the stored ones)
         // a savepoint of its own: a failure no object explains undoes the forms and reports only
         try {
-          const f = inTransaction(d.front, () => importDesigns(d.front, d.designs!, { tables: known, queries }, catalog, { vba }));
+          const f = inTransaction(d.front, () => importDesigns(d.front, d.designs!, { tables: known, queries }, catalog, { vba, theme }));
           forms = f.forms; reports = f.reports;
           designLines.push(...f.lines);
           designsRead = true;
@@ -245,6 +249,7 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
   if (missing) lines.push({ code: 'structureNotRead' });
   const macrosRead = (d.macros !== undefined || !!d.modules) && (d.macros === undefined || macrosOk) && (!d.modules || modulesOk);
   const last = finalCodes({ macrosRead, designsRead, queriesRead });
-  lines.push(...queryLines, ...designLines, ...macroLinesOut, ...last.map((code) => ({ code }) as ReportLine));
+  const vbaLine: ReportLine[] = d.vbaRefused ? [{ code: 'vbaSkipped', reason: d.vbaRefused }] : [];
+  lines.push(...queryLines, ...designLines, ...vbaLine, ...macroLinesOut, ...last.map((code) => ({ code }) as ReportLine));
   return { ok: true, tables: read.map((t) => ({ name: t.name, remote: t.remote, rows: t.table.rowCount })), queries, forms, reports, macros, modules, links, report: { source: d.source, lines } };
 }
