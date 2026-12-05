@@ -1,7 +1,8 @@
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import { execFileSync } from 'node:child_process';
-import { relative } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, relative } from 'node:path';
 import { DESIGNER_MODULES } from './src/shared/designer-modules';
 // @ts-expect-error plain .mjs script
 import { preparePythonAssets } from './scripts/python-assets.mjs';
@@ -100,7 +101,8 @@ export default defineConfig(({ mode }) => {
     // db-host: the data process (utilityProcess.fork of out/main/db-host.js), the only one that opens SQLite
     // jszip (xlsx, thmx) and mdb-reader (C2, Access files) are bundled (the packaged app has no node_modules)
     // pg (C4) and tedious (C5) are bundled too, each in its own chunk loaded on first use (lazyDriverGuard)
-    main: { define, plugins: [pythonAssets, lazyDriverGuard, ...(runtime ? [runtimeStage] : [])], build: { ...outDir('main'), externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
+    // `mdb-reader-database`: mdb-reader's Database class (its exports map hides it), for the pages of an encrypted .accdb (access-file-structure.ts); pinned 3.2.0
+    main: { define, resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js') } }, plugins: [pythonAssets, lazyDriverGuard, ...(runtime ? [runtimeStage] : [])], build: { ...outDir('main'), externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
       input: { index: 'src/main/index.ts', 'db-host': 'src/main/db-host/host.ts' },
       // pg requires pg-native (native bindings) only through its `native` getter, which BaseCraft never reads
       external: ['pg-native'],

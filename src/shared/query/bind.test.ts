@@ -169,6 +169,20 @@ describe('resolving identifiers', () => {
     expect(q.columns.map((c) => [c.name, c.type])).toEqual([['M2', 'currency'], ['M3', 'number'], ['Expr1000', 'shortText']]);
     expect(bindErr('SELECT Ville AS V, Count(*) FROM Clients GROUP BY V')).toEqual(['notGrouped', '[Ville]']); // V: a parameter
   });
+  it('output aliases: the select list also sees the later ones (Northwind Inventory), never itself; a cycle is refused', () => {
+    const q = b('SELECT M2 + 1 AS M3, Montant * 2 AS M2 FROM Commandes');
+    const sel = q.query.body as SelectQuery;
+    expect(q.refs.get((sel.items[0] as { e: Extract<Expr, { k: 'bin' }> }).e.l)).toEqual({ kind: 'output', index: 1 });
+    expect(q.params).toEqual([]);
+    expect(b('SELECT Z + 1 AS Z FROM Commandes').params.map((p) => p.name)).toEqual(['Z']);
+    expect(bindErr('SELECT B + 1 AS A, A + 1 AS B FROM Commandes')[0]).toBe('circular');
+  });
+  it('a 20-level diamond of aliases binds at once', () => {
+    const items = ['Montant AS a0', ...Array.from({ length: 20 }, (_, i) => `a${i} + a${i} AS a${i + 1}`)];
+    const t0 = Date.now();
+    expect(b(`SELECT ${items.reverse().join(', ')} FROM Commandes`).params).toEqual([]);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
   it('a field of the level wins over an outer one, an outer one over an output alias', () => {
     const q = b('SELECT Nom AS Client FROM Clients WHERE Exists (SELECT Montant AS Ville FROM Commandes WHERE Client = 1 ORDER BY Ville)');
     const inner = [...q.selects.keys()].find((s) => s !== q.query.body)!;

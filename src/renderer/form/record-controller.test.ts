@@ -74,7 +74,7 @@ function fakeApi() {
     },
     async insert(table, values) {
       a.calls.push('insert'); a.inserts.push([table, values]);
-      const r = outcome() ?? { ok: true as const, rowid: 99, values: a.info.fields.map((f) => (values[f.origin?.field ?? f.name] ?? null) as SqlValue) };
+      const r = outcome() ?? { ok: true as const, rowid: 98 + a.inserts.length, values: a.info.fields.map((f) => (values[f.origin?.field ?? f.name] ?? null) as SqlValue) };
       if (r.ok) { a.rows.push(r.values); a.rowids.push(r.rowid); } // the server now counts it
       return r;
     },
@@ -379,6 +379,53 @@ describe('FormRecords', () => {
     expect((await opened({ dataMode: 'add' })).snapshot).toMatchObject({ isNew: true, index: 3, total: 3 });
     expect((await opened({ dataMode: 'add', allowAdditions: false })).snapshot).toMatchObject({ isNew: false, index: 2 });
     expect((await opened({ dataMode: 'add', rows: [] })).snapshot).toMatchObject({ isNew: true, index: 0 }); // last: it empties the fake's rows
+  });
+  it('Data Entry (measured in Access): opens on a new record with none of the existing ones; the records saved since are reachable; a Requery or Remove Sort changes that', async () => {
+    const r = await opened({ dataEntry: true });
+    expect(r.snapshot).toMatchObject({ isNew: true, index: 0, total: 0 });
+    expect(r.dataEntry).toBe(true);
+    r.edit('Nom', 'Neuf'); expect(await r.save()).toBe(true);
+    expect(r.snapshot).toMatchObject({ isNew: false, total: 1, index: 0 });
+    expect(r.snapshot.values[1]).toBe('Neuf');
+    await r.newRecord(); r.edit('Nom', 'Autre'); expect(await r.save()).toBe(true);
+    expect(r.snapshot.total).toBe(2);
+    await r.first(); expect(r.snapshot.values[1]).toBe('Neuf');
+    r.edit('Nom', 'Neuf2'); expect(await r.save()).toBe(true);
+    await r.last(); await r.first(); expect(r.snapshot.values[1]).toBe('Neuf2'); expect(r.snapshot.total).toBe(2);
+    expect(await r.requery()).toBe(true);   // Access: none of them again
+    expect(r.snapshot).toMatchObject({ isNew: true, total: 0 });
+    r.edit('Nom', 'Troisieme'); await r.save(); expect(r.snapshot.total).toBe(1);
+    expect(await r.setDataEntry(false)).toBe(true);   // Remove Filter/Sort: every record
+    expect(r.dataEntry).toBe(false); expect(r.snapshot.total).toBeGreaterThanOrEqual(3);
+    expect(await r.setDataEntry(true)).toBe(true); expect(r.snapshot.total).toBe(0);
+  });
+  it('Data Entry subform: only the records saved under the current master; the recordset request carries them, not the source', async () => {
+    const r = await opened({ info: commandes, rows: [[1, 1, 1, 5]], dataEntry: true, link: { childFields: ['Client'], values: [1] } });
+    expect(r.snapshot.total).toBe(0);
+    r.edit('Qté', '7'); expect(await r.save()).toBe(true);
+    expect(r.snapshot.total).toBe(1); expect(r.request?.local?.rows).toHaveLength(1);
+    await r.setLink([2]); expect(r.snapshot).toMatchObject({ total: 0, isNew: true }); expect(r.request?.local?.rows).toEqual([]);
+    await r.setLink([1]); expect(r.snapshot.total).toBe(1);
+  });
+  it('Data Entry: delete and undo of a session record; sort, filter and Where Condition do not apply and are not shown; read-only opens empty', async () => {
+    const r = await opened({ dataEntry: true, orderBy: 'Nom' });
+    expect(r.snapshot.sort).toEqual([]);
+    r.edit('Nom', 'A'); await r.save(); await r.newRecord(); r.edit('Nom', 'B'); await r.save();
+    expect(r.snapshot.total).toBe(2);
+    await r.first(); r.edit('Nom', 'A2'); r.undoRecord(); expect(r.snapshot.values[1]).toBe('A');
+    expect(await r.setSort([{ field: 'Nom', dir: 'desc' }])).toBe(true); expect(await r.setFilter([{ field: 'Nom', criteria: '"B"' }], 'x')).toBe(true);
+    expect(r.snapshot).toMatchObject({ sort: [], filter: [], appliedFilter: null, total: 2 });
+    expect((await r.deleteCurrent())?.ok).toBe(true);
+    expect(r.snapshot.total).toBe(1); expect(r.snapshot.values[1]).toBe('B');
+    expect((await opened({ dataEntry: true, readOnly: true })).snapshot).toMatchObject({ total: 0, editable: false });
+  });
+  it('Data Entry: a reload shows the session records as the source has them now (edited or deleted by someone else)', async () => {
+    const r = await opened({ dataEntry: true });
+    r.edit('Nom', 'A'); await r.save(); await r.newRecord(); r.edit('Nom', 'B'); await r.save();
+    const at = api.rows.findIndex((x) => x[1] === 'A'); api.rows[at]![1] = 'A!';   // another user
+    api.rows.splice(api.rows.findIndex((x) => x[1] === 'B'), 1); api.rowids.splice(api.rowids.length - 1, 1);
+    await r.first(); await r.reload();
+    expect(r.snapshot.total).toBe(1); expect(r.snapshot.values[1]).toBe('A!');
   });
   it('Order By: the records open sorted; a field the source does not have leaves them unsorted', async () => {
     const r = await opened({ rows: [[1, 'Dupont', 'Paris']], orderBy: '[Ville] DESC, Nom' });

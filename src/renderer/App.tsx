@@ -265,8 +265,8 @@ function Shell() {
     publishBaseOptions(DEFAULT_STARTUP);
     setTextOrder('legacy');
     setUi(baseUi(runtime));
-    setImporting(false);   // a wizard, or the Immediate window, hidden on a runtime base must not come back on the next base
-    setImmediate({ open: false, seen: false, focus: 0 });
+    setImporting(false);   // a wizard hidden on a runtime base must not come back on the next base
+    if (runtime) setImmediate({ open: false, seen: false, focus: 0 });   // the Immediate window stays open across bases, as in Access, except into a runtime base
     rawDispatch({ type: 'setNav', visible: true, strip: true });
     setAppTitle('');
     setFormIcon(null);

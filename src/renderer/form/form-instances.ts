@@ -14,7 +14,7 @@ export type SettableProperty = 'enabled' | 'visible' | 'locked' | 'left' | 'top'
 export interface FindOptions { what: string; match: 'anywhere' | 'whole' | 'start'; matchCase: boolean; search: 'up' | 'down' | 'all'; onlyCurrentField: boolean; findFirst: boolean;
   asFormatted?: boolean }
 /** The form properties Python reads and sets (Task 10); `bookmark` is the current record's key (null: none). */
-export type FormProp = 'recordSource' | 'filter' | 'filterOn' | 'orderBy' | 'orderByOn' | 'caption' | 'dirty' | 'newRecord' | 'openArgs' | 'bookmark';
+export type FormProp = 'recordSource' | 'filter' | 'filterOn' | 'orderBy' | 'orderByOn' | 'caption' | 'dataEntry' | 'dirty' | 'newRecord' | 'openArgs' | 'bookmark';
 /** A combo or list box as Python reads it: its row source text, every column of every row, the bound values, the row of the control's value (-1: none). */
 export interface ListView { rowSource: string; rows: SqlValue[][]; bound: SqlValue[]; index: number }
 export interface FormInstance {

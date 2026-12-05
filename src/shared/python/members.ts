@@ -9,7 +9,7 @@ export const vbaMember = (vba: string): string => snake(vba)
 export const CONTROL_PROPS: readonly string[] = ['name', 'form', 'value', 'visible', 'enabled', 'locked', 'caption', 'fore_color', 'back_color', 'left', 'top', 'width', 'height',
   'row_source', 'list_count', 'list_index']
 export const CONTROL_METHODS: readonly string[] = ['requery', 'set_focus', 'column']
-export const FORM_PROPS: readonly string[] = ['name', 'record_source', 'filter', 'filter_on', 'order_by', 'order_by_on', 'caption', 'open_args', 'dirty', 'new_record',
+export const FORM_PROPS: readonly string[] = ['name', 'record_source', 'filter', 'filter_on', 'order_by', 'order_by_on', 'caption', 'data_entry', 'open_args', 'dirty', 'new_record',
   'recordset', 'recordset_clone', 'bookmark', 'parent']
 /** The `Form` methods of src/python/basecraft/objects.py, plus `refresh`. */
 export const FORM_METHODS: readonly string[] = ['requery', 'go_to_record', 'go_to_control', 'save_record', 'undo_record', 'delete_record', 'refresh_record',

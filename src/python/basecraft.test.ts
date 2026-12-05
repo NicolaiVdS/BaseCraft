@@ -537,9 +537,9 @@ missing`).toJs()
 
   it('me.<form property> = v goes to the host; other names are refused', () => {
     table(ev)
-    run(imp + 'me.record_source = "Q"; me.filter = "Id = 1"; me.filter_on = True; me.order_by = "Id DESC"; me.order_by_on = True; me.caption = "T"; me.dirty = False; me.bookmark = 7')
+    run(imp + 'me.record_source = "Q"; me.filter = "Id = 1"; me.filter_on = True; me.order_by = "Id DESC"; me.order_by_on = True; me.caption = "T"; me.data_entry = True; me.data_entry = False; me.dirty = False; me.bookmark = 7')
     expect(sent('form.prop.set')).toEqual([['F', 'record_source', 'Q'], ['F', 'filter', 'Id = 1'], ['F', 'filter_on', true], ['F', 'order_by', 'Id DESC'], ['F', 'order_by_on', true],
-      ['F', 'caption', 'T'], ['F', 'dirty', false], ['F', 'bookmark', 7]])
+      ['F', 'caption', 'T'], ['F', 'data_entry', true], ['F', 'data_entry', false], ['F', 'dirty', false], ['F', 'bookmark', 7]])
     expect(run(imp + 'err(AttributeError, lambda: setattr(me, "zzz", 1))')).toContain('me.<Control>.value')
     expect(run(imp + 'err(AttributeError, lambda: setattr(me, "new_record", True))')).toContain('me.<Control>.value')
   })

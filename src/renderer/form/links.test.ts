@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Relation } from '../../shared/api';
 import { defaultProps, type FieldProps, type FieldType } from '../../shared/field-types';
 import type { RecordSourceRef, SourceField, SourceInfo } from '../../shared/record-source';
-import { masterValues, MAX_SUBFORM_DEPTH, proposeLinks, splitFields } from './links';
+import { fromSerial } from '../../shared/expr/library';
+import { controlLinkValue, masterValues, MAX_SUBFORM_DEPTH, proposeLinks, splitFields } from './links';
 import type { RecordSnapshot } from './record-controller';
 
 const sf = (name: string, type: FieldType, props: Partial<FieldProps> = {}): SourceField => ({ name, type, props: { ...defaultProps(type), ...props } as FieldProps });
@@ -29,8 +30,22 @@ describe('subform links', () => {
     expect(splitFields(' ; ')).toEqual([]);
   });
 
+  it('an unbound control as a link value: dates stored as a field does, empty text and Empty are Null', () => {
+    expect(controlLinkValue({ t: 'date', v: 45000 })).toBe(fromSerial(45000));
+    expect(controlLinkValue({ t: 'str', v: '' })).toBeNull();
+    expect(controlLinkValue({ t: 'str', v: 'a' })).toBe('a');
+    expect(controlLinkValue({ t: 'empty' })).toBeNull();
+    expect(controlLinkValue(null)).toBeNull();
+    expect(controlLinkValue({ t: 'bool', v: true })).toBe(-1);
+    expect(masterValues(['d'], snapWith({}), () => controlLinkValue({ t: 'str', v: '' }))).toBeNull();
+  });
+
   it('master values', () => {
     expect(masterValues(['N°'], snapWith({ values: [2, 'Martin'] }))).toEqual([2]);
+    // a control of the master form (Northwind's Home: LinkMasterFields = its combo), alone it needs no record
+    expect(masterValues(['cbo'], snapWith({ values: [], isNew: true }), (n) => (n === 'cbo' ? 7 : undefined))).toEqual([7]);
+    expect(masterValues(['cbo'], snapWith({ values: [] }), () => null)).toBeNull();
+    expect(masterValues(['N°'], snapWith({ values: [2, 'Martin'] }), () => 9)).toEqual([9]);   // a control beats the field of the same name (measured in Access)
     expect(masterValues(['n°', 'Nom'], snapWith({ values: [2, 'Martin'] }))).toEqual([2, 'Martin']);   // names compared as Access does
     expect(masterValues(['N°'], snapWith({ isNew: true, values: [null, ''] }))).toBeNull();
     expect(masterValues(['Nom'], snapWith({ values: [3, null] }))).toBeNull();                       // a Null link field

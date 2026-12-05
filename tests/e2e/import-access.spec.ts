@@ -37,7 +37,8 @@ test('External Data › Access imports tables with their rows and ends on the re
     await page.getByTestId('link-ok').click();
     await expect(page.getByTestId('import-report')).toContainText(fr.import.server.done.replace('{{names}}', 'Clients1, Commandes'));
     await expect(page.getByTestId('report-ignored').getByTestId('report-line-fieldSkipped')).toContainText('Photo');
-    await expect(page.getByTestId('report-approximated').getByTestId('report-line-structureNotRead')).toBeVisible();
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-structureExact')).toHaveCount(2); // the keys, indexes and rules read from the file itself
+    await expect(page.getByTestId('report-line-structureNotRead')).toHaveCount(0);
     await page.getByTestId('report-save').click();
     await expect.poll(() => { try { return readFileSync(savedPath, 'utf8'); } catch { return ''; } }).toContain('Photo');
     await page.getByTestId('import-close').click();

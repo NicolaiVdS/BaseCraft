@@ -91,7 +91,7 @@ class _Owner:
         return self[control]
 
 
-FORM_RW = ('record_source', 'filter', 'filter_on', 'order_by', 'order_by_on', 'caption', 'dirty', 'bookmark')
+FORM_RW = ('record_source', 'filter', 'filter_on', 'order_by', 'order_by_on', 'caption', 'data_entry', 'dirty', 'bookmark')
 FORM_RO = ('open_args', 'new_record')
 
 

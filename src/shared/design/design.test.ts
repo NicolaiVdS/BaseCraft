@@ -415,7 +415,8 @@ describe('L4 catalog: gridlines, margins, padding, anchors', () => {
 describe('L5 catalog: empty cell', () => {
   it('Tag exists on every control; an empty cell takes size, position, name, Tag, background, gridlines and padding only', () => {
     const tag = PROPERTY_CATALOG.find((x) => x.name === 'Tag')!;
-    expect([tag.tab, tag.editor, tag.default, tag.appliesTo]).toEqual(['other', 'text', '', [...CONTROL_KINDS, 'emptyCell']]);
+    expect([tag.tab, tag.editor, tag.default]).toEqual(['other', 'text', '']);
+    expect(tag.appliesTo).toEqual(expect.arrayContaining([...CONTROL_KINDS, 'emptyCell', 'form', 'report']));   // also the form, the report and their sections (an imported Tag)
     const sides = ['Top', 'Bottom', 'Left', 'Right'];
     expect(propertiesFor('emptyCell').map((d) => d.name).sort()).toEqual(['Width', 'Height', 'Top', 'Left', 'Name', 'Tag', 'BackStyle', 'BackColor', 'GridlineColor',
       ...sides.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Padding`])].sort());

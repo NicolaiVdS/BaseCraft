@@ -2,6 +2,8 @@
 // en mode Création d'après les relations, puis la clé primaire du père.
 import type { Relation } from '../../shared/api';
 import type { SqlValue } from '../../shared/coerce';
+import type { Value } from '../../shared/expr/ast';
+import { fromSerial } from '../../shared/expr/library';
 import { sameName } from '../../shared/field-types';
 import type { RecordSourceRef, SourceInfo } from '../../shared/record-source';
 import type { RecordSnapshot } from './record-controller';
@@ -14,15 +16,25 @@ export function splitFields(text: string | undefined): string[] {
   return (text ?? '').split(';').map((s) => s.trim()).filter(Boolean);
 }
 
-/** The master record's stored values of its link fields; null when one is Null or unknown, or when the record is new and not
- *  saved (or there is none): the subform then shows no record and allows no addition. */
-export function masterValues(masterFields: string[], snap: RecordSnapshot): SqlValue[] | null {
+/** An unbound control's value as a link value: a date as a date field stores it; an empty text is Null, as in Access (no child record). */
+export function controlLinkValue(v: Value | undefined): SqlValue {
+  if (!v || v.t === 'empty') return null;
+  if (v.t === 'bool') return v.v ? -1 : 0;
+  if (v.t === 'date') return fromSerial(v.v);
+  return v.v === '' ? null : v.v;
+}
+
+/** The master's values of its link fields: a field's stored value, else a control of the master form (`control`: its value, undefined
+ *  when the name is no control; Access takes both in Link Master Fields). Null when one is Null or unknown, or when a field is
+ *  wanted and the record is new and not saved (or there is none): the subform then shows no record and allows no addition. */
+export function masterValues(masterFields: string[], snap: RecordSnapshot, control?: (name: string) => SqlValue | undefined): SqlValue[] | null {
   const info = snap.info;
-  if (!info || snap.isNew || snap.index >= snap.total) return null;
   const out: SqlValue[] = [];
   for (const n of masterFields) {
-    const i = info.fields.findIndex((f) => sameName(f.name, n));
-    const v = i < 0 ? null : snap.values[i] ?? null;
+    // measured in Access 2026-12-05 (hidden, throwaway copy): an unbound control X (default 2) beats the field X (1) of the same form
+    const c = control?.(n);
+    const i = c === undefined && info ? info.fields.findIndex((f) => sameName(f.name, n)) : -1;
+    const v = c !== undefined ? c : i >= 0 && !snap.isNew && snap.index < snap.total ? snap.values[i] ?? null : null;
     if (v === null) return null;
     out.push(v);
   }

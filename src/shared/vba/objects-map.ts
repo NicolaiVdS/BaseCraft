@@ -51,7 +51,7 @@ const val = (py: string, ty: Ty = 'any', lv = false): Node => ({ k: 'val', py, t
 const fieldNode = (py: string): Node => ({ ...val(py, 'any', true), field: true }) // `rs["F"]`: `.Value` is the same thing
 
 // --- members with a known type / no setter ---
-const BOOL_PROPS = new Set(['visible', 'enabled', 'locked', 'dirty', 'new_record', 'filter_on', 'order_by_on'])
+const BOOL_PROPS = new Set(['visible', 'enabled', 'locked', 'dirty', 'new_record', 'filter_on', 'order_by_on', 'data_entry'])
 const NUM_PROPS = new Set(['left', 'top', 'width', 'height', 'list_count', 'list_index'])
 const READ_ONLY = new Set(['name', 'list_count', 'open_args', 'new_record', 'eof', 'bof', 'record_count', 'no_match'])
 const propTy = (m: string): Ty => (BOOL_PROPS.has(m) ? 'bool' : NUM_PROPS.has(m) ? 'num' : m === 'name' ? 'str' : 'any')

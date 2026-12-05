@@ -55,6 +55,10 @@ const base = () => seedBase('fx-sous-formulaires', (db) => {
   seedForm(db, 'Saisie unique', { ...saisie, props: { Width: 9000 }, sections: saisie.sections.map((x) => (x.kind !== 'detail' ? x
     : { ...x, controls: [...x.controls, box('textBox', 'Client', 3500, 100, { ControlSource: 'Client', TabIndex: 2 })] })) });
   seedForm(db, 'Fiche simple', fiche('Saisie unique', { LinkMasterFields: 'N°', LinkChildFields: 'Client' }));
+  // Link Master Fields names an unbound combo of the master (Northwind's Home): the subform follows the combo's value
+  seedForm(db, 'Fiche par liste', formOf('Clients', [
+    box('comboBox', 'Choix', 100, 100, { TabIndex: 0, RowSourceType: 'valueList', RowSource: '1;Un;2;Deux', ColumnCount: 2, ColumnWidths: '0;1500' }),
+    subform('Saisie unique', { LinkMasterFields: 'Choix', LinkChildFields: 'Client' })]));
   seedForm(db, 'Fiche vide', formOf('Clients', [box('textBox', 'Nom', 1800, 100, { ControlSource: 'Nom', TabIndex: 0 })]));
   seedForm(db, 'Boucle', formOf('Clients', [box('textBox', 'Nom', 1800, 100, { ControlSource: 'Nom', TabIndex: 0 }), box('subform', 'Moi', 100, 1000, { SourceObject: 'Boucle' }, 4000, 2000)]));
   seedForm(db, 'Fiche orpheline', fiche('Copie des commandes', { LinkMasterFields: 'N°', LinkChildFields: 'Client' }));
@@ -568,6 +572,22 @@ test("a subform's new record shows the master's link value at once (Access), sav
     await expect(frame.getByTestId('form-ctl-Client')).toHaveValue('2');
     await page.getByTestId('form-ctl-Nom').click();
     await expect.poll(async () => (await rows(page, 'Commandes')).at(-1)).toEqual([3, 2, 5]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Link Master Fields naming an unbound control: no message, the subform follows the control once it is updated', async () => {
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    await page.getByTestId('nav-item-form-Fiche par liste').dblclick();
+    const frame = page.getByTestId('form-ctl-Commandes');
+    await expect(frame.getByTestId('form-ctl-Montant')).toHaveCount(0);   // Null: no record, and no link message
+    await expect(frame.getByText(fr.form.subform.badLink)).toHaveCount(0);
+    await page.getByTestId('form-ctl-Choix-toggle').click();
+    await page.getByTestId('form-list-Choix').getByRole('option', { name: 'Un' }).click();
+    await expect(frame.getByTestId('form-ctl-Montant').first()).toHaveValue('10');
+    await expect(frame.getByText(fr.form.subform.badLink)).toHaveCount(0);
   } finally {
     await app.close();
   }

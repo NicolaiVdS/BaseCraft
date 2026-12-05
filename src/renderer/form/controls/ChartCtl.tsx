@@ -68,7 +68,7 @@ export function ChartCtl({ c, x, style }: CtlProps) {
   const childF = useMemo(() => splitFields(String(prop(c, 'LinkChildFields') ?? '')), [c.props]);   // eslint-disable-line react-hooks/exhaustive-deps -- c.props
   // les valeurs du père, gardées pendant qu'il se relit (jamais de null de passage, comme SubformCtl)
   const shown = useRef<SqlValue[] | null>(null);
-  if (!x.snap.busy) shown.current = masterF.length ? masterValues(masterF, x.snap) : null;
+  if (!x.snap.busy) shown.current = masterF.length ? masterValues(masterF, x.snap, x.linkControl) : null;
   const values = shown.current;
   const badLink = masterF.length !== childF.length;
   const key = JSON.stringify(values);

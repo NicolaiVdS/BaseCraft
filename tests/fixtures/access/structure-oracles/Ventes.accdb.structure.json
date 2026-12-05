@@ -1,0 +1,343 @@
+{
+    "tables":  [
+                   {
+                       "name":  "Clients",
+                       "validationRule":  "",
+                       "validationText":  "",
+                       "description":  "",
+                       "fields":  [
+                                      {
+                                          "name":  "N°",
+                                          "type":  4,
+                                          "size":  4,
+                                          "attributes":  17,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Nom",
+                                          "type":  10,
+                                          "size":  50,
+                                          "attributes":  2,
+                                          "required":  false,
+                                          "allowZeroLength":  true,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Ville",
+                                          "type":  10,
+                                          "size":  50,
+                                          "attributes":  2,
+                                          "required":  false,
+                                          "allowZeroLength":  true,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Inscrit",
+                                          "type":  8,
+                                          "size":  8,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Actif",
+                                          "type":  1,
+                                          "size":  1,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "No",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "Format":  "Yes/No",
+                                                        "DisplayControl":  106
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Remarque",
+                                          "type":  12,
+                                          "size":  0,
+                                          "attributes":  2,
+                                          "required":  false,
+                                          "allowZeroLength":  true,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "TextFormat":  0
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Photo",
+                                          "type":  101,
+                                          "size":  4,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DisplayControl":  126
+                                                    }
+                                      }
+                                  ],
+                       "indexes":  [
+                                       {
+                                           "name":  "N°",
+                                           "primary":  false,
+                                           "unique":  false,
+                                           "foreign":  false,
+                                           "fields":  [
+                                                          {
+                                                              "name":  "N°",
+                                                              "desc":  false
+                                                          }
+                                                      ]
+                                       },
+                                       {
+                                           "name":  "PrimaryKey",
+                                           "primary":  true,
+                                           "unique":  true,
+                                           "foreign":  false,
+                                           "fields":  [
+                                                          {
+                                                              "name":  "N°",
+                                                              "desc":  false
+                                                          }
+                                                      ]
+                                       }
+                                   ]
+                   },
+                   {
+                       "name":  "Commandes",
+                       "validationRule":  "",
+                       "validationText":  "",
+                       "description":  "",
+                       "fields":  [
+                                      {
+                                          "name":  "N°",
+                                          "type":  4,
+                                          "size":  4,
+                                          "attributes":  17,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Client",
+                                          "type":  4,
+                                          "size":  4,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DecimalPlaces":  255,
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Montant",
+                                          "type":  5,
+                                          "size":  8,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "Format":  "#,##0.00 €;-#,##0.00 €",
+                                                        "DecimalPlaces":  255
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Le",
+                                          "type":  8,
+                                          "size":  8,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Quantité",
+                                          "type":  3,
+                                          "size":  2,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DecimalPlaces":  255,
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Remise",
+                                          "type":  6,
+                                          "size":  4,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DecimalPlaces":  255,
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Poids",
+                                          "type":  7,
+                                          "size":  8,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DecimalPlaces":  255,
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Taux",
+                                          "type":  20,
+                                          "size":  16,
+                                          "attributes":  2,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DecimalPlaces":  255,
+                                                        "DisplayControl":  109
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Lot",
+                                          "type":  2,
+                                          "size":  1,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "0",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+                                                        "DecimalPlaces":  255,
+                                                        "DisplayControl":  109
+                                                    }
+                                      }
+                                  ],
+                       "indexes":  [
+                                       {
+                                           "name":  "N°",
+                                           "primary":  false,
+                                           "unique":  false,
+                                           "foreign":  false,
+                                           "fields":  [
+                                                          {
+                                                              "name":  "N°",
+                                                              "desc":  false
+                                                          }
+                                                      ]
+                                       },
+                                       {
+                                           "name":  "PrimaryKey",
+                                           "primary":  true,
+                                           "unique":  true,
+                                           "foreign":  false,
+                                           "fields":  [
+                                                          {
+                                                              "name":  "N°",
+                                                              "desc":  false
+                                                          }
+                                                      ]
+                                       }
+                                   ]
+                   },
+                   {
+                       "name":  "Divers",
+                       "validationRule":  "",
+                       "validationText":  "",
+                       "description":  "",
+                       "fields":  [
+                                      {
+                                          "name":  "Avant1900",
+                                          "type":  8,
+                                          "size":  8,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+
+                                                    }
+                                      },
+                                      {
+                                          "name":  "Heure",
+                                          "type":  8,
+                                          "size":  8,
+                                          "attributes":  1,
+                                          "required":  false,
+                                          "allowZeroLength":  false,
+                                          "defaultValue":  "",
+                                          "validationRule":  "",
+                                          "validationText":  "",
+                                          "props":  {
+
+                                                    }
+                                      }
+                                  ],
+                       "indexes":  [
+
+                                   ]
+                   }
+               ]
+}

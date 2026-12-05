@@ -35,6 +35,8 @@ export interface RunCtx {
   edit(f: SourceField, input: CellInput): void;
   unbound: Record<string, UnboundValue>;   // unbound inputs' values, by control name (kept across records)
   editUnbound(c: ControlDef, value: Value, text?: string): void;
+  /** An unbound input's value as a link field (Link Master Fields names a control): undefined when `name` is no such control. */
+  linkControl(name: string): SqlValue | undefined;
   events(c: ControlDef): { onFocus(): void; onBlur(e: FocusEvent): void; onKeyDown(e: KeyboardEvent): void; onMouseDown?(e: { target: EventTarget | null }): void; onClick?(e?: { detail: number }): void; onDoubleClick?(): void };
   givenBack(n: string): boolean;               // the focus given back to n (a box closed, a ribbon command, its Exit cancelled): its selection kept
   /** The form's event (no control) or the control's, after those raised before it; resolves true when its macro cancels it. */

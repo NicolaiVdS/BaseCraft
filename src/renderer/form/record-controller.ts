@@ -44,6 +44,7 @@ export interface FormRecordOptions {
   ask?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>;
   where?: string;                                                // Where Condition de l'ouverture (R8), envoyée avec chaque page
   orderBy?: string;                                              // the form's Order By: the sort its records open with
+  dataEntry?: boolean;                                           // the form's Data Entry: opens on a new record, no existing record shown (only those added since, until a Requery or Remove Sort)
   dataMode?: OpenArgs['dataMode'];                               // R9 : 'add' ouvre sur le nouvel enregistrement, 'readOnly' en lecture seule
   now?: () => Date;
   events?: RecordEvents;
@@ -54,7 +55,8 @@ export interface FormRecordOptions {
   /** C3 R9: the record was deleted by another user: the view says so, then the changes go and the records are read again. */
   onDeleted?(): Promise<void>;
 }
-export interface RecordsRequest { ref: RecordSourceRef; sort: SortSpec[]; filter: FieldFilter[]; where?: string; params?: Record<string, CellInput> }
+export interface RecordsRequest { ref: RecordSourceRef; sort: SortSpec[]; filter: FieldFilter[]; where?: string; params?: Record<string, CellInput>;
+  local?: { rows: SqlValue[][]; rowids: RowRef[] } /* Data Entry: the records of the session, the source is not read */ }
 export type RecordError = { field: string; code: FieldErrorCode | 'controlValidation' | 'noMaster'; message?: string; table?: string };
 export interface RecordSnapshot {
   status: 'loading' | 'ready' | 'error'; error?: unknown;        // rejet de describe/page (la vue l'affiche avec errorMessage)
@@ -102,6 +104,8 @@ export class FormRecords {
   private pageError: unknown;
   private waiters: { ok: () => void; ko: (e: unknown) => void }[] = [];
   private index = 0;
+  private entry = false;                 // Data Entry in force: the pages come from `session`, not from the source
+  private session: (Row & { link: string })[] = [];   // the records saved while Data Entry is in force (Access: the only ones reachable), each with the master values it was saved under
   private isNew = false;
   private rowid: RowRef = NaN;
   private values: SqlValue[] = [];
@@ -144,6 +148,7 @@ export class FormRecords {
 
   constructor(private readonly api: FormDataApi, private readonly opts: FormRecordOptions) {
     this.link = opts.link;
+    this.entry = opts.dataEntry === true;
     this.params = opts.params;
     this.ref = opts.ref;
   }
@@ -158,10 +163,10 @@ export class FormRecords {
       const values = await ask(this.info.parameters);
       if (values) this.params = values; else this.declined = true;
     }
-    if (this.opts.orderBy) try { this.sort = parseOrderBy(this.opts.orderBy, this.info); } catch { /* a field the source does not have: unsorted */ }
+    if (this.opts.orderBy && !this.entry) try { this.sort = parseOrderBy(this.opts.orderBy, this.info); } catch { /* a field the source does not have: unsorted */ }
     this.rebuild(true);
     await this.place(0);
-    if (this.opts.dataMode === 'add' && !this.declined) { await this.last(); await this.newRecord(); }
+    if (this.opts.dataMode === 'add' && !this.entry && !this.declined) { await this.last(); await this.newRecord(); }
     return !this.declined;
   }
 
@@ -343,6 +348,7 @@ export class FormRecords {
       if (!r.ok) return r;
       this.total--;
       this.writes++;
+      if (this.entry) this.session = this.session.filter((x) => !Object.is(x.rowid, this.rowid));
       this.invalidate();
       await this.place(Math.max(0, Math.min(this.index, this.total - 1))); // the next record, else the previous one, else the new record
       return r;
@@ -350,6 +356,37 @@ export class FormRecords {
       this.end();
     }
   }
+
+  /** Data Entry in force (the records shown are the ones saved since it was set). */
+  get dataEntry(): boolean { return this.entry; }
+  /** Data Entry on or off (Access: Remove Filter/Sort and the form's Data Entry property): saved first, then read again from the start. */
+  setDataEntry(on: boolean): Promise<boolean> {
+    return on === this.entry ? Promise.resolve(true) : this.reread(() => { this.entry = on; this.session = []; if (on) { this.sort = []; this.filter = []; this.applied = null; } }, true);
+  }
+  /** A record saved under Data Entry joins the session's, or is replaced in it. */
+  private keep(rowid: RowRef, values: SqlValue[]): void {
+    if (!this.entry) return;
+    const at = this.session.findIndex((x) => Object.is(x.rowid, rowid));
+    if (at < 0) this.session.push({ rowid, values, link: this.linkKey() }); else this.session[at] = { ...this.session[at]!, values };
+  }
+  /** Data Entry, on a reload: the session's records as the source has them now (another user's edit shows, a delete drops the record). */
+  private async refreshSession(): Promise<void> {
+    const ref = this.ref;
+    if (!this.entry || !ref || !this.session.length) return;
+    const want = new Map(this.session.map((x) => [String(x.rowid), x]));
+    const got = new Map<string, SqlValue[]>();
+    try {   // ponytail: reads the source from the start until every record is found (no rowid criterion exists); a failed read keeps the records as they were
+      for (let offset = 0; got.size < want.size; offset += 1000) {
+        const p = await this.api.page(ref, { offset, limit: 1000, ...(this.params && { params: this.params }) });
+        p.rowids.forEach((id, i) => { if (id !== null && want.has(String(id))) got.set(String(id), p.rows[i]!); });
+        if (p.rows.length < 1000) break;
+      }
+    } catch { return; }
+    this.session = this.session.filter((x) => got.has(String(x.rowid))).map((x) => ({ ...x, values: got.get(String(x.rowid))! }));
+  }
+  private linkKey(): string { return JSON.stringify(this.link?.values ?? null); }
+  /** A subform's Data Entry records: the ones saved under the master record that is current now. */
+  private mySession(): (Row & { link: string })[] { const k = this.linkKey(); return this.session.filter((x) => x.link === k); }
 
   /** Python's Record Source (Access re-queries): saved first, the source described again, sort and filters dropped, read from the start. */
   async setSource(ref: RecordSourceRef | null): Promise<boolean> {
@@ -379,15 +416,19 @@ export class FormRecords {
   get request(): RecordsRequest | null {
     if (!this.ref) return null;
     const where = andWhere(this.opts.where, this.applied);
-    return { ref: this.ref, sort: this.sort, filter: [...this.filter, ...this.linked()], ...(where !== undefined && { where }), ...(this.params && { params: this.params }) };
+    const mine = this.entry ? this.mySession() : null;
+    return { ref: this.ref, sort: this.sort, filter: [...this.filter, ...this.linked()], ...(where !== undefined && { where }), ...(this.params && { params: this.params }),
+      ...(mine && { local: { rows: mine.map((x) => x.values), rowids: mine.map((x) => x.rowid) } }) };
   }
-  setSort(sort: SortSpec[]): Promise<boolean> { return this.reread(() => { this.sort = sort; }); }
+  // ponytail: a Data Entry form's records are the session's, in the order saved: no sort, filter or Where Condition applies (Remove Sort ends Data Entry)
+  setSort(sort: SortSpec[]): Promise<boolean> { return this.entry ? Promise.resolve(true) : this.reread(() => { this.sort = sort; }); }
   /** `applied` given: ApplyFilter's Where Condition too (setAppliedFilter), in the same reading. */
   setFilter(filter: FieldFilter[], applied?: string | null): Promise<boolean> {
+    if (this.entry) return Promise.resolve(true);
     return this.reread(() => { this.filter = filter; if (applied !== undefined) this.applied = applied || null; });
   }
   /** ApplyFilter (R14): a removable Where Condition ANDed with the opening's; null removes it. Saved first, then read from the start. */
-  setAppliedFilter(where: string | null): Promise<boolean> { return this.reread(() => { this.applied = where || null; }); }
+  setAppliedFilter(where: string | null): Promise<boolean> { return this.entry ? Promise.resolve(true) : this.reread(() => { this.applied = where || null; }); }
 
   /** The index (in the form's order) of the first row passing `test`, read through the pages: after `from` going down, before
    *  it going up (none past either end), or from `from` itself wrapping around for 'all' (each row once). */
@@ -437,6 +478,7 @@ export class FormRecords {
     const at = this.isNew ? this.total : this.index;
     const isNew = this.isNew;
     const free = this.keepTotal();
+    if (this.entry) await this.refreshSession();
     this.rebuild();
     // not a move: the record stays editable while the rows are read; an entry typed meanwhile drops the placing (edit)
     this.reloads++;
@@ -513,6 +555,7 @@ export class FormRecords {
 
   /** A new page cache for the current source, sort, filter and link (none for an empty master). */
   private rebuild(fresh = false): void {
+    if (fresh) this.session = [];   // Access (measured): a Requery of a Data Entry form shows none of them again
     this.flush(); // waiters look again, at the new cache
     this.cache = null;
     this.pageError = undefined;
@@ -527,8 +570,13 @@ export class FormRecords {
     const params = this.params;
     const where = andWhere(this.opts.where, this.applied);
     let first = fresh; // C6 R7: the first page of an open or a Requery runs a pass-through again
+    const entry = this.entry;
     const cache: PageCache = new PageCache(async (offset, limit) => {
       const writes = this.writes;
+      if (entry) {   // ponytail: the session's records in the order saved, whatever the sort and filter; the source is never read
+        if (cache === this.cache && writes === this.writes) { this.total = this.mySession().length; this.counted = true; }
+        return { rows: this.mySession().slice(offset, offset + limit).map(({ rowid, values }) => ({ rowid, values })) };
+      }
       const again = first;
       first = false;
       const p = await this.api.page(ref, { offset, limit, sort: sort.length ? sort : undefined, filter: filter.length ? filter : undefined, ...(params && { params }),
@@ -737,11 +785,12 @@ export class FormRecords {
         }
         return false;
       }
-      if (rec !== this.record) { if (r.ok) this.done(isNew); this.invalidate(); return r.ok; }
+      if (rec !== this.record) { if (r.ok) { this.keep(r.rowid, this.readBack(r.values)); this.done(isNew); } this.invalidate(); return r.ok; }
       if (r.ok || 'errors' in r) break;
       if (r.conflict === 'deleted') {   // the message, then the changes go and the form moves on (its records read again)
         await this.opts.onDeleted?.().catch(() => undefined);
         if (rec !== this.record) return false;
+        this.session = this.session.filter((x) => !Object.is(x.rowid, rowid));   // Data Entry: gone from its records too
         this.pending = Object.create(null) as Record<string, CellInput>;
         this.unlook();
         this.rebuild();
@@ -758,6 +807,7 @@ export class FormRecords {
       this.unlook();
       this.errors = [];
       this.values = current;
+      this.keep(rowid, current);
       this.cache?.set(this.index, { rowid, values: current });
       this.emit();
       return true;
@@ -777,6 +827,7 @@ export class FormRecords {
     if (look === this.lookups.asked) this.looked = Object.create(null) as Record<string, SqlValue>; // else a lookup since: still shown
     this.reshow();
     if (isNew) { this.total++; this.isNew = false; } // at the end of the list, as in Access, until the next sort
+    this.keep(r.rowid, back);
     this.done(isNew);
     this.invalidate();
     this.cache?.set(this.index, { rowid: r.rowid, values: back });

@@ -28,7 +28,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   const shown = useRef<SqlValue[] | null | undefined>(undefined);
   const hidden = useContext(HiddenPage);
   const ownCurrent = useRef(false);
-  if (!x.snap.busy && !(hidden && !ownCurrent.current && shown.current !== undefined)) shown.current = masterF.length ? masterValues(masterF, x.snap) : null;
+  if (!x.snap.busy && !(hidden && !ownCurrent.current && shown.current !== undefined)) shown.current = masterF.length ? masterValues(masterF, x.snap, x.linkControl) : null;
   const values = shown.current ?? null;
   const key = JSON.stringify(values);
   const embed = useMemo<EmbedLink | null>(() => (sub ? {
@@ -38,7 +38,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
     focusWanted: () => { const w = wanted.current; wanted.current = false; return w; },
     filter: (has) => sub.filterOf(c.name, has),
     dirty: (sources) => sub.dirtyOf(c.name, sources),
-    current: () => (masterF.length ? masterValues(masterF, sub.records.snapshot) : null),
+    current: () => (masterF.length ? masterValues(masterF, sub.records.snapshot, x.linkControl) : null),
     loaded: settle,
     onCurrent: (has) => { ownCurrent.current = has; },
   } : null), [sub?.records, masterF, childF, key, c.name]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
@@ -48,9 +48,9 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   if (x.print) problem = null;
   else if (!sub) problem = 'missing';
   else if (sub.ancestors.length >= MAX_SUBFORM_DEPTH || sub.ancestors.some((a) => sameName(a, source))) problem = 'recursive';
-  else if (masterF.length !== childF.length || (masterF.length > 0 && x.snap.status === 'ready' && (!info || masterF.some((n) => !info.fields.some((f) => sameName(f.name, n)))))) problem = 'badLink';
+  else if (masterF.length !== childF.length || (masterF.length > 0 && x.snap.status === 'ready' && masterF.some((n) => !info?.fields.some((f) => sameName(f.name, n)) && x.linkControl(n) === undefined))) problem = 'badLink';
   // no Source Object yet: an empty frame, as Access; the master's source being read: empty until it is
-  const waiting = !problem && (!source || (masterF.length > 0 && !info));
+  const waiting = !problem && (!source || (!info && masterF.some((n) => x.linkControl(n) === undefined)));
   useEffect(() => {
     if (sub && source && !problem) { loading.current = true; sub.loading(true); }
     return settle;

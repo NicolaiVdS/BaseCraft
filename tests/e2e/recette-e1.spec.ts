@@ -49,7 +49,8 @@ for (const file of ['Ventes.accdb', 'Ventes.mdb', 'Ventes-mdp.accdb', 'Ventes-md
       await expect(report).toContainText(fr.import.server.done.replace('{{names}}', 'Clients, Commandes, Divers'));
       if (photo) await expect(page.getByTestId('report-ignored').getByTestId('report-line-fieldSkipped')).toContainText('Photo');
       else await expect(page.getByTestId('report-line-fieldSkipped')).toHaveCount(0);
-      await expect(page.getByTestId('report-approximated').getByTestId('report-line-structureNotRead')).toBeVisible();
+      // keys, indexes and rules read from the file itself, an .accdb under a password too (its pages decrypted)
+      await expect(page.getByTestId('report-carried').getByTestId('report-line-structureExact')).toHaveCount(3);
       await page.getByTestId('import-close').click();
 
       // the datasheets of the local tables hold Access's values

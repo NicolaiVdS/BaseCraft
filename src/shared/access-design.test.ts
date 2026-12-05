@@ -126,17 +126,78 @@ describe('measured on real applications (E4 task 6)', () => {
     expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual(['Filter', 'FilterOnLoad']);
     // the same settings turned on, or the datasheet look of a form that shows as a datasheet, are still counted
     expect(keys(root(['FilterOnLoad =1', 'OrderByOn = NotDefault']))).toEqual(['FilterOnLoad', 'OrderByOn']);
-    expect(keys(root(['DefaultView =2', 'AllowDatasheetView =0', 'DatasheetFontName ="Calibri"']))).toEqual(['DatasheetFontName']);
-    expect(keys(root(['DatasheetFontName ="Calibri"']))).toEqual(['DatasheetFontName']);   // AllowDatasheetView is on by default
+    expect(keys(root(['DefaultView =2', 'AllowDatasheetView =0', 'DatasheetFontName ="Segoe UI"']))).toEqual(['DatasheetFontName']);
+    expect(keys(root(['DatasheetFontName ="Segoe UI"']))).toEqual(['DatasheetFontName']);   // AllowDatasheetView is on by default
     // a report never shows as a datasheet and has no tab order worth a column width
     expect(keys(root(['AllowDatasheetView =1', 'DatasheetFontName ="Calibri"'], ctlBlock('TextBox', 'T', '     ColumnWidth =1500\n'), 'Report'))).toEqual([]);
+  });
+  it('import report noise (Inventory List): meaningless, twin and usual-look properties are not counted; real choices still are', () => {
+    const root = (head: string[], controls = '') => convertAccessDesign(`Begin Form
+${head.map((l) => ` ${l}
+`).join('')} Begin
+  Begin Section
+   Height =1000
+   Begin
+${controls}   End
+  End
+ End
+End
+`, 'form');
+    const keys = (r: ReturnType<typeof root>) => [...r.ignored.keys()].sort();
+    const usual = ['DatasheetFontName ="Aptos"', 'DatasheetFontHeight =11', 'DatasheetBackColor =16777215', 'DatasheetForeColor =0', 'DatasheetAlternateBackColor =15921906', 'DatasheetGridlinesColor =15263976', 'DatasheetGridlinesBehavior =3', 'DatasheetBackColor12 =16777215', 'DatasheetForeColor12 =0'];
+    const nothing = ['AllowPivotChartView =0', 'AllowPivotTableView =0', 'TabularCharSet =0', 'GridX =10', 'GridY =10', 'SplitFormOrientation =1', 'SplitFormSize =3000', 'SplitFormSplitterBar =0', 'IMEMode =1'];
+    const grouped = ctlBlock('TextBox', 'T', '     ColumnGroup =3\n     IMEMode =2\n     GroupTable =1\n') + ctlBlock('TextBox', 'U', '     RowGroup =1\n');
+    expect(keys(root([...usual, ...nothing], grouped))).toEqual(['GroupTable']);   // a layout record of its own stays with the layout's fate
+    expect(keys(root(['DatasheetFontHeight =14', 'DatasheetBackColor =255', 'DatasheetGridlinesBehavior =1']))).toEqual(['DatasheetBackColor', 'DatasheetFontHeight', 'DatasheetGridlinesBehavior']);
+    expect(keys(root(['DefaultView =5', 'SplitFormSize =3000']))).toEqual(['DefaultView', 'SplitFormSize']);   // a split form: its view is not carried, its split is said
+  });
+  it('review: the usual font is compared without case; a size mode Access does not use is counted; a report carries both too', () => {
+    const one = (kind: 'Form' | 'Report', head: string) => convertAccessDesign(`Begin ${kind}\n${head}\n Begin\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');
+    expect([...one('Form', ' DatasheetFontName ="CALIBRI"').ignored.keys()]).toEqual([]);
+    expect([...one('Form', ' PictureSizeMode =2').ignored.keys()]).toEqual(['PictureSizeMode']);
+    const r = one('Report', ' Tag ="t\n PictureSizeMode =4');
+    expect(r.doc.props).toMatchObject({ Tag: 't', PictureSizeMode: 'stretchH' });
+    expect([...r.ignored.keys()]).toEqual([]);
+  });
+  it('Data Entry and Cycle are carried; their defaults write nothing', () => {
+    const one = (head: string) => convertAccessDesign(`Begin Form\n${head}\n Begin\n End\nEnd\n`, 'form');
+    const r = one(' DataEntry =1\n Cycle =1');
+    expect(r.doc.props).toMatchObject({ DataEntry: true, Cycle: 'currentRecord' });
+    expect(one(' Cycle =2').doc.props.Cycle).toBe('currentPage');
+    const d = one(' Cycle =0\n DataEntry =0');
+    expect([d.doc.props.Cycle, d.doc.props.DataEntry, [...d.ignored.keys()]]).toEqual([undefined, undefined, []]);
+    expect([...r.ignored.keys()]).toEqual([]);
+  });
+  it('a form or report Tag, and a form picture size mode, are carried', () => {
+    const d = convertAccessDesign(`Begin Form
+ Tag ="note"
+ PictureSizeMode =3
+ Begin
+  Begin Section
+   Height =1000
+   Tag ="sec"
+   Begin
+   End
+  End
+ End
+End
+`, 'form');
+    expect(d.doc.props).toMatchObject({ Tag: 'note', PictureSizeMode: 'zoom' });
+    expect(validateDesignDoc(d.doc)).toEqual([]);
+    expect([...d.ignored.keys()]).toEqual([]);
+    expect(convertAccessDesign(`Begin Form
+ PictureSizeMode =5
+ Begin
+ End
+End
+`, 'form').doc.props.PictureSizeMode).toBe('stretchV');
   });
   it('pure bookkeeping is never counted, what has an effect still is', () => {
     const head = ['EventProcPrefix ="Form"', 'DisplayOnSharePointSite =1', 'NoSaveCTIWhenDisabled =1', 'GridY =24', 'TabularFamily =0', 'Cycle =1'].map((l) => ` ${l}\n`).join('');
     const btn = ['ThemeFontIndex =1', 'QuickStyle =10', 'QuickStyleMask =-1', 'WebImagePaddingTop =1', 'WebImagePaddingBottom =1', 'WebImagePaddingLeft =1', 'WebImagePaddingRight =1', 'HoverColor =123', 'Bevel =1'].map((l) => `     ${l}\n`).join('');
     const combo = '     RowSourceTypeInt =1\n     RowSourceType ="Value List"\n';
     const r = convertAccessDesign(`Begin Form\n${head} Begin\n  Begin Section\n   Height =1000\n   Begin\n${ctlBlock('CommandButton', 'B', btn)}${ctlBlock('ComboBox', 'C', combo)}   End\n  End\n End\nEnd\n`, 'form');
-    expect([...r.ignored.keys()].sort()).toEqual(['Bevel', 'Cycle']);   // Hover Color: this button is a classic one, Access draws it grey whatever it says
+    expect([...r.ignored.keys()].sort()).toEqual(['Bevel']);   // Hover Color: this button is a classic one, Access draws it grey whatever it says
   });
   it('ColumnWidth: a positive width is carried, -1 (the default) is not', () => {
     const d = convertAccessDesign(wrap(ctlBlock('TextBox', 'A', '     ColumnWidth =2400\n') + ctlBlock('TextBox', 'B', '     ColumnWidth =-1\n')), 'form');

@@ -81,7 +81,7 @@ const outputTargets = new WeakMap<Expr, Expr>();
 
 type Id = Extract<Expr, { k: 'id' }>;
 type Col = { name: string; type: FieldType; props: FieldProps; origin?: { table: string; field: string } };
-interface Level { sources: BoundSource[]; parent?: Level; outputs: { name: string; index: number; expr: Expr }[] }
+interface Level { sources: BoundSource[]; parent?: Level; outputs: { name: string; index: number; expr: Expr }[]; /** the select item being walked: it never sees its own alias */ current?: Expr }
 interface Ctx {
   /** Saved queries being bound (outermost first); saved queries already bound, with the chain length they fit under. */
   catalog: QueryCatalog; chain: string[]; saved: [string, BoundQuery, number][];
@@ -191,7 +191,7 @@ function resolve(e: Id, lvl: Level, outputs: boolean): ResolvedRef {
     if (hits.length > 1) fail('ambiguousField', e.name);
     if (hits.length === 1) return hits[0];
   }
-  const o = outputs ? lvl.outputs.find((x) => sameName(x.name, e.name)) : undefined;
+  const o = outputs ? lvl.outputs.find((x) => x.expr !== lvl.current && sameName(x.name, e.name)) : undefined;
   if (o) {
     outputTargets.set(e, o.expr);
     return { kind: 'output', index: o.index };
@@ -298,6 +298,13 @@ function bindSelect(q: SelectQuery, parent: Level | undefined, ctx: Ctx): BoundS
     const s = lvl.sources.find((x) => x.alias === r.alias)!;
     return { s, c: cols(s).find((x) => sameName(x.name, r.field))! };
   };
+  // every alias of the select list is known before the items are walked: Access resolves the later ones too (Northwind's Inventory
+  // reads [Current Level] before the column that defines it)
+  let at = 0;
+  for (const item of q.items) {
+    if ('all' in item) at += (item.table === undefined ? lvl.sources : [findSource(lvl, item.table) ?? fail('unknownSource', item.table)]).reduce((n, s) => n + cols(s).length, 0);
+    else { if (item.alias !== undefined) lvl.outputs.push({ name: item.alias, index: at, expr: item.e }); at++; }
+  }
   for (const item of q.items) {
     if ('all' in item) {
       const list = item.table === undefined ? lvl.sources : [findSource(lvl, item.table) ?? fail('unknownSource', item.table)];
@@ -310,10 +317,26 @@ function bindSelect(q: SelectQuery, parent: Level | undefined, ctx: Ctx): BoundS
       }
       continue;
     }
-    walk(item.e, lvl, ctx, true); // earlier aliases only: they are pushed after their own item
+    lvl.current = item.e;
+    walk(item.e, lvl, ctx, true);
     plan.push({ e: item.e, alias: item.alias, direct: direct(item.e) }); // `Nom AS Client` keeps its origin
-    if (item.alias !== undefined) lvl.outputs.push({ name: item.alias, index: plan.length - 1, expr: item.e });
   }
+  lvl.current = undefined;
+  // aliases that read each other in a ring have no value
+  const done = new Set<Expr>();   // targets already followed to the end: a diamond of aliases is walked once
+  const ring = (e: Expr, path: Expr[]): void => {
+    if (e.k === 'id') {
+      const t = outputTargets.get(e);
+      if (t && ctx.refs.get(e)?.kind === 'output' && !done.has(t)) {
+        if (path.includes(t)) fail('circular', show(e));
+        ring(t, [...path, t]);
+        done.add(t);
+      }
+      return;
+    }
+    for (const c of children(e)) ring(c, path);
+  };
+  for (const o of lvl.outputs) { ring(o.expr, [o.expr]); done.add(o.expr); }
   merge(ctx, fromParams);
   if (q.where) walk(q.where, lvl, ctx, true);
   for (const g of q.groupBy) walk(g, lvl, ctx, false); // GROUP BY never names an output alias, as in Access

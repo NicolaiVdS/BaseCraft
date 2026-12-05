@@ -125,6 +125,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('AllowAdditions', 'data', 'bool', ['form'], true),
   p('AllowEdits', 'data', 'bool', ['form'], true),
   p('AllowDeletions', 'data', 'bool', ['form'], true),
+  p('DataEntry', 'data', 'bool', ['form'], false), // opens on a new record and shows no existing one (record-controller dataEntry); Remove Sort shows them all
   p('OrderBy', 'data', 'text', ['form'], ''), // the sort the form opens with: `Field [DESC], ...` (form-props parseOrderBy)
   p('ControlSource', 'data', 'controlSource', [...BOUND, 'attachment'], ''), // a field name, or `=` + canonical expression
   p('InputMask', 'data', 'text', ['textBox'], ''), // Access's mask syntax (expr/input-mask); a form: a bound text box is typed through it; a report: a text is shown through it
@@ -158,6 +159,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('CloseButton', 'format', 'bool', ['form'], true),
   p('PopUp', 'other', 'bool', ['form'], false),
   p('Modal', 'other', 'bool', ['form'], false),
+  p('Cycle', 'other', 'enum', ['form'], 'allRecords', { options: ['allRecords', 'currentRecord', 'currentPage'] }), // Tab past the Detail's last control: the next record, or back to its first control
   p('Left', 'format', 'twips', [...CONTROL_KINDS]),
   p('Top', 'format', 'twips', [...CONTROL_KINDS]),
   p('Height', 'format', 'twips', [...SECTION_KINDS, ...CONTROL_KINDS]),
@@ -170,7 +172,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('LineSlant', 'format', 'bool', ['line'], false),
   p('Pages', 'format', 'textList', ['tabControl']),
   p('Name', 'other', 'text', [...CONTROL_KINDS]),
-  p('Tag', 'other', 'text', [...CONTROL_KINDS], ''),   // Access's Tag (Remarque): free text the application may read
+  p('Tag', 'other', 'text', ['form', 'report', ...SECTION_KINDS, ...CONTROL_KINDS], ''),   // Access's Tag (Remarque): free text the application may read
   p('TabStop', 'other', 'bool', [...INPUTS, 'subform'], true),
   p('EnterKeyBehavior', 'other', 'enum', ['textBox'], 'default', { ...FORM_ONLY, options: ['default', 'newLine'] }), // newLine: Enter makes a new line in the text box, which is then a multi-line one (TextBoxCtl), as Access's New Line In Field
   p('Default', 'other', 'bool', ['commandButton'], false, FORM_ONLY), // Enter clicks it, unless a button or a multi-line text box has the focus (FormRunView formButton)

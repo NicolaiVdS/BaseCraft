@@ -71,7 +71,7 @@ describe('Python form properties, list controls and subforms (Task 10)', () => {
     expect(f.setFormProp).toHaveBeenCalledWith('dirty', { t: 'bool', v: false })
     await o['form.prop.set']!(['Clients', 'bookmark', 7])
     expect(f.setFormProp).toHaveBeenLastCalledWith('bookmark', num(7))
-    for (const [py, wire] of [['filter', 'filter'], ['filter_on', 'filterOn'], ['order_by', 'orderBy'], ['order_by_on', 'orderByOn'], ['caption', 'caption'], ['open_args', 'openArgs'],
+    for (const [py, wire] of [['filter', 'filter'], ['filter_on', 'filterOn'], ['order_by', 'orderBy'], ['order_by_on', 'orderByOn'], ['caption', 'caption'], ['data_entry', 'dataEntry'], ['open_args', 'openArgs'],
       ['new_record', 'newRecord'], ['dirty', 'dirty'], ['bookmark', 'bookmark']]) {
       await o['form.prop.get']!(['Clients', py])
       expect(f.formProp).toHaveBeenLastCalledWith(wire)

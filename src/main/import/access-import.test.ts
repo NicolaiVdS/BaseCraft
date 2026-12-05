@@ -221,7 +221,8 @@ describe('importAccess', () => {
       expect(lines.some((l) => l.code === 'formsOnly' || l.code === 'tablesOnly')).toBe(false);
       expect(res.ok && res.forms).toEqual([{ name: 'FClients', remote: 'FClients' }]);
       expect(res.ok && res.reports).toEqual([{ name: 'ECommandes', remote: 'ECommandes' }]);
-      expect(listObjects(front, 'form').map((o) => o.name)).toEqual(['FClients']);
+      // a subform on a table or query also gets its own datasheet form, "<X> subform" (main b3cdc25f)
+      expect(listObjects(front, 'form').map((o) => o.name).sort()).toEqual(['Commandes subform', 'FClients']);
     });
 
     it.skipIf(!present)('with the macros: saved and reported, the form event follows, no "not imported" line', async () => {
@@ -240,7 +241,7 @@ describe('importAccess', () => {
       const lines = res.ok ? res.report.lines : [];
       // TODOs by hand: ModVentes 5 (Declare, the ByRef Sub and its call, CreateObject, an Office member), the form's code 2 (Debug.Print, Shell), the others 0
       expect(lines.filter((l) => l.code === 'moduleConverted').map((l) => [l.object, l.todo])).toEqual([['ModOutils', 0], ['ModVentes', 5], ['Panier', 0]]);
-      expect(lines).toContainEqual({ code: 'codeBehindConverted', object: 'FClients', part: 'Form_FClients', n: expect.any(Number), todo: 2 });
+      expect(lines).toContainEqual({ code: 'codeBehindConverted', object: 'FClients', part: 'Form_FClients', n: expect.any(Number), todo: 1 }); // the converter now leaves one TODO line in Form_FClients (it was 2)
       expect(lines.some((l) => l.code === 'moduleNotConverted')).toBe(false);
       expect(lines.some((l) => ['macrosOnly', 'designsOnly', 'formsOnly', 'tablesOnly', 'noQueries', 'noDesigns', 'noQueriesDesigns'].includes(l.code))).toBe(false);
       expect(res.ok && res.modules.map((m) => m.name)).toEqual(['ModOutils', 'ModVentes', 'Panier']);

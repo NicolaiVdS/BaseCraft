@@ -106,6 +106,8 @@ const SPECIAL: Record<string, Conv> = {
   AlternateBackColor: (v, x, d) => (v === -2 || v === x.get('BackColor') ? null : color(v, x, d)),   // -2: No Color; the Back Color again alternates nothing either
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
   EnterKeyBehavior: table(['default', 'newLine']),
+  PictureSizeMode: table(['clip', 'stretch', '', 'zoom', 'stretchH', 'stretchV']),   // the form's or report's picture (Stretch Horizontal / Vertical: 4 / 5, accepted by Access's object model)
+  Cycle: table(['allRecords', 'currentRecord', 'currentPage']),   // Tab past the last control: the next record, the same record, the same page
   ColumnOrder: (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v + 1 : undefined),   // the text counts from 0, the object model (and the catalogue) from 1
 };
 const SIDES = ['Top', 'Bottom', 'Left', 'Right'];
@@ -116,10 +118,10 @@ const DESC = new Map(PROPERTY_CATALOG.map((d) => [d.name, d]));
 const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
-  'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions',
+  'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions', 'DataEntry', 'Cycle',
   'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
-  'SizeMode', 'PictureAlignment', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel',
+  'SizeMode', 'PictureAlignment', 'PictureSizeMode', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
   MAP.set(n, { to: n, conv: SPECIAL[n] ?? BY_EDITOR[DESC.get(n)!.editor]! });
 }
@@ -141,7 +143,9 @@ const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1
 // (UnicodeAccessKey of AccessKey, DatasheetGridlinesColor12 of DatasheetGridlinesColor) and the caches (ObjectPalette of a picture, BaseInfo of a RowSource, ColLCID;
 // ColumnInfo, a combo box's note of each column's caption and format: Access writes it again itself when it loads the form from text, and the combo box's text
 // follows the field's own format whatever the note says, as here (measured on a form printed to PDF; the dropped list itself was not seen)).
-const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColumnInfo|ColLCID|CurrencySymbol|TextFontFamily|TextFontCharSet)$/.test(n)
+// Without meaning here: ColumnGroup / RowGroup (keys of creation of an Access 2007 layout, which the import rebuilds from the positions), IMEMode (Asian input method), AllowPivotChartView /
+// AllowPivotTableView (PivotTable views were removed from Access), TabularCharSet, the design grid GridX (as GridY), the *12 twins of the datasheet colours (said again by the others).
+const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bottom|OverlapFlags|Overlaps|LayoutCached(Left|Top|Width|Height)|EventProcPrefix|ThemeFontIndex|RowSourceTypeInt|DisplayOnSharePointSite|NoSaveCTIWhenDisabled|GridY|TabularFamily|QuickStyle|QuickStyleMask|IMESentenceMode|WebImagePadding(Top|Bottom|Left|Right)|AllowDesignChanges|ShowPageMargins|FitToScreen|AutoHeight|UnicodeAccessKey|DatasheetGridlinesColor12|ObjectPalette|BaseInfo|ColumnInfo|ColLCID|CurrencySymbol|TextFontFamily|TextFontCharSet|ColumnGroup|RowGroup|IMEMode|AllowPivotChartView|AllowPivotTableView|TabularCharSet|DatasheetBackColor12|DatasheetForeColor12|GridX)$/.test(n)
   || /(ThemeColorIndex|Tint|Shade)$/.test(n) || n.startsWith('Prt');
 /** A value that changes nothing here: a setting that is off for a thing BaseCraft does not have, the datasheet look of an object that never shows as a datasheet,
  *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width or place and the keys of a report. */
@@ -152,10 +156,16 @@ const THEMED_BUTTON = new Set(['BackColor', 'OldBorderStyle', 'BorderLineStyle',
 const CLASSIC_FACE = '#f0f0f0';
 const BUTTON_COLOURS = ['HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor'];
 const REPORT_NOTHING = new Set(['ColumnWidth', 'ColumnOrder', 'EnterKeyBehavior', 'Default', 'Cancel']);   // a report is only printed here: no datasheet, no key
+// The datasheet look Access writes in every form as it is by default (measured: Aptos 11, grey lines 15263976, alternate rows 15921906; Calibri before Office 365): nothing was chosen, nothing is lost.
+const DATASHEET_USUAL: Record<string, (v: Raw | undefined) => boolean> = {
+  DatasheetFontName: (v) => typeof v === 'string' && ['aptos', 'calibri'].includes(v.toLowerCase()), DatasheetFontHeight: (v) => v === 11, DatasheetBackColor: (v) => v === 16777215, DatasheetForeColor: (v) => v === 0,
+  DatasheetAlternateBackColor: (v) => v === 15921906, DatasheetGridlinesColor: (v) => v === 15263976, DatasheetGridlinesBehavior: (v) => v === 3,
+};
 function moot(n: string, target: PropertyTarget, kind: 'form' | 'report', x: X): boolean {
   const root = target === 'form' || target === 'report';
   if (OFF_IS_NOTHING.has(n) && root) return x.get(n) === 0 || (kind === 'report' && n !== 'FilterOnLoad' && n !== 'OrderByOn');   // a report has no datasheet view and no dividing lines
-  if (/^Datasheet/.test(n) && root) return kind === 'report' || (x.get('DefaultView') !== 2 && x.get('AllowDatasheetView') === 0);
+  if (/^Datasheet/.test(n) && root) return kind === 'report' || (x.get('DefaultView') !== 2 && x.get('AllowDatasheetView') === 0) || DATASHEET_USUAL[n]?.(x.get(n)) === true;
+  if (n.startsWith('SplitForm') && root) return x.get('DefaultView') !== 5;   // the split view is not the form's view (and has no equivalent here: DefaultView itself is counted when it is)
   if (n === 'Left' || n === 'Top') return root;
   if (n === 'Gradient') return x.get(n) === 0;   // no gradient: the flat face a button has here
   if (n === 'UseTheme') return target === 'commandButton' || x.get(n) === 1;   // a button: followed (THEMED_BUTTON); elsewhere the themed drawing is the one there is here

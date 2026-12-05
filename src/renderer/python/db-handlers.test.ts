@@ -148,6 +148,14 @@ describe('recordsets taken from a form, find and bookmark (Task 10)', () => {
     await h['db.page']!([r.handle, 0, 1000])
     expect(api.sources.page).toHaveBeenLastCalledWith({ kind: 'table', name: 'Commandes' }, { offset: 0, limit: 1000, params: { p: 1 }, sort: [{ field: 'Id', dir: 'desc' }], filter, where: 'Id > 0' })
   })
+  it('form.recordset of a Data Entry form holds only the records added since: served from memory, the source is not read for rows', async () => {
+    form({ ref: { kind: 'table', name: 'Commandes' }, sort: [], filter: [], local: { rows: [[7, 1, null, 0]], rowids: [70] } })
+    api.sources.page.mockClear()
+    const r = (await h['form.recordset']!(['clients', false])) as { handle: number; total: number }
+    expect(r.total).toBe(1)
+    expect(await h['db.page']!([r.handle, 0, 1000])).toMatchObject({ rowids: [70], total: 1 })
+    expect(api.sources.page).not.toHaveBeenCalled()
+  })
   it('form.recordset: an unbound form has no records; a form that is not open is notOpen', async () => {
     form(null)
     await expect(h['form.recordset']!(['Clients', true])).rejects.toThrow(/notFound/)

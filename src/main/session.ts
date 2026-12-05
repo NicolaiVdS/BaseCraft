@@ -2,7 +2,7 @@
 // Elle vit dans le processus de données (db-host/host.ts, un utilityProcess) : le processus principal l'appelle par
 // db-host/client.ts, une file par session, chaque méthode devenant asynchrone.
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -40,6 +40,7 @@ import { importTables } from './migrate/import';
 import { importAccess } from './import/access-import';
 import { hasAccess, readAccessExport, readExportDesigns, readExportMacros, readExportModules, readExportQueries, runAccessExport } from './import/access-export';
 import { readSavedQueries } from './import/access-saved-queries';
+import { readFileStructure } from './import/access-file-structure';
 import { readDesignBlobs } from './import/access-design-blobs';
 import { readMacroBlobs } from './import/access-macro-blobs';
 import { readVbaStorage } from './import/access-vba-storage';
@@ -1943,7 +1944,11 @@ export class Session {
             return { ok: false, reason: 'export', failure: 'failed' }; // permissions, disk full: not the existing-folder case
           }
         }
-      } else { // the file alone: its queries are rebuilt from its system tables, its forms and reports from their blobs (research)
+      } else { // the file alone: its tables' keys, indexes and properties are read from it, its queries are rebuilt from its system tables, its forms and reports from their blobs (research)
+        // a file whose structure is not read (Access 97, a wrong password) goes on as before: the key assumed, no index, no field rule
+        let tables: ReturnType<typeof readFileStructure>;
+        try { tables = readFileStructure(r, readFileSync(path), this.links.accessPassword(path)); } catch { tables = undefined; } // unreadable: as a file without structure
+        if (tables) exported = { manifest: { format: 1, accessVersion: '', source: basename(path), objects: [], errors: [] }, tables };
         if (queries) queryTexts = readSavedQueries(r);
         const vba = designs || macros ? readVbaStorage(r) : undefined; // read once: the code-behind of the designs and the modules
         if (designs) designTexts = readDesignBlobs(r, vba);

@@ -51,6 +51,7 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
         case 'filterOn': return bool(s.appliedFilter !== null || s.filter.length > 0);   // a user column filter counts, as in Access
         case 'orderBy': return str(orderByText(s.sort.length ? s.sort : held.sort));
         case 'orderByOn': return bool(s.sort.length > 0);
+        case 'dataEntry': return bool(r.dataEntry);
         case 'dirty': return bool(s.dirty);
         case 'newRecord': return bool(s.isNew);
         case 'bookmark': return s.isNew || Number.isNaN(s.rowid) ? null : typeof s.rowid === 'number' ? num(s.rowid) : str(String(s.rowid));
@@ -79,6 +80,7 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
           held.sort = r.snapshot.sort.length ? r.snapshot.sort : held.sort;
           if (!(await r.setSort(v !== null && v.t === 'bool' && v.v ? held.sort : []))) fail();
           return;
+        case 'dataEntry': if (!(await r.setDataEntry(v !== null && v.t === 'bool' && v.v))) fail(); return;   // Access: on shows only the records added since, off shows them all
         case 'dirty': if (v !== null && v.t === 'bool' && !v.v) { await ops().saveRecord(); return; } throw new Error('bc:badArgument|dirty');
         case 'bookmark': {
           const s = r.snapshot;

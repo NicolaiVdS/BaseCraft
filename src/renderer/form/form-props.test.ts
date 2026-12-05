@@ -87,6 +87,16 @@ describe('the form instance Python reaches (formProp / setFormProp)', () => {
     await inst.setFormProp('orderByOn', bool(true))
     expect(records.setSort).toHaveBeenLastCalledWith([{ field: 'Nom client', dir: 'desc' }])
   })
+  it('data_entry reads and sets Data Entry', async () => {
+    let on = false
+    const { inst, records } = make({ dataEntry: false, setDataEntry: vi.fn(async (v: boolean) => { on = v; return true }) })
+    Object.defineProperty(records, 'dataEntry', { get: () => on })
+    await inst.setFormProp('dataEntry', bool(true))
+    expect(records.setDataEntry).toHaveBeenCalledWith(true)
+    expect(inst.formProp('dataEntry')).toEqual(bool(true))
+    await inst.setFormProp('dataEntry', bool(false))
+    expect(inst.formProp('dataEntry')).toEqual(bool(false))
+  })
   it('dirty = False saves; True is refused; caption is kept; bookmark moves to the record', async () => {
     const { inst, form, hub, records } = make()
     await inst.setFormProp('dirty', bool(false))

@@ -26,7 +26,7 @@ export const formOf = async (n: unknown): Promise<FormInstance> => {
 const PROPS = new Set(['enabled', 'visible', 'locked', 'left', 'top', 'width', 'height', 'foreColor', 'backColor', 'caption', 'value', 'rowSource'])
 const prop = (p: unknown): SettableProperty => (PROPS.has(String(p)) ? (p as SettableProperty) : bad(p))
 const LIST_PROPS = new Set(['listCount', 'listIndex'])
-const FORM_PROPS: Record<string, FormProp> = { record_source: 'recordSource', filter: 'filter', filter_on: 'filterOn', order_by: 'orderBy', order_by_on: 'orderByOn', caption: 'caption',
+const FORM_PROPS: Record<string, FormProp> = { record_source: 'recordSource', filter: 'filter', filter_on: 'filterOn', order_by: 'orderBy', order_by_on: 'orderByOn', caption: 'caption', data_entry: 'dataEntry',
   open_args: 'openArgs', dirty: 'dirty', new_record: 'newRecord', bookmark: 'bookmark' }
 const formProp = (p: unknown): FormProp => (Object.hasOwn(FORM_PROPS, String(p)) ? FORM_PROPS[String(p)]! : bad(p))
 

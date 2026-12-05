@@ -39,6 +39,7 @@ import { bcErrorCode, errorMessage, useErrorDialog, useModal, type ModalApi } fr
 import { askWriteConflict, recordText, showRecordDeleted, type ConflictChoice } from '../shell/WriteConflictDialog';
 import { commandAnchor, registerCommandStates, registerCommands, registerModeGuard, type CommandId } from '../shell/ribbon-model';
 import { flashStatus } from '../shell/StatusBar';
+import { controlLinkValue } from './links';
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast';
 import { fromStored, toStored } from '../../shared/expr/evaluate';
 import { infoOf, toText } from '../../shared/expr/library';
@@ -192,6 +193,7 @@ function recordsFor(doc: DesignDoc, region: string, readOnly: boolean, modal: Mo
     onConflict, onDeleted: () => showRecordDeleted(modal),
     ref: doc.recordSource, ask: asker(modal, region), locale: region, readOnly, allowAdditions: allow('AllowAdditions'), allowEdits: allow('AllowEdits'), allowDeletions: allow('AllowDeletions'),
     ...(childFields?.length ? { link: { childFields, values: null } } : {}),
+    ...(effectiveProp(doc.props, 'DataEntry', 'form') === true ? { dataEntry: true } : {}),
     ...(args?.where !== undefined ? { where: args.where } : {}), ...(args?.dataMode ? { dataMode: args.dataMode } : {}),
     ...(typeof doc.props.OrderBy === 'string' && doc.props.OrderBy.trim() ? { orderBy: doc.props.OrderBy } : {}),
     newRecordValues: () => controlDefaults(all, records.snapshot.info ?? NO_INFO, { locale: region, lang: langOf(), now: () => new Date(), callUser: callUserFunction }),
@@ -339,6 +341,19 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     for (const s of shown.sections) { const seq = tabSequence(s, pages); for (const n of seq) out.set(n, { seq, detail: s.kind === 'detail' }); }
     return out;
   }, [shown, pages]);
+  /** The tab page each control sits on (`Tab:index`), '' outside any: what Cycle = Current Page wraps within. */
+  const pageKey = useMemo(() => {
+    const m = new Map<string, string>();
+    const walk = (cs: ControlDef[], k: string): void => {
+      for (const c of cs) {
+        m.set(c.name, k);
+        if (c.kind === 'tabControl') for (const ch of c.children ?? []) walk([ch], `${c.name}:${typeof ch.props.PageIndex === 'number' ? ch.props.PageIndex : 0}`);
+        else if (c.children) walk(c.children, k);
+      }
+    };
+    for (const sec of shown.sections) walk(sec.controls, '');
+    return m;
+  }, [shown]);
   const tabRank = (n: string) => { const i = [...sequences.keys()].indexOf(n); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
   const stops = useMemo(() => new Set(sequences.keys()), [sequences]);
   const labels = useMemo(() => layoutLabels(doc), [doc]);   // layout labels stay linked to their control
@@ -374,6 +389,11 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       setCalcTick((n) => n + 1);
     }, () => { /* blank */ });
   }, [all]);   // once per definition
+  const linkControl = (n: string): SqlValue | undefined => {
+    const c = all.find((k) => sameName(k.name, n));
+    if (!c || !isUnbound(c)) return undefined;
+    return controlLinkValue(unbound[c.name]?.value);   // not seeded yet: Null
+  };
   const editUnbound = (c: ControlDef, value: Value, text?: string) => { putUnbound({ ...unboundRef.current, [c.name]: { value, text, changed: true } }); };
   // unbound inputs' own errors (their rule, Limit To List), by control name: the form's, not the record's (they never block its
   // save, and a field of the same name keeps its own errors)
@@ -926,7 +946,11 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (tryFrom(ahead)) return true;
     const around = dir > 0 ? at.seq.slice(0, k) : at.seq.slice(k + 1).reverse();
     if (!at.detail) { tryFrom(around); return true; }
-    if (stop || tabOut(dir)) return true;
+    if (stop) return true;
+    const cycle = effectiveProp(doc.props, 'Cycle', 'form');
+    if (cycle === 'currentPage') { const k = pageKey.get(name) ?? ''; tryFrom(around.filter((x) => (pageKey.get(x) ?? '') === k)); return true; }   // the same tab page (or outside any)
+    if (cycle !== 'allRecords') { tryFrom(around); return true; }   // Cycle: Current Record / Current Page, back to the section's first stop
+    if (tabOut(dir)) return true;
     void userAttempt(() => (dir < 0 ? records.previous() : records.snapshot.isNew ? records.newRecord() : records.next())).then((ok) => {
       // unless the focus has left this form since (Enter out of a subform, pressed before this frame, placed it in the master)
       if (ok) requestAnimationFrame(() => {
@@ -1196,7 +1220,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     undo: () => { records.undoRecord(); clearTyped(); typedIn.current.clear(); setCalcTick((k) => k + 1); },   // Quick Access Toolbar: the record's entry undone (Access)
     // a new or modified form run as it stands: Save saves its design once the record has nothing to save (Access)
     save: () => { const design = tabId && !records.snapshot.dirty ? unsavedDesignSave.get(tabId) : undefined; return design ? design() : attempt(() => records.save(true)); },
-    sortAsc: () => sortBy('asc'), sortDesc: () => sortBy('desc'), sortClear: () => sortBy(null),
+    sortAsc: () => sortBy('asc'), sortDesc: () => sortBy('desc'), sortClear: () => (records.dataEntry ? void attempt(() => records.setDataEntry(false)) : sortBy(null)),   // Remove Filter/Sort on a Data Entry form shows every record (Access)
     filter: () => filterMenu(), filterSelection, filterAdvanced: () => setMenu({ kind: 'advanced', ...menuAt('filterAdvanced') }), filterToggle: toggleFilter,
     refresh: () => refresh(true), find: () => { setFindTab('find'); setFinding((k) => k + 1); }, replace: () => { setFindTab('replace'); setFinding((k) => k + 1); },
   };
@@ -1617,7 +1641,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     );
   }
   if (selectionSeen.current !== shownKey) { selectionSeen.current = shownKey; selection.current = null; }
-  const x: RunCtx = { selected: selection.current === shownKey, snap, info, results, defaults: shownDefaults, display, t, focused, errors, stops, labels, id: (n) => `${viewId}-${n}`, edit, unbound, editUnbound, events, givenBack: (n) => givenBack.current === n, pages, setPage, lists, typed: typedTexts, setTyped, sub, chart: { source: liveSource, params: records.sourceParams, version: snap.saves + chartTick },
+  const x: RunCtx = { selected: selection.current === shownKey, snap, info, results, defaults: shownDefaults, display, t, focused, errors, stops, labels, id: (n) => `${viewId}-${n}`, edit, unbound, editUnbound, linkControl, events, givenBack: (n) => givenBack.current === n, pages, setPage, lists, typed: typedTexts, setTyped, sub, chart: { source: liveSource, params: records.sourceParams, version: snap.saves + chartTick },
     raise: raiseCtl, input, update };
   /** Another record, made current; then the focus on `n` there (the control clicked: already focused), else on the last control. */
   const goRow = (i: number, n?: string) => void userAttempt(() => records.goTo(i)).then((ok) => {

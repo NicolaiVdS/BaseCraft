@@ -86,23 +86,23 @@ test('import converts the VBA: report counts, the buttons of the converted code-
     // the buttons: 4 customers; Source narrows the form to N° > 1, and a filter by selection, its toggle and a combo box work on that source
     await page.getByTestId('nav-item-form-FClients').dblclick();
     const ctl = (n: string) => page.getByTestId(`form-ctl-${n}`);
-    const count = page.getByTestId('nav-record-count');
+    const count = page.getByTestId('nav-record-count').last(); // the form's own bar: the subform Fille21 (a datasheet made at import) has its own, earlier in the page
     await expect(count).toHaveText('4', { timeout: 120_000 });
     await ctl('BtnSource').click();
     await expect(count).toHaveText('3', { timeout: 60_000 });
     await expect(page.getByTestId('form-run-error')).toHaveCount(0);
-    await expect(page.getByTestId('nav-filtered')).toBeDisabled(); // no stale filter on the new source
+    await expect(page.getByTestId('nav-filtered').last()).toBeDisabled(); // no stale filter on the new source
     await page.getByTestId('ribbon-tab-home').click();
     await ctl('Ville').click();
     await expect(ctl('Ville')).toBeFocused();
     await expect(ctl('Ville')).toHaveValue('LYON'); // first record of N° > 1 (Martin)
     await page.getByTestId('cmd-filterSelection').click();
     await page.getByTestId('filter-menu-equals').click();
-    await expect(page.getByTestId('nav-filtered')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('nav-filtered').last()).toHaveAttribute('aria-pressed', 'true');
     await expect(count).toHaveText('1'); // only LYON itself: the equality is exact (Lyon, Lyôn differ)
     await page.getByTestId('cmd-filterToggle').click();
     await expect(count).toHaveText('3');
-    await expect(page.getByTestId('nav-filtered')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('nav-filtered').last()).toHaveAttribute('aria-pressed', 'false');
     await page.getByTestId('form-ctl-CmbNom-toggle').click();
     await expect(page.getByTestId('form-list-CmbNom').getByRole('option')).toHaveCount(4); // the combo reads Clients, not the form's source
     await page.keyboard.press('Escape');

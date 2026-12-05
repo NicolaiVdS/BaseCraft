@@ -248,6 +248,12 @@ describe('Access import with the exact structure (E2 Task 4)', () => {
     expect(r.ok && r.queries.map((q) => q.name)).toEqual(['QParVille', 'QTotaux']);
     expect(s.listObjects('query').map((o) => o.name)).toEqual(['QParVille', 'QTotaux']);
   });
+  it('the file only gives the exact structure too: keys and indexes read from the file itself', async () => {
+    const r = await s.importAccessTables(access, ['Clients', 'Commandes'], undefined, { kind: 'file' });
+    const lines = r.ok ? r.report.lines : [];
+    expect(lines).toContainEqual({ code: 'structureExact', object: 'Commandes' });
+    expect(lines.filter((l) => l.code === 'keyNotRead' || l.code === 'structureNotRead')).toEqual([]);
+  });
   it.skipIf(!present)('queries: true with the file only imports the queries read from the file itself', async () => {
     const r = await s.importAccessTables(complet, ['Clients', 'Commandes', 'Divers'], undefined, { kind: 'file' }, undefined, undefined, true);
     expect(r.ok && r.queries.map((q) => q.name).sort()).toEqual(['QParVille', 'QTotaux']);
