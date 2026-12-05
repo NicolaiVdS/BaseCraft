@@ -62,7 +62,8 @@ test('Property Sheet: Python calls typed and built, the chooser, the macro build
     await expect(prop).toHaveValue('=remise([Prix]; [Client])')
     await page.keyboard.press('Control+s')
     await expect(page.getByTestId('doc-tab-form-FOutils')).not.toContainText('•')
-    expect((await getForm(page, 'FOutils')).sections[1]!.controls[0]!.props.OnClick).toBe('=remise([Prix], [Client])')
+    // the tab may not show its dot yet when Ctrl+S is pressed: the save is waited for in the base, not on the tab
+    await expect.poll(async () => (await getForm(page, 'FOutils')).sections[1]!.controls[0]!.props.OnClick).toBe('=remise([Prix], [Client])')
 
     await pick('cmdB')
     await prop.fill('=Gauche([x];1)')

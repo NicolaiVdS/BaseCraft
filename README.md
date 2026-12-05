@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft brings back the Access way of building small data applications — tables, queries, forms, reports, macros and code — with a modern interface, and without being tied to Windows. Everything a database contains lives in **a single file**, which is a plain SQLite database that any SQLite tool can still open.
 
-> **Status: early development.** Stages A to F are complete in preview 0.8.0, Access import included. Expect breaking changes before 1.0.
+> **Status: early development.** Stages A to F are complete in preview 0.8.1, Access import included. Expect breaking changes before 1.0.
 
 ## Screenshots
 
@@ -37,6 +37,15 @@ BaseCraft brings back the Access way of building small data applications — tab
 <tr><td align="center"><img src="docs/images/report-design.png" alt="Report Design view and Property Sheet" width="440"><br><sub>Report Design view and Property Sheet</sub></td><td align="center"><img src="docs/images/query-design.png" alt="Query Design" width="440"><br><sub>Query Design</sub></td></tr>
 <tr><td align="center"><img src="docs/images/relationships.png" alt="Relationships" width="440"><br><sub>Relationships</sub></td><td align="center"><img src="docs/images/datasheet.png" alt="Datasheet, sorted and filtered" width="440"><br><sub>Datasheet, sorted and filtered</sub></td></tr>
 <tr><td align="center"><img src="docs/images/macro-designer.png" alt="Macro Designer and Action Catalog" width="440"><br><sub>Macro Designer and Action Catalog</sub></td></tr>
+</table>
+
+### On macOS
+
+The same sample base on a Mac (Apple silicon), with the interface in French.
+
+<table>
+<tr><td align="center"><img src="docs/images/mac-main-menu.png" alt="Startup menu form with a sales chart, on macOS" width="440"><br><sub>Startup menu form</sub></td><td align="center"><img src="docs/images/mac-query-design.png" alt="Query Design on macOS" width="440"><br><sub>Query Design</sub></td></tr>
+<tr><td align="center"><img src="docs/images/mac-datasheet.png" alt="Table datasheet on macOS" width="440"><br><sub>Table datasheet</sub></td><td align="center"><img src="docs/images/mac-python-module.png" alt="Python module in the code editor, on macOS" width="440"><br><sub>Python module</sub></td></tr>
 </table>
 
 ## Why

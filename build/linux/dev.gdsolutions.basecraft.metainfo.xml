@@ -61,6 +61,7 @@
     <display_length compare="ge">1024</display_length>
   </requires>
   <releases>
+    <release version="0.8.1" date="2026-12-04"/>
     <release version="0.8.0" date="2026-12-04"/>
     <release version="0.7.0" date="2026-12-01"/>
     <release version="0.6.0" date="2026-11-29"/>

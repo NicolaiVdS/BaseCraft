@@ -151,6 +151,7 @@ test('Property Sheet of an Image control: shared picture from the gallery, switc
 
     // une image incorporée choisie par le bouton fichier reste une URL de données, sans PictureType
     await sheet.getByTestId('prop-Picture-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: PNG });
+    await expect(sheet.getByTestId('prop-Picture-clear')).toBeVisible();   // the file is read in the background: in the design before Ctrl+S
     await page.keyboard.press('Control+s');
     await expect.poll(async () => (await getDef(page, 'form', 'Fiche')).sections.flatMap((x) => x.controls)[0]!.props).toMatchObject({ Picture: PNG_URL });
     expect((await getDef(page, 'form', 'Fiche')).sections.flatMap((x) => x.controls)[0]!.props.PictureType).toBeUndefined();

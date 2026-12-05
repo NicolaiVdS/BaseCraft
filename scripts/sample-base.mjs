@@ -108,6 +108,79 @@ ops.push(
     sql: 'SELECT OrderDetails.OrderDetailID, OrderDetails.OrderID, OrderDetails.ProductID, OrderDetails.Quantity, OrderDetails.UnitPrice, [Quantity]*[UnitPrice] AS LineTotal FROM OrderDetails' },
 );
 
+// --- Python modules (created before the forms and macros that call them) ---
+ops.push(
+  { op: 'module.create', name: 'Pricing', description: 'Order totals, computed from the data',
+    code: `"""Pricing helpers for Harbor Roasters."""
+
+
+def order_total(order_id):
+    """Total of an order: the sum of quantity x unit price over its lines.
+
+    Used by the Order total box of the Orders form: =order_total([OrderID])
+    """
+    if order_id is None:
+        return 0
+    rows = db.open_recordset(f"SELECT Quantity, UnitPrice FROM OrderDetails WHERE OrderID = {int(order_id)}")
+    return sum(row["Quantity"] * row["UnitPrice"] for row in rows)
+
+
+def volume_discount(quantity):
+    """Wholesale discount rate: 10% from 10 units, 5% from 5 units, else none."""
+    if quantity >= 10:
+        return 0.10
+    return 0.05 if quantity >= 5 else 0.0
+` },
+  { op: 'module.create', name: 'Stock', description: 'Stock checks on the Products table',
+    code: `"""Stock helpers for Harbor Roasters."""
+
+
+def count_low_stock(limit):
+    """Counts the products still sold whose stock is below limit, and leaves the number in the LowStock temporary variable.
+
+    Called by the mcrLowStock macro (RunCode), which then tests [TempVars]![LowStock].
+    """
+    rows = db.open_recordset("SELECT UnitsInStock FROM Products WHERE Discontinued = False")
+    tempvars["LowStock"] = sum(1 for row in rows if row["UnitsInStock"] < limit)
+
+
+def stock_status(units, limit=60):
+    """Plain-words status for a stock level."""
+    if units <= 0:
+        return "Out of stock"
+    return "Low" if units < limit else "OK"
+` },
+  { op: 'module.create', name: 'OrderEvents', description: 'Event handlers of the Orders form',
+    code: `"""Event handlers of the Orders form."""
+
+CARAMEL = "#c8742c"
+MUTED = "#7a6a5d"
+
+
+def order_current():
+    """On Current: an order that is still open stands out in caramel, a shipped one is muted."""
+    me.txtStatus.fore_color = CARAMEL if me.txtStatus.value == "Open" else MUTED
+` },
+);
+
+// --- Macros ---
+const setStockLimit = act('SetTempVar', { Name: 'StockLimit', Expression: '60' });
+ops.push(
+  { op: 'macro.create', name: 'AutoExec', description: 'Runs when the database opens: sets the low-stock limit', items: [
+    { k: 'comment', text: 'Products below this many units count as low stock.' }, setStockLimit] },
+  { op: 'macro.create', name: 'mcrNewOrder', description: 'Opens the Orders form on a new order', items: [
+    act('OpenForm', { FormName: 'frmOrders', DataMode: 'add' })] },
+  { op: 'macro.create', name: 'mcrCatalogPreview', description: 'Product catalog in print preview', items: [
+    act('OpenReport', { ReportName: 'rptProductCatalog', View: 'preview' })] },
+  { op: 'macro.create', name: 'mcrLowStock', description: 'Filters Products to the low-stock ones, or says all is well', items: [
+    act('RunCode', { FunctionName: 'count_low_stock([TempVars]![StockLimit])' }),
+    { k: 'if', branches: [{ cond: '[TempVars]![LowStock] > 0', items: [
+      act('ApplyFilter', { WhereCondition: '[UnitsInStock] < [TempVars]![StockLimit] AND [Discontinued] = False' }),
+      act('MessageBox', { Message: 'Some products are running low: only those are shown.', Type: 'warning', Title: 'Low stock' })] }],
+      else: [act('MessageBox', { Message: 'Every product is well stocked.', Type: 'information', Title: 'Low stock' })] }] },
+  { op: 'macro.create', name: 'mcrShowAllProducts', description: 'Removes the filter on Products', items: [act('ShowAllRecords')] },
+);
+
 // --- Forms ---
 const W = 17;
 ops.push({ op: 'form.create', name: 'frmCustomers', layout: 'doc', description: 'Customer card', doc: formDoc(table('Customers'), W, [
@@ -138,7 +211,10 @@ ops.push({ op: 'form.create', name: 'frmProducts', layout: 'doc', description: '
     ctl('textBox', 'txtUnitsInStock', 12.9, 0.1, 2, 0.65, { ControlSource: 'UnitsInStock', TextAlign: 'right', ...box }),
     ctl('checkBox', 'chkDiscontinued', 15.4, 0.2, 0.5, 0.5, { ControlSource: 'Discontinued' }),
   ], C.white),
-  footer(1.2, [button('btnClose', W - 3.6, 0.1, 3, 'Close', run(act('CloseWindow')), C.roast)]),
+  footer(1.2, [
+    button('btnLowStock', 0.6, 0.1, 3.4, 'Low stock', 'mcrLowStock'),
+    button('btnAllProducts', 4.2, 0.1, 3.4, 'Show all', 'mcrShowAllProducts', C.roast),
+    button('btnClose', W - 3.6, 0.1, 3, 'Close', run(act('CloseWindow')), C.roast)]),
 ], { DefaultView: 'continuous' })});
 
 ops.push({ op: 'form.create', name: 'sfrOrderLines', layout: 'doc', description: 'Lines of an order (subform)', doc: formDoc(query('qryOrderDetailsEdit'), 14, [
@@ -162,13 +238,15 @@ ops.push({ op: 'form.create', name: 'frmOrders', layout: 'doc', description: 'Or
     field('Status', 10.8, 0.4, 2.8),
     field('OrderDate', 0.6, 1.9, 3.6, { props: { Format: 'mediumDate' } }, 'Ordered'),
     field('ShippedDate', 4.6, 1.9, 3.6, { props: { Format: 'mediumDate' } }, 'Shipped'),
+    ctl('textBox', 'txtOrderTotal', 8.6, 2.5, 3.6, 0.65, { ControlSource: '=order_total([OrderID])', Format: 'currency', TextAlign: 'right', Locked: true, ...box, BackColor: C.cream, FontWeight: 'bold' },
+      [label('lblOrderTotal', 8.6, 1.9, 3.6, 'Order total')]),
     ctl('subform', 'sfrLines', 0.6, 3.4, 14.4, 5.8, { SourceObject: 'sfrOrderLines', LinkMasterFields: 'OrderID', LinkChildFields: 'OrderID', BorderStyle: 'solid', BorderColor: C.latte }),
   ]),
   footer(1.2, [
     button('btnInvoice', 0.6, 0.1, 3.6, 'Print invoice', run(act('SaveRecord'), act('OpenReport', { ReportName: 'rptInvoice', View: 'preview', WhereCondition: '[OrderID]=[Forms]![frmOrders]![OrderID]' }))),
     button('btnClose', W - 3.6, 0.1, 3, 'Close', run(act('CloseWindow')), C.roast),
   ]),
-])});
+], { OnCurrent: '=order_current()' })});
 
 // --- Reports ---
 const RW = 18;
@@ -264,7 +342,7 @@ ops.push({ op: 'form.create', name: 'frmMainMenu', layout: 'doc', description: '
     ...tile('Customers', 6.3, 1.3, 'Customers', 'Who we roast for', open('frmCustomers'), C.caramel),
     ...tile('Products', 11.8, 1.3, 'Products', 'Beans, blends and gear', open('frmProducts'), C.caramel),
     label('lblReports', 0.8, 3.6, 8, 'REPORTS', { FontWeight: 'bold', ForeColor: C.roast }),
-    ...tile('Catalog', 0.8, 4.3, 'Product catalog', 'Grouped by category', report('rptProductCatalog'), C.roast),
+    ...tile('Catalog', 0.8, 4.3, 'Product catalog', 'Grouped by category', 'mcrCatalogPreview', C.roast),
     ...tile('Sales', 6.3, 4.3, 'Sales by customer', 'With subtotals', report('rptSalesByCustomer'), C.roast),
     ...tile('Invoices', 11.8, 4.3, 'Invoices', 'One page per order', report('rptInvoice'), C.roast),
     ctl('chart', 'chtSales', 0.8, 6.5, 16.4, 5.6, { ChartType: 'columnClustered', ChartSource: query('qrySalesByCategory'), ChartAxis: ['CategoryName'], ChartValues: [{ field: 'Sales', agg: 'sum' }],
