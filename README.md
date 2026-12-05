@@ -39,6 +39,15 @@ BaseCraft brings back the Access way of building small data applications — tab
 <tr><td align="center"><img src="docs/images/macro-designer.png" alt="Macro Designer and Action Catalog" width="440"><br><sub>Macro Designer and Action Catalog</sub></td></tr>
 </table>
 
+### On Linux (Debian)
+
+An Access database (the Northwind sample) imported on Debian:
+
+<table>
+<tr><td align="center"><img src="docs/images/linux/table-design.png" alt="Table Design on Debian" width="440"><br><sub>Table Design</sub></td><td align="center"><img src="docs/images/linux/query-design.png" alt="Query Design on Debian" width="440"><br><sub>Query Design</sub></td></tr>
+<tr><td align="center"><img src="docs/images/linux/report-design.png" alt="Report Design view and Property Sheet on Debian" width="440"><br><sub>Report Design view</sub></td><td align="center"><img src="docs/images/linux/python-module.png" alt="VBA module converted to Python on Debian" width="440"><br><sub>VBA module converted to Python</sub></td></tr>
+</table>
+
 ### On macOS
 
 The same sample base on a Mac (Apple silicon), with the interface in French.
