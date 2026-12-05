@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkFormClients, checkReportCommandes, copyComplet, FIXTURES, hasComplet, importTables, launch, objectDef, removeTemp } from './recette-e2-common';
 
-const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0;
-test.skip(!hasAccess, 'Microsoft Access is not installed');
+const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';
+test.skip(!hasAccess, 'Microsoft Access is not installed, or BASECRAFT_ACCESS_TESTS=1 is not set (npm run test:access)');
 test.skip(!hasComplet, "Ventes-complet.accdb is not committed: copy it from the owner's originals");
 
 const PAPER: Record<number, string> = { 9: 'a4' };

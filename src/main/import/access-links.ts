@@ -32,7 +32,7 @@ export function accessLinkedTables(r: MDBReader): AccessLinkedTable[] {
 }
 
 const baseName = (p: string) => p.split(/[\\/]/).pop()!;
-const key = (p: string) => { let q = path.resolve(p); try { q = fs.realpathSync.native(p); } catch { /* not there */ } return pathKey(q); };
+export const key = (p: string) => { let q = path.resolve(p); try { q = fs.realpathSync.native(p); } catch { /* not there */ } return pathKey(q); };
 
 /** The stored path when it is absolute and exists, else the file of the same name beside `importedFile`, else null. */
 export function resolveBackEnd(stored: string, importedFile: string, exists: (p: string) => boolean = fs.existsSync): string | null {

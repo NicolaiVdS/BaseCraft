@@ -135,6 +135,36 @@ function inSub(l: unknown, not: unknown, v: unknown, list: Uint8Array | null): V
   return r;
 }
 
+/** `x = c1 Or x = c2 Or …` (a value-list filter): the equal terms of one subject become ONE call `bc_oreq(locale, json, x)`
+ *  instead of a nested bc_op('Or', …) per term. Same three-valued result as the Or chain (any equal: Yes; else any Null: Null;
+ *  else No) and, as the chain, no early stop: an error of any term is raised. The answer is kept per text/number tested. */
+interface EqList { items: Value[]; keys: Set<string> | null; byKey: Map<string | number, Value> }
+const eqLists = new Map<string, EqList>(); // by json, per text order and locale; a few lists (an expression may hold several)
+let eqOrder: unknown;
+const PRINTABLE_ASCII = /^[ -~]*$/;
+function orEq(l: unknown, json: string, v: unknown): Value {
+  if (eqOrder !== currentTextKey()) { eqLists.clear(); eqOrder = currentTextKey(); }
+  const id = `${String(l)}|${json}`;
+  let list = eqLists.get(id);
+  if (!list) {
+    const items = JSON.parse(json) as Value[];
+    // Printable-ASCII texts only: there, compareText equality is exactly equality of textGroupKey (case folded). Any other text
+    // (ß/ss, ignorable characters, ligatures…) is the collator's business: no shortcut, the compare loop below.
+    const keys = items.every((i) => i !== null && i.t === 'str' && PRINTABLE_ASCII.test(i.v)) ? new Set(items.map((i) => textGroupKey((i as { v: string }).v))) : null;
+    if (eqLists.size >= 8) eqLists.delete(eqLists.keys().next().value!);
+    eqLists.set(id, list = { items, keys, byKey: new Map() });
+  }
+  if (list.keys && typeof v === 'string' && PRINTABLE_ASCII.test(v)) return bool(list.keys.has(textGroupKey(v)));
+  const key = typeof v === 'string' || typeof v === 'number' ? v : undefined;
+  if (key !== undefined) { const known = list.byKey.get(key); if (known !== undefined) return known; }
+  const x = dec(v), i = info(l);
+  let hit = false, nul = false;
+  for (const item of list.items) { const c = compare(x, item, i); if (c === 0) hit = true; else if (c === null) nul = true; }
+  const r = hit ? Object.freeze(bool(true)) : nul ? null : Object.freeze(bool(false));
+  if (key !== undefined) { if (list.byKey.size >= 10_000) list.byKey.clear(); list.byKey.set(key, r); } // ponytail: past 10,000 distinct values it recomputes
+  return r;
+}
+
 export const SQL_FUNCTIONS: Record<string, { deterministic: boolean; fn: (...a: unknown[]) => SqlOut }> = {
   bc_val: det((type, x) => fromStored({ name: '', props: defaultProps(type as FieldType) }, x as SqlValue)),
   bc_date: det((serial) => date(Number(serial))),
@@ -143,6 +173,7 @@ export const SQL_FUNCTIONS: Record<string, { deterministic: boolean; fn: (...a: 
   bc_like: det((l, not, v, p) => like(dec(v), dec(p), on(not), info(l))),
   bc_between: det((l, not, v, lo, hi) => between(dec(v), dec(lo), dec(hi), on(not), info(l))),
   // Même boucle que l'In de l'évaluateur : arrêt au premier élément égal, les suivants ne sont pas lus (ni leurs erreurs).
+  bc_oreq: det((l, json, v) => orEq(l, String(json), v)),
   bc_in: det((l, not, v, ...items) => inItems(l, not, v, items.map((item) => () => dec(item)))),
   /** `x In (SELECT …)`: the same loop over the list built by `bc_list`. The list is the same for every row of an
    *  uncorrelated subquery: decoded once, and the answer kept per text tested (see inSub). */
@@ -300,6 +331,40 @@ export const SQL_AGGREGATES: Record<string, AggregateUdf> = {
  *  pleine vers 2 500 entrées et chaque niveau `bc_op(?, ?, …` en prend 5 (496 niveaux). */
 const MAX_ARGS = 900;
 const MAX_DEPTH = 450;
+const MIN_OREQ = 8; // fewer equal terms of one subject: the plain Or chain
+
+/** A literal's value (a number may carry a minus sign), undefined for anything else. */
+function literal(x: Expr): Value | undefined {
+  switch (x.k) {
+    case 'num': return Number.isFinite(Number(x.v)) ? num(Number(x.v)) : undefined; // 1e999 does not survive JSON
+    case 'str': return str(x.v);
+    case 'date': return date(toSerial(x.v));
+    case 'bool': return bool(x.v);
+    case 'null': return null;
+    case 'un': return x.op === '-' && x.e.k === 'num' && Number.isFinite(Number(x.e.v)) ? num(-Number(x.e.v)) : undefined;
+    default: return undefined;
+  }
+}
+const subjectKey = (x: Expr): string | undefined => (x.k === 'subject' ? '$' : x.k === 'id' ? `${x.table ?? ''}.${x.name.toLowerCase()}` : undefined);
+
+/** Splits an Or chain into the `subject = literal` terms of its first subject (if at least MIN_OREQ) and the other terms. */
+function orEquals(x: Expr): { subject: Expr; items: Value[]; rest: Expr[] } | null {
+  const terms: Expr[] = [];
+  let t = x;
+  while (t.k === 'bin' && t.op === 'Or') { terms.push(t.r); t = t.l; }
+  terms.push(t);
+  terms.reverse();
+  let key: string | undefined, subject: Expr | undefined;
+  const items: Value[] = [], rest: Expr[] = [];
+  for (const term of terms) {
+    const k = term.k === 'bin' && term.op === '=' && literal(term.r) !== undefined ? subjectKey(term.l) : undefined;
+    if (k !== undefined && (key === undefined || k === key)) {
+      key = k; subject = (term as { l: Expr }).l;
+      items.push(literal((term as { r: Expr }).r)!);
+    } else rest.push(term);
+  }
+  return items.length >= MIN_OREQ ? { subject: subject!, items, rest } : null;
+}
 /** Levels a subquery adds around its expressions that compileValue does not see: the SELECT node and Task 4's wrappers
  *  (EXISTS, bc_truth, bc_out, bc_one / bc_list). */
 const SUB_LEVELS = 3;
@@ -366,7 +431,15 @@ export function compileValue(e: Expr, ctx: SqlCompileCtx): SqlFragment {
       case 'sub': return x.mode === 'exists' ? `bc_val(${P('yesNo')}, ${sub(x.q, 'exists')})` : sub(x.q, 'scalar');
       case 'inSub': return `bc_insub(${L()}, ${P(x.not ? 1 : 0)}, ${val(x.e)}, ${sub(x.q, 'in')})`;
       case 'un': return `bc_un(${L()}, ${P(x.op)}, ${val(x.e)})`;
-      case 'bin': return `bc_op(${L()}, ${P(x.op)}, ${val(x.l)}, ${val(x.r)})`;
+      case 'bin': {
+        const m = x.op === 'Or' ? orEquals(x) : null;
+        if (m) { // right-nested, so that the parameters stay in the order of their `?`
+          const parts = [() => `bc_oreq(${L()}, ${P(JSON.stringify(m.items))}, ${val(m.subject)})`, ...m.rest.map((r) => () => val(r))];
+          const or = (i: number): string => deeper(() => (i === parts.length - 1 ? parts[i]!() : `bc_op(${L()}, ${P('Or')}, ${parts[i]!()}, ${or(i + 1)})`));
+          return or(0);
+        }
+        return `bc_op(${L()}, ${P(x.op)}, ${val(x.l)}, ${val(x.r)})`;
+      }
       case 'like': return `bc_like(${L()}, ${P(x.not ? 1 : 0)}, ${val(x.e)}, ${val(x.pattern)})`;
       case 'between': return `bc_between(${L()}, ${P(x.not ? 1 : 0)}, ${val(x.e)}, ${val(x.lo)}, ${val(x.hi)})`;
       // Pas de découpage en Or au-delà de MAX_ARGS : Or lit tous les éléments, l'In de l'évaluateur s'arrête au premier égal.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../shared/settings-defaults';
 import { DEFAULT_STARTUP } from '../shared/startup';
-import { autoIndexList, currentSettings, fieldDefaults, fourDigitYear, nextZoom, printMargins, publishSettings } from './settings-store';
+import { autoIndexList, currentSettings, fieldDefaults, fourDigitYear, nextZoom, printMargins, publishSettings, zoomAction, zoomOverrideOf } from './settings-store';
 import { currentBaseOptions, publishBaseOptions } from './shell/startup';
 
 describe('settings store', () => {
@@ -32,5 +32,19 @@ describe('interface zoom (C6)', () => {
   it('steps up and down by the browser levels, 0 resets', () => {
     expect(nextZoom(100, 1)).toBe(110); expect(nextZoom(100, -1)).toBe(90); expect(nextZoom(130, 1)).toBe(150); expect(nextZoom(130, -1)).toBe(125);
     expect(nextZoom(300, 1)).toBe(300); expect(nextZoom(25, -1)).toBe(25); expect(nextZoom(175, 0)).toBe(100);
+  });
+
+  it('a base zoom: imposed only when not 100 or disabled; Ctrl+0 returns to the base default; disabled does nothing; no base, the setting', () => {
+    expect(zoomOverrideOf(null)).toBeNull();
+    expect(zoomOverrideOf({ defaultZoom: 100, zoomDisabled: false })).toBeNull();
+    expect(zoomOverrideOf({ defaultZoom: 150, zoomDisabled: false })).toBe(150);
+    expect(zoomOverrideOf({ defaultZoom: 100, zoomDisabled: true })).toBe(100);
+    const b = { defaultZoom: 150, zoomDisabled: false };
+    expect(zoomAction(b, 150, 100, 1)).toEqual({ kind: 'override', percent: 175 });   // the base's zoom moves, the setting stays
+    expect(zoomAction(b, 175, 100, 0)).toEqual({ kind: 'override', percent: 150 });
+    expect(zoomAction({ defaultZoom: 150, zoomDisabled: true }, 150, 100, 1)).toEqual({ kind: 'none' });
+    expect(zoomAction({ defaultZoom: 100, zoomDisabled: false }, null, 100, 1)).toEqual({ kind: 'setting', percent: 110 });
+    expect(zoomAction(null, null, 130, 0)).toEqual({ kind: 'setting', percent: 100 });
+    expect(zoomAction(null, null, 300, 1)).toEqual({ kind: 'none' });
   });
 });

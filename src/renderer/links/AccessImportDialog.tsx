@@ -3,7 +3,7 @@
 // nor the report. Step 1 lists the tables (LinkForm), step 2 is the import report: what was carried, approximated or ignored.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lineKey, reasonKey, REPORT_LEVEL, reportText, type AccessImportInfo, type AccessStructureSource, type ImportReport, type ReportLevel } from '../../shared/access-import';
+import { lineKey, reasonKey, REPORT_LEVEL, reportText, type AccessImportInfo, type AccessStructureSource, type BackEndPlan, type ImportReport, type ReportLevel } from '../../shared/access-import';
 import type { ImportProgress } from '../../shared/import-text';
 import { api } from '../bridge';
 import { errorMessage, type ModalApi } from '../shell/Modal';
@@ -15,21 +15,21 @@ const LEVELS: ReportLevel[] = ['ignored', 'approximated', 'carried'];
 
 /** External Data › Import › Access: picks the file, reads its tables, asks which to import, then shows the report. True when
  *  tables were imported. */
-export async function importAccessTables(modal: ModalApi, opened?: string): Promise<boolean> {
+export async function importAccessTables(modal: ModalApi, opened?: string, closeDocuments?: () => Promise<boolean>): Promise<boolean> {
   // `opened`: the Access file File › Open made a base from (main side: already allowed). Every table starts picked.
   const path = opened ?? await api.links.pick('access');
   if (path === null) return false;
   const info = await api.accessImport.inspect(path);
   // Escape or the modal's close button resolve null once the report is shown, but the tables are imported: the list refreshes anyway.
   let imported = false;
-  const closed = await modal.custom<true>((close) => <AccessImportDialog path={path} info={info} allPicked={opened !== undefined} onClose={close} onImported={() => { imported = true; }} />, { titleKey: 'import.access.title' });
+  const closed = await modal.custom<true>((close) => <AccessImportDialog path={path} info={info} allPicked={opened !== undefined} closeDocuments={closeDocuments} onClose={close} onImported={() => { imported = true; }} />, { titleKey: 'import.access.title' });
   return imported || closed === true;
 }
 
 // The reason of these lines is shown as it is: a control's Access type, a control's new name (the event kind only picks the sentence)
 const RAW_REASONS = ['designControlReplaced', 'designControlRenamed', 'designEventDropped', 'designSubformMade'];
 
-function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { path: string; info: AccessImportInfo; allPicked: boolean; onClose(v: true | null): void; onImported(): void }) {
+function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, onImported }: { path: string; info: AccessImportInfo; allPicked: boolean; closeDocuments?: () => Promise<boolean>; onClose(v: true | null): void; onImported(): void }) {
   const { t } = useTranslation();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -42,7 +42,12 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
   const [queries, setQueries] = useState(true); // E3: the saved queries come with an export, or are rebuilt from the file itself
   const [designs, setDesigns] = useState(true); // E4: so do the forms and reports (from the file itself: read from their blobs)
   const [macros, setMacros] = useState(true); // E5: so do the macros and modules (from the file itself: its macro blobs and VBA project)
-  const [relink, setRelink] = useState(true); // the front-end's linked tables become links to their Access file
+  // The front-end's linked tables: their back-ends' data comes into this base (default, when the back-ends are listed), or they become read-only links, or are left out
+  const canMigrate = (info.backEnds?.length ?? 0) > 0;
+  const [mode, setMode] = useState<BackEndPlan['mode']>(canMigrate ? 'migrate' : 'link');
+  const [located, setLocated] = useState<Record<string, string>>({}); // a back-end the user located, by its stored path
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const [split, setSplit] = useState<string | null>(null); // after a migration, the BaseCraft data file the data moves to
   const [failure, setFailure] = useState<string | null>(null);
   // The line's own sentence is trimmed: a line without a reason ends on a space
   const rt = (key: string, params?: Record<string, unknown>) =>
@@ -89,6 +94,18 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
     const p = await api.accessImport.pickExport();
     if (p === null) setKind(dir === null ? before : 'folder'); else setDir(p);
   };
+  // Locate: a file the picker returned; a protected one asks its password here (inspect), before the long import
+  const locate = async (stored: string) => {
+    setLocateError(null);
+    const p = await api.links.pick('access');
+    if (p === null) return;
+    try { await api.accessImport.inspect(p); } catch (e) { const m = errorMessage(e); setLocateError(t(m.key, m.params)); return; }
+    setLocated((l) => ({ ...l, [stored]: p }));
+  };
+  const chooseSplit = async (on: boolean) => {
+    if (!on) return setSplit(null);
+    setSplit(await api.base.splitPick());
+  };
   const chooseKeep = async (on: boolean) => {
     setKeep(on);
     if (!on) return setKeepDir(null);
@@ -100,8 +117,13 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
     const off = api.accessImport.onProgress(setProgress);
     try {
       const structure: AccessStructureSource = kind === 'folder' && dir !== null ? { kind, dir } : { kind: kind === 'access' ? 'access' : 'file' };
-      const r = await api.accessImport.run(path, names.map((n) => info.tables.find((x) => x.name === n)!.remote), structure, kind === 'access' && keep && keepDir !== null ? keepDir : undefined, queries, designs, info.relinkable > 0 ? relink : undefined, macros);
-      if (r.ok) { onImported(); setDone(r); }
+      // the split, as the ribbon's Split Database, needs every document closed: not closed (the user keeps one), no split, said in the report
+      let splitTo = mode === 'migrate' ? split : null;
+      const splitSkipped = splitTo !== null && closeDocuments !== undefined && !(await closeDocuments());
+      if (splitSkipped) splitTo = null;
+      const plan: BackEndPlan = { mode, ...(Object.keys(located).length ? { located } : {}), ...(splitTo !== null ? { split: splitTo } : {}) };
+      const r = await api.accessImport.run(path, names.map((n) => info.tables.find((x) => x.name === n)!.remote), structure, kind === 'access' && keep && keepDir !== null ? keepDir : undefined, queries, designs, info.relinkable > 0 ? plan : undefined, macros);
+      if (r.ok) { if (splitSkipped) r.report.lines.push({ code: 'splitSkipped' }); onImported(); setDone(r); }
       if (!r.ok && r.reason === 'export') { setFailure(r.failure); return { ok: false as const, reason: 'cancelled' as const }; } // stays on the list: another choice can be picked
       return r;
     } finally { off(); }
@@ -110,10 +132,33 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
     <>
       <SourceHeader path={path} kind="access" />
       {info.relinkable > 0 && ( // read with mdb-reader: needs no Access export, whatever the structure source
-        <div>
-          <label><input type="checkbox" data-testid="import-relink" checked={relink} onChange={(e) => setRelink(e.target.checked)} /> {t('import.access.relink', { n: info.relinkable })}</label>
-          <p className="muted" data-testid="import-relink-note">{t('import.access.relinkNote')}</p>
-        </div>
+        <fieldset className="modal-field" data-testid="import-backend">
+          <legend>{t('import.access.backEnd', { n: info.relinkable })}</legend>
+          {canMigrate && (
+            <div>
+              <label><input type="radio" name="import-backend" data-testid="import-backend-migrate" checked={mode === 'migrate'} onChange={() => setMode('migrate')} /> {t('import.access.backEndMigrate')}</label>
+              <p className="muted" data-testid="import-backend-note">{t('import.access.backEndMigrateNote')}</p>
+              <label><input type="checkbox" data-testid="import-backend-split" checked={split !== null} disabled={mode !== 'migrate'} onChange={(e) => { void chooseSplit(e.target.checked); }} /> {t('import.access.backEndSplit')}</label>
+              {split !== null && <p className="muted path-text" data-testid="import-backend-split-path">{split}</p>}
+            </div>
+          )}
+          <div>
+            <label><input type="radio" name="import-backend" data-testid="import-backend-link" checked={mode === 'link'} onChange={() => setMode('link')} /> {t('import.access.relink', { n: info.relinkable })}</label>
+            <p className="muted" data-testid="import-relink-note">{t('import.access.relinkNote')}</p>
+          </div>
+          <label><input type="radio" name="import-backend" data-testid="import-backend-none" checked={mode === 'none'} onChange={() => setMode('none')} /> {t('import.access.backEndNone')}</label>
+          {mode !== 'none' && info.backEnds?.map((b, i) => {
+            const where = located[b.stored] ?? b.path;
+            return (
+              <p key={b.stored} className="muted path-text" data-testid={`import-backend-row-${i}`}>
+                {t('import.access.backEndRow', { name: b.name, n: b.tables })} <span data-testid={`import-backend-state-${i}`}>{where !== undefined ? t('import.access.backEndFound') : t('import.access.backEndMissing')}</span>{' '}
+                <button type="button" className="btn" data-testid={`import-backend-locate-${i}`} onClick={() => { void locate(b.stored); }}>{t('import.access.backEndLocate')}</button>
+              </p>
+            );
+          })}
+          {mode !== 'none' && info.backEnds?.filter((b) => b.large).map((b) => <p key={b.stored} className="muted" data-testid="import-backend-large">{t('import.access.backEndLarge', { name: b.name })}</p>)}
+          {locateError && <p className="modal-error" role="alert" data-testid="import-backend-error">{locateError}</p>}
+        </fieldset>
       )}
       <fieldset className="modal-field" data-testid="import-structure">
         <legend>{t('import.access.structure')}</legend>
@@ -150,7 +195,7 @@ function AccessImportDialog({ path, info, allPicked, onClose, onImported }: { pa
     </>
   );
   // Nothing picked is an import when something else comes with it: the front-end's links, or the file's queries, forms, macros
-  const extras = (info.relinkable > 0 && relink) || queries || designs || macros;
+  const extras = (info.relinkable > 0 && mode !== 'none') || queries || designs || macros;
   return <LinkForm server header={header} allPicked={allPicked} canSubmitEmpty={extras} tables={info.tables} create={create} okKey="import.server.ok" skippedKey="import.server.skippedInline" missingKey="import.access.missingTables"
     busyNote={<ImportBusy progress={progress} />} onClose={(v) => { if (v === null) onClose(null); }} />;
 }

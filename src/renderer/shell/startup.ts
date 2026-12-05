@@ -1,5 +1,6 @@
 // La séquence de démarrage d'une base (B3 R3) : l'interface que demandent ses options, son formulaire de démarrage, puis AutoExec.
 // Sans E/S : App fournit ce qu'elle touche (StartupDeps).
+import { useSyncExternalStore } from 'react';
 import { RUNTIME } from '../../shared/product';
 import { DEFAULT_STARTUP, type StartupOptions } from '../../shared/startup';
 import type { RunOutcome } from '../macro/engine';
@@ -48,7 +49,12 @@ export function publishUi(ui: StartupUi): void { current = ui; }
 let base: StartupOptions = DEFAULT_STARTUP;
 /** The open base's options (O2: four-digit year, truncated numbers, filter lists), for code that is not under App; DEFAULT_STARTUP between openings. */
 export function currentBaseOptions(): StartupOptions { return base; }
-export function publishBaseOptions(o: StartupOptions): void { base = o; }
+const baseListeners = new Set<() => void>();
+export function publishBaseOptions(o: StartupOptions): void { base = o; baseListeners.forEach((f) => f()); }
+/** The open base's options, re-rendering the caller when they are published (a view whose command states depend on them). */
+export function useBaseOptions(): StartupOptions {
+  return useSyncExternalStore((f) => { baseListeners.add(f); return () => { baseListeners.delete(f); }; }, currentBaseOptions);
+}
 
 export interface StartupDeps {
   setUi(ui: StartupUi): void;

@@ -157,7 +157,7 @@ test('the Runtime rejects every design call and writes nothing, and keeps data e
       { appTitle: '', appIcon: '', startupForm: '', showNavPane: true, ribbon: 'full', runMode: false,
         statusBar: true, documentTabs: true, overlappingWindows: false, specialKeys: true, compactOnClose: false, datasheetDesign: true, fullMenus: true, shortcutMenus: true, iconForForms: false, frontEnd: false, dataFile: false,
         fourDigitYear: false, checkTruncatedNumbers: true, filterListIndexed: true, filterListNonIndexed: true, filterListMax: 1000,
-        trackNameAutoCorrect: true, performNameAutoCorrect: true, logNameAutoCorrect: false }))).rejects.toThrow(noHandler);
+        trackNameAutoCorrect: true, performNameAutoCorrect: true, logNameAutoCorrect: false, defaultZoom: 100, zoomDisabled: false, layoutView: true, filterListOdbc: false }))).rejects.toThrow(noHandler);
     expect(await inventory()).toEqual(before);
     expect(await state(page)).toMatchObject({ path: base, readOnly: false }); // still open
 

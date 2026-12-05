@@ -17,5 +17,6 @@ describe('showsDatePicker', () => {
   it('date box with the focus', () => expect(showsDatePicker(ok)).toBe(true));
   it.each([['type', 'shortText'], ['setting', 'never'], ['disabled', true], ['readOnly', true], ['other', true], ['focused', false]])
     ('hidden when %s is %s', (k, v) => expect(showsDatePicker({ ...ok, [k]: v } as never)).toBe(false));
+  it.each(['longTime', 'mediumTime', 'shortTime'])('hidden for the time format %s', (format) => expect(showsDatePicker({ ...ok, format })).toBe(false));
   it('default setting', () => expect(showsDatePicker({ ...ok, setting: undefined })).toBe(true));
 });

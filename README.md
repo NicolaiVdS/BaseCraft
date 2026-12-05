@@ -94,6 +94,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 - Import: text files (delimited and fixed width) and Excel; export: text files and Excel; Cut, Copy and Paste of objects
 - Linked tables: link the tables of another BaseCraft file or a SQLite file, Linked Table Manager; a linked table opens in Design view read-only, after a warning (as in Access)
 - Linked Access databases (`.accdb`, `.mdb`, password-protected ones too): link their tables read-only, refreshed when the file changes
+- Access import without Microsoft Access ("File only": keys, indexes, field properties, protected files; limits in [docs/access-import.md](docs/access-import.md))
 - Linked text files (CSV, delimited, fixed width) and Excel sheets (`.xlsx`): read-only, refreshed when the file changes (see [docs/linked-files.md](docs/linked-files.md))
 - Split database: Database Tools › Split Database moves the tables to a shared data file; several workstations enter data in it at the same time, with Access's Write Conflict dialog and refresh interval (see [Split database and shared data file](#split-database-and-shared-data-file))
 - PostgreSQL linked tables: External Data › PostgreSQL links server tables over TLS; datasheets, forms and queries on them run on the server, and two people editing the same record get the Write Conflict dialog (see [PostgreSQL linked tables](#postgresql-linked-tables))
@@ -143,7 +144,7 @@ Like Access's `.accdr`, a base saved with the extension **`.basecraftr`** opens 
 6. **Several users:** split the base with **Split Database**, then put the data file and the front-end on a share. Save the front-end for runtime; BaseCraft opens a `.basecraftr` front-end on a share from a local copy; replace the front-end on the share and each workstation takes the new version at its next opening.
 7. **After updating BaseCraft:** open the `.basecraft` once to upgrade it, then save it for runtime again. A `.basecraftr` base never upgrades the format and is refused when it needs it.
 
-Runtime mode prevents design changes; it does not protect the data. A `.basecraftr` file remains an ordinary SQLite database and, unless the base hides it, the Navigation Pane lists every object. In Access you rename `.accdb` to `.accdr`; in BaseCraft you use File › Save for runtime, which writes a checked copy (`VACUUM INTO`) and keeps your `.basecraft` open for design.
+More on what runtime mode hides and refuses: [docs/runtime.md](docs/runtime.md). Runtime mode prevents design changes; it does not protect the data. A `.basecraftr` file remains an ordinary SQLite database and, unless the base hides it, the Navigation Pane lists every object. In Access you rename `.accdb` to `.accdr`; in BaseCraft you use File › Save for runtime, which writes a checked copy (`VACUUM INTO`) and keeps your `.basecraft` open for design.
 
 #### BaseCraft Runtime (separate product): replaced
 
@@ -251,6 +252,7 @@ Requirements: [Node.js](https://nodejs.org/) 24 or later (BaseCraft uses the bui
 npm install
 npm run dev        # start the app in development mode
 npm test           # unit tests (Vitest)
+npm run test:access # the tests that start real (hidden) Microsoft Access: Windows with Access only, skipped by npm test
 npm run typecheck  # TypeScript checks
 npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)

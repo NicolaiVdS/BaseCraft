@@ -41,8 +41,32 @@ export function nextZoom(cur: number, dir: -1 | 0 | 1): number {
   const up = ZOOM_STEPS.find((z) => z > cur), down = [...ZOOM_STEPS].reverse().find((z) => z < cur);
   return (dir > 0 ? up : down) ?? cur;
 }
-/** Ctrl + plus / minus / wheel / 0: saved as the workstation setting, the main process applies it. */
+/** The open base's zoom options (Default Zoom, Disable Zoom); null between bases. */
+export interface BaseZoom { defaultZoom: number; zoomDisabled: boolean }
+/** The zoom a base imposes while it is open: its default when that is not 100 or when zoom is disabled; null leaves the workstation's. */
+export const zoomOverrideOf = (z: BaseZoom | null): number | null => (z && (z.zoomDisabled || z.defaultZoom !== 100) ? z.defaultZoom : null);
+export type ZoomAction = { kind: 'none' } | { kind: 'override'; percent: number } | { kind: 'setting'; percent: number };
+/** What a Ctrl +/-/0 does. A base that disables zoom: nothing. A base zoom in force: the steps move it for this opening only, Ctrl+0 returns
+ *  to the base's default. Otherwise the workstation setting, Ctrl+0 back to 100 %. */
+export function zoomAction(base: BaseZoom | null, override: number | null, workstation: number, dir: -1 | 0 | 1): ZoomAction {
+  if (base?.zoomDisabled) return { kind: 'none' };
+  if (base && override !== null) return { kind: 'override', percent: dir === 0 ? base.defaultZoom : nextZoom(override, dir) };
+  const z = nextZoom(workstation, dir);
+  return z === workstation ? { kind: 'none' } : { kind: 'setting', percent: z };
+}
+let baseZoom: BaseZoom | null = null;
+let zoomOverride: number | null = null;
+/** Whether the open base disables zoom: the keys and the wheel are left alone, and Options > General says why its zoom has no effect. */
+export const zoomLocked = (): boolean => !!baseZoom?.zoomDisabled;
+/** The open base's zoom, at its opening (not bypassed) and when it changes; null when the base closes: the workstation zoom is back. */
+export function applyBaseZoom(z: BaseZoom | null): void {
+  baseZoom = z;
+  zoomOverride = zoomOverrideOf(z);
+  void api.app.setZoomOverride(zoomOverride).catch(() => {});
+}
+/** Ctrl + plus / minus / wheel / 0. */
 export function zoomBy(dir: -1 | 0 | 1): void {
-  const z = nextZoom(current.interfaceZoom, dir);
-  if (z !== current.interfaceZoom) void api.app.setSetting('interfaceZoom', z).catch(() => {});
+  const a = zoomAction(baseZoom, zoomOverride, current.interfaceZoom, dir);
+  if (a.kind === 'override') { zoomOverride = a.percent; void api.app.setZoomOverride(a.percent).catch(() => {}); }
+  else if (a.kind === 'setting') void api.app.setSetting('interfaceZoom', a.percent).catch(() => {});
 }

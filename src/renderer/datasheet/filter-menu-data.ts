@@ -23,7 +23,7 @@ async function listRule(ref: RecordSourceRef, field: string, info?: SourceInfo):
   const pass = ref.kind === 'query' && !!passThroughOf((await api.objects.get('query', ref.name)).definition);
   const local = !pass && (origin ? !server(origin.table) : !info?.fields.some((x) => x.origin && server(x.origin.table)));
   const fd = origin && local ? (await api.tables.design(origin.table)).fields.find((x) => sameName(x.name, origin.field)) : undefined;
-  return { indexed: !!fd && (fd.props.indexed !== 'no' || fd.props.primaryKey), local, listIndexed: o.filterListIndexed, listNonIndexed: o.filterListNonIndexed, max: o.filterListMax };
+  return { indexed: !!fd && (fd.props.indexed !== 'no' || fd.props.primaryKey), local, listIndexed: o.filterListIndexed, listNonIndexed: o.filterListNonIndexed, listServer: o.filterListOdbc, max: o.filterListMax };
 }
 
 /** Home › Filter's menu on `field` (column `col` of the rows `read` gives, sorted by it under the other fields' criteria):

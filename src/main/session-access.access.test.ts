@@ -10,7 +10,7 @@ import { hasAccess, readAccessExport } from './import/access-export';
 
 const COMPLET = join(__dirname, '../../tests/fixtures/access/Ventes-complet.accdb');
 const SCRIPT = join(__dirname, '../../resources/access-export.ps1');
-const run = hasAccess() && existsSync(COMPLET);
+const run = hasAccess() && existsSync(COMPLET) && process.env.BASECRAFT_ACCESS_TESTS === '1'; // opt-in: npm run test:access
 const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:/Users/x', windowsDriveType: () => 3 };
 const deps: SessionDeps = { appVersion: '0.0.0', region: 'fr-FR', probe, lockDeps: { now: () => 0 }, sessionId: 'a' };
 const tmps = () => readdirSync(os.tmpdir()).filter((n) => n.startsWith('basecraft-export-'));

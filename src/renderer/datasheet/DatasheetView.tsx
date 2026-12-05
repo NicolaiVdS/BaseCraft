@@ -60,6 +60,8 @@ import { FilterMenu, type BuiltList, type FilterMenuState } from './FilterMenu';
 import { fieldMenu } from './filter-menu-data';
 import { hasLookupEditor, lookupEditor } from './LookupEditor';
 import { maskedEditor } from './MaskedEditor';
+import { dateEditor } from './DateEditor';
+import { isTimeFormat } from '../form/date-picker';
 import { NavigationBar } from './NavigationBar';
 import { MAX_LOADED_ROWS, PageCache } from './page-cache';
 import { confirmDelete, fieldErrorParams, showRelatedRefusal } from './record-messages';
@@ -1521,7 +1523,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     if (cell.kind !== GridCellKind.Text || cell.readonly || !fd) return undefined;
     const lookup = live.current.lookups.get(fd.name);
     if (lookup) return lookup.editor as ReturnType<ProvideEditorCallback<GridCell>>;
-    if (!fd.props.inputMask || !MASK_TYPES.includes(fd.props.type)) return undefined;
+    if (!fd.props.inputMask || !MASK_TYPES.includes(fd.props.type)) return fd.props.type === 'dateTime' && !isTimeFormat(fd.props.format) ? dateEditor(fd, live.current.shape!.locale) as ReturnType<ProvideEditorCallback<GridCell>> : undefined;   // Access: Show Date Picker, For dates
     return maskedEditor(fd.props.inputMask) as ReturnType<ProvideEditorCallback<GridCell>>;
   }, []);
 

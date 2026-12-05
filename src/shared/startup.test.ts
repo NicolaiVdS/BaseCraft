@@ -11,10 +11,16 @@ describe('startup options', () => {
       statusBar: true, documentTabs: true, overlappingWindows: false, specialKeys: true, compactOnClose: false, datasheetDesign: true, fullMenus: true, shortcutMenus: true, iconForForms: false, frontEnd: false, dataFile: false,
       fourDigitYear: false, checkTruncatedNumbers: true, filterListIndexed: true, filterListNonIndexed: true, filterListMax: 1000,
       trackNameAutoCorrect: true, performNameAutoCorrect: true, logNameAutoCorrect: false,
+      defaultZoom: 100, zoomDisabled: false, layoutView: true, filterListOdbc: false,
     });
     expect(startupHides(DEFAULT_STARTUP)).toBe(false);
     expect(hasStartup(DEFAULT_STARTUP, false)).toBe(false);
     expect(hasStartup(DEFAULT_STARTUP, true)).toBe(true);
+  });
+
+  it('zoom, layout view and ODBC list options: a wrong value gives the default', () => {
+    expect(readStartup({ defaultZoom: 150, zoomDisabled: true, layoutView: false, filterListOdbc: true })).toMatchObject({ defaultZoom: 150, zoomDisabled: true, layoutView: false, filterListOdbc: true });
+    expect(readStartup({ defaultZoom: 5, zoomDisabled: 'x', layoutView: 0 })).toMatchObject({ defaultZoom: 100, zoomDisabled: false, layoutView: true });
   });
 
   it('each option that hides something makes the base bypassable', () => {

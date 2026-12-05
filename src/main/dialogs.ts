@@ -54,10 +54,14 @@ export async function pickImportPath(names: { text: string; all: string }): Prom
   return r.canceled ? null : (r.filePaths[0] ?? null);
 }
 
+/** e2e: BASECRAFT_E2E_LINK_PATH may hold several paths separated by '|' (never in a path), answered one per call, the last one again after. */
+let linkPicks = 0;
+const e2eLinkPath = (): string | null => { const l = process.env.BASECRAFT_E2E_LINK_PATH?.split('|'); return l ? l[Math.min(linkPicks++, l.length - 1)]! : null; };
+
 /** A file to link (C1): a BaseCraft base, a SQLite file, an Access file (C2), or any file (its header decides, R7); `names`: the
  *  filters' labels; `first`: the filter shown first (C2 R10). */
 export async function pickLinkPath(names: { basecraft: string; sqlite: string; access: string; text: string; excel: string; all: string }, first?: 'basecraft' | 'sqlite' | 'access' | 'text' | 'excel'): Promise<string | null> {
-  if (e2e()) return process.env.BASECRAFT_E2E_LINK_PATH ?? null;
+  if (e2e()) return e2eLinkPath();
   const kinds = [
     { kind: 'basecraft', name: names.basecraft, extensions: [FILE_EXTENSION.slice(1)] }, { kind: 'sqlite', name: names.sqlite, extensions: ['sqlite', 'sqlite3', 'db', 'db3'] },
     { kind: 'access', name: names.access, extensions: ['accdb', 'mdb'] },

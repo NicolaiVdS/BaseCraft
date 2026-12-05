@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Table } from 'mdb-reader';
 import type MDBReader from 'mdb-reader';
 import { ACCESS_EXPECTED, ACCESS_PASSWORD } from '../../../tests/fixtures/access/expected';
-import { accessDesign, hasAccessSignature, inspectAccess, loadAccessCache, openAccess } from './access';
+import { accessDesign, clearAccessCache, hasAccessSignature, inspectAccess, loadAccessCache, openAccess } from './access';
 
 const fixture = (name: string) => join(__dirname, '../../../tests/fixtures/access', name);
 const tmp = fs.mkdtempSync(join(os.tmpdir(), 'bcaccess-'));
@@ -131,4 +131,25 @@ describe('hasAccessSignature', () => {
     fs.writeFileSync(empty, '');
     for (const p of [fake, empty, join(tmp, 'absent.accdb')]) expect(hasAccessSignature(p), p).toBe(false);
   });
+});
+
+describe('opened protected files are kept (the key derivation costs about 2 s)', () => {
+  const protectedCopy = () => { const p = join(tmp, `p-${Math.random().toString(16).slice(2)}.accdb`); fs.copyFileSync(fixture('Ventes-mdp.accdb'), p); return p; };
+  it('two reads with the right password: the second is the same reader; a wrong password is never kept as a success, and the right one still works after it', () => {
+    clearAccessCache();
+    const p = protectedCopy();
+    expect(() => openAccess(p, 'faux')).toThrow('|needsPassword|');
+    expect(() => openAccess(p, 'faux')).toThrow('|needsPassword|');   // refusal kept too
+    const a = openAccess(p, ACCESS_PASSWORD);
+    expect(openAccess(p, ACCESS_PASSWORD)).toBe(a);
+    expect(() => openAccess(p, 'faux')).toThrow('|needsPassword|');   // the kept reader is not handed to another password
+  }, 60_000);
+  it('a file that changed is read again', () => {
+    clearAccessCache();
+    const p = protectedCopy();
+    const a = openAccess(p, ACCESS_PASSWORD);
+    const buf = fs.readFileSync(p);
+    fs.writeFileSync(p, buf); fs.utimesSync(p, new Date(), new Date(Date.now() + 5000));
+    expect(openAccess(p, ACCESS_PASSWORD)).not.toBe(a);
+  }, 60_000);
 });

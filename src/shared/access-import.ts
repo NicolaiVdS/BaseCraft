@@ -18,6 +18,10 @@ export type ReportCode =
   | 'tableUnsupported'     // ignored      object: table, reason: a DesignErrorCode
   | 'tableLinked'          // ignored      object: a linked table of the Access file, reason (absent without relink): 'otherSource' | 'fileMissing' | 'notInFile' | 'cannotOpen' | 'sameFile'
   | 'tableRelinked'        // carried      object: the link's name here, part: the back-end file's name
+  | 'backEndMigrated'     // carried      object: the back-end file's name, n: tables copied into this base
+  | 'dataFileSplit'       // carried      object: the BaseCraft data file the migrated data went to (Split Database)
+  | 'splitSkipped'        // ignored      the documents could not be closed: the data stays in this base, Split Database does it later
+  | 'splitRefused'        // ignored      the split into a data file was refused: the data stays in this base
   | 'relationIgnored'      // ignored      object: Access's relationship name, reason: 'tableNotImported' | a RelationResult reason
   | 'queryImported'       // carried      object: query's name here, part: its name in Access when it changed
   | 'queryKeptAsText'     // approximated object: query, reason: 'unknownFunction' (part: the function) | 'dataDefinition' | 'notRead' | 'notBound' — saved as SQL text
@@ -60,7 +64,7 @@ export type ReportCode =
   | 'tablesOnly';         // ignored      one line per import without queries: queries, forms, reports, macros and modules
 
 export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
-  tableImported: 'carried', tableRelinked: 'carried', relationCreated: 'carried', structureExact: 'carried',
+  tableImported: 'carried', tableRelinked: 'carried', backEndMigrated: 'carried', dataFileSplit: 'carried', splitRefused: 'ignored', splitSkipped: 'ignored', relationCreated: 'carried', structureExact: 'carried',
   keyApproximated: 'approximated', propertyDropped: 'ignored', indexDropped: 'ignored',
   keyAssumed: 'approximated', keyNotRead: 'approximated', relationNotEnforced: 'approximated', structureNotRead: 'approximated',
   fieldSkipped: 'ignored', valuesLost: 'ignored', tableUnsupported: 'ignored', tableLinked: 'ignored',
@@ -78,10 +82,19 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
 export interface ReportLine { code: ReportCode; object?: string; part?: string; n?: number; todo?: number; reason?: string }
 export interface ImportReport { source: string /* the file's name, no folder */; lines: ReportLine[] }
 
+/** A back-end data file the front-end's linked tables point to (inspect): `stored` the path Access recorded, `name` its file's name,
+ *  `path` where it was found (the stored path, or beside the front-end), absent when it was not; `tables` how many linked tables go there. */
+export interface AccessBackEnd { stored: string; name: string; path?: string; tables: number; large?: true /* over 1 GiB: read whole, the wizard warns */ }
+/** What to do with the front-end's linked tables: `migrate` copies the back-ends' tables, rows, keys, indexes and relationships into
+ *  this base (the default), `link` links them read-only, `none` leaves them out. `located`: a back-end the user located, by its stored
+ *  path (a path links.pick gave). `split`: after a migration, move the data to this BaseCraft data file (a path base.splitPick gave). */
+export interface BackEndPlan { mode: 'migrate' | 'link' | 'none'; located?: Record<string, string>; split?: string }
+
 /** `name`: the local name offered (the Access name, numbered when in use); `remote`: the Access name. */
 export interface AccessImportInfo {
   tables: { name: string; remote: string; taken: false; skipped?: string[]; unsupported?: string }[];
   linked: string[]; relinkable: number /* the linked tables that point to an Access file */; warnSize: boolean;
+  backEnds?: AccessBackEnd[]; // the Access files those tables point to, added by the data process's host (absent from the session's own answer)
   canExport: boolean; // this PC can run the export (Microsoft Access on Windows)
 }
 /** Where the exact structure comes from: none (the file alone), Access (the session runs the export), or an export folder `pickExport` gave. */

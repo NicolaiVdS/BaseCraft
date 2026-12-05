@@ -97,7 +97,7 @@ export function shellDesignCommands(env: DesignShellEnv): CommandHandlers {
     // C7: External Data › Import › PostgreSQL / SQL Server (R17): the tables copied into local tables
     importPostgreSql: async () => { if (await importServerTables(modal, 'postgresql')) dispatch({ type: 'listsChanged' }); },
     // E1: External Data › Import › Access: the tables and data of an Access file, then the import report
-    importAccess: async () => { if (await importAccessTables(modal)) dispatch({ type: 'listsChanged' }); },
+    importAccess: async () => { if (await importAccessTables(modal, undefined, closeDocuments)) dispatch({ type: 'listsChanged' }); },
     importSqlServer: async () => { if (await importServerTables(modal, 'sqlserver')) dispatch({ type: 'listsChanged' }); },
     // C4: External Data › Import › ODBC Database
     importOdbc: async () => { if (await importOdbcTables(modal)) dispatch({ type: 'listsChanged' }); },

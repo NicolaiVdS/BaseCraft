@@ -9,8 +9,8 @@ import { ACCESS_EXPECTED } from '../fixtures/access/expected';
 import { checkParVille, checkTotaux, copyComplet, FIXTURES, hasComplet, openSheet, removeTemp, shown } from './recette-e2-common';
 import { launchApp } from './helpers';
 
-const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0;
-test.skip(!hasAccess, 'Microsoft Access is not installed');
+const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';
+test.skip(!hasAccess, 'Microsoft Access is not installed, or BASECRAFT_ACCESS_TESTS=1 is not set (npm run test:access)');
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { basecraft: { base: { state(): Promise<{ path: string } | null> } } }).basecraft.base.state());
 const open = (opened: string) => launchApp({ waitOpen: false, env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_OPEN_PATH: opened } });
@@ -66,7 +66,7 @@ test('recette E: File > Open on an Access file creates the base beside it and im
 
     // the form's button runs the macro, which opens the report's preview
     await page.getByTestId('nav-item-form-FClients').dblclick();
-    await expect(page.getByTestId('form-run')).toBeVisible();
+    await expect(page.getByTestId('form-run').first()).toBeVisible();
     await expect(page.getByTestId('form-ctl-N°')).toHaveValue(String(ACCESS_EXPECTED.clients[0]![0]));
     await expect(page.getByTestId('form-ctl-Nom')).toHaveValue(String(ACCESS_EXPECTED.clients[0]![1]));
     await page.getByTestId('form-ctl-Commande25').click();
@@ -101,7 +101,8 @@ test('recette E: a front-end with only linked tables is imported with no table p
     const page = l.page;
     await page.getByTestId('bs-open').click();
     await expect(page.getByTestId('link-dialog')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId('import-relink')).toBeChecked();
+    await expect(page.getByTestId('import-backend-migrate')).toBeChecked(); // the default; this recette links
+    await page.getByTestId('import-backend-link').check();
     await expect(page.locator('[data-testid^="link-table-"]')).toHaveCount(0); // no local table: the picker lists none
     await expect(page.getByTestId('link-ok')).toBeEnabled();
     await page.getByTestId('link-ok').click();

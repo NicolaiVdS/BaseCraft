@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { ATTACHMENT_MAX_BYTES, isRunnable } from '../shared/attachments';
 import { CH, type AppInfo, type ContentState, type LicenseEntry, type LinkResult, type OpResult, type RelationResult, type SaveTableResult, type SessionState, type SettingsView } from '../shared/api';
+import type { AccessImportResult } from '../shared/access-import';
 import { logLabels } from '../shared/autocorrect/labels';
 import { MAX_EXCEL_ROWS } from '../shared/exchange';
 import { sheetName } from '../shared/export-format';
@@ -31,7 +32,7 @@ import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickEx
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
+  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
   relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
@@ -82,6 +83,8 @@ let importing = false;
 const chosenImports = new Set<string>();
 /** Files the user chose in the link dialog (C1): the only ones inspect, create and relink accept. */
 const chosenLinks = new Set<string>();
+/** Back-end files an Access import named in a password refusal: accepted by the password prompt (linksUnlock) only; emptied when the import ends. */
+const chosenBackEnds = new Set<string>();
 /** Folders the user chose for an Access export (E2): the only ones accessImport.run accepts as an export folder or as where to keep one. */
 const chosenExports = new Set<string>();
 /** Data files the user chose in the split's save dialog (C3 R13): the only targets base.split accepts. */
@@ -104,11 +107,14 @@ function broadcast(s: SessionState | null): void {
   if (w && !w.isDestroyed()) w.webContents.send(CH.baseStateChanged, s);
 }
 
+/** The base's own zoom (Default Zoom, percent), while the base is open: it wins over the workstation's interface zoom, which it never changes. */
+let zoomOverride: number | null = null;
+const zoomFactor = (): number => (zoomOverride ?? settings.interfaceZoom) / 100;
 const settingsView = (): SettingsView => ({ ...settings, uiLanguage: uiLanguage(), region: region() });
 /** Every settings write reaches the window: it never asks again (the one refresh per write). */
 function broadcastSettings(): void {
   const w = mainWindow();
-  if (w && !w.isDestroyed()) { w.webContents.setZoomFactor(settings.interfaceZoom / 100); w.webContents.send(CH.settingsChanged, settingsView()); }   // C6: the interface zoom
+  if (w && !w.isDestroyed()) { w.webContents.setZoomFactor(zoomFactor()); w.webContents.send(CH.settingsChanged, settingsView()); }   // C6: the interface zoom
 }
 
 /** One opening, start or restart of a base at a time (two quick opens of the same file must not race for its lock). Every
@@ -595,7 +601,12 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   // kept in memory only once written: a failed save leaves getSettings as the file is
   const update = (patch: Partial<AppSettings>) => { const next = { ...settings, ...patch }; saveSettings(dir, next); settings = next; broadcastSettings(); };
 
-  handle(CH.getSettings, () => { mainWindow()?.webContents.setZoomFactor(settings.interfaceZoom / 100); return settingsView(); });   // read at each start: the zoom applies
+  handle(CH.getSettings, () => { mainWindow()?.webContents.setZoomFactor(zoomFactor()); return settingsView(); });
+  handle(CH.setZoomOverride, (p) => {
+    if (p !== null && !(typeof p === 'number' && Number.isInteger(p) && p >= 25 && p <= 300)) throw new Error('bc:invalidArgument');
+    zoomOverride = p;
+    mainWindow()?.webContents.setZoomFactor(zoomFactor());
+  });   // read at each start: the zoom applies
   handle(CH.setLocale, (l) => {
     if (l !== 'system' && !isUiLanguage(l)) throw new Error('Invalid locale');
     update({ locale: l as AppSettings['locale'] });
@@ -935,7 +946,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.linksRelink, (n, p) => { const names = nameList(n); const path = linkPath(p, chosenLinks); return tableOp(() => need().relink(names, path)); });
   handle(CH.linksConvert, (n) => tableOp(() => need().convertLink(lookupName(n))));
   // C2 R7: data (the Runtime unlocks too); the session accepts a source of the front-end or the picked file only.
-  handle(CH.linksUnlock, (p, pw) => { const path = unlockPath(p); return need().unlockAccess(path, accessPassword(pw), chosenLinks.has(path)); });
+  handle(CH.linksUnlock, (p, pw) => { const path = unlockPath(p); return need().unlockAccess(path, accessPassword(pw), chosenLinks.has(path) || chosenBackEnds.has(path)); });
   // C4 R10: data too (the Runtime logs in). The password goes to the data process and the store, never back to the renderer.
   handle(CH.linksLogin, async (k, u, pw, r) => {
     const key = serverKey(k); const user = loginUser(u); const password = accessPassword(pw); const remember = bool(r);
@@ -988,13 +999,27 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   });
   handle(CH.odbcLink, (r, n) => { const req = odbcRequest(r); const names = nameList(n); return tableOp(() => need().linkOdbcTables(req, names, odbcScript())); }); // D1
   // E1: the path is one links.pick returned; the file is only read. Progress and Stop as the other imports.
-  handle(CH.accessImportInspect, (p) => need().inspectAccessImport(linkPath(p, chosenLinks)));
+  // A back-end that needs its password: its path is named by the data process's refusal, and joins the paths the password prompt may unlock.
+  handle(CH.accessImportInspect, async (p) => {
+    try { return await need().inspectAccessImport(linkPath(p, chosenLinks)); } catch (e) {
+      const m = /^bc:linkUnavailable\|needsPassword\|(.+)$/s.exec(e instanceof Error ? e.message : '');
+      if (m && unlockPath(m[1])) chosenBackEnds.add(m[1]!);
+      throw e;
+    }
+  });
   handle(CH.accessImportRun, async (p, n, st, keep, q, dz, rl, mc) => {
     const path = linkPath(p, chosenLinks); const names = nameList(n, 0); // none: the front-end's links, queries or macros alone
-    const structure = accessStructure(st, chosenExports); const keepDir = exportKeepDir(keep, chosenExports); const queries = exportQueries(q); const designs = exportDesigns(dz); const relink = exportRelink(rl); const macros = exportMacros(mc);
+    const structure = accessStructure(st, chosenExports); const keepDir = exportKeepDir(keep, chosenExports); const queries = exportQueries(q); const designs = exportDesigns(dz); const relink = backEndPlan(rl, chosenLinks, chosenSplit); const macros = exportMacros(mc);
     await whenIdle();
     // The script's path is the main process's own, never the renderer's.
-    return runImport(() => need().importAccessTables(path, names, undefined, structure, keepDir, accessExportScript(), queries, designs, relink, macros));
+    let r: AccessImportResult;
+    try { r = await runImport(() => need().importAccessTables(path, names, undefined, structure, keepDir, accessExportScript(), queries, designs, relink as boolean | undefined /* a plan travels as is: the data process's host takes it */, macros)) as AccessImportResult; } finally { chosenBackEnds.clear(); }
+    // Split Database after a migration: the data moves to the data file chosen in the wizard (the wizard closed the documents first, or skipped the split)
+    if (r.ok && typeof relink === 'object' && relink.split !== undefined && relink.mode === 'migrate' && r.tables.length > 0) {
+      const s = await Promise.resolve(need().splitDatabase(relink.split)).catch(() => ({ ok: false as const }));
+      r.report.lines.push('dataFile' in s ? { code: 'dataFileSplit', object: basename(s.dataFile) } : { code: 'splitRefused' });
+    }
+    return r;
   });
   handle(CH.accessImportPickExport, async () => {
     const p = await startDir().then((d) => pickFolder(d, 'BASECRAFT_E2E_EXPORT_DIR'));

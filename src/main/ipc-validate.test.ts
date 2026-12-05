@@ -226,6 +226,7 @@ describe('ipc argument checks', () => {
       expect(() => settingValue(k, v)).toThrow('bc:invalidArgument');
   });
   it('startup options: the five O2 keys', () => {
+    expect(() => startupOptions({ ...DEFAULT_STARTUP, defaultZoom: 24 })).toThrow('bc:invalidArgument');
     expect(() => startupOptions({ ...DEFAULT_STARTUP, filterListMax: -1 })).toThrow('bc:invalidArgument');
     expect(() => startupOptions({ ...DEFAULT_STARTUP, filterListMax: 1000.5 })).toThrow('bc:invalidArgument');
     expect(() => startupOptions({ ...DEFAULT_STARTUP, checkTruncatedNumbers: 'yes' })).toThrow('bc:invalidArgument');
@@ -242,6 +243,7 @@ describe('ipc argument checks', () => {
       statusBar: false, documentTabs: false, overlappingWindows: true, specialKeys: false, compactOnClose: true, datasheetDesign: false, fullMenus: false, shortcutMenus: false, iconForForms: true, frontEnd: true, dataFile: true,
       fourDigitYear: true, checkTruncatedNumbers: false, filterListIndexed: false, filterListNonIndexed: false, filterListMax: 0,
       trackNameAutoCorrect: false, performNameAutoCorrect: false, logNameAutoCorrect: true,
+      defaultZoom: 150, zoomDisabled: true, layoutView: false, filterListOdbc: true,
     };
     expect(startupOptions(full)).toEqual(full);
     expect(startupOptions({ ...DEFAULT_STARTUP, appTitle: 'é'.repeat(255) }).appTitle).toHaveLength(255);

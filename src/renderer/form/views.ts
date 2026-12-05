@@ -6,6 +6,7 @@ import { labelOf } from '../../shared/design/layout';
 import { effectiveProp } from '../../shared/design/properties';
 import type { SourceInfo } from '../../shared/record-source';
 import { pxToTwips, twipsToPx } from '../designer/units';
+import { currentBaseOptions } from '../shell/startup';
 import { boundField } from './control-values';
 import { autoWidth } from './form-def';
 
@@ -33,7 +34,8 @@ export function openingMode(doc: DesignDoc): 'run' | 'datasheet' {
 }
 
 /** Le mode Page d'un formulaire (ou d'un état, L3) est permis sauf si props.AllowLayoutView vaut false. */
-export const allowsLayout = (doc: DesignDoc, kind: 'form' | 'report' = 'form'): boolean => effectiveProp(doc.props, 'AllowLayoutView', kind) !== false;
+/** Also off when the base's Enable Layout View option is off. */
+export const allowsLayout = (doc: DesignDoc, kind: 'form' | 'report' = 'form'): boolean => currentBaseOptions().layoutView && effectiveProp(doc.props, 'AllowLayoutView', kind) !== false;
 
 const decided = new Set<string>();
 /** True the first time a form view of this tab asks (tab ids are never reused): only then does the opening view apply. */

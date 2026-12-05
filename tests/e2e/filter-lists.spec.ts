@@ -233,7 +233,8 @@ test('a long list: 200 of 1 000 values ticked filter; past the criterion limit a
     await tick(200);
     await page.getByTestId('filter-ok').click();
     await expect(page.getByTestId('filter-menu')).toHaveCount(0);
-    await expect(count(page)).toHaveText('200');
+    // the count of 200 ORed 134-character values over 1 000 rows takes 1.4 s alone, 3.5-4 s on a loaded machine: past the 5 s default
+    await expect(count(page)).toHaveText('200', { timeout: 30_000 });
     // 500 ticked: both forms exceed 65 536 characters
     await filterMenu(page, 1);
     await page.getByTestId('filter-all').click(); // every value

@@ -222,7 +222,7 @@ describe('Access import in the session (E1 Task 3)', () => {
 describe('Access import with the exact structure (E2 Task 4)', () => {
   const FIXTURE = join(__dirname, '../../tests/fixtures/access/Ventes-complet.export');
   const COMPLET = join(__dirname, '../../tests/fixtures/access/Ventes-complet.accdb');
-  const present = existsSync(COMPLET);
+  const present = existsSync(COMPLET) && process.env.BASECRAFT_ACCESS_TESTS === '1'; // opt-in: starts real Access (npm run test:access)
   const tableNames = () => s.listTables().map((x) => x.name);
   let complet: string;
   beforeEach(() => { noAccess = false; complet = join(dir, 'Ventes-complet.accdb'); if (present) copyFileSync(COMPLET, complet); });

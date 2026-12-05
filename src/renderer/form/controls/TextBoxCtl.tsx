@@ -7,7 +7,7 @@ import { currentSettings } from '../../settings-store';
 import { typedValue } from '../calc';
 import { maskFills, renderMask } from '../../../shared/expr/input-mask';
 import { controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from '../control-values';
-import { pickedText, pickerDay, showsDatePicker } from '../date-picker';
+import { isTimeFormat, pickedText, pickerDay, showsDatePicker } from '../date-picker';
 import { controlEnabled, prop } from '../run-model';
 import { RichTextCtl } from './RichTextCtl';
 import { ctlAttrs, fieldOf, unboundText, type CtlProps } from './run-ctx';
@@ -76,8 +76,8 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
       x.input(c);
     },
   };
-  const calendar = !!b && !unbound && showsDatePicker({ type: b.f.type, setting: prop(c, 'ShowDatePicker'), disabled: !!disabled, readOnly: !!readOnly, other: !!x.other, focused });
-  if (b && !unbound && b.f.type === 'dateTime' && prop(c, 'ShowDatePicker') !== 'never') {   // always wrapped, so the input is never remounted when the button appears
+  const calendar = !!b && !unbound && showsDatePicker({ format: (typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format, type: b.f.type, setting: prop(c, 'ShowDatePicker'), disabled: !!disabled, readOnly: !!readOnly, other: !!x.other, focused });
+  if (b && !unbound && b.f.type === 'dateTime' && prop(c, 'ShowDatePicker') !== 'never' && !isTimeFormat((typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format)) {   // always wrapped, so the input is never remounted when the button appears
     const loc = x.display.locale;
     const id = `form-ctl-${c.name}`;
     return (

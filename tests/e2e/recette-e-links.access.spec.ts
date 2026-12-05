@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { ACCESS_EXPECTED } from '../fixtures/access/expected';
 import { FIXTURES, launch, removeTemp } from './recette-e2-common';
 
-const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0;
-test.skip(!hasAccess, 'Microsoft Access is not installed');
+const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';
+test.skip(!hasAccess, 'Microsoft Access is not installed, or BASECRAFT_ACCESS_TESTS=1 is not set (npm run test:access)');
 
 const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
 
@@ -23,7 +23,8 @@ async function importFrontEnd(page: Page, fileOnly = false) {
     await page.getByTestId('import-structure-access').check();
     await expect(page.getByTestId('import-queries')).toBeChecked();
   }
-  await expect(page.getByTestId('import-relink')).toBeChecked(); // ticked by default, with its note
+  await expect(page.getByTestId('import-backend-migrate')).toBeChecked(); // the default since the split import: this recette is the read-only links one
+  await page.getByTestId('import-backend-link').check();
   await expect(page.getByTestId('import-relink-note')).toBeVisible();
   await page.getByTestId('link-table-Locale').check();
   await page.getByTestId('link-ok').click();

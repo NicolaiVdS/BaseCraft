@@ -46,8 +46,8 @@ import { closeEmbeddedOf } from './macro/embedded';
 import { formCancelled, whenFormOpened } from './form/form-instances';
 import { base64ToBytes, bytesToBase64, storedIconPng } from './shell/app-icon';
 import { SHIFT_GRACE_MS, shiftHeld } from './shell/shift-key';
-import { publishSettings, zoomBy } from './settings-store';
-import { baseUi, publishBaseOptions, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
+import { applyBaseZoom, publishSettings, zoomBy, zoomLocked } from './settings-store';
+import { baseUi, currentBaseOptions, publishBaseOptions, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
 import { reportShown } from './report/report-events';
 import { askMacroToRun } from './macro/RunMacroDialog';
 import { localeInfo } from '../shared/locale-format';
@@ -69,7 +69,7 @@ import {
 import { StatusBar } from './shell/StatusBar';
 import { pickSource, setSourceHint } from './shell/SourcePicker';
 import { selectedSource, sourceHint } from './shell/source-picker-model';
-import { appReducer, initialAppState, dialogActivates, editsDesign, isDoc, reopenMode, sameView, type AppAction, type DocKind, type DocTab } from './state/app-state';
+import { appReducer, initialAppState, dialogActivates, editsDesign, hosted, isDoc, reopenMode, sameView, type AppAction, type DocKind, type DocTab } from './state/app-state';
 import './shell/shell.css';
 
 export function App() {
@@ -263,6 +263,7 @@ function Shell() {
     const runtime = isRuntimeBase(path);   // per base: the Runtime product, or a .basecraftr file
     publishUi(baseUi(runtime));
     publishBaseOptions(DEFAULT_STARTUP);
+    applyBaseZoom(null);   // the base closed: the workstation's zoom is back
     setTextOrder('legacy');
     setUi(baseUi(runtime));
     setImporting(false);   // a wizard hidden on a runtime base must not come back on the next base
@@ -297,6 +298,7 @@ function Shell() {
         bypass = shiftHeld();
       }
       if (!stillCurrent()) return;
+      if (!bypass) applyBaseZoom(o);   // the base's own zoom, while it is open (the workstation's setting is never changed)
       const { autoExecBlocked } = await runStartup(o, autoExec, bypass, {
         // committed at once: the next action (run mode's Design refusal, the ribbon) sees the new UI
         setUi: (u) => { publishUi(u); flushSync(() => setUi(u)); },
@@ -479,7 +481,7 @@ function Shell() {
     // L2 : le mode Page (filtré : un formulaire enregistré dont AllowLayoutView n'est pas false)
     viewLayout: () => {
       const id = live.current.state.activeId;
-      if (id) dispatch({ type: 'setMode', id, mode: 'layout' });
+      if (id && currentBaseOptions().layoutView) dispatch({ type: 'setMode', id, mode: 'layout' });
     },
   }), [t, i18n, modal, dispatch, newReportName, newMacroName, newModuleName]);
   /** A3: Requête1…, free among tables, queries and open tabs. */
@@ -547,7 +549,7 @@ function Shell() {
       // Ctrl+Break interrupts Python, even with a dialog in front
       if (e.ctrlKey && (e.key === 'Cancel' || e.code === 'Pause') && pythonHost().state() === 'running') { e.preventDefault(); pythonHost().interrupt(); return; }
       if (pythonHost().busy()) return; // the veil makes the window inert: no shortcut runs under a Python call
-      if (e.ctrlKey && !e.altKey && !e.metaKey && ['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); zoomBy(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); return; }   // C6: interface zoom
+      if (e.ctrlKey && !e.altKey && !e.metaKey && ['+', '=', '-', '0'].includes(e.key) && !zoomLocked()) { e.preventDefault(); zoomBy(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); return; }   // C6: interface zoom
       // macOS has no keyboard shortcut menu: Shift+F10 asks the focused element for its menu, as Windows and Linux do by themselves
       if (navigator.platform.startsWith('Mac') && e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
@@ -578,7 +580,7 @@ function Shell() {
         if (runCommand('propertySheet')) e.preventDefault(); // Property Sheet, where a view delivers it (form designer)
       }
     };
-    const onWheel = (e: WheelEvent) => { if (e.ctrlKey && e.deltaY !== 0) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); } };   // C6: Ctrl + wheel
+    const onWheel = (e: WheelEvent) => { if (e.ctrlKey && e.deltaY !== 0 && !zoomLocked()) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); } };   // C6: Ctrl + wheel
     window.addEventListener('keydown', onKey, true); // capture: works even when an editor stops propagation
     window.addEventListener('wheel', onWheel, { passive: false });
     return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('wheel', onWheel); };
@@ -602,6 +604,16 @@ function Shell() {
       rawDispatch({ type: 'close', id: tab.id });
       return true;
     } catch (e) { await showError(e); return false; }
+  };
+
+  /** Close All (the tab menu): each hosted document closes in turn, as its own tab's close; the first that stays stops the rest. */
+  const closeAllTabs = async () => {
+    for (const id of live.current.state.tabs.filter(hosted).map((x) => x.id)) {
+      const tab = live.current.state.tabs.find((x) => x.id === id);   // read again: closing a form may have closed its subforms and pop-ups
+      if (!tab) continue;
+      if (tab.dirty) rawDispatch({ type: 'activate', id });   // its Save prompt is about the document in front, as Access
+      if (!(await closeTab(tab))) return;
+    }
   };
 
   // R24: the window's close button (and the system) asks first; main closes the window only once the documents agree.
@@ -754,7 +766,10 @@ function Shell() {
   const onStartupApplied = (o: StartupOptions) => {
     const stillCurrent = () => live.current.session?.path === opened;
     if (!stillCurrent()) return;
+    const prev = currentBaseOptions();
     publishBaseOptions(o);
+    if (prev.layoutView && !o.layoutView) for (const tab of live.current.state.tabs) if (tab.mode === 'layout') void dispatch({ type: 'setMode', id: tab.id, mode: tab.kind === 'report' ? 'design' : 'run' });   // Layout view is off: back to Form view (Design view for a report, as its own AllowLayoutView does)
+    if (prev.defaultZoom !== o.defaultZoom || prev.zoomDisabled !== o.zoomDisabled) applyBaseZoom(o);
     setAppTitle(o.appTitle);
     void applyIcon(o.appIcon, stillCurrent).then((url) => { if (stillCurrent()) setFormIcon(o.iconForForms ? url : null); });
   };
@@ -803,7 +818,7 @@ function Shell() {
         )}
         {ui.overlapping
           ? <OverlappingWindows state={state} readOnly={readOnly} linkOf={linkedDesign} dispatch={dispatch} onClose={(tab) => void closeTab(tab)} formIcon={formIcon} />
-          : <DocumentTabs state={state} readOnly={readOnly} linkOf={linkedDesign} dispatch={dispatch} onClose={(tab) => void closeTab(tab)} showTabs={ui.documentTabs} formIcon={formIcon} />}
+          : <DocumentTabs state={state} readOnly={readOnly} linkOf={linkedDesign} dispatch={dispatch} onClose={(tab) => void closeTab(tab)} onCloseAll={() => void closeAllTabs()} showTabs={ui.documentTabs} formIcon={formIcon} runMode={ui.runMode} shortcutMenus={ui.shortcutMenus} />}
       </div>
       {design && immediate.seen && session && <design.ImmediateWindow visible={immediate.open} focusKey={immediate.focus} />}
       {ui.statusBar && <StatusBar ctx={ctx} />}

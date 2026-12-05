@@ -144,6 +144,55 @@ describe('compileSql: cross-check with the evaluator', () => {
 
   it.each(EXT_CASES)('adopted table without CHECK: %s', async (s) => { await check(parseCanonical(s), ext); });
 
+  // value-list filters: 8 or more `x = constant` terms of one subject are one bc_oreq call
+  const EQ = (f: string, vals: string[], tail = '') => vals.map((v) => `${f} = ${v}`).join(' Or ') + tail;
+  const ORS = [
+    EQ('[txt]', ['"dupont"', '"DUPONT"', '"été"', '"a"', '"b"', '"c"', '"d"', '"e"', '""']),
+    EQ('[txt]', ['"dupont"', '"été"', '"a"', '"b"', '"c"', '"d"', '"e"', '"f"'], ' Or [txt] Is Null'),
+    EQ('[n]', ['1', '2', '-3', '2.5', '4', '5', '6', '7'], ' Or [n] Is Null'),
+    EQ('[n]', ['1', '2', 'Null', '3', '4', '5', '6', '7']),
+    EQ('[n]', ['1', '2', '"abc"', '3', '4', '5', '6', '7']),
+    EQ('[txt]', ['1', '2', '3', '4', '5', '6', '7', '8']),
+    EQ('[i]', ['1', '2', '3', '4', '5', '6', '7', '8'], ' And [i] > 2'),
+    EQ('[d]', ['#2026-10-01#', '#2026-10-31#', '#2026-11-01#', '1', '2', '3', '4', '5']),
+    EQ('[b]', ['True', 'False', '1', '0', '-1', '2', '3', '4']),
+    '[n] = 1 Or ' + EQ('[txt]', ['"a"', '"b"', '"c"', '"d"', '"e"', '"f"', '"g"', '"h"']) + ' Or [n] = 2',
+  ];
+  const swapAll = (e: string) => e.replace(/\[txt\] = ("[^"]*")/g, '$1 = [txt]');
+  const TEXTS = ['"strasse"', '"σ"', '"s"', '"fi"', '"ab"', '"i"', '"a"', '"b"'];
+  const ORS2 = [
+    EQ('[txt]', TEXTS), EQ('[txt]', ['"straße"', '"ς"', '"ſ"', '"ﬁ"', '"a­b"', '"İ"', '"a"', '"b"']),
+    EQ('[txt]', ['"dupont"', '"d‍upont"', '"DUPONT"', '"a"', '"b"', '"c"', '"d"', '"e"']),
+    EQ('[txt]', ['"dupont"', '"été"', '"a"', '"b"', '"c"', '"d"', '"e"', '"f"']) + ' Or [n] = 1',
+    EQ('[n]', ['1', '2', '3', '4', '5', '6', '7', '99999999999999999999']),
+    '1 = [n] Or 2 = [n] Or 3 = [n] Or 4 = [n] Or 5 = [n] Or 6 = [n] Or 7 = [n] Or 8 = [n]', // literal = field: not grouped
+    EQ('[n]', ['1', '2', '3', '4']) + ' Or ' + EQ('[i]', ['1', '2', '3', '4', '5', '6', '7', '8']) + ' Or ' + EQ('[n]', ['5', '6', '7', '8']),
+  ];
+  it('text rows that only the collator equates (ß/ss, ς/σ, ſ, ﬁ, soft hyphen, ZWJ, İ), as the evaluator', async () => {
+    const rows = ['straße', 'STRASSE', 'strasse', 'σ', 'ς', 'ſ', 's', 'ﬁ', 'fi', 'a­b', 'ab', 'İ', 'i', 'I', 'ı', 'd‍upont', 'dupont'];
+    db.exec('CREATE TABLE IF NOT EXISTS "Z" ("id" INTEGER PRIMARY KEY, "txt" TEXT)');
+    db.exec('DELETE FROM "Z"');
+    const ins = db.prepare('INSERT INTO "Z" ("txt") VALUES (?)');
+    for (const r of rows) ins.run(r);
+    const z: Src = { ...load('Z') };
+    // baseline: the same terms as `"text" = [txt]` (not grouped, one bc_op Or per term) in the same database and text order
+    const swap = (e: string) => e.replace(/\[txt\] = ("[^"]*")/g, '$1 = [txt]');
+    for (const s of ORS2.slice(0, 3)) {
+      expect(viaSql(parseCanonical(s), z), s).toEqual(viaSql(parseCanonical(swap(s)), z));
+      expect(viaSql(parseCanonical(s), z).length).toBeGreaterThan(0);
+    }
+  });
+  it('a long chain of other terms is still refused as too complex (depth guard), and two lists in one expression agree', () => {
+    const many = Array.from({ length: 600 }, (_, k) => `[n] > ${k}`).join(' Or ');
+    expect(() => compileSql(parseCanonical(EQ('[txt]', TEXTS) + ' Or ' + many), src.ctx)).toThrow(/tooComplex/);
+    const two = EQ('[txt]', ['"dupont"', '"a"', '"b"', '"c"', '"d"', '"e"', '"f"', '"g"']) + ' Or ' + EQ('[txt]', ['"été"', '"h"', '"i"', '"j"', '"k"', '"l"', '"m"', '"n"']);
+    expect(viaSql(parseCanonical(two))).toEqual(viaSql(parseCanonical(swapAll(two))));
+  });
+  it.each([...ORS, ...ORS2.slice(3)])('or-equals %s', async (s) => {
+    await check(parseCanonical(s));
+    await check(parseCanonical(s, { criteria: true }), src, 'txt');
+  });
+
   it('IIf: 1/0 in the branch not taken gives no error; a Null condition takes the false branch', async () => {
     expect(await check(parseCanonical('IIf([n] = 0, 0, 1 / [n]) >= 0'))).not.toContain('divByZero');
     expect(await check(parseCanonical('IIf([i] > 2, 1 / 0, 1) = 1'))).toEqual([true, true, true, 'divByZero', true, true, 'divByZero', true, 'divByZero', 'divByZero']);

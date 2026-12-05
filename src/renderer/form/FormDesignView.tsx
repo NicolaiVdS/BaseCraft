@@ -49,6 +49,7 @@ import { askHyperlink } from '../designer/hyperlink-item';
 import { GALLERY_TOOLS, headerItem, insertHyperlink } from './form-ribbon';
 import './form-nav-menu';
 import { pageGroup, sectionGroups, TabOrderDialog } from './TabOrderDialog';
+import { useBaseOptions } from '../shell/startup';
 import { allowsLayout, firstRun } from './views';
 import './form.css';
 import { PICTURE_ACCEPT } from '../../shared/pictures';
@@ -350,6 +351,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   // Coller grisé tant qu'aucun presse-papiers (contrôles qu'un formulaire reçoit, objets du volet) n'a rien à coller
   const pasteable = useSyncExternalStore(subscribeClip, () => pasteEnabled(host.tools.map((x) => x.kind)));
   // L2 : mode Page éteint quand AllowLayoutView vaut false (la valeur en cours de modification compte)
+  useBaseOptions();   // Enable Layout View can change while the view is open
   const layoutOk = allowsLayout(state.doc);
   const hasSub = subObjectOf(state) !== null;
   const hasCondTarget = conditionTarget(state) !== null;

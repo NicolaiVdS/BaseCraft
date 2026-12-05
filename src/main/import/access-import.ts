@@ -9,11 +9,14 @@ import { quoteIdent, sameName, type TableDesign } from '../../shared/field-types
 import type { ImportProgress } from '../../shared/import-text';
 import type { LocaleInfo } from '../../shared/locale-format';
 import { saveRelation } from '../db/relations';
-import { createTable } from '../db/schema';
+import { createTable, danglingNames, listTables } from '../db/schema';
+import { listObjects } from '../db/objects';
+import { linkRows } from '../links/store';
 import { inTransaction, inTransactionAsync } from '../db/tx';
 import { accessDesign, stored } from '../links/access';
 import type { QueryCatalog } from '../../shared/query/bind';
 import { accessLinkedTables, relinkTables } from './access-links';
+import { loadBackEnds, takeBackEndPlan, withLocated } from './access-backend';
 import { importDesigns } from './access-designs';
 import { readAccessTheme } from './access-theme';
 import { importMacros } from './access-macros';
@@ -77,7 +80,17 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
   /** The linked tables of the file become links to their Access files (after the tables, before the queries). `frontEndPath`: this base's
    *  file, `importedFile`: the Access file, `open`: its reader as links/access openAccess does, `catalog`: the session's, which resolves the links. */
   relink?: { frontEndPath: string; importedFile: string; open: (path: string) => MDBReader; catalog?: QueryCatalog } }): Promise<AccessImportResult> {
-  const read = d.tables.map((t) => ({ ...t, table: d.r.getTable(t.remote) }));
+  // The plan of the front-end's linked tables (taken at once, so it never outlives this call). Migrated: the back-ends' tables are read with the
+  // front-end's own and copied by the same loop; their relationships come after, from each back-end's own system table.
+  const plan = takeBackEndPlan();
+  const linked = d.relink ? withLocated(accessLinkedTables(d.r), plan?.located) : [];
+  const mig = d.relink && plan?.mode === 'migrate'
+    ? await loadBackEnds(linked, d.relink.importedFile, plan, d.relink.open,
+      [...listTables(d.front).map((t) => t.name), ...listObjects(d.front, 'query').map((o) => o.name), ...linkRows(d.front).map((l) => l.name), ...danglingNames(d.front), ...d.tables.map((t) => t.name)])
+    : undefined;
+  const read: { remote: string; name: string; table: ReturnType<MDBReader['getTable']>; jet3: boolean; structure?: AccessExport }[] = [
+    ...d.tables.map((t) => ({ ...t, table: d.r.getTable(t.remote), jet3: d.jet3, ...(d.structure ? { structure: d.structure } : {}) })),
+    ...(mig?.backEnds.flatMap((b) => b.tables) ?? [])];
   const total = read.reduce((n, t) => n + t.table.rowCount, 0);
   const lines: ReportLine[] = [];
   let done = 0;
@@ -96,13 +109,12 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
   let modules: { name: string; remote: string }[] = [];
   let links: { name: string; remote: string }[] = [];
   const linkLines: ReportLine[] = [];
-  const linked = d.relink ? accessLinkedTables(d.r) : [];
   try {
     await inTransactionAsync(d.front, async () => {
-      for (const { name, remote, table } of read) {
-        const { design: d0, skipped } = accessDesign(table, d.jet3);
+      for (const { name, remote, table, jet3, structure } of read) {
+        const { design: d0, skipped } = accessDesign(table, jet3);
         const plain = { ...d0, name };
-        const ext = d.structure?.tables.find((x) => sameName(x.name, remote));
+        const ext = structure?.tables.find((x) => sameName(x.name, remote));
         if (!ext) missing = true;
         const first = ext ? withStructure(plain, ext) : undefined;
         const start = done;
@@ -153,7 +165,8 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
         for (const c of skipped) lines.push({ code: 'fieldSkipped', object: name, part: c });
         for (const [part, n] of lost) lines.push({ code: 'valuesLost', object: name, part, n });
       }
-      if (d.relink) {
+      if (mig) linkLines.push(...mig.lines);
+      else if (d.relink) {
         // a savepoint of its own: a failure no table explains undoes the links only
         try {
           const l = inTransaction(d.front, () => relinkTables(d.front, d.relink!.frontEndPath, d.relink!.importedFile, linked, d.relink!.open));
@@ -162,7 +175,7 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           for (const t of linked) linkLines.push({ code: 'tableLinked', object: t.name, reason: t.kind === 'access' ? 'cannotOpen' : 'otherSource' });
         }
       }
-      const known = [...d.tables, ...links.map((l) => ({ remote: l.remote, name: l.name }))];
+      const known = [...d.tables, ...links.map((l) => ({ remote: l.remote, name: l.name })), ...(mig?.known ?? [])];
       const catalog = d.relink?.catalog;
       if (d.queries) {
         // a savepoint: a failure no query explains undoes the queries only, never the tables
@@ -236,6 +249,12 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
   let rows: MSysRelRow[] = [];
   try { rows = d.r.getTable('MSysRelationships').getData() as unknown as MSysRelRow[]; } catch { /* a file without the table has no relationship */ }
   const { relations, skipped } = accessRelations(rows, new Map(d.tables.map((t) => [t.remote, t.name])));
+  for (const b of mig?.backEnds ?? []) { // each back-end's own relationships, over its own tables
+    let back: MSysRelRow[] = [];
+    try { back = b.r.getTable('MSysRelationships').getData() as unknown as MSysRelRow[]; } catch { /* none */ }
+    const x = accessRelations(back, new Map(b.tables.map((t) => [t.remote, t.name])));
+    relations.push(...x.relations); skipped.push(...x.skipped);
+  }
   for (const { access, rel } of relations) {
     let res = saveRelation(d.front, rel, null, d.info);
     if (!res.ok && rel.enforce && (res.reason === 'parentNotUnique' || res.reason === 'violations')) {

@@ -58,7 +58,7 @@ export function withCriteria(s: FilterState, field: string, criteria: string): F
 export const activeFilter = (s: FilterState): FieldFilter[] | undefined => (s.active && s.items.length ? s.items : undefined);
 
 /** R14: whether a field lists its values. indexed: an indexed or key field; local: not a server link nor a pass-through. */
-export interface ListRule { indexed: boolean; local: boolean; listIndexed: boolean; listNonIndexed: boolean; max: number }
+export interface ListRule { indexed: boolean; local: boolean; listIndexed: boolean; listNonIndexed: boolean; listServer?: boolean; max: number }
 /** How a list compares its values, as the filter does (compareText): a text without case, accents kept, width/ligature forms
  *  (NFKC), katakana as hiragana and a final sigma as sigma folded; a number apart from a text. ponytail: bc_gkey (sql.ts) keeps
  *  the plain fold, so BaseCraft's own DISTINCT / GROUP BY still split kana and width variants. */
@@ -76,7 +76,7 @@ const PAGE = 1000;
  *  scanned, no list beyond (an index would give the values without reading the rows). */
 export async function filterValues(read: (offset: number, limit: number) => Promise<{ rows: SqlValue[][]; total: number }>,
   col: number, rule: ListRule): Promise<SqlValue[] | null> {
-  if (!rule.local || !(rule.indexed ? rule.listIndexed : rule.listNonIndexed)) return null;
+  if (!(rule.local ? (rule.indexed ? rule.listIndexed : rule.listNonIndexed) : rule.listServer)) return null;
   const { total } = await read(0, 0);
   if ((!rule.indexed && total > rule.max) || total > MAX_LOADED_ROWS) return null;
   const seen = new Set<string>();

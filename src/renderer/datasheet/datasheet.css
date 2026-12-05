@@ -83,3 +83,6 @@
 .att-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-none { padding: var(--bc-space-3); }
 .att-buttons { flex-wrap: wrap; justify-content: flex-start; }
+.ds-date { position: relative; display: flex; align-items: center; min-width: 140px; }
+.ds-date-btn { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.ds-date-hidden { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

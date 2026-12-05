@@ -16,6 +16,9 @@ export function pickedText(day: string, current: string | number | null | undefi
   return time && time !== '00:00:00' ? `${day} ${time}` : day;
 }
 
-export function showsDatePicker(o: { type: FieldType; setting: unknown; disabled: boolean; readOnly: boolean; other: boolean; focused: boolean }): boolean {
-  return o.type === 'dateTime' && o.setting !== 'never' && !o.disabled && !o.readOnly && !o.other && o.focused;
+/** Access shows no calendar for a time-only format. */
+export const isTimeFormat = (format: unknown): boolean => format === 'longTime' || format === 'mediumTime' || format === 'shortTime';
+
+export function showsDatePicker(o: { format?: unknown; type: FieldType; setting: unknown; disabled: boolean; readOnly: boolean; other: boolean; focused: boolean }): boolean {
+  return o.type === 'dateTime' && !isTimeFormat(o.format) && o.setting !== 'never' && !o.disabled && !o.readOnly && !o.other && o.focused;
 }

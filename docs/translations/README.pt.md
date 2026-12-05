@@ -35,7 +35,7 @@ O BaseCraft traz de volta o jeito Access de criar pequenos aplicativos de dados 
 <table>
 <tr><td align="center"><img src="../images/orders-form.png" alt="Formulário com subformulário" width="440"><br><sub>Formulário com subformulário</sub></td><td align="center"><img src="../images/report-preview.png" alt="Visualização de relatório com agrupamento e subtotais" width="440"><br><sub>Visualização de relatório com agrupamento e subtotais</sub></td></tr>
 <tr><td align="center"><img src="../images/report-design.png" alt="Modo Design de relatório e folha de propriedades" width="440"><br><sub>Modo Design de relatório e folha de propriedades</sub></td><td align="center"><img src="../images/query-design.png" alt="Design de consulta" width="440"><br><sub>Design de consulta</sub></td></tr>
-<tr><td align="center"><img src="../images/relationships.png" alt="Relações" width="440"><br><sub>Relações</sub></td><td align="center"><img src="../images/datasheet.png" alt="Folha de dados ordenada e filtrada" width="440"><br><sub>Folha de dados ordenada e filtrada</sub></td></tr>
+<tr><td align="center"><img src="../images/relationships.png" alt="Relacionamentos" width="440"><br><sub>Relacionamentos</sub></td><td align="center"><img src="../images/datasheet.png" alt="Folha de dados ordenada e filtrada" width="440"><br><sub>Folha de dados ordenada e filtrada</sub></td></tr>
 <tr><td align="center"><img src="../images/macro-designer.png" alt="Designer de macros e catálogo de ações" width="440"><br><sub>Designer de macros e catálogo de ações</sub></td></tr>
 </table>
 
@@ -80,11 +80,11 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 
 | Etapa | Conteúdo |
 |---|---|
-| **A — Substituir o Excel** ✅ | Tabelas, relações e expressões, consultas (QBE + SQL), formulários, relatórios com exportação em PDF, importação e exportação de CSV/Excel, instaladores |
+| **A — Substituir o Excel** ✅ | Tabelas, relacionamentos e expressões, consultas (QBE + SQL), formulários, relatórios com exportação em PDF, importação e exportação de CSV/Excel, instaladores |
 | **B — Automatizar e distribuir** ✅ | Eventos, macros, AutoExec, modo runtime (`.basecraftr`: executar um banco de dados sem acesso ao design) |
 | **C — Trabalhar em conjunto** ✅ | Tabelas vinculadas em PostgreSQL, SQL Server, SQLite e Access; banco de dados dividido e arquivo de dados compartilhado com bloqueio otimista; consultas pass-through; assistente de migração para um servidor |
 | **D — Python** ✅ | Código Python (Pyodide) no lugar do VBA, com objetos do BaseCraft: módulos, janela Imediata, eventos, funções Python em expressões, converter macros em Python |
-| **E — Importação do Access** ✅ | Tabelas, dados, relações, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA convertido em Python (o que não pode ser convertido é marcado com TODO), com um relatório de importação; tudo é lido do próprio ficheiro, no Windows, macOS e Linux (um projeto VBA protegido não é lido); ainda se pode usar o Microsoft Access (Windows) ou uma pasta de exportação criada com ele |
+| **E — Importação do Access** ✅ | Tabelas, dados, relacionamentos, consultas, formulários, relatórios e macros de `.mdb` / `.accdb`, tabelas vinculadas revinculadas, VBA convertido em Python (o que não pode ser convertido é marcado com TODO), com um relatório de importação; tudo é lido do próprio arquivo, no Windows, macOS e Linux (um projeto VBA protegido não é lido); ainda se pode usar o Microsoft Access (Windows) ou uma pasta de exportação criada com ele |
 | **F — Últimos recursos de formulários e relatórios** ✅ | Ordem de tabulação, temas, imagens, gráficos (ECharts) |
 | **G — Execução no navegador** (0.9.0) | Formulários e relatórios usados em um navegador web (sem design), com back-end PostgreSQL ou SQL Server, contas e permissões |
 
@@ -104,7 +104,7 @@ Como o `.accdr` do Access, uma base salva com a extensão **`.basecraftr`** abre
 
 1. **Prepare a base** no BaseCraft, em Arquivo › Opções › Banco de Dados Atual: defina o **Título do Aplicativo**, escolha em **Exibir Formulário** o formulário mostrado na abertura e desmarque **Exibir Painel de Navegação** se os usuários devem permanecer nos seus formulários. Uma macro chamada `AutoExec` é executada a cada abertura, depois do formulário de inicialização.
 2. **Visualize-a:** marque **Abrir no modo de execução**, depois feche e reabra a base. Mantenha Shift pressionada ao abrir para ignorar as opções de inicialização.
-3. **Salve-a para runtime:** Arquivo › **Guardar para runtime (.basecraftr)**. Isso grava uma cópia verificada e deixa a sua própria base aberta; guarde o seu arquivo `.basecraft` para fazer o design.
+3. **Salve-a para runtime:** Arquivo › **Salvar para runtime (.basecraftr)**. Isso grava uma cópia verificada e deixa seu próprio banco de dados aberto; mantenha seu arquivo `.basecraft` para fazer o design.
 4. **Entregue o arquivo `.basecraftr`** aos usuários, que instalam o BaseCraft a partir da [página Releases](https://github.com/gdsolutions-dev/BaseCraft/releases). Um clique duplo o abre em modo runtime (o BaseCraft registra `.basecraftr`; no Linux ele declara `application/x-basecraft-runtime`).
 5. **Macros e consultas ação:** cada usuário clica uma vez em **Habilitar Conteúdo**, ou um administrador declara a pasta como confiável (veja abaixo).
 6. **Vários usuários:** divida a base com **Dividir Banco de Dados** e coloque o arquivo de dados e o front-end em um compartilhamento. Salve o front-end para runtime; o BaseCraft abre um front-end `.basecraftr` de um compartilhamento a partir de uma cópia local; substitua o front-end no compartilhamento e cada estação pega a nova versão na próxima abertura.

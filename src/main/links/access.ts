@@ -1,6 +1,7 @@
 // C2 R5-R7: an Access file (.mdb / .accdb) read with mdb-reader, never opened for writing, into a BaseCraft design and an
 // in-memory SQLite copy of the rows. Nothing is written to the file or beside it; no password is stored, logged or returned.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import MDBReader from 'mdb-reader';
 import type { Column, Table } from 'mdb-reader';
@@ -30,15 +31,46 @@ export function hasAccessSignature(path: string): boolean {
 
 const unavailable = (state: 'needsPassword' | 'cannotOpen', path: string) => new Error(`bc:linkUnavailable|${state}|${path}`);
 
+// mdb-reader derives the key of a protected .accdb with 100 000 hash rounds (about 2 s of CPU, several times that on a loaded PC),
+// for a wrong or missing password as for the right one. The outcome (a reader, or null for "Wrong password") is kept per
+// file + stamp (size, mtime, ctime, inode) + sha256 of the password (never the password itself), so the same question is not asked
+// twice. In memory only; a reader is read-only, so sharing it is safe. LRU: at most 8 outcomes and 256 MB of file bytes.
+const CACHE_ENTRIES = 8, CACHE_BYTES = 256 * 1024 * 1024;
+const keyed = new Map<string, { r: MDBReader | null; bytes: number }>();
+const remember = (key: string, r: MDBReader | null, bytes: number): void => {
+  keyed.set(key, { r, bytes });
+  let total = 0; for (const v of keyed.values()) total += v.bytes;
+  for (const k of keyed.keys()) {
+    if (keyed.size <= CACHE_ENTRIES && total <= CACHE_BYTES) break;
+    if (k === key) continue;
+    total -= keyed.get(k)!.bytes; keyed.delete(k);   // oldest first
+  }
+};
+/** Test seam: forgets every kept outcome. */
+export const clearAccessCache = (): void => keyed.clear();
+
 /** Reads the file once. bc:linkUnavailable|needsPassword|<path> (no or wrong password), |cannotOpen|<path> (anything else). */
 export function openAccess(path: string, password?: string): MDBReader {
   let r: MDBReader;
   let format = 2;
   try {
+    const st = fs.statSync(path);
+    const key = `${path}|${st.size}|${st.mtimeMs}|${st.ctimeMs}|${st.ino}|${createHash('sha256').update(password ?? '').digest('hex')}`;
+    const kept = keyed.get(key);
+    if (kept) { keyed.delete(key); keyed.set(key, kept); }   // LRU: newest at the end
+    if (kept && kept.r === null) throw new Error('Wrong password');
     const buf = fs.readFileSync(path);
     format = buf[0x14]; // format byte of the header: 0 = Jet 3, 1 = Jet 4, 2 and more = Access 2007+ (.accdb)
-    r = new MDBReader(buf, password === undefined ? undefined : { password });
-    r.getTableNames(); // a file that is not Access can pass the constructor and fail here
+    const hit = format >= 2 && password !== undefined ? kept?.r : undefined; // an unprotected file is always read afresh (Refresh Link)
+    if (hit) return hit;
+    try {
+      r = new MDBReader(buf, password === undefined ? undefined : { password });
+      r.getTableNames(); // a file that is not Access can pass the constructor and fail here
+    } catch (e) {
+      if (format >= 2 && e instanceof Error && e.message === 'Wrong password') remember(key, null, 0);
+      throw e;
+    }
+    if (format >= 2 && password !== undefined) remember(key, r, buf.length);
   } catch (e) {
     throw unavailable(e instanceof Error && e.message === 'Wrong password' ? 'needsPassword' : 'cannotOpen', path);
   }

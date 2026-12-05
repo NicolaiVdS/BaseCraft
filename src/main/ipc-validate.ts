@@ -24,7 +24,7 @@ import { validExportSpec, validSavedExport, validSavedImport, type ExportSource,
 import { validFields, validSpec, type ImportField, type ImportPlan, type ImportSpec } from '../shared/import-text';
 import { parseDataMacros, type DataMacros } from '../shared/macro/data-macro';
 import { BaseFileError, FILE_EXTENSION } from './db/file-format';
-import type { AccessStructureSource } from '../shared/access-import';
+import type { AccessStructureSource, BackEndPlan } from '../shared/access-import';
 import { definitionJson, MAX_DEFINITION_CHARS } from './db/objects';
 import { SETTING_CHECKS } from './settings';
 import { CONNECTORS, isServerKind } from './connectors/registry';
@@ -247,8 +247,8 @@ export function relationsLayout(v: unknown): RelationsLayout {
   return { tables };
 }
 
-const BOOLEAN_STARTUP_KEYS = ['showNavPane', 'runMode', 'statusBar', 'documentTabs', 'overlappingWindows', 'specialKeys', 'compactOnClose', 'datasheetDesign', 'fullMenus', 'shortcutMenus', 'iconForForms', 'frontEnd', 'dataFile', 'fourDigitYear', 'checkTruncatedNumbers', 'filterListIndexed', 'filterListNonIndexed', 'trackNameAutoCorrect', 'performNameAutoCorrect', 'logNameAutoCorrect'] as const;
-const STARTUP_KEYS = ['appTitle', 'appIcon', 'startupForm', 'ribbon', 'filterListMax', ...BOOLEAN_STARTUP_KEYS];
+const BOOLEAN_STARTUP_KEYS = ['showNavPane', 'runMode', 'statusBar', 'documentTabs', 'overlappingWindows', 'specialKeys', 'compactOnClose', 'datasheetDesign', 'fullMenus', 'shortcutMenus', 'iconForForms', 'frontEnd', 'dataFile', 'fourDigitYear', 'checkTruncatedNumbers', 'filterListIndexed', 'filterListNonIndexed', 'trackNameAutoCorrect', 'performNameAutoCorrect', 'logNameAutoCorrect', 'zoomDisabled', 'layoutView', 'filterListOdbc'] as const;
+const STARTUP_KEYS = ['appTitle', 'appIcon', 'startupForm', 'ribbon', 'filterListMax', 'defaultZoom', ...BOOLEAN_STARTUP_KEYS];
 /** A theme to save as the base default (F2). */
 export function themeArg(v: unknown): Theme {
   if (!isTheme(v)) throw new TypeError('bc:invalidTheme');
@@ -286,7 +286,7 @@ export function navOptionsArg(v: unknown): Record<string, unknown> {
   return v;
 }
 
-/** The startup options to save: exactly the twenty-four keys, each of its exact type, and already in the form readStartup reads back
+/** The startup options to save: exactly the twenty-eight keys, each of its exact type, and already in the form readStartup reads back
  *  (a title that cleanTitle would change, an icon that is no PNG, a form that is no object name are refused, never repaired). */
 export function startupOptions(v: unknown): StartupOptions {
   if (!isObj(v) || Object.keys(v).length !== STARTUP_KEYS.length || !STARTUP_KEYS.every((k) => Object.hasOwn(v, k))) bad();
@@ -297,13 +297,15 @@ export function startupOptions(v: unknown): StartupOptions {
   if (ribbon !== 'full' && ribbon !== 'simplified') bad();
   const filterListMax = v.filterListMax;
   if (typeof filterListMax !== 'number' || !Number.isInteger(filterListMax) || filterListMax < 0 || filterListMax > 32766) bad();
+  const defaultZoom = v.defaultZoom;
+  if (typeof defaultZoom !== 'number' || !Number.isInteger(defaultZoom) || defaultZoom < 25 || defaultZoom > 300) bad();
   const flags = {} as Record<(typeof BOOLEAN_STARTUP_KEYS)[number], boolean>;
   for (const k of BOOLEAN_STARTUP_KEYS) {
     const b = v[k];
     if (typeof b !== 'boolean') bad();
     flags[k] = b;
   }
-  return { appTitle, appIcon, startupForm, ribbon, filterListMax, ...flags };
+  return { appTitle, appIcon, startupForm, ribbon, filterListMax, defaultZoom, ...flags };
 }
 
 /** The window icon the renderer re-encoded: null (BaseCraft's), or a Uint8Array of at most 1 MiB that starts as a PNG does (signature and IHDR chunk).
@@ -454,6 +456,23 @@ export const exportQueries = (v: unknown): boolean | undefined => (v === undefin
 export const exportDesigns = exportQueries;
 /** Whether the linked tables are relinked to their Access files: the same rule. */
 export const exportRelink = exportQueries;
+/** What becomes of the linked tables of an Access front-end: absent or a boolean (true: link them), or a plan. `located` holds paths
+ *  links.pick returned (`chosen`), by the stored path they replace; `split` a path base.splitPick returned (`chosenSplit`). */
+export function backEndPlan(v: unknown, chosen: ReadonlySet<string>, chosenSplit: ReadonlySet<string>): boolean | BackEndPlan | undefined {
+  if (v === undefined || typeof v === 'boolean') return v;
+  if (typeof v !== 'object' || v === null) return bad();
+  const { mode, located, split } = v as { mode?: unknown; located?: unknown; split?: unknown };
+  if (mode !== 'migrate' && mode !== 'link' && mode !== 'none') return bad();
+  const out: BackEndPlan = { mode };
+  if (located !== undefined) {
+    if (typeof located !== 'object' || located === null || Array.isArray(located)) return bad();
+    const entries = Object.entries(located as Record<string, unknown>);
+    if (entries.length > 256) return bad();
+    out.located = Object.fromEntries(entries.map(([stored, p]) => [stored.length <= 32767 ? stored : bad(), linkPath(p, chosen)]));
+  }
+  if (split !== undefined) out.split = splitPath(split, chosenSplit);
+  return out;
+}
 /** Whether the macros and modules come along (E5): the same rule. */
 export const exportMacros = exportQueries;
 /** A default file name for a save dialog: a bare name (no folder), 1 to 255 characters. */

@@ -43,6 +43,14 @@ export interface StartupOptions {
   filterListIndexed: boolean; filterListNonIndexed: boolean; filterListMax: number;
   /** Name AutoCorrect (O4 R2): find the objects that use a renamed name; rewrite them; log each change. Effectuer needs Suivi, Historique needs Effectuer. */
   trackNameAutoCorrect: boolean; performNameAutoCorrect: boolean; logNameAutoCorrect: boolean;
+  /** Default Zoom (percent, 25..300) of the interface: applied when the base opens or the option changes, only when not 100 or when zoom is disabled. */
+  defaultZoom: number;
+  /** Disable Zoom: Ctrl+wheel and Ctrl +/-/0 do nothing. */
+  zoomDisabled: boolean;
+  /** Enable Layout View: off, no form or report enters Layout view (as every AllowLayoutView = false). */
+  layoutView: boolean;
+  /** Filter menu value lists of server (ODBC) fields, whatever their index. */
+  filterListOdbc: boolean;
 }
 
 export const DEFAULT_STARTUP: StartupOptions = Object.freeze({
@@ -51,6 +59,7 @@ export const DEFAULT_STARTUP: StartupOptions = Object.freeze({
   frontEnd: false, dataFile: false,
   fourDigitYear: false, checkTruncatedNumbers: true, filterListIndexed: true, filterListNonIndexed: true, filterListMax: 1000,
   trackNameAutoCorrect: true, performNameAutoCorrect: true, logNameAutoCorrect: false,
+  defaultZoom: 100, zoomDisabled: false, layoutView: true, filterListOdbc: false,
 });
 
 /** Access's limit for a text property, in code points. */
@@ -112,6 +121,10 @@ export function readStartup(raw: unknown): StartupOptions {
     trackNameAutoCorrect: typeof o.trackNameAutoCorrect === 'boolean' ? o.trackNameAutoCorrect : DEFAULT_STARTUP.trackNameAutoCorrect,
     performNameAutoCorrect: typeof o.performNameAutoCorrect === 'boolean' ? o.performNameAutoCorrect : DEFAULT_STARTUP.performNameAutoCorrect,
     logNameAutoCorrect: typeof o.logNameAutoCorrect === 'boolean' ? o.logNameAutoCorrect : DEFAULT_STARTUP.logNameAutoCorrect,
+    defaultZoom: Number.isInteger(o.defaultZoom) && (o.defaultZoom as number) >= 25 && (o.defaultZoom as number) <= 300 ? (o.defaultZoom as number) : DEFAULT_STARTUP.defaultZoom,
+    zoomDisabled: typeof o.zoomDisabled === 'boolean' ? o.zoomDisabled : DEFAULT_STARTUP.zoomDisabled,
+    layoutView: typeof o.layoutView === 'boolean' ? o.layoutView : DEFAULT_STARTUP.layoutView,
+    filterListOdbc: typeof o.filterListOdbc === 'boolean' ? o.filterListOdbc : DEFAULT_STARTUP.filterListOdbc,
   };
 }
 

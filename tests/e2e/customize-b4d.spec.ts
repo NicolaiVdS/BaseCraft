@@ -31,7 +31,7 @@ test('Customize Ribbon: groups in a built-in and a tool tab, a renamed built-in 
     await expect.poll(() => settingsFile(userDataDir).ribbonCustom.groups?.help?.length).toBe(1);
     await page.getByTestId('opt-rib-name').fill('Mes menus');
     await page.getByTestId('opt-rib-rename').click();
-    await page.getByTestId('opt-rib-pick').selectOption('moreRecords');
+    await page.getByTestId('opt-rib-pick-moreRecords').click();
     await page.getByTestId('opt-rib-add').click();
     await expect.poll(() => settingsFile(userDataDir).ribbonCustom.groups.help[0]).toMatchObject({ label: 'Mes menus', commands: ['moreRecords'] });
     // rename a built-in group, and add a group to a tool tab

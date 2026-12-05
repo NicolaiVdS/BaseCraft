@@ -26,6 +26,7 @@ Open an issue with the feature request form. Tell us what you want to do and how
    npm install
    npm run dev        # start the app in development mode
    npm test           # unit tests (Vitest)
+   npm run test:access # the tests that start real (hidden) Microsoft Access: Windows with Access only, skipped by npm test
    npm run typecheck  # TypeScript checks
    npm run e2e        # end-to-end tests (Playwright + Electron)
    ```

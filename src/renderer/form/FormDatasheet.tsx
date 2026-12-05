@@ -24,11 +24,14 @@ import { sameName } from '../../shared/field-types';
 import { useModal } from '../shell/Modal';
 import { createPortal, flushSync } from 'react-dom';
 import { AttachmentsDialog, type AttachmentTarget } from '../datasheet/AttachmentsDialog';
+import { dateEditor } from '../datasheet/DateEditor';
+import { maskedEditor } from '../datasheet/MaskedEditor';
+import { isTimeFormat } from './date-picker';
 import { lookupEditor } from '../datasheet/LookupEditor';
 import { NavigationBar } from '../datasheet/NavigationBar';
 import '../datasheet/datasheet.css';
 import { typedValue } from './calc';
-import { controlTexts, isUnbound } from './control-values';
+import { controlMask, controlTexts, isUnbound } from './control-values';
 import { isOn } from './controls/CheckBoxCtl';
 import { fieldOf, listChoose, listCurrent, NO_LIST, unboundText, type RunCtx, readOnlyNote } from './controls/run-ctx';
 import { rowOfText, rowOfValue } from './row-source';
@@ -84,8 +87,13 @@ export function FormDatasheet(p: FormDatasheetProps) {
   const editors = useMemo(() => new Map(columns.flatMap((sc): [string, ProvideEditorCallbackResult<TextCell>][] => {
     const c = byName.get(sc.control);
     const list = x.lists[sc.control];
-    if (!c || !isList(c) || isCalc(c) || !list?.data.rows.length) return [];
+    if (!c || isCalc(c)) return [];
     const f = x.info?.fields.find((k) => k.name === sc.field);
+    const mask = c.kind === 'textBox' ? controlMask(c, f ?? null) : null;
+    if (mask) return [[sc.control, maskedEditor(String(c.props.InputMask))]];   // an input mask: the masked editor, no calendar
+    const format = (typeof c.props.Format === 'string' && c.props.Format) || f?.props.format;
+    if (c.kind === 'textBox' && f?.type === 'dateTime' && prop(c, 'ShowDatePicker') !== 'never' && !isTimeFormat(format)) return [[sc.control, dateEditor(f, locale)]];   // Show Date Picker: For dates
+    if (!isList(c) || !list?.data.rows.length) return [];
     return [[sc.control, lookupEditor(list.data, { label: sc.title, edit: (v) => (f ? editText(f, v, locale) : v === null ? '' : String(v)) })]];
   })), [columns, byName, x.lists, x.info, locale]);
 

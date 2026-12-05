@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { ACCESS_PASSWORD } from '../../../tests/fixtures/access/expected';
 import { readAccessExport, runAccessExport } from './access-export';
 
-const accessInstalled = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0;
+const accessInstalled = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';   // opt-in: npm run test:access (each run starts real, hidden Access instances)
 const ROOT = join(__dirname, '../../..');
 const SCRIPT = join(ROOT, 'resources/access-export.ps1');
 const HOSTILE = join(ROOT, 'tests/helpers/make-hostile-access.ps1');
@@ -20,6 +20,9 @@ type Structure = { tables: { name: string; indexes: { primary: boolean; foreign:
 const TIMEOUT = 120_000;
 
 const tmp = fs.mkdtempSync(join(os.tmpdir(), 'bcaexp-'));
+// every Access this file's runs announced ('pid N' / 'started N'): ended at the end whatever happened, so none is left in memory
+const announced = new Set<number>();
+afterAll(() => { for (const p of announced) try { process.kill(p); } catch { /* already gone */ } });
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }));
 let n = 0;
 const fresh = () => { const d = join(tmp, String(++n)); fs.mkdirSync(d); return d; };
@@ -36,7 +39,12 @@ const allText = (dir: string): string => fs.readdirSync(dir, { withFileTypes: tr
 const exec = (file: string, args: string[], stdin: string) => new Promise<{ code: number | null; stdout: string[]; stderr: string }>((resolve) => {
   const c = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file, ...args], { windowsHide: true });
   let out = ''; let err = '';
-  c.stdout.on('data', (d) => { out += d; });
+  let pending = '';   // by whole lines, as production reads them
+  c.stdout.on('data', (d) => {
+    out += d; pending += d;
+    const lines = pending.split(/\r?\n/); pending = lines.pop() ?? '';
+    for (const l of lines) { const m = /^(?:pid|started) (\d+)$/.exec(l); if (m) announced.add(Number(m[1])); }
+  });
   c.stderr.on('data', (d) => { err += d; });
   c.stdin.end(stdin + '\n');
   const timer = setTimeout(() => {
@@ -61,7 +69,7 @@ const buildHostile = async (extra: string[] = []) => {
   return { path, sentinel };
 };
 
-describe.skipIf(!accessInstalled)('access-export.ps1', () => {
+describe.skipIf(!accessInstalled)('access-export.ps1 (needs Access: set BASECRAFT_ACCESS_TESTS=1)', () => {
   let hostile: { path: string; sentinel: string };
   beforeAll(async () => { hostile = await buildHostile(); expect(fs.existsSync(hostile.sentinel)).toBe(false); }, TIMEOUT);
 

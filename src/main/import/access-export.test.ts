@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import { join, relative, win32 } from 'node:path';
-import { exportArgs, powershellPath, readAccessExport, readExportDesigns, readExportQueries, regPath, runAccessExport } from './access-export';
+import { killAccessExports, killPids, exportArgs, powershellPath, readAccessExport, readExportDesigns, readExportQueries, regPath, runAccessExport } from './access-export';
 
 const FIXTURE = join(__dirname, '../../../tests/fixtures/access/Ventes-complet.export');
 const SRC = 'Ventes-complet.accdb';
@@ -240,4 +240,24 @@ describe('access-export', () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(alive(victim.pid!)).toBe(false);
   }, 15_000);
+  it('runAccessExport: the Access the script started is ended on timeout even before it owns it; killPids never ends this process', async () => {
+    const started = child();
+    const f = fake([`started ${started.pid}`], 0, 60_000);
+    expect(await runAccessExport({ ...f, timeoutMs: 2000 })).toEqual({ ok: false, reason: 'timeout' });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(alive(started.pid!)).toBe(false);
+    const killed: number[] = [];
+    killPids([process.pid, process.ppid, 0, 4242, 4243], (p) => killed.push(p), (p) => p === 4242);   // 4243 is no longer an Access: not ended
+    expect(killed).toEqual([4242]);
+  }, 15_000);
+  it('killAccessExports (application quit): ends the announced Access and the script of a run still going', async () => {
+    const victim = child();
+    const f = fake([`pid ${victim.pid}`], 0, 60_000);
+    const run = runAccessExport({ ...f, timeoutMs: 60_000 });
+    await new Promise((r) => setTimeout(r, 1500));
+    killAccessExports();
+    await run;
+    await new Promise((r) => setTimeout(r, 300));
+    expect(alive(victim.pid!)).toBe(false);
+  }, 20_000);
 });

@@ -82,3 +82,10 @@ screens (G1). The files are not "fixed" to match the recipe.
   (`getPassword()` returns it) but opens with no password or a wrong one, since a Jet 4 password lives in the header and
   does not encrypt the data. BaseCraft therefore compares `getPassword()` with the password supplied, and treats a mismatch
   as "password needed". Only `Ventes-mdp.accdb` is really encrypted (mdb-reader throws "Wrong password").
+
+## Split application (back-end migration)
+
+No split pair is committed. `src/main/import/access-backend.test.ts` uses `Ventes*.accdb` / `Ventes.mdb` as back-ends and a reader that
+answers for the front-end's linked tables; the same file covers the relationship, keys and indexes with `Ventes-complet.accdb` when it is present.
+`tests/e2e/recette-split-import.access.spec.ts` makes the front-end at test time with `tests/helpers/make-access-front-end.ps1` (Access driven
+hidden, Visible = false) from a copy of the back-end in a temporary folder; nothing generated is kept or committed.

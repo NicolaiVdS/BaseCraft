@@ -41,6 +41,7 @@ import { convertObjectMacros } from '../../designer/convert-events-run';
 import { firstCode, viewCode } from '../../designer/view-code';
 import { registerCommandStates, registerCommands, registerModeGuard, runCommand, type CommandHandlers, type CommandId } from '../../shell/ribbon-model';
 import { editsDesign, sameView, type DocMode } from '../../state/app-state';
+import { useBaseOptions } from '../../shell/startup';
 import { allowsLayout } from '../../form/views';
 import { unsavedDesignSave, unsavedRunDoc } from '../../query/unsaved-run';
 import { loadReportDoc, ReportLoadError } from '../load';
@@ -438,6 +439,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
   const pasteable = useSyncExternalStore(subscribeClip, () => pasteEnabled(host.tools.map((x) => x.kind)));   // Coller grisé sinon
   // L3 : mode Page éteint quand AllowLayoutView vaut false (la valeur en cours de modification compte) ; le volet Regrouper est
   // masqué en mode Page, son bouton n'y est donc pas enfoncé
+  useBaseOptions();   // Enable Layout View can change while the view is open
   const states = JSON.stringify({ ...reportDesignStates(state.doc, grouping && tab.mode !== 'layout'), ...historyStates(state), subreportInNewWindow: { enabled: subObjectOf(state) !== null }, conditionalFormatting: { enabled: conditionTarget(state) !== null }, formatPainter: painter.cmdState, paste: { enabled: pasteable }, viewLayout: { enabled: allowsLayout(state.doc, 'report') }, showMargins: { enabled: true, active: showMargins } });
   useEffect(() => (behind ? undefined : registerCommandStates(tab.id, JSON.parse(states))), [tab.id, behind, states]);
 

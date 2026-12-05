@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkTableDesign, copyComplet, hasComplet, importComplet, importTables, launch, removeTemp } from './recette-e2-common';
 
-const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0;
-test.skip(!hasAccess, 'Microsoft Access is not installed');
+const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';
+test.skip(!hasAccess, 'Microsoft Access is not installed, or BASECRAFT_ACCESS_TESTS=1 is not set (npm run test:access)');
 
 const HOSTILE = join(__dirname, '../helpers/make-hostile-access.ps1');
 /** Ids of the MSACCESS processes alive now (the owner may have Access open: those are never touched). */

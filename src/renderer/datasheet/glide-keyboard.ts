@@ -4,7 +4,7 @@ const EDITOR = '#portal .gdg-clip-region';
 /** An open editor's text entry (Glide's textarea, the masked editor's input, the lookup editor's). Not the disabled one of the box
  *  Glide shows on a read-only cell: it takes no key and no focus, and a character typed into it went wherever the caret last was
  *  (a field of the form that holds the subform). */
-const ENTRY = `${EDITOR} textarea:not(:disabled), ${EDITOR} input:not(:disabled)`;
+const ENTRY = `${EDITOR} textarea:not(:disabled), ${EDITOR} input:not(:disabled):not([data-ds-hidden])`;   // not the date editor's hidden date input
 /** The entries useEditKeys drives for this key (O2 R3–R6); the lookup editor's (a combobox) only for plain Enter and Tab (its
  *  pick is already its value), F2 and the arrows staying with its list. */
 export const isDrivenEntry = (t: Element, e: KeyboardEvent): boolean => t.matches(ENTRY)

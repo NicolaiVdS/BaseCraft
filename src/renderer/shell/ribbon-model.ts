@@ -385,6 +385,8 @@ export function commandEnabled(id: CommandId, ctx: RibbonContext): boolean {
   const entry = shown ?? entryIn(RIBBON, id);
   return isCommandAvailable(id) && (!entry || entry.enabled(ctx)) && commandState(id)?.enabled !== false;
 }
+/** Whether `id` could run now, on the active document (what `runCommand` checks). */
+export const commandEnabledNow = (id: CommandId): boolean => !!handler(id) && commandEnabled(id, context);
 export function setCommandErrorHandler(fn: (e: unknown) => void): void { reportError = fn; }
 export function subscribeCommands(cb: () => void): () => void { listeners.add(cb); return () => { listeners.delete(cb); }; }
 export const commandsVersion = (): number => version;
@@ -1001,6 +1003,13 @@ export function quickAccessChoices(): Map<string, { icon: LucideIcon; labelKey: 
   const m = new Map<string, { icon: LucideIcon; labelKey: string }>([['save', { icon: Save, labelKey: 'ribbon.cmd.save' }], ['undo', { icon: Undo2, labelKey: 'ribbon.cmd.undo' }], ['redo', { icon: Redo2, labelKey: 'ribbon.cmd.redo' }]]);
   for (const t of RIBBON) for (const g of t.groups) for (const c of g.commands) if (!c.planned && !m.has(c.id)) m.set(c.id, { icon: c.icon, labelKey: c.labelKey });
   return (choicesCache = m);
+}
+
+/** Where each delivered command sits in the built-in ribbon (first place), as labels: Customize Ribbon shows it to tell same-named commands apart. */
+export function commandPlaces(tr: (key: string) => string): Map<string, { group: string; tab: string }> {
+  const m = new Map<string, { group: string; tab: string }>();
+  for (const t of RIBBON) for (const g of t.groups) for (const c of g.commands) if (!c.planned && !m.has(c.id)) m.set(c.id, { group: g.label ?? tr(g.labelKey), tab: t.label ?? tr(t.labelKey) });
+  return m;
 }
 
 // ---------- Customize Ribbon ----------

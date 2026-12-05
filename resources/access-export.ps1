@@ -93,6 +93,7 @@ try {
       $si.UseShellExecute = $false
       $si.EnvironmentVariables['__COMPAT_LAYER'] = 'DpiUnaware'
       $started = [Diagnostics.Process]::Start($si)
+      Write-Output "started $($started.Id)"   # announced at once: killed by id if this script is ended before it owns Access
       # Asked before this Access has offered itself, COM would start a second one beside it.
       # OLE opens a window of class OleDdeWndClass in a process once it has registered its class: wait for that one, which
       # comes in a second or two. It is not a documented sign: without it COM is asked after 10 s, and still gives this Access.

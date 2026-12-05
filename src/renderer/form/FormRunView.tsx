@@ -67,6 +67,7 @@ import { SingleFormView } from './SingleFormView';
 import { ContinuousFormView } from './ContinuousFormView';
 import { FormDatasheet } from './FormDatasheet';
 import { PRINT_ALL, printAllRows, refuseDatasheet, withPrintMarks } from './print-record';
+import { useBaseOptions } from '../shell/startup';
 import { allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, withColumnWidths } from './views';
 import { nextTrail, type Trail } from './focus-trail';
 import './form.css';
@@ -163,6 +164,7 @@ export function FormRunView(p: DocViewProps) {
   }, [tab.reloadToken, region, readOnly]);
 
   // L2 : mode Page éteint quand AllowLayoutView vaut false
+  useBaseOptions();   // Enable Layout View can change while the view is open
   const layoutOk = !loaded || 'error' in loaded || allowsLayout(loaded.doc);
   useEffect(() => registerCommandStates(tab.id, { viewLayout: { enabled: layoutOk } }), [tab.id, layoutOk]);
 

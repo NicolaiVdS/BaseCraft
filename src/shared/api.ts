@@ -6,7 +6,7 @@ import type { DesignError, TableDesign } from './field-types';
 import type { ExcelPreview, ExportResult, ExportSource, ExportTextSpec, SavedExport, SavedImport } from './exchange';
 import type { ImportField, ImportPlan, ImportProgress, ImportResult, ImportSpec, TextPreview } from './import-text';
 import type { OdbcRequest } from './odbc';
-import type { AccessImportInfo, AccessImportResult, AccessStructureSource } from './access-import';
+import type { AccessImportInfo, AccessImportResult, AccessStructureSource, BackEndPlan } from './access-import';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from './migrate';
 import type { UiLanguage } from './i18n';
 import type { FieldType, NumberSize } from './field-types';
@@ -288,6 +288,7 @@ export interface RelationsLayout { tables: Record<string, { x: number; y: number
 // (sources.* of kind query or sql, objects.save of a query), bc:cancelled, bc:hostCrashed.
 export const CH = {
   getSettings: 'bc:app:getSettings',
+  setZoomOverride: 'bc:app:setZoomOverride',
   setLocale: 'bc:app:setLocale',
   setTheme: 'bc:app:setTheme',
   setSetting: 'bc:app:setSetting', // one of SETTING_KEYS, validated key by key (bc:invalidArgument)
@@ -471,6 +472,8 @@ export interface BasecraftApi {
   e2e: boolean;
   app: {
     getSettings(): Promise<SettingsView>;
+    /** The open base's own zoom (percent) or null: shown instead of the interface zoom setting, which it never changes. */
+    setZoomOverride(percent: number | null): Promise<void>;
     setLocale(l: AppSettings['locale']): Promise<void>;
     setTheme(t: AppSettings['theme']): Promise<void>;
     setSetting<K extends SettingKey>(k: K, v: AppSettings[K]): Promise<void>;
@@ -831,8 +834,8 @@ export interface BasecraftApi {
     /** `path`: a path links.pick gave. A protected file asks its password as the link dialog does (bridge.ts). */
     inspect(path: string): Promise<AccessImportInfo>;
     /** `remotes`: Access names inspect listed. `structure`: absent = the file alone. `keepDir`: with kind 'access', where the export folder is
-     *  kept (a folder pickExport gave). `queries`: with an export (access or folder), also import its saved queries. `designs`: likewise its forms and reports. `relink`: the file's linked tables to other Access files become links to them. `macros`: with an export, also import its macros (and modules). Stop is queries.cancel (cancelled), also during the export. */
-    run(path: string, remotes: string[], structure?: AccessStructureSource, keepDir?: string, queries?: boolean, designs?: boolean, relink?: boolean, macros?: boolean): Promise<AccessImportResult>;
+     *  kept (a folder pickExport gave). `queries`: with an export (access or folder), also import its saved queries. `designs`: likewise its forms and reports. `relink`: what to do with the file's linked tables to other Access files (true: link them; a plan: migrate, link or leave them out). `macros`: with an export, also import its macros (and modules). Stop is queries.cancel (cancelled), also during the export. */
+    run(path: string, remotes: string[], structure?: AccessStructureSource, keepDir?: string, queries?: boolean, designs?: boolean, relink?: boolean | BackEndPlan, macros?: boolean): Promise<AccessImportResult>;
     /** Asks for a folder; null when cancelled. Only a folder this gave is accepted by run, as `structure.dir` or as `keepDir`. */
     pickExport(): Promise<string | null>;
     onProgress(cb: (p: ImportProgress) => void): () => void;

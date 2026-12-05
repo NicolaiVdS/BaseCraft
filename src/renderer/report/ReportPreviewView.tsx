@@ -13,7 +13,7 @@ import { currentSettings, fourDigitYear } from '../settings-store';
 import { pageGeometry, readReport, type ColumnSetup, type PageSetup, type ReportIssue } from '../../shared/report/model';
 import { dataOnlyReport, renderPageHtml, reportCss } from '../../shared/report/render';
 import type { LaidOutPage, LaidOutReport, LayoutEnv, ReportData } from '../../shared/report/types';
-import { isRuntimeNow } from '../shell/startup';
+import { isRuntimeNow, useBaseOptions } from '../shell/startup';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
 import type { DocViewProps } from '../shell/DocumentTabs';
@@ -387,7 +387,8 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
   // L3: Layout view off as soon as the definition read says AllowLayoutView = false (as Design view does), loading or not
   // Print Data Only (stored in the page setup): the pages and the print without their decoration
   const dataOnly = useMemo(() => !!laid && !!doc.current && readReport(doc.current, []).page.dataOnly === true, [laid]);
-  const states = JSON.stringify({ ...(orientation ? orientationStates(orientation) : {}), ...(layoutAllowed === null ? {} : { viewLayout: { enabled: layoutAllowed } }),
+  const layoutOn = useBaseOptions().layoutView;   // Enable Layout View can change while the view is open
+  const states = JSON.stringify({ ...(orientation ? orientationStates(orientation) : {}), ...(layoutAllowed === null ? {} : { viewLayout: { enabled: layoutAllowed && layoutOn } }),
     printDataOnly: { enabled: true, active: dataOnly } });
   useEffect(() => registerCommandStates(tab.id, JSON.parse(states)), [tab.id, states]);
 

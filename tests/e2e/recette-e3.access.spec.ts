@@ -4,8 +4,8 @@ import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { checkParVille, checkTotaux, checkTotauxDesign, copyComplet, hasComplet, importTables, launch, removeTemp } from './recette-e2-common';
 
-const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0;
-test.skip(!hasAccess, 'Microsoft Access is not installed');
+const hasAccess = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';
+test.skip(!hasAccess, 'Microsoft Access is not installed, or BASECRAFT_ACCESS_TESTS=1 is not set (npm run test:access)');
 test.skip(!hasComplet, "Ventes-complet.accdb is not committed: copy it from the owner's originals");
 
 test('recette E3 + Access: the queries read by Access are imported, run and open in Design view', async () => {

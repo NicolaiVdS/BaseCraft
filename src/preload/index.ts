@@ -20,6 +20,7 @@ const api: BasecraftApi = {
   e2e: process.argv.includes('--bc-e2e'),
   app: {
     getSettings: () => ipcRenderer.invoke(CH.getSettings),
+    setZoomOverride: (p) => ipcRenderer.invoke(CH.setZoomOverride, p),
     setLocale: (l) => ipcRenderer.invoke(CH.setLocale, l),
     setTheme: (t) => ipcRenderer.invoke(CH.setTheme, t),
     setSetting: (k, v) => ipcRenderer.invoke(CH.setSetting, k, v),

@@ -97,6 +97,11 @@ describe('filter lists (brief)', () => {
     for (const rule of [{ indexed: true, listIndexed: false }, { indexed: false, listNonIndexed: false }, { local: false }])
       expect(await filterValues(reader([['a']]), 0, { indexed: true, local: true, listIndexed: true, listNonIndexed: true, max: 1000, ...rule })).toBeNull();
   });
+  it('a server field lists its values only when the ODBC option is on', async () => {
+    const rule = { indexed: false, local: false, listIndexed: true, listNonIndexed: true, max: 1000 };
+    expect(await filterValues(reader([['a']]), 0, rule)).toBeNull();
+    expect(await filterValues(reader([['a']]), 0, { ...rule, listServer: true })).toEqual(['a']);
+  });
   it('valuesCriteria quotes what it must', () => {
     const text = { name: 'Nom', props: { type: 'shortText' } } as FieldDef;
     expect(valuesCriteria(text, ["O'Brien", 'say "hi"'], true)).toBe(`${selectionCriteria('equals', text, "O'Brien")} Or ${selectionCriteria('equals', text, 'say "hi"')} Or Is Null Or = ""`);

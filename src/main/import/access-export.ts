@@ -30,6 +30,20 @@ export function hasAccess(): boolean {
 export const exportArgs = (script: string, source: string, out: string): string[] =>
   ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Source', source, '-Out', out]
 
+/** Every export run alive: the Access pids it announced and its PowerShell, so that ending the application ends them too. */
+const live = new Set<{ pids: Set<number>; child: { kill: () => unknown }; check: (pid: number) => boolean }>()
+/** Pid reuse guard: the process of that id is still an MSACCESS.EXE (a pid announced long ago may belong to another program now). */
+const isAccessProcess = (pid: number): boolean => {
+  if (process.platform !== 'win32') return false
+  const r = spawnSync(system32('tasklist.exe'), ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 })
+  return /"MSACCESS\.EXE"/i.test(r.stdout ?? '')
+}
+export const killPids = (pids: Iterable<number>, kill: (pid: number) => void = (p) => process.kill(p), check: (pid: number) => boolean = isAccessProcess): void => {
+  for (const p of pids) if (p > 0 && p !== process.pid && p !== process.ppid && check(p)) try { kill(p) } catch { /* already gone */ }
+}
+/** Application quit: ends the Access instances of the exports still running (the script's `finally` cannot run once its parent is gone). */
+export const killAccessExports = (): void => { for (const r of live) { killPids(r.pids, undefined, r.check); r.child.kill() } live.clear() }
+
 export function runAccessExport(d: {
   script: string; source: string; out: string; password?: string
   tick?: (done: number, total: number) => void; timeoutMs?: number; signal?: AbortSignal
@@ -41,6 +55,8 @@ export function runAccessExport(d: {
   }
   return new Promise((done) => {
     const child = spawn(cmd.file, cmd.args, { windowsHide: true })
+    const run = { pids: new Set<number>(), child, check: d.command ? () => true : isAccessProcess }   // `command` (tests): the pids are those of stand-in processes
+    live.add(run)
     let accessPid = 0
     let timedOut = false
     let buf = ''
@@ -50,7 +66,7 @@ export function runAccessExport(d: {
     const killAll = (): void => {
       clearTimeout(waitPid)
       // Only the process the script announced, then the script itself.
-      if (accessPid > 0 && accessPid !== process.pid && accessPid !== process.ppid) try { process.kill(accessPid) } catch { /* already gone */ }
+      killPids(run.pids, undefined, run.check)
       child.kill()
     }
     const endRun = (): void => {
@@ -76,8 +92,8 @@ export function runAccessExport(d: {
       const lines = buf.split(/\r?\n/)
       buf = lines.pop() ?? ''
       for (const line of lines) {
-        const pid = /^pid (\d+)$/.exec(line)
-        if (pid) { accessPid = Number(pid[1]); onPid?.() }
+        const pid = /^(pid|started) (\d+)$/.exec(line)
+        if (pid) { run.pids.add(Number(pid[2])); if (pid[1] === 'pid') accessPid = Number(pid[2]); onPid?.() }
         const step = /^step (\d+) (\d+)$/.exec(line)
         if (step && Number(step[2]) > 0) d.tick?.(Number(step[1]), Number(step[2]))
       }
@@ -87,6 +103,7 @@ export function runAccessExport(d: {
     child.stdin.on('error', () => { /* the script ended before reading */ })
     child.stdin.end((d.password ?? '') + '\n')
     child.on('close', (code) => {
+      live.delete(run)
       clearTimeout(timer)
       clearTimeout(waitPid)
       d.signal?.removeEventListener('abort', endRun)

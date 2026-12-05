@@ -13,7 +13,11 @@ import { RUNTIME_EXTENSION, isRuntimeBase } from '../../shared/product';
 import type { ExportSource, ExportTextSpec } from '../../shared/exchange';
 import type { ImportPlan, ImportProgress } from '../../shared/import-text';
 import type { ServerKind } from '../../shared/api';
-import type { AccessStructureSource } from '../../shared/access-import';
+import type { AccessImportInfo, AccessStructureSource, BackEndPlan } from '../../shared/access-import';
+import { accessStructureOf, backEndInfo, setBackEndPlan } from '../import/access-backend';
+import { key as fileKey } from '../import/access-links';
+import { hasAccess } from '../import/access-export';
+import { openAccess } from '../links/access';
 import type { MigrateRequest } from '../../shared/migrate';
 import type { OdbcRequest } from '../../shared/odbc';
 import type { OdbcRunner } from '../import/odbc';
@@ -138,6 +142,11 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     if (err.message === 'bc:needsDesigner' && o.path.toLowerCase().endsWith(RUNTIME_EXTENSION)) throw new Error('bc:needsDesignerRuntime');
     throw err;
   }
+  // Split Access application: the back-ends of the front-end's linked tables (listed with the inspect, migrated with the import). The data process
+  // keeps the passwords the prompt unlocked, as its session does, to read the front-end and to give Access the back-end's password.
+  const passwords = new Map<string, string>();
+  const passwordOf = (p: string) => passwords.get(fileKey(p));
+  let stopped = false;
   const progress = async (p: ImportProgress) => {
     emit({ event: 'importProgress', ...p });
     await new Promise((r) => setImmediate(r));
@@ -151,9 +160,24 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     exportMarkup: (src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string }) => s.exportMarkup(src, format, name, path, texts, tick),
     migrateToServer: (req: MigrateRequest) => s.migrateToServer(req, progress),
     importServerTables: (kind: ServerKind, params: unknown, names: string[]) => s.importServerTables(kind, params, names, progress),
-    // Same positions as the session's method: the third one (the tick) is the host's own.
-    importAccessTables: (path: string, remotes: string[], _tick: undefined, structure?: AccessStructureSource, keepDir?: string, script?: string, queries?: boolean, designs?: boolean, relink?: boolean, macros?: boolean) =>
-      s.importAccessTables(path, remotes, progress, structure, keepDir, script, queries, designs, relink, macros),
+    inspectAccessImport: (path: string): AccessImportInfo => {
+      const info = s.inspectAccessImport(path);
+      if (info.relinkable === 0) return info;
+      // read again here for the back-ends' paths; a file whose password this process does not know lists none (its links stay "link or leave out")
+      let backEnds: AccessImportInfo['backEnds'] = [];
+      try { backEnds = backEndInfo(openAccess(path, passwordOf(path)), path, (f) => { s.inspectAccessImport(f); }); } catch (e) { if (e instanceof Error && /needsPassword/.test(e.message) && !e.message.endsWith(path)) throw e; }
+      return { ...info, backEnds };
+    },
+    unlockAccess: (path: string, password: string, picked: boolean) => { const ok = s.unlockAccess(path, password, picked); if (ok) passwords.set(fileKey(path), password); return ok; },
+    interrupt: (...a: unknown[]) => { stopped = true; return (s.interrupt as (...x: unknown[]) => unknown)(...a); },
+    // Same positions as the session's method: the third one (the tick) is the host's own. `relink`: true (link them) or a plan (BackEndPlan).
+    importAccessTables: async (path: string, remotes: string[], _tick: undefined, structure?: AccessStructureSource, keepDir?: string, script?: string, queries?: boolean, designs?: boolean, relink?: boolean | BackEndPlan, macros?: boolean) => {
+      const plan = typeof relink === 'object' ? relink : undefined;
+      stopped = false;
+      setBackEndPlan(plan && plan.mode !== 'none' ? { ...plan, passwordOf,
+        ...(structure?.kind === 'access' && script && hasAccess() ? { structureOf: accessStructureOf({ script, password: passwordOf, stopped: () => stopped }) } : {}) } : undefined);
+      try { return await s.importAccessTables(path, remotes, progress, structure, keepDir, script, queries, designs, relink === true || (plan !== undefined && plan.mode !== 'none'), macros); } finally { setBackEndPlan(undefined); passwords.clear(); /* the passwords the wizard unlocked live for one import */ }
+    },
     // Same positions as the session's method: the tick (5th) is the host's own.
     importOdbcTables: (req: OdbcRequest, names: string[], texts: ImportTexts, script: string) => s.importOdbcTables(req, names, texts, script, progress),
     takeOverLock: () => { try { return s.takeOverLock(); } catch (e) { throw bcError(e); } }, // reopening in write mode

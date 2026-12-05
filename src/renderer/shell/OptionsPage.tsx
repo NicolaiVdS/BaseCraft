@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { SortOrderSelect } from './SortOrderSelect';
 import { useTranslation } from 'react-i18next';
+import { ChevronDown, ChevronUp, Info, LayoutPanelTop, type LucideIcon } from 'lucide-react';
+import { accessKey } from './nav-menu';
 import type { AppSettings, SettingKey, TrustedLocation, TrustInfo } from '../../shared/api';
 import { AUTO_INDEX_DEFAULT } from '../../shared/auto-index';
 import { EMBEDDED_FONTS, FONT_ALIASES } from '../../shared/fonts';
@@ -16,7 +18,8 @@ import { applyTheme } from '../i18n';
 import type { Settings } from './Backstage';
 import { useErrorDialog } from './Modal';
 import { currentBaseOptions } from './startup';
-import { builtInGroups, mainTabsForOptions, quickAccessChoices, toolTabsForOptions } from './ribbon-model';
+import { zoomLocked } from '../settings-store';
+import { builtInGroups, commandPlaces, mainTabsForOptions, quickAccessChoices, toolTabsForOptions } from './ribbon-model';
 import { NO_RIBBON_CUSTOM, type CustomGroup, type RibbonCustom } from '../../shared/ribbon-custom';
 
 export type OptionsCategory = 'general' | 'currentDb' | 'datasheet' | 'designers' | 'client' | 'quickAccess' | 'ribbon' | 'trust';
@@ -138,6 +141,7 @@ function General({ s: stored }: { s: Settings }) {
           <button type="button" className="btn btn-sm" data-testid="opt-zoom-reset" disabled={s.interfaceZoom === 100}
             onClick={() => void api.app.setSetting('interfaceZoom', 100).catch(showError)}>{t('options.general.interfaceZoomReset')}</button>
         </div>
+        {zoomLocked() && <p className="muted" data-testid="opt-zoom-locked">{t('options.general.zoomLockedByBase')}</p>}
       </div>
       <RadioGroup id="opt-previewzoom" label={t('options.general.previewZoom')} k="previewZoom" value={s.previewZoom} put={put}
         opts={[['fitPage', 'opt-previewzoom-fit', t('options.general.previewFit')], ['actual', 'opt-previewzoom-actual', t('options.general.previewActual')]]} />
@@ -548,9 +552,9 @@ function CustomizeRibbon({ s }: { s: Settings }) {
   const customGroup = sel && sel.k !== 'tab' ? groupsOf(sel.tab).find((g) => g.id === sel.group) : undefined;   // none: a built-in group
   const ids = tabs.map((x) => x.id);
   const groupId = sel?.k === 'tab' ? groupsOf(sel.tab)[0]?.id : customGroup?.id;
-  const add = () => {
-    if (!pick || !groupId) return;
-    mapGroups((gs) => gs.map((g) => (g.id === groupId && g.commands.length < 40 && !g.commands.includes(pick) ? { ...g, commands: [...g.commands, pick] } : g)));
+  const add = (id = pick) => {
+    if (!id || !groupId) return;
+    mapGroups((gs) => gs.map((g) => (g.id === groupId && g.commands.length < 40 && !g.commands.includes(id) ? { ...g, commands: [...g.commands, id] } : g)));
     setPick('');
   };
   const remove = () => {
@@ -588,12 +592,14 @@ function CustomizeRibbon({ s }: { s: Settings }) {
   };
   const movable = !!sel && (sel.k === 'tab' ? ids.includes(sel.tab) : sel.k === 'cmd' || !!customGroup);
   const addable = [...choices.keys()].map((id) => [id, t(choices.get(id)!.labelKey)] as const).sort((a, b) => a[1].localeCompare(b[1]));
-  const row = (testid: string, on: boolean, indent: number, text: string, onClick: () => void) => (
-    <button key={testid} type="button" role="option" aria-selected={on} data-testid={testid} className={`bs-item${on ? ' is-active' : ''}`} style={{ paddingLeft: 12 + indent * 20 }} onClick={onClick}>{text}</button>
+  const firstTree = `opt-rib-tab-${tabs[0]?.id}`;
+  const places = commandPlaces((k) => t(k));
+  const row = (testid: string, on: boolean, indent: number, text: string, onClick: () => void, Icon?: LucideIcon) => (
+    <button key={testid} type="button" role="treeitem" aria-selected={on} tabIndex={on || (!sel && testid === firstTree) ? 0 : -1} data-testid={testid} className={`bs-rib-row${on ? ' is-active' : ''}`} style={{ paddingLeft: 6 + indent * 22 }} onClick={onClick}>{Icon && <Icon className="ic" aria-hidden />}{text}</button>
   );
   // a tab, its built-in groups (renamable), then its custom groups and their commands
   const tabBlock = (x: { id: string; labelKey: string; label?: string }, check?: ReactNode) => (<div key={x.id}>
-    <div className="bs-check" style={{ display: 'flex' }}>
+    <div className="bs-rib-tab">
       {check}
       {row(`opt-rib-tab-${x.id}`, sel?.k === 'tab' && sel.tab === x.id, 0, labelOf(x), () => setSel({ k: 'tab', tab: x.id }))}
     </div>
@@ -602,40 +608,71 @@ function CustomizeRibbon({ s }: { s: Settings }) {
     {groupsOf(x.id).map((g) => (<div key={g.id}>
       {row(`opt-rib-group-${g.id}`, sel?.k === 'group' && sel.group === g.id, 1, g.label, () => setSel({ k: 'group', tab: x.id, group: g.id }))}
       {g.commands.map((m) => row(`opt-rib-cmd-${g.id}-${m}`, sel?.k === 'cmd' && sel.group === g.id && sel.cmd === m, 2, choices.has(m) ? t(choices.get(m)!.labelKey) : m,
-        () => setSel({ k: 'cmd', tab: x.id, group: g.id, cmd: m })))}
+        () => setSel({ k: 'cmd', tab: x.id, group: g.id, cmd: m }), choices.get(m)?.icon))}
     </div>))}
   </div>);
+  /** Roving selection: Arrow Up/Down, Home, End move the focus to another row of the list or tree and select it. */
+  const rovingKeys = (e: KeyboardEvent<HTMLElement>) => {
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.bs-rib-row')];
+    const i = rows.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : -1;
+    if (i < 0 || to < 0 || to >= rows.length) return;
+    e.preventDefault();
+    rows[to]!.focus();
+    rows[to]!.click();
+  };
+  const key = (k: string) => { const x = accessKey(t(k)); return <>{x.before}{x.key && <u>{x.key}</u>}{x.after}</>; };
+  const info = (text: string) => <Info className="ic ic-sm bs-rib-info" aria-label={text} role="img"><title>{text}</title></Info>;
   return (<>
-    <p className="bs-opthead">{t('customize.ribbonHeader')}</p>
-    <div className="bs-options">
-      <div className="bs-icon-row">
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-newtab" disabled={c.tabs.length >= 10} onClick={newTab}>{t('customize.newTab')}</button>
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-newgroup" disabled={!sel} onClick={newGroup}>{t('customize.newGroup')}</button>
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-remove" disabled={!sel || (sel.k === 'tab' && !customTab) || (sel.k === 'group' && !customGroup)} onClick={remove}>{t('options.qat.remove')}</button>
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-up" disabled={!movable} onClick={() => move(-1)}>{t('options.qat.up')}</button>
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-down" disabled={!movable} onClick={() => move(1)}>{t('options.qat.down')}</button>
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-reset" onClick={() => { write(NO_RIBBON_CUSTOM); setSel(null); }}>{t('options.qat.reset')}</button>
+    <p className="bs-opthead bs-rib-heading"><LayoutPanelTop className="ic ic-lg" aria-hidden />{t('customize.heading')}</p>
+    <div className="bs-rib">
+      <div className="bs-rib-col">
+        <label htmlFor="opt-rib-cat" className="bs-rib-label"><span>{key('customize.btn.chooseFrom')}</span>{info(t('customize.commandsInfo'))}</label>
+        <select id="opt-rib-cat" disabled><option>{t('customize.allCommands')}</option></select>
+        <div className="bs-rib-list" role="listbox" aria-label={t('customize.allCommands')} data-testid="opt-rib-pick" onKeyDown={rovingKeys}>
+          {addable.map(([id, label], i) => { const Icon = choices.get(id)!.icon; const where = places.get(id); const place = where ? `${where.group} (${where.tab})` : undefined; return (
+            <button key={id} type="button" role="option" aria-selected={id === pick} aria-description={place} title={place ? `${label} - ${place}` : label} tabIndex={id === pick || (!pick && i === 0) ? 0 : -1}
+              data-testid={`opt-rib-pick-${id}`} className={`bs-rib-row${id === pick ? ' is-active' : ''}`}
+              onClick={() => setPick(id)} onDoubleClick={() => add(id)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(id); } }}><Icon className="ic" aria-hidden />{label}</button>); })}
+        </div>
       </div>
-      <div className="bs-icon-row">
-        <input type="text" data-testid="opt-rib-name" aria-label={t('customize.rename')} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-rename" disabled={!sel || sel.k === 'cmd' || !name.trim()} onClick={rename}>{t('customize.rename')}</button>
+      <div className="bs-rib-mid">
+        <button type="button" className="btn btn-sm" data-testid="opt-rib-add" disabled={!pick || !groupId} onClick={() => add()}>{key('customize.btn.add')}</button>
+        <button type="button" className="btn btn-sm" data-testid="opt-rib-remove" disabled={!sel || (sel.k === 'tab' && !customTab) || (sel.k === 'group' && !customGroup)} onClick={remove}>{key('customize.btn.remove')}</button>
       </div>
-      <div className="bs-icon-row">
-        <select data-testid="opt-rib-pick" aria-label={t('options.qat.choose')} value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="" />
-          {addable.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-        <button type="button" className="btn btn-sm" data-testid="opt-rib-add" disabled={!pick || !groupId} onClick={add}>{t('options.qat.add')}</button>
+      <div className="bs-rib-col">
+        <label htmlFor="opt-rib-view" className="bs-rib-label"><span>{key('customize.btn.customizeRibbon')}</span>{info(t('customize.ribbonNote'))}</label>
+        <select id="opt-rib-view" disabled><option>{t('customize.mainTabs')}</option></select>
+        <div className="bs-rib-tree" role="tree" aria-label={t('customize.ribbonTabs')} data-testid="opt-rib-list" onKeyDown={rovingKeys}>
+          <div role="group" aria-label={t('customize.mainTabs')}>
+          <p className="bs-rib-treehead" aria-hidden>{t('customize.mainTabs')}</p>
+          {tabs.map((x) => {
+            const shown = x.id === 'home' || !c.hidden.includes(x.id);
+            return tabBlock(x, (<input type="checkbox" data-testid={`opt-rib-show-${x.id}`} checked={shown} disabled={x.id === 'home'}
+              aria-label={t('customize.show', { name: labelOf(x) })} onChange={() => write({ ...c, hidden: shown ? [...c.hidden, x.id] : c.hidden.filter((h) => h !== x.id) })} />));
+          })}
+          </div>
+          <div role="group" aria-label={t('customize.toolTabs')}>
+          <p className="bs-rib-treehead" aria-hidden>{t('customize.toolTabs')}</p>
+          {toolTabsForOptions(c).map((x) => tabBlock(x))}
+          </div>
+        </div>
+        <div className="bs-rib-btns">
+          <button type="button" className="btn btn-sm" data-testid="opt-rib-newtab" disabled={c.tabs.length >= 10} onClick={newTab}>{key('customize.btn.newTab')}</button>
+          <button type="button" className="btn btn-sm" data-testid="opt-rib-newgroup" disabled={!sel} onClick={newGroup}>{key('customize.btn.newGroup')}</button>
+          <input type="text" data-testid="opt-rib-name" aria-label={t('customize.rename')} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          <button type="button" className="btn btn-sm" data-testid="opt-rib-rename" disabled={!sel || sel.k === 'cmd' || !name.trim()} onClick={rename}>{key('customize.btn.rename')}</button>
+        </div>
+        <div className="bs-rib-btns">
+          <span>{t('customize.customizations')}</span>
+          <button type="button" className="btn btn-sm" data-testid="opt-rib-reset" onClick={() => { write(NO_RIBBON_CUSTOM); setSel(null); }}>{key('customize.btn.reset')}</button>
+          <button type="button" className="btn btn-sm" data-testid="opt-rib-importexport" disabled title={t('ribbon.planned.later')}>{key('customize.btn.importExport')}</button>
+        </div>
       </div>
-      <p className="muted">{t('customize.ribbonNote')}</p>
-      <div className="bs-field" role="listbox" aria-label={t('customize.ribbonTabs')} data-testid="opt-rib-list">
-        {tabs.map((x) => {
-          const shown = x.id === 'home' || !c.hidden.includes(x.id);
-          return tabBlock(x, (<input type="checkbox" data-testid={`opt-rib-show-${x.id}`} checked={shown} disabled={x.id === 'home'}
-            aria-label={t('customize.show', { name: labelOf(x) })} onChange={() => write({ ...c, hidden: shown ? [...c.hidden, x.id] : c.hidden.filter((h) => h !== x.id) })} />));
-        })}
-        <p className="bs-opthead">{t('customize.toolTabs')}</p>
-        {toolTabsForOptions(c).map((x) => tabBlock(x))}
+      <div className="bs-rib-move">
+        <button type="button" className="btn btn-sm" data-testid="opt-rib-up" aria-label={t('options.qat.up')} title={t('options.qat.up')} disabled={!movable} onClick={() => move(-1)}><ChevronUp className="ic" aria-hidden /></button>
+        <button type="button" className="btn btn-sm" data-testid="opt-rib-down" aria-label={t('options.qat.down')} title={t('options.qat.down')} disabled={!movable} onClick={() => move(1)}><ChevronDown className="ic" aria-hidden /></button>
       </div>
     </div>
   </>);

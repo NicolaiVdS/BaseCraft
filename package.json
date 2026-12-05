@@ -59,6 +59,7 @@
     "vba:measure": "node scripts/run-ts.mjs scripts/vba-measure.ts",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run --configLoader runner",
+    "test:access": "node -e \"process.env.BASECRAFT_ACCESS_TESTS='1';process.exit(require('child_process').spawnSync('npx',['vitest','run','access','--configLoader','runner'],{stdio:'inherit',shell:true}).status)\"",
     "e2e": "electron-vite build && electron-vite build --mode runtime && npm run build:cli && playwright test",
     "bench": "vitest bench --run --configLoader runner --reporter=verbose"
   },

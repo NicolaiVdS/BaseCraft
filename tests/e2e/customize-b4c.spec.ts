@@ -61,10 +61,17 @@ test('Customize Ribbon: hide a tab, a custom tab and group with a command, renam
     await expect.poll(() => settingsFile(userDataDir).ribbonCustom?.tabs?.length).toBe(1);
     await page.getByTestId('opt-rib-name').fill('Mes outils');
     await page.getByTestId('opt-rib-rename').click();
-    await page.getByTestId('opt-rib-pick').selectOption('createTable');
+    await page.getByTestId('opt-rib-pick-createTable').click();
     await page.getByTestId('opt-rib-add').click();
     await expect.poll(() => settingsFile(userDataDir).ribbonCustom.tabs[0]).toMatchObject({ id: 'c1', label: 'Mes outils', groups: [{ commands: ['createTable'] }] });
     await expect(page.getByTestId('opt-rib-cmd-g1-createTable')).toBeVisible();
+    // keyboard: ArrowDown in the command list selects the next row, Enter adds it to the group
+    await page.getByTestId('opt-rib-pick-createTable').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('[data-testid^="opt-rib-pick-"][aria-selected="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('opt-rib-pick-createTable')).toHaveAttribute('aria-selected', 'false');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => settingsFile(userDataDir).ribbonCustom.tabs[0].groups[0].commands.length).toBe(2);
     // rename a built-in tab, move the custom tab first
     await page.getByTestId('opt-rib-tab-create').click();
     await page.getByTestId('opt-rib-name').fill('Fabriquer');
