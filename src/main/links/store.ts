@@ -1,6 +1,7 @@
 // Linked files of a front-end (format 1.3, R1): `bc_sources` (one row per linked file or server) and `bc_links` (one row per linked table).
 // `props` is JSON read tolerantly (a file edited elsewhere); unknown kinds and keys are never rewritten, so a newer minor's survive.
 // Imports nothing of schema.ts: schema.ts, alter.ts, objects.ts and action.ts import isLinkName from here.
+import { parseObject } from '../db/props';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,15 +31,6 @@ export interface LinkRow { name: string; sourceId: string; remote: string; descr
   /** A text or Excel link's props; absent when the stored ones are malformed (the link then cannot open). */
   file?: { text: TextLinkProps } | { excel: ExcelLinkProps };
   server?: { schema?: string; key: string[]; fields: FieldDef[]; skipped: string[]; version?: string; meta?: LinkMeta } }
-
-function parseObject(s: unknown): Record<string, unknown> {
-  try {
-    const v: unknown = JSON.parse(String(s));
-    return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 export function sourceRows(db: DatabaseSync): SourceRow[] {
   const rows = db.prepare('SELECT id, kind, props FROM bc_sources ORDER BY rowid').all() as { id: string; kind: string; props: string }[];

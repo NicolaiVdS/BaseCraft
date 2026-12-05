@@ -933,12 +933,14 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     embed.exit(dir);
     return true;
   };
+  const tabSeq = useRef(0);   // the latest tabFrom: a record move focuses once rendered, only if no later Tab or Enter came meanwhile
   /** Tab from the stop `name`: the next stop that takes the focus (one that cannot is passed over); past the Detail's last, the
    *  next record (the new record saved first goes to another new record), or out of a subform at its end. False: not a stop.
    *  `stop` (an arrow with Cursor stops at first/last field, R8): past the Detail's first or last stop, nothing. */
   const tabFrom = (name: string, dir: 1 | -1, { stop = false } = {}): boolean => {
     const at = sequences.get(name);
     if (!at) return false;
+    const mine = ++tabSeq.current;
     const from = document.activeElement;
     const tryFrom = (list: string[]) => list.some((n) => { focusCtl(n); return document.activeElement !== from; });
     const k = at.seq.indexOf(name);
@@ -955,7 +957,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       // unless the focus has left this form since (Enter out of a subform, pressed before this frame, placed it in the master)
       if (ok) requestAnimationFrame(() => {
         const now = document.activeElement;
-        if (now === document.body || !!root.current?.contains(now)) tryFrom(dir > 0 ? at.seq : [...at.seq].reverse());
+        if (tabSeq.current === mine && (now === document.body || !!root.current?.contains(now))) tryFrom(dir > 0 ? at.seq : [...at.seq].reverse());
       });
     });
     return true;

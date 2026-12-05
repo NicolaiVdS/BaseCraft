@@ -97,10 +97,13 @@ test('Query Design: Show Table, relation join, fields, sort, criteria, save, tot
     await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect(doc(page).getByTestId('nav-record-count')).toHaveText('4');
 
-    // closing the tab asks to save the change; saved, the query opens with the outer join's row (no total for Éric)
+    // Ctrl+S in that datasheet saves the query's design (as from Design view): the mark goes, closing no longer asks; the query
+    // opens with the outer join's row (no total for Éric)
+    await page.keyboard.press('Control+s');
+    await page.getByTestId('status-view-design').click();
+    await expect(page.getByTestId('doc-tab-query-Grosses commandes')).not.toContainText('•');
     await page.getByTestId('doc-tab-close-query-Grosses commandes').click();
-    await expect(page.getByTestId('modal')).toBeVisible();
-    await page.getByTestId('modal-btn-yes').click();
+    await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect(page.getByTestId('doc-tab-query-Grosses commandes')).toHaveCount(0);
     await page.getByTestId('nav-item-query-Grosses commandes').dblclick();
     await expect(doc(page).getByTestId('nav-record-count')).toHaveText('4');

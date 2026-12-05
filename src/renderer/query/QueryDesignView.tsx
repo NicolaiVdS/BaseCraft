@@ -32,7 +32,7 @@ import { nameErrorKey } from '../shell/NavPane';
 import { MODAL_SCOPE, modeGuard, registerCommandStates, registerCommands, registerModeGuard, type CommandId } from '../shell/ribbon-model';
 import { Splitter } from '../shell/Splitter';
 import { SPLIT_DEFAULT, loadRatio, pxToRatio, ratioToPx, saveRatio } from '../shell/splitter-model';
-import { unsavedRunSql } from './unsaved-run';
+import { unsavedDesignSave, unsavedRunSql } from './unsaved-run';
 import { JoinDialog } from './JoinDialog';
 import { QbeGrid } from './QbeGrid';
 import { designProblem, editable, pruneInvalid, emptyQbe, fieldEntry, joinKey, outputAll, qbeReducer, type GridColumn, type QbeAction } from './qbe-edit';
@@ -401,6 +401,8 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   // `tab.mode`: back from the unsaved run's datasheet (this view stays mounted behind it), whose unmount cleared the tab's flag
   useEffect(() => { dispatch({ type: 'setDirty', id: tab.id, dirty: model.dirty }); }, [model.dirty, tab.id, tab.mode, dispatch]);
   useEffect(() => () => { void dispatch({ type: 'setDirty', id: tab.id, dirty: false }); }, [tab.id, dispatch]);
+  // the datasheet run on top of this design (unsaved run) saves it on Ctrl+S, the Quick Access Toolbar and File > Save
+  useEffect(() => { if (builder) return; unsavedDesignSave.set(tab.id, () => cmds.current.save()); return () => { unsavedDesignSave.delete(tab.id); }; }, [tab.id]);
 
   const message = (messageKey: string, params?: object) => modal.confirm({ titleKey: 'dialog.errorTitle', messageKey, params, buttons: ['ok'] });
   const askName = (initial: string) => modal.prompt({
@@ -504,6 +506,7 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
       if (!descFailed) { set({ type: 'clean' }); savedModel.current = m; }
       if (live.current.view === 'sql') setSql(text);
       setState({ ...s, original: name });
+      unsavedRunSql.delete(doc.id); // saved: the datasheet behind runs the saved query
       loaded.current = { name, token: doc.reloadToken + 1 }; // objectSaved bumps it: this save needs no reload
       dispatch(isNew ? { type: 'objectSaved', kind: 'query', name, tabId: doc.id } : { type: 'objectSaved', kind: 'query', name });
       if (descFailed) { await descFailed(); return false; }

@@ -16,7 +16,8 @@ export default defineConfig({
     // Many tests open real base files (lock, journal, synchronous=FULL; src/main, src/shared/expr/sql): under a full parallel run,
     // disk contention (and the Windows scan of new temp files), not a race, can push one past vitest's 5 s default.
     // GitHub's Windows runner (Defender scanning each new temp file) runs some files 2–4× slower: CI gets more room.
-    testTimeout: process.env.CI ? 60_000 : 15_000, hookTimeout: process.env.CI ? 60_000 : 15_000,
+    // Local runs too: a loaded machine (other sessions' test runs) pushed 15 s hooks past their limit with the suite passing alone.
+    testTimeout: 60_000, hookTimeout: 60_000,
     benchmark: { include: ['tests/bench/**/*.bench.ts'], exclude },
   },
 });

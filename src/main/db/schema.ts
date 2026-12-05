@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { purgeOrphanSets } from './attachments';
 import { inTransaction } from './tx';
+import { parseObject } from './props';
 import { readOptions, updateOptions } from './file-format';
 import { navForget, navRename } from './navigation';
 import { isLinkName } from '../links/store';
@@ -147,15 +148,6 @@ export function createTableStatements(design: TableDesign, fks: string[] = []): 
 }
 
 // ---------- helpers ----------
-
-function parseObject(s: unknown): Record<string, unknown> {
-  try {
-    const v: unknown = JSON.parse(String(s));
-    return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 interface Column { cid: number; name: string; type: string; notnull: number; pk: number }
 function columns(db: DatabaseSync, table: string): Column[] {

@@ -10,7 +10,7 @@ import { FUNCTION_TABLE } from '../../shared/expr/catalog';
 import { toCanonical, toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { withUserFunctions } from '../../shared/expr/user-functions';
 import { parsePythonCall, pythonCallFunctions } from '../../shared/python/call-text';
-import { columnWidthsText, isValidObjectName, parseColumnWidths, sameName } from '../../shared/field-types';
+import { columnWidthsText, isValidObjectName, parseColumnWidths } from '../../shared/field-types';
 import type { TFunction } from 'i18next';
 import type { Theme } from '../../shared/design/theme';
 import { resolveFont, resolveThemeFont } from '../../shared/fonts';

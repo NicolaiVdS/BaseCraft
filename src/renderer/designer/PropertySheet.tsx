@@ -14,7 +14,7 @@ export { ColorEditor };
 import { readEvent, sectionName, type EventName } from '../../shared/design/events';
 import { EVENT_PROCEDURE, procedureName } from '../../shared/python/code-behind';
 import { ensureCodeBehind } from './code-module';
-import { flattenControls, type ControlDef, type SectionDef } from '../../shared/design/model';
+import { flattenControls, type SectionDef } from '../../shared/design/model';
 import type { CellRef } from '../../shared/design/layout';
 import { PROPERTY_CATALOG, type PropertyDescriptor } from '../../shared/design/properties';
 import { EMBEDDED_FONTS, isThemeFontRef } from '../../shared/fonts';

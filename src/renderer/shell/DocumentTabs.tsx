@@ -2,7 +2,7 @@
 import { AppWindow, FileCode2, FileSearch, FileText, Network, Table, X, Zap, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isServerKind, type TableSummary } from '../../shared/api';
-import { hosted, isPopup, type AppAction, type AppState, type DocKind, type DocTab } from '../state/app-state';
+import { hosted, isPopup, type AppState, type DocKind, type DocTab } from '../state/app-state';
 import { docTabId, showsKind } from './doc-tab-ids';
 import { DocumentView } from './document-views';
 import { inertRef, setModalTabSlot, useModalTab } from './modal-tab';

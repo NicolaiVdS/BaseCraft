@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type {
-  ActionResult, AutoCorrectReport, PropertyItem, PropertyUpdate, CascadeChild, CompactResult, DeleteResult, QueryRef, RunActionOptions, FieldFilter, LinkFileInfo, LinkInfo, LinkResult, LinkState, LogLabels, LookupData, LookupRow, NameChange, ObjectKind, ObjectSummary, ObjRef, OpResult, Relation,
+  ActionResult, AutoCorrectReport, PropertyItem, PropertyUpdate, CascadeChild, CompactResult, DeleteResult, QueryRef, RunActionOptions, FieldFilter, LinkFileInfo, LinkInfo, LinkResult, LinkState, LogLabels, LookupData, NameChange, ObjectKind, ObjectSummary, ObjRef, OpResult, Relation,
   RelationResult, RelationsLayout, RenameResult, RowRef, SaveTableRequest, SaveTableResult, ServerLinkInfo, SessionState, SplitResult,
 } from '../shared/api';
 import type { RecordSourceRef, SourceField, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from '../shared/record-source';

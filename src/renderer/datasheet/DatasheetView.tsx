@@ -21,6 +21,7 @@ import type { DocViewProps } from '../shell/DocumentTabs';
 import { ExpressionBuilder } from '../expr/ExpressionBuilder';
 import { bcErrorCode, useErrorDialog, useModal } from '../shell/Modal';
 import { chooseMoreExport, exportSource } from '../exchange/export';
+import { unsavedDesignSave } from '../query/unsaved-run';
 import type { ExportFormat } from '../../shared/exchange';
 import { commandAnchor, registerCommands, registerCommandStates, registerModeGuard, type CommandId } from '../shell/ribbon-model';
 import { RibbonPopup } from '../designer/RibbonPopup';
@@ -1277,7 +1278,10 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   // pour qu'une fermeture pendant celle-ci ne repose pas la question (échec : rendues, la question reviendra)
   const save = async () => {
     flushCellEditor();
-    if (!(await commitRow(true)) || !layoutOk() || (!Object.keys(dragged.current).length && !layoutChanged())) return;
+    if (!(await commitRow(true))) return;
+    const design = unsavedDesignSave.get(live.current.tab.id);   // a query's design kept behind this sheet (its unsaved run): saved instead
+    if (design) { await design(); return; }
+    if (!layoutOk() || (!Object.keys(dragged.current).length && !layoutChanged())) return;
     const w = dragged.current;
     dragged.current = {};
     if (!(await saveLayout(w))) dragged.current = { ...w, ...dragged.current };

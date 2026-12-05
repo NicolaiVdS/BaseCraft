@@ -195,13 +195,6 @@ export function* readRecords(path: string, o: ReadOptions, progress?: (done: num
   }
 }
 
-export function take<T>(it: Iterable<T>, n: number): T[] {
-  const out: T[] = [];
-  if (n <= 0) return out;
-  for (const x of it) { out.push(x); if (out.length >= n) break; } // break : le générateur ferme le fichier
-  return out;
-}
-
 const CANDIDATES = ['\t', ';', ',', ' '];
 
 /** Séparateur dont le nombre de champs (≥ 2) est le même sur au moins 80 % des lignes ; null sinon. */

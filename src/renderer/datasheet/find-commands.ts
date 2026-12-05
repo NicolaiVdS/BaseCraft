@@ -4,7 +4,6 @@ import type { FindOptions } from '../form/form-instances';
 import type { CommandHandlers } from '../shell/ribbon-model';
 
 export type GoTo = 'first' | 'previous' | 'next' | 'last' | 'new';
-export type SelectWhat = 'record' | 'all';
 
 /** The row Go To lands on (`current`: the selected row, null without one; `count`: saved records), or 'new' for the new record. */
 export function goToRow(where: GoTo, current: number | null, count: number): number | 'new' | null {

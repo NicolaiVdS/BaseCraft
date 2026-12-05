@@ -2,7 +2,6 @@
 import { foldName, isValidObjectName, sameName } from '../field-types';
 import type { RecordSourceRef } from '../record-source';
 
-export type Unit = 'twip';   // stockage en twips (1 cm = 567), affichage en cm
 export type SectionKind = 'formHeader' | 'detail' | 'formFooter'
   | 'reportHeader' | 'pageHeader' | 'groupHeader' | 'groupFooter' | 'pageFooter' | 'reportFooter';
 export type ControlKind = 'label' | 'textBox' | 'checkBox' | 'optionGroup' | 'optionButton' | 'comboBox' | 'listBox'
