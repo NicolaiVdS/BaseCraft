@@ -9,6 +9,7 @@ import type { DisplayContext } from '../../shared/expr/localize';
 import type { PassThroughProps } from '../../shared/query/ast';
 import type { QbeDesign, QbeKind } from '../../shared/query/qbe';
 import type { ServerKind } from '../../shared/api';
+import { OdbcPickDialog } from '../links/OdbcImportDialog';
 import { ServerLinkDialog, serverTitle } from '../links/ServerLinkDialog';
 import { SERVER_PRODUCTS } from '../shell/Modal';
 import { MAX_DESCRIPTION } from '../shell/ObjectProperties';
@@ -146,7 +147,7 @@ export function PassThroughPropertiesDialog({ initial, servers, retitle, onClose
   const [returnsRecords, setReturnsRecords] = useState(pt.returnsRecords);
   const [timeout, setTimeoutText] = useState(String(pt.params?.timeout ?? 60));
   const [error, setError] = useState(false);
-  const [picking, setPicking] = useState<ServerKind | null>(null);
+  const [picking, setPicking] = useState<ServerKind | 'odbc' | null>(null);
   const { options, selected } = serverOptions(server, servers);
   const ok = () => {
     const n = /^\d+$/.test(timeout) ? Number(timeout) : -1;
@@ -154,7 +155,7 @@ export function PassThroughPropertiesDialog({ initial, servers, retitle, onClose
     onClose({ description, passThrough: { kind: server?.kind ?? pt.kind, params: server && { ...server.params, timeout: n }, returnsRecords } });
   };
   /** The server `kind`'s connection dialog closed: its params (the kind it connected to, inspectServer(kind)), else unchanged. */
-  const picked = (kind: ServerKind, v: true | Record<string, unknown> | null) => {
+  const picked = (kind: ServerKind | 'odbc', v: true | Record<string, unknown> | null) => {
     retitle?.(null);
     setPicking(null);
     if (!v || v === true) return;
@@ -166,7 +167,8 @@ export function PassThroughPropertiesDialog({ initial, servers, retitle, onClose
     // that kind only (never another engine's host and port)
     return (
       <div onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); picked(picking, null); } }}>
-        <ServerLinkDialog kind={picking} initial={server?.kind === picking ? server.params : undefined} pick onClose={(v) => picked(picking, v)} />
+        {picking === 'odbc' ? <OdbcPickDialog onClose={(v) => picked('odbc', v)} />
+          : <ServerLinkDialog kind={picking} initial={server?.kind === picking ? server.params : undefined} pick onClose={(v) => picked(picking, v)} />}
       </div>
     );
   }
@@ -179,12 +181,13 @@ export function PassThroughPropertiesDialog({ initial, servers, retitle, onClose
       <label className="modal-field">
         <span>{t('query.passThrough.connection')}</span>
         <select data-testid="pt-props-connection" value={selected < 0 ? '' : String(selected)} onChange={(e) => {
-          const other = KINDS.find((k) => e.target.value === `other:${k}`);
-          if (other) { retitle?.(serverTitle(other)); setPicking(other); } else if (e.target.value) { const o = options[Number(e.target.value)]!; setServer({ kind: o.kind, params: o.params }); }
+          const other = [...KINDS, 'odbc' as const].find((k) => e.target.value === `other:${k}`);
+          if (other) { retitle?.(other === 'odbc' ? 'import.odbc.title' : serverTitle(other)); setPicking(other); } else if (e.target.value) { const o = options[Number(e.target.value)]!; setServer({ kind: o.kind, params: o.params }); }
         }}>
           {selected < 0 && <option value="" />}
           {options.map((s, i) => <option key={i} value={i}>{s.label}</option>)}
           {KINDS.map((k) => <option key={k} value={`other:${k}`}>{t('query.passThrough.otherServerKind', { product: SERVER_PRODUCTS.get(k) })}</option>)}
+          <option value="other:odbc">{t('query.passThrough.otherOdbc')}</option>
         </select>
       </label>
       <label className="modal-field">

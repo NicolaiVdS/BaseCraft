@@ -796,7 +796,7 @@ export interface BasecraftApi {
      *  the main process for the session and, when `remember` and a keyring exists, on this workstation (G2). Never sent back. */
     login(key: string, user: string, password: string, remember: boolean): Promise<boolean>;
     /** The login dialog's defaults: the stored user, else the source's; the server's label; whether « Mémoriser » is offered. */
-    loginInfo(key: string): Promise<{ user: string; label: string; canRemember: boolean }>;
+    loginInfo(key: string): Promise<{ user: string; label: string; canRemember: boolean; allowEmpty?: boolean }>;
     /** C4 Task 12, the server link dialog: logs in with `params`' user and `password` (a refused login rejects
      *  bc:linkUnavailable|needsLogin|<key>, never prompts) and lists the server's tables; the login is then kept as `login`'s. */
     inspectServer(kind: ServerKind, params: unknown, password: string, remember: boolean): Promise<ServerLinkInfo>;
@@ -822,7 +822,7 @@ export interface BasecraftApi {
     /** The data source names of this computer. */
     dsns(): Promise<string[]>;
     /** Connects; rejects `bc:odbc|failed|…` or `bc:odbc|unavailable|…`. `tables` as the server import's dialog lists them. */
-    inspect(req: OdbcRequest): Promise<{ label: string; tables: ServerLinkInfo['tables'] }>;
+    inspect(req: OdbcRequest, remember?: boolean): Promise<{ label: string; tables: ServerLinkInfo['tables']; connection: string; user: string }>;
     /** `names`: inspect's names. Same progress event as the other imports (no Stop: a table is read whole first). */
     run(req: OdbcRequest, names: string[]): Promise<ServerImportResult>;
     /** D1: links `names` read-only instead of copying them (the rows are read now, and again by Refresh Link); the login stays in memory. */

@@ -2528,6 +2528,7 @@
       "noConnection": "请在属性表中选择查询的服务器（连接）。",
       "connection": "连接",
       "otherServerKind": "其他 {{product}} 服务器…",
+      "otherOdbc": "其他 ODBC 数据源…",
       "returnsRecords": "返回记录",
       "timeout": "ODBC 超时",
       "badTimeout": "请输入 0（无限制）到 3600 之间的秒数。"
@@ -3346,7 +3347,7 @@
 
       "skipped": "未导入的列（{{table}}）：{{names}}。"
     },
-    "odbc": { "title": "从 ODBC 数据库导入", "dsn": "数据源 (DSN)", "connection": "或连接字符串", "modeImport": "将源数据导入当前数据库的新表中", "modeLink": "通过创建链接表来链接到数据源" },
+    "odbc": { "title": "从 ODBC 数据库导入", "dsn": "数据源 (DSN)", "connection": "或连接字符串", "modeImport": "将源数据导入当前数据库的新表中", "modeLink": "通过创建链接表来链接到数据源", "known": "已知数据源", "newConnection": "新建连接" },
     "sqlite": { "title": "从 SQLite 导入", "failed": "以下表未能导入：{{list}}。" },
     "access": {
       "title": "从 Access 导入",
@@ -3557,6 +3558,9 @@
       "database": "数据库",
       "tls": "加密",
       "tlsVerify": "加密，验证证书（推荐）",
+      "known": "已知服务器",
+      "newConnection": "新建连接",
+      "passwordKnown": "(留空则使用已知密码)",
       "tlsRequire": "加密，不验证证书",
       "tlsTrust": "加密，信任服务器证书",
       "tlsDisable": "不加密",

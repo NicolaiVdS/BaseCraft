@@ -3,7 +3,7 @@
 import { ExprSyntaxError, type Expr } from '../expr/ast';
 import { asciiLower, tokenize, type Token } from '../expr/lexer';
 import { parseExprAt, type ParseOptions } from '../expr/parser';
-import { isReservedName, sameName, type FieldType, type NumberSize } from '../field-types';
+import { isReadableSystemTable, isReservedName, sameName, type FieldType, type NumberSize } from '../field-types';
 import type { CrosstabQuery, FromItem, JoinKind, OrderItem, ParamDecl, Query, SelectItem, SelectQuery } from './ast';
 
 /** SQL words that end an expression or a name: a bare one is never a field, an alias or a source (`[From]` is). Access
@@ -40,10 +40,14 @@ const TYPE_WORDS = new Map(PARAMETER_TYPES.flatMap(([type, size, words]) => word
 const MAX_QUERY_NESTING = 50;
 /** Current query nesting, across the subquery hook: parsing is synchronous, every increment is undone in a `finally`. */
 let level = 0;
+/** True while parsing an action query (INSERT, UPDATE, DELETE): nothing in it, subqueries included, may name a system table. */
+let writing = false;
 
 class SqlParser {
   /** INTO of the SELECT just read (refused in a UNION). */
   private into: Token | undefined;
+  /** Reading context (a SELECT, a TRANSFORM, a subquery): the readable system tables (bc_objects…) may be named. */
+  private reading = false;
   constructor(private toks: Token[], private p: number) {}
 
   private get tok(): Token { return this.toks[this.p]; }
@@ -85,8 +89,8 @@ class SqlParser {
     return t;
   }
   /** A table name: a source, a target or a qualifier, never `bc_*`, `bcx_*` or `sqlite_*`. */
-  private table(t: Token = this.name()): string {
-    if (isReservedName(t.v)) this.err('reservedName', t);
+  private table(t: Token = this.name(), read = this.reading): string {
+    if (isReservedName(t.v) && !(read && isReadableSystemTable(t.v))) this.err('reservedName', t);
     return t.v;
   }
   /** `T.*` at the current token. */
@@ -119,6 +123,9 @@ class SqlParser {
       if (FORBIDDEN.has(w)) this.err('forbiddenStatement', first);
     }
     let body: Query['body'];
+    // a Make-Table (SELECT … INTO) is an action query: it reads no system table either
+    writing = !(this.isWord('select') || this.isWord('transform')) || this.toks.some((x) => x.t === 'id' && x.bare === true && asciiLower(x.v) === 'into');
+    this.reading = !writing;
     if (this.isWord('select')) body = this.selectStatement();
     else if (this.eatWord('transform')) body = this.crosstab();
     else if (this.eatWord('insert')) body = this.insert();
@@ -205,6 +212,7 @@ class SqlParser {
 
   /** The expression parser's subquery hook: SELECT at the current token, one query level deeper. */
   subquery(): { q: SelectQuery; end: number } {
+    this.reading = !writing;
     return this.nested(() => ({ q: this.select(), end: this.p }));
   }
 
@@ -228,7 +236,7 @@ class SqlParser {
     do items.push(this.item()); while (this.eatOp(','));
     const intoTok = this.isWord('into') ? this.tok : undefined;
     let into: string | undefined;
-    if (allowInto && this.eatWord('into')) into = this.table();
+    if (allowInto && this.eatWord('into')) into = this.table(this.name(), false);
     this.expectWord('from');
     const from = [this.from()];
     while (this.eatOp(',')) from.push(this.from());
@@ -289,7 +297,7 @@ class SqlParser {
           const q = this.select();
           this.expectOp(')');
           this.eatWord('as');
-          return { k: 'derived', q, alias: this.table() };
+          return { k: 'derived', q, alias: this.table(this.name(), false) };
         }
         const f = this.from();
         this.expectOp(')');
@@ -298,7 +306,7 @@ class SqlParser {
     }
     const name = this.table();
     const t = this.tok;
-    if (this.eatWord('as') || (t.t === 'id' && !(t.bare && SQL_WORDS.has(asciiLower(t.v))) && !this.ownerAccess())) return { k: 'source', name, alias: this.table() };
+    if (this.eatWord('as') || (t.t === 'id' && !(t.bare && SQL_WORDS.has(asciiLower(t.v))) && !this.ownerAccess())) return { k: 'source', name, alias: this.table(this.name(), false) };
     return { k: 'source', name };
   }
 
@@ -384,5 +392,7 @@ function noComments(toks: Token[]): Token[] {
 
 /** BaseCraft SQL -> query tree. Throws ExprSyntaxError (code, span in the text). */
 export function parseSql(text: string): Query {
-  return new SqlParser(noComments(tokenize(text)), 0).query();
+  try {
+    return new SqlParser(noComments(tokenize(text)), 0).query();
+  } finally { writing = false; }
 }

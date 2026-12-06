@@ -31,7 +31,8 @@ export interface Query { params: ParamDecl[]; body: SelectQuery | UnionQuery | I
 /** A select, union or crosstab query (it has a datasheet), not an action query. */
 export const isSelectBody = ({ body }: Query): boolean => body.k === 'union' || body.k === 'crosstab' || (body.k === 'select' && body.into === undefined);
 /** Definition stored in `bc_objects` for a query; unknown keys are kept. */
-/** C6 R2, R3: a pass-through's connection (the connector's params, never a password) and Returns Records. */
-export interface PassThroughProps { kind: ServerKind; params: Record<string, unknown>; returnsRecords: boolean }
+/** C6 R2, R3: a pass-through's connection (the connector's params, never a password) and Returns Records. 'odbc': `params` is
+ *  { connection (no PWD), user, label, timeout } (an ODBC source, driven by src/main/import/odbc.ts). */
+export interface PassThroughProps { kind: ServerKind | 'odbc'; params: Record<string, unknown>; returnsRecords: boolean }
 export interface QueryDefinition { formatVersion: '1.0' | '2.0'; sql: string; layout?: QbeLayout; passThrough?: PassThroughProps; [unknownKey: string]: unknown }
 export interface QbeLayout { tables: Record<string /* alias */, { x: number; y: number }>; widths?: number[] }

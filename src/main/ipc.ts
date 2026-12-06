@@ -949,23 +949,24 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.linksUnlock, (p, pw) => { const path = unlockPath(p); return need().unlockAccess(path, accessPassword(pw), chosenLinks.has(path) || chosenBackEnds.has(path)); });
   // C4 R10: data too (the Runtime logs in). The password goes to the data process and the store, never back to the renderer.
   handle(CH.linksLogin, async (k, u, pw, r) => {
-    const key = serverKey(k); const user = loginUser(u); const password = accessPassword(pw); const remember = bool(r);
+    const key = serverKey(k); const odbc = ODBC_KEY.test(key); const remember = bool(r);
+    // an ODBC source may take no login at all (a DuckDB or SQLite DSN): empty user and password are answers
+    const user = odbc && u === '' ? '' : loginUser(u); const password = odbc && pw === '' ? '' : accessPassword(pw);
     const ok = await need().login(key, user, password);
-    // an ODBC login (D1) lives in the session: never remembered
-    if (ok) { credentials.set(key, { user, password }, remember && !ODBC_KEY.test(key)); pushed.add(key); } else { credentials.forget(key); pushed.delete(key); } // M6
+    if (ok) { credentials.set(key, { user, password }, remember); pushed.add(key); } else { credentials.forget(key); pushed.delete(key); } // M6
     return ok;
   });
   handle(CH.linksLoginInfo, async (k) => {
     const key = serverKey(k);
     const d = await need().loginDefaults(key);
-    return { user: credentials.user(key) ?? d.user, label: d.label, canRemember: credentials.canStore() && !ODBC_KEY.test(key) };
+    return { user: credentials.user(key) ?? d.user, label: d.label, canRemember: credentials.canStore(), allowEmpty: ODBC_KEY.test(key) };
   });
   // C4 Task 12, design: the server link dialog. Its login, accepted, is kept as `linksLogin` keeps one (R10, G2).
   handle(CH.linksInspectServer, async (k, p, pw, r) => {
-    const kind = serverKind(k); const params = serverParams(kind, p) as { user: string }; const password = accessPassword(pw); const remember = bool(r);
+    const kind = serverKind(k); const params = serverParams(kind, p) as { user: string }; const remember = bool(r);
+    const password = pw === '' ? '' : accessPassword(pw); // '' (B1, a known server picked): the login this session or the keyring already holds for the key
     const info = await need().inspectServer(kind, params, params.user, password);
-    credentials.set(info.key, { user: params.user, password }, remember);
-    pushed.add(info.key); // db-host keeps the dialog's accepted login too
+    if (password !== '') { credentials.set(info.key, { user: params.user, password }, remember); pushed.add(info.key); } // db-host keeps the dialog's accepted login too
     return info;
   });
   handle(CH.linksCreateServer, (k, p, n) => {
@@ -991,7 +992,12 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   });
   // C4: External Data › Import › ODBC Database. The script's path is the main process's own.
   handle(CH.odbcDsns, () => need().odbcDsns(odbcScript()));
-  handle(CH.odbcInspect, (r) => need().inspectOdbc(odbcRequest(r), odbcScript()));
+  handle(CH.odbcInspect, async (r, rem) => { // B3: the login that worked is kept as a server's is (the keyring only on « Mémoriser »)
+    const req = odbcRequest(r); const remember = rem === undefined ? false : bool(rem);
+    const { key, ...info } = await need().inspectOdbc(req, odbcScript());
+    if (req.password !== '') { credentials.set(key, { user: req.user, password: req.password }, remember); pushed.add(key); } // typed here: kept (a known login was not retyped)
+    return info;
+  });
   handle(CH.odbcRun, async (r, n) => {
     const req = odbcRequest(r); const names = nameList(n);
     await whenIdle();

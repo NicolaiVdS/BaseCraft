@@ -77,9 +77,10 @@ it('left join keeps unmatched parents', () => expect(run('SELECT Nom FROM Client
 it('saved query as source', () => { /* QLyon = SELECT * FROM Clients WHERE Ville = "Lyon" */ expect(run('SELECT Count(*) FROM QLyon')).toEqual([[2]]); });
 it('computed values come back in stored form', () => expect(run('SELECT Le + 1, [Le] > #2026-10-04# FROM Commandes WHERE [N°] = 2')).toEqual([['2026-10-06 00:00:00', 1]]));
 it('authorizer is a second line of defence', () => {
-  for (const sql of ['SELECT * FROM bc_meta', 'SELECT * FROM "BC_OBJECTS"', 'SELECT * FROM sqlite_master', 'ATTACH \'x\' AS y', 'PRAGMA user_version',
+  for (const sql of ['SELECT * FROM bc_resources', 'SELECT * FROM "BC_ATTACHMENTS"', 'DELETE FROM bc_objects', 'UPDATE bc_meta SET value = 1', 'SELECT * FROM sqlite_master', 'ATTACH \'x\' AS y', 'PRAGMA user_version',
     'CREATE TABLE z (a)', 'DROP TABLE Clients', 'SELECT load_extension(\'x\')', 'SELECT sqlite_version()', 'DELETE FROM bc_relations'])
     expect(() => authorizedPrepare(db, sql)).toThrow(/bc:invalidQuery/);
+  expect(() => authorizedPrepare(db, 'SELECT * FROM "BC_OBJECTS"')).not.toThrow(); // readable system table
   expect(() => authorizedPrepare(db, 'SELECT count(*) FROM "Clients"')).not.toThrow();
   expect(() => authorizedPrepare(db, 'SELECT row_number() OVER () FROM "Clients"')).not.toThrow();
   expect(() => authorizedPrepare(db, 'SELECT bc_fold("Nom") FROM "Clients"')).not.toThrow();

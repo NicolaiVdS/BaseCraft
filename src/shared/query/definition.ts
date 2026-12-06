@@ -49,7 +49,12 @@ export function parseQueryDefinition(def: unknown): QueryDefinition {
 export function passThroughOf(def: unknown): PassThroughProps | null {
   if (!isObject(def) || typeof def.formatVersion !== 'string' || !/^2\.\d+$/.test(def.formatVersion)) return null;
   const p = def.passThrough;
-  if (!isObject(p) || typeof p.kind !== 'string' || !isServerKind(p.kind) || !isObject(p.params) || 'password' in p.params || typeof p.returnsRecords !== 'boolean') return null;
+  if (!isObject(p) || typeof p.kind !== 'string' || !(isServerKind(p.kind) || p.kind === 'odbc') || !isObject(p.params) || 'password' in p.params || typeof p.returnsRecords !== 'boolean') return null;
+  // an ODBC source: its connection string (never a PWD), user, label and timeout; an older BaseCraft reads this kind as an invalid query (formatVersion stays 2.0)
+  if (p.kind === 'odbc') {
+    const q = p.params;
+    if (typeof q.connection !== 'string' || !q.connection.trim() || /(^|;)\s*(PWD|Password)\s*=/i.test(q.connection) || typeof q.user !== 'string' || typeof q.label !== 'string' || typeof q.timeout !== 'number') return null;
+  }
   return p as unknown as PassThroughProps;
 }
 

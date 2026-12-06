@@ -13,10 +13,10 @@ import type {
 } from '../shared/api';
 import type { RecordSourceRef, SourceField, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from '../shared/record-source';
 import type { CellInput, SqlValue } from '../shared/coerce';
-import { defaultProps, foldName, isCalculated, lookupOf, quoteIdent, sameName, serverComputed, shownColumns, validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../shared/field-types';
+import { defaultProps, foldName, isCalculated, isReservedName, lookupOf, quoteIdent, sameName, serverComputed, shownColumns, validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../shared/field-types';
 import { sanitizeTableName, type ImportField, type ImportPlan, type ImportProgress, type ImportResult, type ImportSpec, type TextPreview } from '../shared/import-text';
 import type { OdbcRequest } from '../shared/odbc';
-import { CACHE_TEXTS, connectionString, defaultRunner, importOdbcTable, linkConnection, odbcLabel, splitPassword, type OdbcRunner, type OdbcTable } from './import/odbc';
+import { CACHE_TEXTS, connectionString, defaultRunner, importOdbcTable, linkConnection, odbcCredKey, odbcLabel, odbcNativeResult, splitPassword, type OdbcRunner, type OdbcTable } from './import/odbc';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from '../shared/migrate';
 import { localeInfo, type LocaleInfo } from '../shared/locale-format';
 import { alterTable } from './db/alter';
@@ -33,7 +33,7 @@ import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceE
 import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRows, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
-  getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, tableDesign, usableProps, ViewBrokenError, type TableSummary,
+  getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, usableProps, ViewBrokenError, type TableSummary,
 } from './db/schema';
 import { splitDatabase } from './db/split';
 import { importTables } from './migrate/import';
@@ -87,7 +87,7 @@ import {
   type ExcelLinkProps, type LinkRow, type SourceRow, type TextLinkProps,
 } from './links/store';
 import { CONNECTORS, isServerKind, type ConnectorRegistry } from './connectors/registry';
-import { linkedAs, type Connection, type Connector, type RemoteTable, type ServerKind } from './connectors/connector';
+import { linkedAs, type Connection, type Connector, type NativeResult, type RemoteTable, type ServerKind } from './connectors/connector';
 import { isLost, RemoteSources } from './connectors/remote-sources';
 import {
   degradedSource, fieldNames, remoteAutoLookup, remoteDelete, remoteHasValue, remoteInsert, remotePageSource, remoteSaveSource, remoteTableRef, remoteUpdate, rowSourceOf,
@@ -129,6 +129,9 @@ const odbcParams = (s: SourceRow): { connection: string; user: string; label: st
   const p = (s.params ?? {}) as Record<string, unknown>;
   return { connection: typeof p.connection === 'string' ? p.connection : '', user: typeof p.user === 'string' ? p.user : '', label: typeof p.label === 'string' ? p.label : '' };
 };
+
+/** The credential key of an ODBC source (links and pass-throughs): bound to its connection string and user, never to the source's id. */
+const odbcSourceKey = (x: SourceRow): string => odbcCredKey(odbcParams(x).connection, odbcParams(x).user);
 
 /** The table a link reads in its source's connection: a text or Excel link's copy holds it under the link's name (its remote name is the file or sheet). */
 const cacheTable = (l: LinkRow): string => (l.file ? l.name.normalize('NFC') : l.remote);
@@ -184,7 +187,14 @@ export class Session {
   /** C4: the server sources' connections and credentials. */
   private readonly remote: RemoteSources;
   /** D1: the logins of the ODBC sources (by source id) of this session: never written, never pushed from the store. */
-  private readonly odbcCreds = new Map<string, { user: string; password: string }>();
+  private readonly odbcCreds = new Map<string, { user: string; password: string }>(); // by credential key (odbcCredKey)
+  /** The keys whose login was typed in this session (not pushed from the keyring): the only ones a file not trusted may use unasked. */
+  private readonly odbcTyped = new Set<string>();
+  /** D1: the sources whose tables are loaded this session; the ones a login (typed, remembered or none) was tried for without a prompt. */
+  private readonly odbcLoaded = new Set<string>();
+  private readonly odbcTried = new Set<string>();
+  /** The ODBC pass-through running: Stop aborts it (kills the runner's child). */
+  private odbcAbort: AbortController | null = null;
   /** R16: moves on every dataStamp() while a server connection is open. */
   private remoteTicks = 0;
   /** C6 R1, R7: each pass-through's last result, by foldName; dropped when the query is saved, renamed or deleted, and at close.
@@ -471,7 +481,7 @@ export class Session {
   }
   /** A local table or query of a link's name wins (an older BaseCraft may have made one): that link is unusable until the local
    *  object is renamed. */
-  private shadowed(front: DatabaseSync, name: string): boolean { return isTableName(front, name) || isQueryName(front, name); }
+  private shadowed(front: DatabaseSync, name: string): boolean { return isReservedName(name) || isTableName(front, name) || isQueryName(front, name); }
   /** The link `name` stands for, unless a local object of that name wins. */
   private linkOf(name: string): LinkRow | undefined {
     const front = this.conn();
@@ -510,6 +520,8 @@ export class Session {
       catalog: {
         table: (name) => {
           if (isTableName(front, name)) return tableDesign(front, name);
+          const system = systemTableDesign(front, name); // bc_objects…: read only, never a link
+          if (system) return system;
           const link = this.linkOf(name);
           if (!link) return null;
           const server = this.serverRow(link.sourceId);
@@ -854,7 +866,7 @@ export class Session {
     }
     const c = conn();
     const state = c.db && !isTableName(c.db, cacheTable(l)) ? 'missingTable' : c.state;
-    return { name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
+    return { name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(kind === ODBC ? { params: odbcParams(s!) } : {}), ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
       ...(c.shared ? { shared: true as const } : {}) };
   }
   /** Closes the sources of `ids` no link uses any more (their locks released); linkedLocks follows. */
@@ -923,7 +935,7 @@ export class Session {
    *  has none: needsLogin, as a server's; opening the table asks it). Another error: cannotConnect with that `error`. */
   private async refreshOdbc(l: LinkRow): Promise<LinkInfo> {
     const info = (state?: LinkState, error?: string): LinkInfo => ({ ...this.linkInfo(findLink(this.conn(), l.name) ?? l, () => this.source(l.sourceId)), ...(state ? { state } : {}), ...(error ? { error } : {}) });
-    if (!this.odbcCreds.has(l.sourceId)) return info('needsLogin');
+    if (!this.odbcUsable(l.sourceId)) return info('needsLogin');
     try {
       await this.loadOdbc(l.sourceId);
     } catch (e) {
@@ -933,13 +945,42 @@ export class Session {
     }
     return info();
   }
+  /** The source `id`'s credential key ('' for none). */
+  private odbcKeyOfSource(id: string): string {
+    const s = sourceRows(this.conn()).find((x) => x.id === id && x.kind === ODBC);
+    return s ? odbcSourceKey(s) : '';
+  }
+  /** A login this session may use for the source without asking: one typed here, or a remembered one in a file the user trusts. */
+  private odbcUsable(id: string): boolean {
+    const key = this.odbcKeyOfSource(id);
+    return this.odbcCreds.has(key) && (this.trusted || this.odbcTyped.has(key));
+  }
   /** D1: the in-memory copy of the tables the links of source `id` stand for, read with the login of this session. */
   private async loadOdbc(id: string): Promise<void> {
     const s = sourceRows(this.conn()).find((x) => x.id === id);
-    const cred = this.odbcCreds.get(id);
+    const cred = this.odbcCreds.get(this.odbcKeyOfSource(id));
     if (!s || !cred) throw new Error('bc:invalidArgument');
     const items = linkRows(this.conn()).filter((l) => l.sourceId === id && l.odbc).map((l) => ({ name: l.name, table: l.odbc!.table, schema: l.odbc!.schema }));
     this.links.setOdbc(id, await this.odbcCache(linkConnection(odbcParams(s).connection, cred.user, cred.password), items, this.odbcRunner()));
+    this.odbcLoaded.add(id);
+  }
+  /** Without a prompt (before every request, freshenFileLinks): the sources whose login is known (remembered, pushed by main) are loaded;
+   *  a source linked with no user, in a file the user trusts, connects with the empty login. In a file not trusted nothing is used unasked
+   *  except a login typed in this session. A read that fails leaves the login prompt
+   *  (the stored login is dropped: main forgets it at the needsLogin refusal). Never throws. */
+  private async freshenOdbc(): Promise<void> {
+    const todo = sourceRows(this.conn()).filter((x) => x.kind === ODBC && !this.odbcLoaded.has(x.id) && !this.odbcTried.has(x.id));
+    for (const x of todo) {
+      const key = odbcSourceKey(x);
+      const known = this.odbcUsable(x.id);
+      if (!known && !(this.trusted && odbcParams(x).user === '')) continue; // a remembered login of a file not trusted is asked, never used
+      this.odbcTried.add(x.id);
+      if (!known) this.odbcCreds.set(key, { user: '', password: '' });
+      try { await this.loadOdbc(x.id); } catch (e) {
+        if (!known || !this.odbcTyped.has(key)) this.odbcCreds.delete(key);
+        if (!(e instanceof Error && e.message.startsWith('bc:'))) console.error(e);
+      }
+    }
   }
   private odbcRunner(): OdbcRunner { return this.deps.odbcRunner ?? defaultRunner(this.deps.odbcScript ?? ''); }
   /** One in-memory SQLite (query_only, as an Access link's) holding `items`, each read through the ODBC runner. */
@@ -959,8 +1000,9 @@ export class Session {
   /** D1: External Data > ODBC Database > Link: `names` (inspectOdbc's) linked, read-only, to the tables of the source. Their rows are
    *  read now and kept in memory for the session (Refresh Link reads them again); the connection string is stored without its
    *  password, the login only in this session. One the source no longer lists: missingTables, nothing linked. */
-  async linkOdbcTables(req: OdbcRequest, names: string[], script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<LinkResult> {
+  async linkOdbcTables(r: OdbcRequest, names: string[], script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<LinkResult> {
     const front = this.writeDb();
+    const req = this.knownLogin(r);
     const found = await runner.tables(connectionString(req));
     const offered = this.freeNames(found.map((t) => sanitizeTableName(t.name, 'Table')));
     const wanted = names.filter((n, i) => names.findIndex((m) => sameName(m, n)) === i);
@@ -973,18 +1015,33 @@ export class Session {
     const cache = await this.odbcCache(linkConnection(base, cred.user, cred.password), items, runner); // nothing is stored when the read fails
     try {
       const id = addOdbcLinks(front, { connection: base, user: req.user, label: odbcLabel(req) }, items);
-      this.odbcCreds.set(id, cred);
+      const key = odbcCredKey(base, req.user);
+      this.odbcCreds.set(key, cred); this.odbcTyped.add(key);
       this.links.setOdbc(id, cache);
+      this.odbcLoaded.add(id);
     } catch (e) { cache.close(); throw e; }
     return { ok: true };
   }
-  /** D1: the login dialog's answer for an ODBC source (key `odbc://<id>`): its tables read with it (true); a login the source
-   *  refuses (bc:odbc|failed|...) is false; anything else rejects. */
-  private async loginOdbc(id: string, user: string, password: string): Promise<boolean> {
-    const had = this.odbcCreds.get(id);
-    this.odbcCreds.set(id, { user, password });
-    try { await this.loadOdbc(id); return true; } catch (e) {
-      if (had) this.odbcCreds.set(id, had); else this.odbcCreds.delete(id);
+  /** D1: the login dialog's answer for an ODBC key (`odbc://<hash of string and user>`): the tables of every source with that key read
+   *  with it (true); a login the source refuses (bc:odbc|failed|...) is false; anything else rejects. A pass-through's key with no
+   *  source: the login is tried on the source's tables list. */
+  private async loginOdbc(key: string, user: string, password: string): Promise<boolean> {
+    const sources = sourceRows(this.conn()).filter((x) => x.kind === ODBC && odbcSourceKey(x) === key);
+    if (!sources.length) {
+      const pt = this.odbcPassThroughs().find((p) => odbcCredKey(p.connection, p.user) === key);
+      if (!pt) throw new Error('bc:invalidArgument');
+      try { await this.odbcRunner().tables(linkConnection(pt.connection, user, password)); } catch (e) {
+        if (e instanceof Error && e.message.startsWith('bc:odbc|failed|')) return false;
+        throw e;
+      }
+      this.odbcCreds.set(key, { user, password }); this.odbcTyped.add(key);
+      return true;
+    }
+    for (const x of sources) this.odbcTried.add(x.id);
+    const had = this.odbcCreds.get(key);
+    this.odbcCreds.set(key, { user, password });
+    try { for (const x of sources) await this.loadOdbc(x.id); this.odbcTyped.add(key); return true; } catch (e) {
+      if (had) this.odbcCreds.set(key, had); else this.odbcCreds.delete(key);
       if (e instanceof Error && e.message.startsWith('bc:odbc|failed|')) return false;
       throw e;
     }
@@ -1084,6 +1141,7 @@ export class Session {
   /** Builds the copies of the Excel sources whose file changed (before every request: host.ts). Never throws: a build that fails
    *  is not retried until the file changes, and its link reads cannotOpen. */
   async freshenFileLinks(): Promise<void> {
+    await this.freshenOdbc().catch((e) => console.error(e));
     try {
       for (const x of this.links.staleExcel()) {
         try {
@@ -1118,7 +1176,8 @@ export class Session {
       let name = t;
       const chars = [...t];
       const base = (n: number) => (chars.length <= 64 ? chars.slice(0, 64 - String(n).length).join('') : t); // too long: R6's refusal stays
-      for (let i = 1; !free(name); i++) name = `${base(i)}${i}`;
+      // a reserved name (bc_…) is never free whatever its suffix: it stays as is, offered unsupported (reservedName)
+      for (let i = 1; !isReservedName(t) && !free(name); i++) name = `${base(i)}${i}`;
       used.push(name);
       return name;
     });
@@ -1128,7 +1187,7 @@ export class Session {
    *  tables under the names offered. */
   async inspectServer(kind: ServerKind, params: unknown, user: string, password: string): Promise<ServerLinkInfo> {
     const { connector, p } = this.connectorOf(kind, params);
-    const tables = this.offered(await this.remote.probe(connector, p, { user, password }, (c) => c.tables()));
+    const tables = this.offered(await this.remote.probe(connector, p, password === '' ? null : { user, password }, (c) => c.tables())); // no password: the key's (B1)
     return { key: connector.key(p), label: connector.label(p), tables: tables.map((t) => ({
       name: t.name, remote: t.remote, ...(t.schema !== undefined ? { schema: t.schema } : {}), taken: false, readOnly: t.key.length === 0,
       ...(t.skipped.length ? { skipped: t.skipped } : {}), ...(t.unsupported ? { unsupported: t.unsupported } : {}),
@@ -1176,22 +1235,70 @@ export class Session {
    *  `path` must be an Access source of this front-end or the file the link dialog returned (`picked`), else bc:invalidArgument. */
   unlockAccess(path: string, password: string, picked: boolean): boolean { return this.links.unlockAccess(path, password, picked); }
   /** C4 R10: the credential keys of the front-end's server sources; the main process sends the credentials it knows for them. */
-  serverKeys(): string[] { return this.remote.keys(); }
-  setCredential(key: string, user: string, password: string): void { this.remote.setCredential(key, { user, password }); }
+  serverKeys(): string[] {
+    const odbc = [...sourceRows(this.conn()).filter((x) => x.kind === ODBC).map(odbcSourceKey), ...this.odbcPassThroughs().map((p) => odbcCredKey(p.connection, p.user))];
+    return [...this.remote.keys(), ...new Set(odbc)];
+  }
+  setCredential(key: string, user: string, password: string): void {
+    if (ODBC_KEY.test(key)) this.odbcCreds.set(key, { user, password }); // remembered (or typed, pushed again after a Stop): loaded by freshenOdbc
+    else this.remote.setCredential(key, { user, password });
+  }
+  /** The ODBC pass-throughs of the front-end: their params. */
+  private odbcPassThroughs(): { connection: string; user: string; label: string; timeout: number }[] {
+    return passThroughServers(this.conn()).flatMap((p) => (p.kind === 'odbc' ? [p.params as { connection: string; user: string; label: string; timeout: number }] : []));
+  }
+  /** An ODBC pass-through's run (Returns Records yes or no): only in a file the user trusts (an ODBC source with no login would let a
+   *  received file run its SQL on the user's own data source at once); the source's login (needsLogin|<key> without one: the prompt),
+   *  the empty login when the source takes none. `timeout` (the sheet's, 0: none) kills the runner; Stop too. */
+  private async runOdbc(pt: PassThroughProps, sql: string): Promise<NativeResult> {
+    if (!this.trusted) throw new Error('bc:contentDisabled');
+    this.needContent();
+    const p = pt.params as { connection: string; user: string; timeout: number };
+    const key = odbcCredKey(p.connection, p.user);
+    const runner = this.odbcRunner();
+    const abort = (this.odbcAbort = new AbortController()); // Stop reaches the probe as it does the run
+    const opts = { timeoutSec: p.timeout, signal: abort.signal };
+    let cred = this.odbcCreds.get(key);
+    if (!cred) {
+      if (p.user !== '') { this.odbcAbort = null; throw new Error(`bc:linkUnavailable|needsLogin|${key}`); }
+      try { await runner.tables(linkConnection(p.connection, '', ''), opts); } catch (e) {
+        if (this.odbcAbort === abort) this.odbcAbort = null;
+        if (e instanceof Error && e.message.startsWith('bc:odbc|failed|')) throw new Error(`bc:linkUnavailable|needsLogin|${key}`, { cause: e });
+        const timeout = e instanceof Error ? /^bc:timeout\|(.*)$/.exec(e.message) : null;
+        throw timeout ? new Error(`bc:passThroughTimeout|${timeout[1]}`, { cause: e }) : e;
+      }
+      this.odbcCreds.set(key, (cred = { user: '', password: '' }));
+    }
+    try {
+      const r = odbcNativeResult(await runner.exec(linkConnection(p.connection, cred.user, cred.password), sql, opts));
+      if (pt.returnsRecords && !r.columns.length) throw new Error('bc:passThroughNoRecords');
+      return r;
+    } catch (e) {
+      const timeout = e instanceof Error ? /^bc:timeout\|(.*)$/.exec(e.message) : null;
+      if (timeout) throw new Error(`bc:passThroughTimeout|${timeout[1]}`, { cause: e });
+      throw e;
+    } finally { if (this.odbcAbort === abort) this.odbcAbort = null; }
+  }
+  /** C6 R4 for any kind: a server's connector, or an ODBC source's runner. */
+  private native(pt: PassThroughProps, sql: string): Promise<NativeResult> {
+    return pt.kind === 'odbc' ? this.runOdbc(pt, sql) : runNative(this.remote, pt, sql, this.trusted);
+  }
   /** R10: the login dialog's answer: connects with it (true) or the server refuses it (false, forgotten). */
   login(key: string, user: string, password: string): Promise<boolean> {
-    const id = ODBC_KEY.exec(key)?.[1];
-    return id !== undefined ? this.loginOdbc(id, user, password) : this.remote.login(key, { user, password });
+    return ODBC_KEY.test(key) ? this.loginOdbc(key, user, password) : this.remote.login(key, { user, password });
   }
   /** The login dialog's defaults: the source's `user` param and the connector's label. */
   loginDefaults(key: string): { user: string; label: string } {
-    const s = sourceRows(this.conn()).find((x) => x.id === ODBC_KEY.exec(key)?.[1]);
-    return s?.kind === ODBC ? { user: odbcParams(s).user, label: odbcParams(s).label } : this.remote.loginDefaults(key);
+    const s = sourceRows(this.conn()).find((x) => x.kind === ODBC && odbcSourceKey(x) === key);
+    if (s) return { user: odbcParams(s).user, label: odbcParams(s).label };
+    const pt = ODBC_KEY.test(key) ? this.odbcPassThroughs().find((p) => odbcCredKey(p.connection, p.user) === key) : undefined;
+    return pt ? { user: pt.user, label: pt.label } : this.remote.loginDefaults(key);
   }
   /** R12 (Stop): called out of db-host's queue, while another call runs: cancels the running remote statement (true), never
    *  touches the base. False: nothing remote running (a local query is stopped by the kill). */
   async interrupt(): Promise<boolean> {
     if (this.accessImporting) { this.stopAccessImport = true; this.exportAbort?.abort(); return true; } // the flag is read between two pages of the import
+    if (this.odbcAbort) { this.odbcAbort.abort(); return true; }
     return this.remote.interrupt();
   }
   /** Convert to Local Table (R12), one front-end transaction: the link removed first (PF16: createTable refuses a link's name),
@@ -1577,7 +1684,7 @@ export class Session {
     if (held && (!fresh || (held.byDescribe && !held.pagedBy) || held.call === call || held.pagedBy === call)) { if (!byDescribe) held.pagedBy = call; return held; }
     // ponytail: the whole result in db-host's memory (pg buffers it), twice while it loads; a cursor (pg-cursor, a new dependency) if
     // results outgrow it — docs/postgresql.md says to filter on the server.
-    const r = await runNative(this.remote, q.pt, q.sql, this.trusted);
+    const r = await this.native(q.pt, q.sql);
     if (this.closed) throw new Error('bc:cannotOpen'); // closed during the run: no snapshot made (nothing would close it), as conn()
     const db = loadSnapshot(snapshotDesign(r.columns), r.rows);
     let bound: BoundQuery;
@@ -1711,7 +1818,7 @@ export class Session {
     this.needContent();
     if (q) {
       // R11: allowed on a read-only front-end too (the file is not written)
-      return { ok: true, count: (await runNative(this.remote, q.pt, q.sql, this.trusted)).affected };
+      return { ok: true, count: (await this.native(q.pt, q.sql)).affected };
     }
     // the front-end or the query's source read-only (dbOf, once bound): reason readOnly
     try {
@@ -1836,18 +1943,32 @@ export class Session {
   odbcDsns(script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<string[]> { return runner.dsns(); }
 
   /** The tables the source offers, with the names they would take here. Nothing is created. */
-  async inspectOdbc(req: OdbcRequest, script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<{ label: string; tables: ServerLinkInfo['tables'] }> {
+  /** `key`, `connection` (no PWD) and `user`: the source as a pass-through stores it; the login that just worked is the key's login for
+   *  this session (the links of that source and its pass-throughs share it), the one asked once. */
+  async inspectOdbc(r: OdbcRequest, script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<{ label: string; tables: ServerLinkInfo['tables']; key: string; connection: string; user: string }> {
+    const req = this.knownLogin(r);
     const found = await runner.tables(connectionString(req));
     const names = this.freeNames(found.map((t) => sanitizeTableName(t.name, 'Table')));
-    return { label: odbcLabel(req), tables: found.map((t, i) => ({ name: names[i]!, remote: t.name, ...(t.schema ? { schema: t.schema } : {}), taken: false, readOnly: false })) };
+    const { base, password } = splitPassword(connectionString({ ...req, user: '', password: '' }));
+    const key = odbcCredKey(base, req.user);
+    this.odbcCreds.set(key, { user: req.user, password: req.password || password }); this.odbcTyped.add(key);
+    return { label: odbcLabel(req), tables: found.map((t, i) => ({ name: names[i]!, remote: t.name, ...(t.schema ? { schema: t.schema } : {}), taken: false, readOnly: false })),
+      key, connection: base, user: req.user };
+  }
+  /** A request with no password for a source this session knows the login of (a link's, a remembered one): that login (B2). */
+  private knownLogin(req: OdbcRequest): OdbcRequest {
+    if (req.password !== '') return req;
+    const { base } = splitPassword(connectionString({ ...req, user: '', password: '' }));
+    const c = this.odbcCreds.get(odbcCredKey(base, req.user));
+    return c ? { ...req, user: c.user, password: c.password } : req;
   }
 
   /** Copies the tables `names` (inspectOdbc's) into new local tables, one transaction each (ponytail: a failure leaves the tables copied
    *  before it; the server import is all or nothing). One the source no longer lists: missingTables, nothing created. */
-  async importOdbcTables(req: OdbcRequest, names: string[], texts: ImportTexts, script: string, tick: (p: ImportProgress) => Promise<void> = async () => {},
+  async importOdbcTables(r: OdbcRequest, names: string[], texts: ImportTexts, script: string, tick: (p: ImportProgress) => Promise<void> = async () => {},
     runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<ServerImportResult> {
     const db = this.structureDb();
-    const connection = connectionString(req);
+    const connection = connectionString(this.knownLogin(r));
     const found = await runner.tables(connection);
     const offered = this.freeNames(found.map((t) => sanitizeTableName(t.name, 'Table')));
     const wanted = names.filter((n, i) => names.findIndex((m) => sameName(m, n)) === i);

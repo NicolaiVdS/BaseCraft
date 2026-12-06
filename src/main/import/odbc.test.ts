@@ -9,7 +9,7 @@ import { createBaseFile, openBaseFile } from '../db/file-format';
 import { tableDesign } from '../db/schema';
 import { liveDriver, makeLiveSource } from './odbc.live';
 import {
-  connectionString, importOdbcTable, isqlRunner, kindOfSqlType, odbcFields, odbcLabel, parseIsql, powershellRunner, type OdbcRunner,
+  connectionString, failureText, importOdbcTable, isqlFailed, isqlRunner, kindOfSqlType, odbcFields, odbcLabel, parseIsql, powershellRunner, type OdbcRunner,
 } from './odbc';
 import type { ImportTexts } from './text-import';
 
@@ -47,6 +47,17 @@ describe('isql output', () => {
   });
 });
 
+describe('isql failure', () => {
+  it('a SQL error is exit 0 with [ISQL]ERROR on stderr: the diagnostic on stdout is the message', () => {
+    expect(isqlFailed('[ISQL]ERROR: Could not SQLPrepare\n')).toBe(true);
+    expect(isqlFailed('')).toBe(false);
+    const out = '[37000]ODBC_DuckDB->duckyotties->PrepareStmt\nCatalog Error: Table with name nope does not exist!\n';
+    expect(failureText(0, out, '[ISQL]ERROR: Could not SQLPrepare\n')).toBe('[37000]ODBC_DuckDB->duckyotties->PrepareStmt Catalog Error: Table with name nope does not exist!');
+    expect(failureText(1, '', 'boom\nmore')).toBe('boom');
+    expect(failureText(3, '', '')).toBe('exit 3');
+  });
+});
+
 describe('fields', () => {
   it('names made valid and unique, a binary column skipped and named', () => {
     const r = odbcFields([{ name: 'id', kind: 'int', size: 10 }, { name: 'ID', kind: 'text', size: 600 }, { name: 'photo', kind: 'other', size: 0 }, { name: 'a.b', kind: 'text', size: 20 }]);
@@ -65,7 +76,7 @@ describe('import with a fake runner', () => {
   });
   afterAll(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const runner: OdbcRunner = {
-    dsns: async () => [], tables: async () => [{ name: 'Clients', schema: '' }],
+    dsns: async () => [], tables: async () => [{ name: 'Clients', schema: '' }], exec: async () => ({ columns: [], rows: [], affected: 0 }),
     read: async () => ({
       columns: [{ name: 'id', kind: 'int', size: 10 }, { name: 'nom', kind: 'text', size: 50 }, { name: 'solde', kind: 'float', size: 15 }, { name: 'actif', kind: 'bool', size: 1 },
         { name: 'ne', kind: 'date', size: 19 }, { name: 'photo', kind: 'other', size: 0 }],

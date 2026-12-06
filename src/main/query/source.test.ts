@@ -242,7 +242,7 @@ it('limit 0 returns only the total', () =>
 it.each([
   [{ kind: 'sql', sql: 'DELETE FROM Clients' }, /^bc:notSelectQuery$/],
   [{ kind: 'sql', sql: 'SELECT * INTO Copie FROM Clients' }, /^bc:notSelectQuery$/],
-  [{ kind: 'sql', sql: 'SELECT * FROM bc_meta' }, /^bc:invalidQuery\|reservedName\|14$/],
+  [{ kind: 'sql', sql: 'SELECT * FROM bc_resources' }, /^bc:invalidQuery\|reservedName\|14$/],
   [{ kind: 'sql', sql: 'SELECT * FROM' }, /^bc:invalidQuery\|unexpectedEnd\|13$/],
   [{ kind: 'query', name: 'Nope' }, /^bc:notFound$/],
   [{ kind: 'sql', sql: 'SELECT * FROM Zzz' }, /^bc:notFound\|unknownSource\|Zzz$/], // contract 1.2: a missing table
@@ -353,4 +353,39 @@ it('aggregates: totals over every row the filter keeps, for a table, a saved que
     await expect(session.pageSource(ref, { offset: 0, limit: 0, aggregates: [{ field: 'Zzz', fn: 'sum' }] })).rejects.toThrow(/^bc:notFound$/);
   }
   expect((await session.pageSource({ kind: 'table', name: 'Commandes' }, { offset: 0, limit: 0 })).aggregates).toBeUndefined();
+});
+
+// Readable system tables: a SELECT reads the metadata, nothing writes it (parser, binder and authorizer each hold).
+it.each(['bc_meta', 'bc_tables', 'bc_fields', 'bc_relations', 'bc_objects', 'bc_sources', 'bc_links'])('SELECT * FROM %s is read, never updatable', (n) => {
+  const ref = { kind: 'sql', sql: `SELECT * FROM ${n}` } as QueryRef;
+  const d = describeQuerySource(db, ref, ctx.info);
+  expect(d.updatable).toBe(false);
+  const n0 = (db.prepare(`SELECT count(*) AS c FROM ${n}`).get() as { c: number }).c;
+  expect(pageQuerySource(db, ref, { offset: 0, limit: 100 }, ctx).total).toBe(n0);
+});
+
+it('queries bc_objects, bc_tables and bc_fields', () => {
+  saveQ('QA', 'SELECT * FROM Clients');
+  const rows = (sql: string) => pageQuerySource(db, { kind: 'sql', sql }, { offset: 0, limit: 100 }, ctx).rows;
+  expect(rows("SELECT name FROM bc_objects WHERE kind = 'query'")).toEqual([['QA']]);
+  expect(rows('SELECT Count(*) FROM bc_objects AS o INNER JOIN bc_objects AS p ON o.name = p.name')).toEqual([[1]]);
+  expect(rows("SELECT field_name FROM BC_FIELDS WHERE table_name = 'Clients' ORDER BY position")).toEqual(
+    (db.prepare("SELECT field_name FROM bc_fields WHERE table_name = 'Clients' ORDER BY position").all() as { field_name: string }[]).map((r) => [r.field_name]));
+  expect(rows("SELECT Count(*) FROM bc_tables WHERE name = 'Clients'")).toEqual([[1]]);
+  expect(rows('SELECT Count(*) FROM Clients WHERE Ville In (SELECT name FROM bc_tables)')).toEqual([[0]]);
+});
+
+it.each([
+  'INSERT INTO bc_objects (kind, name, definition, created, modified) VALUES (\'query\', \'x\', \'{}\', \'\', \'\')', 'UPDATE bc_objects SET name = \'x\'', 'DELETE FROM bc_objects',
+  'DELETE FROM bc_meta', 'SELECT * INTO bc_copy FROM Clients', 'SELECT * INTO Copie FROM bc_objects',
+])('writes on system tables refused: %s', (sql) => {
+  expect(() => describeQuerySource(db, { kind: 'sql', sql }, ctx.info)).toThrow();
+  expect(() => pageQuerySource(db, { kind: 'sql', sql }, { offset: 0, limit: 10 }, ctx)).toThrow();
+});
+
+it('the authorizer alone refuses a write and the blob tables', async () => {
+  const { authorizedPrepare } = await import('./authorizer');
+  expect(() => authorizedPrepare(db, 'SELECT * FROM bc_objects')).not.toThrow();
+  for (const sql of ['DELETE FROM bc_objects', "UPDATE bc_meta SET value = ''", 'SELECT * FROM bc_resources', 'SELECT * FROM bc_attachments', 'SELECT * FROM sqlite_master'])
+    expect(() => authorizedPrepare(db, sql), sql).toThrow(/^bc:invalidQuery$/);
 });

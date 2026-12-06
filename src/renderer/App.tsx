@@ -808,7 +808,7 @@ function Shell() {
       <Ribbon ctx={ctx}
         onFile={() => { void refreshSettings(); setBackstage('home'); }} />
       {session && <div className="contents" ref={inertRef(!!modalTab)}><Banners session={session} onTakeOver={() => void takeOver()} onEnableContent={() => void enableContent()} /></div>}
-      <div className="work">
+      <div className={`work${showBackstage ? ' is-covered' : ''}`}>
         {session && (
           <div className="contents" ref={inertRef(!!modalTab)}>
             <NavPane tables={tables} objects={objects} readOnly={readOnly} navOptions={navOptions} onNavOptions={changeNavOptions} onOpenOptions={() => void openNavigationOptions()} region={settings?.region ?? navigator.language}
@@ -835,7 +835,8 @@ function Shell() {
           onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} />
       )}
     </div>
-    <PopupHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} onClose={(tab) => void closeTab(tab)} inert={dialogOpen || pythonRunning} formIcon={formIcon} />
+    {/* the File tab (Backstage) covers the whole window: pop-up forms (outside .app) stand back, out of sight and of the keyboard, until it closes */}
+    <div style={{ display: showBackstage ? 'none' : 'contents' }}><PopupHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} onClose={(tab) => void closeTab(tab)} inert={dialogOpen || pythonRunning} formIcon={formIcon} /></div>
     <DialogHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} />
     <RunningNotice />
     <PythonVeil />

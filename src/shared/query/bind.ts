@@ -478,6 +478,7 @@ function bindIn(q: Query, catalog: QueryCatalog, chain: string[], saved: Ctx['sa
       break;
     }
     case 'insert': {
+      if (isReservedName(body.target)) fail('unknownTarget', body.target); // a system table is read only: second line behind the parser
       const design = catalog.table(body.target) ?? fail('unknownTarget', body.target);
       joinSource(ctx, sourceOf(catalog, body.target), body.target);
       body.columns.forEach((c, i) => {
@@ -516,6 +517,7 @@ function bindIn(q: Query, catalog: QueryCatalog, chain: string[], saved: Ctx['sa
         noAggregate(value);
       }
       if (body.where) { walk(body.where, lvl, ctx, false); noAggregate(body.where); }
+      if (isReservedName(target!.design!.name)) fail('unknownTarget', target!.design!.name);
       Object.assign(out, { sources: lvl.sources, keyTable: target!.design!.name, keyAlias: target!.alias });
       break;
     }
@@ -525,6 +527,7 @@ function bindIn(q: Query, catalog: QueryCatalog, chain: string[], saved: Ctx['sa
         : lvl.sources.length === 1 ? lvl.sources[0] : fail('updateTarget');
       if (s.kind !== 'table') fail('updateTarget', s.alias);
       if (body.where) { walk(body.where, lvl, ctx, false); noAggregate(body.where); }
+      if (isReservedName(s.design!.name)) fail('unknownTarget', s.design!.name);
       Object.assign(out, { sources: lvl.sources, keyTable: s.design!.name, keyAlias: s.alias });
       break;
     }

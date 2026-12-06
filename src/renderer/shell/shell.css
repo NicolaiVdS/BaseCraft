@@ -217,6 +217,8 @@ button:disabled { opacity: .45; }
 .views button.is-on { background: var(--accent-soft); color: var(--bc-accent); }
 
 /* Coulisse */
+/* the documents (a control or an overlapping window with its own z-index) never rise above the Backstage */
+.work.is-covered { isolation: isolate; }
 .backstage { position: fixed; inset: 0; z-index: 30; display: flex; background: var(--bc-bg); }
 .bs-menu { width: 232px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: var(--bc-space-2); background: var(--bc-surface); border-right: 1px solid var(--bc-border); }
 .bs-back, .bs-back-spacer { height: 28px; margin-bottom: var(--bc-space-2); }

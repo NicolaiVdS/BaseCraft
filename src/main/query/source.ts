@@ -16,7 +16,7 @@ import type { FieldFilter } from '../../shared/api';
 import { aggregateRun } from '../db/aggregate';
 import { compileFilter } from '../db/filter';
 import { getObject } from '../db/objects';
-import { hasRealRowid, isTableName, listTables, tableDesign } from '../db/schema';
+import { hasRealRowid, isTableName, listTables, systemTableDesign, tableDesign } from '../db/schema';
 import { authorizedPrepare, queryError } from './authorizer';
 import { compileSelect, orderKeys, type CompiledSelect } from './compile';
 import { expandCrosstab } from './crosstab';
@@ -43,7 +43,7 @@ function storedSql(o: { name: string; definition: unknown }): string {
 /** Tables (their design), then saved queries (their SQL), as bindQuery looks names up. */
 export function queryCatalog(db: DatabaseSync): QueryCatalog {
   return {
-    table: (name) => (isTableName(db, name) ? tableDesign(db, name) : null),
+    table: (name) => (isTableName(db, name) ? tableDesign(db, name) : systemTableDesign(db, name)),
     query: (name) => {
       const o = getObject(db, 'query', name);
       return o && storedSql(o);
@@ -309,6 +309,7 @@ export function checkQueryDefinition(x: QueryDb, name: string, definition: unkno
   const { sql } = parseQueryDefinition(definition);
   const pt = passThroughOf(definition);
   if (pt) { // C6 R13: its connector reads the params; nothing is bound (the text is the server's)
+    if (pt.kind === 'odbc') return; // its params were checked by passThroughOf
     const connector = connectors[pt.kind];
     if (!connector?.capabilities.passThrough) throw new Error(`bc:serverNotSupported|passThrough|${pt.kind}`);
     connector.params(pt.params);

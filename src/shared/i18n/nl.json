@@ -2541,6 +2541,7 @@
       "noConnection": "Kies de server van de query in het eigenschappenblad (Verbinding).",
       "connection": "Verbinding",
       "otherServerKind": "Andere {{product}}-server…",
+      "otherOdbc": "Andere ODBC-bron…",
       "returnsRecords": "Retourneert records",
       "timeout": "ODBC-time-out",
       "badTimeout": "Voer een aantal seconden in van 0 (geen limiet) tot 3600."
@@ -3369,7 +3370,7 @@
 
       "skipped": "Niet geïmporteerde kolommen ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken" },
+    "odbc": { "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken", "known": "Bekende bron", "newConnection": "Nieuwe verbinding" },
     "sqlite": { "title": "Importeren uit SQLite", "failed": "Deze tabellen zijn niet geïmporteerd: {{list}}." },
     "access": {
       "title": "Importeren uit Access",
@@ -3580,6 +3581,9 @@
       "database": "Database",
       "tls": "Versleuteling",
       "tlsVerify": "Versleuteld, certificaat gecontroleerd (aanbevolen)",
+      "known": "Bekende server",
+      "newConnection": "Nieuwe verbinding",
+      "passwordKnown": "(bekend wachtwoord als leeg)",
       "tlsRequire": "Versleuteld, certificaat niet gecontroleerd",
       "tlsTrust": "Versleuteld, het servercertificaat vertrouwen",
       "tlsDisable": "Niet versleuteld",

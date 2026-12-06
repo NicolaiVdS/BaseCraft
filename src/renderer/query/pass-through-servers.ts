@@ -2,17 +2,18 @@
 // distincte, la connexion de la requête toujours telle qu'elle est. Module pur.
 import type { ServerKind } from '../../shared/api';
 
-export interface Server { kind: ServerKind; params: Record<string, unknown> }
+/** `odbc`: an ODBC source, params { connection (no PWD), user, label, timeout }. */
+export interface Server { kind: ServerKind | 'odbc'; params: Record<string, unknown> }
 /** A SQL Server's named instance (C5 R2), '' without one. */
 const instanceOf = (p: Record<string, unknown>): string => (typeof p.instance === 'string' ? p.instance : '');
 /** host:port/database, or host\instance/database for a named instance (its port unused), as the main process writes it
  *  (pgLabel, msLabel, LinkInfo.path). */
 export const serverLabel = (p: Record<string, unknown>): string =>
-  `${String(p.host)}${instanceOf(p) ? `\\${instanceOf(p)}` : `:${String(p.port)}`}/${String(p.database)}`;
+  typeof p.connection === 'string' ? String(p.label || p.connection) : `${String(p.host)}${instanceOf(p) ? `\\${instanceOf(p)}` : `:${String(p.port)}`}/${String(p.database)}`;
 /** A connection's identity: pgKey's or msKey's (kind, host and instance in lower case, else the port, database, TLS mode) and
  *  the user. */
 const keyOf = ({ kind, params: p }: Server): string =>
-  `${kind}://${String(p.host).toLowerCase()}${instanceOf(p) ? `\\${instanceOf(p).toLowerCase()}` : `:${String(p.port)}`}/${String(p.database)}?tls=${String(p.tls)}&user=${String(p.user)}`;
+  kind === 'odbc' ? `odbc://${String(p.connection)}?user=${String(p.user)}` : `${kind}://${String(p.host).toLowerCase()}${instanceOf(p) ? `\\${instanceOf(p).toLowerCase()}` : `:${String(p.port)}`}/${String(p.database)}?tls=${String(p.tls)}&user=${String(p.user)}`;
 
 /** The Connexion list: the links' servers, one per connection, `current` (the pass-through's own params, exactly) in place of
  *  the link of the same connection or first; a label two entries share gets the TLS mode, then also the user. `selected`:
@@ -32,6 +33,7 @@ export function serverOptions(current: Server | null, links: Server[]): { option
     const base = serverLabel(s.params);
     const same = all.filter((o) => serverLabel(o.params) === base);
     if (same.length === 1) return { ...s, label: base };
+    if (s.kind === 'odbc') return { ...s, label: `${base} (${String(s.params.user) || '-'})` };
     const tls = String(s.params.tls);
     return { ...s, label: same.filter((o) => String(o.params.tls) === tls).length === 1 ? `${base} (${tls})` : `${base} (${tls}, ${String(s.params.user)})` };
   });

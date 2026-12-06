@@ -467,10 +467,10 @@ test('SQL view: grid to SQL and back, a SQL-only UNION, a refused name, Query Pa
     await expectSql(sqlBox(page), union);
 
     // a reserved name: its error under the editor, its range selected, nothing saved
-    await sqlBox(page).fill('SELECT * FROM bc_meta');
+    await sqlBox(page).fill('SELECT * FROM bcx_meta'); // bc_meta is readable now (system tables); bcx_ stays reserved
     await page.keyboard.press('Control+s');
     await expect(doc(page).getByTestId('query-sql-error')).toHaveText(fr.expr.error.reservedName); // query.error.reservedName falls back on it
-    expect(await page.evaluate(() => String(getSelection()))).toBe('bc_meta');
+    expect(await page.evaluate(() => String(getSelection()))).toBe('bcx_meta');
     expect(await sqlOf(page, 'Grosses commandes')).toBe(union);
     await page.getByTestId('status-view-design').click(); // a text that does not read stays in SQL view
     await expect(doc(page).getByTestId('query-sql-error')).toBeVisible();

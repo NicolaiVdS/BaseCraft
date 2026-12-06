@@ -2528,6 +2528,7 @@
       "noConnection": "속성 시트에서 쿼리의 서버를 선택하십시오(연결).",
       "connection": "연결",
       "otherServerKind": "다른 {{product}} 서버…",
+      "otherOdbc": "다른 ODBC 원본…",
       "returnsRecords": "레코드 반환",
       "timeout": "ODBC 제한 시간",
       "badTimeout": "0(제한 없음)에서 3600 사이의 초 수를 입력하십시오."
@@ -3346,7 +3347,7 @@
 
       "skipped": "가져오지 않은 열({{table}}): {{names}}."
     },
-    "odbc": { "title": "ODBC 데이터베이스에서 가져오기", "dsn": "데이터 원본(DSN)", "connection": "또는 연결 문자열", "modeImport": "원본 데이터를 현재 데이터베이스의 새 테이블로 가져오기", "modeLink": "연결된 테이블을 만들어 데이터 원본에 연결" },
+    "odbc": { "title": "ODBC 데이터베이스에서 가져오기", "dsn": "데이터 원본(DSN)", "connection": "또는 연결 문자열", "modeImport": "원본 데이터를 현재 데이터베이스의 새 테이블로 가져오기", "modeLink": "연결된 테이블을 만들어 데이터 원본에 연결", "known": "알려진 원본", "newConnection": "새 연결" },
     "sqlite": { "title": "SQLite에서 가져오기", "failed": "다음 테이블을 가져오지 못했습니다: {{list}}." },
     "access": {
       "title": "Access에서 가져오기",
@@ -3557,6 +3558,9 @@
       "database": "데이터베이스",
       "tls": "암호화",
       "tlsVerify": "암호화, 인증서 확인(권장)",
+      "known": "알려진 서버",
+      "newConnection": "새 연결",
+      "passwordKnown": "(비워 두면 저장된 암호 사용)",
       "tlsRequire": "암호화, 인증서 확인 안 함",
       "tlsTrust": "암호화, 서버 인증서 신뢰",
       "tlsDisable": "암호화 안 함",

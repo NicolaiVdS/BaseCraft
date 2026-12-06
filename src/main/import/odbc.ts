@@ -2,10 +2,14 @@
 // (resources/odbc.ps1, as the Access export), Linux and macOS through unixODBC's `isql`. Both give the same thing: the tables of a
 // source, and one table's columns (a coarse kind each) with every value as text, which the text-import pipeline (runImport) then
 // converts, validates and writes. User text is never put on a shell command line: the login and connection string travel on the
-// script's stdin (PowerShell) or as one argv item (isql, which has no other way: the password is visible to the user's own
-// processes while it runs).
+// script's stdin (PowerShell). isql has no stdin form for it: there the connection string, password included, is an argv item,
+// visible to the user's own other processes (`ps`) while isql runs (documented in docs/odbc.md).
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import type { SqlValue } from '../../shared/coerce';
+import { defaultProps, type FieldProps } from '../../shared/field-types';
+import type { NativeResult } from '../connectors/connector';
 import { defaultSpec, sanitizeName, type ImportField, type ImportFieldType, type ImportPlan, type ImportResult } from '../../shared/import-text';
 import type { LocaleInfo } from '../../shared/locale-format';
 import type { OdbcRequest } from '../../shared/odbc';
@@ -18,10 +22,15 @@ export interface OdbcTable { name: string; schema: string }
 export interface OdbcColumn { name: string; kind: OdbcKind; size: number }
 export interface OdbcRunner {
   dsns(): Promise<string[]>;
-  tables(connection: string): Promise<OdbcTable[]>;
+  tables(connection: string, opts?: OdbcExecOptions): Promise<OdbcTable[]>;
   /** Every value as text (null: NULL, or a column of kind `other`, which BaseCraft cannot hold). */
   read(connection: string, t: OdbcTable): Promise<{ columns: OdbcColumn[]; rows: (string | null)[][] }>;
+  /** Pass-through: `sql` as typed. The first result with columns (none: []), its values as `read` gives them, and the rows affected.
+   *  `timeoutSec` (0: none): the child is killed, bc:timeout|<s>; `signal` (Stop): killed, bc:cancelled. */
+  exec(connection: string, sql: string, opts?: OdbcExecOptions): Promise<OdbcExec>;
 }
+export interface OdbcExecOptions { timeoutSec?: number; signal?: AbortSignal }
+export interface OdbcExec { columns: OdbcColumn[]; rows: (string | null)[][]; affected: number }
 
 /** A value of an ODBC connection string: braced when it holds `;`, `{`, `}`, `=` or edge spaces (`}` doubled). */
 const value = (v: string): string => (/[;{}=]|^\s|\s$/.test(v) ? `{${v.replace(/}/g, '}}')}}` : v);
@@ -35,29 +44,62 @@ export const odbcLabel = (r: OdbcRequest): string =>
   r.dsn !== '' ? r.dsn : r.connection.replace(/\b(PWD|UID|Password|User ?ID)\s*=\s*(\{(?:[^}]|}})*}|[^;]*)/gi, '$1=***');
 
 const secretOf = (connection: string): string => {
-  const v = /(?:^|;)\s*PWD=(\{(?:[^}]|}})*}|[^;]*)/i.exec(connection)?.[1] ?? '';
+  const v = /(?:^|;)\s*(?:PWD|Password)\s*=\s*(\{(?:[^}]|}})*}|[^;]*)/i.exec(connection)?.[1] ?? '';
   return v.startsWith('{') ? v.slice(1, -1).replace(/}}/g, '}') : v;
 };
-const PWD = /(^|;)\s*PWD=(\{(?:[^}]|}})*}|[^;]*)/i;
+const PWD = /(^|;)\s*(?:PWD|Password)\s*=\s*(\{(?:[^}]|}})*}|[^;]*)/gi;
 /** D1: a connection string with its PWD value taken out (a link stores the string, never a password), and that value. */
 export function splitPassword(connection: string): { base: string; password: string } {
   return { base: connection.replace(PWD, '').replace(/^;+|;+$/g, ''), password: secretOf(connection) };
 }
 /** D1: the connection string of a stored link source (`base`, its user) and the login typed for this session. */
 export const linkConnection = (base: string, user: string, password: string): string => connectionString({ dsn: '', connection: base, user, password });
-const failed = (detail: string, secret: string): Error =>
-  new Error(`bc:odbc|failed|${(secret ? detail.split(secret).join('***') : detail).slice(0, 400)}`);
+/** The value of UID (a user name is masked from error texts too). */
+const uidOf = (connection: string): string => {
+  const v = /(?:^|;)\s*(?:UID|User ?ID)\s*=\s*(\{(?:[^}]|}})*}|[^;]*)/i.exec(connection)?.[1] ?? '';
+  return v.startsWith('{') ? v.slice(1, -1).replace(/}}/g, '}') : v;
+};
+const failed = (detail: string, ...secrets: string[]): Error =>
+  new Error(`bc:odbc|failed|${secrets.filter(Boolean).reduce((d, x) => d.split(x).join('***'), detail).slice(0, 400)}`);
+/** The credential key of an ODBC source: bound to its connection string without any password and to its user, as a server's key is
+ *  to host, database and user. A file that keeps a source's id but changes its string gets another key, so no saved login follows it.
+ *  Links and pass-throughs with the same string and user share one key (one prompt, one remembered login). */
+export const odbcCredKey = (connection: string, user: string): string =>
+  `odbc://${createHash('sha256').update(JSON.stringify([splitPassword(connection).base.trim(), user])).digest('hex').slice(0, 32)}`;
+const MAX_OUT = 200_000_000; // characters a child may write (a result is held in memory)
+
+/** isql exits 0 on a SQL error: it writes `[ISQL]ERROR: Could not SQLPrepare` on stderr (checked on unixODBC 2.3.12, DuckDB). */
+export const isqlFailed = (err: string): boolean => /^\[ISQL]ERROR/m.test(err);
+/** A failure text: for isql (`-v`), the driver's diagnostic on stdout (`[37000]ODBC_DuckDB... Catalog Error: ...`, two lines), else the first line of stderr. */
+export const failureText = (code: number | null, out: string, err: string): string => {
+  const lines = (isqlFailed(err) ? out || err : err || out).trim().split(/\r?\n/).filter((l) => l !== '');
+  return (isqlFailed(err) ? lines.slice(0, 2).join(' ') : lines[0]) || `exit ${code}`;
+};
 
 /** A child run to its end, `input` on stdin. A missing program is `bc:odbc|unavailable|<program>`; a failure carries the first line the
  *  child wrote, the password masked. */
-function run(file: string, args: string[], input: string, secret: string): Promise<string> {
+function run(file: string, args: string[], input: string, connection: string, opts: OdbcExecOptions = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, { windowsHide: true });
     let out = ''; let err = '';
-    child.stdout.setEncoding('utf8').on('data', (d: string) => { out += d; });
-    child.stderr.setEncoding('utf8').on('data', (d: string) => { err += d; });
+    let ending: Error | null = null; // a timeout or a Stop: the child is killed, that is the error
+    const end = (e: Error) => { ending = e; child.kill(); };
+    const timer = opts.timeoutSec ? setTimeout(() => end(new Error(`bc:timeout|${opts.timeoutSec}`)), opts.timeoutSec * 1000) : undefined;
+    const stop = () => end(new Error('bc:cancelled'));
+    if (opts.signal?.aborted) stop(); else opts.signal?.addEventListener('abort', stop, { once: true });
+    child.stdout.setEncoding('utf8').on('data', (d: string) => {
+      out += d;
+      if (out.length > MAX_OUT && !ending) { out = ''; end(failed('result too large')); }
+    });
+    child.stderr.setEncoding('utf8').on('data', (d: string) => { if (err.length < 100_000) err += d; });
     child.on('error', (e) => reject((e as NodeJS.ErrnoException).code === 'ENOENT' ? new Error(`bc:odbc|unavailable|${file}`) : e));
-    child.on('close', (code) => (code === 0 ? resolve(out) : reject(failed((err || out).trim().split(/\r?\n/)[0] ?? `exit ${code}`, secret))));
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', stop);
+      if (ending) reject(ending);
+      else if (code === 0 && !isqlFailed(err)) resolve(out);
+      else reject(failed(failureText(code, out, err), secretOf(connection), uidOf(connection)));
+    });
     child.stdin.on('error', () => undefined);
     child.stdin.end(input);
   });
@@ -65,15 +107,22 @@ function run(file: string, args: string[], input: string, secret: string): Promi
 
 /** Windows: resources/odbc.ps1 (`script`: its path). One JSON value per output line. */
 export function powershellRunner(script: string): OdbcRunner {
-  const call = async (req: object, secret: string): Promise<unknown[]> =>
-    (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify(req)}\n`, secret))
+  const call = async (req: object, connection: string, opts?: OdbcExecOptions): Promise<unknown[]> =>
+    (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify(req)}\n`, connection, opts))
       .split(/\r?\n/).filter((l) => l !== '').map((l) => JSON.parse(l) as unknown);
   return {
     dsns: async () => (await call({ op: 'dsns' }, ''))[0] as string[],
-    tables: async (connection) => (await call({ op: 'tables', connection }, secretOf(connection)))[0] as OdbcTable[],
+    tables: async (connection, opts) => (await call({ op: 'tables', connection }, connection, opts))[0] as OdbcTable[],
     read: async (connection, t) => {
-      const [head, ...rows] = await call({ op: 'read', connection, schema: t.schema, table: t.name }, secretOf(connection));
+      const [head, ...rows] = await call({ op: 'read', connection, schema: t.schema, table: t.name }, connection);
       return { columns: (head as { columns: OdbcColumn[] }).columns, rows: rows as (string | null)[][] };
+    },
+    exec: async (connection, sql, opts = {}) => {
+      const out = (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify({ op: 'exec', connection, sql })}\n`, connection, opts))
+        .split(/\r?\n/).filter((l) => l !== '').map((l) => JSON.parse(l) as unknown);
+      const tail = out.pop() as { affected: number };
+      const [head, ...rows] = out;
+      return { columns: (head as { columns: OdbcColumn[] }).columns, rows: rows as (string | null)[][], affected: tail.affected };
     },
   };
 }
@@ -100,14 +149,14 @@ export function parseIsql(out: string): { header: string[]; rows: string[][] } {
   return { header, rows };
 }
 /** Linux and macOS: `isql -k <connection string>` and `odbcinst`; the tables and columns from isql's `help`, the rows from SELECT *.
- *  ponytail: not run against a real unixODBC in this repo's CI (no ODBC driver on its runners); parseIsql and the SQL types are unit
- *  tested. */
+ *  ponytail: no ODBC driver on this repo's CI runners; parseIsql and the SQL types are unit tested, the runner was tried by hand on
+ *  Debian 13 / unixODBC 2.3.12 / DuckDB ODBC 2.0.1 (isql needs `-v` for the driver's message; `odbcinst` is its own Debian package). */
 export function isqlRunner(): OdbcRunner {
-  const isql = (connection: string, sql: string) => run('isql', ['-b', '-c', '-x0x1f', '-k', connection], `${sql}\n`, secretOf(connection));
+  const isql = (connection: string, sql: string, opts?: OdbcExecOptions) => run('isql', ['-b', '-v', '-c', '-x0x1f', '-k', connection], `${sql}\n`, connection, opts);
   return {
     dsns: async () => (await run('odbcinst', ['-q', '-s'], '', '')).split(/\r?\n/).map((l) => /^\[(.+)]$/.exec(l)?.[1]).filter((n): n is string => !!n).sort(),
-    tables: async (connection) => {
-      const p = parseIsql(await isql(connection, 'help'));
+    tables: async (connection, opts) => {
+      const p = parseIsql(await isql(connection, 'help', opts));
       const [n, s, t] = ['TABLE_NAME', 'TABLE_SCHEM', 'TABLE_TYPE'].map((k) => p.header.indexOf(k));
       return p.rows.filter((r) => ['TABLE', 'VIEW', 'BASE TABLE'].includes(r[t!]!)).map((r) => ({ name: r[n!]!, schema: r[s!] ?? '' }));
     },
@@ -123,6 +172,16 @@ export function isqlRunner(): OdbcRunner {
         const kind = columns[i]?.kind;
         return kind === 'other' || v === '' ? null : kind === 'bool' ? (/^(true|1)$/i.test(v) ? '1' : '0') : v;
       })) };
+    },
+    // isql runs one statement per input line: line breaks become spaces (a `--` comment or a string holding a line break changes);
+    // every column comes back as text and the affected count is not reported (0).
+    exec: async (connection, sql, opts = {}) => {
+      const out = await run('isql', ['-b', '-v', '-c', '-x0x1f', '-k', connection], `${sql.replace(/\s*[\r\n]+\s*/g, ' ')}\n`, connection, opts);
+      const first = out.split(/\r?\n/)[0] ?? '';
+      if (/^\[ISQL\]ERROR/m.test(out) || /^\[\d+\]/.test(first)) throw failed(first || 'error', secretOf(connection), uidOf(connection));
+      if (out.trim() === '') return { columns: [], rows: [], affected: 0 };
+      const p = parseIsql(out);
+      return { columns: p.header.map((name) => ({ name, kind: 'longText' as const, size: 0 })), rows: p.rows.map((r) => r.map((v) => (v === '' ? null : v))), affected: 0 };
     },
   };
 }
@@ -159,3 +218,26 @@ export async function importOdbcTable(db: DatabaseSync, runner: OdbcRunner, conn
   const plan: ImportPlan = { spec, target: { kind: 'new', table: name, primaryKey: { kind: 'none' } } };
   return { result: await runImport(db, source(rows), plan, info, texts, tick), rows: rows.length, skipped };
 }
+
+// --- pass-through (an ODBC source's own SQL) ---
+const propsOf = (c: OdbcColumn): FieldProps => {
+  switch (c.kind) {
+    case 'int': return defaultProps('number');
+    case 'float': return { ...defaultProps('number'), numberSize: 'double' };
+    case 'bool': return defaultProps('yesNo');
+    case 'date': return defaultProps('dateTime');
+    case 'text': return { ...defaultProps('shortText'), size: Math.min(255, Math.max(1, c.size)) };
+    default: return defaultProps('longText'); // `other` is never sent as a value (the runner gives null)
+  }
+};
+const valueOf = (c: OdbcColumn, v: string | null): SqlValue => {
+  if (v === null || c.kind === 'other') return null;
+  if (c.kind === 'int' || c.kind === 'float') { const n = Number(v); return Number.isFinite(n) ? n : null; }
+  return c.kind === 'bool' ? (v === '1' ? 1 : 0) : v;
+};
+/** A pass-through's result as the server connectors give it (stored form), column types mapped as the ODBC import maps them. */
+export const odbcNativeResult = (r: OdbcExec): NativeResult => ({
+  columns: r.columns.map((c) => ({ name: c.name, props: propsOf(c) })),
+  rows: r.rows.map((row) => r.columns.map((c, i) => valueOf(c, row[i] ?? null))),
+  affected: r.affected,
+});

@@ -2541,6 +2541,7 @@
       "noConnection": "Wählen Sie den Server der Abfrage im Eigenschaftenblatt (Verbindung).",
       "connection": "Verbindung",
       "otherServerKind": "Anderer {{product}}-Server…",
+      "otherOdbc": "Andere ODBC-Quelle…",
       "returnsRecords": "Liefert Datensätze",
       "timeout": "ODBC-Timeout",
       "badTimeout": "Geben Sie eine Anzahl Sekunden von 0 (keine Begrenzung) bis 3600 ein."
@@ -3369,7 +3370,7 @@
 
       "skipped": "Nicht importierte Spalten ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Aus einer ODBC-Datenbank importieren", "dsn": "Datenquelle (DSN)", "connection": "Oder Verbindungszeichenfolge", "modeImport": "Quelldaten in eine neue Tabelle der aktuellen Datenbank importieren", "modeLink": "Mit der Datenquelle verknüpfen, indem eine verknüpfte Tabelle erstellt wird" },
+    "odbc": { "title": "Aus einer ODBC-Datenbank importieren", "dsn": "Datenquelle (DSN)", "connection": "Oder Verbindungszeichenfolge", "modeImport": "Quelldaten in eine neue Tabelle der aktuellen Datenbank importieren", "modeLink": "Mit der Datenquelle verknüpfen, indem eine verknüpfte Tabelle erstellt wird", "known": "Bekannte Quelle", "newConnection": "Neue Verbindung" },
     "sqlite": { "title": "Aus SQLite importieren", "failed": "Diese Tabellen wurden nicht importiert: {{list}}." },
     "access": {
       "title": "Aus Access importieren",
@@ -3580,6 +3581,9 @@
       "database": "Datenbank",
       "tls": "Verschlüsselung",
       "tlsVerify": "Verschlüsselt, Zertifikat geprüft (empfohlen)",
+      "known": "Bekannter Server",
+      "newConnection": "Neue Verbindung",
+      "passwordKnown": "(bekanntes Kennwort, wenn leer)",
       "tlsRequire": "Verschlüsselt, Zertifikat nicht geprüft",
       "tlsTrust": "Verschlüsselt, dem Serverzertifikat vertrauen",
       "tlsDisable": "Nicht verschlüsselt",

@@ -668,7 +668,7 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   /** A pass-through's property sheet (C6 R10) on `draft`; the servers offered: the front-end's server links' (serverOptions). */
   const passThroughSheet = async (draft: PassThroughDraft) => {
     const desc = await readDescription();
-    const servers = (await api.links.list()).flatMap((l): Server[] => (l.params && isServerKind(l.kind) ? [{ kind: l.kind, params: l.params }] : []));
+    const servers = (await api.links.list()).flatMap((l): Server[] => (l.params && (isServerKind(l.kind) || l.kind === 'odbc') ? [{ kind: l.kind as Server['kind'], params: l.params }] : []));
     const got = await modal.custom<{ description: string; passThrough: PassThroughDraft }>((close, retitle) => (
       <PassThroughPropertiesDialog initial={{ description: desc.value, passThrough: draft }} servers={servers} retitle={retitle} onClose={close} />
     ), { titleKey: 'query.props.title' });

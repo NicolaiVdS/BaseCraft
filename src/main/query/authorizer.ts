@@ -1,6 +1,6 @@
 // SQLite authorizer (A3): the second line of defence behind the SQL parser. Every compiled statement is prepared here.
 import { constants, type DatabaseSync, type StatementSync } from 'node:sqlite';
-import { isReservedName } from '../../shared/field-types';
+import { isReadableSystemTable, isReservedName } from '../../shared/field-types';
 import { REGISTERED_FUNCTIONS } from '../db/file-format';
 import { ensureTextKeys } from './text-keys';
 
@@ -29,7 +29,7 @@ export function queryError(e: unknown): unknown {
  */
 export function authorizedPrepare(db: DatabaseSync, sql: string, temp?: string): StatementSync {
   const tables = new Set((db.prepare("SELECT name FROM main.sqlite_schema WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%'").all() as { name: string }[])
-    .map((r) => r.name.toLowerCase()).filter((n) => !isReservedName(n)));
+    .map((r) => r.name.toLowerCase()).filter((n) => !isReservedName(n) || isReadableSystemTable(n)));
   const keys = ensureTextKeys(db, sql, (name) => tables.has(name.toLowerCase())); // a text join's key tables: made now, readable
   let denied = false;
   let statement = false;

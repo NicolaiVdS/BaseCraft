@@ -5,14 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { api, type LoginAnswer } from '../bridge';
 import type { ModalApi } from './Modal';
 
-type Info = { user: string; label: string; canRemember: boolean };
+type Info = { user: string; label: string; canRemember: boolean; allowEmpty?: boolean };
 
 function LoginForm({ info, wrong, untrusted, close }: { info: Info; wrong: boolean; untrusted: boolean; close(v: LoginAnswer | null): void }) {
   const { t } = useTranslation();
   const [user, setUser] = useState(info.user);
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
-  const ok = user.length >= 1 && user.length <= 256 && password.length >= 1 && password.length <= 256;
+  const min = info.allowEmpty ? 0 : 1; // an ODBC source may take no login
+  const ok = user.length >= min && user.length <= 256 && password.length >= min && password.length <= 256;
   return (
     <form data-testid="login-dialog" onSubmit={(e) => { e.preventDefault(); if (ok) close({ user, password, remember: info.canRemember && remember }); }}>
       <p className="modal-message">{t('link.login.message', { label: info.label })}</p>

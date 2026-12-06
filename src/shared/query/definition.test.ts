@@ -10,6 +10,15 @@ it('a pass-through definition is kept as typed, never parsed', () => {
     { ...PT, passThrough: undefined }, { ...PT, formatVersion: '1.0', sql: 'UPDATE x SET' }]) expect(() => parseQueryDefinition(bad)).toThrow('bc:invalidQuery');
   expect(passThroughOf({ ...PT, formatVersion: '1.0' })).toBeNull();
 });
+it('an ODBC pass-through keeps its connection string without any PWD (the login is the source login)', () => {
+  const O = { connection: 'Driver=duck;Database=x', user: '', label: 'Driver=duck', timeout: 60 };
+  const odbc = (params: object, returnsRecords = true) => ({ formatVersion: '2.0', sql: 'select 1', passThrough: { kind: 'odbc', params, returnsRecords } });
+  expect(passThroughOf(odbc(O))?.kind).toBe('odbc');
+  expect(parseQueryDefinition(odbc(O)).sql).toBe('select 1');
+  expect(isActionDefinition(odbc(O, false))).toBe(true);
+  for (const bad of [{ ...O, connection: 'Driver=x;PWD=secret' }, { ...O, connection: 'Driver=x;Password=secret' }, { ...O, connection: 'Driver=x; pwd = s' }, { ...O, connection: 'PWD=a;Driver=x;PWD=b' }, { ...O, connection: ' ' }, { ...O, password: 'x' }, { ...O, timeout: '5' }, { ...O, user: undefined }])
+    expect(() => parseQueryDefinition(odbc(bad))).toThrow('bc:invalidQuery');
+});
 it('isActionDefinition', () => {
   expect(isActionDefinition({ ...PT, passThrough: { ...PT.passThrough, returnsRecords: false } })).toBe(true);
   expect(isActionDefinition(PT)).toBe(false);

@@ -49,13 +49,20 @@ const E2E_TABLES: RemoteTable[] = [
 const e2eSqlServer = (): Connector => Object.assign(testConnector({ rows: E2E_ROWS, tables: E2E_TABLES.map((t) => ({ ...t, schema: 'dbo' })) }),
   { kind: 'sqlserver', params: msParams, key: msKey, label: msLabel }) as unknown as Connector;
 
-/** The e2e fake ODBC source (odbc-link.spec.ts, BASECRAFT_E2E_FAKE_ODBC=1): a table Pays; it refuses a connection without PWD=secret. */
+/** The e2e fake ODBC source (odbc-link.spec.ts, BASECRAFT_E2E_FAKE_ODBC=1): a table Pays; it refuses a connection without PWD=secret, unless the string says `nologin` (a source with no login).
+ *  exec: a SELECT gives the table's rows and the SQL text sent; anything else is an action affecting 3 rows (Stop and the timeout are the real runner's). */
 const e2eOdbcRunner = (): OdbcRunner => {
-  const check = (c: string) => { if (!/(^|;)PWD=secret(;|$)/.test(c)) throw new Error('bc:odbc|failed|login refused'); };
+  const check = (c: string) => { if (!/nologin/.test(c) && !/(^|;)PWD=secret(;|$)/.test(c)) throw new Error('bc:odbc|failed|login refused'); };
   return {
     dsns: async () => [],
     tables: async (c) => { check(c); return [{ name: 'Pays', schema: '' }]; },
     read: async (c) => { check(c); return { columns: [{ name: 'Code', kind: 'int', size: 10 }, { name: 'Nom', kind: 'text', size: 20 }], rows: [['1', 'France'], ['2', 'Italie']] }; },
+    exec: async (c, sql) => {
+      check(c);
+      return /^\s*select/i.test(sql)
+        ? { columns: [{ name: 'Code', kind: 'int', size: 10 }, { name: 'Nom', kind: 'text', size: 20 }, { name: 'Sql', kind: 'text', size: 200 }], rows: [['1', 'France', sql], ['2', 'Italie', sql]], affected: 0 }
+        : { columns: [], rows: [], affected: 3 };
+    },
   };
 };
 

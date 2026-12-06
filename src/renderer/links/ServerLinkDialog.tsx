@@ -9,6 +9,7 @@ import type { ImportProgress } from '../../shared/import-text';
 import type { ServerImportResult } from '../../shared/migrate';
 import { api } from '../bridge';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
+import { serverOptions, type Server } from '../query/pass-through-servers';
 import { LinkForm, SourceHeader } from './LinkDialog';
 
 const TLS = [['verify-full', 'tlsVerify'], ['require', 'tlsRequire'], ['disable', 'tlsDisable']] as const;
@@ -78,10 +79,21 @@ export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClo
   const [info, setInfo] = useState<{ server: ServerLinkInfo; params: object } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [servers, setServers] = useState<Server[]>([]); // B1: the servers this front-end already uses
+  const [usingKnown, setUsingKnown] = useState(false); // one of them chosen: its password need not be typed again
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);
   const ref = useFocusFirst<HTMLFormElement>(); // shown in place of the Linked Table Manager's list: the focus comes here
   useEffect(() => { void api.links.canRemember().then(setCanRemember, () => setCanRemember(false)); }, []);
+  useEffect(() => {
+    void api.links.list().then((l) => setServers(l.flatMap((x): Server[] => (x.params && x.kind === kind ? [{ kind, params: x.params }] : []))), () => undefined);
+  }, [kind]);
+  const { options: known } = serverOptions(null, servers);
+  const choose = (v: string) => {
+    const o = known[Number(v)];
+    setUsingKnown(!!o); setError(null); setPassword('');
+    setF(fieldsOf(kind, o ? o.params : initial)); // « Nouvelle connexion »: the blank form, or the dialog's own prefill
+  };
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => { setF((x) => ({ ...x, [k]: e.target.value })); setError(null); };
   // SQL Server's `host\instance` (R2): with an instance the port is not used (SQL Server Browser gives it), so neither checked nor sent
   const cut = kind === 'sqlserver' ? f.host.indexOf('\\') : -1;
@@ -89,7 +101,7 @@ export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClo
   const instance = cut < 0 ? undefined : f.host.slice(cut + 1).trim();
   const port = int(f.port, 1, 65535);
   const timeout = int(f.timeout, 0, 3600);
-  const ok = host !== '' && f.database !== '' && f.user !== '' && password !== '' && (instance !== undefined || port !== null) && timeout !== null;
+  const ok = host !== '' && f.database !== '' && f.user !== '' && (password !== '' || usingKnown) && (instance !== undefined || port !== null) && timeout !== null;
 
   const connect = async () => {
     const params = { host, ...(instance !== undefined ? { instance } : { port }), database: f.database, user: f.user, tls: f.tls, timeout };
@@ -137,6 +149,15 @@ export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClo
   }
   return (
     <form ref={ref} data-testid="server-link-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); if (ok) void connect(); }}>
+      {known.length > 0 && (
+        <label className="modal-field">
+          <span>{t('link.server.known')}</span>
+          <select data-testid="srv-known" defaultValue="" onChange={(e) => choose(e.target.value)}>
+            <option value="">{t('link.server.newConnection')}</option>
+            {known.map((o, i) => <option key={i} value={i}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
       <label className="modal-field">
         <span>{t('link.server.host')}</span>
         <input data-testid="srv-host" autoComplete="off" value={f.host} onChange={set('host')}
@@ -157,7 +178,7 @@ export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClo
       </label>
       <label className="modal-field">
         <span>{t('link.login.password')}</span>
-        <input data-testid="srv-password" type="password" autoComplete="off" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
+        <input data-testid="srv-password" type="password" autoComplete="off" value={password} placeholder={usingKnown ? t('link.server.passwordKnown') : undefined} onChange={(e) => { setPassword(e.target.value); setError(null); }} />
       </label>
       <label className="modal-field">
         <span>{t('link.server.tls')}</span>

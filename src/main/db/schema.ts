@@ -11,6 +11,7 @@ import type { CascadeChild, OpResult, ReconcileReport, Relation, TableSummary } 
 export type { ReconcileReport, TableSummary };
 import {
   defaultProps,
+  isReadableSystemTable,
   isReservedName,
   MAX_TWIPS,
   quoteIdent,
@@ -790,6 +791,16 @@ export function listTables(db: DatabaseSync): TableSummary[] {
       ...(typeof p.modified === 'string' ? { modified: p.modified } : {}),
     };
   });
+}
+
+/** The design of a readable system table (bc_objects…) as the columns declare it, for a SELECT only; null: no such table here. */
+export function systemTableDesign(db: DatabaseSync, name: string): TableDesign | null {
+  if (!isReadableSystemTable(name)) return null;
+  const cur = name.toLowerCase();
+  const cols = columns(db, cur);
+  if (cols.length === 0) return null;
+  const pkCount = cols.filter((c) => c.pk > 0).length;
+  return { name: cur, fields: cols.map((c) => ({ name: c.name, props: inferProps(c, pkCount) })) };
 }
 
 export function tableDesign(db: DatabaseSync, name: string): TableDesign {

@@ -15,6 +15,7 @@ import { peekStartup } from '../db/startup';
 import type MDBReader from 'mdb-reader';
 import { inspectAccess, isJet3, loadAccessCache, openAccess } from './access';
 import { buildTextCache } from './file-link';
+import { odbcCredKey } from '../import/odbc';
 import { linkRows, ODBC, resolveSourcePath, sourceRows, type ExcelLinkProps, type LinkRow, type SourceKind } from './store';
 
 /** shared: a data file written in shared mode, through this session's presence entry (C3 R3). */
@@ -132,7 +133,7 @@ const realKey = (p: string) => {
 type Entry = SourceConn & { lock?: HeldLock; lockBase?: string; kind: SourceKind | typeof ODBC; stamp?: string };
 const COPIES: (SourceKind | typeof ODBC)[] = ['access', 'text', 'excel']; // sources read through an in-memory copy
 /** D1: the credential key (RemoteSources' `<scheme>://` form) and the "path" of an ODBC source. */
-export const odbcKey = (sourceId: string): string => `odbc://${sourceId}`;
+export const odbcKey = (s: { params?: unknown }): string => { const p = (s.params ?? {}) as Record<string, unknown>; return odbcCredKey(typeof p.connection === 'string' ? p.connection : '', typeof p.user === 'string' ? p.user : ''); };
 
 export class LinkedSources {
   private conns = new Map<string, Entry>();
@@ -151,7 +152,7 @@ export class LinkedSources {
   private connectSource(sourceId: string, write: boolean, takeOver: boolean): SourceConn {
     const row = sourceRows(this.front()).find((s) => s.id === sourceId);
     // D1: an ODBC source is loaded by the session (async, with the login): until then the key asks for it (bridge.ts: needsLogin)
-    if (row?.kind === ODBC) return { db: null, writable: false, state: 'needsLogin', path: odbcKey(sourceId), risk: 'local' };
+    if (row?.kind === ODBC) return { db: null, writable: false, state: 'needsLogin', path: odbcKey(row), risk: 'local' };
     const p = row ? resolveSourcePath(row, this.deps.frontEnd) : '';
     const risk = detectLocationRisk(p, this.deps.probe);
     const failed = (state: LinkState): SourceConn => ({ db: null, writable: false, state, path: p, risk });
@@ -294,7 +295,7 @@ export class LinkedSources {
     const old = this.conns.get(sourceId);
     if (old?.db) this.retired.push(old.db);
     this.opens++;
-    this.conns.set(sourceId, { db, writable: false, state: 'ok', path: odbcKey(sourceId), risk: 'local', kind: ODBC });
+    this.conns.set(sourceId, { db, writable: false, state: 'ok', path: odbcKey(sourceRows(this.front()).find((x) => x.id === sourceId) ?? {}), risk: 'local', kind: ODBC });
   }
 
   /** The Excel sources the front-end links whose installed copy is not the one the file and the links give now (or has none, and

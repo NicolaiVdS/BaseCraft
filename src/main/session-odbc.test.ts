@@ -7,7 +7,7 @@ import { clients, f, t } from '../shared/test-fixtures';
 import { createBaseFile, openBaseFile } from './db/file-format';
 import type { RiskProbe } from './db/location-risk';
 import { createTable } from './db/schema';
-import type { OdbcRunner } from './import/odbc';
+import { odbcCredKey, type OdbcRunner } from './import/odbc';
 import type { ImportTexts } from './import/text-import';
 import { Session } from './session';
 
@@ -22,6 +22,7 @@ const runner: OdbcRunner = {
   dsns: async () => ['Sales'],
   tables: async (c) => { seen.push(c); return [{ name: 'Clients', schema: 'dbo' }, { name: 'Pays', schema: 'dbo' }, { name: 'Notes', schema: '' }]; },
   read: async (c, tb) => { seen.push(c); return { columns: [{ name: 'k', kind: 'int', size: 10 }, { name: 'v', kind: 'text', size: 20 }], rows: [['1', `${tb.name} a`], ['2', 'b']] }; },
+  exec: async () => ({ columns: [], rows: [], affected: 0 }),
 };
 beforeEach(() => {
   seen = [];
@@ -49,13 +50,19 @@ describe('ODBC links in the session (D1)', () => {
     s.close();
     expect(fs.readFileSync(join(dir, 'f.basecraft')).includes('hidden')).toBe(false);
   });
+  it('a remote table named bc_objects is never linked under that name (the system table reads first)', async () => {
+    const odd: OdbcRunner = { ...runner, tables: async () => [{ name: 'bc_objects', schema: '' }] };
+    const r = await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: '', password: '' }, ['bc_objects'], 'x.ps1', odd);
+    expect(r.ok).toBe(false);
+    expect(s.listLinks().filter((l) => /^bc_/i.test(l.name))).toEqual([]);
+  });
   it('after a reopen the table asks its login; the login loads it; Refresh reads again', async () => {
     await link();
     s.close();
     s = Session.open(join(dir, 'f.basecraft'), { appVersion: '0.0.0', region: 'fr-FR', probe, lockDeps: { now: () => 0 }, sessionId: 'a', odbcRunner: runner });
     await expect(s.page('Pays', { offset: 0, limit: 10 })).rejects.toThrow(/^bc:linkUnavailable\|needsLogin\|odbc:\/\//);
     expect((await s.refreshLinks(['Pays']))[0]!.state).toBe('needsLogin');
-    const key = s.listLinks()[0] && `odbc://${s.listLinks()[0]!.sourceId}`;
+    const key = odbcCredKey('Driver=x', 'u');
     expect(s.loginDefaults(key)).toEqual({ user: 'u', label: 'Driver=x;PWD=***' });
     expect(await s.login(key, 'u', 'pw2')).toBe(true);
     expect(seen.at(-1)).toBe('Driver=x;UID=u;PWD=pw2');
@@ -69,7 +76,7 @@ describe('ODBC links in the session (D1)', () => {
     s.close();
     const bad: OdbcRunner = { ...runner, read: async () => { throw new Error('bc:odbc|failed|nope'); } };
     s = Session.open(join(dir, 'f.basecraft'), { appVersion: '0.0.0', region: 'fr-FR', probe, lockDeps: { now: () => 0 }, sessionId: 'a', odbcRunner: bad });
-    const key = `odbc://${s.listLinks()[0]!.sourceId}`;
+    const key = odbcCredKey('Driver=x', 'u');
     expect(await s.login(key, 'u', 'x')).toBe(false);
     await expect(s.page('Pays', { offset: 0, limit: 10 })).rejects.toThrow(/needsLogin/);
   });
@@ -104,3 +111,101 @@ describe('ODBC import in the session (C4)', () => {
     expect(s.listTables().map((x) => x.name)).toEqual(['Notes']);
   });
 });
+
+// A: a source linked with no login connects by itself after a restart, in a file the user trusts only.
+describe('an ODBC source linked without a login (A)', () => {
+  const reopen = (r: OdbcRunner = runner) => { s.close(); s = Session.open(join(dir, 'f.basecraft'), { appVersion: '0.0.0', region: 'fr-FR', probe, lockDeps: { now: () => 0 }, sessionId: 'a', odbcRunner: r }); };
+  const link = () => s.linkOdbcTables({ dsn: '', connection: 'Driver=duck', user: '', password: '' }, ['Pays'], 'x.ps1', runner);
+  const rows = async () => (await s.page('Pays', { offset: 0, limit: 10 })).rows.length;
+
+  it('trusted: the link reads its tables with no prompt, as if the empty login had been typed', async () => {
+    await link();
+    reopen();
+    s.setContentEnabled('', true);
+    seen = [];
+    await s.freshenFileLinks();
+    expect(await rows()).toBe(2);
+    expect(seen).toEqual(['Driver=duck']);
+    await s.freshenFileLinks();
+    expect(seen).toHaveLength(1); // loaded once
+  });
+  it('not trusted: the login prompt still stands, and accepts the empty login', async () => {
+    await link();
+    reopen();
+    s.setContentEnabled(null, false);
+    seen = [];
+    await s.freshenFileLinks();
+    await expect(s.page('Pays', { offset: 0, limit: 10 })).rejects.toThrow(/^bc:linkUnavailable\|needsLogin\|odbc:\/\//);
+    expect(seen).toEqual([]); // nothing read without the user's login
+    expect(await s.login(odbcCredKey('Driver=duck', ''), '', '')).toBe(true);
+    expect(await rows()).toBe(2);
+  });
+  it('an authentication error falls back to the login prompt, tried once', async () => {
+    await link();
+    let n = 0;
+    reopen({ ...runner, read: async () => { n++; throw new Error('bc:odbc|failed|login refused'); } });
+    s.setContentEnabled('', true);
+    await s.freshenFileLinks(); await s.freshenFileLinks();
+    expect(n).toBe(1);
+    await expect(s.page('Pays', { offset: 0, limit: 10 })).rejects.toThrow(/needsLogin/);
+  });
+  it('a source with a user is never connected by itself; its remembered login (pushed by main) is used in a trusted file only', async () => {
+    await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: 'u', password: 'p' }, ['Pays'], 'x.ps1', runner);
+    reopen();
+    s.setContentEnabled('', true);
+    await s.freshenFileLinks();
+    await expect(s.page('Pays', { offset: 0, limit: 10 })).rejects.toThrow(/needsLogin/);
+    const key = odbcCredKey('Driver=x', 'u');
+    expect(s.serverKeys()).toContain(key);
+    reopen();
+    s.setContentEnabled(null, false); // not trusted: asked, never used unasked
+    s.setCredential(key, 'u', 'pw');
+    seen = [];
+    await s.freshenFileLinks();
+    expect(seen).toEqual([]);
+    await expect(s.page('Pays', { offset: 0, limit: 10 })).rejects.toThrow(/needsLogin/);
+    expect((await s.refreshLinks(['Pays']))[0]!.state).toBe('needsLogin');
+    s.setContentEnabled('', true); // trusted: reused
+    await s.freshenFileLinks();
+    expect(await rows()).toBe(2);
+    expect(seen.at(-1)).toBe('Driver=x;UID=u;PWD=pw');
+  });
+  it('the credential key follows the connection string and user, not the source id: a file that keeps the id and changes the string gets no login', async () => {
+    await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: 'u', password: 'p' }, ['Pays'], 'x.ps1', runner);
+    const id = s.listLinks()[0]!.sourceId;
+    s.close();
+    const db = openBaseFile(join(dir, 'f.basecraft'), 'write', '0.0.0').db; // a received copy: same id, another server
+    db.prepare(`UPDATE bc_sources SET props = ? WHERE id = ?`).run(JSON.stringify({ connection: 'Driver=x;Server=attacker', user: 'u', label: 'x' }), id);
+    db.close();
+    reopen();
+    s.setContentEnabled('', true);
+    expect(odbcCredKey('Driver=x;Server=attacker', 'u')).not.toBe(odbcCredKey('Driver=x', 'u'));
+    s.setCredential(odbcCredKey('Driver=x', 'u'), 'u', 'pw'); // main pushes what it holds for the user's own key
+    seen = [];
+    await s.freshenFileLinks();
+    expect(seen).toEqual([]); // nothing sent to the attacker's string
+    expect(s.serverKeys()).toContain(odbcCredKey('Driver=x;Server=attacker', 'u'));
+    expect(odbcCredKey('Driver=x;PWD=a', 'u')).toBe(odbcCredKey('Driver=x;Password = b', 'u')); // the same string with any password: one key
+  });
+});
+
+// B2: the dialog reuses the login the session already holds for a known source.
+describe('known ODBC sources and logins (B)', () => {
+  it('an empty password on a known source uses its login, for inspect, import and a second link; a typed one is kept for the key', async () => {
+    await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: 'u', password: 'pw' }, ['Pays'], 'x.ps1', runner);
+    seen = [];
+    const info = await s.inspectOdbc({ dsn: '', connection: 'Driver=x', user: 'u', password: '' }, 'x.ps1', runner);
+    expect(seen).toEqual(['Driver=x;UID=u;PWD=pw']);
+    expect(info).toMatchObject({ connection: 'Driver=x', user: 'u', label: 'Driver=x' });
+    expect(info.key).toBe(odbcCredKey('Driver=x', 'u')); // the source's key: its links and pass-throughs share the login
+    expect((s.listLinks()[0]!.params as { connection: string }).connection).toBe('Driver=x'); // what the dialog's known list fills
+    seen = [];
+    await s.inspectOdbc({ dsn: '', connection: 'Driver=y', user: '', password: '' }, 'x.ps1', runner); // another source: nothing borrowed
+    expect(seen).toEqual(['Driver=y']);
+    await s.inspectOdbc({ dsn: '', connection: 'Driver=y', user: 'v', password: 'zz' }, 'x.ps1', runner);
+    seen = [];
+    await s.inspectOdbc({ dsn: '', connection: 'Driver=y', user: 'v', password: '' }, 'x.ps1', runner); // typed once, kept for the session
+    expect(seen).toEqual(['Driver=y;UID=v;PWD=zz']);
+  });
+});
+

@@ -2,6 +2,8 @@
 #   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File odbc.ps1
 #   stdin : one UTF-8 JSON line: {"op":"dsns"} | {"op":"tables","connection":"<ODBC connection string>"}
 #           | {"op":"read","connection":"...","schema":"<or empty>","table":"<a name 'tables' listed>"}
+#           | {"op":"exec","connection":"...","sql":"<text run as typed>"}: first line {"columns":[...]} (none: []), the rows of the first
+#           result, then {"affected":n} (a pass-through: the text is the user's, run as the login allows).
 #           The connection string (login included) only travels on stdin, never on the command line.
 #   stdout: one JSON value per line. dsns: ["name",...]. tables: [{"name":..,"schema":..},...].
 #           read: first line {"columns":[{"name":..,"kind":"int|float|bool|date|text|longText|other","size":n}]}, then one JSON array
@@ -25,6 +27,24 @@ function Kind([Type]$t, [int]$size) {
     default { return 'other' }
   }
 }
+function Out-Reader($r) {
+  $cols = @($r.GetSchemaTable().Rows | ForEach-Object { @{ name = [string]$_['ColumnName']; kind = (Kind $_['DataType'] ([int]$_['ColumnSize'])); size = [int]$_['ColumnSize'] } })
+  Out-Line @{ columns = $cols }
+  while ($r.Read()) {
+    $row = New-Object object[] $cols.Count
+    for ($i = 0; $i -lt $cols.Count; $i++) {
+      if ($r.IsDBNull($i) -or $cols[$i].kind -eq 'other') { continue }
+      $v = $r.GetValue($i)
+      $row[$i] = switch ($cols[$i].kind) {
+        'date' { ([datetime]$v).ToString('yyyy-MM-dd HH:mm:ss', $inv) }
+        'bool' { if ($v) { '1' } else { '0' } }
+        { $_ -in 'int', 'float' } { [string]::Format($inv, '{0}', $v) }
+        default { [string]$v }
+      }
+    }
+    Out-Line $row
+  }
+}
 try {
   $req = $json.DeserializeObject([Console]::In.ReadLine())
   if ($req['op'] -eq 'dsns') {
@@ -34,6 +54,17 @@ try {
   $conn = New-Object Data.Odbc.OdbcConnection($req['connection'])
   $conn.Open()
   try {
+    if ($req['op'] -eq 'exec') {
+      $cmd = $conn.CreateCommand()
+      $cmd.CommandText = [string]$req['sql']
+      $cmd.CommandTimeout = 0 # no driver limit: the Node side kills the process at the pass-through's timeout
+      $r = $cmd.ExecuteReader()
+      if ($r.FieldCount -gt 0) { Out-Reader $r } else { Out-Line @{ columns = @() } }
+      while ($r.NextResult()) { }
+      $r.Close()
+      Out-Line @{ affected = [Math]::Max(0, [int]$r.RecordsAffected) }
+      exit 0
+    }
     $found = @($conn.GetSchema('Tables').Rows | Where-Object { $_['TABLE_TYPE'] -in 'TABLE', 'VIEW', 'BASE TABLE' } |
       ForEach-Object { @{ name = [string]$_['TABLE_NAME']; schema = [string]$_['TABLE_SCHEM'] } })
     if ($req['op'] -eq 'tables') { Out-Line $found; exit 0 }
@@ -45,23 +76,9 @@ try {
     if ($schema) { $q = $b.QuoteIdentifier($schema, $conn) + '.' + $q }
     $cmd = $conn.CreateCommand()
     $cmd.CommandText = "SELECT * FROM $q"
+    $cmd.CommandTimeout = 0
     $r = $cmd.ExecuteReader()
-    $cols = @($r.GetSchemaTable().Rows | ForEach-Object { @{ name = [string]$_['ColumnName']; kind = (Kind $_['DataType'] ([int]$_['ColumnSize'])); size = [int]$_['ColumnSize'] } })
-    Out-Line @{ columns = $cols }
-    while ($r.Read()) {
-      $row = New-Object object[] $cols.Count
-      for ($i = 0; $i -lt $cols.Count; $i++) {
-        if ($r.IsDBNull($i) -or $cols[$i].kind -eq 'other') { continue }
-        $v = $r.GetValue($i)
-        $row[$i] = switch ($cols[$i].kind) {
-          'date' { ([datetime]$v).ToString('yyyy-MM-dd HH:mm:ss', $inv) }
-          'bool' { if ($v) { '1' } else { '0' } }
-          { $_ -in 'int', 'float' } { [string]::Format($inv, '{0}', $v) }
-          default { [string]$v }
-        }
-      }
-      Out-Line $row
-    }
+    Out-Reader $r
   } finally { $conn.Dispose() }
 } catch {
   [Console]::Error.WriteLine(($_.Exception.Message -replace '\s+', ' '))

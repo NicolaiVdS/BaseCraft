@@ -3,7 +3,7 @@
 // fields and in the calls that send it: never in a shared state, never kept.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ServerLinkInfo } from '../../shared/api';
+import type { LinkInfo, ServerLinkInfo } from '../../shared/api';
 import type { ImportProgress } from '../../shared/import-text';
 import type { ServerImportResult } from '../../shared/migrate';
 import type { OdbcRequest } from '../../shared/odbc';
@@ -16,13 +16,22 @@ export async function importOdbcTables(modal: ModalApi): Promise<boolean> {
   return (await modal.custom<true>((close) => <OdbcImportDialog onClose={close} />, { titleKey: 'import.odbc.title' })) === true;
 }
 
-function OdbcImportDialog({ onClose }: { onClose(v: true | null): void }) {
+/** C: a pass-through's « Autre source ODBC… »: the same source and login form; once the login works, closes with the source as a
+ *  pass-through stores it ({ connection (no PWD), user, label, timeout }), never the password. Null: Cancel. */
+export function OdbcPickDialog({ onClose }: { onClose(v: Record<string, unknown> | null): void }) {
+  return <OdbcImportDialog pick onClose={(v) => onClose(v === true ? null : v)} />;
+}
+
+function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Record<string, unknown> | null): void }) {
   const { t } = useTranslation();
   const [dsns, setDsns] = useState<string[]>([]);
   const [dsn, setDsn] = useState('');
   const [connection, setConnection] = useState('');
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
+  const [known, setKnown] = useState<LinkInfo[]>([]); // B2: the ODBC sources this front-end already links
+  const [canRemember, setCanRemember] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [link, setLink] = useState(false); // D1: link the tables (read-only, kept in memory) instead of copying them
   const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables'] } | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);
@@ -31,14 +40,25 @@ function OdbcImportDialog({ onClose }: { onClose(v: true | null): void }) {
   const [busy, setBusy] = useState(false);
   const ref = useFocusFirst<HTMLFormElement>();
   useEffect(() => { void api.odbc.dsns().then(setDsns, () => setDsns([])); }, []);
+  useEffect(() => {
+    void api.links.list().then((l) => setKnown(l.filter((x, i) => x.kind === 'odbc' && x.params && l.findIndex((y) => y.sourceId === x.sourceId) === i)), () => undefined);
+    void api.links.canRemember().then(setCanRemember, () => setCanRemember(false));
+  }, []);
   const req: OdbcRequest = { dsn, connection: dsn === '' ? connection : '', user, password };
   const ok = dsn !== '' || connection.trim() !== '';
   const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setError(null); };
 
+  /** B2: a known source fills the form (its login stays empty: the session's, or a remembered one, is used). */
+  const choose = (id: string) => {
+    const p = known.find((k) => k.sourceId === id)?.params as { connection?: string; user?: string } | undefined;
+    setDsn(''); setConnection(p?.connection ?? ''); setUser(p?.user ?? ''); setPassword(''); setError(null);
+  };
   const connect = async () => {
     setBusy(true); setError(null);
     try {
-      setInfo(await api.odbc.inspect(req));
+      const got = await api.odbc.inspect(req, canRemember && remember);
+      if (pick) return onClose({ connection: got.connection, user: got.user, label: got.label, timeout: 60 });
+      setInfo(got);
     } catch (e) {
       const m = errorMessage(e);
       setError(t(m.key, m.params));
@@ -78,6 +98,15 @@ function OdbcImportDialog({ onClose }: { onClose(v: true | null): void }) {
   }
   return (
     <form ref={ref} data-testid="odbc-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); if (ok) void connect(); }}>
+      {known.length > 0 && (
+        <label className="modal-field">
+          <span>{t('import.odbc.known')}</span>
+          <select data-testid="odbc-known" defaultValue="" onChange={(e) => choose(e.target.value)}>
+            <option value="">{t('import.odbc.newConnection')}</option>
+            {known.map((k) => <option key={k.sourceId} value={k.sourceId}>{k.path}</option>)}
+          </select>
+        </label>
+      )}
       <label className="modal-field">
         <span>{t('import.odbc.dsn')}</span>
         <select data-testid="odbc-dsn" value={dsn} onChange={edit(setDsn)}>
@@ -97,10 +126,17 @@ function OdbcImportDialog({ onClose }: { onClose(v: true | null): void }) {
         <span>{t('link.login.password')}</span>
         <input data-testid="odbc-password" type="password" autoComplete="off" value={password} onChange={edit(setPassword)} />
       </label>
-      <fieldset className="modal-field">
+      <div className="modal-field">
+        <label>
+          <input type="checkbox" data-testid="odbc-remember" disabled={!canRemember} checked={canRemember && remember} onChange={(e) => setRemember(e.target.checked)} />
+          {t('link.login.remember')}
+        </label>
+        {!canRemember && <span className="muted" data-testid="odbc-no-keyring">{t('link.login.noKeyring')}</span>}
+      </div>
+      {!pick && <fieldset className="modal-field">
         <label><input type="radio" name="odbc-mode" data-testid="odbc-mode-import" checked={!link} onChange={() => setLink(false)} />{t('import.odbc.modeImport')}</label>
         <label><input type="radio" name="odbc-mode" data-testid="odbc-mode-link" checked={link} onChange={() => setLink(true)} />{t('import.odbc.modeLink')}</label>
-      </fieldset>
+      </fieldset>}
       {error && <p className="modal-error" role="alert" data-testid="odbc-error">{error}</p>}
       <div className="modal-buttons">
         <button type="submit" className="btn btn-primary" data-testid="odbc-connect" disabled={busy || !ok}>{t('link.server.connect')}</button>

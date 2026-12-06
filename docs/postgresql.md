@@ -84,7 +84,7 @@ A cross-test suite runs the same expressions on BaseCraft's evaluator, on SQLite
 
 ## Pass-through queries
 
-A pass-through query is written in PostgreSQL's own SQL and sent to the server exactly as typed. BaseCraft never reads, rewrites or wraps the text, so any function of the server works (`string_agg`, window functions, `generate_series`, your own functions). Create one with Create › Query Design, then Query Type › « SQL direct ». It opens in SQL view only (no grid, no Design view).
+A pass-through query is written in PostgreSQL's own SQL and sent to the server exactly as typed. BaseCraft never reads, rewrites or wraps the text, so any function of the server works (`string_agg`, window functions, `generate_series`, your own functions). Create one with Create › Query Design, then Query Type › « SQL direct ». It opens in SQL view only (no grid, no Design view). A pass-through can also target an ODBC source: see [ODBC sources](odbc.md).
 
 **Properties** (Property Sheet):
 

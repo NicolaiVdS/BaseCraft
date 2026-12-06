@@ -403,7 +403,8 @@ describe('link operations (C1 Task 5)', () => {
   it('create refuses the front-end itself and taken names', async () => { // R2
     expect(s.createLinks(fe, ['Notes'])).toEqual({ ok: false, reason: 'self', names: [] });
     expect(s.createLinks(other, ['Notes', 'T2'])).toEqual({ ok: false, reason: 'nameExists', names: ['Notes'] });
-    expect(s.createLinks(other, ['T2', 'V', 'bc_x', 'Absent'])).toEqual({ ok: false, reason: 'missingTables', names: ['V', 'bc_x', 'Absent'] });
+    expect(s.createLinks(other, ['T2', 'V', 'Absent'])).toEqual({ ok: false, reason: 'missingTables', names: ['V', 'Absent'] });
+    expect(s.createLinks(other, ['T2', 'bc_x'])).toEqual({ ok: false, reason: 'nameExists', names: ['bc_x'] }); // a bc_* name is never a link's (system tables read first)
     expect(s.createLinks(other, ['T2', 'W2'])).toEqual({ ok: true });
     expect(s.listTables().find((x) => x.name === 'T2')!.link).toEqual({ kind: 'sqlite', path: other });
     expect(await s.insert('T2', { n: '1' })).toMatchObject({ ok: true });

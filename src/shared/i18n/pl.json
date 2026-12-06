@@ -2567,6 +2567,7 @@
       "noConnection": "Wybierz serwer kwerendy w arkuszu właściwości (Połączenie).",
       "connection": "Połączenie",
       "otherServerKind": "Inny serwer {{product}}…",
+      "otherOdbc": "Inne źródło ODBC…",
       "returnsRecords": "Zwraca rekordy",
       "timeout": "Limit czasu ODBC",
       "badTimeout": "Wprowadź liczbę sekund od 0 (bez limitu) do 3600."
@@ -3415,7 +3416,7 @@
 
       "skipped": "Nieimportowane kolumny ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną" },
+    "odbc": { "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną", "known": "Znane źródło", "newConnection": "Nowe połączenie" },
     "sqlite": { "title": "Importuj z SQLite", "failed": "Te tabele nie zostały zaimportowane: {{list}}." },
     "access": {
       "title": "Importuj z programu Access",
@@ -3626,6 +3627,9 @@
       "database": "Baza danych",
       "tls": "Szyfrowanie",
       "tlsVerify": "Szyfrowane, ze sprawdzaniem certyfikatu (zalecane)",
+      "known": "Znany serwer",
+      "newConnection": "Nowe połączenie",
+      "passwordKnown": "(znane hasło, jeśli puste)",
       "tlsRequire": "Szyfrowane, bez sprawdzania certyfikatu",
       "tlsTrust": "Szyfrowane, ufaj certyfikatowi serwera",
       "tlsDisable": "Bez szyfrowania",

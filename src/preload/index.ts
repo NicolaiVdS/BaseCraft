@@ -262,7 +262,7 @@ const api: BasecraftApi = {
   },
   odbc: {
     dsns: () => ipcRenderer.invoke(CH.odbcDsns),
-    inspect: (req) => ipcRenderer.invoke(CH.odbcInspect, req),
+    inspect: (req, remember) => ipcRenderer.invoke(CH.odbcInspect, req, remember),
     run: (req, names) => ipcRenderer.invoke(CH.odbcRun, req, names),
     link: (req, names) => ipcRenderer.invoke(CH.odbcLink, req, names),
     onProgress: (cb) => {

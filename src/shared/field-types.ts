@@ -195,6 +195,10 @@ export function isReservedName(name: string): boolean {
   return /^(bc_|bcx_|sqlite_)/.test(name.toLowerCase())
 }
 
+/** The metadata tables a SELECT may read (never write): not bc_resources / bc_attachments (blobs), not bcx_* nor sqlite_*. */
+export const READABLE_SYSTEM_TABLES: readonly string[] = ['bc_meta', 'bc_tables', 'bc_fields', 'bc_relations', 'bc_objects', 'bc_sources', 'bc_links']
+export const isReadableSystemTable = (name: string): boolean => READABLE_SYSTEM_TABLES.includes(name.toLowerCase())
+
 /** Identifiant SQL entre guillemets doubles (seule façon d'insérer un nom dans du SQL). */
 export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`

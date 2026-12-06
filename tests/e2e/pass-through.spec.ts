@@ -154,7 +154,7 @@ test('C5 R13: « Autre serveur SQL Server… » opens the SQL Server connection 
   try {
     await newPassThrough(page);
     const connection = page.getByTestId('pt-props-connection');
-    await expect(connection.locator('option')).toHaveText(['db.example:5432/ventes', other('PostgreSQL'), other('SQL Server')]);
+    await expect(connection.locator('option')).toHaveText(['db.example:5432/ventes', other('PostgreSQL'), other('SQL Server'), fr.query.passThrough.otherOdbc]);
     await connection.selectOption({ label: other('SQL Server') });
     await expect(page.getByTestId('server-link-dialog')).toBeVisible();
     await expect(title).toHaveText(fr.link.server.titleSqlServer);

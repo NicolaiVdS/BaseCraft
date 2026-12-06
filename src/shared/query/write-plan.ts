@@ -1,7 +1,7 @@
 // Write plan of an updatable SELECT (B4 R1, R2): the key table written, the "one" tables looked up through the joins, and
 // their read-only join fields. Pure module.
 import type { Expr } from '../expr/ast';
-import { sameName, serverComputed, type TableDesign } from '../field-types';
+import { isReadableSystemTable, sameName, serverComputed, type TableDesign } from '../field-types';
 import type { FromItem } from './ast';
 import type { BoundSource, ResolvedRef } from './bind';
 
@@ -24,7 +24,7 @@ export function uniqueKey(design: TableDesign, fields: string[]): boolean {
 
 /** null: not updatable (R1). [0] is the key table; 'one' tables follow, parents after their children. */
 export function writePlan(sources: BoundSource[], from: FromItem[], refs: Map<Expr, ResolvedRef>): WriteTable[] | null {
-  if (from.length !== 1 || sources.some((s) => s.kind !== 'table')) return null;
+  if (from.length !== 1 || sources.some((s) => s.kind !== 'table' || isReadableSystemTable(s.name))) return null; // system tables: read only
   if (sources.some((s, i) => sources.slice(0, i).some((o) => sameName(o.name, s.name)))) return null;
   const at = (alias: string): number => sources.findIndex((s) => s.alias === alias);
   // ON conditions: conjunctions of [A].[x] = [B].[y], grouped by pair of sources (lower index first)

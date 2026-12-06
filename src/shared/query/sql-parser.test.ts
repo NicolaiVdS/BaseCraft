@@ -24,8 +24,8 @@ const CASES = [
 it.each(CASES)('%s', (src, out) => { expect(printSql(parseSql(src))).toBe(out); expect(printSql(parseSql(out))).toBe(out); });
 it.each([
   ['DROP TABLE Clients', 'forbiddenStatement'], ['SELECT 1 FROM T; DROP TABLE T', 'multipleStatements'], ['ATTACH "x" AS y', 'forbiddenStatement'],
-  ['PRAGMA writable_schema=1', 'forbiddenStatement'], ['VACUUM INTO "c:/x"', 'forbiddenStatement'], ['SELECT * FROM bc_meta', 'reservedName'],
-  ['SELECT * FROM [BC_Objects]', 'reservedName'], ['SELECT * FROM sqlite_master', 'reservedName'], ['SELECT load_extension("x") FROM T', 'unknownFunction'],
+  ['PRAGMA writable_schema=1', 'forbiddenStatement'], ['VACUUM INTO "c:/x"', 'forbiddenStatement'], ['SELECT * FROM bc_resources', 'reservedName'],
+  ['SELECT * FROM [BC_Attachments]', 'reservedName'], ['SELECT * FROM sqlite_master', 'reservedName'], ['SELECT load_extension("x") FROM T', 'unknownFunction'],
   ['SELECT a FROM T -- x', 'unexpectedToken'],
   ['PARAMETERS [p] Blob; SELECT * FROM T', 'badParameterType'], ['SELECT FROM T', 'unexpectedToken'],
 ])('refuses %s', (src, code) => expect(() => parseSql(src)).toThrow(expect.objectContaining({ code })));
@@ -172,7 +172,7 @@ it.each([
   ['SELECT --a FROM T', 'unexpectedToken', '--'],
   ['SELECT a FROM T WHERE a In (SELECT b FROM U WHERE c = 1 --x\n)', 'unexpectedToken', '--'],
   ['SELECT 1 ---a FROM T', 'unexpectedToken', '--'],
-  ['SELECT bc_meta.x FROM T', 'reservedName', 'bc_meta'],
+  ['SELECT bc_resources.x FROM T', 'reservedName', 'bc_resources'],
   ['SELECT [sqlite_master].* FROM T', 'reservedName', '[sqlite_master]'],
   ['SELECT a FROM T WHERE a In (SELECT b FROM [bcx_q])', 'reservedName', '[bcx_q]'],
   ['SELECT a FROM T AS bc_x', 'reservedName', 'bc_x'],
@@ -347,4 +347,21 @@ describe('Access writings (E3)', () => {
     expect(() => parseSql('SELECT a FROM T WHERE a ≥ 1')).toThrow();
     same('SELECT a≥1 FROM T', 'SELECT [a≥1] FROM T');
   });
+});
+
+describe('readable system tables (read only)', () => {
+  const code = (sql: string): string | undefined => { try { parseSql(sql); } catch (e) { return (e as { code?: string }).code; } };
+  it.each(['bc_meta', 'bc_tables', 'bc_fields', 'bc_relations', 'bc_objects', 'bc_sources', 'bc_links', '[BC_Objects]'])('SELECT reads %s', (n) => {
+    expect(code(`SELECT * FROM ${n}`)).toBeUndefined();
+    expect(code(`SELECT ${n}.* FROM ${n}`)).toBeUndefined();
+    expect(code(`SELECT a FROM T WHERE a In (SELECT x FROM ${n})`)).toBeUndefined();
+    expect(code(`TRANSFORM Count(a) SELECT b FROM ${n} GROUP BY b PIVOT c`)).toBeUndefined();
+  });
+  it.each(['bc_resources', 'bc_attachments', 'bcx_q', 'sqlite_master'])('SELECT still refuses %s', (n) => expect(code(`SELECT * FROM ${n}`)).toBe('reservedName'));
+  it.each([
+    'INSERT INTO bc_objects (kind) VALUES (1)', 'INSERT INTO T (a) SELECT x FROM bc_objects', 'UPDATE bc_objects SET name = 1', 'DELETE FROM bc_objects',
+    'DELETE bc_objects.* FROM bc_objects', 'UPDATE T SET a = 1 WHERE b = bc_objects.x', 'SELECT * INTO bc_objects FROM T', 'SELECT * INTO bc_copy FROM T WHERE 1 = 0 AND x In (SELECT y FROM bc_x)',
+    'SELECT * FROM T AS bc_objects', 'INSERT INTO T SELECT (SELECT 1 FROM T), x FROM bc_objects', 'INSERT INTO T SELECT x, (SELECT y FROM bc_meta) FROM T', 'DELETE FROM T WHERE a In (SELECT b FROM bc_links)',
+    'SELECT * INTO C FROM bc_objects', 'SELECT (SELECT 1 FROM bc_meta) AS x INTO C FROM T', 'UPDATE T INNER JOIN bc_fields ON T.a = bc_fields.b SET T.c = 1',
+  ])('writes keep refusing: %s', (sql) => expect(code(sql)).toBe('reservedName'));
 });

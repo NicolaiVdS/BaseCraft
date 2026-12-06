@@ -43,3 +43,13 @@ describe('serverOptions (C6 R3: the Connexion list)', () => {
     expect(other.options.map((o) => o.label)).toEqual(['db.example:5432/ventes (require)', 'db.example:5432/ventes (verify-full)']);
   });
 });
+
+describe('ODBC sources in the Connexion list', () => {
+  const od = (params: Record<string, unknown>): Server => ({ kind: 'odbc', params });
+  const O = { connection: 'Driver=duck', user: '', label: 'Driver=duck', timeout: 60 };
+  it('one entry per connection string and user, labelled; the user told apart when the label repeats', () => {
+    expect(serverOptions(null, [od(O), od({ ...O, timeout: 5 })]).options.map((o) => o.label)).toEqual(['Driver=duck']);
+    expect(serverOptions(null, [od(O), od({ ...O, user: 'bob' })]).options.map((o) => o.label)).toEqual(['Driver=duck (-)', 'Driver=duck (bob)']);
+  });
+});
+

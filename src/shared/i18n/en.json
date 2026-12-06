@@ -2515,6 +2515,7 @@
       "noConnection": "Choose the query's server in the property sheet (Connection).",
       "connection": "Connection",
       "otherServerKind": "Other {{product}} server…",
+      "otherOdbc": "Other ODBC source…",
       "returnsRecords": "Returns Records",
       "timeout": "ODBC Timeout",
       "badTimeout": "Enter a number of seconds from 0 (no limit) to 3600."
@@ -3259,7 +3260,7 @@
 
       "skipped": "Columns not imported ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Import from an ODBC database", "dsn": "Data source (DSN)", "connection": "Or connection string", "modeImport": "Import the source data into a new table in the current database", "modeLink": "Link to the data source by creating a linked table" },
+    "odbc": { "title": "Import from an ODBC database", "dsn": "Data source (DSN)", "connection": "Or connection string", "modeImport": "Import the source data into a new table in the current database", "modeLink": "Link to the data source by creating a linked table", "known": "Known source", "newConnection": "New connection" },
     "sqlite": { "title": "Import from SQLite", "failed": "These tables were not imported: {{list}}." },
     "access": {
       "title": "Import from Access",
@@ -3452,6 +3453,9 @@
       "database": "Database",
       "tls": "Encryption",
       "tlsVerify": "Encrypted, certificate checked (recommended)",
+      "known": "Known server",
+      "newConnection": "New connection",
+      "passwordKnown": "(saved password used if empty)",
       "tlsRequire": "Encrypted, certificate not checked",
       "tlsTrust": "Encrypted, trust the server certificate",
       "tlsDisable": "Not encrypted",

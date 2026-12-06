@@ -2528,6 +2528,7 @@
       "noConnection": "プロパティ シートでクエリのサーバーを選択してください（接続）。",
       "connection": "接続",
       "otherServerKind": "その他の {{product}} サーバー…",
+      "otherOdbc": "別の ODBC ソース…",
       "returnsRecords": "レコードを返す",
       "timeout": "ODBC タイムアウト",
       "badTimeout": "0（無制限）から 3600 までの秒数を入力してください。"
@@ -3346,7 +3347,7 @@
 
       "skipped": "インポートされなかった列（{{table}}）：{{names}}。"
     },
-    "odbc": { "title": "ODBC データベースからインポート", "dsn": "データ ソース (DSN)", "connection": "または接続文字列", "modeImport": "ソース データを現在のデータベースの新しいテーブルにインポートする", "modeLink": "リンク テーブルを作成してデータ ソースにリンクする" },
+    "odbc": { "title": "ODBC データベースからインポート", "dsn": "データ ソース (DSN)", "connection": "または接続文字列", "modeImport": "ソース データを現在のデータベースの新しいテーブルにインポートする", "modeLink": "リンク テーブルを作成してデータ ソースにリンクする", "known": "既知のソース", "newConnection": "新しい接続" },
     "sqlite": { "title": "SQLite からインポート", "failed": "次のテーブルはインポートされませんでした: {{list}}。" },
     "access": {
       "title": "Access からインポート",
@@ -3557,6 +3558,9 @@
       "database": "データベース",
       "tls": "暗号化",
       "tlsVerify": "暗号化 (証明書を検証する、推奨)",
+      "known": "既知のサーバー",
+      "newConnection": "新しい接続",
+      "passwordKnown": "(空の場合は保存済みのパスワードを使用)",
       "tlsRequire": "暗号化 (証明書を検証しない)",
       "tlsTrust": "暗号化 (サーバー証明書を信頼する)",
       "tlsDisable": "暗号化しない",
