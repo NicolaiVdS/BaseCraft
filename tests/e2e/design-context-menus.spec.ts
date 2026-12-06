@@ -14,7 +14,7 @@ import { clients, t } from '../../src/shared/test-fixtures';
 import { launchApp, seedBase, seedForm } from './helpers';
 
 const FR = { BASECRAFT_REGION: 'fr-FR' };
-const SHOTS = 'C:\\Users\\gonza\\AppData\\Local\\Temp\\claude\\a2721b49fc97c17d\\f2b44bad-3312-4ffc-8aee-4f3f69ccbf88\\scratchpad\\design-menus';
+const SHOTS = join('test-results', 'design-menus');
 const cur = (page: Page) => page.locator('.doc:not([hidden])');
 const ctl = (page: Page, name: string) => cur(page).getByTestId(`ctl-${name}`);
 const menu = (page: Page, id: string) => page.getByTestId(`design-menu-${id}`);

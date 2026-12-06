@@ -5,7 +5,7 @@ import { launchApp, openDbOptions, seedSalesE2E, editorText } from './helpers';
 
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const FR = { BASECRAFT_REGION: 'fr-FR' };
-const SHOTS = 'C:/Users/gonza/AppData/Local/Temp/claude/a2721b49fc97c17d/f2b44bad-3312-4ffc-8aee-4f3f69ccbf88/scratchpad/qd-menus';
+const SHOTS = join('test-results', 'qd-menus');
 const label = (key: string) => fr.query.ctx[key].replace('&', '');
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');
 const menu = (page: Page, kind: string) => page.getByTestId(`qd-menu-${kind}`);
