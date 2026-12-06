@@ -5,6 +5,7 @@ import { catalogs } from '../../shared/i18n/catalogs';
 import { UI_LANGUAGES } from '../../shared/i18n';
 import { designerReducer, initDesigner, type DesignerAction, type DesignerState } from './designer-model';
 import { areaMenu, changeTargets, controlMenu, EFFECTS, replaceKind, type HeaderToggle, type MenuCtx } from './design-menu';
+import { clipboardAction, pasteFormatAction } from './designer-clipboard';
 import { eventCode } from './event-code';
 import { layoutAction } from './layout-commands';
 import { createLayout, membersOf } from '../../shared/design/layout-edit';
@@ -42,6 +43,25 @@ describe('control menu (form Design view)', () => {
     for (const id of ['builder', 'pasteFormat', 'selectRow', 'selectColumn', 'deleteRow', 'deleteColumn', 'insert', 'mergeSplit']) expect(on(byId(g, id), c), id).toBe(false);
     for (const id of ['eventCode', 'replaceWith', 'cut', 'copy', 'paste', 'delete', 'backColor', 'foreColor', 'specialEffect', 'props', 'formProps', 'tabOrder']) expect(on(byId(g, id), c), id).toBe(true);
     expect(on(byId(g, 'layout'), c)).toBe(true);   // Stacked and Tabular need a control
+  });
+  it('Paste Format takes the look of the last copy, in one undo step; Size has To Fit first, enabled on one control', () => {
+    const d = doc();
+    d.sections[0]!.controls[0]!.props = { ControlSource: 'Name', FontWeight: 'bold', ForeColor: '#ff0000' };
+    let s = designerReducer(initDesigner(d, 'form'), { type: 'select', selection: { kind: 'controls', names: ['A'] } });
+    expect(clipboardAction('copy', s, { target: 'form', kinds: ['textBox'], prefix: (k) => k })).toBeNull();
+    s = designerReducer(s, { type: 'select', selection: { kind: 'controls', names: ['B', 'Go'] } });
+    const c = ctx(s);
+    const item = byId(controlMenu(c), 'pasteFormat');
+    expect(on(item, c)).toBe(true);
+    const a = pasteFormatAction(s.doc, 'form', s.selection)!;
+    const after = designerReducer(s, a);
+    const props = (n: string) => after.doc.sections[0]!.controls.find((x) => x.name === n)!.props;
+    expect(props('B')).toMatchObject({ FontWeight: 'bold', ForeColor: '#ff0000' });
+    expect(props('Go')).toMatchObject({ FontWeight: 'bold' });
+    expect(designerReducer(after, { type: 'undo' }).doc).toEqual(s.doc);   // one step
+    const size = byId(controlMenu(ctx(state(['A']))), 'size').submenu!;
+    expect(size[0]!.id).toBe('sizeToFit');
+    expect(on(size[0]!, ctx(state(['A'])))).toBe(true);
   });
   it('Align and Size need two controls (Align to Grid and Size to Grid one)', () => {
     const one = ctx(state(['A'])), two = ctx(state(['A', 'B']));
@@ -95,6 +115,15 @@ describe('control menu (form Design view)', () => {
     expect(on(byId(g, 'cut'), c)).toBe(false);
     expect(on(byId(g, 'clearFilter'), c)).toBe(false);
     expect(byId(g, 'equals').labelValues).toEqual({ value: 'Chai' });
+  });
+});
+
+describe('report Layout view', () => {
+  it('has Group On, Total and the sorts with the layout items and the report properties, and no Anchoring', () => {
+    const c = ctx(state(['A']), { kind: 'report', layout: true, api: { showSheet: () => undefined, report: { field: () => 'Name', totalOk: () => true, groupOn: () => undefined, total: () => undefined, sortOn: () => undefined } } });
+    expect(controlMenu(c).map((x) => x.map((i) => i.id))).toEqual([
+      ['cut', 'copy', 'paste', 'pasteFormat'], ['insert', 'mergeSplit', 'layout'], ['selectRow', 'selectColumn'], ['groupOn', 'total'], ['sortAsc', 'sortDesc'],
+      ['delete', 'deleteRow', 'deleteColumn', 'replaceWith', 'position', 'gridlines'], ['reportProps', 'props']]);
   });
 });
 

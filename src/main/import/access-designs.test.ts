@@ -5,7 +5,7 @@ import type { ExportDesign } from '../../shared/access-export';
 import type { DesignDoc } from '../../shared/design/model';
 import { defaultProps, type FieldDef } from '../../shared/field-types';
 import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
-import { getObject, saveObject } from '../db/objects';
+import { deleteObject, getObject, saveObject } from '../db/objects';
 import * as objects from '../db/objects';
 import { createTable } from '../db/schema';
 import { readAccessExport, readExportDesigns } from './access-export';
@@ -41,6 +41,38 @@ beforeEach(() => {
 });
 
 describe('importDesigns', () => {
+  it('a PivotChart whose source cannot feed it says so: a field the source lacks, a parameter query; a field is matched as the source spells it', () => {
+    const q = (x: string) => x.replaceAll('"', '\\"');
+    const chart = '<xml><x:ChartSpace><x:Graph><x:SubType>Clustered</x:SubType><x:Type>Column</x:Type></x:Graph></x:ChartSpace></xml>';
+    const pivot = (f: string) => `<xml><x:PivotTable><x:PivotField><x:Name>${f}</x:Name><x:Orientation>Row</x:Orientation></x:PivotField><x:PivotField><x:Name>Sum of Nom</x:Name><x:PLName>Total1</x:PLName><x:Orientation>Data</x:Orientation><x:ParentField>Nom</x:ParentField></x:PivotField></x:PivotTable></xml>`;
+    const run = (source: string, f: string) => importDesigns(db, [design('form', 'G', ` RecordSource ="${source}"
+ Tag ="PivotChart"
+ PivotChartXML ="${q(chart)}"
+ PivotTableXML ="${q(pivot(f))}"`)],
+      { tables: [{ remote: 'Clients', name: 'Clients' }], queries: [] });
+    const ok = run('Clients', 'ville');   // spelled as the table spells it
+    expect(def(db, 'form', 'G').sections.flatMap((x) => x.controls).find((k) => k.kind === 'chart')!.props.ChartAxis).toEqual(['Ville']);
+    expect(ok.lines.some((l) => l.code === 'designSourceMissing')).toBe(false);
+    deleteObject(db, 'form', 'G');
+    const lacking = run('Clients', 'Pays');
+    expect(lacking.lines.find((l) => l.code === 'designSourceMissing')).toMatchObject({ object: 'G', part: 'Pays' });
+    deleteObject(db, 'form', 'G');
+    const noSource = run('', 'Ville');
+    expect(noSource.lines.some((l) => l.code === 'designPivotChart')).toBe(true);
+  });
+  it('a PivotChart form: the chart control plots the form source, the report says what was carried and what was not', () => {
+    const q = (x: string) => x.replaceAll('"', '\\"');
+    const chart = '<xml><x:ChartSpace><x:Graph><x:SubType>Clustered</x:SubType><x:Type>Column</x:Type></x:Graph></x:ChartSpace></xml>';
+    const pivot = '<xml><x:PivotTable><x:PivotField><x:Name>Ville</x:Name><x:Orientation>Row</x:Orientation></x:PivotField><x:PivotField><x:Name>Sum of Nom</x:Name><x:Orientation>Data</x:Orientation><x:ParentField>Nom</x:ParentField></x:PivotField></x:PivotTable></xml>';
+    const r = importDesigns(db, [design('form', 'Graph', ` RecordSource ="Clients"
+ Tag ="PivotChart"
+ PivotChartXML ="${q(chart)}"
+ PivotTableXML ="${q(pivot)}"`)],
+      { tables: [{ remote: 'Clients', name: 'Clients' }], queries: [] });
+    const c = def(db, 'form', 'Graph').sections.flatMap((x) => x.controls).find((k) => k.kind === 'chart')!;
+    expect(c.props).toMatchObject({ ChartType: 'columnClustered', ChartAxis: ['Ville'], ChartSource: { kind: 'table', name: 'Clients' } });
+    expect(r.lines.find((l) => l.code === 'designPivotChart')).toMatchObject({ object: 'Graph', part: expect.stringContaining('Ville') });
+  });
   it('the fixture: both objects saved, record sources bound, lines', () => {
     const read = readAccessExport(FIXTURE, 'Ventes-complet.accdb');
     if (!read.ok) throw new Error('fixture');

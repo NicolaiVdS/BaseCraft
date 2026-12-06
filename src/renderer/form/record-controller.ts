@@ -14,6 +14,8 @@ import type { ConflictChoice } from '../shell/WriteConflictDialog';
 import type { OpenArgs } from '../state/app-state';
 import { parseOrderBy } from './form-props';
 
+/** The most rows (and rowids) a by-key read asks for at once; the main side refuses more. */
+export const BY_KEY_PAGE = 500;
 export interface FormDataApi {
   describe(ref: RecordSourceRef): Promise<SourceInfo>;
   page(ref: RecordSourceRef, req: SourcePageRequest): Promise<SourcePage>;
@@ -369,17 +371,32 @@ export class FormRecords {
     const at = this.session.findIndex((x) => Object.is(x.rowid, rowid));
     if (at < 0) this.session.push({ rowid, values, link: this.linkKey() }); else this.session[at] = { ...this.session[at]!, values };
   }
-  /** Data Entry, on a reload: the session's records as the source has them now (another user's edit shows, a delete drops the record). */
+  /** Data Entry, on a reload: the session's records as the source has them now (another user's edit shows, a delete drops the record).
+   *  Read by key, a page of them at a time; a source that cannot say (a server's) is scanned from the start until every record is found. */
   private async refreshSession(): Promise<void> {
     const ref = this.ref;
     if (!this.entry || !ref || !this.session.length) return;
     const want = new Map(this.session.map((x) => [String(x.rowid), x]));
     const got = new Map<string, SqlValue[]>();
-    try {   // ponytail: reads the source from the start until every record is found (no rowid criterion exists); a failed read keeps the records as they were
-      for (let offset = 0; got.size < want.size; offset += 1000) {
-        const p = await this.api.page(ref, { offset, limit: 1000, ...(this.params && { params: this.params }) });
-        p.rowids.forEach((id, i) => { if (id !== null && want.has(String(id))) got.set(String(id), p.rows[i]!); });
-        if (p.rows.length < 1000) break;
+    const take = (p: SourcePage) => p.rowids.forEach((id, i) => { if (id !== null && want.has(String(id))) got.set(String(id), p.rows[i]!); });
+    const params = this.params && { params: this.params };
+    try {
+      try {
+        const keys = this.session.map((x) => x.rowid);
+        for (let at = 0; at < keys.length; at += BY_KEY_PAGE) {
+          const rowids = keys.slice(at, at + BY_KEY_PAGE);
+          take(await this.api.page(ref, { offset: 0, limit: BY_KEY_PAGE, rowids, count: false, ...params }));
+        }
+      } catch (e) {   // only a source that cannot read by key (a server's, a join that fans out); any other failure is the reload's
+        if (!(e instanceof Error && e.message.includes('bc:invalidArgument'))) throw e;
+        // ponytail: a record is found again by its rowid alone; a rowid reused after its record was deleted (no AUTOINCREMENT) would show another record: check the primary key if it matters
+        // ponytail: reads the source from the start until every record is found; a failed read keeps the records as they were
+        got.clear();
+        for (let offset = 0; got.size < want.size; offset += 1000) {
+          const p = await this.api.page(ref, { offset, limit: 1000, ...params });
+          take(p);
+          if (p.rows.length < 1000) break;
+        }
       }
     } catch { return; }
     this.session = this.session.filter((x) => got.has(String(x.rowid))).map((x) => ({ ...x, values: got.get(String(x.rowid))! }));

@@ -13,7 +13,7 @@ import { defaultFor, PROPERTY_CATALOG } from '../../shared/design/properties';
 import type { NavMenuItem } from '../shell/nav-menu';
 import type { ToolDef } from './Designer';
 import { ARRANGE_MENUS, arrangeItemEnabled, selectedCount } from './designer-commands';
-import type { ClipCommand } from './designer-clipboard';
+import { pasteFormatAction, type ClipCommand } from './designer-clipboard';
 import { documentKind, findControl, type DesignerAction, type DesignerState } from './designer-model';
 import { currentValue, selectionSet, targetsFor } from './format-commands';
 import { anchorAction, gridlinesAction, layoutAction, marginsAction, paddingAction, type FormHeader, type GridlinePreset, type LayoutCommand } from './layout-commands';
@@ -135,7 +135,7 @@ const ANCHORS: [string, 'left' | 'right' | 'both', 'top' | 'bottom' | 'both'][] 
   ['stretchTop', 'both', 'top'], ['stretchAll', 'both', 'both'], ['stretchBottom', 'both', 'bottom'],
   ['topRight', 'right', 'top'], ['stretchDownRight', 'right', 'both'], ['bottomRight', 'right', 'bottom']];
 export const EFFECTS = ['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled'] as const;
-const SIZE_OPS = ['sizeToTallest', 'sizeToShortest', 'sizeToWidest', 'sizeToNarrowest', 'sizeToGrid'] as const;
+const SIZE_OPS = ['sizeToFit', 'sizeToTallest', 'sizeToShortest', 'sizeToWidest', 'sizeToNarrowest', 'sizeToGrid'] as const;
 
 /** Whether `a` is an action the reducer can run (the layout and format helpers answer null when the command does not apply). */
 const can = (a: DesignerAction | null) => a !== null;
@@ -165,7 +165,7 @@ export function controlMenu(c: MenuCtx): NavMenuItem[][] {
     top('cut', { icon: Scissors, enabled: () => !ro && sel.length > 0 && !(c.layout && bound), run: () => c.clip('cut') }),
     top('copy', { icon: Copy, enabled: () => sel.length > 0, run: () => c.clip('copy') }),
     top('paste', { icon: ClipboardPaste, enabled: () => !ro && c.pasteable && !c.layout, run: () => c.clip('paste') }),
-    top('pasteFormat', { icon: Paintbrush, enabled: () => false }),   // no format copied (Format Painter is the way to carry a format here)
+    top('pasteFormat', { icon: Paintbrush, enabled: () => !ro && can(pasteFormatAction(state.doc, c.kind, state.selection)), run: () => c.act(pasteFormatAction(state.doc, c.kind, state.selection)) }),   // the look of the last copy
   ];
   const layoutLeaves = (id: string, cmds: [string, LayoutCommand, string][]) => parent(id, cmds.map(([leaf, cmd, key]) =>
     sub(leaf, id, key, { enabled: () => !ro && layoutIs(cmd)(), run: doLayout(cmd) })));
@@ -241,10 +241,10 @@ export function controlMenu(c: MenuCtx): NavMenuItem[][] {
     top('props', { icon: SlidersHorizontal, run: () => api.showSheet() }),
   ];
   const groups: (NavMenuItem[] | false)[] = c.layout
-    ? [clipboard, layoutGroup, lines, ...records, [...deletes, top('replaceWith', {
+    ? [clipboard, layoutGroup, lines, ...reportGroup, ...records, [...deletes, top('replaceWith', {
         submenu: commonTargets(state.doc, sel).map((k) => sub(k, 'replaceWith', c.tools.find((t) => t.kind === k)?.labelKey ?? `designer.ctlPrefix.${k}`,
           { icon: c.tools.find((t) => t.kind === k)?.icon, run: () => c.act({ type: 'edit', apply: (d) => sel.reduce((x, nm) => replaceKind(x, nm, k, c.kind), d) }) })),
-        enabled: () => !ro && commonTargets(state.doc, sel).length > 0 }), positionGroup, gridlines, anchoring], props]
+        enabled: () => !ro && commonTargets(state.doc, sel).length > 0 }), positionGroup, gridlines, ...(c.kind === 'form' ? [anchoring] : [])], props]
     : [eventItems, clipboard, layoutGroup, lines, ...reportGroup, [...arrange, positionGroup, gridlines, ...deletes, ...(c.kind === 'form' ? [anchoring] : [])], colors, props];
   return groups.filter((g): g is NavMenuItem[] => !!g && g.length > 0);
 }

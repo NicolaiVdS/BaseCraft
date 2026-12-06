@@ -1,7 +1,7 @@
 // Ruban › Format (formulaires A4, états A5) : chaque commande écrit des propriétés du catalogue sur les contrôles sélectionnés
 // auxquels elles s'appliquent (setProp ; plusieurs écritures = une seule annulation). Sans contrôle qui convienne : rien.
 import type { ColorValue } from '../../shared/design/colors';
-import type { ControlKind, DesignDoc } from '../../shared/design/model';
+import type { ControlDef, ControlKind, DesignDoc } from '../../shared/design/model';
 import { readLayouts } from '../../shared/design/layout';
 import { effectiveProp, PROPERTY_CATALOG } from '../../shared/design/properties';
 import type { CommandHandlers } from '../shell/ribbon-model';
@@ -105,11 +105,22 @@ export function fillAction(doc: DesignDoc, docKind: 'form' | 'report', sel: Sele
 }
 
 /** Format Painter: the font, colours, border and alignment of `from`, written on `to` (only what applies to each kind) in one edit. */
-const PAINTED = ['FontName', 'FontSize', 'FontWeight', 'FontItalic', 'FontUnderline', 'ForeColor', 'BackStyle', 'BackColor', 'BorderStyle', 'BorderWidth', 'BorderColor', 'TextAlign'];
+export const PAINTED = ['FontName', 'FontSize', 'FontWeight', 'FontItalic', 'FontUnderline', 'ForeColor', 'BackStyle', 'BackColor', 'BorderStyle', 'BorderWidth', 'BorderColor', 'TextAlign'];
+/** The look Format Painter and Paste Format carry: what applies to the control's kind, as the control reads it (defaults stay the
+ *  theme's own sentinels, nothing is frozen into a value). */
+export function lookOf(c: ControlDef, docKind: 'form' | 'report'): Record<string, unknown> {
+  return Object.fromEntries(PAINTED.filter((n) => PROPERTY_CATALOG.some((d) => d.name === n && d.appliesTo.includes(c.kind)))
+    .map((n) => [n, effectiveProp(c.props, n, c.kind, docKind)]));
+}
 export function paintAction(doc: DesignDoc, docKind: 'form' | 'report', from: string, to: string): DesignerAction | null {
-  const values: Record<string, unknown> = {};
-  for (const name of PAINTED) { const x = targetsFor(doc, { kind: 'controls', names: [from] }, name)[0]; if (x) values[name] = read(x, name, docKind); }
-  return selectionSet(doc, docKind, { kind: 'controls', names: [to] }, values);
+  const src = findControl(doc, from)?.control;
+  return src ? selectionSet(doc, docKind, { kind: 'controls', names: [to] }, lookOf(src, docKind)) : null;
+}
+
+/** Paste Format: the look of a copied control (what the Format Painter carries), written on the selection in one edit; null when
+ *  nothing there takes it. */
+export function pasteFormatAction(doc: DesignDoc, docKind: 'form' | 'report', sel: Selection, from: ControlDef | undefined): DesignerAction | null {
+  return from ? selectionSet(doc, docKind, sel, lookOf(from, docKind)) : null;
 }
 
 /** À fusionner dans l'unique `registerCommands` de la vue hôte : les commandes directes agissent sur l'état courant (`current`),

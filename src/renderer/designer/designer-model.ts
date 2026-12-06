@@ -9,6 +9,9 @@ import type { PictureType } from '../../shared/pictures';
 import { checkPropValue } from './property-sheet-model';
 import { reportWidth } from '../../shared/report/model';
 import { resizeRect, intersects, contains, type Handle, type Rect } from './geometry';
+import { baseThemeNow } from '../design/doc-theme';
+import { effectiveTheme } from '../../shared/design/theme';
+import { fitSize } from './size-to-fit';
 import { gridStep, MAX_TWIPS, snap } from './units';
 
 export type { CellRef };
@@ -17,7 +20,7 @@ export type PropTarget = { kind: 'doc' } | { kind: 'section'; index: number } | 
   | { kind: 'cell'; layout: string; row: number; col: number };
 // interne au concepteur : jamais un CommandId (le ruban montre sizeSpace / align en menus, tâche 3)
 export type ArrangeOp = 'alignLeft' | 'alignRight' | 'alignTop' | 'alignBottom' | 'alignToGrid'
-  | 'sizeToWidest' | 'sizeToNarrowest' | 'sizeToTallest' | 'sizeToShortest' | 'sizeToGrid'
+  | 'sizeToFit' | 'sizeToWidest' | 'sizeToNarrowest' | 'sizeToTallest' | 'sizeToShortest' | 'sizeToGrid'
   | 'spaceHorizontalEqual' | 'spaceHorizontalIncrease' | 'spaceHorizontalDecrease'
   | 'spaceVerticalEqual' | 'spaceVerticalIncrease' | 'spaceVerticalDecrease' | 'bringToFront' | 'sendToBack';
 export interface DesignerState { doc: DesignDoc; selection: Selection; dirty: boolean; past: DesignDoc[]; future: DesignDoc[]; snap: boolean;
@@ -219,7 +222,7 @@ function arrange(s: DesignerState, op: ArrangeOp): DesignerState {
     });
     return changed ? push(s, doc) : s;
   }
-  const grid = op === 'alignToGrid' || op === 'sizeToGrid';
+  const grid = op === 'alignToGrid' || op === 'sizeToGrid' || op === 'sizeToFit';
   const spacing = op.startsWith('space');
   const need = grid ? 1 : spacing ? 0 : 2;   // l'espacement vérifie son minimum par groupe
   if (n < need) return s;
@@ -242,6 +245,14 @@ function arrange(s: DesignerState, op: ArrangeOp): DesignerState {
     case 'sizeToNarrowest': { const w = pick((r) => r.width, Math.min); sel.forEach((e) => set(e, { width: Math.max(w, minFor(e.control.kind)) })); break; }
     case 'sizeToTallest': { const h = pick((r) => r.height, Math.max); sel.forEach((e) => set(e, { height: h })); break; }
     case 'sizeToShortest': { const h = pick((r) => r.height, Math.min); sel.forEach((e) => set(e, { height: Math.max(h, minFor(e.control.kind)) })); break; }
+    case 'sizeToFit': {   // only what changes (no empty undo step)
+      const theme = effectiveTheme(s.doc.props, baseThemeNow());
+      for (const e of sel) {
+        const r = fitSize(e.control, documentKind(s), theme);
+        if (r && ((r.width !== undefined && r.width !== e.control.width) || (r.height !== undefined && r.height !== e.control.height))) set(e, r);
+      }
+      break;
+    }
     case 'sizeToGrid':
       for (const e of sel) {
         const c = e.control, l = snap(c.left, step), t = snap(c.top, step);

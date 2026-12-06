@@ -4,11 +4,17 @@
 // sélectionne le contrôle sous le pointeur (Ctrl/Maj : ajoute ou retire) ; ailleurs, la sélection revient à l'état. Pas de
 // déplacement de contrôle : la Feuille de propriétés et les commandes Organiser s'en chargent.
 // ponytail: pas de saisie dans une cellule vide depuis le mode Page (sélection, mise en forme, Suppr, outil seulement) ; à ajouter si demandé.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cellItemName } from '../../shared/design/layout';
 import { itemAt } from '../../shared/report/flow';
 import { renderFlowHtml, reportCss } from '../../shared/report/render';
+import { controlMenu, type MenuCtx } from '../designer/design-menu';
+import { clipboardAction, clipContext, pasteEnabled } from '../designer/designer-clipboard';
+import { designerReducer } from '../designer/designer-model';
+import { conditionTarget } from '../designer/ConditionsDialog';
+import { NavMenu } from '../shell/NavMenu';
+import type { NavMenuContext, NavMenuItem } from '../shell/nav-menu';
 import type { CanvasProps } from '../designer/Designer';
 import { findControl } from '../designer/designer-model';
 import { CLICK_PX, gridStep, twipsToPx } from '../designer/units';
@@ -21,7 +27,7 @@ import './preview.css';
 const SCALE = twipsToPx(1);   // px par twip : la taille réelle de l'aperçu (zoom 100 %)
 
 /** `notice` : la clé du bandeau choisie par la vue (layoutNoticeKey), null sans bandeau. */
-export function ReportLayoutCanvas({ flow, state, dispatch, readOnly, busy, notice, host, tool, onTool }: CanvasProps & { flow: FlowData; busy?: boolean; notice: string | null }) {
+export function ReportLayoutCanvas({ flow, state, dispatch, readOnly, busy, notice, host, tool, onTool, menu }: CanvasProps & { flow: FlowData; busy?: boolean; notice: string | null }) {
   const { t } = useTranslation();
   const report = flow.report;
   const html = useMemo(() => (report ? renderFlowHtml(report) : ''), [report]);
@@ -79,6 +85,31 @@ export function ReportLayoutCanvas({ flow, state, dispatch, readOnly, busy, noti
     const name = itemAt(report, x, y) || null;   // '' : un élément sans nom
     const a = selectionAt(name, e.ctrlKey || e.shiftKey || e.metaKey);
     if (a) dispatch(a);
+  };
+  // right-click: the control under the pointer is selected (a selection it belongs to is kept) and gets Layout view's control menu (design-menu.ts)
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; groups: NavMenuItem[][]; sel: string } | null>(null);
+  const selKey = JSON.stringify(state.selection);
+  useEffect(() => setCtxMenu(null), [state.doc]);   // built from the document as it was: a change closes it
+  useEffect(() => setCtxMenu((m) => (m && m.sel === selKey ? m : null)), [selKey]);   // and a selection other than the one it was built for (the right-click's own select matches)
+  //   // built from the document and selection as they were: a change closes it
+  const contextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    if (!menu || !report || placing) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const name = itemAt(report, (e.clientX - r.left) / SCALE, (e.clientY - r.top) / SCALE);
+    if (!name || !findControl(state.doc, name)) return;
+    e.preventDefault();
+    root.current?.focus({ preventScroll: true });
+    const inside = names.some((n) => n === name);
+    const snap = inside ? state : designerReducer(state, { type: 'select', selection: { kind: 'controls', names: [name] } });
+    if (!inside) dispatch({ type: 'select', selection: snap.selection });
+    const at = { x: e.clientX, y: e.clientY };
+    const ctx: MenuCtx = {
+      state: snap, kind: 'report', readOnly, layout: true, tools: host.tools, api: menu, pasteable: pasteEnabled(host.tools.map((x) => x.kind)),
+      conditionOk: conditionTarget(snap) !== null, act: (a) => { if (a) dispatch(a); },
+      clip: (cmd) => { const a = clipboardAction(cmd, snap, clipContext(host, t)); if (a) dispatch(a); },
+      colors: () => undefined, view: { ruler: false, grid: false, toggle: () => undefined }, toggles: [], confirmAct: (a) => dispatch(a),
+    };
+    setCtxMenu({ ...at, groups: controlMenu(ctx), sel: JSON.stringify(snap.selection) });
   };
   const drawMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drawRef.current;
@@ -143,7 +174,7 @@ export function ReportLayoutCanvas({ flow, state, dispatch, readOnly, busy, noti
         {report && (
           <div className="rp-spread">
             <div className={`rp-sheet rl-sheet${placing ? ' rl-placing' : ''}`} data-testid="layout-flow" style={{ width: report.width * SCALE, visibility: fontsReady ? 'visible' : 'hidden' }}
-              aria-busy={!fontsReady} onPointerDown={select} onPointerMove={drawMove} onPointerUp={drawEnd}
+              aria-busy={!fontsReady} onContextMenu={contextMenu} onPointerDown={select} onPointerMove={drawMove} onPointerUp={drawEnd}
               onPointerCancel={() => setDrawing(null)} onLostPointerCapture={() => setDrawing(null)}>
               {/* renderFlowHtml échappe tout texte et tout attribut ; la CSP de l'interface interdit les scripts */}
               <div dangerouslySetInnerHTML={{ __html: html }} />
@@ -162,6 +193,7 @@ export function ReportLayoutCanvas({ flow, state, dispatch, readOnly, busy, noti
           </div>
         )}
       </div>
+      {ctxMenu && <NavMenu ctx={{} as NavMenuContext} groups={ctxMenu.groups} x={ctxMenu.x} y={ctxMenu.y} testId="design-menu" onClose={() => setCtxMenu(null)} />}
     </div>
   );
 }

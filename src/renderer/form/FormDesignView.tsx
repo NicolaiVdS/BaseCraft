@@ -56,7 +56,7 @@ import { GALLERY_TOOLS, headerItem, insertHyperlink } from './form-ribbon';
 import './form-nav-menu';
 import { pageGroup, sectionGroups, TabOrderDialog } from './TabOrderDialog';
 import { useBaseOptions } from '../shell/startup';
-import { allowsLayout, firstRun } from './views';
+import { allowsDatasheet, allowsFormView, allowsLayout, firstRun } from './views';
 import './form.css';
 import { PICTURE_ACCEPT } from '../../shared/pictures';
 
@@ -361,11 +361,12 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   // L2 : mode Page éteint quand AllowLayoutView vaut false (la valeur en cours de modification compte)
   useBaseOptions();   // Enable Layout View can change while the view is open
   const layoutOk = allowsLayout(state.doc);
+  const formOk = allowsFormView(state.doc), sheetOk = allowsDatasheet(state.doc);   // Allow Form View / Datasheet View: the value being edited counts
   const hasSub = subObjectOf(state) !== null;
   const hasCondTarget = conditionTarget(state) !== null;
   const canUndo = state.past.length > 0, canRedo = state.future.length > 0;   // Quick Access Toolbar Undo / Redo
-  useEffect(() => (behind ? undefined : registerCommandStates(tab.id, { paste: { enabled: pasteable }, viewLayout: { enabled: layoutOk }, subformInNewWindow: { enabled: hasSub }, conditionalFormatting: { enabled: hasCondTarget }, formatPainter: painter.cmdState, ...historyStates(live.current.state) })),
-    [tab.id, behind, pasteable, layoutOk, hasSub, hasCondTarget, painter.cmdState.enabled, painter.cmdState.active, canUndo, canRedo]);
+  useEffect(() => (behind ? undefined : registerCommandStates(tab.id, { paste: { enabled: pasteable }, viewLayout: { enabled: layoutOk }, viewForm: { enabled: formOk }, viewDatasheet: { enabled: sheetOk }, subformInNewWindow: { enabled: hasSub }, conditionalFormatting: { enabled: hasCondTarget }, formatPainter: painter.cmdState, ...historyStates(live.current.state) })),
+    [tab.id, behind, pasteable, layoutOk, formOk, sheetOk, hasSub, hasCondTarget, painter.cmdState.enabled, painter.cmdState.active, canUndo, canRedo]);
 
   // F5 (Access, C7) : du mode Création au mode Formulaire, tant que cet onglet est actif
   useEffect(() => {

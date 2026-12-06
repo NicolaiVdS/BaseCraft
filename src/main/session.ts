@@ -19,6 +19,7 @@ import type { OdbcRequest } from '../shared/odbc';
 import { CACHE_TEXTS, connectionString, defaultRunner, importOdbcTable, linkConnection, odbcCredKey, odbcLabel, odbcNativeResult, splitPassword, type OdbcRunner, type OdbcTable } from './import/odbc';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from '../shared/migrate';
 import { localeInfo, type LocaleInfo } from '../shared/locale-format';
+import type MDBReader from 'mdb-reader';
 import { alterTable } from './db/alter';
 import { applyAutoCorrect, applyPropertyUpdates } from './db/autocorrect';
 import { planAutoCorrect, propertyTargets, type AutoCorrectPlan, type AutoCorrectWorld } from '../shared/autocorrect/plan';
@@ -30,7 +31,7 @@ import { clearThemeOverrides, copyObject, deleteObject, getObject, listObjects, 
 import { acquireLock, peekLock, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo } from './db/lock';
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from './db/location-risk';
 import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceEntry, sharedRefusal, type ExclusiveResult, type PresenceDeps } from './db/presence';
-import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRows, sourceListRows, type PageRequest, type RowPage } from './db/rows';
+import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRows, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
   getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, usableProps, ViewBrokenError, type TableSummary,
@@ -1234,6 +1235,8 @@ export class Session {
   /** C2 R7: an Access file's password, kept in the data process's memory for this session when the file accepts it (true).
    *  `path` must be an Access source of this front-end or the file the link dialog returned (`picked`), else bc:invalidArgument. */
   unlockAccess(path: string, password: string, picked: boolean): boolean { return this.links.unlockAccess(path, password, picked); }
+  /** The reader of the Access file `path`, opened with this session's password for it (bc:linkUnavailable|needsPassword|<path> without). */
+  accessReaderOf(path: string): MDBReader { return this.links.accessReader(path).r; }
   /** C4 R10: the credential keys of the front-end's server sources; the main process sends the credentials it knows for them. */
   serverKeys(): string[] {
     const odbc = [...sourceRows(this.conn()).filter((x) => x.kind === ODBC).map(odbcSourceKey), ...this.odbcPassThroughs().map((p) => odbcCredKey(p.connection, p.user))];
@@ -1628,6 +1631,7 @@ export class Session {
   async pageSource(ref: RecordSourceRef, req: SourcePageRequest): Promise<SourcePage> {
     const pt = this.passThrough(ref);
     if (pt) { // C6 R1: sorted, filtered and counted on the snapshot; a pass-through takes no parameters
+      if (req.rowids) throw new Error('bc:invalidArgument');   // no key on its rows
       const s = await this.snapshotOf(pt, req, req.fresh === true, false);
       return pageQuerySource(s.db, ref as QueryRef, { ...req, params: {} }, { info: this.info, writeSeq: () => 0 }, s.bound);
     }
@@ -1635,6 +1639,7 @@ export class Session {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref);
       if (!ctx.qc.remote!(b.source)) return pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b);
+      if (req.rowids) throw new Error('bc:invalidArgument');   // ponytail: no read by key on a server query (the caller scans); a key criterion in remotePageSource if it matters
       if (!b.crosstab) return remotePageSource(ctx, b, req);
       // C7 R15: headings read on the server; a heading gone: its sort and criteria go, the page brings the columns (as pageQuerySource, B4 R14)
       const x = await remoteExpandCrosstab(ctx, b, paramValues(b, req.params ?? {}, this.info));
@@ -1642,10 +1647,15 @@ export class Session {
       const page = await remotePageSource(ctx, x, { ...req, sort: (req.sort ?? []).filter((v) => shown(v.field)), filter: (req.filter ?? []).filter((v) => shown(v.field)) });
       return { ...page, columns: x.columns.map((c) => c.name) };
     }
-    if (this.remoteOf(ref.name)) return this.remoteTablePage(ref.name, req);
+    if (this.remoteOf(ref.name)) { if (req.rowids) throw new Error('bc:invalidArgument'); return this.remoteTablePage(ref.name, req); }   // ponytail: as a server query
     const q = this.noRowidLink(ref.name);
     if (q) return await this.pageSource(q, req);
     const { db, d } = this.sourceTable(ref.name);
+    if (req.rowids) {
+      if (req.rowids.some((x) => typeof x !== 'number')) throw new Error('bc:invalidArgument');
+      const { rows } = readRowsByRowid(db, d, req.rowids as number[]);
+      return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: rows.length };
+    }
     const filter = req.filter ?? [];
     const missing = (name: string) => !d.fields.some((x) => sameName(x.name, name));
     if (filter.some((f) => missing(f.field)) || (req.sort ?? []).some((s) => missing(s.field))) throw new Error('bc:notFound');

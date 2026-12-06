@@ -168,6 +168,8 @@ export function checkPropValue(doc: DesignDoc, t: PropTarget, d: PropertyDescrip
     const other = findControl(doc, v)?.control;
     return other && other !== self ? err('nameExists') : null;
   }
+  // Access takes the value back: Form view and Datasheet view cannot both be off
+  if (v === false && t.kind === 'doc' && ((d.name === 'AllowFormView' && doc.props.AllowDatasheetView === false) || (d.name === 'AllowDatasheetView' && doc.props.AllowFormView === false))) return err('noViewLeft');
   if (v === undefined) return d.editor === 'twips' || GEOMETRY.includes(d.name) ? err('outOfRange') : null;
   if (d.name === 'ColumnWidths') return typeof v === 'string' && (v === '' || v.split(';').every((x) => /^\d+$/.test(x) && Number(x) <= MAX_TWIPS)) ? null : err('outOfRange');
   switch (d.editor) {

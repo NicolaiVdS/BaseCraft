@@ -64,6 +64,8 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   // Format
   p('Caption', 'format', 'text', ['form', 'report', 'label', 'commandButton', 'toggleButton', 'optionGroup', 'tabControl'], ''),
   p('DefaultView', 'format', 'enum', ['form'], 'single', { options: ['single', 'continuous', 'datasheet'] }),
+  p('AllowFormView', 'format', 'bool', ['form'], true), // Form view can be entered (Access refuses both this and Allow Datasheet View off: Form view then stays)
+  p('AllowDatasheetView', 'format', 'bool', ['form'], true), // Datasheet view can be entered
   p('AllowLayoutView', 'format', 'bool', ['form', 'report'], true), // Layout view (Mode Page) can be entered
   p('NavigationButtons', 'format', 'bool', ['form'], true),
   p('Width', 'format', 'twips', ['form', 'report', ...CONTROL_KINDS], 6994), // a control's width is ControlDef.width
@@ -126,6 +128,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('AllowAdditions', 'data', 'bool', ['form'], true),
   p('AllowEdits', 'data', 'bool', ['form'], true),
   p('AllowDeletions', 'data', 'bool', ['form'], true),
+  p('AllowFilters', 'data', 'bool', ['form'], true), // No: no sort or filter command, drop-down or Toggle Filter for the user (code still filters)
   p('DataEntry', 'data', 'bool', ['form'], false), // opens on a new record and shows no existing one (record-controller dataEntry); Remove Sort shows them all
   p('OrderBy', 'data', 'text', ['form'], ''), // the sort the form opens with: `Field [DESC], ...` (form-props parseOrderBy)
   p('ControlSource', 'data', 'controlSource', [...BOUND, 'attachment'], ''), // a field name, or `=` + canonical expression

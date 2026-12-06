@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 import type { SqlValue } from '../../shared/coerce';
 import { lookupOf, type FieldDef } from '../../shared/field-types';
 import type { NavMenuItem } from '../shell/nav-menu';
+import { PERIODS, type Period, type PeriodPart } from './date-period';
 import type { SelectionFilter, TypedFilter } from './filter-model';
 
 export type CellKind = 'text' | 'number' | 'date' | 'yesNo';
@@ -27,9 +28,11 @@ export interface CellMenuInput {
   textual?: boolean;
   /** A form's control (Form view): adds Insert, Merge/Split, Delete, Replace With, Form Properties. */
   form?: boolean;
+  /** The UI language (the month names of Date Filters > All Dates in the Period). */
+  lang?: string;
   run: {
     clip(c: 'cut' | 'copy' | 'paste'): void; sort(dir: 'asc' | 'desc'): void; clearField(): void;
-    pick(k: SelectionFilter): void; typed(k: TypedFilter): void; deleteText(): void; selText(k: TypedFilter, text: string): void;
+    pick(k: SelectionFilter): void; typed(k: TypedFilter): void; period?(p: Period): void; part?(p: PeriodPart): void; deleteText(): void; selText(k: TypedFilter, text: string): void;
   };
 }
 
@@ -42,6 +45,15 @@ const TYPED: Record<CellKind, TypedFilter[]> = {
 };
 /** The label key of a typed filter (Less Than… / Before…). */
 const typedKey = (k: TypedFilter, kind: CellKind) => (kind === 'date' && k === 'lt' ? 'before' : kind === 'date' && k === 'gt' ? 'after' : k);
+
+/** Date Filters > All Dates in the Period: Quarter 1-4 then the twelve months (named in the UI language, capitalised as Access does). */
+function partItems(lang: string, mk: (id: string, over: Partial<NavMenuItem> & { run?: () => void }) => NavMenuItem, run: (p: PeriodPart) => void): NavMenuItem[] {
+  const month = (m: number) => { const n = new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 1))); return n.charAt(0).toLocaleUpperCase(lang) + n.slice(1); };
+  return [
+    ...([1, 2, 3, 4] as const).map((n) => mk(`part-q${n}`, { labelKey: 'datasheet.cellMenu.periodQuarter', labelValues: { n: String(n) }, run: () => run({ q: n }) })),
+    ...Array.from({ length: 12 }, (_, i) => mk(`part-m${i + 1}`, { labelKey: month(i + 1), literal: true, sepBefore: i === 0, run: () => run({ m: i + 1 }) })),
+  ];
+}
 
 /** The menu's groups (separators between), each item's label with its `&` access key. */
 export function cellMenuGroups(t: TFunction, o: CellMenuInput): NavMenuItem[][] {
@@ -74,9 +86,12 @@ export function cellMenuGroups(t: TFunction, o: CellMenuInput): NavMenuItem[][] 
   if (!noValue) {
     groups.push([
       item('clearField', { labelValues: { field: o.field.props.caption || o.field.name }, enabled: () => o.filtered, run: () => o.run.clearField() }),
-      ...(kind === 'yesNo' ? [] : [item('typed', { labelKey: L(`typed.${kind}`), submenu: TYPED[kind].map((k) => item(`typed-${k}`, {
+      ...(kind === 'yesNo' ? [] : [item('typed', { labelKey: L(`typed.${kind}`), submenu: [...TYPED[kind].map((k) => item(`typed-${k}`, {
         labelKey: L(`typedItem.${typedKey(k, kind)}`), run: () => o.run.typed(k),
-      })) })]),
+      })), ...(kind === 'date' && o.run.period && o.run.part ? [
+        ...PERIODS.map((p, i) => item(`period-${p}`, { labelKey: L(`period.${p}`), sepBefore: i === 0, run: () => o.run.period!(p) })),
+        item('periodAll', { labelKey: L('periodAll'), submenu: partItems(o.lang ?? 'en', item, (x) => o.run.part!(x)) }),
+      ] : [])] })]),
     ]);
     groups.push(o.value === null
       ? [f('isNull', 'equals'), f('isNotNull', 'notEquals')]

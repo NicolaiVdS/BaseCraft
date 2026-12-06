@@ -14,3 +14,6 @@ build/python-cache/
 
 # Demo base built by scripts/demo-base.mjs (6 MB, dates follow the build day): regenerate it, never commit it
 samples/SummitCycles.basecraft
+
+# Microsoft's Northwind sample: its design text stays out of the repository (the tests that read it skip without it)
+tests/fixtures/access/northwind-pivot-forms.json

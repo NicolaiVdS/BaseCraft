@@ -10,6 +10,7 @@ import type { DesignerHost } from './Designer';
 import { controlRect, docWidth, findControl, type DesignerAction, type DesignerState, type Selection } from './designer-model';
 import { nextTabIndex, TAB_KINDS } from './field-controls';
 import { intersects, type Rect } from './geometry';
+import { pasteFormatAction as paintFrom } from './format-commands';
 import { gridStep, MAX_TWIPS } from './units';
 
 export interface DesignClip { controls: ControlDef[]; section: Pick<SectionDef, 'kind' | 'groupLevel'> }   // section : celle d'où il vient
@@ -26,6 +27,9 @@ export const subscribeClip = (cb: () => void): (() => void) => {
   const off = onClip(cb);
   return () => { listeners.delete(cb); off(); };
 };
+/** Paste Format (design menus): the look of the first control Copy took, written on the selection; the Format Painter is separate (it
+ *  paints from a selected control, this from the last copy). */
+export const pasteFormatAction = (doc: DesignDoc, docKind: 'form' | 'report', sel: Selection): DesignerAction | null => paintFrom(doc, docKind, sel, clip?.controls[0]);
 export const canPaste = (kinds: ControlKind[]): boolean => !!clip?.controls.some((c) => kinds.includes(c.kind));
 export const pasteEnabled = (kinds: ControlKind[]): boolean => canPaste(kinds) || getClip() !== null;
 

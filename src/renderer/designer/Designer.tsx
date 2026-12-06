@@ -58,7 +58,7 @@ export interface DesignerHost {
 }
 
 /** Ce que reçoit une surface fournie par l'hôte (`canvas`) : l'état et le réducteur du concepteur. */
-export interface CanvasProps { state: DesignerState; dispatch: (a: DesignerAction) => void; readOnly: boolean; host: DesignerHost; tool: ToolState; onTool(t: ToolState): void }
+export interface CanvasProps { state: DesignerState; dispatch: (a: DesignerAction) => void; readOnly: boolean; host: DesignerHost; tool: ToolState; onTool(t: ToolState): void; menu?: DesignMenuApi }
 
 export function Designer(p: { state: DesignerState; dispatch: (a: DesignerAction) => void; host: DesignerHost; readOnly: boolean;
   tool: ToolState; onTool(t: ToolState): void; sheetVisible: boolean; side?: ReactNode /* volet de l'hôte : liste des champs */;
@@ -72,7 +72,7 @@ export function Designer(p: { state: DesignerState; dispatch: (a: DesignerAction
       {!p.restrict?.toolbox && <Toolbox tools={p.host.tools} tool={p.tool} onTool={p.onTool} readOnly={p.readOnly} />}
       {p.canvas === undefined
         ? <DesignCanvas state={p.state} dispatch={p.dispatch} host={p.host} readOnly={p.readOnly} tool={p.tool} onTool={p.onTool} restrict={p.restrict} background={p.background} menu={p.menu} />
-        : typeof p.canvas === 'function' ? p.canvas({ state: p.state, dispatch: p.dispatch, readOnly: p.readOnly, host: p.host, tool: p.tool, onTool: p.onTool }) : p.canvas}
+        : typeof p.canvas === 'function' ? p.canvas({ state: p.state, dispatch: p.dispatch, readOnly: p.readOnly, host: p.host, tool: p.tool, onTool: p.onTool, menu: p.menu }) : p.canvas}
       {p.sheetVisible && <PropertySheet state={p.state} dispatch={p.dispatch} docKind={p.host.target} ctx={p.host.sheet} readOnly={p.readOnly}
         onClose={p.onSheetClose} sectionLabel={p.host.sectionLabel} restrict={p.restrict} />}
       {p.side}

@@ -42,6 +42,25 @@ test("a form's Datasheet view: the header drop-down sorts and filters on its col
   } finally { await app.close(); }
 });
 
+test("a form's Datasheet view: Allow Filters = No gives no header drop-down", async () => {
+  const noFilters = seedBase('fx-b3-nofilters', (db) => {
+    createTable(db, t('Gens', [f('Nom', 'shortText'), f('Ville', 'shortText')]));
+    db.exec(`INSERT INTO "Gens"("Nom","Ville") VALUES ('Bea','Paris')`);
+    seedForm(db, 'Gens', { ...doc, props: { ...doc.props, AllowFilters: false } });
+  });
+  const { app, page } = await launchApp({ args: [noFilters] });
+  try {
+    await page.getByTestId('nav-item-form-Gens').dblclick();
+    await page.getByTestId('ribbon-tab-home').click();
+    await pickView(page, 'viewDatasheet');
+    const sheet = page.locator('[data-testid="form-datasheet"]:visible');
+    await expect(sheet.getByTestId('glide-cell-1-0')).toHaveText('Bea');
+    const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
+    await page.mouse.click(b.x + 44 + 120 - 12, b.y + 17);
+    await expect(page.getByTestId('filter-menu')).toHaveCount(0);
+  } finally { await app.close(); }
+});
+
 // ---- typing during a row save, a scanner burst across fields, a click on a subform's second row
 const rowsOf = (page: import('@playwright/test').Page, table: string) =>
   page.evaluate((n) => (window as unknown as { basecraft: BasecraftApi }).basecraft.rows.page(n, { offset: 0, limit: 100 }).then((p) => p.rows.map((r) => r.values)), table);

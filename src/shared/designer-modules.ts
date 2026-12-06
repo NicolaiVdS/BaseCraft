@@ -7,6 +7,7 @@ export const DESIGNER_MODULES: readonly string[] = [
   ...['FormDesignView', 'TabOrderDialog', 'form-host', 'layout-host', 'LayoutRecordBar'].map((m) => `${R}form/${m}.tsx`),
   `${R}form/form-ribbon.ts`,
   ...['ReportDesignView', 'GroupingPane', 'PageNumbersDialog', 'report-host'].map((m) => `${R}report/design/${m}.tsx`),
+  `${R}report/ReportLayoutCanvas.tsx`,
   ...['grouping-model', 'header-items', 'picture-item', 'report-sections'].map((m) => `${R}report/design/${m}.ts`),
   ...['QueryDesignView', 'QbeGrid', 'SqlView', 'ShowTableDialog', 'JoinDialog', 'TablePane', 'QueryProperties', 'ParametersDialog', 'ListProperties'].map((m) => `${R}query/${m}.tsx`),
   `${R}query/qbe-edit.ts`, `${R}query/query-menus.ts`,

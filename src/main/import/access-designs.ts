@@ -31,7 +31,7 @@ type Kind = 'form' | 'report';
 type Named = { remote: string; name: string };
 const IMPORTED = { form: 'formImported', report: 'reportImported' } as const;
 const NOTE_CODE = { controlReplaced: 'designControlReplaced', eventDropped: 'designEventDropped', expressionKept: 'designExpressionKept',
-  sectionDropped: 'designSectionDropped', controlRenamed: 'designControlRenamed', pageDefault: 'designPageDefault', eventProcedure: 'designEventProcedure' } as const;   // macroNote: macroLines
+  sectionDropped: 'designSectionDropped', controlRenamed: 'designControlRenamed', pageDefault: 'designPageDefault', eventProcedure: 'designEventProcedure', pivotChart: 'designPivotChart', pivotChartNotRead: 'designPivotChartNotRead', pivotTable: 'designPivotTable', pivotHidden: 'designPivotHidden' } as const;   // macroNote: macroLines
 
 /** Saves the forms and reports of an Access export in `db` and says what became of each. Never throws for an object; never runs one.
  *  `tables`, `queries`: what this import brought ({ remote: name in Access, name: name in BaseCraft }).
@@ -135,6 +135,14 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
       return name;
     } catch { return null; }
   };
+  /** The field names a chart can read in a source of this import; null when it cannot be described or asks for parameters. */
+  const pivotSourceFields = (ref: RecordSourceRef): string[] | null => {
+    try {
+      if (ref.kind === 'table') return tableDesign(db, ref.name).fields.map((f) => f.name);
+      const info = describeQuerySource(db, ref, localeInfo('en-US'));
+      return info.parameters.length ? null : info.fields.map((f) => f.name);
+    } catch { return null; }
+  };
   const missingLine = (object: string, part: string): ReportLine => ({ code: 'designSourceMissing', object, part });
   const failed = new Set<number>(); // objects skipped in the second pass
   const nameHere = (kind: Kind, remote: string) => saved.find((s) => !failed.has(s.i) && s.kind === kind && sameName(s.remote, remote))?.name;
@@ -143,7 +151,7 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     const { doc } = conv;
     const object = name;
     const out: ReportLine[] = [{ code: IMPORTED[kind], object, ...(name.normalize('NFC') !== remote.normalize('NFC') ? { part: remote } : {}) }];
-    for (const n of conv.notes) if (n.code !== 'macroNote') out.push({ code: NOTE_CODE[n.code], object, ...(n.part !== undefined ? { part: n.part } : {}), ...(n.reason !== undefined ? { reason: n.reason } : {}) });
+    for (const n of conv.notes) if (n.code !== 'macroNote') out.push({ code: NOTE_CODE[n.code], object, ...(n.part !== undefined ? { part: n.part } : {}), ...(n.reason !== undefined ? { reason: n.reason } : {}), ...(n.n !== undefined ? { n: n.n } : {}), ...(n.lost ? { lost: n.lost } : {}) });
     out.push(...macroLines(object, conv.notes.flatMap((n) => (n.code === 'macroNote' ? [{ code: n.reason!, part: n.part }] : [])), true));
     const reported = new Set<string>();
     const missing = (part: string) => { if (!reported.has(foldName(part))) { reported.add(foldName(part)); out.push(missingLine(object, part)); } };
@@ -153,6 +161,25 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     rs.missing.forEach(missing);
     for (const c of doc.sections.flatMap((s) => flattenControls(s.controls))) {
       const p = c.props;
+      if (c.kind === 'chart' && p.ChartSource === undefined) {   // a PivotChart's chart plots the form's own source
+        const note = conv.notes.find((x) => x.code === 'pivotChart');
+        if (note) {
+          const fields = rs.ref && !rs.missing.length ? pivotSourceFields(rs.ref) : null;
+          if (!rs.ref) { if (!rs.bad) out.push({ code: 'designSourceMissing', object }); }
+          else if (fields === null) { if (!rs.missing.length) missing(conv.recordSource.trim().slice(0, 80)); }   // a parameter query asks its values, or the source cannot be described
+          else {
+            const actual = (n: string) => fields.find((f) => sameName(f, n));   // the field as the source names it here
+            const unknown = note.fields?.filter((f) => actual(f) === undefined) ?? [];
+            unknown.forEach(missing);
+            if (!unknown.length) {
+              p.ChartAxis = (p.ChartAxis as string[]).map((f) => actual(f) ?? f);
+              p.ChartValues = (p.ChartValues as { field: string; agg: string }[]).map((v) => ({ ...v, field: actual(v.field) ?? v.field }));
+              if (typeof p.ChartLegend === 'string') p.ChartLegend = actual(p.ChartLegend) ?? p.ChartLegend;
+            }
+          }
+          if (rs.ref) p.ChartSource = rs.ref;
+        }
+      }
       if ((c.kind === 'comboBox' || c.kind === 'listBox') && typeof p.RowSource === 'string' && (p.RowSourceType === undefined || p.RowSourceType === 'tableQuery')) {
         const r = resolve(p.RowSource);
         p.RowSource = r.out;

@@ -112,6 +112,19 @@ export function readRows(
   return { rows: Array.from(page, (rowid) => ({ rowid, values: byId.get(rowid)! })) };
 }
 
+/** The rows with these rowids, in no set order (a record gone is absent): a Data Entry form reads again only the records it added. */
+export function readRowsByRowid(db: DatabaseSync, design: TableDesign, rowids: readonly number[]): RowPage {
+  const names = design.fields.map((fd) => (fd.props.type === 'attachment' ? attachmentCountSql(db, fd) : quoteIdent(fd.name)));
+  const rows: RowPage['rows'] = [];
+  for (let i = 0; i < rowids.length; i += 500) { // within SQLite's bound-parameter limit
+    const chunk = rowids.slice(i, i + 500);
+    const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} FROM ${quoteIdent(design.name)} WHERE rowid IN (${chunk.map(() => '?').join(', ')})`);
+    stmt.setReturnArrays(true);
+    for (const [rowid, ...values] of stmt.all(...chunk) as unknown as SqlValue[][]) rows.push({ rowid: Number(rowid), values });
+  }
+  return { rows };
+}
+
 export const LOOKUP_MAX = 5000;
 
 /** The source of a table lookup as it is now: its live table (resolved as table names are), its bound field and the list's

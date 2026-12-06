@@ -176,6 +176,7 @@ export function sourcePageRequest(v: unknown): SourcePageRequest {
   if (v.where !== undefined) r.where = typeof v.where === 'string' && v.where.length <= MAX_WHERE_CHARS ? v.where : bad();
   if (v.fresh !== undefined) r.fresh = typeof v.fresh === 'boolean' ? v.fresh : bad();
   if (v.count !== undefined) r.count = v.count === false ? false : bad();
+  if (v.rowids !== undefined) r.rowids = Array.isArray(v.rowids) && v.rowids.length <= 500 && v.rowids.every((x) => Number.isInteger(x)) ? v.rowids as RowRef[] : bad();
   if (v.aggregates !== undefined) {
     if (!Array.isArray(v.aggregates) || v.aggregates.length > MAX_FIELDS) bad();
     r.aggregates = Array.from(v.aggregates, (a) => (isObj(a) && (TOTAL_FNS as readonly unknown[]).includes(a.fn) ? { field: lookupName(a.field), fn: a.fn as TotalFn } : bad()));

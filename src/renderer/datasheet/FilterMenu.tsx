@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import type { SqlValue } from '../../shared/coerce';
 import { MAX_CRITERIA_CHARS } from '../../shared/api';
 import { lookupOf, type FieldDef } from '../../shared/field-types';
+import { accessKey } from '../shell/nav-menu';
+import { PERIODS, type Period } from './date-period';
 import { isTextField, listCriteria, type SelectionFilter } from './filter-model';
 
 /** selection: the field, stored value and text shown of the selected cell or control. field (Home › Filter, a column header's
@@ -26,9 +28,9 @@ const selectionItems = (field: FieldDef, value: SqlValue): [SelectionFilter, str
 
 /** Takes the focus when shown; a click outside closes it (onClose()), Escape too (onClose(true): the view takes the focus back).
  *  hasFilter: any filter (advanced), a criterion on the field (field). onValues: the list's OK (null: every value ticked). */
-export function FilterMenu({ menu, hasFilter, onPick, onClear, onClose, onSort, onClearField, onTyped, onValues }: { menu: FilterMenuState; hasFilter: boolean;
+export function FilterMenu({ menu, hasFilter, onPick, onClear, onClose, onSort, onClearField, onTyped, onPeriod, onValues }: { menu: FilterMenuState; hasFilter: boolean;
   onPick(kind: SelectionFilter): void; onClear(): void; onClose(escaped?: boolean): void;
-  onSort?(dir: 'asc' | 'desc'): void; onClearField?(): void; onTyped?(): void; onValues?(built: BuiltList | null): void }) {
+  onSort?(dir: 'asc' | 'desc'): void; onClearField?(): void; onTyped?(): void; onPeriod?(p: Period): void; onValues?(built: BuiltList | null): void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -53,7 +55,7 @@ export function FilterMenu({ menu, hasFilter, onPick, onClear, onClose, onSort, 
       {menu.kind === 'advanced' ? (
         <button role="menuitem" data-testid="filter-menu-clear" disabled={!hasFilter} onClick={onClear}>{t('datasheet.filter.clear')}</button>
       ) : menu.kind === 'field' ? (
-        <FieldItems key={menu.field.name} menu={menu} filtered={hasFilter} onSort={(d) => onSort?.(d)} onClearField={() => onClearField?.()} onTyped={() => onTyped?.()}
+        <FieldItems key={menu.field.name} menu={menu} filtered={hasFilter} onSort={(d) => onSort?.(d)} onClearField={() => onClearField?.()} onTyped={() => onTyped?.()} onPeriod={(p) => onPeriod?.(p)}
           onValues={(b) => onValues?.(b)} onCancel={() => onClose(true)} />
       ) : (
         selectionItems(menu.field, menu.value).map(([kind, key]) => (
@@ -67,12 +69,13 @@ export function FilterMenu({ menu, hasFilter, onPick, onClear, onClose, onSort, 
 }
 
 /** The column menu: the two sorts, the field's criterion cleared, the typed filters, then the list (R14) with its OK. */
-function FieldItems({ menu, filtered, onSort, onClearField, onTyped, onValues, onCancel }: { menu: Extract<FilterMenuState, { kind: 'field' }>; filtered: boolean;
-  onSort(dir: 'asc' | 'desc'): void; onClearField(): void; onTyped(): void; onValues(b: BuiltList | null): void; onCancel(): void }) {
+function FieldItems({ menu, filtered, onSort, onClearField, onTyped, onPeriod, onValues, onCancel }: { menu: Extract<FilterMenuState, { kind: 'field' }>; filtered: boolean;
+  onSort(dir: 'asc' | 'desc'): void; onClearField(): void; onTyped(): void; onPeriod(p: Period): void; onValues(b: BuiltList | null): void; onCancel(): void }) {
   const { t } = useTranslation();
   const all = [...(menu.blanks ? [null] : []), ...(menu.list ?? []).map((x) => x.value)];
   const [ticked, setTicked] = useState<SqlValue[]>(() => (menu.ticked === 'all' ? all : menu.ticked));
   const [tooLong, setTooLong] = useState(false);
+  const [periods, setPeriods] = useState(false);
   const ok = () => {
     const b = listCriteria(menu.field, all, ticked);
     if (b && b.criteria.length > MAX_CRITERIA_CHARS) setTooLong(true); // neither form fits: say so, the filter stays as it was
@@ -95,6 +98,14 @@ function FieldItems({ menu, filtered, onSort, onClearField, onTyped, onValues, o
         {t('datasheet.filter.clearField', { field: menu.field.props.caption || menu.field.name })}
       </button>
       <button role="menuitem" data-testid="filter-typed" onClick={onTyped}>{t(`datasheet.filter.typed.${labels}`)}</button>
+      {labels === 'date' && (
+        <>
+          <button role="menuitem" aria-haspopup="menu" aria-expanded={periods} data-testid="filter-periods" onClick={() => setPeriods(!periods)}>{t('datasheet.filter.periods')}</button>
+          {periods && <div className="filter-values">{PERIODS.map((p) => (
+            <button key={p} role="menuitem" data-testid={`filter-period-${p}`} onClick={() => onPeriod(p)}>{(({ before, key, after }) => before + key + after)(accessKey(t(`datasheet.cellMenu.period.${p}`)))}</button>
+          ))}</div>}
+        </>
+      )}
       {menu.list && (
         <>
           <div className="ctxmenu-sep" />

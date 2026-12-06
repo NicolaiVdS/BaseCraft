@@ -51,6 +51,7 @@ function fakeApi() {
       return { 'Clients.N°': nom === null ? null : n, Nom: nom };
     },
     describeError: undefined as unknown,
+    byKeyRefused: false,   // a source that cannot read by key (a server's)
     deleteResult: undefined as DeleteResult | undefined,
     get lastPage() { return a.pages[a.pages.length - 1]; },
     failNext(e: WriteError) { next = { fail: e }; },
@@ -70,6 +71,11 @@ function fakeApi() {
     },
     async page(_ref, req) {
       a.calls.push('page'); a.pages.push(req);
+      if (a.byKeyRefused && req.rowids) throw new Error('bc:invalidArgument');
+      if (req.rowids) {   // by key: only these rows
+        const at = a.rowids.flatMap((id, i) => (id !== null && req.rowids!.includes(id) ? [i] : []));
+        return { rows: at.map((i) => a.rows[i]!), rowids: at.map((i) => a.rowids[i]!), total: at.length };
+      }
       return { rows: a.rows.slice(req.offset, req.offset + req.limit), rowids: a.rowids.slice(req.offset, req.offset + req.limit), total: a.rows.length };
     },
     async insert(table, values) {
@@ -251,6 +257,13 @@ describe('FormRecords', () => {
     expect(api.inserts).toEqual([]);
     const saved = await opened({ info: commandes, link: { childFields: ['Client'], values: null, master: { isNew: false, form: 'Fiche' } } });
     expect(saved.snapshot).toMatchObject({ total: 0, canAdd: false });
+  });
+  it('Allow Additions = No: no new row in a subform, under a new master, a saved one or a linked record (the canAdd of a new master does not override it)', async () => {
+    for (const link of [{ values: null, master: { isNew: true, form: 'Fiche' } }, { values: null, master: { isNew: false, form: 'Fiche' } }, { values: [1] as number[] }]) {
+      const r = await opened({ info: commandes, allowAdditions: false, link: { childFields: ['Client'], ...link } });
+      expect(r.snapshot).toMatchObject({ canAdd: false, isNew: false });
+      expect(await r.newRecord()).toBe(false);
+    }
   });
   it('the master values going to none: the pending child record is saved under the old ones first', async () => {
     const r = await opened({ info: commandes, rows: [], link: { childFields: ['Client'], values: [1] } });
@@ -435,8 +448,26 @@ describe('FormRecords', () => {
     r.edit('Nom', 'A'); await r.save(); await r.newRecord(); r.edit('Nom', 'B'); await r.save();
     const at = api.rows.findIndex((x) => x[1] === 'A'); api.rows[at]![1] = 'A!';   // another user
     api.rows.splice(api.rows.findIndex((x) => x[1] === 'B'), 1); api.rowids.splice(api.rowids.length - 1, 1);
+    api.pages.length = 0;
     await r.first(); await r.reload();
     expect(r.snapshot.total).toBe(1); expect(r.snapshot.values[1]).toBe('A!');
+    // the session's records are read by key (the source is never scanned from the start)
+    expect(api.pages.length).toBeGreaterThan(0);
+    expect(api.pages.some((p) => p.rowids?.length === 2 && p.offset === 0)).toBe(true);
+  });
+  it('Data Entry with Allow Additions = No: no new record, no existing one shown, nothing to add (as Access: an empty, read-only frame)', async () => {
+    const r = await opened({ dataEntry: true, allowAdditions: false });
+    expect(r.snapshot).toMatchObject({ total: 0, isNew: false, canAdd: false });
+    expect(await r.newRecord()).toBe(false);
+    expect(api.inserts).toEqual([]);
+  });
+  it('Data Entry: a source that cannot read by key is scanned from the start, as before', async () => {
+    api.byKeyRefused = true;
+    const r = await opened({ dataEntry: true });
+    r.edit('Nom', 'A'); await r.save(); await r.newRecord(); r.edit('Nom', 'B'); await r.save();
+    api.rows[api.rows.findIndex((x) => x[1] === 'A')]![1] = 'A!';
+    await r.first(); await r.reload();
+    expect(r.snapshot.total).toBe(2); expect(r.snapshot.values[1]).toBe('A!');
   });
   it('Order By: the records open sorted; a field the source does not have leaves them unsorted', async () => {
     const r = await opened({ rows: [[1, 'Dupont', 'Paris']], orderBy: '[Ville] DESC, Nom' });

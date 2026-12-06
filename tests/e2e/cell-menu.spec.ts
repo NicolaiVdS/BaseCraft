@@ -352,3 +352,52 @@ test('Use Shortcut Menus off: no cell menu', async () => {
     await app.close();
   }
 });
+
+test('date filters: the periods and All Dates in the Period, in the cell menu and in the column menu', async () => {
+  test.setTimeout(120000);
+  const { app, page } = await launchApp({ args: [await seed('cell-menu-periods')], env: FR, enterMovesDown: true });
+  try {
+    await page.getByTestId('nav-item-Clients').dblclick();
+    await expect(page.getByTestId('datasheet').getByTestId('data-grid-canvas')).toBeVisible();
+    // Date Filters > the periods, with Access's French captions
+    await rightClick(page, 4, 0);
+    await item(page, 'typed').click();
+    const sub = (id: string) => page.getByTestId(`cell-menu-typed-${id}`);
+    await expect(sub('period-tomorrow')).toHaveText('Demain');
+    await expect(sub('period-nextQuarter')).toHaveText('Le trimestre prochain');
+    await expect(sub('period-yearToDate')).toHaveText("L'année à ce jour");
+    await expect(sub('period-future')).toHaveText('À venir');
+    await sub('period-past').click();
+    await expect(count(page)).toHaveText('2');   // both dated records are in the past, the blank one is not
+    await rightClick(page, 4, 0);
+    await item(page, 'clearField').click();
+    await expect(count(page)).toHaveText('3');
+    await rightClick(page, 4, 0);
+    await item(page, 'typed').click();
+    await sub('period-future').click();
+    await expect(count(page)).toHaveText('0');
+    await rightClick(page, 4, 0);
+    await item(page, 'clearField').click();
+    await expect(count(page)).toHaveText('3');
+    // All Dates in the Period: January of any year
+    await rightClick(page, 4, 0);
+    await item(page, 'typed').click();
+    await sub('periodAll').click();
+    await expect(sub('periodAll-part-q1')).toHaveText('Trimestre 1');
+    await expect(sub('periodAll-part-m1')).toHaveText('Janvier');
+    await sub('periodAll-part-m1').click();
+    await expect(count(page)).toHaveText('1');
+    await rightClick(page, 4, 0);
+    await item(page, 'clearField').click();
+    await rightClick(page, 4, 0);
+    await item(page, 'typed').click();
+    await sub('periodAll').click();
+    await sub('periodAll-part-q1').click();
+    await expect(count(page)).toHaveText('2');   // January and February
+    // the column menu (Home > Filter): the same periods
+    await page.getByTestId('cmd-filter').click();
+    await page.getByTestId('filter-periods').click();
+    await page.getByTestId('filter-period-past').click();
+    await expect(count(page)).toHaveText('2');
+  } finally { await app.close(); }
+});

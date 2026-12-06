@@ -1,5 +1,6 @@
 // Access import (E1): the import report model and its plain-text form, shared by the main process and the renderer.
 import type { ExportFailure } from './access-export';
+import type { LostItem } from './access-pivot-chart';
 
 export type ReportLevel = 'carried' | 'approximated' | 'ignored';
 export type ReportCode =
@@ -32,6 +33,10 @@ export type ReportCode =
   | 'reportImported'      // carried      same for a report
   | 'designSkipped'       // ignored      object: form or report's name in Access, reason: 'nameInvalid' | 'duplicate' | 'unreadable' | 'notRead'
   | 'designPropertiesIgnored' // ignored  object, n: property values not carried, part: `Name (count)` joined by ', '
+  | 'designPivotChart'    // approximated object, part: what the chart plots, reason: what the PivotChart showed that the chart control does not
+  | 'designPivotHidden'    // approximated object, n: controls bound to the pivot table's fields, hidden behind the chart
+  | 'designPivotTable'     // ignored      object: the form's PivotTable view is not carried
+  | 'designPivotChartNotRead' // approximated object: the form's PivotChart view could not be read
   | 'designControlReplaced'   // approximated object, part: control, reason: its Access type — a label stands in its place
   | 'designEventDropped'  // ignored      object, part: the event or control, reason: 'procedure' | 'expression' | 'embeddedMacro'
   | 'designExpressionKept'    // approximated object, part: control (or 'grouping') — the expression is kept as written
@@ -71,7 +76,7 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
   relationIgnored: 'ignored', tablesOnly: 'ignored',
   queryImported: 'carried', queryKeptAsText: 'approximated', querySourceMissing: 'approximated', queryPassThrough: 'approximated',
   querySkipped: 'ignored', formsOnly: 'ignored',
-  formImported: 'carried', reportImported: 'carried', designSkipped: 'ignored', designPropertiesIgnored: 'ignored', designControlReplaced: 'approximated',
+  formImported: 'carried', reportImported: 'carried', designSkipped: 'ignored', designPropertiesIgnored: 'ignored', designControlReplaced: 'approximated', designPivotChart: 'approximated', designPivotChartNotRead: 'approximated', designPivotHidden: 'approximated', designPivotTable: 'ignored',
   designEventDropped: 'ignored', designExpressionKept: 'approximated', designSectionDropped: 'ignored', designControlRenamed: 'approximated',
   designPageDefault: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', designSubformMade: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
   macroImported: 'carried', macroActionComment: 'approximated', macroElseLost: 'approximated', macroConditionKept: 'approximated', macroNotConverted: 'approximated',
@@ -79,7 +84,7 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
   codeBehindSkipped: 'ignored', designEventProcedure: 'approximated', noQueries: 'ignored', noDesigns: 'ignored', noQueriesDesigns: 'ignored',
 };
 
-export interface ReportLine { code: ReportCode; object?: string; part?: string; n?: number; todo?: number; reason?: string }
+export interface ReportLine { code: ReportCode; object?: string; part?: string; n?: number; todo?: number; reason?: string; lost?: LostItem[] /* designPivotChart: what the chart showed that the control does not */ }
 export interface ImportReport { source: string /* the file's name, no folder */; lines: ReportLine[] }
 
 /** A back-end data file the front-end's linked tables point to (inspect): `stored` the path Access recorded, `name` its file's name,
@@ -123,6 +128,14 @@ export const reasonKey = (code: string, reason: string): string =>
     : OWN_REASONS.includes(reason) ? `import.report.reason.${reason}`
       : code === 'tableUnsupported' || code.startsWith('propertyDropped') ? `designError.${reason}` : `relations.error.${reason}`;
 
+/** The sentence list of a PivotChart line's `lost` (each item its own text, `import.report.line.pivotLost_<code>`), the reason the line's text shows. */
+export const pivotReason = (lost: readonly LostItem[] | undefined, t: (key: string, params?: Record<string, unknown>) => string): string =>
+  (lost ?? []).map((x) => t(`import.report.line.pivotLost_${x.code}`, { a: x.args?.[0], b: x.args?.[1] }).trim()).join('; ');
+
+/** The values a line's sentence takes. */
+export const lineParams = (l: ReportLine, t: (key: string, params?: Record<string, unknown>) => string): Record<string, unknown> =>
+  Object.fromEntries(Object.entries({ object: l.object, part: l.part, n: l.n, todo: l.todo, reason: l.code === 'designPivotChart' ? pivotReason(l.lost, t) : l.reason }).filter(([, v]) => v !== undefined));
+
 const ORDER: ReportLevel[] = ['ignored', 'approximated', 'carried'];
 
 /** The report as plain text: a title line with `source`, then the three levels in the order ignored, approximated, carried,
@@ -134,9 +147,7 @@ export function reportText(r: ImportReport, t: (key: string, params?: Record<str
     if (!lines.length) continue;
     out += `${t(`import.report.level.${level}`)}\n`;
     for (const l of lines) {
-      const { object, part, n, todo, reason } = l;
-      const params = Object.fromEntries(Object.entries({ object, part, n, todo, reason }).filter(([, v]) => v !== undefined));
-      out += `${t(`import.report.line.${lineKey(l)}`, params).trim()}\n`;
+      out += `${t(`import.report.line.${lineKey(l)}`, lineParams(l, t)).trim()}\n`;
     }
   }
   return out;

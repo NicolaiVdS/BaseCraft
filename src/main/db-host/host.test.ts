@@ -190,6 +190,7 @@ describe('with a real session', () => {
     expect(value(0)).toMatchObject({ readOnly: false, fileName: 'test.basecraft' });
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     await d(req(999, 'close'));
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -201,6 +202,17 @@ describe('with a real session', () => {
     expect(value(1)).toEqual({ ok: false, reason: 'cancelled' });
     expect(spy.mock.calls[0]).toEqual(['a.accdb', ['T'], expect.any(Function), structure, 'K', 'S.ps1', true, false, true, false]);
     spy.mockRestore();
+  });
+  it('inspectAccessImport lists the back-ends through the session reader (it knows the front-end password); a password still missing is asked', async () => {
+    const front = (rows: unknown[]) => ({ getTable: () => ({ getData: () => rows }) }) as never;
+    const info = { tables: [], linked: [], relinkable: 1, warnSize: false, canExport: false };
+    vi.spyOn(Session.prototype, 'inspectAccessImport').mockReturnValue(info);
+    const reader = vi.spyOn(Session.prototype, 'accessReaderOf').mockReturnValue(front([{ Name: 'A', Type: 6, Database: 'Z:/nowhere/Back.accdb', ForeignName: 'T' }]));
+    await d(req(1, 'inspectAccessImport', 'front.accdb'));
+    expect(value<{ backEnds: { name: string; tables: number }[] }>(1).backEnds).toMatchObject([{ tables: 1 }]);
+    reader.mockImplementation(() => { throw new Error('bc:linkUnavailable|needsPassword|front.accdb'); });
+    await d(req(2, 'inspectAccessImport', 'front.accdb'));
+    expect(reply(out, 2)).toMatchObject({ ok: false, message: expect.stringContaining('needsPassword') });
   });
   it('a read issued during an import sees the committed result; progress arrives as events', async () => {
     const csv = path.join(dir, 'v.csv');

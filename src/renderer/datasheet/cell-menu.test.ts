@@ -32,6 +32,28 @@ describe('cell menu model', () => {
   });
 });
 
+describe('date filters', () => {
+  it('the typed items, then the periods and All Dates in the Period (quarters, then the months in the UI language)', () => {
+    const picked: unknown[] = [];
+    const g = cellMenuGroups(t, { field: f('D', 'dateTime'), value: '2020-01-01', shown: 'x', filtered: false, canPaste: true, canEdit: true, lang: 'fr',
+      run: { ...run, period: (p) => picked.push(p), part: (p) => picked.push(p) } });
+    const sub = g[2]![1]!.submenu!;
+    expect(sub.map((i) => i.id).slice(0, 5)).toEqual(['typed-equals', 'typed-notEquals', 'typed-lt', 'typed-gt', 'typed-between']);
+    expect(sub.filter((i) => i.id.startsWith('period-')).map((i) => i.id)).toHaveLength(18);
+    const all = sub.find((i) => i.id === 'periodAll')!.submenu!;
+    expect(all.map((i) => i.labelKey).slice(4, 6)).toEqual(['Janvier', 'Février']);
+    expect(all).toHaveLength(16);
+    sub.find((i) => i.id === 'period-thisQuarter')!.run!({} as never);
+    all[2]!.run!({} as never);
+    all[13]!.run!({} as never);
+    expect(picked).toEqual(['thisQuarter', { q: 3 }, { m: 10 }]);
+  });
+  it('text and number filters have no period', () => {
+    const g = cellMenuGroups(t, { field: num, value: 3, shown: '3', filtered: false, canPaste: true, canEdit: true, run });
+    expect(g[2]![1]!.submenu!.some((i) => i.id.startsWith('period-'))).toBe(false);
+  });
+});
+
 describe('selection in a text box', () => {
   const input = { field: text, value: 'Dupont', shown: 'Dupont', filtered: false, canPaste: true, canEdit: true, form: true, run };
   const pick = (selection: CellMenuInput['selection']) => cellMenuGroups(t, { ...input, selection }).flat();

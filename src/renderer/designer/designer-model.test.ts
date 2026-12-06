@@ -60,6 +60,16 @@ describe('designer model', () => {
   it('align right', () => { const s = act(sel('Titre', 'Ville'), { type: 'arrange', op: 'alignRight' }); expect(rect(s, 'Titre').left).toBe(402); });
   it('align never pushes an unselected attached label below 0', () => { const s = act(sel('Titre', 'Nom'), { type: 'arrange', op: 'alignLeft' });
     expect(rect(s, 'Nom').left).toBe(1134); expect(rect(s, 'Étiquette_Nom').left).toBe(0); expect(validateDesignDoc(s.doc)).toEqual([]); });
+  it('size to fit: a label takes its caption, a text box its line; one control is enough', () => {
+    const fit = (s: DesignerState) => act(s, { type: 'arrange', op: 'sizeToFit' });
+    const label = fit(act(sel('Titre'), { type: 'setProp', targets: [{ kind: 'control', name: 'Titre' }], name: 'Caption', value: 'Hello' }));
+    expect(rect(label, 'Titre').width).toBeLessThan(1500);
+    expect(rect(label, 'Titre').height).toBeLessThan(400);
+    const box = fit(sel('Nom'));
+    expect(rect(box, 'Nom').width).toBe(2268);   // a text box: height only
+    expect(rect(box, 'Nom').height).not.toBe(340);
+    expect(fit(box).past).toHaveLength(box.past.length);   // already fitted: no empty undo step
+  });
   it('arrange needs 2 controls, except the grid ones', () => {
     expect(act(sel('Ville'), { type: 'arrange', op: 'alignLeft' }).dirty).toBe(false);
     expect(act(selIn(three, 'A', 'B'), { type: 'arrange', op: 'spaceVerticalEqual' }).dirty).toBe(false);

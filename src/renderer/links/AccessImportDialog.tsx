@@ -4,7 +4,7 @@
 import '../import-text/import-text.css';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lineKey, reasonKey, REPORT_LEVEL, reportText, type AccessImportInfo, type AccessStructureSource, type BackEndPlan, type ImportReport, type ReportLevel } from '../../shared/access-import';
+import { lineKey, lineParams, reasonKey, REPORT_LEVEL, reportText, type AccessImportInfo, type AccessStructureSource, type BackEndPlan, type ImportReport, type ReportLevel } from '../../shared/access-import';
 import type { ImportProgress } from '../../shared/import-text';
 import { api } from '../bridge';
 import { errorMessage, type ModalApi } from '../shell/Modal';
@@ -28,7 +28,7 @@ export async function importAccessTables(modal: ModalApi, opened?: string, close
 }
 
 // The reason of these lines is shown as it is: a control's Access type, a control's new name (the event kind only picks the sentence)
-const RAW_REASONS = ['designControlReplaced', 'designControlRenamed', 'designEventDropped', 'designSubformMade'];
+const RAW_REASONS = ['designControlReplaced', 'designControlRenamed', 'designEventDropped', 'designSubformMade', 'designPivotChart'];
 
 function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, onImported }: { path: string; info: AccessImportInfo; allPicked: boolean; closeDocuments?: () => Promise<boolean>; onClose(v: true | null): void; onImported(): void }) {
   const { t } = useTranslation();
@@ -68,7 +68,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
               <ul>
                 {lines.map((l, i) => (
                   <li key={i} data-testid={`report-line-${l.code}`}>
-                    {rt(`import.report.line.${lineKey(l)}`, { object: l.object, part: l.part, n: l.n, todo: l.todo, reason: l.reason })}
+                    {rt(`import.report.line.${lineKey(l)}`, lineParams(l, t))}
                   </li>
                 ))}
               </ul>

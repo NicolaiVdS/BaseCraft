@@ -53,6 +53,18 @@ describe('measured on real applications (E4 task 6)', () => {
     expect([notAtLoad.doc.props.OrderBy, [...notAtLoad.ignored.keys()].sort()]).toEqual([undefined, ['OrderBy', 'OrderByOn', 'OrderByOnLoad']]);
     expect(form('OrderBy ="Nom"').doc.props.OrderBy).toBeUndefined();   // Order By On is off
   });
+  it('Allow Filters = No is carried', () => {
+    const form = (...head: string[]) => convertAccessDesign(`Begin Form
+${head.map((l) => ` ${l}
+`).join('')} Begin
+  Begin Section
+   Height =1000
+  End
+ End
+End
+`, 'form');
+    expect(form('AllowFilters =0').doc.props.AllowFilters).toBe(false);
+  });
   it('a command button: themed, its border, its corners and its colours under the pointer are carried; classic, the grey face Access draws', () => {
     const themedForm = (controls: string) => `Begin Form\n Begin\n  Begin CommandButton\n   UseTheme =1\n   Shape =1\n   Gradient =12\n   BackColor =255\n   BorderColor =65280\n   HoverColor =16711680\n   PressedColor =8421504\n   HoverForeColor =16777215\n  End\n  Begin Section\n   Height =1000\n   Begin\n${controls}   End\n  End\n End\nEnd\n`;
     const r = convertAccessDesign(themedForm(ctlBlock('CommandButton', 'A', '') + ctlBlock('CommandButton', 'B', '     Shape =0\n     Gradient =0\n     HoverColor =65535\n     BorderWidth =2\n     Shape =0\n')
@@ -123,7 +135,7 @@ describe('measured on real applications (E4 task 6)', () => {
     const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
       convertAccessDesign(`Begin ${kind}\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n   AutoHeight =1\n   Begin\n${controls}   End\n  End\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');
     const keys = (r: ReturnType<typeof root>) => [...r.ignored.keys()].sort();
-    const noise = ['AllowDesignChanges = NotDefault', 'ShowPageMargins =0', 'FitToScreen =1', 'DatasheetGridlinesColor12 =0', 'Left =100', 'Top =200', 'FilterOnLoad =0', 'AllowDatasheetView =0', 'DividingLines = NotDefault',
+    const noise = ['AllowDesignChanges = NotDefault', 'ShowPageMargins =0', 'FitToScreen =1', 'DatasheetGridlinesColor12 =0', 'Left =100', 'Top =200', 'FilterOnLoad =0', 'DividingLines = NotDefault',
       'DatasheetFontName ="Calibri"', 'DatasheetFontHeight =11', 'DatasheetGridlinesBehavior =3'];
     const text = ctlBlock('Label', 'L', '     TextFontFamily =34\n     TextFontCharSet =0\n') + ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
     expect(keys(root(noise, text))).toEqual(['AccessKey']);
@@ -135,6 +147,25 @@ describe('measured on real applications (E4 task 6)', () => {
     expect(keys(root(['DatasheetFontName ="Segoe UI"']))).toEqual(['DatasheetFontName']);   // AllowDatasheetView is on by default
     // a report never shows as a datasheet and has no tab order worth a column width
     expect(keys(root(['AllowDatasheetView =1', 'DatasheetFontName ="Calibri"'], ctlBlock('TextBox', 'T', '     ColumnWidth =1500\n'), 'Report'))).toEqual([]);
+  });
+  it('Allow Form View, Allow Datasheet View and Allow Layout View are carried when off, dropped when on (their default)', () => {
+    const props = (head: string[], kind: 'Form' | 'Report' = 'Form') =>
+      convertAccessDesign(`Begin ${kind}
+${head.map((l) => ` ${l}
+`).join('')} Begin
+  Begin Section
+   Height =1000
+   Begin
+   End
+  End
+ End
+End
+`, kind === 'Form' ? 'form' : 'report').doc.props;
+    expect(props(['AllowFormView =0', 'AllowDatasheetView =1', 'AllowLayoutView =0'])).toMatchObject({ AllowFormView: false, AllowLayoutView: false });
+    expect(props(['AllowFormView =0', 'AllowDatasheetView =1', 'AllowLayoutView =0']).AllowDatasheetView).toBeUndefined();
+    expect(props(['AllowDatasheetView =0'])).toMatchObject({ AllowDatasheetView: false });
+    expect(props(['AllowFormView =1', 'AllowDatasheetView =1', 'AllowLayoutView =1'])).not.toHaveProperty('AllowFormView');
+    expect(props(['AllowLayoutView =0'], 'Report')).toMatchObject({ AllowLayoutView: false });
   });
   it('import report noise (Inventory List): meaningless, twin and usual-look properties are not counted; real choices still are', () => {
     const root = (head: string[], controls = '') => convertAccessDesign(`Begin Form
@@ -293,7 +324,7 @@ describe('convertAccessDesign, forms', () => {
     expect(ignored.get('LayoutCachedLeft')).toBeUndefined();
     expect(ignored.get('IMESentenceMode')).toBeUndefined();
     expect(ignored.get('RowStart')).toBeGreaterThan(0);
-    expect(ignored.get('AllowDatasheetView')).toBeUndefined();   // turned off: nothing to carry
+    expect(ignored.get('AllowDatasheetView')).toBeUndefined();   // carried: Allow Datasheet View
   });
   it('names: duplicate, refused, missing, __proto__', () => {
     const r = convertAccessDesign(wrap('Begin TextBox\n Name ="A"\nEnd\nBegin TextBox\n Name ="a"\nEnd\nBegin TextBox\n Name ="[x]"\nEnd\nBegin TextBox\nEnd\nBegin TextBox\n Name ="__proto__"\nEnd'), 'form');

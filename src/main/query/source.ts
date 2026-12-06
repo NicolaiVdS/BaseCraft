@@ -253,11 +253,17 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   let compiled: CompiledSelect & { temp?: string } = compile(b, values, ctx.info);
   const body = b.query.body;
   if (body.k === 'union' && body.all.includes(false) && !VOLATILE.test(compiled.sql)) compiled = snapshot(db, compiled, b.columns.length, seq);
-  const c = { ...filtered(b, compiled, filter, req.where, ctx.info.locale), hasRowid: compiled.hasRowid };
+  let c = { ...filtered(b, compiled, filter, req.where, ctx.info.locale), hasRowid: compiled.hasRowid };
+  if (req.rowids) {   // only these rows of the key table (a Data Entry form reads again its own records)
+    if (!c.hasRowid) throw new Error('bc:invalidArgument');
+    c = { ...c, sql: `SELECT * FROM (${c.sql}) WHERE "bcx_rowid" IN (${req.rowids.map(() => '?').join(', ')})`, params: [...c.params, ...req.rowids] };
+    // a join that fans out (several rows per key record) cannot be read by key: the caller scans
+    if (Number(run(db, `SELECT count(*) FROM (${c.sql})`, c.params, compiled.temp)[0][0]) > new Set(req.rowids).size) throw new Error('bc:invalidArgument');
+  }
 
   const cache = totals.get(db) ?? new Map<string, { seq: number; total: number }>();
   totals.set(db, cache);
-  const key = createHash('sha256').update(JSON.stringify([ref, values, filter, req.where ?? null, ctx.info.locale])).digest('base64');
+  const key = createHash('sha256').update(JSON.stringify([ref, values, filter, req.where ?? null, ctx.info.locale, req.rowids ?? null])).digest('base64');
   const volatile = VOLATILE.test(c.sql);
   let total = !volatile && cache.get(key)?.seq === seq ? cache.get(key)!.total : req.count === false ? -1 : undefined;
   if (total === undefined) {

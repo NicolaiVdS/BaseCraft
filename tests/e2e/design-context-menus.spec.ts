@@ -36,10 +36,13 @@ const report: DesignDoc = { formatVersion: '1.0', recordSource: { kind: 'table',
     { kind: 'textBox', name: 'Solde', left: 2400, top: 0, width: 2268, height: 340, props: { ControlSource: 'Solde' } }] },
   { kind: 'pageFooter', height: 567, props: {}, controls: [] }] };
 
+const look = form([{ ...field(1, 1500, false), props: { ControlSource: 'Nom', FontWeight: 'bold', ForeColor: '#ff0000' } }, field(2, 1500, false),
+  { kind: 'label', name: 'Lbl', left: 5000, top: 200, width: 600, height: 340, props: { Caption: 'Un libellé assez long pour tenir' } }]);
 const base = () => seedBase('menus-contextuels-creation', (db) => {
+  seedForm(db, 'Format', look);
   createTable(db, t('Clients', clients.fields));
   db.exec(`INSERT INTO "Clients"("Nom", "Âge", "Actif", "Solde", "Email") VALUES ${NOMS.map((n, i) => `('${n}', ${30 + i}, 0, ${100 * (i + 1)}, '${n.toLowerCase()}@x.fr')`).join(', ')}`);
-  seedForm(db, 'Fiche', form([field(1, 1500, false), field(2, 2400, false), field(3, 1500, false), button]));
+  seedForm(db, 'Fiche', form([field(1, 1500, false), { ...field(2, 2400, false), width: 1800 }, field(3, 1500, false), button]));   // Texte2 narrower: Size to Widest changes it
   seedForm(db, 'Empilée', stackedForm());
   const r = saveObject(db, 'report', 'Etat', report, null);
   if (!r.ok) throw new Error(r.reason);
@@ -47,7 +50,7 @@ const base = () => seedBase('menus-contextuels-creation', (db) => {
 const getDoc = (page: Page, kind: 'form' | 'report', name: string) => page.evaluate(([k, n]) =>
   (window as unknown as { basecraft: BasecraftApi }).basecraft.objects.get(k as 'form', n), [kind, name]).then((r) => r.definition as DesignDoc);
 const find = (doc: DesignDoc, name: string) => doc.sections.flatMap((s) => s.controls).flatMap((c) => [c, ...(c.children ?? [])]).find((c) => c.name === name);
-const save = async (page: Page) => { await page.keyboard.press('ControlOrMeta+s'); await expect(page.locator('.dtab-dirty')).toHaveCount(0); };
+const save = async (page: Page) => { const dirty = page.locator('[data-testid^="doc-tab-"]', { hasText: '•' }); await expect(dirty).toHaveCount(1); await page.keyboard.press('ControlOrMeta+s'); await expect(dirty).toHaveCount(0); };   // the change is on the design (dirty mark) before Ctrl+S, else the save could miss it
 async function design(page: Page, kind: 'form' | 'report', name: string) {
   await page.getByTestId(`nav-item-${kind}-${name}`).click({ button: 'right' });
   await page.getByTestId('nav-menu-design').click();
@@ -309,5 +312,62 @@ test('the keyboard opens the control menu (Shift+F10, Menu key) at the control, 
     await ctl(page, 'Texte1').focus();
     await page.keyboard.press('ContextMenu');
     await expect(page.getByTestId('design-menu')).toBeVisible();
+  } finally { await app.close(); }
+});
+
+test('form Design view: Paste Format applies the look of the last copy in one step; Size > To Fit sizes a label to its caption', async () => {
+  test.setTimeout(120000);
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    await design(page, 'form', 'Format');
+    await ctl(page, 'Texte2').click({ button: 'right' });
+    await expect(menu(page, 'pasteFormat')).toBeDisabled();   // nothing copied yet
+    await page.keyboard.press('Escape');
+    await ctl(page, 'Texte1').click();
+    await page.keyboard.press('ControlOrMeta+c');
+    await ctl(page, 'Texte2').click({ button: 'right' });
+    await expect(menu(page, 'pasteFormat')).toBeEnabled();
+    await expect(menu(page, 'pasteFormat')).toContainText('Coller le format');
+    await menu(page, 'pasteFormat').click();
+    // one undo step takes it back
+    await page.keyboard.press('ControlOrMeta+z');
+    await save(page);
+    expect(find(await getDoc(page, 'form', 'Format'), 'Texte2')!.props.FontWeight).toBeUndefined();
+    await ctl(page, 'Texte2').click({ button: 'right' });
+    await menu(page, 'pasteFormat').click();
+    await save(page);
+    const d = await getDoc(page, 'form', 'Format');
+    expect(find(d, 'Texte2')!.props).toMatchObject({ FontWeight: 'bold', ForeColor: '#ff0000' });
+    expect(find(d, 'Texte1')!.props).toMatchObject({ FontWeight: 'bold' });
+    // Size > To Fit: the label takes the width of its caption
+    await ctl(page, 'Lbl').click({ button: 'right' });
+    await menu(page, 'size').click();
+    await expect(menu(page, 'size-sizeToFit')).toBeEnabled();
+    await expect(menu(page, 'size-sizeToFit')).toHaveText('Ajuster au contenu');
+    await menu(page, 'size-sizeToFit').click();
+    await save(page);
+    const l = find(await getDoc(page, 'form', 'Format'), 'Lbl')!;
+    expect(l.width).toBeGreaterThan(1500);
+    expect(l.width).toBeLessThan(5000);
+    expect(l.height).not.toBe(340);
+  } finally { await app.close(); }
+});
+
+test('report Layout view: the control menu has Group On, Total, the sorts and the report properties', async () => {
+  test.setTimeout(120000);
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    await page.getByTestId('nav-item-report-Etat').click({ button: 'right' });
+    await page.getByTestId('nav-menu-layout').click();
+    const nom = cur(page).getByTestId('layout-flow').locator('[data-name="Nom"]').first();
+    await expect(nom).toBeVisible();
+    await nom.click({ button: 'right' });
+    await expect(page.getByTestId('design-menu')).toBeVisible();
+    const ids = await page.getByTestId('design-menu').locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.replace('design-menu-', '')));
+    expect(ids).toEqual(['cut', 'copy', 'paste', 'pasteFormat', 'insert', 'mergeSplit', 'layout', 'selectRow', 'selectColumn', 'groupOn', 'total', 'sortAsc', 'sortDesc',
+      'delete', 'deleteRow', 'deleteColumn', 'replaceWith', 'position', 'gridlines', 'reportProps', 'props']);
+    await expect(menu(page, 'groupOn')).toBeEnabled();
+    await menu(page, 'sortDesc').click();
+    await expect(page.getByTestId('design-menu')).toHaveCount(0);
   } finally { await app.close(); }
 });

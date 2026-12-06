@@ -7,7 +7,7 @@ export type ArrangeMenu = 'sizeSpace' | 'align';
 
 /** Dans l'ordre d'Access ; Aimanter à la grille est un élément du menu Taille/Espace. */
 export const ARRANGE_MENUS: Record<ArrangeMenu, (ArrangeOp | 'toggleSnap')[]> = {
-  sizeSpace: ['sizeToTallest', 'sizeToShortest', 'sizeToWidest', 'sizeToNarrowest', 'sizeToGrid', 'spaceHorizontalEqual', 'spaceHorizontalIncrease',
+  sizeSpace: ['sizeToFit', 'sizeToTallest', 'sizeToShortest', 'sizeToWidest', 'sizeToNarrowest', 'sizeToGrid', 'spaceHorizontalEqual', 'spaceHorizontalIncrease',
     'spaceHorizontalDecrease', 'spaceVerticalEqual', 'spaceVerticalIncrease', 'spaceVerticalDecrease', 'toggleSnap'],
   align: ['alignToGrid', 'alignLeft', 'alignRight', 'alignTop', 'alignBottom'],
 };
@@ -15,7 +15,7 @@ export const ARRANGE_MENUS: Record<ArrangeMenu, (ArrangeOp | 'toggleSnap')[]> = 
 /** …ToGrid dès 1 contrôle, space…Equal dès 3, les autres dès 2 ; toggleSnap toujours. */
 export function arrangeItemEnabled(op: ArrangeOp | 'toggleSnap', selected: number): boolean {
   if (op === 'toggleSnap') return true;
-  return selected >= (op.endsWith('ToGrid') ? 1 : op.endsWith('Equal') ? 3 : 2);
+  return selected >= (op.endsWith('ToGrid') || op === 'sizeToFit' ? 1 : op.endsWith('Equal') ? 3 : 2);
 }
 
 export const selectedCount = (s: DesignerState): number => (s.selection.kind === 'controls' ? s.selection.names.length : 0);

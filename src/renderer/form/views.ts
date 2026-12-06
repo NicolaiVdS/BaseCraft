@@ -14,11 +14,17 @@ export type RunView = 'single' | 'continuous' | 'datasheet';
 
 const holdsSubform = (cs: ControlDef[]): boolean => cs.some((c) => c.kind === 'subform' || holdsSubform(c.children ?? []));
 
-/** Default View (props.DefaultView), Single Form otherwise; Single Form for Continuous Forms with a subform in the Detail (Access). */
+/** Datasheet view is allowed unless props.AllowDatasheetView is false. */
+export const allowsDatasheet = (doc: DesignDoc): boolean => effectiveProp(doc.props, 'AllowDatasheetView', 'form') !== false;
+/** Form view is allowed unless props.AllowFormView is false. Access refuses both views off (it takes the value back): one stays, Form view here. */
+export const allowsFormView = (doc: DesignDoc): boolean => effectiveProp(doc.props, 'AllowFormView', 'form') !== false || !allowsDatasheet(doc);
+
+/** Default View (props.DefaultView), Single Form otherwise; Single Form for Continuous Forms with a subform in the Detail (Access).
+ *  A Default View the form does not allow gives way to the one it does (Allow Form View / Allow Datasheet View). */
 export function initialView(doc: DesignDoc): RunView {
   const v = effectiveProp(doc.props, 'DefaultView', 'form');
-  if (v === 'continuous') return holdsSubform(doc.sections.find((s) => s.kind === 'detail')?.controls ?? []) ? 'single' : v;
-  return v === 'datasheet' ? v : 'single';
+  const r: RunView = v === 'continuous' ? (holdsSubform(doc.sections.find((s) => s.kind === 'detail')?.controls ?? []) ? 'single' : v) : v === 'datasheet' ? v : 'single';
+  return r === 'datasheet' ? (allowsDatasheet(doc) ? r : 'single') : allowsFormView(doc) ? r : 'datasheet';
 }
 
 /** Datasheet view for the `datasheet` mode; Form view (`run`): the Default View, Single Form in place of Datasheet. */

@@ -54,6 +54,9 @@ const base = () => seedBase('fx-sous-formulaires', (db) => {
   // the same, in Single Form view, with Client shown
   seedForm(db, 'Saisie unique', { ...saisie, props: { Width: 9000 }, sections: saisie.sections.map((x) => (x.kind !== 'detail' ? x
     : { ...x, controls: [...x.controls, box('textBox', 'Client', 3500, 100, { ControlSource: 'Client', TabIndex: 2 })] })) });
+  seedForm(db, 'Saisie cyclique', { ...saisie, props: { Width: 9000, Cycle: 'currentRecord' }, sections: saisie.sections.map((x) => (x.kind !== 'detail' ? x
+    : { ...x, controls: [...x.controls, box('textBox', 'Client', 3500, 100, { ControlSource: 'Client', TabIndex: 2 })] })) });
+  seedForm(db, 'Fiche cyclique', fiche('Saisie cyclique', { LinkMasterFields: 'N°', LinkChildFields: 'Client' }));
   seedForm(db, 'Fiche simple', fiche('Saisie unique', { LinkMasterFields: 'N°', LinkChildFields: 'Client' }));
   // Link Master Fields names an unbound combo of the master (Northwind's Home): the subform follows the combo's value
   seedForm(db, 'Fiche par liste', formOf('Clients', [
@@ -305,6 +308,60 @@ test('focus: Tab into the subform, Tab past its last column and Ctrl+Tab back to
     await expect(s.count).toHaveText('0');
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await expect(next).toBeFocused();
+  } finally {
+    await app.close();
+  }
+});
+
+test('Cycle All Records in a Single Form subform: Tab past its last control goes to the next record, then back to the first control of the new row, never out (measured in Access)', async () => {
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    const frame = page.getByTestId('form-ctl-Commandes');
+    const sf = (n: string) => frame.getByTestId(`form-ctl-${n}`);
+    await page.getByTestId('nav-item-form-Fiche simple').dblclick();
+    await expect(sf('Montant')).toHaveValue('10');
+    await sf('Client').click();
+    await page.keyboard.press('Tab');   // the last control of the first record: the next record's first control
+    await expect(sf('Montant')).toHaveValue('20');
+    await expect(sf('N°')).toBeFocused();
+    await sf('Client').click();
+    await page.keyboard.press('Tab');   // the last record with additions: its new row
+    await expect(sf('Montant')).toHaveValue('');
+    await sf('Client').click();
+    await page.keyboard.press('Tab');   // the new row untouched: back to its first control, still in the subform
+    await expect(sf('N°')).toBeFocused();
+    await expect(sf('Montant')).toHaveValue('');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Shift+Tab in a Single Form subform mirrors Tab: previous record, wrap at the first record (All Records) or in the record (Current Record); never out', async () => {
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    const sf = (n: string) => page.getByTestId('form-ctl-Commandes').filter({ visible: true }).getByTestId(`form-ctl-${n}`);
+    await page.getByTestId('nav-item-form-Fiche simple').dblclick();
+    await expect(sf('Montant')).toHaveValue('10');
+    await sf('N°').click();
+    await page.keyboard.press('Shift+Tab');   // before the first control of the first record: its last control
+    await expect(sf('Client')).toBeFocused();
+    await expect(sf('Montant')).toHaveValue('10');
+    await page.keyboard.press('Tab');   // All Records: the next record's first control
+    await expect(sf('Montant')).toHaveValue('20');
+    await expect(sf('N°')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');   // and back: the previous record's last control
+    await expect(sf('Client')).toBeFocused();
+    await expect(sf('Montant')).toHaveValue('10');
+
+    await page.getByTestId('nav-item-form-Fiche cyclique').dblclick();
+    await expect(sf('Montant')).toHaveValue('10');
+    await sf('Client').click();
+    await page.keyboard.press('Tab');   // Current Record: its first control, same record
+    await expect(sf('N°')).toBeFocused();
+    await expect(sf('Montant')).toHaveValue('10');
+    await page.keyboard.press('Shift+Tab');   // its last control, same record
+    await expect(sf('Client')).toBeFocused();
+    await expect(sf('Montant')).toHaveValue('10');
   } finally {
     await app.close();
   }

@@ -2,6 +2,11 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, type Mode, type Theme } from '../../shared/design/theme';
 
+/** The base's theme as last read (useBaseTheme), for the pure code that needs it outside React (Size to Fit measures with it). */
+let baseTheme: Theme = DEFAULT_THEME;
+export const setBaseThemeNow = (t: Theme): void => { baseTheme = t; };
+export const baseThemeNow = (): Theme => baseTheme;
+
 /** `data-theme` (absent = « système ») l'emporte sur la préférence du système. */
 export const modeOf = (attr: string | null, prefersDark: boolean): Mode =>
   attr === 'dark' ? 'dark' : attr === 'light' ? 'light' : prefersDark ? 'dark' : 'light';

@@ -32,6 +32,7 @@ import { currentBaseOptions, currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
 import { AttachmentsDialog, type AttachmentTarget } from './AttachmentsDialog';
 import { defaultValues, editText, fromEdit, inputCell, lookupList, measureIn, pasteAllowed, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
+import { partCriteria, periodCriteria, weekStartOf } from './date-period';
 import { activeFilter, lookupTextCriteria, NO_FILTER, selectionCriteria, withCriteria, type FilterState, type SelectionFilter } from './filter-model';
 import { installEditorCommitFix } from './glide-keyboard';
 import { datasheetLook } from './datasheet-look';
@@ -1179,8 +1180,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const back = () => requestAnimationFrame(() => { if (!document.querySelector('[aria-modal="true"]') && !cellEditorOpen()) editor.current?.focus(); });
     const apply = (criteria: string) => void setCriteria(field.name, criteria);
     setCellMenu({ ...at, groups: cellMenuGroups(t, {
-      field, value, shown, canPaste, canEdit, textual: !!lookup, filtered: live.current.filter.items.some((x) => sameName(x.field, field.name)),
+      field, value, shown, canPaste, canEdit, textual: !!lookup, filtered: live.current.filter.items.some((x) => sameName(x.field, field.name)), lang: i18n.language,
       run: {
+        period: (p) => apply(periodCriteria(p, weekStartOf(s.locale))), part: (x) => apply(partCriteria(x, field.name)),
         clip: (cmd) => { editor.current?.focus(); void api.app.edit(cmd); },
         sort: (dir) => void sortBy(dir, c),
         clearField: () => apply(''),
@@ -1750,6 +1752,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
           onSort={(dir) => { setMenu(null); if (menu.kind === 'field') void sortBy(dir, colOf(menu.field)); }}
           onClearField={() => { setMenu(null); if (menu.kind === 'field') void setCriteria(menu.field.name, ''); }}
           onTyped={() => { setMenu(null); if (menu.kind === 'field') void filterField(colOf(menu.field)); }}
+          onPeriod={(p) => { setMenu(null); if (menu.kind === 'field') void setCriteria(menu.field.name, periodCriteria(p, weekStartOf(live.current.shape?.locale ?? 'en-US'))); }}
           onValues={(b) => {
             setMenu(null);
             if (menu.kind !== 'field') return;

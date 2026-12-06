@@ -15,6 +15,7 @@ import { PROPERTY_CATALOG, defaultFor, descriptorFor, type PropertyDescriptor, t
 import type { ControlDef, ControlKind, DesignDoc, SectionDef, SectionKind } from './design/model';
 import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
 import { MAX_TWIPS, foldName, isValidObjectName } from './field-types';
+import { pivotFieldNames, readPivotChart, type LostItem } from './access-pivot-chart';
 import { DEFAULT_COLUMNS, type GroupLevel } from './report/model';
 import { dibToPng } from './dib-png';
 import { parseMask } from './expr/input-mask';
@@ -23,8 +24,8 @@ import { PICTURE_MAX_BYTES, pictureDataUrl, sniffPicture } from './pictures';
 export interface DesignNote {
   code: 'controlReplaced' /* part: control, reason: Access block type */ | 'eventDropped' /* part, reason: 'procedure' | 'expression' | 'embeddedMacro' */
     | 'expressionKept' /* part: control, or 'grouping' */ | 'sectionDropped' /* part: Access block type */ | 'controlRenamed' /* part: old name, reason: new name */
-    | 'eventProcedure' /* part: the procedure, kept as [Event Procedure] (keepProcedures) */ | 'pageDefault' | 'macroNote' /* part: `Owner.Event` and `: <Access action>` when the note has one, reason: the MacroNote code */;
-  part?: string; reason?: string }
+    | 'eventProcedure' /* part: the procedure, kept as [Event Procedure] (keepProcedures) */ | 'pageDefault' | 'pivotChartNotRead' | 'pivotTable' /* the PivotTable view is not carried */ | 'pivotHidden' /* n: controls hidden behind the chart */ | 'pivotChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'macroNote' /* part: `Owner.Event` and `: <Access action>` when the note has one, reason: the MacroNote code */;
+  part?: string; reason?: string; n?: number; lost?: LostItem[]; fields?: string[] }
 export interface ConvertedDesign {
   doc: DesignDoc;                 // recordSource is always null here: the engine resolves it
   recordSource: string;           // as Access wrote it ('' when none)
@@ -120,7 +121,7 @@ const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'SpecialEffect', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions', 'DataEntry', 'Cycle',
-  'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'AllowFilters', 'AllowFormView', 'AllowDatasheetView', 'AllowLayoutView', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'PictureSizeMode', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
@@ -150,13 +151,13 @@ const silent = (n: string) => /^(Name|GUID|NameMap|RecSrcDt|ItemSuffix|Right|Bot
   || /(ThemeColorIndex|Tint|Shade)$/.test(n) || n.startsWith('Prt');
 /** A value that changes nothing here: a setting that is off for a thing BaseCraft does not have, the datasheet look of an object that never shows as a datasheet,
  *  the saved position of the design window, a tab order on what takes no focus, a datasheet column width or place and the keys of a report. */
-const OFF_IS_NOTHING = new Set(['FilterOnLoad', 'OrderByOn', 'AllowDatasheetView', 'DividingLines']);
+const OFF_IS_NOTHING = new Set(['FilterOnLoad', 'OrderByOn', 'DividingLines']);
 // A command button Access draws in the classic way (Use Theme off, or a form from before Access 2010): the grey face of Windows, whatever
 // these say (measured: a form printed to PDF; face #f0f0f0, no Back Color, no Border Color).
 const THEMED_BUTTON = new Set(['BackColor', 'OldBorderStyle', 'BorderLineStyle', 'BorderWidth', 'BorderColor', 'HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor']);
 const CLASSIC_FACE = '#f0f0f0';
 const BUTTON_COLOURS = ['HoverColor', 'PressedColor', 'HoverForeColor', 'PressedForeColor'];
-const REPORT_NOTHING = new Set(['ColumnWidth', 'ColumnOrder', 'EnterKeyBehavior', 'Default', 'Cancel']);   // a report is only printed here: no datasheet, no key
+const REPORT_NOTHING = new Set(['AllowFormView', 'AllowDatasheetView', 'ColumnWidth', 'ColumnOrder', 'EnterKeyBehavior', 'Default', 'Cancel']);   // a report is only printed here: no datasheet, no key
 // The datasheet look Access writes in every form as it is by default (measured: Aptos 11, grey lines 15263976, alternate rows 15921906; Calibri before Office 365): nothing was chosen, nothing is lost.
 const DATASHEET_USUAL: Record<string, (v: Raw | undefined) => boolean> = {
   DatasheetFontName: (v) => typeof v === 'string' && ['aptos', 'calibri'].includes(v.toLowerCase()), DatasheetFontHeight: (v) => v === 11, DatasheetBackColor: (v) => v === 16777215, DatasheetForeColor: (v) => v === 0,
@@ -470,6 +471,43 @@ function withLayoutsOf(doc: DesignDoc, c: Ctx, refs: SectionRef[]): { doc: Desig
   return { doc: reflow(withLayouts(tagged, sound)), stats };
 }
 
+/** A form whose view is a PivotChart (Northwind's chart subforms) gets a chart control over its detail section, and the controls bound to the pivot
+ *  table's fields (the ones Access makes for it, shown only in the form view it then hides) are hidden: all of them when they are all pivot fields, else
+ *  only those. The form's other controls are kept. The chart's source is the form's, set by the import once resolved. A PivotTable view is not carried. */
+function pivotChartOf(root: AccessBlock, doc: DesignDoc, c: Ctx): void {
+  const xml = root.props.get('PivotChartXML'), table = root.props.get('PivotTableXML');
+  if (typeof table !== 'string') return;
+  const detail = doc.sections.find((s) => s.kind === 'detail');
+  if (!detail) return;
+  const all = flatten(detail.controls);
+  const fields = pivotFieldNames(table);
+  const bound = (k: ControlDef): boolean => k.kind !== 'label' && fields.has(String(k.props.ControlSource ?? k.name).replace(/^\[(.*)\]$/, '$1').toLowerCase());
+  const shown = all.filter((k) => k.kind !== 'label' && k.kind !== 'chart');
+  const generated = shown.length > 0 && shown.every(bound);   // no control at all is not "all pivot fields"
+  const view = root.props.get('DefaultView');
+  if (typeof xml !== 'string') {   // a PivotTable form: not carried
+    if (view === 3 || generated) c.notes.push({ code: 'pivotTable' });
+    return;
+  }
+  if (view !== 4 && root.props.get('Tag') !== 'PivotChart' && !generated) return;   // a form with controls of its own keeps them
+  const pc = readPivotChart(xml, table);
+  if (!pc) { c.notes.push({ code: 'pivotChartNotRead' }); return; }
+  // the controls to hide: every one when all are pivot fields, else those bound to a pivot field and their attached labels (`<name>_Label`)
+  const hide = generated ? all : all.filter((k) => bound(k) || all.some((o) => bound(o) && foldName(k.name) === foldName(`${o.name}_Label`)));
+  for (const k of hide) k.props.Visible = false;
+  if (hide.length) c.notes.push({ code: 'pivotHidden', n: hide.length });
+  const width = typeof root.props.get('Width') === 'number' && (root.props.get('Width') as number) > 0 ? root.props.get('Width') as number : 9000;
+  const height = Math.round(width / (pc.ratio ?? 1.667));
+  let name = 'PivotChart', i = 0;
+  while (c.names.has(foldName(name))) name = `PivotChart${++i}`;
+  c.names.add(foldName(name));
+  detail.controls.push({ kind: 'chart', name, left: 0, top: 0, width, height, props: { ...pc.props } });
+  detail.height = Math.max(detail.height, height);
+  c.ignored.delete('PivotChartXML'); c.ignored.delete('PivotTableXML');
+  c.notes.push({ code: 'pivotChart', part: pc.summary, lost: pc.lost, fields: pc.fields });   // fields: what the chart reads, for the import to check against its source
+}
+const flatten = (list: ControlDef[]): ControlDef[] => list.flatMap((k) => [k, ...flatten(k.children ?? [])]);
+
 /** Throws AccessTextError (from the reader) and nothing else. The document it returns passes validateDesignDoc.
  *  `keepProcedures`: an event holding `[Event Procedure]` keeps it (the caller imports the code-behind) and gives the note `eventProcedure`.
  *  `keepCall`: an event holding `=Fn(...)` keeps it when `keepCall('Fn')` (the caller converted a module that has Fn).
@@ -540,5 +578,6 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
   }
   const rs = t.root.props.get('RecordSource');
   const { doc, stats } = withLayoutsOf({ formatVersion: '1.0', recordSource: null, props, sections }, c, refs);
+  if (kind === 'form') pivotChartOf(t.root, doc, c);
   return { doc, layouts: stats, recordSource: typeof rs === 'string' ? rs : '', ignored: c.ignored, notes: c.notes, code: t.code.trim() === '' ? null : t.code };
 }

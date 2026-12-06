@@ -22,6 +22,7 @@ export interface SourcePageRequest { offset: number; limit: number; sort?: SortS
   where?: string /* an opening's Where Condition: canonical expression over the source's output columns, no member; ANDed with filter */
   fresh?: boolean /* C6 R7: an open or a Requery: a pass-through runs again */
   aggregates?: { field: string; fn: TotalFn }[] /* totals over every row the filter keeps, in SourcePage.aggregates (not for a server source) */
+  rowids?: RowRef[] /* only these rows, by the key table's rowid (a Data Entry form's own records); a source that cannot say: bc:invalidArgument */
   count?: false /* the rows only, not counted (a query's datasheet counts once idle, as Access): total is then -1 */ }
 export interface SourcePage { rows: SqlValue[][]; rowids: (RowRef | null)[]; total: number /* -1: not counted (count: false, no count kept) */; columns?: string[] /* a crosstab: this page's column names (R14) */; aggregates?: (number | string | null)[] /* the request's, in order; null: no value */ }
 /** A record saved through an updatable query or SQL source (B4 R2, R3). */

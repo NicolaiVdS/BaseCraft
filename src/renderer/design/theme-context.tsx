@@ -2,7 +2,7 @@
 // clair/sombre de l'application. Le thème de la base est lu une fois et relu quand la fenêtre signale un changement.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_THEME, effectiveTheme, type Mode, type Theme } from '../../shared/design/theme';
-import { Ctx, modeOf, useAppMode, useDocTheme } from './doc-theme';
+import { Ctx, modeOf, setBaseThemeNow, useAppMode, useDocTheme } from './doc-theme';
 import { fontFaceCss } from '../../shared/fonts';
 import { api } from '../bridge';
 
@@ -18,6 +18,7 @@ export function useBaseTheme(): Theme {
     const offState = api.base.onStateChanged(load);
     return () => { live = false; offTheme?.(); offState(); };
   }, []);
+  setBaseThemeNow(theme);
   return theme;
 }
 

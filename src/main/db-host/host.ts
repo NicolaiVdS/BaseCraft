@@ -17,7 +17,6 @@ import type { AccessImportInfo, AccessStructureSource, BackEndPlan } from '../..
 import { accessStructureOf, backEndInfo, setBackEndPlan } from '../import/access-backend';
 import { key as fileKey } from '../import/access-links';
 import { hasAccess } from '../import/access-export';
-import { openAccess } from '../links/access';
 import type { MigrateRequest } from '../../shared/migrate';
 import type { OdbcRequest } from '../../shared/odbc';
 import type { OdbcRunner } from '../import/odbc';
@@ -170,9 +169,10 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     inspectAccessImport: (path: string): AccessImportInfo => {
       const info = s.inspectAccessImport(path);
       if (info.relinkable === 0) return info;
-      // read again here for the back-ends' paths; a file whose password this process does not know lists none (its links stay "link or leave out")
+      // read again here for the back-ends' paths, with the session's password for the front-end (it just read it); a password still missing for
+      // the front-end itself is asked (the prompt), never left as "no back-end listed". A back-end's own password is asked by the probe.
       let backEnds: AccessImportInfo['backEnds'] = [];
-      try { backEnds = backEndInfo(openAccess(path, passwordOf(path)), path, (f) => { s.inspectAccessImport(f); }); } catch (e) { if (e instanceof Error && /needsPassword/.test(e.message) && !e.message.endsWith(path)) throw e; }
+      try { backEnds = backEndInfo(s.accessReaderOf(path), path, (f) => { s.inspectAccessImport(f); }); } catch (e) { if (e instanceof Error && /needsPassword/.test(e.message)) throw e; }
       return { ...info, backEnds };
     },
     unlockAccess: (path: string, password: string, picked: boolean) => { const ok = s.unlockAccess(path, password, picked); if (ok) passwords.set(fileKey(path), password); return ok; },

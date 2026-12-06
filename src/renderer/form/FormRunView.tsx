@@ -21,6 +21,7 @@ import { api } from '../bridge';
 import { promptParameters } from '../query/prompt-parameters';
 import { unsavedDesignSave, unsavedRunDoc } from '../query/unsaved-run';
 import { i18n } from '../i18n';
+import { partCriteria, periodCriteria, weekStartOf } from '../datasheet/date-period';
 import { activeFilter, NO_FILTER, selectionCriteria, lookupTextCriteria, typedCriteria, withCriteria, type FilterState, type SelectionFilter } from '../datasheet/filter-model';
 import { FilterMenu, type BuiltList, type FilterMenuState } from '../datasheet/FilterMenu';
 import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from '../datasheet/CellMenu';
@@ -70,7 +71,7 @@ import { ContinuousFormView } from './ContinuousFormView';
 import { FormDatasheet } from './FormDatasheet';
 import { PRINT_ALL, printAllRows, refuseDatasheet, withPrintMarks } from './print-record';
 import { useBaseOptions } from '../shell/startup';
-import { allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, withColumnWidths } from './views';
+import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, withColumnWidths } from './views';
 import { nextTrail, type Trail } from './focus-trail';
 import './form.css';
 
@@ -168,7 +169,8 @@ export function FormRunView(p: DocViewProps) {
   // L2 : mode Page éteint quand AllowLayoutView vaut false
   useBaseOptions();   // Enable Layout View can change while the view is open
   const layoutOk = !loaded || 'error' in loaded || allowsLayout(loaded.doc);
-  useEffect(() => registerCommandStates(tab.id, { viewLayout: { enabled: layoutOk } }), [tab.id, layoutOk]);
+  const formOk = !loaded || 'error' in loaded || allowsFormView(loaded.doc), sheetOk = !loaded || 'error' in loaded || allowsDatasheet(loaded.doc);   // Allow Form View / Datasheet View
+  useEffect(() => registerCommandStates(tab.id, { viewLayout: { enabled: layoutOk }, viewForm: { enabled: formOk }, viewDatasheet: { enabled: sheetOk } }), [tab.id, layoutOk, formOk, sheetOk]);
 
   if (loaded && 'error' in loaded) return <div className="doc-empty muted" role="alert" data-testid="form-run-error">{t(loaded.error.key, loaded.error.params)}</div>;
   if (!loaded || region === null) return <div className="frun" aria-busy />;
@@ -992,7 +994,10 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const cycle = effectiveProp(doc.props, 'Cycle', 'form');
     if (cycle === 'currentPage') { const k = pageKey.get(name) ?? ''; tryFrom(around.filter((x) => (pageKey.get(x) ?? '') === k)); return true; }   // the same tab page (or outside any)
     if (cycle !== 'allRecords') { tryFrom(around); return true; }   // Cycle: Current Record / Current Page, back to the section's first stop
-    if (tabOut(dir)) return true;
+    // Measured in Access (posted Tab keys, hidden): past the last control of the last record (new row untouched, or no additions), a subform's Tab goes back to
+    // the first control of the same record and never leaves the subform (Ctrl+Tab does). Shift+Tab is its mirror (by symmetry, Shift not postable): before the
+    // first control of the first record it wraps to the last control of that record.
+    if (embed && atEdge(dir)) { tryFrom(around); return true; }
     void userAttempt(() => (dir < 0 ? records.previous() : records.snapshot.isNew ? records.newRecord() : records.next())).then((ok) => {
       // unless the focus has left this form since (Enter out of a subform, pressed before this frame, placed it in the master)
       if (ok) requestAnimationFrame(() => {
@@ -1128,8 +1133,9 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const editable = !ro && !en.disabled && !en.readOnly;
     const apply = (criteria: string) => void setCriteria(field.name, criteria);
     setCellMenu({ ...at, groups: cellMenuGroups(t, {
-      field, value, shown, canPaste, canEdit: editable, form: view !== 'datasheet', selection, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)),
+      field, value, shown, canPaste, canEdit: editable, form: view !== 'datasheet', selection, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)), lang: i18.language,
       run: {
+        period: (p) => apply(periodCriteria(p, weekStartOf(ctx.region.locale))), part: (x) => apply(partCriteria(x, field.name)),
         clip: (cmd) => { focusCtl(name); void api.app.edit(cmd); },
         sort: (dir) => void sortBy(dir),
         clearField: () => apply(''),
@@ -1517,6 +1523,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     refreshRecord: async () => { notInBefore(); await records.reload(); setChartTick((k) => k + 1); },
   };
 
+  const allowFilters = effectiveProp(doc.props, 'AllowFilters', 'form') !== false;
   const hasFilter = filter.items.length > 0 || !!filter.applied;
   // A6: a rich text box that has the focus (or whose colour popup is open) gives the ribbon its text commands
   const [richPop, setRichPop] = useState<'fore' | 'back' | null>(null);
@@ -1547,15 +1554,18 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       ...(!ro || unsavedDesignSave.has(tabId) ? { save: on('save') } : {}),   // read-only source: Save still saves a new or modified design
       find: on('find'),   // the form that has the focus: this one or the subform it is in (run)
       ...(ro ? {} : { replace: on('replace') }),
-      sortAsc: on('sortAsc'), sortDesc: on('sortDesc'), sortClear: on('sortClear'), filter: on('filter'), filterSelection: on('filterSelection'),
-      filterAdvanced: on('filterAdvanced'), ...(focusedFilter ? { filterToggle: on('filterToggle') } : {}), refresh: on('refresh'),
+      ...(allowFilters ? {
+        sortAsc: on('sortAsc'), sortDesc: on('sortDesc'), sortClear: on('sortClear'), filter: on('filter'), filterSelection: on('filterSelection'),
+        filterAdvanced: on('filterAdvanced'), ...(focusedFilter ? { filterToggle: on('filterToggle') } : {}),
+      } : {}),
+      refresh: on('refresh'),
       ...(richOn ? {
         textBold: () => runRich('bold'), textItalic: () => runRich('italic'), textUnderline: () => runRich('underline'), bullets: () => runRich('bullets'),
         numbering: () => runRich('numbering'), indentIncrease: () => runRich('indentIncrease'), indentDecrease: () => runRich('indentDecrease'),
         textDirection: () => runRich('direction'), textFontColor: () => setRichPop('fore'), textHighlight: () => setRichPop('back'),
       } : {}),
     });
-  }, [tabId, ro, focusedFilter, records, richOn]);
+  }, [tabId, ro, focusedFilter, allowFilters, records, richOn]);
   useEffect(() => (tabId ? registerModeGuard(tabId, (reason, target) => cmds.current.leave(reason, target)) : undefined), [tabId]);
   useEffect(() => (tabId ? registerCommandStates(tabId, { undo: { enabled: snap.dirty } }) : undefined), [tabId, snap.dirty]);   // Undo: a record being edited
 
@@ -1861,7 +1871,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       {view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
       {view === 'datasheet' && (
         <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={root} focusHook={focusHook} {...nav}
-          ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={(control, at) => void filterMenu({ control, ...at })} onCellMenu={(control, at) => void openControlMenu(control, at)}
+          ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={allowFilters ? (control, at) => void filterMenu({ control, ...at }) : undefined} onCellMenu={(control, at) => void openControlMenu(control, at)}
           onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
           onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }} />
       )}
@@ -1887,6 +1897,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
           onSort={(dir) => { setMenu(null); void sortBy(dir); }}
           onClearField={() => { setMenu(null); if (menu.kind === 'field') void setCriteria(menu.field.name, ''); }}
           onTyped={() => { setMenu(null); void filterField(); }}
+          onPeriod={(p) => { setMenu(null); if (menu.kind === 'field') void setCriteria(menu.field.name, periodCriteria(p, weekStartOf(ctx.region.locale))); }}
           onValues={(b) => {
             setMenu(null);
             if (menu.kind !== 'field') return;

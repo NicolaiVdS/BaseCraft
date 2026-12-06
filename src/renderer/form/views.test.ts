@@ -6,7 +6,7 @@ import { cmToTwips, flattenControls } from '../../shared/design/model';
 import { pxToTwips, twipsToPx } from '../designer/units';
 import { readLayouts } from '../../shared/design/layout';
 import { createLayout, membersOf, removeLayout } from '../../shared/design/layout-edit';
-import { allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, scrollStyle, visibleRange, withColumnWidths } from './views';
+import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, scrollStyle, visibleRange, withColumnWidths } from './views';
 
 const ctl = (kind: ControlKind, name: string, props: Record<string, unknown> = {}, children?: ControlDef[]): ControlDef =>
   ({ kind, name, left: 0, top: 0, width: 1500, height: 300, props, ...(children ? { children } : {}) });
@@ -145,6 +145,23 @@ describe('form views', () => {
     expect(allowsLayout(docWith({}), 'report')).toBe(true);
     expect(allowsLayout(docWith({ AllowLayoutView: true }), 'report')).toBe(true);
     expect(allowsLayout(docWith({ AllowLayoutView: false }), 'report')).toBe(false);
+  });
+
+  it('Form view and Datasheet view are allowed unless AllowFormView / AllowDatasheetView is false; both off leaves Form view (Access takes the second value back)', () => {
+    expect([allowsFormView(docWith({})), allowsDatasheet(docWith({}))]).toEqual([true, true]);
+    expect([allowsFormView(docWith({ AllowFormView: false })), allowsDatasheet(docWith({ AllowFormView: false }))]).toEqual([false, true]);
+    expect([allowsFormView(docWith({ AllowDatasheetView: false })), allowsDatasheet(docWith({ AllowDatasheetView: false }))]).toEqual([true, false]);
+    expect([allowsFormView(docWith({ AllowFormView: false, AllowDatasheetView: false })), allowsDatasheet(docWith({ AllowFormView: false, AllowDatasheetView: false }))]).toEqual([true, false]);
+  });
+
+  it('a Default View the form does not allow gives way to the allowed one', () => {
+    expect(initialView(docWith({ DefaultView: 'datasheet', AllowDatasheetView: false }))).toBe('single');
+    expect(initialView(docWith({ AllowFormView: false }))).toBe('datasheet');
+    expect(initialView(docWith({ DefaultView: 'continuous', AllowFormView: false }))).toBe('datasheet');
+    expect(initialView(docWith({ DefaultView: 'datasheet', AllowFormView: false }))).toBe('datasheet');
+    expect(initialView(docWith({ DefaultView: 'continuous', AllowDatasheetView: false }))).toBe('continuous');
+    expect(openingMode(docWith({ AllowFormView: false }))).toBe('datasheet');
+    expect(openingMode(docWith({ DefaultView: 'datasheet', AllowDatasheetView: false }))).toBe('run');
   });
 
   it('the opening view is decided once per tab', () => {

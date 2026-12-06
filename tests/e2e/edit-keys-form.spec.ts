@@ -229,7 +229,7 @@ test('a continuous form: Up/Down or Left/Right go to the record, the focus in th
 test('Enter walks Tab\'s path through a subform and a tab control; a refused save keeps the record and the focus', async () => {
   const { app, page } = await launchApp({ args: [base()], env: FR });
   try {
-    // a subform (no additions): Enter on its last stop goes to its next record, then, at its last, to the master's next control
+    // a subform (no additions): Enter on its last stop goes to its next record, then, at its last, back to its first control: never out to the master (Access, measured with Tab)
     await open(page, 'FMaitre');
     const sub = page.getByTestId('form-ctl-Commandes');
     const montant = sub.getByTestId('form-ctl-Montant');
@@ -241,7 +241,9 @@ test('Enter walks Tab\'s path through a subform and a tab control; a refused sav
     await expect(montant).toBeFocused();
     await expect(montant).toHaveValue('0,1');
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('form-ctl-Ville')).toBeFocused();
+    await expect(montant).toBeFocused();
+    await expect(montant).toHaveValue('0,1');
+    await expect(page.getByTestId('form-ctl-Ville')).not.toBeFocused();
 
     // a tab control: its strip, then the page shown only, then the next record
     await open(page, 'FOnglets');

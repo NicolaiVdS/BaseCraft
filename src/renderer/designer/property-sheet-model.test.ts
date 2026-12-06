@@ -78,6 +78,14 @@ describe('property sheet model', () => {
     expect(rows(FACTURES_REPORT, 'report', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).toEqual(['OnOpen', 'OnLoad', 'OnClose', 'OnNoData']);
     expect(rows(doc, 'form', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).not.toContain('OnNoData');
   });
+  it('Allow Form View and Allow Datasheet View cannot both be No (Access takes the value back)', () => {
+    const t: PropTarget = { kind: 'doc' };
+    const off = (props: Record<string, unknown>) => ({ ...doc, props });
+    expect(checkPropValue(off({}), t, desc('AllowFormView'), false)).toBeNull();
+    expect(checkPropValue(off({ AllowDatasheetView: false }), t, desc('AllowFormView'), false)).toBe('sheet.error.noViewLeft');
+    expect(checkPropValue(off({ AllowFormView: false }), t, desc('AllowDatasheetView'), false)).toBe('sheet.error.noViewLeft');
+    expect(checkPropValue(off({ AllowFormView: false }), t, desc('AllowDatasheetView'), true)).toBeNull();
+  });
   it('event values: a macro name or an embedded macro, nothing else', () => {
     const d = desc('OnClick'), t = ctlT('Nom');
     expect(checkPropValue(doc, t, d, undefined)).toBeNull();
