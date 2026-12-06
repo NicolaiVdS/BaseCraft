@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BaseCraft — bases de datos de escritorio, al estilo Access</title>
-<meta name="description" content="BaseCraft es una aplicación de bases de datos de escritorio de código abierto en el espíritu de Microsoft Access, para Windows, macOS y Linux.">
+<title>BaseCraft — bases de datos de escritorio, al estilo de Access</title>
+<meta name="description" content="BaseCraft es una aplicación de bases de datos de escritorio de código abierto, en el espíritu de Microsoft Access, para Windows, macOS y Linux. Abre bases de datos de Access y convierte su VBA en Python.">
 <link rel="icon" type="image/png" sizes="32x32" href="../logo/png/icone-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../logo/png/icone-16.png">
 <link rel="apple-touch-icon" href="../logo/png/icone-256.png">
@@ -33,17 +33,20 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.6 "Inter Variable", system-ui, sans-serif;
 }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 .hero { background: var(--hero); color: var(--hero-text); padding: 28px 0 0; overflow: hidden; }
 .hero nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--hero-text); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.02em; }
 .brand span { color: var(--orange); }
-.hero nav a.gh { color: var(--hero-text); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+.hero nav .links { display: flex; gap: 20px; }
+.hero nav .links a { color: var(--hero-text); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
 .hero-body { padding: 56px 0 40px; }
 h1 { font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
 h1 span { color: var(--orange); }
-h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.5rem; margin: 56px 0 16px; }
-.lead { font-size: 1.2rem; color: var(--hero-muted); max-width: 640px; margin: 0; }
+h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.7rem; line-height: 1.2; margin: 72px 0 12px; }
+h3 { font-weight: 700; font-size: 1.15rem; margin: 0 0 8px; }
+.lead { font-size: 1.2rem; color: var(--hero-muted); max-width: 680px; margin: 0; }
+.intro { color: var(--muted); font-size: 1.08rem; max-width: 720px; margin: 0 0 24px; }
 .badge {
   display: inline-block; margin-bottom: 20px; padding: 2px 12px; border-radius: 99px;
   background: rgba(239, 87, 44, 0.15); color: #ffb39c; font-size: 0.85rem; font-weight: 600;
@@ -53,22 +56,55 @@ h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.5rem; margin: 56px 
   display: inline-block; padding: 11px 20px; border-radius: 6px; text-decoration: none; font-weight: 700;
   border: 1px solid rgba(255, 255, 255, 0.35); color: var(--hero-text);
 }
-.btn.primary { background: var(--orange); border-color: var(--orange); }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn.dark { border-color: var(--border); color: var(--text); }
 .btn:hover { filter: brightness(1.08); }
 .shot { display: block; width: 100%; height: auto; border-radius: 10px 10px 0 0; box-shadow: 0 -4px 40px rgba(0, 0, 0, 0.35); }
+.carousel { margin-top: 8px; }
+.os-tabs { display: flex; gap: 6px; margin: 0 0 14px; }
+.os-tabs button { font: inherit; font-size: 0.9rem; font-weight: 700; padding: 5px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: var(--hero-text); cursor: pointer; }
+.os-tabs button[aria-selected="true"] { background: var(--orange); border-color: var(--orange); }
+.stack { display: grid; }
+.stack img { grid-area: 1 / 1; aspect-ratio: 1800 / 1169; object-fit: cover; object-position: left top; opacity: 0; transition: opacity 0.7s ease; }
+.stack img.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .stack img { transition: none; } }
+.pic { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(20, 27, 34, 0.12); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--orange); border-radius: 6px; padding: 20px; }
-.card h3 { margin: 0 0 6px; font-size: 1.05rem; font-weight: 700; }
+.card h3 { margin: 0 0 6px; font-size: 1.05rem; }
 .card p { margin: 0; color: var(--muted); }
-ol.roadmap { padding: 0; list-style: none; display: grid; gap: 12px; }
-ol.roadmap li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 20px; }
+.access { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--orange); border-radius: 8px; padding: 28px 32px; margin-top: 56px; }
+.access h2 { margin-top: 0; }
+.checks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+.checks li { padding-left: 28px; position: relative; }
+.checks li::before { content: "✓"; position: absolute; left: 0; color: var(--orange); font-weight: 800; }
+.feature { display: grid; grid-template-columns: 5fr 7fr; gap: 40px; align-items: center; margin: 48px 0; }
+.feature.flip { grid-template-columns: 7fr 5fr; }
+.feature.flip .text { order: 2; }
+.feature p { color: var(--muted); margin: 0; }
+.platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.platform { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.platform h3 { margin: 4px 0 0; }
+.platform p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.platform .pic { box-shadow: none; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; }
+a.zoom { display: block; cursor: zoom-in; }
+ol.roadmap { padding: 0; list-style: none; display: grid; gap: 10px; }
+ol.roadmap li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 20px; }
 ol.roadmap b { display: inline-block; min-width: 2em; color: var(--orange); font-weight: 800; }
 ol.roadmap .done { border-left: 4px solid var(--orange); }
+ol.roadmap .next { border-left: 4px dashed var(--orange); }
+.note { color: var(--muted); font-size: 0.95rem; }
 code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
-footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 20px 0 48px; color: var(--muted); font-size: 0.9rem; }
+footer { border-top: 1px solid var(--border); margin-top: 72px; padding: 20px 0 48px; color: var(--muted); font-size: 0.9rem; }
 a { color: var(--link); }
 .langs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; }
 .langs a[aria-current] { color: inherit; font-weight: 700; text-decoration: none; }
+@media (max-width: 760px) {
+  .feature, .feature.flip { grid-template-columns: 1fr; gap: 16px; }
+  .feature.flip .text { order: 0; }
+  .platforms { grid-template-columns: 1fr; }
+  .access { padding: 20px; }
+}
 </style>
 <link rel="alternate" hreflang="en" href="https://gdsolutions-dev.github.io/BaseCraft/">
 <link rel="alternate" hreflang="fr" href="https://gdsolutions-dev.github.io/BaseCraft/fr/">
@@ -88,51 +124,154 @@ a { color: var(--link); }
   <div class="wrap">
     <nav>
       <a class="brand" href="./"><img src="../logo/png/symbole-blanc-1024.png" alt="" width="40" height="40"><b>Base<span>Craft</span></b></a>
-      <a class="gh" href="https://github.com/gdsolutions-dev/BaseCraft">GitHub</a>
+      <div class="links"><a href="#access">Importar Access</a><a href="#platforms">Descargar</a><a href="https://github.com/gdsolutions-dev/BaseCraft">GitHub</a></div>
     </nav>
     <div class="hero-body">
-      <div class="badge">Versión preliminar 0.8.2 · desarrollo temprano</div>
-      <h1>Bases de datos de escritorio,<br><span>al estilo Access.</span></h1>
-      <p class="lead">BaseCraft es una aplicación de bases de datos de escritorio de código abierto en el espíritu de Microsoft Access. Tablas, consultas, formularios, informes, macros y código, con una interfaz moderna, en Windows, macOS y Linux.</p>
+      <div class="badge">Versión preliminar 0.8.2 · desarrollo inicial</div>
+      <h1>Bases de datos de escritorio,<br><span>al estilo de Access.</span></h1>
+      <p class="lead">BaseCraft es una aplicación de bases de datos de escritorio de código abierto, en el espíritu de Microsoft Access. Tablas, consultas, formularios, informes, macros y código Python en un solo archivo, en Windows, macOS y Linux, en 11 idiomas. Y abre sus bases de datos de Access.</p>
       <div class="actions">
         <a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">Descargar la versión preliminar</a>
+        <a class="btn" href="#access">Traiga sus bases de datos de Access</a>
         <a class="btn" href="https://github.com/gdsolutions-dev/BaseCraft">Ver en GitHub</a>
-        <a class="btn" href="../maquettes/">Ver las maquetas de la interfaz</a>
       </div>
     </div>
-    <img class="shot" src="../images/screenshot.png" alt="Formulario de menú de inicio de una base de ejemplo de BaseCraft, con botones y un gráfico de ventas" width="2358" height="1577">
+    <div class="carousel">
+      <div class="os-tabs" role="tablist"><button type="button" role="tab" aria-selected="true">macOS</button><button type="button" role="tab" aria-selected="false">Windows</button><button type="button" role="tab" aria-selected="false">Linux</button></div>
+      <div class="stack">
+        <img class="shot is-on" src="../images/site/mac-dashboard.png" alt="Un formulario de panel con seis gráficos sobre ventas, producción y personal, en una base de datos de demostración (macOS)" width="1800" height="1169">
+        <img class="shot" src="../images/site/main-menu.png" alt="El formulario del menú de inicio de una base de datos de demostración en Windows" width="1480" height="940" aria-hidden="true">
+        <img class="shot" src="../images/linux/query-design.png" alt="Diseño de consulta de una base de datos de Access importada en Debian Linux" width="1600" height="978" aria-hidden="true">
+      </div>
+    </div>
   </div>
 </div>
 
 <main class="wrap">
+  <section class="access" id="access">
+    <h2>Traiga sus bases de datos de Access</h2>
+    <p class="intro">Abra un archivo <code>.accdb</code> o <code>.mdb</code> y BaseCraft reconstruye la aplicación a partir del propio archivo, en Windows, macOS y Linux. No hace falta Microsoft Access.</p>
+    <ul class="checks">
+      <li>Tablas, datos, claves, índices y relaciones</li>
+      <li>Consultas, formularios e informes, con su diseño y sus imágenes</li>
+      <li>Macros y eventos de formularios e informes</li>
+      <li>VBA convertido a Python; lo que no se puede convertir queda señalado</li>
+      <li>Tablas vinculadas restablecidas, también en archivos protegidos con contraseña</li>
+      <li>Un informe de importación que enumera todo lo que ha cambiado</li>
+    </ul>
+    <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/docs/access-import.md">Qué cubre la importación →</a>
+  </section>
+
+  <h2>Todo lo que espera de Access</h2>
+  <p class="intro">Los mismos objetos, las mismas vistas y los mismos hábitos: Vista Diseño y vista de ejecución para cada objeto, hojas de propiedades, hojas de datos, una cuadrícula de consulta.</p>
+
+  <div class="feature">
+    <div class="text">
+      <h3>Formularios como los de Access</h3>
+      <p>Formularios simples, continuos y de hoja de datos, subformularios, controles de pestaña, cuadros combinados, grupos de opciones, formato condicional, gráficos y formularios de navegación. Dispóngalos en Vista Diseño o en Vista Presentación, con temas claros y oscuros.</p>
+    </div>
+    <a class="zoom" href="../images/site/sales-order.png"><img class="pic" src="../images/site/sales-order.png" alt="Un formulario de pedido de venta con su subformulario de líneas, pestañas y totales" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>Informes listos para imprimir</h3>
+      <p>Agrupación y totales, subinformes, gráficos y etiquetas de varias columnas. Véalos en vista preliminar página por página, imprímalos o guárdelos como PDF, Excel o texto.</p>
+    </div>
+    <a class="zoom" href="../images/site/report-preview.png"><img class="pic" src="../images/site/report-preview.png" alt="Vista preliminar de un informe de ventas mensuales con un gráfico, grupos por año y subtotales" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature">
+    <div class="text">
+      <h3>Consultas en la cuadrícula o en SQL</h3>
+      <p>Consultas de selección, de totales, de parámetros, de referencias cruzadas, de unión y de acción, en la cuadrícula de consulta o en Vista SQL. En tablas de PostgreSQL y SQL Server, el trabajo se ejecuta en el servidor.</p>
+    </div>
+    <a class="zoom" href="../images/site/query-design.png"><img class="pic" src="../images/site/query-design.png" alt="Diseño de consulta con tres tablas y una fila Total" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>Python en lugar de VBA</h3>
+      <p>Escriba el código de eventos y sus propias funciones en Python, con <code>me</code>, <code>docmd</code> y los conjuntos de registros tal como los conoce, una ventana Inmediato, y numpy y pandas incluidos. Todo funciona sin conexión. Las macros también se pueden convertir a Python.</p>
+    </div>
+    <a class="zoom" href="../images/site/python-module.png"><img class="pic" src="../images/site/python-module.png" alt="Un módulo de Python en el editor de código" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>Tablas vinculadas</h3><p>PostgreSQL, SQL Server, ODBC, otros archivos de BaseCraft, SQLite o Access, archivos de texto y hojas de Excel. Un asistente traslada sus tablas a un servidor.</p></div>
+    <div class="card"><h3>Varios usuarios</h3><p>Divida la base de datos: el archivo de datos se comparte, cada equipo conserva sus formularios, y las modificaciones en conflicto muestran el cuadro de diálogo Conflicto de escritura de Access.</p></div>
+    <div class="card"><h3>Para entregar</h3><p>El modo Runtime abre su aplicación sin acceso al diseño, para quienes solo introducen datos.</p></div>
+    <div class="card"><h3>11 idiomas</h3><p>Inglés, francés, español, alemán, italiano, portugués, neerlandés, polaco, japonés, chino y coreano.</p></div>
+  </div>
+
+  <h2 id="platforms">Windows, macOS y Linux</h2>
+  <p class="intro">Una sola aplicación en 11 idiomas, y el mismo archivo <code>.basecraft</code> en todos los sistemas.</p>
+  <div class="platforms">
+    <div class="platform">
+      <a class="zoom" href="../images/site/main-menu.png"><img class="pic" src="../images/site/main-menu.png" alt="El formulario del menú de inicio de una base de datos de demostración en Windows" width="1480" height="940" loading="lazy"></a>
+      <h3>Windows</h3>
+      <p>Windows x64. Instalador firmado (<code>.exe</code>) o <code>.zip</code> portátil.</p>
+    </div>
+    <div class="platform">
+      <a class="zoom" href="../images/site/mac-main-menu.png"><img class="pic" src="../images/site/mac-main-menu.png" alt="El formulario del menú de inicio de una base de datos de demostración en macOS" width="1480" height="961" loading="lazy"></a>
+      <h3>macOS</h3>
+      <p>Apple silicon. <code>.dmg</code> firmado y notarizado, o <code>.zip</code>.</p>
+    </div>
+    <div class="platform">
+      <a class="zoom" href="../images/linux/query-design.png"><img class="pic" src="../images/linux/query-design.png" alt="Diseño de consulta de una base de datos de Access importada en Debian Linux" width="1600" height="978" loading="lazy"></a>
+      <h3>Linux</h3>
+      <p>x64 y ARM64. AppImage, <code>.deb</code> o <code>.tar.gz</code>. Aquí: una base de datos de Access importada en Debian.</p>
+    </div>
+  </div>
+  <div class="actions"><a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">Descargar la versión preliminar 0.8.2</a></div>
+
   <h2>Por qué BaseCraft</h2>
   <div class="grid">
-    <div class="card"><h3>Familiar</h3><p>Vista Diseño y vista de ejecución para cada objeto, una cuadrícula de consulta QBE, hojas de datos y hojas de propiedades. Si conoces Access, conoces BaseCraft.</p></div>
-    <div class="card"><h3>Un único archivo abierto</h3><p>Toda una base de datos vive en un archivo <code>.basecraft</code>, que es una base de datos SQLite normal que cualquier herramienta SQLite puede leer.</p></div>
-    <div class="card"><h3>Multiplataforma</h3><p>Una sola aplicación para Windows, macOS y Linux. Sin servidor y sin nada más que instalar para uso individual.</p></div>
-    <div class="card"><h3>Seguro por defecto</h3><p>Sin pérdida de datos tras un fallo, bloqueo de escritura entre equipos, y los archivos recibidos por correo electrónico no pueden dañar tu ordenador.</p></div>
+    <div class="card"><h3>Familiar</h3><p>Si conoce Access, conoce BaseCraft: las mismas familias de objetos, vistas y hojas de propiedades.</p></div>
+    <div class="card"><h3>Un solo archivo abierto</h3><p>Una base de datos completa vive en un solo archivo <code>.basecraft</code>, que es una base de datos SQLite normal que cualquier herramienta de SQLite puede leer.</p></div>
+    <div class="card"><h3>Seguro por defecto</h3><p>Ningún dato se pierde tras un fallo, bloqueo de escritura entre equipos, y el código y las macros de un archivo recibido no se ejecutan sin su permiso.</p></div>
+    <div class="card"><h3>Suyo</h3><p>Código abierto (AGPL-3.0). Sin cuenta, sin telemetría, y nada más que instalar para uso individual.</p></div>
   </div>
 
   <h2>Hoja de ruta</h2>
   <ol class="roadmap">
-    <li class="done"><b>A</b> Sustituir Excel: tablas, relaciones y expresiones, consultas, formularios, informes y exportación a PDF ✓</li>
-    <li><b>B</b> Automatizar y distribuir: eventos, macros, .basecraftr</li>
-    <li><b>C</b> Trabajar en equipo: tablas vinculadas de PostgreSQL, SQL Server y Access</li>
-    <li><b>D</b> Código Python en lugar de VBA; el VBA de Access se convierte a Python al importar</li>
-    <li><b>E</b> Importar bases de datos de Access existentes</li>
+    <li class="done"><b>A</b> Sustituir Excel: tablas, relaciones, consultas, formularios, informes y exportación a PDF ✓</li>
+    <li class="done"><b>B</b> Automatizar y distribuir: eventos, macros, modo Runtime ✓</li>
+    <li class="done"><b>C</b> Trabajar en equipo: tablas vinculadas de PostgreSQL y SQL Server, bases de datos divididas ✓</li>
+    <li class="done"><b>D</b> Código Python en lugar de VBA ✓</li>
+    <li class="done"><b>E</b> Importar bases de datos de Access, VBA convertido a Python ✓</li>
+    <li class="done"><b>F</b> Orden de tabulación, temas, imágenes y gráficos ✓</li>
+    <li class="next"><b>G</b> Siguiente, en la 0.9.0: formularios e informes utilizados en un navegador web, sobre un servidor PostgreSQL o SQL Server</li>
   </ol>
+  <p class="note">No previsto: ejecutar VBA (se traduce a Python al importar), varias personas diseñando a la vez, el diseño en un navegador web, una versión móvil.</p>
 
   <footer>
   <nav class="langs" aria-label="Language"><a href="../" lang="en" hreflang="en" data-lang="en">English</a> <a href="../fr/" lang="fr" hreflang="fr" data-lang="fr">Français</a> <a href="./" lang="es" hreflang="es" data-lang="es" aria-current="page">Español</a> <a href="../de/" lang="de" hreflang="de" data-lang="de">Deutsch</a> <a href="../it/" lang="it" hreflang="it" data-lang="it">Italiano</a> <a href="../pt/" lang="pt" hreflang="pt" data-lang="pt">Português</a> <a href="../nl/" lang="nl" hreflang="nl" data-lang="nl">Nederlands</a> <a href="../pl/" lang="pl" hreflang="pl" data-lang="pl">Polski</a> <a href="../ja/" lang="ja" hreflang="ja" data-lang="ja">日本語</a> <a href="../zh/" lang="zh-Hans" hreflang="zh-Hans" data-lang="zh">简体中文</a> <a href="../ko/" lang="ko" hreflang="ko" data-lang="ko">한국어</a></nav>
-  
-    BaseCraft se distribuye bajo la licencia <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/LICENSE">AGPL-3.0</a> y está desarrollado por gd solutions.
-    Microsoft Access es una marca registrada de Microsoft Corporation; BaseCraft no está afiliado a Microsoft.
+    BaseCraft se distribuye bajo la licencia <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/LICENSE">AGPL-3.0</a> y está desarrollado por gd solutions. Las capturas de pantalla muestran una base de datos de demostración ficticia. <a href="../maquettes/">Maquetas de la interfaz</a>.<br>
+    Microsoft Access es una marca de Microsoft Corporation; BaseCraft no está afiliado a Microsoft.
   </footer>
 </main>
 <script>
 document.querySelectorAll('.langs a').forEach(function (a) {
   a.addEventListener('click', function () { try { localStorage.setItem('bc-lang', a.dataset.lang); } catch (e) {} });
 });
+</script>
+<script>
+// Hero screenshots: macOS, Windows, Linux in turn; a click on a tab chooses one and stops the turn, hovering pauses it.
+(function () {
+  var c = document.querySelector('.carousel'); if (!c) return;
+  var slides = c.querySelectorAll('.stack img'), tabs = c.querySelectorAll('.os-tabs button'), i = 0, timer = null, chosen = false;
+  function show(n) {
+    i = n;
+    slides.forEach(function (s, k) { s.classList.toggle('is-on', k === n); if (k === n) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true'); });
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === n ? 'true' : 'false'); });
+  }
+  function start() { if (!chosen && !timer && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(function () { show((i + 1) % slides.length); }, 4500); }
+  function stop() { clearInterval(timer); timer = null; }
+  tabs.forEach(function (t, k) { t.addEventListener('click', function () { chosen = true; stop(); show(k); }); });
+  c.addEventListener('mouseenter', stop); c.addEventListener('mouseleave', start);
+  start();
+})();
 </script>
 </body>
 </html>

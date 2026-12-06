@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BaseCraft — Access 방식의 데스크톱 데이터베이스</title>
-<meta name="description" content="BaseCraft는 Microsoft Access의 정신을 잇는 오픈 소스 데스크톱 데이터베이스 애플리케이션으로, Windows, macOS, Linux에서 실행됩니다.">
+<meta name="description" content="BaseCraft는 Microsoft Access의 정신을 잇는 오픈 소스 데스크톱 데이터베이스 애플리케이션으로, Windows, macOS, Linux에서 실행됩니다. Access 데이터베이스를 열고 VBA를 Python으로 바꿔 줍니다.">
 <link rel="icon" type="image/png" sizes="32x32" href="../logo/png/icone-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../logo/png/icone-16.png">
 <link rel="apple-touch-icon" href="../logo/png/icone-256.png">
@@ -33,17 +33,20 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.6 "Inter Variable", system-ui, sans-serif;
 }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 .hero { background: var(--hero); color: var(--hero-text); padding: 28px 0 0; overflow: hidden; }
 .hero nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--hero-text); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.02em; }
 .brand span { color: var(--orange); }
-.hero nav a.gh { color: var(--hero-text); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+.hero nav .links { display: flex; gap: 20px; }
+.hero nav .links a { color: var(--hero-text); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
 .hero-body { padding: 56px 0 40px; }
 h1 { font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
 h1 span { color: var(--orange); }
-h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.5rem; margin: 56px 0 16px; }
-.lead { font-size: 1.2rem; color: var(--hero-muted); max-width: 640px; margin: 0; }
+h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.7rem; line-height: 1.2; margin: 72px 0 12px; }
+h3 { font-weight: 700; font-size: 1.15rem; margin: 0 0 8px; }
+.lead { font-size: 1.2rem; color: var(--hero-muted); max-width: 680px; margin: 0; }
+.intro { color: var(--muted); font-size: 1.08rem; max-width: 720px; margin: 0 0 24px; }
 .badge {
   display: inline-block; margin-bottom: 20px; padding: 2px 12px; border-radius: 99px;
   background: rgba(239, 87, 44, 0.15); color: #ffb39c; font-size: 0.85rem; font-weight: 600;
@@ -53,22 +56,55 @@ h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.5rem; margin: 56px 
   display: inline-block; padding: 11px 20px; border-radius: 6px; text-decoration: none; font-weight: 700;
   border: 1px solid rgba(255, 255, 255, 0.35); color: var(--hero-text);
 }
-.btn.primary { background: var(--orange); border-color: var(--orange); }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn.dark { border-color: var(--border); color: var(--text); }
 .btn:hover { filter: brightness(1.08); }
 .shot { display: block; width: 100%; height: auto; border-radius: 10px 10px 0 0; box-shadow: 0 -4px 40px rgba(0, 0, 0, 0.35); }
+.carousel { margin-top: 8px; }
+.os-tabs { display: flex; gap: 6px; margin: 0 0 14px; }
+.os-tabs button { font: inherit; font-size: 0.9rem; font-weight: 700; padding: 5px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: var(--hero-text); cursor: pointer; }
+.os-tabs button[aria-selected="true"] { background: var(--orange); border-color: var(--orange); }
+.stack { display: grid; }
+.stack img { grid-area: 1 / 1; aspect-ratio: 1800 / 1169; object-fit: cover; object-position: left top; opacity: 0; transition: opacity 0.7s ease; }
+.stack img.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .stack img { transition: none; } }
+.pic { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(20, 27, 34, 0.12); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--orange); border-radius: 6px; padding: 20px; }
-.card h3 { margin: 0 0 6px; font-size: 1.05rem; font-weight: 700; }
+.card h3 { margin: 0 0 6px; font-size: 1.05rem; }
 .card p { margin: 0; color: var(--muted); }
-ol.roadmap { padding: 0; list-style: none; display: grid; gap: 12px; }
-ol.roadmap li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 20px; }
+.access { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--orange); border-radius: 8px; padding: 28px 32px; margin-top: 56px; }
+.access h2 { margin-top: 0; }
+.checks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+.checks li { padding-left: 28px; position: relative; }
+.checks li::before { content: "✓"; position: absolute; left: 0; color: var(--orange); font-weight: 800; }
+.feature { display: grid; grid-template-columns: 5fr 7fr; gap: 40px; align-items: center; margin: 48px 0; }
+.feature.flip { grid-template-columns: 7fr 5fr; }
+.feature.flip .text { order: 2; }
+.feature p { color: var(--muted); margin: 0; }
+.platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.platform { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.platform h3 { margin: 4px 0 0; }
+.platform p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.platform .pic { box-shadow: none; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; }
+a.zoom { display: block; cursor: zoom-in; }
+ol.roadmap { padding: 0; list-style: none; display: grid; gap: 10px; }
+ol.roadmap li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 20px; }
 ol.roadmap b { display: inline-block; min-width: 2em; color: var(--orange); font-weight: 800; }
 ol.roadmap .done { border-left: 4px solid var(--orange); }
+ol.roadmap .next { border-left: 4px dashed var(--orange); }
+.note { color: var(--muted); font-size: 0.95rem; }
 code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
-footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 20px 0 48px; color: var(--muted); font-size: 0.9rem; }
+footer { border-top: 1px solid var(--border); margin-top: 72px; padding: 20px 0 48px; color: var(--muted); font-size: 0.9rem; }
 a { color: var(--link); }
 .langs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; }
 .langs a[aria-current] { color: inherit; font-weight: 700; text-decoration: none; }
+@media (max-width: 760px) {
+  .feature, .feature.flip { grid-template-columns: 1fr; gap: 16px; }
+  .feature.flip .text { order: 0; }
+  .platforms { grid-template-columns: 1fr; }
+  .access { padding: 20px; }
+}
 </style>
 <link rel="alternate" hreflang="en" href="https://gdsolutions-dev.github.io/BaseCraft/">
 <link rel="alternate" hreflang="fr" href="https://gdsolutions-dev.github.io/BaseCraft/fr/">
@@ -88,51 +124,154 @@ a { color: var(--link); }
   <div class="wrap">
     <nav>
       <a class="brand" href="./"><img src="../logo/png/symbole-blanc-1024.png" alt="" width="40" height="40"><b>Base<span>Craft</span></b></a>
-      <a class="gh" href="https://github.com/gdsolutions-dev/BaseCraft">GitHub</a>
+      <div class="links"><a href="#access">Access 가져오기</a><a href="#platforms">다운로드</a><a href="https://github.com/gdsolutions-dev/BaseCraft">GitHub</a></div>
     </nav>
     <div class="hero-body">
-      <div class="badge">프리뷰 0.8.2 · 초기 개발 단계</div>
-      <h1>데스크톱 데이터베이스,<br><span>Access의 방식으로.</span></h1>
-      <p class="lead">BaseCraft는 Microsoft Access의 정신을 잇는 오픈 소스 데스크톱 데이터베이스 애플리케이션입니다. 테이블, 쿼리, 폼, 보고서, 매크로, 코드를 현대적인 인터페이스로 Windows, macOS, Linux에서 사용할 수 있습니다.</p>
+      <div class="badge">미리 보기 0.8.2 · 초기 개발 단계</div>
+      <h1>데스크톱 데이터베이스,<br><span>Access 방식으로.</span></h1>
+      <p class="lead">BaseCraft는 Microsoft Access의 정신을 잇는 오픈 소스 데스크톱 데이터베이스 애플리케이션입니다. 테이블, 쿼리, 양식, 보고서, 매크로, Python 코드를 하나의 파일에 담고, Windows, macOS, Linux에서 11개 언어로 실행됩니다. 가지고 계신 Access 데이터베이스도 열 수 있습니다.</p>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">프리뷰 다운로드</a>
+        <a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">미리 보기 다운로드</a>
+        <a class="btn" href="#access">내 Access 데이터베이스 가져오기</a>
         <a class="btn" href="https://github.com/gdsolutions-dev/BaseCraft">GitHub에서 보기</a>
-        <a class="btn" href="../maquettes/">UI 목업 보기</a>
       </div>
     </div>
-    <img class="shot" src="../images/screenshot.png" alt="버튼과 매출 차트가 있는 BaseCraft 예제 데이터베이스의 시작 메뉴 폼" width="2358" height="1577">
+    <div class="carousel">
+      <div class="os-tabs" role="tablist"><button type="button" role="tab" aria-selected="true">macOS</button><button type="button" role="tab" aria-selected="false">Windows</button><button type="button" role="tab" aria-selected="false">Linux</button></div>
+      <div class="stack">
+        <img class="shot is-on" src="../images/site/mac-dashboard.png" alt="데모 데이터베이스의 판매, 생산, 인력에 관한 차트 6개가 있는 대시보드 양식 (macOS)" width="1800" height="1169">
+        <img class="shot" src="../images/site/main-menu.png" alt="Windows에서 본 데모 데이터베이스의 시작 메뉴 양식" width="1480" height="940" aria-hidden="true">
+        <img class="shot" src="../images/linux/query-design.png" alt="Debian Linux에서 가져온 Access 데이터베이스의 쿼리 디자인" width="1600" height="978" aria-hidden="true">
+      </div>
+    </div>
   </div>
 </div>
 
 <main class="wrap">
+  <section class="access" id="access">
+    <h2>내 Access 데이터베이스 가져오기</h2>
+    <p class="intro"><code>.accdb</code> 또는 <code>.mdb</code> 파일을 열면 BaseCraft가 파일 자체에서 애플리케이션을 다시 구성합니다. Windows, macOS, Linux에서 모두 가능하며 Microsoft Access는 필요 없습니다.</p>
+    <ul class="checks">
+      <li>테이블, 데이터, 키, 인덱스, 관계</li>
+      <li>쿼리, 양식, 보고서 (레이아웃과 그림 포함)</li>
+      <li>매크로, 그리고 양식과 보고서의 이벤트</li>
+      <li>VBA는 Python으로 변환되며, 변환할 수 없는 부분은 표시해 줍니다</li>
+      <li>연결된 테이블 다시 연결, 암호로 보호된 파일도 지원</li>
+      <li>바뀐 내용을 모두 나열하는 가져오기 보고서</li>
+    </ul>
+    <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/docs/access-import.md">가져오기가 다루는 범위 →</a>
+  </section>
+
+  <h2>Access에서 기대하는 모든 것</h2>
+  <p class="intro">같은 개체, 같은 보기, 같은 사용 습관. 모든 개체에 디자인 보기와 실행 보기가 있고, 속성 시트, 데이터시트, 쿼리 그리드를 갖추었습니다.</p>
+
+  <div class="feature">
+    <div class="text">
+      <h3>Access처럼 쓰는 양식</h3>
+      <p>단일 양식, 연속 양식, 데이터시트 양식, 하위 양식, 탭 컨트롤, 콤보 상자, 옵션 그룹, 조건부 서식, 차트, 탐색 양식. 디자인 보기나 레이아웃 보기에서 배치하며, 밝은 테마와 어두운 테마를 지원합니다.</p>
+    </div>
+    <a class="zoom" href="../images/site/sales-order.png"><img class="pic" src="../images/site/sales-order.png" alt="주문 상세 하위 양식, 탭, 합계가 있는 판매 주문 양식" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>바로 인쇄할 수 있는 보고서</h3>
+      <p>그룹화와 합계, 하위 보고서, 차트, 여러 열 레이블. 페이지별로 미리 보고, 인쇄하거나 PDF, Excel, 텍스트로 저장할 수 있습니다.</p>
+    </div>
+    <a class="zoom" href="../images/site/report-preview.png"><img class="pic" src="../images/site/report-preview.png" alt="차트, 연도별 그룹, 소계가 있는 월별 판매 보고서의 인쇄 미리 보기" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature">
+    <div class="text">
+      <h3>그리드나 SQL로 만드는 쿼리</h3>
+      <p>선택, 요약, 매개 변수, 크로스탭, 통합, 동작 쿼리를 쿼리 그리드나 SQL 보기에서 만들 수 있습니다. PostgreSQL과 SQL Server 테이블에서는 서버에서 작업이 실행됩니다.</p>
+    </div>
+    <a class="zoom" href="../images/site/query-design.png"><img class="pic" src="../images/site/query-design.png" alt="테이블 세 개와 요약 행이 있는 쿼리 디자인" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>VBA 대신 Python</h3>
+      <p>이벤트 코드와 직접 만든 함수를 Python으로 작성합니다. <code>me</code>, <code>docmd</code>, 레코드셋은 익숙한 방식 그대로 쓰고, 직접 실행 창과 numpy, pandas도 포함되어 있습니다. 모두 오프라인에서 실행됩니다. 매크로도 Python으로 변환할 수 있습니다.</p>
+    </div>
+    <a class="zoom" href="../images/site/python-module.png"><img class="pic" src="../images/site/python-module.png" alt="코드 편집기의 Python 모듈" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>연결된 테이블</h3><p>PostgreSQL, SQL Server, ODBC, 다른 BaseCraft, SQLite 또는 Access 파일, 텍스트 파일, Excel 시트. 마법사가 테이블을 서버로 옮겨 줍니다.</p></div>
+    <div class="card"><h3>여러 사용자</h3><p>데이터베이스를 분할합니다. 데이터 파일은 공유하고 각 워크스테이션은 자기 양식을 유지하며, 편집이 충돌하면 Access와 같은 쓰기 충돌 대화 상자가 나타납니다.</p></div>
+    <div class="card"><h3>그대로 넘겨주기</h3><p>런타임 모드는 디자인 권한 없이 애플리케이션을 엽니다. 데이터 입력만 하는 사람에게 알맞습니다.</p></div>
+    <div class="card"><h3>11개 언어</h3><p>영어, 프랑스어, 스페인어, 독일어, 이탈리아어, 포르투갈어, 네덜란드어, 폴란드어, 일본어, 중국어, 한국어.</p></div>
+  </div>
+
+  <h2 id="platforms">Windows, macOS, Linux</h2>
+  <p class="intro">11개 언어를 지원하는 하나의 애플리케이션, 모든 시스템에서 같은 <code>.basecraft</code> 파일.</p>
+  <div class="platforms">
+    <div class="platform">
+      <a class="zoom" href="../images/site/main-menu.png"><img class="pic" src="../images/site/main-menu.png" alt="Windows에서 본 데모 데이터베이스의 시작 메뉴 양식" width="1480" height="940" loading="lazy"></a>
+      <h3>Windows</h3>
+      <p>Windows x64. 서명된 설치 프로그램 (<code>.exe</code>) 또는 휴대용 <code>.zip</code>.</p>
+    </div>
+    <div class="platform">
+      <a class="zoom" href="../images/site/mac-main-menu.png"><img class="pic" src="../images/site/mac-main-menu.png" alt="macOS에서 본 데모 데이터베이스의 시작 메뉴 양식" width="1480" height="961" loading="lazy"></a>
+      <h3>macOS</h3>
+      <p>Apple 실리콘. 서명 및 공증된 <code>.dmg</code> 또는 <code>.zip</code>.</p>
+    </div>
+    <div class="platform">
+      <a class="zoom" href="../images/linux/query-design.png"><img class="pic" src="../images/linux/query-design.png" alt="Debian Linux에서 가져온 Access 데이터베이스의 쿼리 디자인" width="1600" height="978" loading="lazy"></a>
+      <h3>Linux</h3>
+      <p>x64 및 ARM64. AppImage, <code>.deb</code> 또는 <code>.tar.gz</code>. 여기서는 Debian으로 가져온 Access 데이터베이스를 보여 줍니다.</p>
+    </div>
+  </div>
+  <div class="actions"><a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">미리 보기 0.8.2 다운로드</a></div>
+
   <h2>BaseCraft를 쓰는 이유</h2>
   <div class="grid">
-    <div class="card"><h3>익숙함</h3><p>모든 개체에 디자인 보기와 실행 보기가 있고, QBE 쿼리 그리드, 데이터시트, 속성 시트를 제공합니다. Access를 안다면 BaseCraft도 바로 쓸 수 있습니다.</p></div>
-    <div class="card"><h3>하나의 열린 파일</h3><p>데이터베이스 전체가 하나의 <code>.basecraft</code> 파일에 들어 있으며, 이 파일은 어떤 SQLite 도구로도 읽을 수 있는 일반 SQLite 데이터베이스입니다.</p></div>
-    <div class="card"><h3>크로스 플랫폼</h3><p>Windows, macOS, Linux에서 하나의 애플리케이션을 씁니다. 혼자 쓸 때는 서버도, 다른 설치도 필요 없습니다.</p></div>
-    <div class="card"><h3>기본적으로 안전</h3><p>충돌이 나도 데이터가 손실되지 않고, 컴퓨터 간 쓰기 잠금을 지원하며, 이메일로 받은 파일이 컴퓨터를 해칠 수 없습니다.</p></div>
+    <div class="card"><h3>익숙함</h3><p>Access를 안다면 BaseCraft도 이미 아는 것입니다. 개체 종류, 보기, 속성 시트가 같습니다.</p></div>
+    <div class="card"><h3>열린 단일 파일</h3><p>데이터베이스 전체가 <code>.basecraft</code> 파일 하나에 들어 있으며, 이 파일은 일반 SQLite 데이터베이스라서 어떤 SQLite 도구로도 읽을 수 있습니다.</p></div>
+    <div class="card"><h3>기본적으로 안전</h3><p>충돌이 나도 데이터가 사라지지 않고, 컴퓨터 사이에는 쓰기 잠금이 적용되며, 받은 파일의 코드와 매크로는 허용하기 전에는 실행되지 않습니다.</p></div>
+    <div class="card"><h3>내 것</h3><p>오픈 소스 (AGPL-3.0). 계정도 원격 측정도 없고, 혼자 쓸 때는 따로 설치할 것이 없습니다.</p></div>
   </div>
 
   <h2>로드맵</h2>
   <ol class="roadmap">
-    <li class="done"><b>A</b> Excel 대체: 테이블, 관계와 식, 쿼리, 폼, 보고서, PDF 내보내기 ✓</li>
-    <li><b>B</b> 자동화와 배포: 이벤트, 매크로, .basecraftr</li>
-    <li><b>C</b> 함께 작업: PostgreSQL, SQL Server, Access 연결 테이블</li>
-    <li><b>D</b> VBA 대신 Python 코드. Access의 VBA는 가져올 때 Python으로 변환됩니다</li>
-    <li><b>E</b> 기존 Access 데이터베이스 가져오기</li>
+    <li class="done"><b>A</b> Excel 대체: 테이블, 관계, 쿼리, 양식, 보고서, PDF 내보내기 ✓</li>
+    <li class="done"><b>B</b> 자동화와 배포: 이벤트, 매크로, 런타임 모드 ✓</li>
+    <li class="done"><b>C</b> 함께 작업: PostgreSQL 및 SQL Server 연결된 테이블, 데이터베이스 분할 ✓</li>
+    <li class="done"><b>D</b> VBA 대신 Python 코드 ✓</li>
+    <li class="done"><b>E</b> Access 데이터베이스 가져오기, VBA는 Python으로 변환 ✓</li>
+    <li class="done"><b>F</b> 탭 순서, 테마, 그림, 차트 ✓</li>
+    <li class="next"><b>G</b> 다음은 0.9.0: PostgreSQL 또는 SQL Server 백엔드에서 웹 브라우저로 양식과 보고서 사용</li>
   </ol>
+  <p class="note">계획에 없는 것: VBA 실행 (가져올 때 Python으로 변환됩니다), 여러 사람이 동시에 디자인하기, 웹 브라우저에서 디자인하기, 모바일 버전.</p>
 
   <footer>
   <nav class="langs" aria-label="Language"><a href="../" lang="en" hreflang="en" data-lang="en">English</a> <a href="../fr/" lang="fr" hreflang="fr" data-lang="fr">Français</a> <a href="../es/" lang="es" hreflang="es" data-lang="es">Español</a> <a href="../de/" lang="de" hreflang="de" data-lang="de">Deutsch</a> <a href="../it/" lang="it" hreflang="it" data-lang="it">Italiano</a> <a href="../pt/" lang="pt" hreflang="pt" data-lang="pt">Português</a> <a href="../nl/" lang="nl" hreflang="nl" data-lang="nl">Nederlands</a> <a href="../pl/" lang="pl" hreflang="pl" data-lang="pl">Polski</a> <a href="../ja/" lang="ja" hreflang="ja" data-lang="ja">日本語</a> <a href="../zh/" lang="zh-Hans" hreflang="zh-Hans" data-lang="zh">简体中文</a> <a href="./" lang="ko" hreflang="ko" data-lang="ko" aria-current="page">한국어</a></nav>
-  
-    BaseCraft는 <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/LICENSE">AGPL-3.0</a> 라이선스로 배포되며 gd solutions가 개발합니다.
-    Microsoft Access는 Microsoft Corporation의 상표이며, BaseCraft는 Microsoft와 제휴하지 않았습니다.
+    BaseCraft는 <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/LICENSE">AGPL-3.0</a> 라이선스로 배포되며 gd solutions가 개발합니다. 스크린샷은 가상의 데모 데이터베이스입니다. <a href="../maquettes/">UI 목업</a>.<br>
+    Microsoft Access는 Microsoft Corporation의 상표이며, BaseCraft는 Microsoft와 제휴 관계가 아닙니다.
   </footer>
 </main>
 <script>
 document.querySelectorAll('.langs a').forEach(function (a) {
   a.addEventListener('click', function () { try { localStorage.setItem('bc-lang', a.dataset.lang); } catch (e) {} });
 });
+</script>
+<script>
+// Hero screenshots: macOS, Windows, Linux in turn; a click on a tab chooses one and stops the turn, hovering pauses it.
+(function () {
+  var c = document.querySelector('.carousel'); if (!c) return;
+  var slides = c.querySelectorAll('.stack img'), tabs = c.querySelectorAll('.os-tabs button'), i = 0, timer = null, chosen = false;
+  function show(n) {
+    i = n;
+    slides.forEach(function (s, k) { s.classList.toggle('is-on', k === n); if (k === n) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true'); });
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === n ? 'true' : 'false'); });
+  }
+  function start() { if (!chosen && !timer && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(function () { show((i + 1) % slides.length); }, 4500); }
+  function stop() { clearInterval(timer); timer = null; }
+  tabs.forEach(function (t, k) { t.addEventListener('click', function () { chosen = true; stop(); show(k); }); });
+  c.addEventListener('mouseenter', stop); c.addEventListener('mouseleave', start);
+  start();
+})();
 </script>
 </body>
 </html>

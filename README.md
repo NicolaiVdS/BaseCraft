@@ -70,7 +70,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 
 - **Familiar.** Same object families and concepts as Access: Design view and run view for every object, QBE query grid, Datasheet, property sheets.
 - **Your data stays yours.** A `.basecraft` file is an ordinary SQLite database. User tables are real SQLite tables with the names you chose; BaseCraft never puts custom functions or collations in the schema.
-- **Safe by default.** No data loss after a crash; a file received by email cannot harm your machine.
+- **Safe by default.** No data loss after a crash; the code and macros of a file you receive do not run until you allow them.
 - **Nothing to install for solo use.** No server, no Python, no extra runtime.
 - **Multilingual.** Interface in 11 languages (English, French, Spanish, German, Italian, Portuguese, Dutch, Polish, Japanese, Chinese, Korean); expressions are shown in French or English.
 

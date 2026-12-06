@@ -52,7 +52,7 @@ Cel: dobry użytkownik Excela, bez pisania kodu, w jedno popołudnie buduje mał
 
 - **Znajome.** Te same rodziny obiektów i pojęcia co w Accessie: widok projektu i widok uruchomieniowy każdego obiektu, siatka kwerendy QBE, arkusz danych, arkusze właściwości.
 - **Twoje dane pozostają twoje.** Plik `.basecraft` to zwykła baza SQLite. Tabele użytkownika to prawdziwe tabele SQLite o wybranych przez ciebie nazwach; BaseCraft nigdy nie umieszcza w schemacie własnych funkcji ani reguł porównywania.
-- **Bezpieczne domyślnie.** Brak utraty danych po awarii; plik otrzymany e-mailem nie może zaszkodzić twojemu komputerowi.
+- **Bezpieczne domyślnie.** Brak utraty danych po awarii; kod i makra otrzymanego pliku nie uruchamiają się bez twojej zgody.
 - **Nic do instalowania przy pracy indywidualnej.** Bez serwera, bez Pythona, bez dodatkowego środowiska uruchomieniowego.
 - **Wielojęzyczne.** Interfejs w 11 językach (angielski, francuski, hiszpański, niemiecki, włoski, portugalski, niderlandzki, polski, japoński, chiński, koreański); wyrażenia są wyświetlane po francusku lub angielsku.
 

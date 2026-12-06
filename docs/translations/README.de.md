@@ -52,7 +52,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 
 - **Vertraut.** Dieselben Objektfamilien und Konzepte wie in Access: Entwurfsansicht und Ausführungsansicht für jedes Objekt, QBE-Abfrageraster, Datenblatt, Eigenschaftenblätter.
 - **Ihre Daten gehören Ihnen.** Eine `.basecraft`-Datei ist eine gewöhnliche SQLite-Datenbank. Benutzertabellen sind echte SQLite-Tabellen mit den von Ihnen gewählten Namen; BaseCraft legt niemals eigene Funktionen oder Sortierfolgen im Schema ab.
-- **Standardmäßig sicher.** Kein Datenverlust nach einem Absturz; eine per E-Mail erhaltene Datei kann Ihrem Rechner nicht schaden.
+- **Standardmäßig sicher.** Kein Datenverlust nach einem Absturz; Code und Makros einer erhaltenen Datei werden erst ausgeführt, wenn Sie es erlauben.
 - **Für den Einzelgebrauch nichts zu installieren.** Kein Server, kein Python, keine zusätzliche Laufzeitumgebung.
 - **Mehrsprachig.** Oberfläche in 11 Sprachen (Englisch, Französisch, Spanisch, Deutsch, Italienisch, Portugiesisch, Niederländisch, Polnisch, Japanisch, Chinesisch, Koreanisch); Ausdrücke werden auf Französisch oder Englisch angezeigt.
 

@@ -10,7 +10,9 @@ export BASECRAFT_VERSION="${BASECRAFT_VERSION:-smoke}" BASECRAFT_HOST=localhost 
 export BASECRAFT_DATA=./.smoke-data COMPOSE_PROJECT_NAME=bcsmoke
 dc() { docker compose --profile demo "$@"; }
 cleanup() {
+  local rc=$?
   dc logs --no-color basecraft chromium > .smoke.log 2>&1 || true
+  if [ $rc != 0 ]; then echo '--- containers'; dc ps -a || true; echo '--- chromium'; dc logs --no-color --tail 60 chromium || true; echo '--- basecraft'; dc logs --no-color --tail 40 basecraft || true; fi
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   docker volume rm -f bcsmoke-npm >/dev/null 2>&1 || true
   rm -rf .smoke-data || true

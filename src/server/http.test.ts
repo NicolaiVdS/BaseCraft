@@ -161,12 +161,23 @@ describe('the web server: limits', () => {
     await s.close();
   });
   it('answers 32 calls at a time on a socket, and no more', async () => {
-    const ws = await socket();
+    // the data process holds its answers until the 8 refusals are in: on a fast machine the first calls were answered before the last ones arrived
+    let hold: Promise<void> | undefined, release = (): void => undefined;
+    const { s, url, login } = await start({ factory: (onEvent, onExit) => { const h = inProcess()(onEvent, onExit); return { ...h, call: async (m, a) => { await hold; return h.call(m, a); } }; } });
+    const c = (await login()).headers.get('set-cookie')!.split(';')[0]!;
+    const ws = await new Promise<WebSocket>((resolve) => { const w = new WebSocket(`${url.replace('http', 'ws')}/ws`, { headers: { cookie: c, origin: url } }); w.on('open', () => resolve(w)); });
     ws.setMaxListeners(100);
-    const answers = await Promise.all(Array.from({ length: 40 }, () => ask(ws, 'rowsCount', ['Clients'])));
-    expect(answers.filter((a) => a.message?.startsWith('bc:serverError|busy')).length).toBe(8);
+    expect((await ask(ws, 'rowsCount', ['Clients'])).value).toBe(2); // the base is open
+    hold = new Promise((r) => { release = r; });
+    let busy = 0;
+    const answers = await Promise.all(Array.from({ length: 40 }, () => ask(ws, 'rowsCount', ['Clients']).then((a) => {
+      if (a.message?.startsWith('bc:serverError|busy') && ++busy === 8) release();
+      return a;
+    })));
+    expect(busy).toBe(8);
     expect(answers.filter((a) => a.ok).length).toBe(32);
     ws.close();
+    await s.close();
   });
   it('rejects a message of more than 1 MiB', async () => {
     const ws = await socket();

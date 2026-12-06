@@ -52,7 +52,7 @@ O objetivo: um bom usuário de Excel, sem escrever código, monta em uma tarde u
 
 - **Familiar.** As mesmas famílias de objetos e conceitos do Access: modo Design e modo de execução para cada objeto, grade de consulta QBE, Folha de Dados, folhas de propriedades.
 - **Seus dados continuam seus.** Um arquivo `.basecraft` é um banco de dados SQLite comum. As tabelas do usuário são tabelas SQLite reais, com os nomes que você escolheu; o BaseCraft nunca coloca funções ou collations personalizadas no esquema.
-- **Seguro por padrão.** Nenhuma perda de dados após uma falha; um arquivo recebido por e-mail não pode prejudicar o seu computador.
+- **Seguro por padrão.** Nenhuma perda de dados após uma falha; o código e as macros de um arquivo recebido não são executados sem a sua permissão.
 - **Nada para instalar no uso individual.** Sem servidor, sem Python, sem runtime adicional.
 - **Multilíngue.** Interface em 11 idiomas (inglês, francês, espanhol, alemão, italiano, português, holandês, polonês, japonês, chinês, coreano); as expressões são exibidas em francês ou inglês.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BaseCraft — 桌面数据库，Access 的方式</title>
-<meta name="description" content="BaseCraft 是一款秉承 Microsoft Access 精神的开源桌面数据库应用，支持 Windows、macOS 和 Linux。">
+<meta name="description" content="BaseCraft 是一款秉承 Microsoft Access 精神的开源桌面数据库应用，支持 Windows、macOS 和 Linux。它能打开 Access 数据库，并把其中的 VBA 转换为 Python。">
 <link rel="icon" type="image/png" sizes="32x32" href="../logo/png/icone-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../logo/png/icone-16.png">
 <link rel="apple-touch-icon" href="../logo/png/icone-256.png">
@@ -33,17 +33,20 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.6 "Inter Variable", system-ui, sans-serif;
 }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 .hero { background: var(--hero); color: var(--hero-text); padding: 28px 0 0; overflow: hidden; }
 .hero nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--hero-text); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.02em; }
 .brand span { color: var(--orange); }
-.hero nav a.gh { color: var(--hero-text); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+.hero nav .links { display: flex; gap: 20px; }
+.hero nav .links a { color: var(--hero-text); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
 .hero-body { padding: 56px 0 40px; }
 h1 { font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
 h1 span { color: var(--orange); }
-h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.5rem; margin: 56px 0 16px; }
-.lead { font-size: 1.2rem; color: var(--hero-muted); max-width: 640px; margin: 0; }
+h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.7rem; line-height: 1.2; margin: 72px 0 12px; }
+h3 { font-weight: 700; font-size: 1.15rem; margin: 0 0 8px; }
+.lead { font-size: 1.2rem; color: var(--hero-muted); max-width: 680px; margin: 0; }
+.intro { color: var(--muted); font-size: 1.08rem; max-width: 720px; margin: 0 0 24px; }
 .badge {
   display: inline-block; margin-bottom: 20px; padding: 2px 12px; border-radius: 99px;
   background: rgba(239, 87, 44, 0.15); color: #ffb39c; font-size: 0.85rem; font-weight: 600;
@@ -53,22 +56,55 @@ h2 { font-weight: 800; letter-spacing: -0.02em; font-size: 1.5rem; margin: 56px 
   display: inline-block; padding: 11px 20px; border-radius: 6px; text-decoration: none; font-weight: 700;
   border: 1px solid rgba(255, 255, 255, 0.35); color: var(--hero-text);
 }
-.btn.primary { background: var(--orange); border-color: var(--orange); }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn.dark { border-color: var(--border); color: var(--text); }
 .btn:hover { filter: brightness(1.08); }
 .shot { display: block; width: 100%; height: auto; border-radius: 10px 10px 0 0; box-shadow: 0 -4px 40px rgba(0, 0, 0, 0.35); }
+.carousel { margin-top: 8px; }
+.os-tabs { display: flex; gap: 6px; margin: 0 0 14px; }
+.os-tabs button { font: inherit; font-size: 0.9rem; font-weight: 700; padding: 5px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: var(--hero-text); cursor: pointer; }
+.os-tabs button[aria-selected="true"] { background: var(--orange); border-color: var(--orange); }
+.stack { display: grid; }
+.stack img { grid-area: 1 / 1; aspect-ratio: 1800 / 1169; object-fit: cover; object-position: left top; opacity: 0; transition: opacity 0.7s ease; }
+.stack img.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .stack img { transition: none; } }
+.pic { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(20, 27, 34, 0.12); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--orange); border-radius: 6px; padding: 20px; }
-.card h3 { margin: 0 0 6px; font-size: 1.05rem; font-weight: 700; }
+.card h3 { margin: 0 0 6px; font-size: 1.05rem; }
 .card p { margin: 0; color: var(--muted); }
-ol.roadmap { padding: 0; list-style: none; display: grid; gap: 12px; }
-ol.roadmap li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 20px; }
+.access { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--orange); border-radius: 8px; padding: 28px 32px; margin-top: 56px; }
+.access h2 { margin-top: 0; }
+.checks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+.checks li { padding-left: 28px; position: relative; }
+.checks li::before { content: "✓"; position: absolute; left: 0; color: var(--orange); font-weight: 800; }
+.feature { display: grid; grid-template-columns: 5fr 7fr; gap: 40px; align-items: center; margin: 48px 0; }
+.feature.flip { grid-template-columns: 7fr 5fr; }
+.feature.flip .text { order: 2; }
+.feature p { color: var(--muted); margin: 0; }
+.platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.platform { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.platform h3 { margin: 4px 0 0; }
+.platform p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.platform .pic { box-shadow: none; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; }
+a.zoom { display: block; cursor: zoom-in; }
+ol.roadmap { padding: 0; list-style: none; display: grid; gap: 10px; }
+ol.roadmap li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 20px; }
 ol.roadmap b { display: inline-block; min-width: 2em; color: var(--orange); font-weight: 800; }
 ol.roadmap .done { border-left: 4px solid var(--orange); }
+ol.roadmap .next { border-left: 4px dashed var(--orange); }
+.note { color: var(--muted); font-size: 0.95rem; }
 code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
-footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 20px 0 48px; color: var(--muted); font-size: 0.9rem; }
+footer { border-top: 1px solid var(--border); margin-top: 72px; padding: 20px 0 48px; color: var(--muted); font-size: 0.9rem; }
 a { color: var(--link); }
 .langs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; }
 .langs a[aria-current] { color: inherit; font-weight: 700; text-decoration: none; }
+@media (max-width: 760px) {
+  .feature, .feature.flip { grid-template-columns: 1fr; gap: 16px; }
+  .feature.flip .text { order: 0; }
+  .platforms { grid-template-columns: 1fr; }
+  .access { padding: 20px; }
+}
 </style>
 <link rel="alternate" hreflang="en" href="https://gdsolutions-dev.github.io/BaseCraft/">
 <link rel="alternate" hreflang="fr" href="https://gdsolutions-dev.github.io/BaseCraft/fr/">
@@ -88,44 +124,130 @@ a { color: var(--link); }
   <div class="wrap">
     <nav>
       <a class="brand" href="./"><img src="../logo/png/symbole-blanc-1024.png" alt="" width="40" height="40"><b>Base<span>Craft</span></b></a>
-      <a class="gh" href="https://github.com/gdsolutions-dev/BaseCraft">GitHub</a>
+      <div class="links"><a href="#access">导入 Access</a><a href="#platforms">下载</a><a href="https://github.com/gdsolutions-dev/BaseCraft">GitHub</a></div>
     </nav>
     <div class="hero-body">
       <div class="badge">预览版 0.8.2 · 早期开发中</div>
       <h1>桌面数据库，<br><span>Access 的方式。</span></h1>
-      <p class="lead">BaseCraft 是一款秉承 Microsoft Access 精神的开源桌面数据库应用。表、查询、窗体、报表、宏和代码，配以现代化的界面，支持 Windows、macOS 和 Linux。</p>
+      <p class="lead">BaseCraft 是一款秉承 Microsoft Access 精神的开源桌面数据库应用。表、查询、窗体、报表、宏和 Python 代码集于一个文件，支持 Windows、macOS 和 Linux，提供 11 种语言。它还能打开你的 Access 数据库。</p>
       <div class="actions">
         <a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">下载预览版</a>
+        <a class="btn" href="#access">带上你的 Access 数据库</a>
         <a class="btn" href="https://github.com/gdsolutions-dev/BaseCraft">在 GitHub 上查看</a>
-        <a class="btn" href="../maquettes/">查看界面原型</a>
       </div>
     </div>
-    <img class="shot" src="../images/screenshot.png" alt="BaseCraft 示例数据库的启动菜单窗体，含按钮和销售图表" width="2358" height="1577">
+    <div class="carousel">
+      <div class="os-tabs" role="tablist"><button type="button" role="tab" aria-selected="true">macOS</button><button type="button" role="tab" aria-selected="false">Windows</button><button type="button" role="tab" aria-selected="false">Linux</button></div>
+      <div class="stack">
+        <img class="shot is-on" src="../images/site/mac-dashboard.png" alt="演示数据库中的仪表板窗体，含销售、生产和人员方面的六张图表 (macOS)" width="1800" height="1169">
+        <img class="shot" src="../images/site/main-menu.png" alt="Windows 上演示数据库的启动菜单窗体" width="1480" height="940" aria-hidden="true">
+        <img class="shot" src="../images/linux/query-design.png" alt="Debian Linux 上已导入的 Access 数据库的查询设计" width="1600" height="978" aria-hidden="true">
+      </div>
+    </div>
   </div>
 </div>
 
 <main class="wrap">
+  <section class="access" id="access">
+    <h2>带上你的 Access 数据库</h2>
+    <p class="intro">打开 <code>.accdb</code> 或 <code>.mdb</code> 文件，BaseCraft 会直接依据文件本身重建应用程序，在 Windows、macOS 和 Linux 上都可以，无需安装 Microsoft Access。</p>
+    <ul class="checks">
+      <li>表、数据、键、索引和关系</li>
+      <li>查询、窗体和报表，连同布局和图片</li>
+      <li>宏，以及窗体和报表的事件</li>
+      <li>VBA 转换为 Python；无法转换的部分会为你标出</li>
+      <li>链接表重新链接，受密码保护的文件也可以</li>
+      <li>导入报告，列出所有发生变化的内容</li>
+    </ul>
+    <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/docs/access-import.md">导入涵盖哪些内容 →</a>
+  </section>
+
+  <h2>你期待的 Access 功能，这里都有</h2>
+  <p class="intro">相同的对象、相同的视图、相同的使用习惯：每个对象都有设计视图和运行视图，还有属性表、数据表和查询网格。</p>
+
+  <div class="feature">
+    <div class="text">
+      <h3>用起来像 Access 的窗体</h3>
+      <p>单个窗体、连续窗体和数据表窗体，子窗体、选项卡控件、组合框、选项组、条件格式、图表和导航窗体。可在设计视图或布局视图中排版，主题支持浅色和深色。</p>
+    </div>
+    <a class="zoom" href="../images/site/sales-order.png"><img class="pic" src="../images/site/sales-order.png" alt="带订单明细子窗体、选项卡和合计的销售订单窗体" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>可直接打印的报表</h3>
+      <p>分组和合计、子报表、图表和多列标签。可逐页预览、打印，或保存为 PDF、Excel 或文本。</p>
+    </div>
+    <a class="zoom" href="../images/site/report-preview.png"><img class="pic" src="../images/site/report-preview.png" alt="带图表、年度分组和小计的月度销售报表的打印预览" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature">
+    <div class="text">
+      <h3>用网格或 SQL 编写查询</h3>
+      <p>选择、汇总、参数、交叉表、联合和操作查询，可在查询网格或 SQL 视图中完成。对于 PostgreSQL 和 SQL Server 的表，运算在服务器上执行。</p>
+    </div>
+    <a class="zoom" href="../images/site/query-design.png"><img class="pic" src="../images/site/query-design.png" alt="含三个表和汇总行的查询设计" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>用 Python 代替 VBA</h3>
+      <p>用 Python 编写事件代码和自己的函数，<code>me</code>、<code>docmd</code> 和记录集的用法与你熟悉的一样，另有即时窗口，并内置 numpy 和 pandas。全部可离线运行。宏也可以转换为 Python。</p>
+    </div>
+    <a class="zoom" href="../images/site/python-module.png"><img class="pic" src="../images/site/python-module.png" alt="代码编辑器中的 Python 模块" width="1480" height="940" loading="lazy"></a>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>链接表</h3><p>PostgreSQL、SQL Server、ODBC、其他 BaseCraft、SQLite 或 Access 文件、文本文件和 Excel 工作表。向导可把你的表迁移到服务器。</p></div>
+    <div class="card"><h3>多用户</h3><p>拆分数据库：数据文件共享，每台工作站保留自己的窗体，编辑冲突时会出现与 Access 相同的“写入冲突”对话框。</p></div>
+    <div class="card"><h3>交付给他人</h3><p>运行时模式打开应用程序时不提供设计权限，适合只录入数据的人。</p></div>
+    <div class="card"><h3>11 种语言</h3><p>英语、法语、西班牙语、德语、意大利语、葡萄牙语、荷兰语、波兰语、日语、中文和韩语。</p></div>
+  </div>
+
+  <h2 id="platforms">Windows、macOS 和 Linux</h2>
+  <p class="intro">一个支持 11 种语言的应用程序，在每个系统上都使用同一个 <code>.basecraft</code> 文件。</p>
+  <div class="platforms">
+    <div class="platform">
+      <a class="zoom" href="../images/site/main-menu.png"><img class="pic" src="../images/site/main-menu.png" alt="Windows 上演示数据库的启动菜单窗体" width="1480" height="940" loading="lazy"></a>
+      <h3>Windows</h3>
+      <p>Windows x64。已签名的安装程序 (<code>.exe</code>) 或便携版 <code>.zip</code>。</p>
+    </div>
+    <div class="platform">
+      <a class="zoom" href="../images/site/mac-main-menu.png"><img class="pic" src="../images/site/mac-main-menu.png" alt="macOS 上演示数据库的启动菜单窗体" width="1480" height="961" loading="lazy"></a>
+      <h3>macOS</h3>
+      <p>Apple 芯片。已签名并公证的 <code>.dmg</code>，或 <code>.zip</code>。</p>
+    </div>
+    <div class="platform">
+      <a class="zoom" href="../images/linux/query-design.png"><img class="pic" src="../images/linux/query-design.png" alt="Debian Linux 上已导入的 Access 数据库的查询设计" width="1600" height="978" loading="lazy"></a>
+      <h3>Linux</h3>
+      <p>x64 和 ARM64。AppImage、<code>.deb</code> 或 <code>.tar.gz</code>。此处显示的是导入到 Debian 上的 Access 数据库。</p>
+    </div>
+  </div>
+  <div class="actions"><a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">下载预览版 0.8.2</a></div>
+
   <h2>为什么选择 BaseCraft</h2>
   <div class="grid">
-    <div class="card"><h3>熟悉</h3><p>每个对象都有设计视图和运行视图，另有 QBE 查询网格、数据表和属性表。如果你了解 Access，就了解 BaseCraft。</p></div>
-    <div class="card"><h3>单个开放文件</h3><p>整个数据库存放在一个 <code>.basecraft</code> 文件中，它就是一个普通的 SQLite 数据库，任何 SQLite 工具都能读取。</p></div>
-    <div class="card"><h3>跨平台</h3><p>同一个应用适用于 Windows、macOS 和 Linux。单机使用无需服务器，也无需安装其他任何东西。</p></div>
-    <div class="card"><h3>默认安全</h3><p>崩溃后不丢失数据，跨机器的写锁定，通过电子邮件收到的文件不会损害你的计算机。</p></div>
+    <div class="card"><h3>熟悉</h3><p>如果你了解 Access，就了解 BaseCraft：对象类别、视图和属性表都一样。</p></div>
+    <div class="card"><h3>一个开放的文件</h3><p>整个数据库就在一个 <code>.basecraft</code> 文件中，它是普通的 SQLite 数据库，任何 SQLite 工具都能读取。</p></div>
+    <div class="card"><h3>默认安全</h3><p>崩溃后不会丢失数据，跨机器有写入锁，收到的文件中的代码和宏在你允许之前不会运行。</p></div>
+    <div class="card"><h3>属于你</h3><p>开源 (AGPL-3.0)。无需账户，没有遥测，单人使用时无需安装其他任何东西。</p></div>
   </div>
 
   <h2>路线图</h2>
   <ol class="roadmap">
-    <li class="done"><b>A</b> 取代 Excel：表、关系与表达式、查询、窗体、报表和 PDF 导出 ✓</li>
-    <li><b>B</b> 自动化与分发：事件、宏、.basecraftr</li>
-    <li><b>C</b> 协同工作：PostgreSQL、SQL Server 和 Access 链接表</li>
-    <li><b>D</b> 以 Python 代码取代 VBA；导入时，Access 的 VBA 会被转换为 Python</li>
-    <li><b>E</b> 导入现有的 Access 数据库</li>
+    <li class="done"><b>A</b> 取代 Excel：表、关系、查询、窗体、报表和 PDF 导出 ✓</li>
+    <li class="done"><b>B</b> 自动化与分发：事件、宏、运行时模式 ✓</li>
+    <li class="done"><b>C</b> 协同工作：PostgreSQL 和 SQL Server 链接表、拆分数据库 ✓</li>
+    <li class="done"><b>D</b> 用 Python 代码代替 VBA ✓</li>
+    <li class="done"><b>E</b> 导入 Access 数据库，VBA 转换为 Python ✓</li>
+    <li class="done"><b>F</b> Tab 键顺序、主题、图片和图表 ✓</li>
+    <li class="next"><b>G</b> 下一步，在 0.9.0 中：在 Web 浏览器中使用窗体和报表，后端为 PostgreSQL 或 SQL Server</li>
   </ol>
+  <p class="note">不在计划内：运行 VBA（导入时会转换为 Python）、多人同时设计、在 Web 浏览器中设计、移动版。</p>
 
   <footer>
   <nav class="langs" aria-label="Language"><a href="../" lang="en" hreflang="en" data-lang="en">English</a> <a href="../fr/" lang="fr" hreflang="fr" data-lang="fr">Français</a> <a href="../es/" lang="es" hreflang="es" data-lang="es">Español</a> <a href="../de/" lang="de" hreflang="de" data-lang="de">Deutsch</a> <a href="../it/" lang="it" hreflang="it" data-lang="it">Italiano</a> <a href="../pt/" lang="pt" hreflang="pt" data-lang="pt">Português</a> <a href="../nl/" lang="nl" hreflang="nl" data-lang="nl">Nederlands</a> <a href="../pl/" lang="pl" hreflang="pl" data-lang="pl">Polski</a> <a href="../ja/" lang="ja" hreflang="ja" data-lang="ja">日本語</a> <a href="./" lang="zh-Hans" hreflang="zh-Hans" data-lang="zh" aria-current="page">简体中文</a> <a href="../ko/" lang="ko" hreflang="ko" data-lang="ko">한국어</a></nav>
-  
-    BaseCraft 采用 <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/LICENSE">AGPL-3.0</a> 许可证，由 gd solutions 开发。
+    BaseCraft 依据 <a href="https://github.com/gdsolutions-dev/BaseCraft/blob/main/LICENSE">AGPL-3.0</a> 授权，由 gd solutions 开发。截图展示的是虚构的演示数据库。<a href="../maquettes/">界面原型</a>。<br>
     Microsoft Access 是 Microsoft Corporation 的商标；BaseCraft 与 Microsoft 无关联。
   </footer>
 </main>
@@ -133,6 +255,23 @@ a { color: var(--link); }
 document.querySelectorAll('.langs a').forEach(function (a) {
   a.addEventListener('click', function () { try { localStorage.setItem('bc-lang', a.dataset.lang); } catch (e) {} });
 });
+</script>
+<script>
+// Hero screenshots: macOS, Windows, Linux in turn; a click on a tab chooses one and stops the turn, hovering pauses it.
+(function () {
+  var c = document.querySelector('.carousel'); if (!c) return;
+  var slides = c.querySelectorAll('.stack img'), tabs = c.querySelectorAll('.os-tabs button'), i = 0, timer = null, chosen = false;
+  function show(n) {
+    i = n;
+    slides.forEach(function (s, k) { s.classList.toggle('is-on', k === n); if (k === n) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true'); });
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === n ? 'true' : 'false'); });
+  }
+  function start() { if (!chosen && !timer && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(function () { show((i + 1) % slides.length); }, 4500); }
+  function stop() { clearInterval(timer); timer = null; }
+  tabs.forEach(function (t, k) { t.addEventListener('click', function () { chosen = true; stop(); show(k); }); });
+  c.addEventListener('mouseenter', stop); c.addEventListener('mouseleave', start);
+  start();
+})();
 </script>
 </body>
 </html>

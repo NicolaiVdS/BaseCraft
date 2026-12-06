@@ -52,7 +52,7 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 
 - **Vertrouwd.** Dezelfde objectfamilies en concepten als Access: ontwerpweergave en uitvoerweergave voor elk object, QBE-queryraster, gegevensblad, eigenschappenbladen.
 - **Uw gegevens blijven van u.** Een `.basecraft`-bestand is een gewone SQLite-database. Gebruikerstabellen zijn echte SQLite-tabellen met de namen die u koos; BaseCraft zet nooit eigen functies of collaties in het schema.
-- **Standaard veilig.** Geen gegevensverlies na een crash; een per e-mail ontvangen bestand kan uw computer niet schaden.
+- **Standaard veilig.** Geen gegevensverlies na een crash; de code en macro's van een ontvangen bestand worden pas uitgevoerd als u dat toestaat.
 - **Niets te installeren voor solo-gebruik.** Geen server, geen Python, geen extra runtime.
 - **Meertalig.** Interface in 11 talen (Engels, Frans, Spaans, Duits, Italiaans, Portugees, Nederlands, Pools, Japans, Chinees, Koreaans); expressies worden in het Frans of Engels weergegeven.
 
