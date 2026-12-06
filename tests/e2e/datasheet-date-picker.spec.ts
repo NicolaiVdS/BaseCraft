@@ -29,7 +29,10 @@ for (const [name, nav] of [['table', 'nav-item-Commandes'], ['query', 'nav-item-
       await page.getByTestId(nav).dblclick();
       const sheet = page.locator('[data-testid="datasheet"]:visible');
       const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
-      const click = (col: number, row: number) => page.mouse.click(b.x + colLeft(col) + 20, b.y + 34 + row * 30 + 15);
+      const click = async (col: number, row: number) => {   // the grid takes the focus a moment after the click: a key sent at once goes elsewhere
+        await page.mouse.click(b.x + colLeft(col) + 20, b.y + 34 + row * 30 + 15);
+        await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement) || !!document.activeElement?.closest('#portal'))).toBe(true);
+      };
       await click(1, 0);
       await page.keyboard.press('F2');
       await expect(page.getByTestId('date-editor')).toHaveValue('04/03/2026 14:30:00');
@@ -101,7 +104,10 @@ test('keyboard: Alt+Down opens the calendar, Esc keeps the value, Tab after a pi
     await page.getByTestId('nav-item-Commandes').dblclick();
     const sheet = page.locator('[data-testid="datasheet"]:visible');
     const b = (await sheet.getByTestId('data-grid-canvas').boundingBox())!;
-    const click = (col: number, row: number) => page.mouse.click(b.x + colLeft(col) + 20, b.y + 34 + row * 30 + 15);
+    const click = async (col: number, row: number) => {   // the grid takes the focus a moment after the click: a key sent at once goes elsewhere
+        await page.mouse.click(b.x + colLeft(col) + 20, b.y + 34 + row * 30 + 15);
+        await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement) || !!document.activeElement?.closest('#portal'))).toBe(true);
+      };
     const entry = page.getByTestId('date-editor');
     await click(1, 0);
     await page.keyboard.press('F2');

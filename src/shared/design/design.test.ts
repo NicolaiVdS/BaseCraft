@@ -147,8 +147,8 @@ describe('property catalog', () => {
     expect(defaultFor(byName('BackStyle'), 'textBox', 'form')).toBe('normal');
   });
 
-  it('BaseCraft wording for Can Grow / Can Shrink (spec 4.7)', () => {
-    expect([fr.prop.CanGrow, fr.prop.CanShrink]).toEqual(['Peut augmenter', 'Peut réduire']);
+  it('Access fr-FR wording for Can Grow / Can Shrink', () => {
+    expect([fr.prop.CanGrow, fr.prop.CanShrink]).toEqual(['Auto extensible', 'Auto réductible']);
   });
 
   it('filters by target', () => {
