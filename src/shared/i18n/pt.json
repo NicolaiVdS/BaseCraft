@@ -4464,7 +4464,7 @@
     "addresses": "Endereços a informar",
     "addressesHint": "As pessoas digitam um destes endereços no navegador. Os navegadores avisam uma vez sobre o certificado: veja o certificado abaixo.",
     "certificate": "Certificado",
-    "certificateHint": "O BaseCraft criou este certificado para este PC. O navegador avisa que ele não é de uma autoridade conhecida; para verificar que é seu, compare a impressão digital SHA-256 dele com esta e depois aceite-o (docs/web.md explica como confiar nele em cada PC).",
+    "certificateHint": "O BaseCraft criou este certificado para este PC. O navegador avisa que ele não é de uma autoridade conhecida; para verificar que é seu, compare a impressão digital SHA-256 dele com esta e depois aceite-o (docs/web.md explica como confiar nele em cada PC). Em um PC em que o aviso foi apenas aceito, o código Python dos formulários pode não ser executado: instale o certificado nesse PC, e novamente sempre que o BaseCraft criar outro (novo endereço deste PC, ou após cerca de um ano).",
     "noCertificate": "Criado na primeira inicialização.",
     "accounts": "Contas",
     "accountsHint": "Contas deste PC, mantidas na sua pasta de usuário (não no banco de dados). Uma função é um nome usado pelos objetos publicados; deixe vazio para uma conta que só recebe o que está aberto a todos.",

@@ -4441,7 +4441,7 @@
     "addresses": "Door te geven adressen",
     "addressesHint": "Mensen typen een van deze adressen in hun browser. Browsers waarschuwen één keer over het certificaat: zie het certificaat hieronder.",
     "certificate": "Certificaat",
-    "certificateHint": "BaseCraft heeft dit certificaat voor deze pc gemaakt. Een browser waarschuwt dat het niet van een bekende instantie afkomstig is; om te controleren of het van u is, vergelijkt u de SHA-256-vingerafdruk met deze en accepteert u het daarna (docs/web.md legt uit hoe u het op elke pc vertrouwt).",
+    "certificateHint": "BaseCraft heeft dit certificaat voor deze pc gemaakt. Een browser waarschuwt dat het niet van een bekende instantie afkomstig is; om te controleren of het van u is, vergelijkt u de SHA-256-vingerafdruk met deze en accepteert u het daarna (docs/web.md legt uit hoe u het op elke pc vertrouwt). Op een pc waar de waarschuwing alleen wordt geaccepteerd, wordt de Python-code van formulieren mogelijk niet uitgevoerd: installeer het certificaat op die pc, en opnieuw wanneer BaseCraft een nieuw certificaat maakt (een nieuw adres van deze pc, of na ongeveer een jaar).",
     "noCertificate": "Gemaakt bij de eerste start.",
     "accounts": "Accounts",
     "accountsHint": "Accounts van deze pc, bewaard in uw gebruikersmap (niet in de database). Een rol is een naam die de gepubliceerde objecten gebruiken; laat leeg voor een account dat alleen krijgt wat voor iedereen open is.",

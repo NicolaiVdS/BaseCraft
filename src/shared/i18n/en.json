@@ -4312,7 +4312,7 @@
     "addresses": "Addresses to give",
     "addressesHint": "People type one of these in their browser. Browsers warn once about the certificate: see the certificate below.",
     "certificate": "Certificate",
-    "certificateHint": "BaseCraft made this certificate for this PC. A browser warns that it is not from a known authority; to check it is yours, compare its SHA-256 fingerprint with this one, then accept it (docs/web.md explains how to trust it on each PC).",
+    "certificateHint": "BaseCraft made this certificate for this PC. A browser warns that it is not from a known authority; to check it is yours, compare its SHA-256 fingerprint with this one, then accept it (docs/web.md explains how to trust it on each PC). On a PC where the warning is only accepted, the Python code of forms may not run: install the certificate on that PC, and again whenever BaseCraft makes a new one (a new address for this PC, or after about a year).",
     "noCertificate": "Made at the first start.",
     "accounts": "Accounts",
     "accountsHint": "Accounts of this PC, kept in your user folder (not in the base). A role is a name the published objects use; leave it empty for an account that only gets what is open to everyone.",

@@ -4464,7 +4464,7 @@
     "addresses": "Indirizzi da fornire",
     "addressesHint": "Le persone digitano uno di questi indirizzi nel browser. I browser avvisano una volta per il certificato: vedi il certificato qui sotto.",
     "certificate": "Certificato",
-    "certificateHint": "BaseCraft ha creato questo certificato per questo PC. Un browser avvisa che non proviene da un'autorità nota; per verificare che sia il tuo, confronta la sua impronta SHA-256 con questa, poi accettalo (docs/web.md spiega come considerarlo attendibile su ogni PC).",
+    "certificateHint": "BaseCraft ha creato questo certificato per questo PC. Un browser avvisa che non proviene da un'autorità nota; per verificare che sia il tuo, confronta la sua impronta SHA-256 con questa, poi accettalo (docs/web.md spiega come considerarlo attendibile su ogni PC). Su un PC in cui l'avviso viene solo accettato, il codice Python delle maschere potrebbe non essere eseguito: installa il certificato su quel PC, e di nuovo ogni volta che BaseCraft ne crea un altro (nuovo indirizzo di questo PC, o dopo circa un anno).",
     "noCertificate": "Creato al primo avvio.",
     "accounts": "Account",
     "accountsHint": "Account di questo PC, conservati nella cartella utente (non nel database). Un ruolo è un nome usato dagli oggetti pubblicati; lascialo vuoto per un account che ottiene solo ciò che è aperto a tutti.",

@@ -4487,7 +4487,7 @@
     "addresses": "Adresy do przekazania",
     "addressesHint": "Użytkownicy wpisują jeden z tych adresów w przeglądarce. Przeglądarki raz ostrzegą o certyfikacie: zobacz certyfikat poniżej.",
     "certificate": "Certyfikat",
-    "certificateHint": "BaseCraft utworzył ten certyfikat dla tego komputera. Przeglądarka ostrzega, że nie pochodzi od znanego urzędu; aby sprawdzić, że jest Twój, porównaj jego odcisk SHA-256 z tym, a następnie zaakceptuj go (docs/web.md wyjaśnia, jak mu zaufać na każdym komputerze).",
+    "certificateHint": "BaseCraft utworzył ten certyfikat dla tego komputera. Przeglądarka ostrzega, że nie pochodzi od znanego urzędu; aby sprawdzić, że jest Twój, porównaj jego odcisk SHA-256 z tym, a następnie zaakceptuj go (docs/web.md wyjaśnia, jak mu zaufać na każdym komputerze). Na komputerze, na którym ostrzeżenie tylko zaakceptowano, kod Python formularzy może się nie uruchomić: zainstaluj certyfikat na tamtym komputerze i ponownie za każdym razem, gdy BaseCraft utworzy nowy (nowy adres tego komputera lub po około roku).",
     "noCertificate": "Tworzony przy pierwszym uruchomieniu.",
     "accounts": "Konta",
     "accountsHint": "Konta tego komputera, przechowywane w folderze użytkownika (nie w bazie danych). Rola to nazwa używana przez opublikowane obiekty; pozostaw puste dla konta, które otrzymuje tylko to, co jest otwarte dla wszystkich.",

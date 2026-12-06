@@ -4312,7 +4312,7 @@
     "addresses": "Adresses à communiquer",
     "addressesHint": "Les utilisateurs saisissent l'une de ces adresses dans leur navigateur. Les navigateurs avertissent une fois au sujet du certificat : voir le certificat ci-dessous.",
     "certificate": "Certificat",
-    "certificateHint": "BaseCraft a créé ce certificat pour ce PC. Un navigateur avertit qu'il ne provient pas d'une autorité connue ; pour vérifier qu'il est bien le vôtre, comparez son empreinte SHA-256 à celle-ci, puis acceptez-le (docs/web.md explique comment lui faire confiance sur chaque PC).",
+    "certificateHint": "BaseCraft a créé ce certificat pour ce PC. Un navigateur avertit qu'il ne provient pas d'une autorité connue ; pour vérifier qu'il est bien le vôtre, comparez son empreinte SHA-256 à celle-ci, puis acceptez-le (docs/web.md explique comment lui faire confiance sur chaque PC). Sur un PC où l'avertissement est seulement accepté, le code Python des formulaires peut ne pas s'exécuter : installez le certificat sur ce PC, et de nouveau chaque fois que BaseCraft en crée un autre (nouvelle adresse de ce PC-ci, ou au bout d'un an environ).",
     "noCertificate": "Créé au premier démarrage.",
     "accounts": "Comptes",
     "accountsHint": "Comptes de ce PC, conservés dans votre dossier utilisateur (pas dans la base de données). Un rôle est un nom utilisé par les objets publiés ; laissez-le vide pour un compte qui n'obtient que ce qui est ouvert à tous.",

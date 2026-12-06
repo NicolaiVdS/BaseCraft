@@ -7,7 +7,7 @@
 <h1>BaseCraft</h1>
 
 <p><strong>데스크톱 데이터베이스 워크벤치. Microsoft Access의 정신을 잇는 오픈 소스 애플리케이션입니다.</strong><br>
-테이블, 쿼리, 폼, 보고서를 하나의 파일에 만들 수 있고, 그 파일은 그대로 일반 SQLite 데이터베이스입니다.<br>
+테이블, 쿼리, 양식, 보고서를 하나의 파일에 만들 수 있고, 그 파일은 그대로 일반 SQLite 데이터베이스입니다.<br>
 Windows · macOS · Linux</p>
 
 <p>
@@ -22,18 +22,18 @@ Windows · macOS · Linux</p>
 
 <p><a href="https://gdsolutions-dev.github.io/BaseCraft/"><strong>웹사이트</strong></a> · <a href="https://github.com/gdsolutions-dev/BaseCraft/releases">다운로드</a> · <a href="https://gdsolutions-dev.github.io/BaseCraft/maquettes/">UI 목업</a></p>
 
-<img src="../images/screenshot.png" alt="버튼과 매출 차트가 있는 BaseCraft 예제 데이터베이스의 시작 메뉴 폼" width="900">
+<img src="../images/screenshot.png" alt="버튼과 매출 차트가 있는 BaseCraft 예제 데이터베이스의 시작 메뉴 양식" width="900">
 
 </div>
 
-BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테이블, 쿼리, 폼, 보고서, 매크로, 코드)을 현대적인 인터페이스로 되살리며, Windows에 얽매이지 않습니다. 데이터베이스에 담긴 모든 것이 **하나의 파일**에 들어 있고, 그 파일은 어떤 SQLite 도구로도 열 수 있는 일반 SQLite 데이터베이스입니다.
+BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테이블, 쿼리, 양식, 보고서, 매크로, 코드)을 현대적인 인터페이스로 되살리며, Windows에 얽매이지 않습니다. 데이터베이스에 담긴 모든 것이 **하나의 파일**에 들어 있고, 그 파일은 어떤 SQLite 도구로도 열 수 있는 일반 SQLite 데이터베이스입니다.
 
 > **상태: 초기 개발 단계.** A~F 단계는 프리뷰 0.8.2에서 완료되었으며, Access 가져오기도 포함됩니다. 1.0 이전에는 호환성을 깨는 변경이 있을 수 있습니다.
 
 ## 스크린샷
 
 <table>
-<tr><td align="center"><img src="../images/orders-form.png" alt="하위 폼이 있는 폼" width="440"><br><sub>하위 폼이 있는 폼</sub></td><td align="center"><img src="../images/report-preview.png" alt="그룹화와 소계가 있는 보고서 미리 보기" width="440"><br><sub>그룹화와 소계가 있는 보고서 미리 보기</sub></td></tr>
+<tr><td align="center"><img src="../images/orders-form.png" alt="하위 양식이 있는 양식" width="440"><br><sub>하위 양식이 있는 양식</sub></td><td align="center"><img src="../images/report-preview.png" alt="그룹화와 소계가 있는 보고서 미리 보기" width="440"><br><sub>그룹화와 소계가 있는 보고서 미리 보기</sub></td></tr>
 <tr><td align="center"><img src="../images/report-design.png" alt="보고서 디자인 보기와 속성 시트" width="440"><br><sub>보고서 디자인 보기와 속성 시트</sub></td><td align="center"><img src="../images/query-design.png" alt="쿼리 디자인" width="440"><br><sub>쿼리 디자인</sub></td></tr>
 <tr><td align="center"><img src="../images/relationships.png" alt="관계" width="440"><br><sub>관계</sub></td><td align="center"><img src="../images/datasheet.png" alt="정렬 및 필터를 적용한 데이터시트" width="440"><br><sub>정렬 및 필터를 적용한 데이터시트</sub></td></tr>
 <tr><td align="center"><img src="../images/macro-designer.png" alt="매크로 디자이너와 작업 카탈로그" width="440"><br><sub>매크로 디자이너와 작업 카탈로그</sub></td></tr>
@@ -43,10 +43,10 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 
 데스크톱에서 정형 데이터를 다루는 사람들은 대개 이런 상황에 놓입니다.
 
-- **Excel**은 폼 기반 데이터 입력이나 관계형 데이터를 위해 만들어지지 않았습니다.
+- **Excel**은 양식 기반 데이터 입력이나 관계형 데이터를 위해 만들어지지 않았습니다.
 - **Access**는 역할을 해내지만 Windows에서만 실행되고, 네트워크로 공유하면 파일이 손상되기 쉽습니다.
 
-목표는 이렇습니다. Excel을 잘 다루는 사람이 코드를 작성하지 않고도 오후 한나절 만에 작은 데이터 입력 애플리케이션(관계가 있는 테이블, 입력 폼, 필터링된 쿼리, 인쇄용 PDF 보고서)을 만들어 동료에게 보낼 수 있어야 합니다.
+목표는 이렇습니다. Excel을 잘 다루는 사람이 코드를 작성하지 않고도 오후 한나절 만에 작은 데이터 입력 애플리케이션(관계가 있는 테이블, 입력 양식, 필터링된 쿼리, 인쇄용 PDF 보고서)을 만들어 동료에게 보낼 수 있어야 합니다.
 
 ## 원칙
 
@@ -67,7 +67,7 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 - 참조 무결성과 연쇄 동작을 지원하는 관계 창, 식 작성기
 - Access 의미 체계를 따르는 식 엔진(파서, 평가기, SQLite 생성기)
 - 쿼리: QBE 그리드와 SQL 보기, 선택, 그룹화, 매개 변수 및 실행 쿼리
-- 폼: 디자인 보기, 속성 시트, 컨트롤, 단일 폼, 연속 폼, 데이터시트, 마스터/디테일 하위 폼, 자동 폼
+- 양식: 디자인 보기, 속성 시트, 컨트롤, 단일 양식, 연속 양식, 데이터시트, 마스터/디테일 하위 양식, 자동 양식
 - 보고서: 밴드 디자이너, 그룹화와 합계, 인쇄 미리 보기, PDF 내보내기와 인쇄, 자동 보고서
 - 가져오기: 텍스트 파일(구분 기호 및 고정 너비)과 Excel. 내보내기: 텍스트 파일과 Excel. 개체 잘라내기, 복사, 붙여넣기
 - 연결 테이블: 다른 BaseCraft 파일이나 SQLite 파일의 테이블 연결, 연결 테이블 관리자
@@ -80,13 +80,13 @@ BaseCraft는 작은 데이터 애플리케이션을 만드는 Access 방식(테�
 
 | 단계 | 내용 |
 |---|---|
-| **A — Excel 대체** ✅ | 테이블, 관계와 식, 쿼리(QBE + SQL), 폼, PDF 내보내기가 있는 보고서, CSV/Excel 가져오기 및 내보내기, 설치 프로그램 |
+| **A — Excel 대체** ✅ | 테이블, 관계와 식, 쿼리(QBE + SQL), 양식, PDF 내보내기가 있는 보고서, CSV/Excel 가져오기 및 내보내기, 설치 프로그램 |
 | **B — 자동화와 배포** ✅ | 이벤트, 매크로, AutoExec, 런타임 모드(`.basecraftr`: 디자인 접근 없이 데이터베이스 실행) |
 | **C — 함께 작업** ✅ | PostgreSQL, SQL Server, SQLite, Access의 연결 테이블, 분할 데이터베이스와 낙관적 잠금이 적용된 공유 데이터 파일, 패스스루 쿼리, 서버로의 마이그레이션 마법사 |
 | **D — Python** ✅ | VBA 대신 BaseCraft 개체를 다루는 Python 코드(Pyodide): 모듈, 직접 실행 창, 이벤트, 식 안의 Python 함수, 매크로를 Python으로 변환 |
-| **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 폼, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 Python으로 변환(변환할 수 없는 부분은 TODO로 표시), 가져오기 보고서 포함. 모든 것을 파일 자체에서 읽습니다(Windows, macOS, Linux. 보호된 VBA 프로젝트는 읽지 않음). Microsoft Access(Windows)나 그것으로 만든 내보내기 폴더도 계속 사용할 수 있습니다 |
-| **F — 폼과 보고서의 남은 기능** ✅ | 탭 순서, 테마, 이미지, 차트(ECharts) |
-| **G — 브라우저에서 실행** (0.9.0) | 웹 브라우저에서 폼과 보고서 사용(디자인 제외), PostgreSQL 또는 SQL Server 백엔드, 계정과 권한 |
+| **E — Access 가져오기** ✅ | `.mdb` / `.accdb`의 테이블, 데이터, 관계, 쿼리, 양식, 보고서, 매크로, 연결된 테이블은 다시 연결, VBA는 Python으로 변환(변환할 수 없는 부분은 TODO로 표시), 가져오기 보고서 포함. 모든 것을 파일 자체에서 읽습니다(Windows, macOS, Linux. 보호된 VBA 프로젝트는 읽지 않음). Microsoft Access(Windows)나 그것으로 만든 내보내기 폴더도 계속 사용할 수 있습니다 |
+| **F — 양식과 보고서의 남은 기능** ✅ | 탭 순서, 테마, 이미지, 차트(ECharts) |
+| **G — 브라우저에서 실행** (0.9.0) | 웹 브라우저에서 양식과 보고서 사용(디자인 제외), PostgreSQL 또는 SQL Server 백엔드, 계정과 권한 |
 
 계획에 없는 것: VBA 실행(가져올 때 Python으로 변환), 여러 사람의 동시 디자인, 웹 브라우저에서의 디자인, 모바일 버전.
 

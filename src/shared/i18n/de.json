@@ -4441,7 +4441,7 @@
     "addresses": "Weiterzugebende Adressen",
     "addressesHint": "Geben Sie eine dieser Adressen im Browser ein. Browser warnen einmalig wegen des Zertifikats: siehe Zertifikat unten.",
     "certificate": "Zertifikat",
-    "certificateHint": "BaseCraft hat dieses Zertifikat für diesen PC erstellt. Ein Browser warnt, dass es nicht von einer bekannten Zertifizierungsstelle stammt; um zu prüfen, ob es Ihres ist, vergleichen Sie seinen SHA-256-Fingerabdruck mit diesem und akzeptieren Sie es dann (docs/web.md erklärt, wie Sie ihm auf jedem PC vertrauen).",
+    "certificateHint": "BaseCraft hat dieses Zertifikat für diesen PC erstellt. Ein Browser warnt, dass es nicht von einer bekannten Zertifizierungsstelle stammt; um zu prüfen, ob es Ihres ist, vergleichen Sie seinen SHA-256-Fingerabdruck mit diesem und akzeptieren Sie es dann (docs/web.md erklärt, wie Sie ihm auf jedem PC vertrauen). Auf einem PC, auf dem die Warnung nur akzeptiert wurde, wird der Python-Code der Formulare möglicherweise nicht ausgeführt: Installieren Sie das Zertifikat auf jenem PC, und erneut, wenn BaseCraft ein neues erstellt (neue Adresse dieses PCs oder nach etwa einem Jahr).",
     "noCertificate": "Wird beim ersten Start erstellt.",
     "accounts": "Konten",
     "accountsHint": "Konten dieses PCs, gespeichert in Ihrem Benutzerordner (nicht in der Datenbank). Eine Rolle ist ein Name, den die veröffentlichten Objekte verwenden; lassen Sie sie leer bei einem Konto, das nur erhält, was für alle offen ist.",
