@@ -1,0 +1,12 @@
+# the build context of the server image: only what `npm run build:web` reads
+*
+!package.json
+!package-lock.json
+!tsconfig*.json
+!electron.vite.config.ts
+!vite.web.config.ts
+!vite.server.config.ts
+!src
+!resources
+!scripts/python-assets.mjs
+!build/icons

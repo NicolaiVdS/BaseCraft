@@ -19,6 +19,7 @@ const DATA_CHANNELS: string[] = [
   CH.sourcesDescribe, CH.sourcesPage, CH.sourcesSave, CH.sourcesAutoLookup, CH.chartsData,
   CH.queriesActionCount, CH.queriesRunAction, CH.queriesCancel,
   CH.reportsExportPdf, CH.reportsPrint, CH.reportsMailPdf, CH.formsPrintRecord, CH.exchangeExportText, CH.exchangeExportExcel, CH.exchangeExportExcelTo, CH.exchangeExportMarkup, CH.exchangeSavedList, CH.exchangeSavedSave, CH.exchangeSavedDelete,
+  CH.serveStatus, CH.serveStart, CH.serveStop, CH.serveAccounts, CH.serveAccount, CH.serveAudit, CH.serveReadiness, // G8: a .basecraftr can be served
   CH.linksRefresh, CH.linksUnlock, CH.linksLogin, CH.linksLoginInfo, // C4 R10: the Runtime logs in
 ];
 
@@ -29,7 +30,7 @@ describe('design channels', () => {
     for (const ch of DATA_CHANNELS) expect(isDesignChannel(ch)).toBe(false);
   });
   it('what writes the base design is a design channel', () => {
-    for (const ch of [CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseCompact, CH.baseSaveStartup, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
+    for (const ch of [CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.baseCompact, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
       expect(isDesignChannel(ch)).toBe(true);
   });
   it('writing the gallery is design, reading it is data', () => {

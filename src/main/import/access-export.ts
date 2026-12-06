@@ -46,12 +46,14 @@ export const killAccessExports = (): void => { for (const r of live) { killPids(
 
 export function runAccessExport(d: {
   script: string; source: string; out: string; password?: string
+  /** The script's own arguments (the Access build takes -Folder/-Out/-Stdin); `password` is then the one stdin line it reads. */
+  args?: string[]
   tick?: (done: number, total: number) => void; timeoutMs?: number; signal?: AbortSignal
   command?: { file: string; args: string[] }
 }): Promise<{ ok: true } | { ok: false; reason: Extract<ExportFailure, 'noAccess' | 'cannotOpen' | 'timeout' | 'failed'> }> {
   const cmd = d.command ?? {
     file: powershellPath(),
-    args: exportArgs(d.script, d.source, d.out),
+    args: d.args ?? exportArgs(d.script, d.source, d.out),
   }
   return new Promise((done) => {
     const child = spawn(cmd.file, cmd.args, { windowsHide: true })

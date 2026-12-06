@@ -1,4 +1,4 @@
-// BaseCraft Runtime (C3 R14): a front-end opened from a share runs from a local copy, as Access users copy theirs to each PC.
+// Runtime mode (C3 R14): a front-end opened from a share runs from a local copy, as Access users copy theirs to each PC.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,7 +9,7 @@ import { peekStartup } from './startup';
 
 const under = (p: string, d: string) => { const r = relative(d, p); return r !== '' && !r.startsWith('..') && !isAbsolute(r); };
 
-/** R14: the path the Runtime opens — `original` itself unless it is a front-end on a network location, then its local copy in
+/** R14: the path a runtime base opens — `original` itself unless it is a front-end on a network location, then its local copy in
  *  `<cacheDir>/<db_uuid>/<file name>`, (re)made by VACUUM INTO when absent or when the original's size or mtime differs from
  *  `<copy>.origin.json`, never replaced while a live session holds the copy's lock. Any failure: `original`. */
 export function localFrontEnd(original: string, cacheDir: string, probe: RiskProbe, deps: { lockDeps?: LockDeps;

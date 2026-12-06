@@ -112,9 +112,7 @@ BaseCraft 免费且开源（[AGPL-3.0](../../LICENSE)）。适用于 Windows、m
 
 运行时模式阻止设计更改，但不保护数据。`.basecraftr` 文件仍然是普通的 SQLite 数据库；除非数据库将其隐藏，否则导航窗格会列出所有对象。在 Access 中，您把 `.accdb` 重命名为 `.accdr`；在 BaseCraft 中，您使用 文件 › 为运行时保存，它会写出一个经过检查的副本（`VACUUM INTO`），并让您的 `.basecraft` 保持打开以便设计。
 
-#### BaseCraft Runtime（独立产品）：已被取代
 
-独立的 **BaseCraft Runtime**（`BaseCraft-Runtime-x.y.z-<os>-<arch>`）**已被 BaseCraft 和 `.basecraftr` 取代**。本版本仍会发布它，以便您让用户完成迁移，**此后将不再发布**。它也能打开 `.basecraftr` 文件（在 Windows 上列在“打开方式”下，绝不是默认应用；在 Linux 和 macOS 上是它们的备选应用）。请现在就迁移到 `.basecraftr` 和 BaseCraft。
 ### 宏、操作查询与受信任文件夹
 
 在你打开的数据库中，宏和操作查询会被禁用，直到你在安全栏中单击**启用内容**（« Activer le contenu »），或者文件位于管理员已信任的文件夹中。0.3 之前创建、且已保存有操作查询的数据库会询问一次。
@@ -144,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 技术栈：Electron、React、TypeScript、Vite、Glide Data Grid、SQLite。

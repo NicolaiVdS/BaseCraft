@@ -291,7 +291,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
     dispatch(back ? { type: 'setMode', id: tab.id, mode: back } : { type: 'close', id: tab.id });
   };
 
-  /** Page Setup dialog, Margins, Size, Portrait, Landscape: saved into the definition, then laid out again. BaseCraft Runtime
+  /** Page Setup dialog, Margins, Size, Portrait, Landscape: saved into the definition, then laid out again. runtime mode
    *  saves no design (B5 R7): applied to this preview only. */
   /** The definition `def` (in place of `d`): saved (unless unsaved or the runtime), then laid out again. */
   const applyDoc = async (d: DesignDoc, def: DesignDoc) => {

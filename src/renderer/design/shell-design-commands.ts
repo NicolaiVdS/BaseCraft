@@ -1,5 +1,5 @@
 // The shell's design commands (Create, Import, Relationships, SQL View), moved from App's registerCommands(SHELL_SCOPE) (B5):
-// absent from BaseCraft Runtime. `env`: the App closures they read.
+// absent from runtime mode. `env`: the App closures they read.
 import { sameName } from '../../shared/field-types';
 import { formulaLang } from '../../shared/i18n';
 import { instantReport, uniqueReportName } from '../../shared/report/instant';

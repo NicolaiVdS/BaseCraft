@@ -170,3 +170,55 @@ test('a .basecraftr front-end on a share runs from its local copy, which keeps t
     await app.close();
   }
 });
+
+// The two files have their own lock (x.basecraft.lock, x.basecraftr.lock): a .basecraft window and a .basecraftr window of copies of
+// one base both open and write. A single-file .basecraftr (what Save for runtime writes) is an independent copy: no data is shared.
+test('a .basecraft window and a .basecraftr copy of it both open for writing, and share no data', async () => {
+  const base = seedSalesE2E('Mixte');
+  const rbase = join(dirname(base), 'Mixte.basecraftr');
+  copyFileSync(base, rbase);
+  const count = (page: Page) => page.evaluate(() => (window as unknown as Win).basecraft.rows.count('Clients'));
+  const a = await launchApp({ args: [base] });
+  const b = await launchApp({ args: [rbase] });
+  try {
+    for (const w of [a, b]) expect(await w.page.evaluate(() => (window as unknown as Win).basecraft.base.state())).toMatchObject({ readOnly: false });
+    expect(existsSync(`${base}.lock`) && existsSync(`${rbase}.lock`)).toBe(true);
+    expect(await a.page.evaluate(() => (window as unknown as Win).basecraft.rows.insert('Clients', { Nom: 'Seul', Ville: 'Nice' }))).toMatchObject({ ok: true });
+    expect(await count(a.page)).toBe(5);
+    expect(await count(b.page)).toBe(4);
+  } finally {
+    await b.app.close();
+    await a.app.close();
+  }
+  expect(existsSync(`${base}.lock`) || existsSync(`${rbase}.lock`)).toBe(false);
+});
+
+// A split front-end shares its data file: its .basecraft and .basecraftr copies both open; the data file stays one SQLite file, one
+// writer at a time (its own lock), and both see what is written.
+test('a .basecraft and a .basecraftr front-end on the same data file: both open, one data file, no corruption', async () => {
+  const front = seedSalesE2E('MixteSplit');
+  const data = join(dirname(front), 'MixteSplit_donnees.basecraft');
+  const w = openBaseFile(front, 'write', '0.0.0').db;
+  try { splitDatabase(w, front, data, '0.0.0'); } finally { w.close(); }
+  const rfront = join(dirname(front), 'MixteSplit.basecraftr');
+  copyFileSync(front, rfront);
+  const count = (page: Page) => page.evaluate(() => (window as unknown as Win).basecraft.rows.count('Clients'));
+  const a = await launchApp({ args: [front] });
+  const b = await launchApp({ args: [rfront] });
+  try {
+    expect(await a.page.evaluate(() => (window as unknown as Win).basecraft.base.state())).toMatchObject({ readOnly: false });
+    expect(await b.page.evaluate(() => (window as unknown as Win).basecraft.base.state())).toMatchObject({ readOnly: false });
+    expect(await a.page.evaluate(() => (window as unknown as Win).basecraft.rows.insert('Clients', { Nom: 'Commun', Ville: 'Nice' }))).toMatchObject({ ok: true });
+    await expect.poll(() => count(b.page)).toBe(5);
+    expect(await b.page.evaluate(() => (window as unknown as Win).basecraft.rows.insert('Clients', { Nom: 'Autre', Ville: 'Lyon' }))).toMatchObject({ ok: true });
+    await expect.poll(() => count(a.page)).toBe(6);
+  } finally {
+    await b.app.close();
+    await a.app.close();
+  }
+  const d = new DatabaseSync(data, { readOnly: true });
+  try {
+    expect(d.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' });
+    expect(d.prepare('SELECT COUNT(*) AS n FROM "Clients"').get()).toEqual({ n: 6 });
+  } finally { d.close(); }
+});

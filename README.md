@@ -147,9 +147,6 @@ Like Access's `.accdr`, a base saved with the extension **`.basecraftr`** opens 
 
 More on what runtime mode hides and refuses: [docs/runtime.md](docs/runtime.md). Runtime mode prevents design changes; it does not protect the data. A `.basecraftr` file remains an ordinary SQLite database and, unless the base hides it, the Navigation Pane lists every object. In Access you rename `.accdb` to `.accdr`; in BaseCraft you use File › Save for runtime, which writes a checked copy (`VACUUM INTO`) and keeps your `.basecraft` open for design.
 
-#### BaseCraft Runtime (separate product): replaced
-
-The separate **BaseCraft Runtime** (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) is **replaced by BaseCraft and `.basecraftr`**. It is still published in this release so that you can move your users over, and it will **no longer be published after it**. It also opens `.basecraftr` files (on Windows it is listed under *Open with*, never the default; on Linux and macOS it is a secondary application for them). Move to `.basecraftr` and BaseCraft now.
 
 ### Macros, action queries and trusted folders
 
@@ -186,7 +183,7 @@ Database Tools › Split Database (« Fractionner la base de données ») moves 
 - **Structure changes** (a new field, a relation, Compact and Repair) need the data file to yourself: open the data file itself, not a front-end; while others are connected, BaseCraft names them and refuses the change. Entering data, forms, queries and reports work while others are connected.
 - **Record locking:** « Aucun » (no locks), as Access's default: when two people change the same record, the second save shows the Write Conflict dialog (Save Record, Copy to Clipboard, Drop Changes). Workstation options (File › Options › Client Settings › Advanced): default open mode, refresh interval (60 s by default), number of update retries and update retry interval.
 - **One front-end per workstation with the full application.** BaseCraft (the full application) opens a front-end in place, with its exclusive lock: give each workstation its own copy of the front-end (on its own disk, or its own file on the share). Two people who open the same front-end file with the full application get it the way any base works: the second one reads only, its links to the data file included.
-- A **`.basecraftr`** base (and the separate BaseCraft Runtime) opens a front-end from a share through a local copy (in its user data folder), copied again when the original changes: only runtime mode does this copy for you. Republish the front-end on the share and each workstation takes the new version at its next opening.
+- A **`.basecraftr`** base opens a front-end from a share through a local copy (in its user data folder), copied again when the original changes: only runtime mode does this copy for you. Republish the front-end on the share and each workstation takes the new version at its next opening.
 
 ### PostgreSQL linked tables
 
@@ -259,8 +256,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.
@@ -271,6 +266,7 @@ Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.
 - [PostgreSQL linked tables](docs/postgresql.md)
 - [SQL Server linked tables](docs/sqlserver.md)
 - [Move an application to a server](docs/server-migration.md)
+- [Run it on the web (operator guide: Docker, HTTPS, accounts, backup)](docs/web.md)
 
 ## License
 

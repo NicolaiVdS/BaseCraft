@@ -7,7 +7,6 @@ import type { ObjectSummary, TableSummary } from '../../shared/api';
 import { formatDateTime, isoToStored } from '../../shared/locale-format';
 import { fold, groupObjects, weekStartOf, type NavGroup, type NavObject, type NavOptions } from '../../shared/nav-view';
 import { activeDesign } from '../design/active';
-import { design as designBuild } from '../design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { getClip } from '../exchange/object-clipboard';
 import { pasteClip } from '../exchange/paste';
 import type { AppAction, DocTab } from '../state/app-state';
@@ -36,7 +35,7 @@ interface Props {
   /** The region the dates are shown in (week start, created and modified columns). */
   region: string;
   visible: boolean; onToggle(): void; dispatch: Dispatch<AppAction>;
-  /** Run mode (B3 R10): the menus are the Runtime's. */
+  /** Run mode (B3 R10): the menus are a runtime base's. */
   runtime: boolean;
   /** Default shortcut menus (O1 R5); false: right-click and Shift+F10 open nothing. */
   shortcutMenus: boolean;
@@ -50,7 +49,7 @@ interface Props {
 }
 
 export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, onOpenOptions, region, visible, onToggle, dispatch, onSelect, runtime, shortcutMenus, strip, openTabOf, tabs }: Props) {
-  const design = designBuild && activeDesign();   // null for a runtime base (.basecraftr) as in the Runtime build
+  const design = activeDesign();   // null for a runtime base (.basecraftr)
   const { t } = useTranslation();
   const modal = useModal();
   const [query, setQuery] = useState('');
@@ -134,7 +133,7 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
   }
 
   /** A table runs as a datasheet; a query, form or report in its Run view; a macro is run (its menu's Run). */
-  const open = (x: Item) => x.kind === 'module' && !hasDocumentView('module', 'design') ? undefined // the Runtime lists modules without an editor
+  const open = (x: Item) => x.kind === 'module' && !hasDocumentView('module', 'design') ? undefined // a runtime base lists modules without an editor
     : x.kind === 'macro' ? runNavItem(ctxOf(x), 'open') : dispatch({ type: 'open', kind: x.kind, name: x.name, mode: x.kind === 'table' ? 'datasheet' : x.kind === 'module' ? 'design' : 'run' });
 
   return (

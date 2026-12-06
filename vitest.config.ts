@@ -10,7 +10,6 @@ const mdbDatabase = join(dirname(createRequire(import.meta.url).resolve('mdb-rea
 
 export default defineConfig({
   resolve: { alias: { 'mdb-reader-database': mdbDatabase } },
-  define: { __BC_RUNTIME__: 'false' }, // src/shared/product.ts: the tests run the full build's code; a Runtime branch takes `runtime` as a parameter
   test: {
     environment: 'node', include: ['src/**/*.test.ts', 'tests/bench/**/*.test.ts', 'tests/spike/**/*.test.ts'], exclude, globals: true,
     // Many tests open real base files (lock, journal, synchronous=FULL; src/main, src/shared/expr/sql): under a full parallel run,

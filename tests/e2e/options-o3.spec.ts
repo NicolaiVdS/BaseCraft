@@ -3,7 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launchApp } from './helpers';
+import { launchApp, seedBase } from './helpers';
 
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const settingsFile = (dir: string) => { try { return JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')); } catch { return {}; } };   // absent until the first write
@@ -155,8 +155,9 @@ test('an emptied AutoIndex list is stored empty and stays empty', async () => {
 });
 
 test('Runtime: no « Concepteurs d\'objets », no « Impression »', async () => {
-  const { app, page } = await launchApp({ env: FR, runtime: true });
+  const { app, page } = await launchApp({ env: FR, runtime: true, args: [seedBase('o3-rt')] });
   try {
+    await page.getByTestId('ribbon-tab-file').click();
     await page.getByTestId('bs-options').click();
     expect(await cats(page)).toEqual(['opt-cat-general', 'opt-cat-datasheet', 'opt-cat-client', 'opt-cat-quickAccess', 'opt-cat-ribbon', 'opt-cat-trust']);
     await page.getByTestId('opt-cat-client').click();

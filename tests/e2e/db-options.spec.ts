@@ -375,10 +375,10 @@ test('compact on close in the Runtime (G2): the file shrinks and the backup goes
   const { app, page } = await launchApp({ runtime: true, args: [path], env: FR });
   try {
     await closeBase(page);
-    expect(existsSync(`${path}.lock`)).toBe(false);
-    expect(size(path)).toBeLessThan(before / 2);
-    expect(backups(path)).toEqual([]);
-    expect(texts(path)).toEqual(['Dupont']);
+    expect(existsSync(`${path}r.lock`)).toBe(false);
+    expect(size(`${path}r`)).toBeLessThan(before / 2);  // compacting the .basecraftr replaces its file: the link to the .basecraft is gone
+    expect(backups(`${path}r`)).toEqual([]);
+    expect(texts(`${path}r`)).toEqual(['Dupont']);
   } finally {
     await app.close();
   }

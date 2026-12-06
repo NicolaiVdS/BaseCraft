@@ -2,6 +2,7 @@
 import { app, clipboard, ipcMain, nativeTheme, safeStorage, session, shell, type BrowserWindow } from 'electron';
 import { isSortOrder } from '../shared/sort-orders';
 import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,24 +17,27 @@ import { isUiLanguage, resolveUiLanguage } from '../shared/i18n';
 import { catalogs } from '../shared/i18n/catalogs';
 import { regionTag } from '../shared/locale-format';
 import { readNavOptions } from '../shared/nav-view';
-import { RUNTIME, RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
-import { FILE_EXTENSION } from './db/file-format';
+import { RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
+import { FILE_EXTENSION, openBaseFile } from './db/file-format';
+import { exportToAccdb } from './export/access-build';
+import { credentialsFrom } from './export/credentials';
 import { backupName } from './backup-name';
 import { HEARTBEAT_MS, keepAlive, releaseIfOurs } from './db/lock';
 import { isDesignChannel } from './design-channels';
+import { WRITE_CHANNELS } from './write-channels';
 import { pickSpellLanguage, startWinSpell, winSpellTags, type WinSpell } from './spellcheck';
 import { powershellPath } from './import/access-export';
 import { hasAccessSignature } from './links/access';
 import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type OpenSourceKind } from './open-formats';
 import { DbHost, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
-import { accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
+import { accessBuildScript, accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
 import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
-  relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
+  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
+  relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
 import { viaTemp } from './exchange/atomic-file';
@@ -45,6 +49,8 @@ import { inBaseFolder, readLinkedPictures } from './linked-picture';
 import { readThmx } from './thmx';
 import { readUserThemes, removeUserTheme, saveUserTheme } from './user-themes';
 import { CredentialStore, refusedKey } from './credentials';
+import { ServeManager } from './serve/serve-manager';
+import { serveArgs } from './serve/serve-args';
 import { ApprovalStore, contentState, effectiveTrust, enabledAfterOwnWrite, isNetworkPath, readTrustConfig, systemTrustPath, trustsFile, type TrustConfig } from './trust';
 
 let mainWindow: () => BrowserWindow | null = () => null;
@@ -53,13 +59,17 @@ let settings: AppSettings;
 /** The open base: its data process (db-host). The main process never opens SQLite itself. */
 let host: DbHost | null = null;
 let closing: Promise<void> = Promise.resolve();
+/** G8: this application's web server (File > Share > Serve on the network). Created by registerIpc; stops with the base. */
+let serve: ServeManager | undefined;
+/** The channels that write the base: see write-channels.ts. */
+const WRITES = WRITE_CHANNELS;
 /** Linked-file locks (C1 R4) a stopped data process held under this opening: its restart adopts them on first use (same session
  *  id), and until then (or if it never uses them) this process beats and releases them. */
 const carried = new WeakMap<DbHost, string[]>();
 const linkedLocks = (h: DbHost): string[] => [...new Set([...(carried.get(h) ?? []), ...(h.state.linkedLocks ?? [])])];
 /** Removes every lock of this opening a killed or closed data process may have left: the base's and its linked files'. */
 const releaseLocks = (h: DbHost): void => {
-  for (const p of [h.state.path, ...linkedLocks(h)]) releaseIfOurs(p, h.opened.sessionId); // state.path: the Runtime's local copy (C3 R14)
+  for (const p of [h.state.path, ...linkedLocks(h)]) releaseIfOurs(p, h.opened.sessionId); // state.path: a runtime base's local copy (C3 R14)
 };
 export const closeVeto = new CloseVeto();
 /** This user's approvals and the administrator's trusted folders (trust.ts), set up once in registerIpc. */
@@ -105,6 +115,7 @@ function appInfo(): AppInfo {
 function broadcast(s: SessionState | null): void {
   const w = mainWindow();
   if (w && !w.isDestroyed()) w.webContents.send(CH.baseStateChanged, s);
+  if (s) serve?.stateChanged(); else void serve?.baseClosed();
 }
 
 /** The base's own zoom (Default Zoom, percent), while the base is open: it wins over the workstation's interface zoom, which it never changes. */
@@ -177,7 +188,8 @@ export function closeBase(): Promise<void> {
   host = null;
   stamped = null; // R10: the next data process's first stamp is a baseline again
   const before = closing;
-  closing = compactOnClose(compactingSession(h), h.state, (p) => rmSync(p, { force: true }))
+  const stopServing = serve?.baseClosed() ?? Promise.resolve(); // the browsers are warned and cut before the data process goes
+  closing = stopServing.then(() => compactOnClose(compactingSession(h), h.state, (p) => rmSync(p, { force: true })))
     .then(() => h.close()).catch(console.error).finally(() => releaseLocks(h)).then(() => before);
   broadcast(null);
   return closing;
@@ -191,6 +203,7 @@ export function abandonBase(): void {
   host = null;
   stamped = null;
   void h.kill();
+  void serve?.stop('shutdown');
   releaseLocks(h);
 }
 
@@ -201,6 +214,7 @@ function hostCrashed(h: DbHost): void {
   host = null;
   stamped = null;
   releaseLocks(h);
+  void serve?.stop('data process ended'); // the browsers are told, then cut
   broadcast(null);
   const w = mainWindow();
   if (w && !w.isDestroyed()) w.webContents.send(CH.baseHostCrashed);
@@ -214,7 +228,7 @@ function sharedOptions(): HostOpen['shared'] {
   return { openMode, updateRetries, updateRetryMs, ...(settleMs !== undefined && Number.isFinite(settleMs) ? { settleMs } : {}) };
 }
 
-/** The Runtime's local copies of front-ends on a share (C3 R14); the e2e seam names a local folder that counts as a share for
+/** A runtime base's local copies of front-ends on a share (C3 R14); the e2e seam names a local folder that counts as a share for
  *  the copy alone (never packaged). */
 function frontEndCopies(path: string): Pick<HostOpen, 'frontEndCache' | 'frontEndNetworkDirs'> {
   if (!isRuntimeBase(path)) return {};
@@ -464,6 +478,7 @@ async function cancelCall(): Promise<void> {
     // R12: a server statement cancelled, or the call answered meanwhile (the next call, maybe a row save, is never killed),
     // or the base closed meanwhile: no kill. DbHost.stop re-checks in the kill's own tick.
     if (!(await h.stop(id, INTERRUPT_WAIT_MS, () => host === h))) return;
+    void serve?.stop('data process restarted'); // its sessions were attached to the process that was just ended
     try {
       const n = await startHost(h.opened.path, false, h.opened.sessionId);
       carried.set(n, linkedLocks(h));
@@ -498,10 +513,10 @@ const isReadOnly = (e: unknown) => e instanceof Error && e.name === 'ReadOnlyErr
 type TableOpResult = OpResult | SaveTableResult | RelationResult | LinkResult | { ok: true; count: number };
 /** A design write: a read-only base resolves readOnly (`names` empty: LinkResult's, PF10). */
 const tableOp = async (fn: () => Promise<TableOpResult>): Promise<TableOpResult> => {
-  try { return await fn(); } catch (e) { if (isReadOnly(e)) return { ok: false, reason: 'readOnly', names: [] }; throw e; }
+  try { const r = await fn(); serve?.notifyWrite(); return r; } catch (e) { if (isReadOnly(e)) return { ok: false, reason: 'readOnly', names: [] }; throw e; }
 };
 const rowWrite = async <T>(fn: () => Promise<T>): Promise<T> => {
-  try { return await fn(); } catch (e) { throw isReadOnly(e) ? new Error('bc:readOnly') : e; }
+  try { const r = await fn(); serve?.notifyWrite(); return r; } catch (e) { throw isReadOnly(e) ? new Error('bc:readOnly') : e; }
 };
 
 /** After an import: the code it brought (macros, modules, event properties, action queries) is not this user's own writing (R5
@@ -584,17 +599,16 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   // The native popups (<select> lists, menus, scroll bars) follow the app's theme, not Windows'.
   nativeTheme.themeSource = settings.theme;
   const handle = (ch: string, fn: (...args: unknown[]) => unknown) => {
-    if (RUNTIME && isDesignChannel(ch)) return; // BaseCraft Runtime cannot design: no handler, so a call rejects (R5)
     ipcMain.handle(ch, (e, ...args) => {
       const w = mainWindow();
       if (!w || e.sender !== w.webContents) throw new Error('Unauthorized IPC sender');
       // after an opening or a restart (Stop) in progress: the command-line base, a call issued just after Stop
       // M6; the link dialog's typed login, refused, leaves the key's credential as it was (RemoteSources.probe)
       return baseOps.then(() => {
-        // The rule is the Runtime build's own (design-channels.ts): the same channels stay open for a .basecraftr base (data entry, exports,
+        // The rule is design-channels.ts's: the same channels stay open for a .basecraftr base (data entry, exports,
         // nav options, themes, saved exports…), classified by design-channels.test.ts. Per call: the open base changes under a running window.
         if (isDesignChannel(ch) && isRuntimeBase(host?.opened.path)) throw new Error('bc:runtimeBase'); // a .basecraftr base cannot be designed
-        return fn(...args);
+        return Promise.resolve(fn(...args)).then((r) => { if (WRITES.has(ch)) serve?.notifyWrite(); return r; }); // one place for every write: the browsers refresh
       }).catch((err: unknown) => { if (ch !== CH.linksInspectServer) forgetRefused(err); throw err; });
     });
   };
@@ -688,7 +702,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return p === null ? null : openBase(p, true);
   });
   handle(CH.baseOpen, async (p) => {
-    // the foreign formats depend on the base open now (none open: offered); a runtime window (.basecraftr or the Runtime build) offers none
+    // the foreign formats depend on the base open now (none open: offered); a runtime window (.basecraftr) offers none
     const runtime = isRuntimeBase(host?.opened.path);
     const c = catalog();
     const names = runtime ? null : { access: c.link.filterAccess, excel: c.exchange.excelFilter, text: c.importText.filterText, sqlite: c.link.filterSqlite, all: c.importText.filterAll };
@@ -712,7 +726,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return openBase(p);
   });
   // Save for runtime: a checked copy as `.basecraftr`; the base stays open (the copy is for the users, not for the designer).
-  handle(CH.baseSaveRuntime, async () => {
+  const runtimeCopy = async (): Promise<string | null> => {
     need();
     const current = host!.opened.path;
     const p = await pickSavePath(basename(current, FILE_EXTENSION) + RUNTIME_EXTENSION, await startDir(), RUNTIME_EXTENSION);
@@ -721,7 +735,36 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     await whenIdle();
     await need().saveCopy(p);
     return p;
+  };
+  handle(CH.baseSaveRuntime, async () => runtimeCopy());
+  // G2 Publish for web: the whitelist is saved into the designer's base (it keeps it), then the copy is made as Save for runtime.
+  // G8: Serve on the network. The panel's calls; the arguments are checked in serve-args.ts.
+  serve = new ServeManager({
+    dir: join(dir, 'web-serve'), appVersion: app.getVersion(), region: region(),
+    clientDir: app.isPackaged ? join(process.resourcesPath, 'web-client') : join(__dirname, '../../out-web/client'),
+    pythonDir: app.isPackaged ? join(process.resourcesPath, 'python') : join(__dirname, '../../build/python'),
+    // the browsers' calls follow the open data process (a Stop restarts it) and only for the base that was served
+    link: () => { const h = host; if (!h) return null; const path = h.opened.path; return { path, state: () => host?.state ?? h.state, call: (m, a) => { if (!host || host.opened.path !== path) throw new Error('bc:noBase'); return (host.session as unknown as Record<string, (...x: unknown[]) => Promise<unknown>>)[m]!(...a); } }; },
+    onRemoteWrite: () => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.baseDataChanged); },
   });
+  handle(CH.serveStatus, () => serve!.status());
+  handle(CH.serveStart, (p, b) => serve!.start(serveArgs.start(p, b)));
+  handle(CH.serveStop, () => serve!.stop());
+  handle(CH.serveAccounts, () => serve!.listAccounts());
+  handle(CH.serveAccount, async (op, name, arg, roles) => {
+    const c = serveArgs.account(op, name, arg, roles);
+    if (c.op === 'add') await serve!.addAccount(c.name, c.password, c.roles);
+    else if (c.op === 'password') await serve!.setPassword(c.name, c.password);
+    else if (c.op === 'roles') serve!.setRoles(c.name, c.roles);
+    else if (c.op === 'disable') serve!.setDisabled(c.name, c.disabled);
+    else serve!.removeAccount(c.name);
+    return serve!.listAccounts();
+  });
+  handle(CH.serveAudit, (n) => serve!.auditTail(serveArgs.count(n)));
+  handle(CH.serveReadiness, () => serve!.readiness());
+  handle(CH.serveSaveWhitelist, async (a) => { const w = webAppArg(a); await rowWrite(() => need().saveWebApp(w)); });
+  handle(CH.webAppGet, () => need().webApp());
+  handle(CH.webAppPublish, async (a) => { const app = webAppArg(a); await rowWrite(() => need().saveWebApp(app)); return runtimeCopy(); });
   // Back Up Database (Access's Save As page): <name>_YYYY-MM-DD.basecraft beside the base, a checked copy; the base stays open.
   handle(CH.baseBackup, async () => {
     need();
@@ -732,6 +775,22 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     await whenIdle();
     await need().saveCopy(p);
     return p;
+  });
+  // Save As > Access Database (.accdb): a checked copy of the base is read (never the live file) and built with Access, hidden; no Access: the export folder.
+  handle(CH.baseExportAccdb, async () => {
+    need();
+    const current = host!.opened.path;
+    const p = await pickSavePath(basename(current, FILE_EXTENSION) + '.accdb', await startDir(), '.accdb');
+    if (p === null) return null;
+    await whenIdle();
+    const dir = mkdtempSync(join(tmpdir(), 'bcexport-src-'));
+    let db: DatabaseSync | undefined;
+    try {
+      const copy = join(dir, 'copy' + FILE_EXTENSION);
+      await need().saveCopy(copy);
+      db = openBaseFile(copy, 'readOnly', app.getVersion()).db;
+      return await exportToAccdb({ db, source: basename(current), target: p, script: accessBuildScript(), opts: { credentialFor: credentialsFrom(credentials) } });
+    } finally { try { db?.close(); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } }
   });
   // Compact and Repair (A6): the renderer has closed every document; a read-only session rejects (ReadOnlyError).
   handle(CH.baseCompact, async () => {
@@ -867,7 +926,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const w = mainWindow();
     if (w && !w.isDestroyed()) w.webContents.send(CH.baseThemeChanged);
   });
-  // Shared image gallery (F3): reads allowed read-only; writes are design channels (the Runtime has no handler) and broadcast.
+  // Shared image gallery (F3): reads allowed read-only; writes are design channels (a runtime base has no handler) and broadcast.
   handle(CH.resourcesList, () => need().listResources());
   handle(CH.resourcesPickFile, async () => {   // kept relative to the base's folder, where a linked picture must be
     const p = await pickPicturePath(catalog().dialog.pictureFilter);
@@ -932,7 +991,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.importSaveSpec, (n, s) => rowWrite(() => need().saveImportSpec(nameArg(n), importSpec(s))));
   handle(CH.importDeleteSpec, (n) => rowWrite(() => need().deleteImportSpec(lookupName(n))));
 
-  // Linked tables (C1). Design (absent from the Runtime) but refresh (R15). The session refuses the front-end itself (self).
+  // Linked tables (C1). Design (absent from a runtime base) but refresh (R15). The session refuses the front-end itself (self).
   handle(CH.linksPick, async (k) => {
     const c = catalog().link;
     const p = await pickLinkPath({ basecraft: c.filterBasecraft, sqlite: c.filterSqlite, access: c.filterAccess, text: catalog().importText.filterText, excel: catalog().exchange.excelFilter, all: catalog().importText.filterAll }, linkKindOrUndefined(k));
@@ -945,9 +1004,9 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.linksRefresh, (n) => need().refreshLinks(nameList(n)));
   handle(CH.linksRelink, (n, p) => { const names = nameList(n); const path = linkPath(p, chosenLinks); return tableOp(() => need().relink(names, path)); });
   handle(CH.linksConvert, (n) => tableOp(() => need().convertLink(lookupName(n))));
-  // C2 R7: data (the Runtime unlocks too); the session accepts a source of the front-end or the picked file only.
+  // C2 R7: data (a runtime base unlocks too); the session accepts a source of the front-end or the picked file only.
   handle(CH.linksUnlock, (p, pw) => { const path = unlockPath(p); return need().unlockAccess(path, accessPassword(pw), chosenLinks.has(path) || chosenBackEnds.has(path)); });
-  // C4 R10: data too (the Runtime logs in). The password goes to the data process and the store, never back to the renderer.
+  // C4 R10: data too (a runtime base logs in). The password goes to the data process and the store, never back to the renderer.
   handle(CH.linksLogin, async (k, u, pw, r) => {
     const key = serverKey(k); const odbc = ODBC_KEY.test(key); const remember = bool(r);
     // an ODBC source may take no login at all (a DuckDB or SQLite DSN): empty user and password are answers
@@ -1089,7 +1148,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.exchangeExportExcel, (s, name) => runExport(exportSource(s), null, lookupName(name)));
   handle(CH.exchangeExportExcelTo, (s, p) => runExportTo(exportSource(s), excelOutputPath(p)));
   handle(CH.exchangeExportMarkup, (s, format, name) => runExport(exportSource(s), null, lookupName(name), markupFormat(format)));
-  // F4: the saved exports live in the base's options (the Runtime keeps them too, as it keeps the exports)
+  // F4: the saved exports live in the base's options (a runtime base keeps them too, as it keeps the exports)
   handle(CH.exchangeSavedList, () => need().savedExports());
   handle(CH.exchangeSavedSave, (n, e) => rowWrite(() => need().saveSavedExport(nameArg(n), savedExport(e))));
   handle(CH.exchangeSavedDelete, (n) => rowWrite(() => need().deleteSavedExport(lookupName(n))));

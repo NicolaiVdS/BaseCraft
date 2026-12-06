@@ -214,7 +214,7 @@ for row in db.open_recordset("Commandes"):
 | `rs.to_pandas()` | All rows as a `pandas.DataFrame`. pandas is loaded for you. |
 | `rs.move_first()`, `move_last()`, `move_next()`, `move_previous()`, `rs.eof`, `rs.bof`, `rs.record_count`, `rs["Name"]` | A cursor as in Access DAO: the recordset starts on its first row; `eof` is true after the last one. Independent of the `for` loop. |
 | `rs.edit()`, `rs.add_new()`, then `rs["Name"] = v` and `rs.update()` or `rs.cancel_update()`; `rs.delete()` | Changes the current row, or adds one, in the DAO way. Setting a field outside `edit()` / `add_new()` or moving with an edit open raises an error. After `delete()` there is no current row until you `move_next()` (which goes to the row that followed). A new row is added at the end and the cursor stays where it was. |
-| `db.execute(sql, params=None)` | Runs an action query (INSERT, UPDATE, DELETE...) without confirmation and returns the number of records. A SELECT raises an error. |
+| `db.execute(sql, params=None)` | Runs an action query (INSERT, UPDATE, DELETE...) without confirmation and returns the number of records. A SELECT raises an error. `sql` can also be the name of a saved action query: `db.execute("PurgeOld", {"cutoff": d})` (the form a web application allows, which refuses SQL text; Publish for web converts SQL text to it). |
 | `q = db.query_def("Name")`, `q.parameters["p"] = v`, `q.open_recordset()` | A saved query and the values of its parameters, as `CurrentDb.QueryDefs("Name")` in Access: set the parameters (by name, with or without brackets, without regard to case), then open it. The same as `db.open_recordset("Name", {"p": v})`. A name that is no saved query raises its error when the recordset is opened. |
 
 ```python
@@ -234,7 +234,7 @@ Writes follow the rules of the interface: a required field, a validation rule or
 
 When Python fails in an event, BaseCraft shows the **Python Error** box: the error type and message, `Module Calculs, line 3`, and the full traceback in a collapsible section. **Debug** opens the module in the editor with the cursor on that line, the line marked and the message in the bar under the editor. **End** closes the box. The event is cancelled when it can be.
 
-Ctrl+Break stops the innermost running call, so a runaway button in a dialog form can be stopped while the caller keeps waiting and the dialog stays usable. A **RunCode** failure is the macro action's failure: handle it with *OnError*, or the Action Failed box appears, with **Debug** when the cause is a Python error. In the Runtime, which has no module editor, the box has no **Debug** button.
+Ctrl+Break stops the innermost running call, so a runaway button in a dialog form can be stopped while the caller keeps waiting and the dialog stays usable. A **RunCode** failure is the macro action's failure: handle it with *OnError*, or the Action Failed box appears, with **Debug** when the cause is a Python error. In runtime mode, which has no module editor, the box has no **Debug** button.
 
 ### Your functions in expressions
 
@@ -337,7 +337,7 @@ In the module editor, typing `forms.`, `forms["`, `reports.`, `reports["` offers
 
 ## View Code
 
-On a form or report in Design or Layout view, the **View Code** button of the ribbon opens the module of the function used by the selected control's event (or by the form's event, when nothing is selected), with the cursor on its `def`. With no function bound, it opens the object's code-behind module, creating it. It does not exist in the Runtime.
+On a form or report in Design or Layout view, the **View Code** button of the ribbon opens the module of the function used by the selected control's event (or by the form's event, when nothing is selected), with the cursor on its `def`. With no function bound, it opens the object's code-behind module, creating it. It does not exist in runtime mode.
 
 ## What Python cannot do
 
@@ -357,13 +357,13 @@ A database with no active content at all (nothing that would need to be enabled)
 
 Macros, modules and event code brought by an import (from an Access file, for instance) are received, not written by you: unless the database sits in a trusted folder, the security bar appears as soon as the import ends, and nothing of it runs until you click **Enable Content**.
 
-## BaseCraft Runtime
+## Runtime mode
 
-The Runtime, which runs a database without design access, includes the Python engine, so modules, events and Python functions in expressions keep working there, on Windows (checked) and Linux (built by CI, not yet confirmed). It has no module editor, no Immediate window, no builders and no **View Code**. A Python error shows its box without **Debug**.
+In runtime mode (a `.basecraftr` base), modules, events and Python functions in expressions keep working. Runtime mode has no module editor, no Immediate window, no builders and no **View Code**. A Python error shows its box without **Debug**.
 
 ## Size and memory
 
-Python adds about **21.3 MB** of files to BaseCraft (the Python core 13.4 MB, numpy 3.0 MB, pandas 4.2 MB, and three small helper packages for pandas). The Windows installers measured for this release are 130.3 MB (BaseCraft) and 130.0 MB (BaseCraft Runtime).
+Python adds about **21.3 MB** of files to BaseCraft (the Python core 13.4 MB, numpy 3.0 MB, pandas 4.2 MB, and three small helper packages for pandas). The Windows installer measured for this release is 130.3 MB.
 
 BaseCraft itself starts as fast as before: Python is loaded only when needed. Loading Python's core adds about 130 MB of memory to the window; importing pandas adds about 150 MB more (measured in the test window with the editor and Immediate window open, so these are upper bounds for Python alone). When a database with modules is opened and content is enabled, BaseCraft prepares Python in the background a couple of seconds after opening, so that the first call is quick.
 

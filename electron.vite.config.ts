@@ -1,6 +1,5 @@
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
-import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { DESIGNER_MODULES } from './src/shared/designer-modules';
@@ -28,19 +27,16 @@ function glidePatch(name: string, file: string, patch: (code: string) => string 
   };
 }
 
-/** B5: the renderer bundle checked both ways once written — the Runtime's holds no designer module, the full one holds them all
- *  (a renamed or moved designer must be renamed in DESIGNER_MODULES, or the Runtime check would pass on a stale name). */
-function designerGuard(runtime: boolean) {
+/** B5: the renderer bundle checked once written: it holds every designer module (a renamed or moved designer must be renamed in DESIGNER_MODULES). */
+function designerGuard() {
   return {
     name: 'designer-guard',
     apply: 'build' as const,
     generateBundle(this: { error(msg: string): never }, _: unknown, bundle: Record<string, { type: string; moduleIds?: string[] }>) {
       const ids = new Set(Object.values(bundle).flatMap((c) => (c.type === 'chunk' ? c.moduleIds ?? [] : []))
         .map((id) => relative(process.cwd(), id.split('?')[0]!).replace(/\\/g, '/')));
-      const hits = DESIGNER_MODULES.filter((m) => ids.has(m));
       const missing = DESIGNER_MODULES.filter((m) => !ids.has(m));
-      if (runtime && hits.length) this.error('Designer modules in the Runtime bundle: ' + hits.join(', '));
-      if (!runtime && missing.length) this.error('DESIGNER_MODULES lists modules the full bundle lacks: ' + missing.join(', '));
+      if (missing.length) this.error('DESIGNER_MODULES lists modules the full bundle lacks: ' + missing.join(', '));
     },
   };
 }
@@ -85,40 +81,27 @@ const pythonGuard = {
   },
 };
 
-// The Runtime build (--mode runtime, B5): the same sources with the designers removed, in out-runtime/ (out/ stays the full build's).
-// Once main is built, the folder gets its package.json and icon (scripts/runtime-stage.mjs): `electron out-runtime` then runs as packaged.
-const runtimeStage = {
-  name: 'runtime-stage',
-  apply: 'build' as const,
-  closeBundle() { execFileSync(process.execPath, ['scripts/runtime-stage.mjs'], { stdio: 'inherit' }); },
-};
-
-export default defineConfig(({ mode }) => {
-  const runtime = mode === 'runtime';
-  const define = { __BC_RUNTIME__: JSON.stringify(runtime) }; // src/shared/product.ts
-  const outDir = (part: string) => (runtime ? { outDir: `out-runtime/${part}` } : {});
+export default defineConfig(() => {
   return {
     // db-host: the data process (utilityProcess.fork of out/main/db-host.js), the only one that opens SQLite
     // jszip (xlsx, thmx) and mdb-reader (C2, Access files) are bundled (the packaged app has no node_modules)
     // pg (C4) and tedious (C5) are bundled too, each in its own chunk loaded on first use (lazyDriverGuard)
     // `mdb-reader-database`: mdb-reader's Database class (its exports map hides it), for the pages of an encrypted .accdb (access-file-structure.ts); pinned 3.2.0
-    main: { define, resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js') } }, plugins: [pythonAssets, lazyDriverGuard, ...(runtime ? [runtimeStage] : [])], build: { ...outDir('main'), externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
+    main: { resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js') } }, plugins: [pythonAssets, lazyDriverGuard], build: { externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
       input: { index: 'src/main/index.ts', 'db-host': 'src/main/db-host/host.ts' },
       // pg requires pg-native (native bindings) only through its `native` getter, which BaseCraft never reads
       external: ['pg-native'],
     } } },
     // sandbox: true impose un preload empaqueté en CJS
-    preload: { define, build: { ...outDir('preload'), rollupOptions: { output: { format: 'cjs', entryFileNames: '[name].js' } } } },
-    renderer: { root: 'src/renderer', define, build: outDir('renderer'),
+    preload: { build: { rollupOptions: { output: { format: 'cjs' as const, entryFileNames: '[name].js' } } } },
+    renderer: { root: 'src/renderer',
       // dev: the isolation bc-app:// gives in production (SharedArrayBuffer for the Python bridge)
       server: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
       // the Python worker chunk keeps a stable name: app-protocol.ts gives assets/python-worker-*.js its CSP
       worker: { rollupOptions: { output: { entryFileNames: 'assets/python-worker-[hash].js', chunkFileNames: 'assets/python-worker-[hash].js' } } },
-      // the designers' single way in (src/renderer/design/entry.ts) is the Runtime's design-free one
-      ...(runtime ? { resolve: { alias: [{ find: /^(.*)\/design\/entry$/, replacement: '$1/design/entry.runtime' }] } } : {}),
       plugins: [
         react(),
-        designerGuard(runtime),
+        designerGuard(),
         {
           // dev seulement : le préambule React Refresh est inline et le HMR utilise un WebSocket
           name: 'dev-csp',

@@ -11,10 +11,12 @@ export type HostEvent = { event: 'stateChanged'; state: SessionState } | ({ even
 export interface HostOpen { path: string; create: boolean; /** The new base's sort order (Options › General). */ sortOrder?: SortOrderId; appVersion: string; region: string; sessionId: string;
   /** Shared-data settings of the workstation (C3 R7, R11); `settleMs` is the e2e seam of R5. */
   shared: { openMode: 'shared' | 'exclusive'; updateRetries: number; updateRetryMs: number; settleMs?: number };
-  /** The Runtime's <userData>/front-ends: a front-end on a share opens from its local copy there (C3 R14). */
+  /** A runtime base's <userData>/front-ends: a front-end on a share opens from its local copy there (C3 R14). */
   frontEndCache?: string;
   /** e2e only (unpackaged + BASECRAFT_E2E=1): folders whose front-ends count as on a share for that copy alone. */
   frontEndNetworkDirs?: string[];
+  /** G1 (the web server, src/server): the published file is opened shared and read-only, with no lock (SessionDeps.web). */
+  web?: true;
   /** e2e only (unpackaged + BASECRAFT_E2E=1 + BASECRAFT_E2E_FAKE_SERVER=1): server sources read the fake connector (C4). */
   fakeServer?: true;
   /** D1: resources/odbc.ps1 (Windows), main's own path: the ODBC links read through it at login and Refresh Link. */
@@ -35,7 +37,7 @@ export const HOST_METHODS: ReadonlySet<string> = new Set<keyof Session>([
   'listObjects', 'getObject', 'saveObject', 'renameObject', 'deleteObject', 'copyObject', 'setDescription', 'autoCorrectDependents', 'applyProperties',
   'describeSource', 'pageSource', 'chartData', 'saveSource', 'autoLookup', 'actionCount', 'runAction',
   'activeContent', 'setContentEnabled', 'dbUuid',
-  'startup', 'saveStartup', 'sortOrder', 'setSortOrder', 'navOptions', 'saveNavOptions', 'baseTheme', 'saveBaseTheme', 'applyThemeToAll',
+  'startup', 'saveStartup', 'webApp', 'saveWebApp', 'sortOrder', 'setSortOrder', 'navOptions', 'saveNavOptions', 'baseTheme', 'saveBaseTheme', 'applyThemeToAll',
   'listResources', 'getResources', 'addResource', 'replaceResource', 'removeResource',
   'exportText',
   'exportRowCount',
@@ -54,6 +56,6 @@ export const HOST_METHODS: ReadonlySet<string> = new Set<keyof Session>([
 /** R16: the HOST_METHODS that only read (retried once on a transient SQLITE_CORRUPT). */
 export const READ_METHODS: ReadonlySet<string> = new Set<keyof Session>([
   'listTables', 'tableDesign', 'dataMacros', 'count', 'page', 'lookup', 'attachmentList', 'attachmentGet', 'attachmentPreview', 'attachmentFaces', 'cascadeChildren', 'listRelations', 'relationsLayout',
-  'describeSource', 'pageSource', 'chartData', 'autoLookup', 'actionCount', 'listObjects', 'getObject', 'importSpecs', 'savedExports', 'savedImports', 'startup', 'sortOrder', 'baseTheme', 'listResources', 'getResources', 'autoCorrectDependents',
+  'describeSource', 'pageSource', 'chartData', 'autoLookup', 'actionCount', 'listObjects', 'getObject', 'importSpecs', 'savedExports', 'savedImports', 'startup', 'webApp', 'sortOrder', 'baseTheme', 'listResources', 'getResources', 'autoCorrectDependents',
   'activeContent', 'dbUuid', 'dataStamp',
 ]);

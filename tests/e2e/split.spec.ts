@@ -59,7 +59,7 @@ test('C3: Database Tools › Split Database moves the tables to a shared data fi
     await app.close();
   }
 
-  // BaseCraft Runtime has no Split Database (B5: SplitDialog.tsx is a designer module)
+  // a .basecraftr base has no Split Database (B5: SplitDialog.tsx is a designer module)
   ({ app, page } = await launchApp({ runtime: true, args: [front], env, userDataDir }));
   try {
     await expect(page.getByTestId('ribbon-tab-home')).toBeVisible();

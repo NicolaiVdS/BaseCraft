@@ -112,9 +112,7 @@ Wie die `.accdr`-Datei von Access wird eine Datenbank, die mit der Erweiterung *
 
 Der Laufzeitmodus verhindert Entwurfsänderungen; die Daten schützt er nicht. Eine `.basecraftr`-Datei bleibt eine gewöhnliche SQLite-Datenbank, und sofern die Datenbank ihn nicht ausblendet, listet der Navigationsbereich alle Objekte auf. In Access benennen Sie `.accdb` in `.accdr` um; in BaseCraft verwenden Sie Datei › Für Laufzeit speichern, was eine geprüfte Kopie schreibt (`VACUUM INTO`) und Ihre `.basecraft`-Datei für den Entwurf geöffnet lässt.
 
-#### BaseCraft Runtime (eigenständiges Produkt): ersetzt
 
-Das eigenständige Produkt **BaseCraft Runtime** (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) wird **durch BaseCraft und `.basecraftr` ersetzt**. Es wird in dieser Version noch veröffentlicht, damit Sie Ihre Benutzer umstellen können, und **danach nicht mehr veröffentlicht**. Es öffnet ebenfalls `.basecraftr`-Dateien (unter Windows erscheint es unter *Öffnen mit*, nie als Standard; unter Linux und macOS ist es eine sekundäre Anwendung für diese Dateien). Wechseln Sie jetzt zu `.basecraftr` und BaseCraft.
 ### Makros, Aktionsabfragen und vertrauenswürdige Ordner
 
 Makros und Aktionsabfragen in einer geöffneten Datenbank sind deaktiviert, bis Sie in der Sicherheitsleiste auf **Inhalt aktivieren** (« Activer le contenu ») klicken oder bis sich die Datei in einem Ordner befindet, dem ein Administrator vertraut. Vor 0.3 erstellte Datenbanken, die bereits gespeicherte Aktionsabfragen enthalten, fragen einmalig nach.
@@ -144,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

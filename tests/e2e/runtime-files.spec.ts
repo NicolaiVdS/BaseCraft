@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { BasecraftApi } from '../../src/shared/api';
 import { saveObject } from '../../src/main/db/objects';
@@ -9,7 +9,7 @@ import { seedSales } from '../../src/main/query/test-db';
 import { clients } from '../../src/shared/test-fixtures';
 import { launchApp, seedBase } from './helpers';
 
-// What BaseCraft Runtime does with the files and the lock it shares with the full application, and with design calls (B5, R5, R6, R10).
+// What a .basecraftr base does with the files and the lock it shares with the full application, and with design calls (B5, R5, R6, R10).
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 type Win = { basecraft: BasecraftApi };
@@ -23,26 +23,11 @@ function edit(base: string, sql: string): void {
 const OLDER = "DROP TABLE bc_attachments; DROP TABLE bc_resources; DROP TABLE bc_links; DROP TABLE bc_sources; DROP TABLE bc_objects; UPDATE bc_meta SET value='1' WHERE key='format_minor'"; // a 1.1 base, as A2 wrote it
 const state = (page: Page) => page.evaluate(() => (window as unknown as Win).basecraft.base.state());
 
-test('an older base: the Runtime refuses it and leaves it untouched; the full application migrates it', async () => {
+test('an older .basecraft base is migrated by the full application', async () => {
   const base = seedBase('ancienne', (db) => { createTable(db, clients); });
   edit(base, OLDER);
   const before = readFileSync(base);
-  const listing = readdirSync(dirname(base));
-  // Given on the command line (as a double-click does), then asked for again through the Backstage: the same dialog both times.
-  const rt = await launchApp({ runtime: true, args: [base], waitOpen: false, env: { ...FR, BASECRAFT_E2E_OPEN_PATH: base } });
-  try {
-    await expect(rt.page.getByTestId('modal')).toContainText(fr.dialog.error.needsDesigner);
-    await rt.page.getByTestId('modal-btn-ok').click();
-    await expect(rt.page.getByTestId('modal')).toHaveCount(0);
-    await rt.page.getByTestId('bs-open').click();
-    await expect(rt.page.getByTestId('modal')).toContainText(fr.dialog.error.needsDesigner);
-    expect(await state(rt.page)).toBeNull();
-  } finally {
-    await rt.app.close();
-  }
-  expect(readFileSync(base)).toEqual(before); // no migration, no app_version stamp
-  expect(readdirSync(dirname(base))).toEqual(listing); // no backup, no lock left
-
+    // the .basecraftr side of this (refused, untouched) is basecraftr.spec.ts
   const full = await launchApp({ args: [base], env: FR });
   try {
     const s = (await state(full.page))!;
@@ -81,36 +66,22 @@ test('a newer major is refused with the full application\'s message; a newer min
   db.close();
 });
 
-test('one write lock across the two products: the second to open a base is read-only, whichever it is', async () => {
+test('one write lock per base: the second window to open a .basecraftr is read-only', async () => {
   const base = seedBase('partagee', (db) => createTable(db, clients));
   const held = { readOnly: true, readOnlyReason: 'heldByOther' };
-  // the full application first
-  const full = await launchApp({ args: [base], env: FR });
-  const rt = await launchApp({ runtime: true, args: [base], env: FR });
+  const first = await launchApp({ runtime: true, args: [base], env: FR });
+  const second = await launchApp({ runtime: true, args: [base], env: FR });
   try {
-    expect(await state(full.page)).toMatchObject({ readOnly: false });
-    expect(await state(rt.page)).toMatchObject(held);
-    await expect(rt.page.getByTestId('banner-readonly')).toBeVisible();
-    await expect(rt.page.getByTestId('banner-takeover')).toHaveCount(0); // the holder is alive
-    await expect(full.page.getByTestId('banner-readonly')).toHaveCount(0);
+    expect(await state(first.page)).toMatchObject({ readOnly: false });
+    expect(await state(second.page)).toMatchObject(held);
+    await expect(second.page.getByTestId('banner-readonly')).toBeVisible();
+    await expect(second.page.getByTestId('banner-takeover')).toHaveCount(0); // the holder is alive
+    await expect(first.page.getByTestId('banner-readonly')).toHaveCount(0);
   } finally {
-    await rt.app.close();
-    await full.app.close();
+    await second.app.close();
+    await first.app.close();
   }
-  expect(existsSync(`${base}.lock`)).toBe(false);
-  // the Runtime first
-  const rt2 = await launchApp({ runtime: true, args: [base], env: FR });
-  const full2 = await launchApp({ args: [base], env: FR });
-  try {
-    expect(await state(rt2.page)).toMatchObject({ readOnly: false });
-    expect(await state(full2.page)).toMatchObject(held);
-    await expect(full2.page.getByTestId('banner-readonly')).toBeVisible();
-    await expect(rt2.page.getByTestId('banner-readonly')).toHaveCount(0);
-  } finally {
-    await full2.app.close();
-    await rt2.app.close();
-  }
-  expect(existsSync(`${base}.lock`)).toBe(false);
+  expect(existsSync(`${base}r.lock`)).toBe(false);
 });
 
 test('a file marked read-only on disk opens read-only in the Runtime', async () => {
@@ -139,7 +110,7 @@ test('the Runtime rejects every design call and writes nothing, and keeps data e
     const b = (window as unknown as Win).basecraft;
     return { objects: await b.objects.list(), tables: (await b.tables.list()).map((t) => t.name) };
   });
-  const noHandler = /No handler registered/;
+  const noHandler = /bc:runtimeBase/;
   try {
     const before = await inventory();
     expect(before.objects).toHaveLength(1);
@@ -159,7 +130,7 @@ test('the Runtime rejects every design call and writes nothing, and keeps data e
         fourDigitYear: false, checkTruncatedNumbers: true, filterListIndexed: true, filterListNonIndexed: true, filterListMax: 1000,
         trackNameAutoCorrect: true, performNameAutoCorrect: true, logNameAutoCorrect: false, defaultZoom: 100, zoomDisabled: false, layoutView: true, filterListOdbc: false }))).rejects.toThrow(noHandler);
     expect(await inventory()).toEqual(before);
-    expect(await state(page)).toMatchObject({ path: base, readOnly: false }); // still open
+    expect(await state(page)).toMatchObject({ path: `${base}r`, readOnly: false }); // still open
 
     // data entry: reads, row writes and an action query
     expect(await page.evaluate(() => (window as unknown as Win).basecraft.rows.insert('Clients', { Nom: 'Nouveau', Ville: 'Nice' }))).toMatchObject({ ok: true });

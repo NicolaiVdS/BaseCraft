@@ -11,7 +11,6 @@ import { flattenControls, type ControlDef, type DesignDoc } from '../../shared/d
 import { effectiveProp } from '../../shared/design/properties';
 import { DocThemeProvider, useAppMode } from '../design/theme-context';
 import { activeDesign } from '../design/active';
-import { design as designBuild } from '../design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it   // null in BaseCraft Runtime: the layout question is a design one (saving goes through a design channel)
 import { toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { foldName, sameName, type FieldDef } from '../../shared/field-types';
 import { localeInfo } from '../../shared/locale-format';
@@ -277,7 +276,7 @@ function FormRunner(p: RunnerProps) {
 }
 
 function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name, mode, ancestors, embed }: RunnerProps) {
-  const design = designBuild && activeDesign();   // null for a runtime base (.basecraftr) as in the Runtime build
+  const design = activeDesign();   // null for a runtime base (.basecraftr)
   const { t, i18n: i18 } = useTranslation();
   const modal = useModal();
   const showError = useErrorDialog();

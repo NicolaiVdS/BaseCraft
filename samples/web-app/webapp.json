@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "title": "Help Desk",
+  "startForm": "F_Tickets",
+  "forms": [
+    { "name": "F_Tickets", "roles": ["*"], "rights": { "edit": true, "add": true, "delete": false } },
+    { "name": "F_Open", "roles": ["*"], "rights": { "edit": false, "add": false, "delete": false } }
+  ],
+  "reports": [
+    { "name": "R_Tickets", "roles": ["*"], "export": ["pdf", "csv", "xlsx"] }
+  ],
+  "macros": [],
+  "modules": [
+    { "name": "Form_F_Tickets", "roles": ["*"] }
+  ],
+  "tables": [
+    { "name": "hd_tickets", "read": ["*"], "insert": ["*"], "update": ["*"], "delete": [] },
+    { "name": "hd_customers", "read": ["*"], "insert": [], "update": [], "delete": [] }
+  ],
+  "queries": []
+}

@@ -1,5 +1,5 @@
 // Registre type de document + mode → vue. Chaque lot inscrit ses vues ici par registerDocumentView ; sans vue, « non disponible ».
-// Les vues des concepteurs (et la fenêtre Relations) s'inscrivent depuis design/entry.ts : absentes de BaseCraft Runtime (B5).
+// Les vues des concepteurs (et la fenêtre Relations) s'inscrivent depuis design/entry.ts : absentes d'une base runtime (B5).
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DatasheetView } from '../datasheet/DatasheetView';

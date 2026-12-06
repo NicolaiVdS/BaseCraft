@@ -1,6 +1,6 @@
 // Recette du lot C1 (fichiers liés) : une base frontale lie les tables d'un fichier de données BaseCraft, les lit et les modifie
 // par une feuille de données, un formulaire et son sous-formulaire, une requête paramétrée ; une requête sur deux sources est
-// refusée ; le fichier de données déplacé est retrouvé par le Gestionnaire de tables liées ; BaseCraft Runtime ouvre la frontale.
+// refusée ; le fichier de données déplacé est retrouvé par le Gestionnaire de tables liées ; un .basecraftr ouvre la frontale.
 import { test, expect, type Page } from '@playwright/test';
 import { copyFileSync, mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -242,7 +242,7 @@ test('recette C1: a front-end links a BaseCraft data file — datasheet, form an
     await app.close();
   }
 
-  // 8. BaseCraft Runtime opens the front-end: the form works on the links, Refresh Link answers, no Linked Table Manager
+  // 8. a .basecraftr opens the front-end: the form works on the links, Refresh Link answers, no Linked Table Manager
   ({ app, page } = await launchApp({ runtime: true, args: [front], env: FR }));
   try {
     const { s } = await martin(page);

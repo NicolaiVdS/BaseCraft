@@ -2,6 +2,7 @@
 // runs its calls one at a time, in their order of arrival (a single queue), so no call starts while another one waits on
 // an await: a read never sees a half-done write, and no write joins the savepoint of a running action query or import.
 import fs from 'node:fs';
+import nodePath from 'node:path';
 import { checkBaseFile, createBaseFile } from '../db/file-format';
 import { lockPathFor, peekLock } from '../db/lock';
 import { othersPresent } from '../db/presence';
@@ -137,6 +138,7 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     s = Session.open(path, {
       appVersion: o.appVersion, region: o.region, probe, sessionId: o.sessionId, migrate: !runtime, openMode: o.shared.openMode, runtime,
       ...(path !== o.path ? { origin: o.path } : {}),
+      ...(o.web ? { web: true } : {}),
       ...(o.fakeServer ? { connectors: { postgresql: testConnector({ rows: E2E_ROWS, tables: E2E_TABLES, native: E2E_NATIVE }), sqlserver: e2eSqlServer() } } : {}),
       ...(o.odbcScript ? { odbcScript: o.odbcScript } : {}), ...(o.fakeOdbc ? { odbcRunner: e2eOdbcRunner() } : {}),
       ...(o.shared.settleMs !== undefined ? { presence: { settleMs: o.shared.settleMs } } : {}),
@@ -158,12 +160,20 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     await new Promise((r) => setImmediate(r));
   };
   const tick = (done: number, total: number) => progress({ done, total });
+  const capped = (t: typeof tick, path: string, maxBytes?: number): typeof tick => maxBytes === undefined ? t : async (done, total) => {
+    await t(done, total);
+    const dir = nodePath.dirname(path);
+    let n = 0;
+    for (const f of fs.readdirSync(dir)) n += fs.statSync(nodePath.join(dir, f)).size;
+    if (n > maxBytes) throw new Error('bc:webRefused|tooMany');
+  };
   const own: Target = {
     importRun: (path: string, plan: ImportPlan, texts: ImportTexts) => s.importRun(path, plan, texts, tick),
     importExcelRun: (path: string, sheet: string, hasHeader: boolean, plan: ImportPlan, texts: ImportTexts) => s.importExcelRun(path, sheet, hasHeader, plan, texts, tick),
-    exportText: (src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string }) => s.exportText(src, spec, path, texts, tick),
-    exportExcel: (src: ExportSource, path: string, sheet: string) => s.exportExcel(src, path, sheet, tick),
-    exportMarkup: (src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string }) => s.exportMarkup(src, format, name, path, texts, tick),
+    // `maxBytes` (the web): the folder of the file holds more than that after a page: the writer stops (its temporary file goes) with bc:webRefused|tooMany
+    exportText: (src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean }, maxBytes?: number) => s.exportText(src, spec, path, texts, capped(tick, path, maxBytes)),
+    exportExcel: (src: ExportSource, path: string, sheet: string, maxBytes?: number) => s.exportExcel(src, path, sheet, capped(tick, path, maxBytes)),
+    exportMarkup: (src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean }, maxBytes?: number) => s.exportMarkup(src, format, name, path, texts, capped(tick, path, maxBytes)),
     migrateToServer: (req: MigrateRequest) => s.migrateToServer(req, progress),
     importServerTables: (kind: ServerKind, params: unknown, names: string[]) => s.importServerTables(kind, params, names, progress),
     inspectAccessImport: (path: string): AccessImportInfo => {

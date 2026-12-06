@@ -377,7 +377,7 @@ export function setCommandContext(ctx: RibbonContext): void {
 }
 const entryIn = (tabs: RibbonTab[], id: CommandId) => tabs.flatMap((t) => t.groups.flatMap((g) => g.commands)).find((c) => c.id === id);
 /** Has a handler and its ribbon entry is enabled in `ctx`. The entry is the one shown in `ctx`: the same id may be a placeholder
- *  in another context (Insert Rows is done in Table Design, planned for A3 in Query Design). Run mode (B3 R10, BaseCraft Runtime)
+ *  in another context (Insert Rows is done in Table Design, planned for A3 in Query Design). Run mode (B3 R10, runtime base)
  *  runs none whose entry its ribbon does not show (Create, Relationships, Table Fields…), whatever path asks. */
 export function commandEnabled(id: CommandId, ctx: RibbonContext): boolean {
   const shown = entryIn(visibleTabs(ctx), id);
@@ -593,7 +593,7 @@ const richText = (c: RibbonContext) => sheet(c) || (c.mode === 'run' && c.kind =
 const richToggle = (id: CommandId, icon: LucideIcon): RibbonCommand => ({ ...sheetToggle(id, icon), enabled: richText });
 const richOnly = (id: CommandId, icon: LucideIcon): RibbonCommand => ({ id, icon, labelKey: `ribbon.cmd.${id}`, size: 'xs', enabled: (c) => c.mode === 'run' && c.kind === 'form', active: () => false });
 const datasheetGridlines: RibbonCommand = { id: 'datasheetGridlines', icon: Grid3x3, labelKey: 'ribbon.cmd.datasheetGridlines', size: 'xs', enabled: sheet, active: () => false };
-// D1 Task 9: the Immediate window (a design module: the Runtime registers no handler)
+// D1 Task 9: the Immediate window (a design module: a runtime base registers no handler)
 const pythonEditor: RibbonCommand = { id: 'pythonEditor', icon: Code, labelKey: 'ribbon.cmd.pythonEditor', size: 'sm', enabled: (c) => c.hasBase };
 // Access offers it in Database Tools, Table Design and Table (relationshipsGroup).
 const relationships: RibbonCommand = { id: 'relationships', icon: Network, labelKey: 'ribbon.cmd.relationships', size: 'lg', enabled: (c) => c.hasBase };
@@ -793,7 +793,7 @@ export const RIBBON: RibbonTab[] = [
       group('macro', resized(pythonEditor, 'lg'), { id: 'runMacro', icon: Play, labelKey: 'ribbon.cmd.runMacro', size: 'lg', enabled: (c) => c.hasBase }),
       relationshipsGroup,
       group('analyze', { id: 'databaseDocumenter', icon: BookOpen, labelKey: 'ribbon.cmd.databaseDocumenter', size: 'sm', enabled: (c) => c.hasBase }, { id: 'analyzePerformance', icon: Gauge, labelKey: 'ribbon.cmd.analyzePerformance', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }, plan('later', 'analyzeTable', ScanSearch) /* a normalisation wizard (splitting a table with repeated values) is out of scope */),
-      // C3: Split Database (Access labels it after the back-end's format), C7: To a Server; design only, absent from the Runtime
+      // C3: Split Database (Access labels it after the back-end's format), C7: To a Server; design only, absent from a runtime base
       group('moveData', { id: 'splitDatabase', icon: Split, labelKey: 'ribbon.cmd.splitDatabase', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly },
         { id: 'moveToServer', icon: CloudUpload, labelKey: 'ribbon.cmd.moveToServer', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }),
     ],

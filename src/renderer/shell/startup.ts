@@ -1,7 +1,6 @@
 // La séquence de démarrage d'une base (B3 R3) : l'interface que demandent ses options, son formulaire de démarrage, puis AutoExec.
 // Sans E/S : App fournit ce qu'elle touche (StartupDeps).
 import { useSyncExternalStore } from 'react';
-import { RUNTIME } from '../../shared/product';
 import { DEFAULT_STARTUP, type StartupOptions } from '../../shared/startup';
 import type { RunOutcome } from '../macro/engine';
 
@@ -18,17 +17,17 @@ export interface StartupUi {
 }
 export const FULL_UI: StartupUi = Object.freeze({ ribbon: 'full', runMode: false, statusBar: true, documentTabs: true, overlapping: false, specialKeys: true, shortcutMenus: true, datasheetDesign: true });
 
-/** BaseCraft Runtime's UI, whatever the base asks (B5): run mode, the simplified ribbon. The switches are the base's (startupUi). */
+/** A runtime base's (.basecraftr) UI, whatever the base asks (B5): run mode, the simplified ribbon. The switches are the base's (startupUi). */
 export const RUNTIME_UI: StartupUi = Object.freeze({ ...FULL_UI, ribbon: 'simplified', runMode: true });
 
 /** The UI before and between openings. */
-export function baseUi(runtime = RUNTIME): StartupUi {
+export function baseUi(runtime = false): StartupUi {
   return runtime ? RUNTIME_UI : FULL_UI;
 }
 
-/** Run mode implies the simplified ribbon (R10); the Runtime is always in run mode; full menus off is run mode (O1 R4).
- *  The switches are the base's, in the Runtime too. */
-export function startupUi(o: StartupOptions, runtime = RUNTIME): StartupUi {
+/** Run mode implies the simplified ribbon (R10); a runtime base is always in run mode; full menus off is run mode (O1 R4).
+ *  The switches are the base's, for a runtime base too. */
+export function startupUi(o: StartupOptions, runtime = false): StartupUi {
   const runMode = runtime || o.runMode || !o.fullMenus;
   return {
     ribbon: runMode ? 'simplified' : o.ribbon, runMode,
@@ -36,8 +35,8 @@ export function startupUi(o: StartupOptions, runtime = RUNTIME): StartupUi {
   };
 }
 
-let runtimeNow = RUNTIME;
-/** Whether the open base is a runtime base (the Runtime product, or a .basecraftr file): App publishes it at each opening. */
+let runtimeNow = false;
+/** Whether the open base is a runtime base (a .basecraftr file): App publishes it at each opening. */
 export function isRuntimeNow(): boolean { return runtimeNow; }
 export function publishRuntime(runtime: boolean): void { runtimeNow = runtime; }
 
@@ -71,7 +70,7 @@ export interface StartupDeps {
 }
 
 /** R3 steps 2–4; bypass: nothing. Resolves whether AutoExec stopped on a blocked action (R6). */
-export async function runStartup(o: StartupOptions, autoExec: string | null, bypass: boolean, d: StartupDeps, runtime = RUNTIME): Promise<{ autoExecBlocked: boolean }> {
+export async function runStartup(o: StartupOptions, autoExec: string | null, bypass: boolean, d: StartupDeps, runtime = false): Promise<{ autoExecBlocked: boolean }> {
   const none = { autoExecBlocked: false };
   if (bypass) return none;
   d.setUi(startupUi(o, runtime));

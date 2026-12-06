@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
-  tables: { list: vi.fn() }, objects: { list: vi.fn() },
+  tables: { list: vi.fn() }, objects: { list: vi.fn(), get: vi.fn() },
   sources: { describe: vi.fn(), page: vi.fn(), save: vi.fn() },
   rows: { insert: vi.fn(), update: vi.fn(), delete: vi.fn() },
   queries: { runAction: vi.fn() },
@@ -94,6 +94,16 @@ describe('db handlers', () => {
     expect(api.queries.runAction).toHaveBeenCalledWith({ kind: 'sql', sql: 'DELETE FROM T' }, {}, { skipFailures: false, replaceTable: false })
     api.queries.runAction.mockResolvedValue({ ok: false, reason: 'rowErrors', failed: 1, total: 1, errors: [{ field: 'Client', code: 'required' }], byCause: {} })
     await expect(h['db.execute']!(['UPDATE T SET a=1', {}])).rejects.toThrow(/saveRefused/)
+  })
+
+  it('execute by the name of a saved action query (G6): the query runs with the parameters, a select query or an unknown name is refused', async () => {
+    api.objects.list.mockResolvedValue([{ name: 'QPurge' }, { name: 'QSel' }])
+    api.objects.get.mockImplementation(async (_k: string, n: string) => ({ definition: { formatVersion: '1.0', sql: n === 'QPurge' ? 'DELETE FROM T WHERE a = [p]' : 'SELECT 1' } }))
+    api.queries.runAction.mockResolvedValue({ ok: true, count: 2 })
+    expect(await h['db.execute']!(['qpurge', { p: 3 }])).toBe(2)
+    expect(api.queries.runAction).toHaveBeenCalledWith({ kind: 'query', name: 'QPurge' }, { p: 3 }, { skipFailures: false, replaceTable: false })
+    await expect(h['db.execute']!(['QSel', {}])).rejects.toThrow(/runSqlSelect/)
+    await expect(h['db.execute']!(['Nope', {}])).rejects.toThrow(/notFound/)
   })
 
   it('a 65th open drops the oldest handle', async () => {

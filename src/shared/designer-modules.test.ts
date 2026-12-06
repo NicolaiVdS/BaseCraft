@@ -15,9 +15,6 @@ function renderFiles(dir = 'src/renderer'): string[] {
 const withoutTypeImports = (code: string) => code.replace(/^\s*import\s+type\b[\s\S]*?from\s*['"][^'"]*['"];?/gm, '');
 
 it('every designer module exists', () => { for (const m of DESIGNER_MODULES) expect(existsSync(m), m).toBe(true); });
-// a path in a variable: tsconfig.node (src/shared) does not follow it into the renderer's .tsx (no jsx there)
-const RUNTIME_ENTRY = '../renderer/design/entry.runtime';
-it('the Runtime entry has no designer', async () => { expect((await import(RUNTIME_ENTRY)).design).toBeNull(); });
 it('only designers and design/ import a designer', () => {   // a run view cannot pull one in unnoticed
   const stems = DESIGNER_MODULES.filter((m) => !m.endsWith('design/entry.ts')).map((m) => basename(m).replace(/\.tsx?$/, ''));
   const IMPORT = new RegExp(`(from|import)\\s*\\(?\\s*['"][^'"]*/(${stems.join('|')})['"]`);

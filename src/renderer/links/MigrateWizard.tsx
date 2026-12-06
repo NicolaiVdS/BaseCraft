@@ -1,6 +1,6 @@
 // Outils de base de données › Déplacer les données › Vers un serveur (C7 R1, R16), l'Assistant Migration : ce qui est déplacé et le
 // serveur de destination, la connexion (ServerLinkDialog `pick`), le schéma ; puis, chaque document fermé, la progression avec
-// « Arrêter » et le rapport ou le refus. Concepteur : absent de BaseCraft Runtime. Le mot de passe ne quitte pas l'étape de connexion.
+// « Arrêter » et le rapport ou le refus. Concepteur : absent de runtime mode. Le mot de passe ne quitte pas l'étape de connexion.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ServerKind } from '../../shared/api';

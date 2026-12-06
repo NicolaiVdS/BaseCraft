@@ -42,13 +42,13 @@ export interface MacroShellDeps {
   dispatch: AppDispatch; modal: ModalApi; tabs(): readonly DocTab[]; active(): DocTab | null; contentEnabled(): boolean;
   closeTab(tab: DocTab): Promise<boolean>; closeBase(): Promise<boolean>; quit(): Promise<boolean>; region(): LocaleInfo; lang(): 'fr' | 'en';   // false: a document kept open
   showError(e: unknown): Promise<void>;
-  /** R10: a module editor exists (the full app, not the Runtime): the Python error dialog offers « Débogage ». */
+  /** R10: a module editor exists (the full app, not a runtime base): the Python error dialog offers « Débogage ». */
   canDebug?(): boolean;
   /** Resolves when the tab leaves the state: OpenForm in Dialog mode waits for it (R12). Absent: the macro does not wait. */
   whenClosed?(tabId: string): Promise<void>;
 }
 
-/** R10: « Débogage » only where a module editor exists (not in the Runtime); it opens the module at the error's line. */
+/** R10: « Débogage » only where a module editor exists (not in a runtime base); it opens the module at the error's line. */
 const pyDebug = (d: MacroShellDeps): PythonErrorOptions => ({ debug: !!d.canDebug?.(),
   open: (module, line, message) => { void d.dispatch({ type: 'open', kind: 'module', name: module, mode: 'design', args: { line, ...(message ? { message } : {}) } }); } });
 

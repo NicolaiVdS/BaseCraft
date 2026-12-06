@@ -15,29 +15,9 @@ import type { MacroItem } from '../../src/shared/macro/model';
 import { DEFAULT_STARTUP, type StartupOptions } from '../../src/shared/startup';
 import { launchApp, seedBase, seedForm, seedReportsE2E, seedSalesE2E } from './helpers';
 
-// The Runtime build (electron-vite build --mode runtime → out-runtime/) is launched like the full one: launchApp({ runtime: true }).
+// Runtime mode = a .basecraftr base in the full application: launchApp({ runtime: true }) opens the given bases as .basecraftr (helpers.ts).
 
 const windowTitle = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle());
-const appName = (app: ElectronApplication) => app.evaluate(({ app: a }) => a.getName());
-
-test('the Runtime starts as BaseCraft Runtime', async () => {
-  const rt = await launchApp({ runtime: true });
-  try {
-    await expect.poll(() => windowTitle(rt.app)).toBe('BaseCraft Runtime');
-    await expect(rt.page.getByTestId('bs-brand')).toHaveText('BaseCraft Runtime');
-    await rt.page.getByTestId('bs-about').click();
-    await expect(rt.page.getByTestId('about').locator('h1')).toHaveText(/ BaseCraft Runtime$/); // « À propos de … » / « About … »
-  } finally {
-    await rt.app.close();
-  }
-  const full = await launchApp();
-  try {
-    await expect.poll(() => windowTitle(full.app)).toBe('BaseCraft');
-    await expect(full.page.getByTestId('bs-brand')).toHaveText('BaseCraft');
-  } finally {
-    await full.app.close();
-  }
-});
 
 // B5 Task 4: the Runtime takes B3's run mode for good (simplified ribbon, no Design view, no Shift bypass), a reduced File tab,
 // a Page Setup that is not saved, and disabled mode unchanged.
@@ -157,7 +137,7 @@ test('a plain base in the Runtime: its pane, File and Home only, no design item,
     await expect(page.getByTestId('opt-lang')).toBeVisible();
     await expect(page.getByTestId('opt-db')).toHaveCount(0);
     await page.getByTestId('bs-about').click();
-    await expect(page.getByTestId('about').locator('h1')).toHaveText(fr.about.titleRuntime);
+    await expect(page.getByTestId('about').locator('h1')).toHaveText(fr.about.title);
     await expect(page.getByTestId('about-licence')).toBeVisible();
   } finally {
     await app.close();
@@ -185,7 +165,7 @@ test('B3 options in the Runtime: title, no pane, FMenu then AutoExec; Shift bypa
   }
 });
 
-test('disabled mode in the Runtime: AutoExec blocked, « Activer le contenu », approvals per product, trusted folders shared', async () => {
+test('disabled mode in the Runtime: AutoExec blocked, « Activer le contenu », approval remembered, trusted folders', async () => {
   const path = seed('rt-untrusted', [act('OpenForm', { FormName: 'FMenu', View: 'form' }), act('RunSQL', { SQLStatement: 'UPDATE Clients SET Ville = "X";' })]);
   const userDataDir = mkdtempSync(join(tmpdir(), 'basecraft-rt-'));
   let { app, page } = await launchApp({ runtime: true, args: [path], env: FR, userDataDir, untrusted: true });
@@ -207,22 +187,6 @@ test('disabled mode in the Runtime: AutoExec blocked, « Activer le contenu », 
     ({ app, page } = await launchApp({ runtime: true, args: [path], env: FR, userDataDir, untrusted: true }));
     await expect.poll(() => content(page)).toBe('enabled');
     await expect(page.getByTestId('banner-content')).toHaveCount(0);
-    await app.close();
-
-    // approved in the full application: still disabled in a Runtime that never approved it (R8)
-    ({ app, page } = await launchApp({ args: [path], env: FR, untrusted: true }));
-    await page.getByTestId('macro-failed-stop').click();
-    await page.getByTestId('banner-enable-content').click();
-    await page.getByTestId('modal-btn-yes').click();
-    await expect.poll(() => content(page)).toBe('enabled');
-    const fullName = await appName(app);
-    await app.close();
-    ({ app, page } = await launchApp({ runtime: true, args: [path], env: FR, untrusted: true }));
-    // Electron's default user data folder is appData/<app name>: two names, two folders, so two sets of approvals. These launches
-    // override the folder (BASECRAFT_USER_DATA) to stay off the real profile; the names are what keeps the products apart.
-    expect(await appName(app)).not.toBe(fullName);
-    await expect.poll(() => content(page)).toBe('disabled');
-    await expect(page.getByTestId('banner-content')).toBeVisible();
     await app.close();
 
     // a trusted folder (the system file the full application reads too): no bar
@@ -296,11 +260,11 @@ test('front-end copied from a share: the copy runs, its links reach the data fil
   } finally { w.close(); }
   const env = { ...FR, BASECRAFT_E2E_NETWORK_DIR: share };
   let { app, page, userDataDir } = await launchApp({ runtime: true, args: [front], env });
-  const copy = join(userDataDir, 'front-ends', uuid, 'Ventes.basecraft');
+  const copy = join(userDataDir, 'front-ends', uuid, 'Ventes.basecraftr');
   try {
-    await expect.poll(() => windowTitle(app)).toBe('Ventes.basecraft – BaseCraft Runtime');
+    await expect.poll(() => windowTitle(app)).toBe('Ventes.basecraftr – BaseCraft');
     expect(existsSync(copy)).toBe(true);
-    expect(await page.evaluate(() => (window as unknown as Win).basecraft.base.state().then((s) => s?.origin))).toBe(front);
+    expect(await page.evaluate(() => (window as unknown as Win).basecraft.base.state().then((s) => s?.origin))).toBe(`${front}r`);
     await expect(page.getByTestId('banner-risk')).toHaveCount(0);
     await expect(page.getByTestId('banner-readonly')).toHaveCount(0);
 

@@ -1,0 +1,82 @@
+# BaseCraft web server, the production layout (docs/web.md): Caddy (HTTPS) -> basecraft -> a Chromium sidecar for PDF.
+#   cp .env.example .env && edit it;  mkdir data && cp my-base.basecraftr data/ && cp docker/config.example.json data/config.json
+#   docker compose up -d --build
+# PostgreSQL is NOT part of this file (it is your database). `--profile demo` adds a throwaway one for trying things out.
+name: basecraft
+
+services:
+  basecraft:
+    build: { context: ., args: { VERSION: "${BASECRAFT_VERSION:-0.0.0}" } }
+    image: basecraft-web:${BASECRAFT_VERSION:-latest}
+    restart: unless-stopped
+    volumes:
+      - ${BASECRAFT_DATA:-./data}:/data      # the published .basecraftr, config.json, the users file, the audit log (owned by uid 1000)
+    environment:
+      BASECRAFT_WEB_CHROMIUM_URL: ws://chromium:9222
+      BASECRAFT_WEB_DB_USER: ${BASECRAFT_WEB_DB_USER:-}          # application accounts only (--auth app): the service account
+      BASECRAFT_WEB_DB_PASSWORD: ${BASECRAFT_WEB_DB_PASSWORD:-}
+    networks: [web, pdf]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: ${BASECRAFT_MEMORY:-4g}   # about 512 MB per signed-in user at most (workerMemoryMb): size it for your users
+    memswap_limit: ${BASECRAFT_MEMORY:-4g}
+    pids_limit: 1024
+    cpus: ${BASECRAFT_CPUS:-2}
+    depends_on: [chromium]
+
+  chromium:
+    build: docker/chromium
+    image: basecraft-chromium:${BASECRAFT_VERSION:-latest}
+    restart: unless-stopped
+    networks: [pdf]      # internal only (never attach another service to this network): no route out, no published port; the DevTools port has no authentication
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 512
+    cpus: 2
+    shm_size: 256m
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "${BASECRAFT_HTTP_PORT:-80}:80"
+      - "${BASECRAFT_HTTPS_PORT:-443}:443"
+    environment:
+      BASECRAFT_HOST: ${BASECRAFT_HOST:-localhost}    # the public name: Caddy gets its certificate; `localhost` uses Caddy's own local CA
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [web]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
+    depends_on: [basecraft]
+
+  # Optional: a PostgreSQL 17 to try BaseCraft against (docker compose --profile demo up). Not for production data.
+  postgres:
+    profiles: [demo]
+    image: postgres:17
+    restart: unless-stopped
+    environment: { POSTGRES_PASSWORD: "${BASECRAFT_DEMO_PG_PASSWORD:-demo-only}" }
+    networks: [web]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 3s, timeout: 3s, retries: 30 }
+
+networks:
+  web: {}
+  pdf: { internal: true }
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

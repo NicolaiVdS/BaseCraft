@@ -4,7 +4,9 @@ import type { ExportTextSpec } from './exchange';
 import { formatCurrency, type LocaleInfo } from './locale-format';
 import type { SourceField } from './record-source';
 
-export interface CellTexts { info: LocaleInfo; yes: string; no: string }
+/** `neutralise` (the web): a text that a spreadsheet would read as a formula (starts with = + - @ TAB or CR) is written with a leading apostrophe; numbers and dates are untouched. */
+export interface CellTexts { info: LocaleInfo; yes: string; no: string; neutralise?: boolean }
+export const FORMULA_START = /^[=+\-@\t\r]/;
 
 const TEXT_TYPES = new Set(['shortText', 'longText', 'hyperlink', 'attachment']); // an Attachment cell is written as its files' names
 export const isTextField = (f: SourceField): boolean => TEXT_TYPES.has(f.type);
@@ -27,7 +29,7 @@ export function exportCell(v: SqlValue, f: SourceField, t: CellTexts): string | 
       const time = m[4] === undefined || `${m[4]}${m[5]}${m[6]}` === '000000' ? '' : ` ${m[4]}:${m[5]}:${m[6]}`;
       return date + time;
     }
-    default: return String(v);
+    default: { const s = String(v); return t.neutralise && FORMULA_START.test(s) ? `'${s}` : s; }
   }
 }
 

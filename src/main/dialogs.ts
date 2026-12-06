@@ -20,7 +20,7 @@ export async function pickSavePath(defaultName: string, dir: string, ext = FILE_
   return r.filePath.toLowerCase().endsWith(ext) ? r.filePath : r.filePath + ext;
 }
 
-/** `names`: the labels of the foreign-format filters, null in the Runtime (File › Open also takes those: ipc.ts openSourceAsBase). */
+/** `names`: the labels of the foreign-format filters, null in a runtime base (File › Open also takes those: ipc.ts openSourceAsBase). */
 export async function pickOpenPath(dir: string, names: { access: string; excel: string; text: string; sqlite: string; all: string } | null): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_OPEN_PATH ?? null;
   const foreign = names === null ? [] : [

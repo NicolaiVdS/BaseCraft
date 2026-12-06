@@ -10,6 +10,7 @@ import {
 } from '../shared/api';
 import { AGGS, CHART_MAX_AXIS, CHART_MAX_VALUES, CHART_TYPES, DATE_GROUPS, type ChartSpec } from '../shared/chart/spec';
 import type { ChartDataRequest } from '../shared/chart/query';
+import { parseWebApp, type WebApp } from '../shared/web-app';
 import { isValidObjectName, MAX_INDEX_FIELDS, MAX_TWIPS, MAX_INDEXES } from '../shared/field-types';
 import { PROPERTY_CATALOG } from '../shared/design/properties';
 import { safeUrl } from '../shared/hyperlink';
@@ -612,4 +613,9 @@ export function queryParams(v: unknown): Record<string, CellInput> {
 export function runActionOptions(v: unknown): RunActionOptions {
   if (!isObj(v)) bad();
   return { skipFailures: bool(v.skipFailures), replaceTable: bool(v.replaceTable) };
+}
+
+/** G2: the whitelist to publish, exactly as the strict reader of the server reads it (a refusal is bc:invalidArgument). */
+export function webAppArg(v: unknown): WebApp {
+  try { return parseWebApp(v); } catch { return bad(); }
 }

@@ -61,7 +61,7 @@ prints the gallery as JSON: `[{ "name": "logo", "type": "png", "bytes": 1234 }]`
 
 The gallery needs **format 1.4**. BaseCraft upgrades an older database when you open it, after making a backup copy. An older BaseCraft opens a 1.4 database but ignores the gallery: shared images stay blank there (embedded ones are unaffected), so upgrade every workstation before you share a database.
 
-Compact and Repair, Save As and the Runtime local copy carry the gallery. **Split Database** keeps it with the forms in the front-end; the back-end data file gets none.
+Compact and Repair, Save As and the local copy of a runtime base carry the gallery. **Split Database** keeps it with the forms in the front-end; the back-end data file gets none.
 
 ## Limits
 

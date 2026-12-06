@@ -77,3 +77,14 @@ describe('Excel formats', () => {
     expect(excelDateFormat(localeInfo('en-US'), true)).toBe('m/d/yyyy h:mm:ss');
   });
 });
+
+describe('exportCell, neutralise (the web)', () => {
+  const safe = { ...t, neutralise: true };
+  it('a text a spreadsheet would read as a formula gets an apostrophe; numbers, dates and other texts are untouched', () => {
+    for (const v of ['=1+1', '+1', '-1', '@a', '\tx', '\rx']) expect(exportCell(v, sf('a', 'shortText'), safe)).toBe(`'${v}`);
+    expect(exportCell(-5, sf('n', 'number', { numberSize: 'double' }), safe)).toBe('-5');
+    expect(exportCell('2026-01-02 00:00:00', sf('d', 'dateTime'), safe)).toBe('02/01/2026');
+    expect(exportCell('plain = ok', sf('a', 'shortText'), safe)).toBe('plain = ok');
+    expect(exportCell('=1+1', sf('a', 'shortText'), t)).toBe('=1+1'); // desktop: as stored
+  });
+});

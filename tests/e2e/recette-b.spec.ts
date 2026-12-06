@@ -1,6 +1,6 @@
 // Recette de l'étape B (spec 7), région fr-FR : une application — un menu au démarrage dont les boutons ouvrent des formulaires,
 // filtrent, montrent une analyse croisée et impriment — construite par le concepteur dans l'application complète, par l'interface ;
-// puis utilisée par un tiers avec BaseCraft Runtime seul (un fichier reçu : la barre de sécurité, « Activer le contenu », la saisie,
+// puis utilisée par un tiers avec un fichier .basecraftr (un fichier reçu : la barre de sécurité, « Activer le contenu », la saisie,
 // aucune création, le verrou partagé, Quitter, Maj sans effet) ; enfin rouverte par le concepteur, Maj enfoncée : tout est là.
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -74,7 +74,7 @@ async function salesByClient(page: Page): Promise<Map<string, number>> {
   return sums;
 }
 
-test('recette B: an application built in BaseCraft, used by a third party with BaseCraft Runtime alone', async () => {
+test('recette B: an application built in BaseCraft, used by a third party with a .basecraftr file alone', async () => {
   test.setTimeout(240_000);
 
   // ── Part 1: the designer, in the full application (stage-b-app.ts) ──
@@ -83,7 +83,7 @@ test('recette B: an application built in BaseCraft, used by a third party with B
   const thirdParty = mkdtempSync(join(tmpdir(), 'basecraft-tiers-'));
   let app: ElectronApplication, page: Page;
 
-  // ── Part 2: the third party, BaseCraft Runtime alone, the file received (nothing trusted) ──
+  // ── Part 2: the third party, a .basecraftr alone, the file received (nothing trusted) ──
   // 5. the title, the security bar, FMenu open (the safe actions ran), RunSQL blocked, no pane, File and Home only
   ({ app, page } = await launchApp({ runtime: true, untrusted: true, userDataDir: thirdParty, args: [base], env: FR }));
   try {
@@ -184,16 +184,7 @@ test('recette B: an application built in BaseCraft, used by a third party with B
     await expect(page.getByTestId('nav-menu')).toHaveCount(0);
     await checkView(page, 'viewDesign', (v) => expect(v).toHaveCount(0));
     await expect(page.getByTestId('status-view-design')).toHaveCount(0);
-    await expect(page.evaluate(() => (window as unknown as Win).basecraft.objects.save('form', 'FMenu', {}, 'FMenu'))).rejects.toThrow(/No handler registered/);
-
-    // 11. the full application, while the Runtime holds the base: read-only (R10)
-    const full = await launchApp({ args: [base], env: FR, userDataDir: designer });
-    try {
-      await expect(full.page.getByTestId('banner-readonly')).toBeVisible();
-      expect(await state(full.page)).toMatchObject({ readOnly: true, readOnlyReason: 'heldByOther' });
-    } finally {
-      await full.app.close();
-    }
+    await expect(page.evaluate(() => (window as unknown as Win).basecraft.objects.save('form', 'FMenu', {}, 'FMenu'))).rejects.toThrow(/bc:runtimeBase/);
 
     // 12. « Quitter »: the Runtime exits
     const closed = app.waitForEvent('close');
@@ -206,7 +197,7 @@ test('recette B: an application built in BaseCraft, used by a third party with B
   // 13. relaunched without a file; Shift + click on the recent base bypasses nothing: the title, FMenu, no pane, no bar (approved)
   ({ app, page } = await launchApp({ runtime: true, untrusted: true, userDataDir: thirdParty, env: FR }));
   try {
-    await expect(page.getByTestId('bs-recent-0')).toHaveAttribute('title', base);
+    await expect(page.getByTestId('bs-recent-0')).toHaveAttribute('title', `${base}r`);
     await page.getByTestId('bs-recent-0').click({ modifiers: ['Shift'] });
     await runSqlYes(page);
     await expect.poll(() => windowTitle(app)).toBe(TITLE);

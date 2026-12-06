@@ -111,7 +111,7 @@ const groupsMenu = (c: NavMenuContext): NavMenuItem[] => {
   ];
 };
 
-// run mode (BaseCraft Runtime) shows the properties without saving a description (a design change)
+// run mode (runtime base) shows the properties without saving a description (a design change)
 const properties = (c: NavMenuContext) => showObjectProperties(c.modal, { kind: c.kind as ObjectKind | 'table', name: c.name }, c.readOnly || c.runtime, c.dispatch, c.nav && { opts: c.nav.opts, set: c.nav.set });
 
 /** Generic Open and Design View, the double-click's path (a table's Run view is its datasheet): enabled once the kind has a

@@ -112,9 +112,6 @@ Access의 `.accdr`와 마찬가지로, 확장명 **`.basecraftr`**로 저장한 
 
 런타임 모드는 디자인 변경을 막을 뿐 데이터를 보호하지는 않습니다. `.basecraftr` 파일은 여전히 일반 SQLite 데이터베이스이며, 데이터베이스에서 숨기지 않는 한 탐색 창에 모든 개체가 표시됩니다. Access에서는 `.accdb`의 이름을 `.accdr`로 바꾸지만, BaseCraft에서는 파일 › 런타임용으로 저장을 사용합니다. 검증된 복사본(`VACUUM INTO`)을 만들고 `.basecraft`는 디자인용으로 열린 채로 둡니다.
 
-#### BaseCraft Runtime(별도 제품): 대체됨
-
-별도 제품인 **BaseCraft Runtime**(`BaseCraft-Runtime-x.y.z-<os>-<arch>`)은 **BaseCraft와 `.basecraftr`로 대체되었습니다**. 사용자를 옮길 수 있도록 이번 릴리스에서는 계속 배포하지만, **다음 릴리스부터는 배포하지 않습니다**. `.basecraftr` 파일도 열 수 있습니다(Windows에서는 *연결 프로그램* 목록에 나타나며 기본 앱은 되지 않고, Linux와 macOS에서는 보조 애플리케이션입니다). `.basecraftr`와 BaseCraft로 옮기세요.
 
 ### 매크로, 실행 쿼리, 신뢰할 수 있는 폴더
 
@@ -145,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 스택: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

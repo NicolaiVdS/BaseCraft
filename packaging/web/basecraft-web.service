@@ -1,0 +1,38 @@
+# systemd unit for the BaseCraft web server (copy to /etc/systemd/system/, adjust the paths, `systemctl enable --now basecraft-web`).
+# Expects: the unpacked tarball in /opt/basecraft-web, an unprivileged user `basecraft`, /etc/basecraft/config.json,
+# /var/lib/basecraft/ (the published .basecraftr, the users file and the audit log), /etc/basecraft/env (mode 600, optional: BASECRAFT_WEB_DB_USER, BASECRAFT_WEB_DB_PASSWORD).
+[Unit]
+Description=BaseCraft web server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=basecraft
+Group=basecraft
+WorkingDirectory=/var/lib/basecraft
+EnvironmentFile=-/etc/basecraft/env
+ExecStart=/opt/basecraft-web/bin/basecraft-web --config /etc/basecraft/config.json
+# the server exits on an error it cannot recover from (code 1): start a clean one
+Restart=always
+RestartSec=2
+# A local Chromium (config "chromium") runs as this unit's own user, which is the safe layout here: do NOT set chromiumUid/chromiumGid (they need root). Better still: the sidecar container.
+LimitNOFILE=65536
+MemoryMax=8G
+TasksMax=4096
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectProc=invisible
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/basecraft
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

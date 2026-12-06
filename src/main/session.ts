@@ -62,6 +62,8 @@ import { applyPendingSortOrder, readSortOrder, restoreSortOrder, setPendingSortO
 import type { SortOrderId } from '../shared/sort-orders';
 import { peekStartup, saveStartupOptions, startupOptions } from './db/startup';
 import type { StartupOptions } from '../shared/startup';
+import { saveWebApp, webAppOptions } from './db/web-app';
+import type { WebApp } from '../shared/web-app';
 import type { SheetLayout } from '../shared/sheet-layout';
 import { writeTextExport } from './exchange/export-text';
 import { writeExcelExport } from './exchange/export-excel';
@@ -114,11 +116,12 @@ export interface SessionDeps {
   sessionId?: string;
   onStateChanged?: (s: SessionState) => void; // lock lost, holder changed, taken over
   openFile?: typeof openBaseFile; // test seam
-  migrate?: boolean; // false: a base of an older format is refused (needsDesigner), never migrated (the Runtime); default true
+  migrate?: boolean; // false: a base of an older format is refused (needsDesigner), never migrated (a runtime base); default true
   openMode?: 'shared' | 'exclusive'; // a data file opened directly (C3 R3); default shared
   presence?: Pick<PresenceDeps, 'settleMs' | 'sleep' | 'readDir'>; // merged with lockDeps: one now/hostname
   origin?: string; // the original of a local copy (C3 R14): links resolve against its folder, fileName is its name
-  runtime?: boolean; // BaseCraft Runtime: a front-end's local tables are read-only (C3 R15)
+  runtime?: boolean; // runtime base: a front-end's local tables are read-only (C3 R15)
+  web?: boolean; // G1: a published .basecraftr served to browsers by src/server: no lock, no presence, no reconcile, the file opened read-only and shared; only the server sources stay writable
   connectors?: ConnectorRegistry; // test seam (C4 R1); default CONNECTORS
   odbcScript?: string; // D1: resources/odbc.ps1 (Windows), main's own path, for the ODBC links read at login and Refresh
   odbcRunner?: OdbcRunner; // test seam (D1, e2e); default defaultRunner(odbcScript)
@@ -160,8 +163,10 @@ export class Session {
   /** A data file open in shared mode: this session's presence entry (C3 R2), instead of the exclusive lock. */
   private presence: HeldLock | null = null;
   private readonly dataFile: boolean;
-  /** R15: a front-end in the Runtime, whose local tables are read-only. */
+  /** R15: a front-end in a runtime base, whose local tables are read-only. */
   private readonly localReadOnly: boolean;
+  /** G1: opened for the web server (SessionDeps.web). */
+  private readonly web: boolean;
   /** Where links resolve: the original of a local copy (R14), else the base itself. */
   private readonly frontEndPath: string;
   private readonly presenceDeps: PresenceDeps;
@@ -225,7 +230,13 @@ export class Session {
     this.presenceDeps = { ...deps.lockDeps, ...deps.presence };
     const startup = peekStartup(path);
     this.dataFile = startup?.dataFile === true;
-    this.localReadOnly = deps.runtime === true && startup?.frontEnd === true;
+    this.web = deps.web === true;
+    this.localReadOnly = this.web || (deps.runtime === true && startup?.frontEnd === true);
+    if (this.web) { // read-only and shared by design: the published file never changes, any number of sessions read it
+      this._state = { ...this.readOnlyState(), readOnlyReason: 'web' };
+      this.db = this.openReadOnly();
+      return;
+    }
     if (!this.dataFile) {
       this.apply(acquireLock(path, this.sessionId, deps.lockDeps));
       return;
@@ -245,7 +256,7 @@ export class Session {
   }
 
   /** R2, R5: the entry is written before the exclusive lock is checked. Write mode with no migration and no reconcile; an older
-   *  format is migrated only by a session alone, which then keeps the exclusive lock (never by the Runtime). */
+   *  format is migrated only by a session alone, which then keeps the exclusive lock (never by a runtime base). */
   private openShared(): void {
     const entry = joinPresence(this.path, this.sessionId, this.presenceDeps);
     if (!entry) return this.apply({ status: 'cannotLock', reason: 'EACCES' });
@@ -419,6 +430,9 @@ export class Session {
     return this.db;
   }
 
+  /** Server sources are writable when the front-end is, or for the web server (G1), whose front-end is read-only by design. */
+  private get remoteWritable(): boolean { return !this._state.readOnly || this.web; }
+
   private writeDb(): DatabaseSync {
     this.tick();
     if (this._state.readOnly) throw new ReadOnlyError();
@@ -544,7 +558,7 @@ export class Session {
         return this.sourceDb(source, write).db;
       },
       // a local query: as a local table's (describeSource); a server source: when the front-end is writable (as a link's file, PF5)
-      writable: (source) => (source === LOCAL_SOURCE ? !this.localReadOnly : this.serverRow(source) ? !this._state.readOnly : this.source(source).writable),
+      writable: (source) => (source === LOCAL_SOURCE ? !this.localReadOnly : this.serverRow(source) ? this.remoteWritable : this.source(source).writable),
       remote: (source) => {
         const server = this.serverRow(source);
         return server && {
@@ -579,13 +593,16 @@ export class Session {
     return { name: l.name, remote: l.remote, ...(schema !== undefined ? { schema } : {}), design: withMetadata({ name: l.name, fields }, meta), key, skipped,
       ...(version !== undefined ? { version } : {}) };
   }
-  /** The server link `name` stands for, to write (R9: writable when the front-end is, the Runtime's included — only its local
+  /** The write sequence moves for a write to a server source (PF6): a read-only front-end refuses it (ReadOnlyError), except for the web server (G1), whose front-end is
+   *  read-only by design and whose write goes to the server alone. */
+  private remoteTick(): void { if (this.web) { this.tick(); this.seq++; } else this.writeDb(); }
+  /** The server link `name` stands for, to write (R9: writable when the front-end is, a runtime base's included — only its local
    *  tables are read-only); ReadOnlyError otherwise, and the write sequence moves (PF6). */
   private remoteWritten(name: string): { sourceId: string; t: RemoteTable } | undefined {
-    if (this._state.readOnly) return undefined; // the caller's where(name, true) refuses it (even when the file cannot be read)
+    if (!this.remoteWritable) return undefined; // the caller's where(name, true) refuses it (even when the file cannot be read)
     const r = this.remoteOf(name);
     if (!r) return undefined;
-    this.writeDb();
+    this.remoteTick();
     return { sourceId: r.source.id, t: this.remoteTable(r.link, r.source) };
   }
   /** `hasValue` (C7 R12): Limit To List of a server link's field reads its Row Source where that source is. */
@@ -863,7 +880,8 @@ export class Session {
     const kind = s?.kind ?? '';
     if (s && isServerKind(kind)) { // no risk: C3's location risks are a file's (a share, a synchronized folder)
       const d = this.serverParams(s);
-      return { name: l.name, sourceId: l.sourceId, kind, path: d?.label ?? '', state: d && this.cachedFields(l) ? 'ok' : 'unsupportedKind', ...(d ? { params: d.params } : {}) };
+      return { name: l.name, sourceId: l.sourceId, kind, path: d?.label ?? '', state: d && this.cachedFields(l) ? 'ok' : 'unsupportedKind', ...(d ? { params: d.params } : {}),
+        remote: l.remote, ...(l.server?.schema ? { schema: l.server.schema } : {}) };
     }
     const c = conn();
     const state = c.db && !isTableName(c.db, cacheTable(l)) ? 'missingTable' : c.state;
@@ -1615,7 +1633,7 @@ export class Session {
       const t = this.remoteTable(r.link, r.source);
       const fields = t.design.fields.map((x) => ({ name: x.name, type: x.props.type, props: x.props, origin: { table: t.name, field: x.name } }));
       const readOnly = t.design.fields.filter((x) => serverComputed(x.props)).map((x) => x.name); // M2: shown read-only, never refused at save
-      return { fields, updatable: t.key.length > 0 && !this._state.readOnly, keyTable: t.name, parameters: [], // R9: keyless = read-only
+      return { fields, updatable: t.key.length > 0 && this.remoteWritable, keyTable: t.name, parameters: [], // R9: keyless = read-only
         tables: [{ table: t.name, role: 'key', readOnly, lookupBy: [] }] };
     }
     const at = this.where(ref.name);
@@ -1717,11 +1735,11 @@ export class Session {
   }
   /** B4: a record of an updatable query (src/main/query/join-write.ts); a read-only base: ReadOnlyError. */
   async saveSource(ref: QueryRef, req: SourceSaveRequest): Promise<SourceSaveResult> {
-    this.writeDb(); // a read-only front-end: ReadOnlyError before anything is bound
+    if (!this.web) this.writeDb(); // a read-only front-end: ReadOnlyError before anything is bound (the web one is read-only by design: only a server source is written, below)
     const ctx = this.remoteCtx();
     const qc = ctx.qc;
     const b = resolve(qc, ref);
-    if (qc.remote!(b.source)) return remoteSaveSource(ctx, b, req, { enforceMask: true }); // R9, C5 R16
+    if (qc.remote!(b.source)) { if (this.web) this.remoteTick(); return remoteSaveSource(ctx, b, req, { enforceMask: true }); } // R9, C5 R16
     return saveSourceRow(qc.dbOf(b.source, true), b, { ...req, rowid: req.rowid === null ? null : localRowid(req.rowid) }, this.info);
   }
   /** B4 R4: AutoLookup; reads only. On a server source, by the connector's find (C5 R16). */
@@ -1742,27 +1760,36 @@ export class Session {
       return { ...p, rows: p.rows.map((row, r) => row.map((v, i) => (att.includes(i) && typeof p.rowids[r] === 'number' ? attachmentNames(db, d, d.fields.find((x) => x.name === fields[i]!.name)!, p.rowids[r] as number) : v))) };
     };
   }
+  /** The fields an export writes and its pager: all of the source's, or (web, `src.columns`) only the named ones. */
+  private async exportParts(src: ExportSource): Promise<{ fields: SourceField[]; page: (offset: number, limit: number) => Promise<SourcePage> }> {
+    const { fields } = await this.describeSource(src.ref, src.params);
+    const page = this.exportPager(src, fields);
+    if (!src.columns) return { fields, page };
+    const keep = new Set(src.columns.map(foldName));
+    const idx = fields.flatMap((f, i) => (keep.has(foldName(f.name)) ? [i] : []));
+    return { fields: idx.map((i) => fields[i]!), page: async (o, l) => { const p = await page(o, l); return { ...p, rows: p.rows.map((r) => idx.map((i) => r[i]!)) }; } };
+  }
   /** Writes the source (the datasheet's pages: pageSource, with its parameters, sort and filter) to `path`, a path the main
    *  process got from a save dialog. Reads only: allowed on a read-only base. Throws bc:writeFailed; the old file is kept. */
-  async exportText(src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string },
+  async exportText(src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean },
     tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    const { fields } = await this.describeSource(src.ref, src.params);
-    return writeTextExport({ fields, spec, path, tick, texts: { ...texts, info: this.info }, page: this.exportPager(src, fields) });
+    const { fields, page } = await this.exportParts(src);
+    return writeTextExport({ fields, spec, path, tick, texts: { ...texts, info: this.info }, page });
   }
   /** The rows an export of `src` holds (the main process refuses an Excel export above the sheet limit before asking where). */
   async exportRowCount(src: ExportSource): Promise<number> { return (await this.exportPager(src)(0, 0)).total; }
   /** As exportText, to an .xlsx workbook with one sheet named `sheet`: typed cells, never formulas. A source above the Excel row
    *  limit resolves { ok: false, reason: 'tooManyRows' } and writes nothing. */
   async exportExcel(src: ExportSource, path: string, sheet: string, tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    const { fields } = await this.describeSource(src.ref, src.params);
-    return writeExcelExport({ fields, path, sheet, tick, info: this.info, page: this.exportPager(src, fields) });
+    const { fields, page } = await this.exportParts(src);
+    return writeExcelExport({ fields, path, sheet, tick, info: this.info, page });
   }
   /** As exportText, to an XML file in Access's data format (`format` xml: `name`, the table or query, is the record element) or an
    *  HTML table (F1, F5). */
-  async exportMarkup(src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string },
+  async exportMarkup(src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean },
     tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    const { fields } = await this.describeSource(src.ref, src.params);
-    return writeMarkupExport({ format, name, fields, path, tick, texts: { ...texts, info: this.info }, page: this.exportPager(src, fields) });
+    const { fields, page } = await this.exportParts(src);
+    return writeMarkupExport({ format, name, fields, path, tick, texts: { ...texts, info: this.info }, page });
   }
   /** F4: the saved exports (reads), saved and deleted by name (a read-only base: ReadOnlyError). */
   savedExports(): Record<string, SavedExport> { return loadSavedExports(this.conn()); }
@@ -1781,6 +1808,9 @@ export class Session {
   saveStartup(o: StartupOptions): void {
     saveStartupOptions(o.dataFile !== startupOptions(this.conn()).dataFile ? this.structureDb() : this.writeDb(), o);
   }
+  /** G2: the web whitelist ("Publish for web"); null when none, or when the stored one does not parse. */
+  webApp(): WebApp | null { try { return webAppOptions(this.conn()); } catch { return null; } }
+  saveWebApp(app: WebApp): void { saveWebApp(this.writeDb(), app); }
   /** C7: the base's sort order (applied, and the one waiting for Compact and Repair). */
   sortOrder(): SortOrderState { return readSortOrder(this.conn()); }
   setSortOrder(id: SortOrderId): void { setPendingSortOrder(this.writeDb(), id); }
@@ -1835,7 +1865,7 @@ export class Session {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref, true);
       if (!ctx.qc.remote!(b.source)) return await runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date() }, b);
-      this.writeDb(); // a read-only front-end writes no server table (R9); the write sequence moves (PF6)
+      this.remoteTick(); // a read-only front-end writes no server table (R9; the web one does); the write sequence moves (PF6)
       return await remoteRunAction(ctx, b, params, opts);
     } catch (e) {
       if (e instanceof ReadOnlyError) return { ok: false, reason: 'readOnly' };

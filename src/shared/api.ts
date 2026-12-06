@@ -9,11 +9,14 @@ import type { OdbcRequest } from './odbc';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource, BackEndPlan } from './access-import';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from './migrate';
 import type { UiLanguage } from './i18n';
+import type { AccessExportReport } from './access-write/model';
 import type { FieldType, NumberSize } from './field-types';
 import type { RecordSourceRef, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from './record-source';
 import type { ChartData, ChartDataRequest } from './chart/query';
 import type { RibbonCustom } from './ribbon-custom';
 import type { StartupOptions } from './startup';
+import type { WebApp } from './web-app';
+import type { ServeAccount, ServeBind, ServeStatus } from './serve';
 import type { NavOptions } from './nav-view';
 import type { DataMacros } from './macro/data-macro';
 import type { SheetLayout } from './sheet-layout';
@@ -47,6 +50,8 @@ export type LinkState = 'ok' | 'readOnly' | 'missingFile' | 'missingTable' | 'ne
  *  them (C4 R6: never a password), the server link dialog's prefill when it is relinked. */
 export interface LinkInfo { name: string; sourceId: string; kind: string; path: string; state: LinkState; holder?: LockInfo; stale?: boolean; risk?: LocationRisk; shared?: true;
   params?: Record<string, unknown>;
+  /** A server link: the table's name and schema on the server (G6, for the constraint script). */
+  remote?: string; schema?: string;
   /** Refresh Link of a server link that failed otherwise (a timeout, a refusal): the `bc:` error, its state cannotConnect. */
   error?: string }
 /** A file to link (R7): its kind and its linkable tables; `taken`: the front-end already uses that name (R2). An Access table (C2 R6):
@@ -189,15 +194,17 @@ export type CompactResult = { ok: true; backupPath: string; sizeBefore: number; 
  *  data file chosen is the open base. */
 export type SplitResult = { ok: true; tables: string[]; dataFile: string; backupPath: string } | { ok: false; reason: 'noTables' | 'readOnly' | 'self' };
 
+/** The outcome of Save As > Access Database (.accdb). */
+export type ExportAccdbResult = { ok: true; kind: 'accdb' | 'folder'; path: string; report: AccessExportReport } | { ok: false; reason: 'noAccess' | 'timeout' | 'failed' };
 export interface SessionState {
   path: string;
   /** basename(origin ?? path). */
   fileName: string;
-  /** The Runtime opened a local copy (`path`) of this front-end on a share (C3 R14). */
+  /** A runtime base opened a local copy (`path`) of this front-end on a share (C3 R14). */
   origin?: string;
   readOnly: boolean;
   /** inUse: exclusive open mode on a data file others use; syncedFolder / unsupportedClient: shared mode refused (C3 R6). */
-  readOnlyReason?: 'heldByOther' | 'lockLost' | 'fileReadOnly' | 'inUse' | 'syncedFolder' | 'unsupportedClient';
+  readOnlyReason?: 'heldByOther' | 'lockLost' | 'fileReadOnly' | 'inUse' | 'syncedFolder' | 'unsupportedClient' | 'web';
   lockHolder?: LockInfo;
   lockStale?: boolean;
   locationRisk: LocationRisk;
@@ -280,7 +287,7 @@ export interface CascadeChild { table: string; effect: 'deleted' | 'modified' }
 export interface RelationsLayout { tables: Record<string, { x: number; y: number }> }
 
 // Errors cross IPC as rejections whose message contains `bc:<code>`:
-// bc:exists, bc:notBasecraft, bc:newerMajor, bc:needsMigration, bc:needsDesigner (the Runtime never migrates), bc:needsDesignerRuntime (the same for a .basecraftr base), bc:runtimeBase (a design call on a runtime base), bc:cannotOpen (base.create/open),
+// bc:exists, bc:notBasecraft, bc:newerMajor, bc:needsMigration, bc:needsDesigner (a runtime base never migrates), bc:needsDesignerRuntime (the same for a .basecraftr base), bc:runtimeBase (a design call on a runtime base), bc:cannotOpen (base.create/open),
 // bc:readOnly (rows writes, relations layout), bc:unsupportedTable (rows.*, sources.*), bc:notFound (objects.get, sources.* on a missing table; a query's missing table or query: bc:notFound|unknownSource|<name>),
 // bc:corruptObject (objects.get of a definition that is not a JSON object), bc:needsRecovery / bc:cannotOpen (data access without a
 // readable connection), bc:noBase, bc:invalidArgument, bc:badIcon (app.setWindowIcon; also thrown by the renderer's iconPng), bc:fontMissing / bc:writeFailed / bc:printFailed (reports.*).
@@ -400,11 +407,23 @@ export const CH = {
   baseCompact: 'bc:base:compact',
   baseSaveRuntime: 'bc:base:saveRuntime',
   baseBackup: 'bc:base:backup',
+  baseExportAccdb: 'bc:base:exportAccdb',
   baseSplitPick: 'bc:base:splitPick',
   baseSplit: 'bc:base:split',
   baseEnableContent: 'bc:base:enableContent',
   baseStartup: 'bc:base:startup',
   baseSaveStartup: 'bc:base:saveStartup',
+  webAppGet: 'bc:webApp:get',
+  webAppPublish: 'bc:webApp:publish',
+  // G8: Serve on the network (the desktop's own web server); the panel's calls, never the browsers'
+  serveStatus: 'bc:serve:status',
+  serveStart: 'bc:serve:start',
+  serveStop: 'bc:serve:stop',
+  serveAccounts: 'bc:serve:accounts',
+  serveAccount: 'bc:serve:account',
+  serveAudit: 'bc:serve:audit',
+  serveReadiness: 'bc:serve:readiness',
+  serveSaveWhitelist: 'bc:serve:saveWhitelist',
   baseSortOrder: 'bc:base:sortOrder',
   baseSetSortOrder: 'bc:base:setSortOrder',
   baseNavOptions: 'bc:base:navOptions',
@@ -467,6 +486,25 @@ export interface AppInfo {
 /** One line of the licence inventory (scripts/licenses.mjs). */
 export interface LicenseEntry { name: string; version: string; license: string }
 
+/** G8 "Serve on the network": the open base served to browsers on the local network over HTTPS, by this application. */
+export interface ServeApi {
+  /** What is running, the addresses to give, the certificate fingerprint, who is connected. Allowed with no base (hasBase false). */
+  status(): Promise<ServeStatus>;
+  /** Starts serving the open base (a refusal comes back in `error`, never thrown). `port` 0: any free port. */
+  start(port: number, bind: ServeBind): Promise<ServeStatus>;
+  /** Warns the connected browsers, then disconnects them; the base stays open here. */
+  stop(): Promise<ServeStatus>;
+  accounts(): Promise<ServeAccount[]>;
+  /** One change to the accounts of this PC: add (password, roles), password, roles, disable (arg true/false), remove. Rejects with the reason (bc:invalidArgument, or the store's message). */
+  account(op: 'add' | 'password' | 'roles' | 'disable' | 'remove', name: string, arg?: string | string[] | boolean, roles?: string[]): Promise<ServeAccount[]>;
+  /** The last lines of the audit log (JSON lines, newest last). */
+  audit(n: number): Promise<string[]>;
+  /** What the web refuses in the open base's code and objects (the Publish for web readiness report). */
+  readiness(): Promise<string[]>;
+  /** Saves the published whitelist into the base (no .basecraftr copy). Design: refused for a .basecraftr. */
+  saveWhitelist(app: WebApp): Promise<void>;
+}
+
 export interface BasecraftApi {
   /** True in an e2e run (never in a packaged app): the page may expose test hooks. */
   e2e: boolean;
@@ -516,6 +554,7 @@ export interface BasecraftApi {
     onCloseRequested(cb: () => void): () => void;
     confirmClose(): Promise<void>;
   };
+  serve: ServeApi;
   base: {
     create(): Promise<SessionState | null>;
     /** `importSource`: an Access, Excel, text or SQLite file was picked; a new base was made beside it and the window opens that import on it. */
@@ -532,14 +571,17 @@ export interface BasecraftApi {
     /** Another workstation (or connection) wrote to the base or its linked files since the last refresh interval (C3 R10). */
     onDataChanged(cb: () => void): () => void;
     /** File › Save As (A6): a checked copy of the base at the path chosen in the save dialog, which then becomes the open base
-     *  (recent files). null: cancelled. Rejects bc:sameFile (the open file), bc:targetInUse (open elsewhere), bc:copyCorrupt, bc:copyFailed. Allowed read-only. */
+     *  (recent files). null: cancelled. Rejects bc:sameFile (the open file), bc:targetInUse (open elsewhere), bc:copyCorrupt, bc:copyFailed. Allowed read-only; refused on a runtime base. */
     saveAs(): Promise<SessionState | null>;
     /** Save for runtime: a checked copy as a `.basecraftr` file (the full application opens it in runtime mode); the current base stays open.
-     *  The path saved; null: cancelled. Rejects bc:sameFile, bc:targetInUse, bc:copyCorrupt, bc:copyFailed. Allowed read-only. */
+     *  The path saved; null: cancelled. Rejects bc:sameFile, bc:targetInUse, bc:copyCorrupt, bc:copyFailed. Allowed read-only; refused on a runtime base. */
     saveRuntime(): Promise<string | null>;
     /** Back Up Database: a checked copy named `<name>_YYYY-MM-DD.basecraft` proposed beside the base; the base stays open. The path saved; null: cancelled.
      *  Rejects as saveRuntime. */
     backup(): Promise<string | null>;
+    /** Save As > Access Database (.accdb): a checked copy is read and built into an .accdb with Access (hidden); with no Access, the export
+     *  folder `<name> (export)` beside the chosen file instead (kind 'folder'). null: cancelled. The base stays open. Allowed read-only; refused on a runtime base. */
+    exportAccdb(): Promise<ExportAccdbResult | null>;
     /** Compact and Repair (A6): the renderer has closed every document first. Rejects bc:readOnly, bc:copyFailed, bc:reopenFailed (the base is then closed). */
     compact(): Promise<CompactResult>;
     /** Split Database (C3 R13): the data file's path, chosen in the save dialog (the base's folder, `<name>_donnees.basecraft`
@@ -551,22 +593,26 @@ export interface BasecraftApi {
     /** « Activer le contenu »: approves the base's current active content (remembered for this file and content), enables it,
      *  broadcasts the state. Allowed read-only (the approval is local). */
     enableContent(): Promise<SessionState>;
-    /** The base's startup options (B3), read tolerantly: a wrong or newer value reads as the default. Allowed read-only. */
+    /** The base's startup options (B3), read tolerantly: a wrong or newer value reads as the default. Allowed read-only; refused on a runtime base. */
     startup(): Promise<StartupOptions>;
     /** Saves the six options (the other keys of the stored section are kept). Rejects bc:readOnly. */
     saveStartup(o: StartupOptions): Promise<void>;
+    /** G2: the web whitelist of the base (null when none). Allowed read-only. */
+    webApp(): Promise<WebApp | null>;
+    /** G2 "Publish for web": saves the whitelist into the base, then writes the `.basecraftr` like saveRuntime. The path, or null if the picker was cancelled. Rejects bc:readOnly, bc:invalidArgument, bc:sameFile. */
+    publishWeb(app: WebApp): Promise<string | null>;
     /** The base's sort order: the one applied, and the one chosen that the next Compact and Repair applies (C7). Allowed read-only. */
     sortOrder(): Promise<{ applied: SortOrderId; pending: SortOrderId | null }>;
     /** Chooses the sort order Compact and Repair will apply. Rejects bc:readOnly, bc:invalidArgument. */
     setSortOrder(id: SortOrderId): Promise<void>;
-    /** The base's Navigation Pane options, read tolerantly (a wrong value reads as the default). Allowed read-only. */
+    /** The base's Navigation Pane options, read tolerantly (a wrong value reads as the default). Allowed read-only; refused on a runtime base. */
     navOptions(): Promise<NavOptions>;
     /** Saves the pane options (unknown stored keys are kept). Rejects bc:readOnly. */
     saveNavOptions(o: NavOptions): Promise<void>;
   };
   /** Default theme of the base (F2). */
   theme: {
-    /** Tolerant read (invalid or absent = the built-in theme). Allowed read-only. */
+    /** Tolerant read (invalid or absent = the built-in theme). Allowed read-only; refused on a runtime base. */
     get(): Promise<Theme>;
     /** Rejects bc:invalidTheme (not a theme) and bc:readOnly. */
     set(t: Theme): Promise<void>;
@@ -770,7 +816,7 @@ export interface BasecraftApi {
     savedList(): Promise<Record<string, SavedExport>>;
     saveSaved(name: string, e: SavedExport): Promise<void>;
     deleteSaved(name: string): Promise<void>;
-    /** Saved Imports (text, Excel, XML): by name, as the saved exports (design channels: the Runtime has no import). */
+    /** Saved Imports (text, Excel, XML): by name, as the saved exports (design channels: a runtime base has no import). */
     savedImportList(): Promise<Record<string, SavedImport>>;
     saveSavedImport(name: string, i: SavedImport): Promise<void>;
     deleteSavedImport(name: string): Promise<void>;
@@ -778,7 +824,7 @@ export interface BasecraftApi {
   };
   /** Linked tables (C1). pick: the link dialog's file (null: cancelled), the only path inspect, create and relink accept.
    *  inspect rejects bc:linkUnavailable|<state>|<path> (not SQLite, newer BaseCraft…). refresh reopens the sources (a stale lock
-   *  is taken over, R4) and is the only one the Runtime has (R15). relink (R9): every name's table must be in the file. */
+   *  is taken over, R4) and is the only one a runtime base has (R15). relink (R9): every name's table must be in the file. */
   links: {
     /** first (C2 R10): the file picker's filter shown first. */
     pick(first?: LinkFileInfo['kind'] | 'text' | 'excel'): Promise<string | null>;

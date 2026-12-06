@@ -187,7 +187,7 @@ export function backupCopy(filePath: string, now: Date = new Date()): string {
   }
 }
 
-/** `opts.migrate` false (the Runtime, which never changes a base's format): a base with a migration pending is refused with
+/** `opts.migrate` false (a runtime base, which never changes a base's format): a base with a migration pending is refused with
  *  needsDesigner, whatever the mode, before any backup or write. `opts.olderMinorAsIs` (a linked file, which a front-end never
  *  migrates): an older minor of the current major is opened as it is, in either mode, with no migration, no backup and no
  *  app_version stamp; an older major, whose migration a front-end must not run, is refused with needsDesigner as `migrate: false` does. */

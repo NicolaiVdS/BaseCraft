@@ -1,6 +1,6 @@
 // Gestionnaire de tables liées (C1 R9) : chaque lien, sa source (fichier ou serveur, C4), son type et son état ; Actualiser, Changer
 // la source (des liens serveur : la boîte de connexion de leur sorte, préremplie, dans cette fenêtre). Ouvert par le ruban (Données externes) et par le
-// menu d'une table liée (ce lien coché). Concepteur : absent de BaseCraft Runtime.
+// menu d'une table liée (ce lien coché). Concepteur : absent de runtime mode.
 import { Link } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

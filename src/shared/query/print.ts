@@ -21,6 +21,8 @@ function item(i: SelectItem): string {
   return i.alias === undefined ? ex(i.e) : `${ex(i.e)} AS ${id(i.alias)}`;
 }
 
+/** Access wants a join nested on the left in parentheses too: set while `printAccessSql` runs. */
+let accessJoins = false;
 /** A join prints left first; a join nested on the right is parenthesised, as in Access. */
 function from(f: FromItem): string {
   switch (f.k) {
@@ -28,7 +30,8 @@ function from(f: FromItem): string {
     case 'derived': return `(${printSelect(f.q)}) AS ${id(f.alias)}`;
     case 'join': {
       const r = f.r.k === 'join' ? `(${from(f.r)})` : from(f.r);
-      return `${from(f.l)} ${f.kind.toUpperCase()} JOIN ${r} ON ${ex(f.on)}`;
+      const l = accessJoins && f.l.k === 'join' ? `(${from(f.l)})` : from(f.l);
+      return `${l} ${f.kind.toUpperCase()} JOIN ${r} ON ${ex(f.on)}`;
     }
   }
 }
@@ -80,4 +83,10 @@ function body(b: Query['body']): string[] {
 export function printSql(q: Query): string {
   const params = q.params.length ? [`PARAMETERS ${q.params.map((p) => `${id(p.name)} ${paramType(p)}`).join(', ')};`] : [];
   return `${[...params, ...body(q.body)].join('\n')};`;
+}
+
+/** The SQL as Microsoft Access reads it (every nested join in parentheses): what an export to .accdb or a form's record source carries. */
+export function printAccessSql(q: Query): string {
+  accessJoins = true;
+  try { return printSql(q); } finally { accessJoins = false; }
 }

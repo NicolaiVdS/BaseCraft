@@ -37,7 +37,7 @@ export function parseAccessMacro(text: string): AccessMacroRow[] | null {
 // confirms OpenReport). A column with `to` becomes that BaseCraft argument; one without must hold Access's default (`ok`) or the action is a comment.
 // `def`: Access's own default of the argument (its stored form), taken for an empty value and emitted explicitly; an enumeration without one maps no empty value.
 // `note`: an argument BaseCraft has no place for whose value other than `ok`/empty is dropped with a note.
-interface Col { to?: string; quiet?: string[]; def?: string; note?: string; t?: 'raw' | 'text' | 'expr' | 'ref' | 'where' | 'bool' | 'num' | 'call' | 'excel' | 'pdf' | 'xlsx'; map?: Record<string, string>; ok?: string[] }
+export interface Col { to?: string; quiet?: string[]; def?: string; note?: string; t?: 'raw' | 'text' | 'expr' | 'ref' | 'where' | 'bool' | 'num' | 'call' | 'excel' | 'pdf' | 'xlsx'; map?: Record<string, string>; ok?: string[] }
 const raw = (to: string): Col => ({ to, t: 'raw' });
 const txt = (to: string): Col => ({ to, t: 'text' });
 const ex = (to: string): Col => ({ to, t: 'expr' });
@@ -50,7 +50,7 @@ const VIEW = { 0: 'datasheet', 1: 'design' };   // AcView of OpenQuery / OpenTab
 const dataMode = (part: string): Col => ({ to: 'DataMode', note: part });   // OpenQuery / OpenTable: 1 (acEdit, the default) or empty is silent, 2 is readOnly, 0 (add) is dropped with a note
 const OUTPUT_AUTO_START: Col = { note: 'OutputTo.AutoStart', quiet: ['0'] };   // OutputTo: 0 (no) or empty is silent, any other value is dropped with a note
 const none: Col[] = [];
-const MAP = new Map<string, { to: string; cols: Col[] }>([
+export const MACRO_MAP = new Map<string, { to: string; cols: Col[] }>([
   ['Beep', { to: 'Beep', cols: none }], ['CancelEvent', { to: 'CancelEvent', cols: none }], ['ClearMacroError', { to: 'ClearMacroError', cols: none }],
   ['CloseDatabase', { to: 'CloseDatabase', cols: none }], ['DeleteRecord', { to: 'DeleteRecord', cols: none }], ['RefreshRecord', { to: 'RefreshRecord', cols: none }],
   ['RemoveAllTempVars', { to: 'RemoveAllTempVars', cols: none }], ['SaveRecord', { to: 'SaveRecord', cols: none }], ['ShowAllRecords', { to: 'ShowAllRecords', cols: none }],
@@ -96,7 +96,7 @@ const MAP = new Map<string, { to: string; cols: Col[] }>([
   ['ApplyFilter', { to: 'ApplyFilter', cols: [drop(), wh('WhereCondition'), drop()] }],
 ]);
 /** The Access action names the table maps (RunCommand apart). */
-export const ACCESS_ACTION_NAMES: string[] = [...MAP.keys()];
+export const ACCESS_ACTION_NAMES: string[] = [...MACRO_MAP.keys()];
 
 // RunCommand: AcCommand number → action. AcCommand: https://learn.microsoft.com/en-us/office/vba/api/access.accommand (also in docs/analyse-access/actions-macro.md).
 const COMMANDS = new Map<string, { action: string; args?: Record<string, string> }>([
@@ -162,7 +162,7 @@ function convertAction(row: AccessMacroRow, extra: MacroNote[]): MacroItem | und
     const c = COMMANDS.get((row.args[0] ?? '').trim());
     return c && row.args.slice(1).every((a) => a === '') ? { k: 'action', action: c.action, args: { ...c.args } } : undefined;
   }
-  const entry = MAP.get(name);
+  const entry = MACRO_MAP.get(name);
   if (!entry || row.args.slice(entry.cols.length).some((a) => a !== '')) return undefined;
   const args: Record<string, string> = {};
   for (let i = 0; i < entry.cols.length; i++) {

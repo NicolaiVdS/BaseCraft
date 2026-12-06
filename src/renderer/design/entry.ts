@@ -1,11 +1,12 @@
 // The designers' single way in (B5): run code imports `design` from here, never a designer (designer-modules.test.ts).
-// BaseCraft Runtime's build aliases this module to entry.runtime.ts, so the designers are not in its bundle (designerGuard).
+// designerGuard (electron.vite.config.ts) checks that the bundle holds every designer module.
 import { Code } from 'lucide-react';
 import { EditListDialog } from '../datasheet/EditListDialog';
 import { FormDesignView, requestFieldList as requestFormFieldList } from '../form/FormDesignView';
 import { ImportTextWizard } from '../import-text/ImportTextWizard';
 import { api } from '../bridge';
 import { relatedGroups } from '../database-tools/dependencies';
+import { publishWebDialog } from '../database-tools/PublishWebDialog';
 import { loadDepWorld } from '../database-tools/load-world';
 import { importAccessTables } from '../links/AccessImportDialog';
 import { importSqliteTables } from '../links/LinkDialog';
@@ -54,6 +55,6 @@ export const design: DesignHooks | null = {
   ImportWizard: ImportTextWizard,
   CurrentDatabaseOptions,
   tableFieldsCommands, FIELD_TYPES, moreFieldsFor, addMoreField, setDataType, setFormat, editValidation,
-  EditListDialog, ImmediateWindow,
+  EditListDialog, ImmediateWindow, publishWebDialog,
   loadRelated: async () => { const world = await loadDepWorld(api); return (objs) => relatedGroups(world, objs); },
 };

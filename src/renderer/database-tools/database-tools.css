@@ -11,3 +11,9 @@
 .dbt-opts label, .dbt-list label { display: flex; align-items: center; gap: 6px; }
 .dbt-picks { max-height: 40vh; overflow-y: auto; margin: var(--bc-space-2) 0; }
 .dbt-item { display: flex; align-items: center; gap: 6px; padding-left: var(--bc-space-3); }
+.dbt-table { width: 100%; border-collapse: collapse; }
+.dbt-table th, .dbt-table td { text-align: left; padding: 2px 6px; }
+.dbt-table input[type="text"] { width: 100%; }
+.dbt-fmt { margin-right: 8px; }
+.dbt-error { color: var(--bc-danger, #b00020); }
+.dbt-warning { color: var(--bc-warning, #8a6100); }

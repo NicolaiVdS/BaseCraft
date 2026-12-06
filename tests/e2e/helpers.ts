@@ -1,5 +1,5 @@
 import { _electron, expect, test, type ElectronApplication, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, linkSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -76,10 +76,16 @@ export async function launchApp(
   const env = { ...process.env, BASECRAFT_E2E: '1', BASECRAFT_USER_DATA: userDataDir, ...trust, ...opts.env } as Record<string, string>;
   if (opts.untrusted) delete env.BASECRAFT_E2E_TRUST_CONFIG;
   delete env.ELECTRON_RUN_AS_NODE; // sinon Electron démarre comme Node simple
-  const app = await _electron.launch({
-    args: [opts.runtime ? 'out-runtime' : '.', ...(opts.args ?? [])], // runtime: the Runtime build, out-runtime (npm run build:runtime)
-    env,
+  // runtime: the base is opened as a .basecraftr (runtime mode of the full application). The .basecraftr is a hard link of the
+  // .basecraft (same data, so a spec still reads what the session wrote; a copy where the volume cannot link).
+  const args = (opts.args ?? []).map((a) => {
+    if (!opts.runtime || !a.toLowerCase().endsWith(FILE_EXTENSION)) return a;
+    const r = a + 'r';
+    try { rmSync(r, { force: true }); } catch { return r; } // still open by a first window: reuse it
+    try { linkSync(a, r); } catch { copyFileSync(a, r); }
+    return r;
   });
+  const app = await _electron.launch({ args: ['.', ...args], env });
   captureOnFailure(app, from);
   // waitOpen false: a startup that quits at once (AutoExec = Quit) can close the window under these steps; that is not a failure.
   let page = undefined as unknown as Page;
@@ -96,7 +102,7 @@ export async function launchApp(
   // (its lock taken, or found held by another instance). A second instance launched next then always finds the first one's
   // lock and opens read-only, however slow the machine; a fixed wait for the banner raced both the open and the lock.
   // waitOpen false: a base whose startup closes it or quits at once (its open state may never be seen).
-  if (opts.waitOpen !== false && opts.args?.some((a) => a.toLowerCase().endsWith(FILE_EXTENSION))) {
+  if (opts.waitOpen !== false && args.some((a) => /\.basecraftr?$/i.test(a))) {
     await expect.poll(() => page.evaluate(() => (window as unknown as { basecraft: BasecraftApi }).basecraft.base.state()),
       { timeout: 20_000, message: 'the base given on the command line opens' }).not.toBeNull();
   }

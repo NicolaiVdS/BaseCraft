@@ -1,0 +1,207 @@
+// Web readiness report (G6): every construct of the base's code and objects that the web refuses, with object, place and a fix hint. Pure module.
+// Python is scanned token by token (src/shared/web-ready/py-scan.ts), macros and designs by their stored structure. The structural checks
+// of the whitelist (what a published object needs) stay in web-publish.ts `readiness`.
+import { sameName } from '../../shared/field-types';
+import { isActionDefinition, isSqlSource, passThroughOf } from '../../shared/query/definition';
+import { reportColumns } from '../../shared/web-ready/report-columns';
+import { foldName } from '../../shared/field-types';
+import { scanPython, type PyArg } from '../../shared/web-ready/py-scan';
+import type { WebApp } from '../../shared/web-app';
+import { tablesOfQuery, type WebWorld } from './web-publish';
+
+export type ReadyCode = 'sqlText' | 'sqlDynamic' | 'sqlSource' | 'files' | 'shell' | 'network' | 'mail' | 'export' | 'odbc' | 'menu' | 'localWrite' | 'attachUpload' | 'notPublished' | 'exportColumns';
+export type ReadyKind = 'module' | 'macro' | 'form' | 'report' | 'table' | 'query';
+/** Where a conversion applies: a call in a module (offsets of the whole call), an action of a macro (or an embedded one), a record or row source of a design. */
+export type ReadyFix =
+  | { k: 'pyCall'; module: string; start: number; end: number; callee: string; sql: string; select: boolean }
+  | { k: 'macroSql'; object: { kind: 'macro' | 'form' | 'report'; name: string }; path: (string | number)[]; sql: string }
+  | { k: 'source'; object: { kind: 'form' | 'report'; name: string }; path: (string | number)[]; sql: string };
+export interface ReadyItem { code: ReadyCode; object: { kind: ReadyKind; name: string }; line?: number; where?: string; snippet: string; fix?: ReadyFix }
+/** The world of the report: WebWorld plus what only the table designs and links tell. */
+export interface ReadyWorld extends WebWorld { /** names of the tables linked to a server (the others are local) */ serverTables?: string[]; /** tables linked through ODBC (read through the desktop's PowerShell, not available to the web server) */ odbcTables?: string[]; attachments?: { table: string; field: string }[];
+  /** the columns of each table by name (a query's are not known here) */ columns?: Record<string, string[]> }
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const SQL_HEAD = /^\s*(insert|update|delete|select|transform|parameters)\b/i;
+const clip = (s: string) => (s.length > 90 ? `${s.slice(0, 87)}...` : s).replace(/\s+/g, ' ');
+
+const MODULE_CODE: Record<string, ReadyCode> = {
+  os: 'files', shutil: 'files', pathlib: 'files', glob: 'files', tempfile: 'files', zipfile: 'files', tarfile: 'files', fileinput: 'files',
+  subprocess: 'shell', pty: 'shell', multiprocessing: 'shell',
+  socket: 'network', ssl: 'network', urllib: 'network', http: 'network', requests: 'network', ftplib: 'network', telnetlib: 'network', webbrowser: 'network', aiohttp: 'network', httpx: 'network',
+  smtplib: 'mail', imaplib: 'mail', poplib: 'mail',
+  pyodbc: 'odbc', sqlite3: 'odbc', psycopg2: 'odbc', pymssql: 'odbc',
+};
+const FILE_METHODS = new Set(['read_text', 'write_text', 'read_bytes', 'write_bytes', 'unlink', 'mkdir', 'rmdir', 'rename', 'save_to']);
+const DOCMD_CODE: Record<string, ReadyCode> = {
+  send_object: 'mail', email_database_object: 'mail', output_to: 'export', export_with_formatting: 'export', save_as: 'export',
+  transfer_text: 'files', transfer_spreadsheet: 'files', transfer_database: 'odbc', run_menu_command: 'menu', save_object: 'menu',
+};
+const MACRO_CODE: Record<string, ReadyCode> = {
+  EMailDatabaseObject: 'mail', SendObject: 'mail', ExportWithFormatting: 'export', OutputTo: 'export', SaveAs: 'export',
+  TransferText: 'files', TransferSpreadsheet: 'files', TransferDatabase: 'odbc', RunMenuCommand: 'menu', SaveObject: 'menu',
+};
+const OPENERS: Record<string, 'form' | 'report' | 'macro' | 'query'> = { open_form: 'form', open_report: 'report', run_macro: 'macro', open_query: 'query' };
+
+const firstArg = (c: { args: PyArg[]; kwargs: Record<string, PyArg> }): PyArg | undefined => c.args[0] ?? Object.values(c.kwargs)[0];
+
+function pythonItems(world: ReadyWorld, app: WebApp | undefined, out: ReadyItem[]): void {
+  const queryNames = world.objects.filter((o) => o.kind === 'query').map((o) => o.name);
+  const published = (list: { name: string }[], name: string) => list.some((e) => sameName(e.name, name));
+  for (const m of world.modules) {
+    const object = { kind: 'module' as const, name: m.name };
+    const s = scanPython(m.source);
+    const add = (code: ReadyCode, line: number, snippet: string, fix?: ReadyFix) => out.push({ code, object, line, snippet: clip(snippet), ...(fix ? { fix } : {}) });
+    const seen = new Set<string>();
+    for (const i of s.imports) {
+      const code = MODULE_CODE[i.module.split('.')[0]!];
+      if (code && !seen.has(`${code}:${i.line}`)) { seen.add(`${code}:${i.line}`); add(code, i.line, `import ${i.module}`); }
+    }
+    for (const c of s.calls) {
+      const last = c.callee.split('.').pop()!;
+      const head = c.callee.split('.')[0]!;
+      const text = m.source.slice(c.start, c.end);
+      if (c.callee === 'open') { add('files', c.line, text); continue; }
+      if (head === 'os' && /^(system|popen|startfile|exec\w*|spawn\w*)$/.test(last)) { add('shell', c.line, text); continue; }
+      if (FILE_METHODS.has(last) && c.callee.includes('.')) { add('files', c.line, text); continue; }
+      const isDocmd = head === 'docmd' && c.callee.split('.').length === 2;
+      if (isDocmd && DOCMD_CODE[last]) { add(DOCMD_CODE[last]!, c.line, text); continue; }
+      const runsSql = (c.callee === 'db.execute' || c.callee === '.execute' || (isDocmd && last === 'run_sql'));
+      const readsSql = c.callee === 'db.open_recordset';
+      if (runsSql || readsSql) {
+        const a = firstArg(c);
+        if (!a) continue;
+        if (a.str !== null) {
+          if (SQL_HEAD.test(a.str)) {
+            const select = /^\s*(select|transform|parameters)\b/i.test(a.str);
+            // a SELECT run by db.execute is an error at run time already: reported, not converted
+            add(readsSql ? 'sqlSource' : 'sqlText', c.line, text, c.callee === '.execute' || (runsSql && select) || (readsSql && !select) ? undefined : { k: 'pyCall', module: m.name, start: c.start, end: c.end, callee: c.callee, sql: a.str, select });
+          } else if (runsSql && !queryNames.some((q) => sameName(q, a.str!))) add('sqlDynamic', c.line, text);
+        } else if (/["'][\s(]*(insert|update|delete|select|transform|parameters)\b/i.test(a.text) || runsSql) add('sqlDynamic', c.line, text);
+        continue;
+      }
+      const opens = isDocmd ? OPENERS[last] : undefined;
+      if (opens && app) {
+        const a = firstArg(c);
+        const list = opens === 'form' ? app.forms : opens === 'report' ? app.reports : opens === 'macro' ? app.macros : app.queries;
+        if (a?.str && !published(list, a.str)) add('notPublished', c.line, text);
+      }
+    }
+  }
+}
+
+/** Every macro action of a definition with the JSON path of its node (`items` of a macro, nested blocks included). */
+function macroNodes(items: unknown, path: (string | number)[], out: { path: (string | number)[]; action: string; args: Record<string, unknown> }[]): void {
+  if (!Array.isArray(items)) return;
+  items.forEach((i, n) => {
+    if (!isObj(i)) return;
+    const p = [...path, n];
+    if (i.k === 'action') out.push({ path: p, action: String(i.action), args: isObj(i.args) ? i.args : {} });
+    else {
+      macroNodes(i.items, [...p, 'items'], out);
+      macroNodes(i.else, [...p, 'else'], out);
+      (Array.isArray(i.branches) ? i.branches : []).forEach((b, bn) => macroNodes(isObj(b) ? b.items : null, [...p, 'branches', bn, 'items'], out));
+    }
+  });
+}
+/** Macros stored in an event property: `{ embedded: { items } }` anywhere in a design. */
+function embeddedMacros(def: unknown, path: (string | number)[], out: { path: (string | number)[]; items: unknown }[]): void {
+  if (Array.isArray(def)) def.forEach((x, i) => embeddedMacros(x, [...path, i], out));
+  else if (isObj(def)) for (const [k, v] of Object.entries(def)) {
+    if (k === 'embedded' && isObj(v) && Array.isArray(v.items)) out.push({ path: [...path, k, 'items'], items: v.items });
+    else embeddedMacros(v, [...path, k], out);
+  }
+}
+
+function macroItems(world: ReadyWorld, out: ReadyItem[]): void {
+  for (const o of world.objects) {
+    if (o.kind !== 'macro' && o.kind !== 'form' && o.kind !== 'report') continue;
+    const groups: { path: (string | number)[]; items: unknown }[] = [];
+    if (o.kind === 'macro') groups.push({ path: ['items'], items: isObj(o.definition) ? o.definition.items : null });
+    else embeddedMacros(o.definition, [], groups);
+    for (const g of groups) {
+      const nodes: Parameters<typeof macroNodes>[2] = [];
+      macroNodes(g.items, g.path, nodes);
+      for (const a of nodes) {
+        const where = o.kind === 'macro' ? `#${nodes.indexOf(a) + 1} ${a.action}` : `${String(g.path[g.path.length - 3] ?? '')} #${nodes.indexOf(a) + 1} ${a.action}`.trim();
+        const object = { kind: o.kind, name: o.name };
+        if (a.action === 'RunSQL') {
+          const sql = typeof a.args.SQLStatement === 'string' ? a.args.SQLStatement : '';
+          const constant = sql !== '' && !sql.startsWith('=');
+          out.push({ code: constant || sql === '' ? 'sqlText' : 'sqlDynamic', object, where, snippet: clip(sql),
+            ...(constant && !/^\s*select\b/i.test(sql) ? { fix: { k: 'macroSql' as const, object: object as { kind: 'macro' | 'form' | 'report'; name: string }, path: a.path, sql } } : {}) });
+        } else if (MACRO_CODE[a.action]) out.push({ code: MACRO_CODE[a.action]!, object, where, snippet: a.action });
+      }
+    }
+  }
+}
+
+/** Record and row sources typed as SQL in a form or report. */
+function sourceItems(world: ReadyWorld, out: ReadyItem[]): void {
+  for (const o of world.objects) {
+    if (o.kind !== 'form' && o.kind !== 'report') continue;
+    const def = o.definition;
+    if (!isObj(def)) continue;
+    const object = { kind: o.kind, name: o.name };
+    const rs = def.recordSource;
+    if (isObj(rs) && rs.kind === 'sql' && typeof rs.sql === 'string') out.push({ code: 'sqlSource', object, where: 'Record Source', snippet: clip(rs.sql), fix: { k: 'source', object, path: ['recordSource'], sql: rs.sql } });
+    (Array.isArray(def.sections) ? def.sections : []).forEach((s, si) => {
+      const walk = (list: unknown, path: (string | number)[]): void => {
+        (Array.isArray(list) ? list : []).forEach((c, ci) => {
+          if (!isObj(c)) return;
+          const p = [...path, ci];
+          const props = isObj(c.props) ? c.props : {};
+          if (props.RowSourceType !== 'valueList' && typeof props.RowSource === 'string' && isSqlSource(props.RowSource))
+            out.push({ code: 'sqlSource', object, where: `${String(c.name ?? '')} Row Source`.trim(), snippet: clip(props.RowSource), fix: { k: 'source', object, path: [...p, 'props', 'RowSource'], sql: props.RowSource } });
+          walk(c.controls, [...p, 'controls']);
+        });
+      };
+      walk(isObj(s) ? s.controls : null, ['sections', si, 'controls']);
+    });
+  }
+}
+
+function tableItems(world: ReadyWorld, app: WebApp | undefined, out: ReadyItem[]): void {
+  if (!app) return;
+  const server = world.serverTables;
+  const local = (t: string) => server !== undefined && !server.some((s) => sameName(s, t));
+  for (const t of app.tables) {
+    const write = [...t.insert, ...t.update, ...t.delete];
+    if (local(t.name) && write.length) out.push({ code: 'localWrite', object: { kind: 'table', name: t.name }, snippet: t.name });
+    if (world.attachments?.some((a) => sameName(a.table, t.name))) out.push({ code: 'attachUpload', object: { kind: 'table', name: t.name }, snippet: world.attachments.filter((a) => sameName(a.table, t.name)).map((a) => a.field).join(', ') });
+  }
+  // a report that lets an export out, on a table with columns it never reads: the server exports only what the report reads (informational)
+  for (const r of app.reports) {
+    if (!r.export.some((x) => x !== 'pdf')) continue;
+    const def = world.objects.find((o) => o.kind === 'report' && sameName(o.name, r.name))?.definition;
+    const rs = isObj(def) && isObj(def.recordSource) ? def.recordSource : null;
+    const cols = rs?.kind === 'table' && typeof rs.name === 'string' ? Object.entries(world.columns ?? {}).find(([k]) => sameName(k, rs.name as string))?.[1] : undefined;
+    if (!cols) continue;
+    const used = new Set(reportColumns(def).map(foldName));
+    const extra = cols.filter((c) => !used.has(foldName(c)));
+    if (extra.length) out.push({ code: 'exportColumns', object: { kind: 'report', name: r.name }, snippet: clip(extra.join(', ')) });
+  }
+  for (const q of app.queries) {
+    if (q.kind !== 'action') continue;
+    const o = world.objects.find((x) => x.kind === 'query' && sameName(x.name, q.name));
+    if (!o || passThroughOf(o.definition) !== null || !isActionDefinition(o.definition)) continue;
+    const hit = tablesOfQuery(world, o).find((t) => local(t));
+    if (hit) out.push({ code: 'localWrite', object: { kind: 'query', name: q.name }, snippet: hit });
+  }
+}
+
+/** The findings, in a stable order: Python, macros, designs' SQL sources, tables. `app` (optional) adds what depends on the whitelist. */
+export function webReport(world: ReadyWorld, app?: WebApp): ReadyItem[] {
+  const out: ReadyItem[] = [];
+  pythonItems(world, app, out);
+  macroItems(world, out);
+  sourceItems(world, out);
+  tableItems(world, app, out);
+  return out;
+}
+
+/** The one-line text of an item (English, for the server's console and the CLI; the dialog uses the catalogue). */
+export function itemText(i: ReadyItem): string {
+  const at = i.line !== undefined ? ` line ${i.line}` : i.where ? ` ${i.where}` : '';
+  return `${i.object.kind} ${i.object.name}${at}: ${i.code} (${i.snippet})`;
+}

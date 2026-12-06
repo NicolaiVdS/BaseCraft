@@ -1,8 +1,9 @@
-// What run code reaches of the designers (B5): only through `design` (design/entry.ts), null in BaseCraft Runtime.
+// What run code reaches of the designers (B5): only through `design` (design/entry.ts), null for a runtime base.
 import type { ObjectSummary, TableSummary } from '../../shared/api';
 import type { NavGroup, NavObject } from '../../shared/nav-view';
 import type { RecordSourceRef } from '../../shared/record-source';
 import type { EditListDialog } from '../datasheet/EditListDialog';
+import type { publishWebDialog } from '../database-tools/PublishWebDialog';
 import type { ImportTextWizard } from '../import-text/ImportTextWizard';
 import type { ImmediateWindow } from '../python/ImmediateWindow';
 import type { CurrentDatabaseOptions } from '../shell/CurrentDatabaseOptions';
@@ -39,6 +40,8 @@ export interface DesignHooks {
   /** D1 R12: the Immediate window (bottom pane); the shell keeps it mounted once opened. */
   ImmediateWindow: typeof ImmediateWindow;
   /** The Tables and Related Views category: reads every definition once, answers the grouping of a list of objects. */
+  /** G2: Save As > Publish for web. */
+  publishWebDialog: typeof publishWebDialog;
   loadRelated(): Promise<(objs: NavObject[]) => NavGroup[]>;
 }
 

@@ -28,7 +28,7 @@ export function contentBanner(s: SessionState): { key: 'banner.contentDisabled' 
 export function readOnlyBanner(s: SessionState): { key: string; params?: Record<string, string>; takeOver: boolean } | null {
   const takeOver = !!s.lockStale;
   if (s.needsRecovery) return { key: 'banner.needsRecovery', takeOver };
-  if (!s.readOnly) return null;
+  if (!s.readOnly || s.readOnlyReason === 'web') return null; // the web server's sessions are read-only on the file by design
   if (s.readOnlyReason === 'fileReadOnly') return { key: 'banner.fileReadOnly', takeOver };
   if (s.readOnlyReason === 'lockLost') return { key: 'banner.lockLost', takeOver };
   if (s.readOnlyReason === 'inUse') return { key: 'banner.inUse', params: { users: (s.users ?? []).map((u) => `${u.user} (${u.host})`).join(', ') }, takeOver };

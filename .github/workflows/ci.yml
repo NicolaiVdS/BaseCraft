@@ -101,6 +101,7 @@ jobs:
           BASECRAFT_BENCH_FACTOR: 2
       # Test builds: the dist:* scripts run the strict licence check, which blocks while an exception is pending.
       - run: npx electron-vite build
+      - run: npm run build:webclient
       - run: node scripts/licenses.mjs --allow-pending
       - name: Installers (Windows)
         if: runner.os == 'Windows'
@@ -132,36 +133,6 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
           retention-days: 7
-      # BaseCraft Runtime: second product, same sources (e2e above already built and ran it, except on macOS).
-      - run: npx electron-vite build --mode runtime
-      - name: Runtime installers (Windows)
-        if: runner.os == 'Windows'
-        run: npx electron-builder --config electron-builder.runtime.cjs --win --x64 --publish never
-      - name: Runtime installers (macOS)
-        if: runner.os == 'macOS'
-        run: bash scripts/mac-dist.sh dist-runtime --config electron-builder.runtime.cjs
-        env:
-          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      # ponytail: same .deb limitation as the full application above.
-      - name: Runtime installers (Linux)
-        if: runner.os == 'Linux'
-        run: npx electron-builder --config electron-builder.runtime.cjs --linux AppImage tar.gz --x64 --arm64 --publish never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: runtime-installers-${{ runner.os }}
-          path: |
-            dist-runtime/*.exe
-            dist-runtime/*.dmg
-            dist-runtime/*.zip
-            dist-runtime/*.AppImage
-            dist-runtime/*.deb
-            dist-runtime/*.tar.gz
-          if-no-files-found: error
-          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -169,5 +140,23 @@ jobs:
           path: |
             test-results/
             playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The web server's Docker packaging (G5): builds the server image and the Chromium sidecar, starts compose with a throwaway PostgreSQL and
+  # checks sign-in, /healthz, a PDF through the sidecar and an export (scripts/docker-smoke.sh). Linux only, no `needs`, apart from the matrix above.
+  web-docker:
+    name: web docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images, start the stack, smoke test
+        run: bash scripts/docker-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-docker-log
+          path: .smoke.log
           if-no-files-found: ignore
           retention-days: 7

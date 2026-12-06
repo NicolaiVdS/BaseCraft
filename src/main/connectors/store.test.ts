@@ -70,7 +70,7 @@ describe('server sources in the front-end', () => {
     const sourceId = sourceRows(front)[0]!.id;
     const s = open({ connectors: { postgresql: fake } });
     expect(s.listTables().find((x) => x.name === 'Clients')?.link).toEqual({ kind: 'postgresql', path: 'db.example:5432/ventes' });
-    expect(s.listLinks()).toEqual([{ name: 'Clients', sourceId, kind: 'postgresql', path: 'db.example:5432/ventes', state: 'ok', params: P }]); // no location risk: a server's
+    expect(s.listLinks()).toEqual([{ name: 'Clients', sourceId, kind: 'postgresql', path: 'db.example:5432/ventes', state: 'ok', params: P, remote: 'Clients', schema: 'public' }]); // no location risk: a server's
     expect(s.tableDesign('Clients')).toEqual({ name: 'Clients', fields: clients.design.fields });
     expect(fake.connections).toBe(0);
   });

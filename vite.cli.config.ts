@@ -3,7 +3,6 @@ import { defineConfig } from 'vite';
 
 // The CLI: a plain Node bundle of src/cli (no Electron), reusing src/main/db and src/shared.
 export default defineConfig({
-  define: { __BC_RUNTIME__: 'false' }, // src/shared/product.ts
   build: {
     ssr: 'src/cli/main.ts',
     outDir: 'out/cli',

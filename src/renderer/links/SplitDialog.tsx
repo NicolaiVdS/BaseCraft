@@ -1,5 +1,5 @@
 // Outils de base de données › Fractionner la base de données (C3 R12, R13), la page de l'Assistant Fractionnement d'Access : les tables
-// vont dans un fichier de données, la base actuelle devient une application frontale liée. Concepteur : absent de BaseCraft Runtime.
+// vont dans un fichier de données, la base actuelle devient une application frontale liée. Concepteur : absent de runtime mode.
 import { useTranslation } from 'react-i18next';
 import { api } from '../bridge';
 import type { ModalApi } from '../shell/Modal';

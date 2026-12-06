@@ -2,16 +2,16 @@ import { CH } from '../shared/api';
 
 /** What writes a base's design or structure: objects, tables, relations, imports (they create tables), startup options, the
  *  base-level files (create, Save As, Compact and Repair, Split Database), and the link dialog, the Linked Table Manager and Convert to Local
- *  Table (C1 R15: Refresh Link stays, the Runtime refreshes its links). BaseCraft Runtime never registers them (registerIpc's handle), so a
+ *  Table (C1 R15: Refresh Link stays, a runtime base refreshes its links). registerIpc's handle refuses them for a .basecraftr base (bc:runtimeBase), so a
  *  call from the page rejects. Data entry is not design: rows, action queries, source saves, exports, printing, Enable Content,
  *  open and close, and every read stay. */
 export const DESIGN_CHANNELS: ReadonlySet<string> = new Set([
-  CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseCompact, CH.baseSplitPick, CH.baseSplit, CH.baseSaveStartup, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme,
+  CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.baseCompact, CH.baseSplitPick, CH.baseSplit, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.serveSaveWhitelist, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme,
   CH.resourcesAdd, CH.resourcesReplace, CH.resourcesRemove, CH.resourcesPickFile, // F3: the shared image gallery; B7: a linked picture chosen in the Property Sheet
   CH.tablesSave, CH.tablesRename, CH.tablesDrop, CH.tablesCopy, CH.tablesAppend, CH.tablesSaveColumnWidths, CH.tablesSaveSheetLayout, CH.tablesDataMacros, CH.tablesSaveDataMacros,
   CH.relationsSave, CH.relationsDelete, CH.relationsSaveLayout,
   CH.importPick, CH.importPreview, CH.importRun, CH.importExcelPick, CH.importExcelPreview, CH.importExcelRun, CH.linkText, CH.linkExcel, CH.importSaveSpec, CH.importDeleteSpec,
-  CH.exchangeSavedImportList, CH.exchangeSavedImportSave, CH.exchangeSavedImportDelete, // Saved Imports: the Runtime has no import
+  CH.exchangeSavedImportList, CH.exchangeSavedImportSave, CH.exchangeSavedImportDelete, // Saved Imports: a runtime base has no import
   CH.objectsSave, CH.objectsRename, CH.objectsDelete, CH.objectsCopy, CH.objectsSetDescription,
   CH.autoCorrectDependents, // O4 R10: asked before a rename only
   CH.autoCorrectApplyProperties, // O4 R12: writes forms and reports

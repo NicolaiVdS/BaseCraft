@@ -1,0 +1,9 @@
+#!/bin/sh
+# BaseCraft web server launcher: `basecraft-web --config /etc/basecraft/config.json`, `basecraft-web user add --name ann --users users.json`.
+# Needs Node.js 24 or later on the PATH.
+here="$(cd "$(dirname "$0")/.." && pwd)"
+export BASECRAFT_VERSION="$(cat "$here/VERSION")"
+case "$1" in
+  user) exec node "$here/server/main.mjs" "$@" ;;
+  *) exec node "$here/server/main.mjs" --python "$here/python" "$@" ;;
+esac

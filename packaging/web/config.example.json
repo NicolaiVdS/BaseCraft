@@ -1,0 +1,9 @@
+{
+  "base": "/var/lib/basecraft/my-base.basecraftr",
+  "auth": "database",
+  "host": "127.0.0.1",
+  "port": 8080,
+  "publicHost": ["bases.example.com"],
+  "trustProxy": true,
+  "chromium": "/usr/bin/chromium"
+}

@@ -49,6 +49,11 @@ export function accessExportScript(): string {
   return app.isPackaged ? join(process.resourcesPath, 'access-export.ps1') : join(__dirname, '../../resources/access-export.ps1');
 }
 
+/** The Access build script (export to .accdb): same places as the export script. */
+export function accessBuildScript(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'access-build.ps1') : join(__dirname, '../../resources/access-build.ps1');
+}
+
 /** The ODBC reader script (External Data › Import › ODBC Database, Windows): same places as the export script. */
 export function odbcScript(): string {
   return app.isPackaged ? join(process.resourcesPath, 'odbc.ps1') : join(__dirname, '../../resources/odbc.ps1');

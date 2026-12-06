@@ -112,9 +112,7 @@ Como o `.accdr` do Access, uma base salva com a extensão **`.basecraftr`** abre
 
 O modo runtime impede alterações de design; ele não protege os dados. Um arquivo `.basecraftr` continua sendo um banco de dados SQLite comum e, a menos que a base o oculte, o Painel de Navegação lista todos os objetos. No Access você renomeia `.accdb` para `.accdr`; no BaseCraft você usa Arquivo › Salvar para runtime, que grava uma cópia verificada (`VACUUM INTO`) e mantém o seu `.basecraft` aberto para design.
 
-#### BaseCraft Runtime (produto separado): substituído
 
-O **BaseCraft Runtime** separado (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) é **substituído pelo BaseCraft e pelo `.basecraftr`**. Ele ainda é publicado nesta versão para que você possa migrar seus usuários e **não será mais publicado depois dela**. Ele também abre arquivos `.basecraftr` (no Windows aparece em *Abrir com*, nunca como padrão; no Linux e no macOS é um aplicativo secundário para eles). Migre para o `.basecraftr` e o BaseCraft agora.
 ### Macros, consultas de ação e pastas confiáveis
 
 As macros e consultas de ação de um banco que você abre ficam desativadas até que você clique em **Habilitar Conteúdo** (« Activer le contenu ») na barra de segurança, ou até que o arquivo esteja em uma pasta que um administrador tenha marcado como confiável. Bancos criados antes da 0.3 que já contêm consultas de ação salvas perguntam uma vez.
@@ -144,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

@@ -28,4 +28,6 @@ Runtime mode prevents design changes. It does not protect the data: the file sta
 
 Split the base with Split Database, put the data file and the front-end on a share, and save the front-end for runtime. BaseCraft opens a `.basecraftr` front-end from a share through a local copy, copied again when the original changes: replace the front-end on the share and each workstation takes the new version at its next opening.
 
-The separate BaseCraft Runtime build is replaced by `.basecraftr` files and is no longer published after the transition release.
+## Security model
+
+Runtime mode is a per-file mode enforced by the application: for a `.basecraftr` base, BaseCraft hides the design tools and its main process refuses every design call (such a call fails with `bc:runtimeBase`). It is not data protection: the file is an ordinary SQLite database that anyone can open with other tools, and a user can rename it to `.basecraft` to design it. Use it to keep users from changing the design by accident, not to keep them from reading or copying the data.

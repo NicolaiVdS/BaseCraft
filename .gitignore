@@ -1,8 +1,7 @@
 node_modules/
 out/
-out-runtime/
+out-web/
 dist/
-dist-runtime/
 test-results/
 playwright-report/
 .claude/
@@ -11,6 +10,11 @@ docs/analyse-access/captures/
 docs/analyse-access/OptionsAccess/
 build/python/
 build/python-cache/
+/.env
+/data/
+/.smoke-data/
+/.smoke.log
+dist-web/
 
 # Demo base built by scripts/demo-base.mjs (6 MB, dates follow the build day): regenerate it, never commit it
 samples/SummitCycles.basecraft

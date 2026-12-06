@@ -4,7 +4,7 @@ import type { NavMenuItem } from './nav-menu';
 
 export interface PaneMenuEnv {
   opts: NavOptions; groups: NavGroup[]; customCategories: { id: string; name: string }[];
-  /** Tables and Related Views reads the definitions: absent where the design module is (the Runtime). */
+  /** Tables and Related Views reads the definitions: absent where the design module is (a runtime base). */
   relatedAvailable: boolean;
   runtime: boolean; canPaste: boolean; set(patch: Partial<NavOptions>): void; showAllGroups(): void; paste(): void; openOptions(): void;
 }

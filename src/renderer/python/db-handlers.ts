@@ -5,6 +5,7 @@ import { sameName, type FieldDef } from '../../shared/field-types'
 import { localeInfo } from '../../shared/locale-format'
 import { toSourceRef, type RecordSourceRef, type SourceInfo, type SourcePageRequest } from '../../shared/record-source'
 import { isSelectBody } from '../../shared/query/ast'
+import { isActionDefinition } from '../../shared/query/definition'
 import { parseSql } from '../../shared/query/sql-parser'
 import { sqlToWire, wireToCell } from '../../shared/python/values'
 import { api } from '../bridge'
@@ -129,11 +130,21 @@ export function dbHandlers(): Record<string, BridgeHandler> {
       if (!r.ok) refused([{ field: '', code: 'related', table: r.table }], s.info)
       return null
     },
+    // SQL text, or (G6) the name of a saved action query: the form the web allows, since it refuses SQL text. Parameters by name, as for a recordset.
     'db.execute': async ([sql, params]) => {
       const text = String(sql)
-      let q; try { q = parseSql(text) } catch { q = null }
-      if (!q || isSelectBody(q)) throw new Error('bc:runSqlSelect')
-      const r = await api.queries.runAction({ kind: 'sql', sql: text }, cells(params), { skipFailures: false, replaceTable: false })
+      let ref: QueryRef
+      if (/^\s*(insert|update|delete|select|transform|parameters)\b/i.test(text)) {
+        let q; try { q = parseSql(text) } catch { q = null }
+        if (!q || isSelectBody(q)) throw new Error('bc:runSqlSelect')
+        ref = { kind: 'sql', sql: text }
+      } else {
+        const found = (await api.objects.list('query')).find((x) => sameName(x.name, text.trim()))
+        if (!found) throw new Error(`bc:notFound|unknownSource|${text}`)
+        if (!isActionDefinition((await api.objects.get('query', found.name)).definition)) throw new Error('bc:runSqlSelect')
+        ref = { kind: 'query', name: found.name }
+      }
+      const r = await api.queries.runAction(ref, cells(params), { skipFailures: false, replaceTable: false })
       if (r.ok) return r.count
       if (r.reason === 'rowErrors') refused(r.errors)
       const m = refusalMessage(r)

@@ -26,7 +26,6 @@ import type { ExportFormat } from '../../shared/exchange';
 import { commandAnchor, registerCommands, registerCommandStates, registerModeGuard, type CommandId } from '../shell/ribbon-model';
 import { RibbonPopup } from '../designer/RibbonPopup';
 import { activeDesign } from '../design/active';
-import { design as designBuild } from '../design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { DATA_EVENTS } from '../../shared/macro/data-macro';
 import { currentBaseOptions, currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
@@ -89,7 +88,7 @@ type Lookups = Map<string, { list: LookupList; editor: ProvideEditorCallbackResu
 
 
 /** The lists of the design's Lookup fields, read once per view (and again on a reload or when the tab comes back). `editList`:
- *  « Edit List Items » of a value list that allows it (null: none, BaseCraft Runtime). */
+ *  « Edit List Items » of a value list that allows it (null: none, runtime mode). */
 async function loadLookups(read: (fd: FieldDef) => Promise<LookupData> | null, design: TableDesign, locale: string, editList: { open(field: string): void; disabled(): boolean } | null): Promise<Lookups> {
   const fields = design.fields.filter((fd) => lookupOf(fd));
   // A list that cannot be read is no list (raw values shown): one bad source never blocks the datasheet.
@@ -124,7 +123,7 @@ const COUNT_IDLE_MS = 1500;
 export interface DatasheetProps extends DocViewProps { source?: Exclude<RecordSourceRef, { kind: 'table' }>; params?: Record<string, CellInput> }
 
 export function DatasheetView({ tab, active, readOnly, dispatch, source, params, designOpen, tabs, link }: DatasheetProps) {
-  const design = designBuild && activeDesign();   // null for a runtime base (.basecraftr) as in the Runtime build
+  const design = activeDesign();   // null for a runtime base (.basecraftr)
   const { t, i18n } = useTranslation();
   const modal = useModal();
   const showError = useErrorDialog();

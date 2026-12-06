@@ -1,3 +1,4 @@
+import { emptyWebApp } from '../shared/web-app';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs, { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -77,6 +78,16 @@ describe('session (brief)', () => {
     expect(b.startup()).toEqual(mine);
     expect(() => b.saveStartup({ ...mine, runMode: false })).toThrow(ReadOnlyError);
     expect(a.startup()).toEqual(mine);
+  });
+
+  it('web app: none reads null, saved by the writer only, read back by a read-only session', () => {
+    const a = create();
+    expect(a.webApp()).toBeNull();
+    const app = { ...emptyWebApp(), title: 'Shop', forms: [{ name: 'F', roles: ['*'], rights: { edit: false, add: false, delete: false } }], startForm: 'F' };
+    a.saveWebApp(app);
+    const b = open({ sessionId: 'b' });
+    expect(b.webApp()).toEqual(app);
+    expect(() => b.saveWebApp(app)).toThrow(ReadOnlyError);
   });
 
   it('base theme: read in a read-only session, saved only by the writer', () => {

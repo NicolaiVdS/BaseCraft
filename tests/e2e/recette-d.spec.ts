@@ -105,5 +105,5 @@ test('Recette D: D2 scenario, Python in a form and a report (preview = PDF html)
   } finally { await app.close() }
 
   // 5. nothing new next to the base
-  expect(files(base)).toEqual(before)
+  expect(files(base).filter((f) => !f.endsWith('.basecraftr'))).toEqual(before) // but the .basecraftr link the test opened
 })

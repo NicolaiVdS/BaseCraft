@@ -145,7 +145,7 @@ test('a base open: « Base de données active » writes the switches to the base
   }
 });
 
-test('BaseCraft Runtime: « Générales » and « Paramètres du client », never « Base de données active »', async () => {
+test('Runtime mode: « Générales » and « Paramètres du client », never « Base de données active »', async () => {
   const path = seedBase('options-runtime');
   const { app, page } = await launchApp({ args: [path], env: FR, runtime: true });
   try {
@@ -335,7 +335,7 @@ test('open the last base at startup: when asked and present; a command-line base
     await r.app.close();
   }
 
-  // BaseCraft Runtime has its own profile and honours the same setting
+  // a runtime base honours the same setting
   const rt = mkdtempSync(join(tmpdir(), 'basecraft-last-rt-'));
   writeFileSync(join(rt, 'settings.json'), JSON.stringify({ openLast: true, recentFiles: [b] }));
   r = await launchApp({ env: FR, userDataDir: rt, runtime: true });

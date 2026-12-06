@@ -32,7 +32,9 @@ export interface ExportTextSpec {
 }
 /** Ce qu'on exporte : une source, avec ses paramètres, son tri et son filtre (ceux de la feuille de données) ; `where` : la condition
  *  WHERE d'ouverture d'un état (OpenReport, R8), pour que l'export de l'aperçu ait les mêmes lignes. */
-export interface ExportSource { ref: RecordSourceRef; params?: Record<string, CellInput>; sort?: SortSpec[]; filter?: FieldFilter[]; where?: string }
+export interface ExportSource { ref: RecordSourceRef; params?: Record<string, CellInput>; sort?: SortSpec[]; filter?: FieldFilter[]; where?: string;
+  /** The columns to write (names, any case, in the source's own order); absent: all. Set by the web server from the report that lets the export out, never read from a browser. */
+  columns?: string[] }
 export interface ExportWarnings { unmappable: number; truncated: number; ambiguous: number }
 export type ExportResult = { ok: true; rows: number; warnings: ExportWarnings } | { ok: false; reason: 'cancelled' }
   | { ok: false; reason: 'tooManyRows'; limit: number };

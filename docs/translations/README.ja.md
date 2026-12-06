@@ -112,9 +112,6 @@ Access の `.accdr` と同じく、拡張子 **`.basecraftr`** で保存した�
 
 ランタイム モードはデザインの変更を防ぎますが、データは保護しません。`.basecraftr` ファイルは通常の SQLite データベースのままであり、データベース側で非表示にしない限り、ナビゲーション ウィンドウにはすべてのオブジェクトが表示されます。Access では `.accdb` を `.accdr` に名前変更しますが、BaseCraft では ファイル › ランタイム用に保存 を使います。検証済みのコピー（`VACUUM INTO`）が書き出され、`.basecraft` はデザイン用に開いたままになります。
 
-#### BaseCraft Runtime（別製品）：置き換えられました
-
-別製品の **BaseCraft Runtime**（`BaseCraft-Runtime-x.y.z-<os>-<arch>`）は、**BaseCraft と `.basecraftr` に置き換えられました**。利用者を移行できるよう、このリリースではまだ公開していますが、**次のリリース以降は公開されません**。`.basecraftr` ファイルも開けます（Windows では「プログラムから開く」の一覧に表示され、既定にはなりません。Linux と macOS では `.basecraftr` の副次的なアプリケーションです）。`.basecraftr` と BaseCraft に移行してください。
 
 ### マクロ、アクションクエリ、信頼できるフォルダー
 
@@ -145,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 スタック: Electron、React、TypeScript、Vite、Glide Data Grid、SQLite。

@@ -112,9 +112,7 @@ Comme le `.accdr` d'Access, une base enregistrée avec l'extension **`.basecraft
 
 Le mode exécution empêche les modifications de conception ; il ne protège pas les données. Un fichier `.basecraftr` reste une base SQLite ordinaire et, sauf si la base le masque, le volet de navigation liste tous les objets. Dans Access, on renomme `.accdb` en `.accdr` ; dans BaseCraft, on utilise Fichier › Enregistrer pour l'exécution, qui écrit une copie vérifiée (`VACUUM INTO`) et garde votre fichier `.basecraft` ouvert pour la conception.
 
-#### BaseCraft Runtime (produit distinct) : remplacé
 
-Le produit distinct **BaseCraft Runtime** (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) est **remplacé par BaseCraft et `.basecraftr`**. Il est encore publié dans cette version pour que vous puissiez faire passer vos utilisateurs à la nouvelle méthode, et il **ne sera plus publié après elle**. Il ouvre aussi les fichiers `.basecraftr` (sous Windows, il figure sous *Ouvrir avec*, jamais par défaut ; sous Linux et macOS, c'est une application secondaire pour ces fichiers). Passez dès maintenant à `.basecraftr` et à BaseCraft.
 ### Macros, requêtes Action et dossiers approuvés
 
 Les macros et les requêtes Action d'une base que vous ouvrez sont désactivées tant que vous n'avez pas cliqué sur **Activer le contenu** (« Activer le contenu ») dans la barre de sécurité, ou que le fichier ne se trouve pas dans un dossier qu'un administrateur a approuvé. Les bases créées avant la 0.3 qui contiennent déjà des requêtes Action enregistrées demandent une fois.
@@ -144,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Pile technique : Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

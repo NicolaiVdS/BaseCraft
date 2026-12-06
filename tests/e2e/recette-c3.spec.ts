@@ -102,8 +102,8 @@ test('C3 acceptance: split, two workstations on one data file, write conflicts, 
 
     // 2. Two workstations: B (the Runtime) opens the front-end of the share from a local copy (R14); A and B open Clients
     b = await launchApp({ enterMovesDown: true, runtime: true, args: [front], userDataDir: workstation(), env: { ...ENV, BASECRAFT_E2E_NETWORK_DIR: share } });
-    const copy = join(b.userDataDir, 'front-ends', uuid, 'Ventes.basecraft');
-    expect(await b.page.evaluate(() => (window as unknown as Win).basecraft.base.state())).toMatchObject({ path: copy, origin: front, readOnly: false });
+    const copy = join(b.userDataDir, 'front-ends', uuid, 'Ventes.basecraftr');
+    expect(await b.page.evaluate(() => (window as unknown as Win).basecraft.base.state())).toMatchObject({ path: copy, origin: `${front}r`, readOnly: false });
     expect(existsSync(copy)).toBe(true);
     for (const p of [a.page, b.page]) {
       await p.getByTestId('nav-item-Clients').dblclick();

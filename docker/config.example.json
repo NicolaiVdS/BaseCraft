@@ -1,0 +1,8 @@
+{
+  "base": "/data/my-base.basecraftr",
+  "auth": "database",
+  "publicHost": ["bases.example.com"],
+  "trustProxy": true,
+  "region": "en-US",
+  "maxSessions": 6
+}

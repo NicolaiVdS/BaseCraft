@@ -1,0 +1,22 @@
+# Caddy on the same machine as the server (the server listens on 127.0.0.1:8080, the default). Automatic HTTPS for a public name.
+# The application sends its own security headers: add none here except HSTS.
+{
+	admin off
+}
+bases.example.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	@pdf path /api/report/pdf
+	handle @pdf {
+		request_body {
+			max_size 20MB
+		}
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy 127.0.0.1:8080
+	}
+}

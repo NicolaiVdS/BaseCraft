@@ -43,6 +43,9 @@ for (const c of cases) {
       const bs = page.getByTestId('backstage');
       await expect(bs).toBeVisible();
       expect(await hitInBackstage(page, c.testid)).toBe(true);
+      await page.getByTestId('bs-serve').click(); // Serve on the network is a page of the File tab too
+      await expect(page.getByTestId('serve-panel')).toBeVisible();
+      expect(await hitInBackstage(page, c.testid)).toBe(true);
       if (c.name === 'popup') await expect(page.getByTestId('popup-FStart')).toBeHidden();
       // the backstage fills the window below the title bar
       const b = (await bs.boundingBox())!, vp = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));

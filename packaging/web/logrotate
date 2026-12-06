@@ -1,0 +1,12 @@
+# /etc/logrotate.d/basecraft-web: the server appends to its audit log and never reopens it, so copytruncate
+/var/lib/basecraft/basecraft-web-audit.log {
+    su basecraft basecraft
+    create 0600 basecraft basecraft
+    weekly
+    rotate 52
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

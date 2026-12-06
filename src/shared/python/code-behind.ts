@@ -1,5 +1,5 @@
 // Code-behind (B6): a form or report with `[Event Procedure]` in an event property runs the function `<Control>_<Event>` of its
-// module `Form_<Name>` / `Report_<Name>`, as Access does with VBA. Pure module (the Runtime needs it too).
+// module `Form_<Name>` / `Report_<Name>`, as Access does with VBA. Pure module (a runtime base needs it too).
 import type { EventName } from '../design/events'
 
 export const EVENT_PROCEDURE = '[Event Procedure]'

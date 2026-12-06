@@ -1,14 +1,15 @@
+import type { SaveChoice } from './shell/SaveAsPage';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { isServerKind, type AppInfo, type ObjectSummary, type SessionState, type TableSummary } from '../shared/api';
+import { isServerKind, type AppInfo, type ObjectSummary, type SessionState, type TableSummary, type ExportAccdbResult } from '../shared/api';
+import { ExportReportDialog } from './shell/ExportReportDialog';
 import { sameName } from '../shared/field-types';
 import { formulaLang } from '../shared/i18n';
 import { DEFAULT_STARTUP, hasStartup, type StartupOptions } from '../shared/startup';
 import { api, setLoginPrompt, setPasswordPrompt } from './bridge';
 import { applyUi } from './i18n';
 import { activeDesign } from './design/active';
-import { design as designBuild } from './design/entry';   // a build constant: the Runtime bundle drops the designers' code behind it
 import { pythonHost } from './python/python-host';
 import { clearUserFunctions, notifyUserFunctions, refreshUserFunctions } from './python/user-function-names';
 import { PythonVeil, usePythonRunning } from './python/PythonVeil';
@@ -47,7 +48,7 @@ import { formCancelled, whenFormOpened } from './form/form-instances';
 import { base64ToBytes, bytesToBase64, storedIconPng } from './shell/app-icon';
 import { SHIFT_GRACE_MS, shiftHeld } from './shell/shift-key';
 import { applyBaseZoom, publishSettings, zoomBy, zoomLocked } from './settings-store';
-import { baseUi, currentBaseOptions, publishBaseOptions, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
+import { baseUi, currentBaseOptions, publishBaseOptions, isRuntimeNow, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
 import { reportShown } from './report/report-events';
 import { askMacroToRun } from './macro/RunMacroDialog';
 import { localeInfo } from '../shared/locale-format';
@@ -95,10 +96,10 @@ function Shell() {
   const showError = useErrorDialog();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [session, setSession] = useState<SessionState | null | undefined>(undefined); // undefined: not known yet
-  // Runtime mode is per base: published during render so that every child reads it for this base (the designers are then null, as in the Runtime build)
+  // Runtime mode is per base: published during render so that every child reads it for this base (the designers are then null)
   const runtimeBase = isRuntimeBase(session?.path);
   publishRuntime(runtimeBase);
-  const design = designBuild && activeDesign();
+  const design = activeDesign();   // null for a runtime base (.basecraftr)
   const [tables, setTables] = useState<TableSummary[]>([]);
   const [objects, setObjects] = useState<ObjectSummary[]>([]);
   const [navOptions, setNavOptions] = useState<NavOptions>(DEFAULT_NAV_OPTIONS); // the Navigation Pane's view, kept in the base
@@ -107,7 +108,7 @@ function Shell() {
   const [importing, setImporting] = useState<false | { appendTo?: string; source?: 'text' | 'excel' | 'xml'; file?: string }>(false);
   const [navSelection, setNavSelection] = useState<{ kind: string; name: string } | null>(null);
   const [state, rawDispatch] = useReducer(appReducer, initialAppState);
-  // The UI the base's startup options ask for (B3 R10), set by the startup sequence; the full UI otherwise (BaseCraft Runtime: always run mode).
+  // The UI the base's startup options ask for (B3 R10), set by the startup sequence; the full UI otherwise (a runtime base: always run mode).
   const [uiState, setUi] = useState<StartupUi>(baseUi());
   // a runtime base is in run mode from its first render: the [path] effect sets the base UI one render later
   const ui = useMemo<StartupUi>(() => (runtimeBase && !uiState.runMode ? { ...uiState, ribbon: 'simplified', runMode: true } : uiState), [uiState, runtimeBase]);
@@ -257,10 +258,10 @@ function Shell() {
     clearRecordClipboard(); clearTempVars(); // the record clipboard and TempVars live for the open base: closed, switched (Open, New, Save As)
     formCancelled(); reportShown(null, false); // a macro waiting for a form or a preview of the base gone fails (never hangs)
     if (path) setBackstage(null);
-    // R11: every opening starts from the base UI (the full UI; in BaseCraft Runtime, run mode) and the product's own title and icon; its own sequence runs next (below)
+    // R11: every opening starts from the base UI (the full UI; for a runtime base, run mode) and the product's own title and icon; its own sequence runs next (below)
     startedFor.current = null;
     blockedAutoExec.current = null;
-    const runtime = isRuntimeBase(path);   // per base: the Runtime product, or a .basecraftr file
+    const runtime = isRuntimeBase(path);   // per base: a .basecraftr file is a runtime base
     publishUi(baseUi(runtime));
     publishBaseOptions(DEFAULT_STARTUP);
     applyBaseZoom(null);   // the base closed: the workstation's zoom is back
@@ -290,7 +291,7 @@ function Shell() {
       // (1) title and icon, also when bypassed (they hide nothing); a stored icon that cannot be used leaves BaseCraft's, silently
       setAppTitle(o.appTitle);
       if (o.appIcon) void applyIcon(o.appIcon, stillCurrent).then((url) => { if (o.iconForForms && stillCurrent()) setFormIcon(url); });
-      // R4: decided once; the grace is waited for only when there is something to bypass. BaseCraft Runtime has no bypass (B5).
+      // R4: decided once; the grace is waited for only when there is something to bypass. A runtime base has no bypass (B5).
       const runtime = isRuntimeBase(run.path);
       let bypass = !runtime && shift;
       if (!runtime && !bypass && hasStartup(o, !!autoExec)) {
@@ -631,13 +632,42 @@ function Shell() {
       .finally(() => { closing.current = false; });
   }), [showError]);
 
+  // G3, in a browser: leaving the page (close, reload, back) with a record being edited asks first. The browser shows its own text and cannot wait for a dialog.
+  useEffect(() => {
+    if (!(api as { web?: boolean }).web) return;
+    const ask = (e: BeforeUnloadEvent) => { if (live.current.state.tabs.some((x) => x.dirty)) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, []);
+
   /** Save As page, Save Database As: Save for runtime and Back Up Database write a copy and leave this base open (the documents have their say first, as Save As). */
-  const saveDatabase = async (choice: 'basecraft' | 'runtime' | 'backup') => {
+  const saveDatabase = async (choice: SaveChoice) => {
     if (choice === 'basecraft') { await switchBase(api.base.saveAs); return; }
     if (!(await leaveDocuments(live.current.state.tabs))) return;
+    if (choice === 'accdb') { await exportAccdb(); return; }
     try {
+      if (choice === 'web') {   // G2: the whitelist is chosen first, then saved into the base and written as Save for runtime
+        const app = design && await design.publishWebDialog(modal, await api.base.webApp());
+        const w = app && await api.base.publishWeb(app);
+        if (w) await modal.confirm({ titleKey: 'backstage.saveAs', messageKey: 'backstage.saveAsPage.webDone', params: { path: w }, buttons: ['ok'] });
+        return;
+      }
       const p = await (choice === 'runtime' ? api.base.saveRuntime() : api.base.backup());
       if (p) await modal.confirm({ titleKey: 'backstage.saveAs', messageKey: choice === 'runtime' ? 'backstage.saveRuntimeDone' : 'backstage.saveAsPage.backupDone', params: { path: p }, buttons: ['ok'] });
+    } catch (e) { await showError(e); }
+  };
+  /** Save As > Access Database (.accdb): a busy box while the file is chosen and Access builds it, then the report. */
+  const exportAccdb = async () => {
+    let stop: () => void = () => { stopped = true; };
+    let stopped = false;
+    void modal.custom<null>((close) => { stop = () => close(null); if (stopped) setTimeout(() => close(null), 0); return <p className="modal-message" data-testid="export-busy">{t('export.working')}</p>; }, { titleKey: 'export.report.dialogTitle' });
+    let r: ExportAccdbResult | null;
+    try { r = await api.base.exportAccdb(); } catch (e) { stop(); await showError(e); return; }
+    stop();
+    try {
+      if (r === null) return;
+      if (!r.ok) throw new Error(`bc:export${r.reason[0]!.toUpperCase()}${r.reason.slice(1)}`);
+      await modal.custom<true>((close) => <ExportReportDialog result={r} onClose={() => close(true)} />, { titleKey: 'export.report.dialogTitle' });
     } catch (e) { await showError(e); }
   };
   /** Save Object As acts on the open document if it is a saved object, else on the object selected in the Navigation Pane. */
@@ -693,6 +723,13 @@ function Shell() {
   };
   /** C7b: the evaluator compares texts as the base's sort order says (the data process does it for queries). */
   const loadTextOrder = () => api.base.sortOrder().then((o) => setTextOrder(o.applied)).catch(() => {});
+  /** G8 Serve on the network (File page): « Choose what to publish » opens Publish for web over the page and saves the list in the base (no runtime copy). */
+  const serveChoose = async () => {
+    try {
+      const app = design && await design.publishWebDialog(modal, await api.base.webApp(), { serve: true });
+      if (app) await api.serve.saveWhitelist(app);
+    } catch (e) { await showError(e); }
+  };
   const compact = async () => {
     if (!(await closeDocuments())) return;
     try {
@@ -730,7 +767,7 @@ function Shell() {
   shellRef.current = { closeTab, closeBase, quit };
   useEffect(() => {
     setMacroShell({
-      dispatch, modal, showError, canDebug: () => hasDocumentView('module', 'design'),
+      dispatch, modal, showError, canDebug: () => !isRuntimeNow() && hasDocumentView('module', 'design'),
       tabs: () => live.current.state.tabs,
       active: () => live.current.state.tabs.find((x) => x.id === live.current.state.activeId) ?? null,
       contentEnabled: () => live.current.session?.content !== 'disabled', // the data process refuses again on its own
@@ -832,7 +869,7 @@ function Shell() {
           onNew={() => void switchBase(api.base.create)} onOpen={(p, shift) => void openFromBackstage(p, shift)}
           onCloseBase={() => void closeBase()} readOnly={readOnly} needsRecovery={!!session?.needsRecovery} basePath={session?.path ?? null}
           forms={objects.filter((x) => x.kind === 'form').map((x) => x.name)} onStartupApplied={onStartupApplied} onNavigationOptions={design ? () => void openNavigationOptions() : undefined}
-          onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} />
+          onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} {...(design ? { onServeChoose: serveChoose } : {})} />
       )}
     </div>
     {/* the File tab (Backstage) covers the whole window: pop-up forms (outside .app) stand back, out of sight and of the keyboard, until it closes */}

@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`generateConstraints > PostgreSQL: NOT NULL, CHECK, UNIQUE, FK, DEFAULT, list CHECK, table rule, templates 1`] = `
+"-- BaseCraft: database constraints for the web (PostgreSQL).
+-- Generated from the rules BaseCraft keeps in its front end. Review every statement before running it: nothing here has been run.
+-- A statement fails when rows already in the table break the rule: fix the data first (or add NOT VALID on PostgreSQL, WITH NOCHECK on SQL Server).
+-- Run it in a transaction (BEGIN; ... COMMIT;) as the table owner.
+
+-- Clients
+ALTER TABLE "sales"."clients" ALTER COLUMN "Nom" SET NOT NULL;
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_nz_Clients_Nom" CHECK ("Nom" <> '');
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_uq_Clients_Nom" UNIQUE ("Nom");
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_chk_Clients_Age" CHECK (("Age" BETWEEN 18 AND 99)); -- Adults only
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_chk_Clients_Email" CHECK (("Email" ILIKE '%@%.%' ESCAPE '\\'));
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_uq_Clients_Email" UNIQUE ("Email");
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_fk_Clients_Ville" FOREIGN KEY ("Ville") REFERENCES "sales"."Villes" ("code"); -- needs a primary key or unique constraint on code
+ALTER TABLE "sales"."clients" ALTER COLUMN "Statut" SET DEFAULT 'new';
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_list_Clients_Statut" CHECK (lower("Statut") IN (lower('new'), lower('active'), lower('closed')));
+ALTER TABLE "sales"."clients" ALTER COLUMN "Cree" SET DEFAULT current_date;
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_chk_Clients_Solde" CHECK (("Solde" >= 0));
+ALTER TABLE "sales"."clients" ALTER COLUMN "Actif" SET DEFAULT true;
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_chk_Clients_Actif" CHECK ((("Actif" = true) OR ("Actif" = false)));
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_uq_Clients_NomVille" UNIQUE ("Nom", "Ville");
+ALTER TABLE "sales"."clients" ADD CONSTRAINT "bc_chk_Clients" CHECK ((("Solde" >= 0) OR (lower("Statut") = lower('closed')))); -- A client owing money must be closed
+
+-- Not translated (write them by hand, or leave them to the application):
+--   Clients.Reduc validationRule: Python_rule([Reduc]) -- the expression does not parse (unknownFunction); a Python function cannot run on the server
+
+-- ---------------------------------------------------------------------------
+-- Templates (commented out): rights and row level security. Adapt, then uncomment.
+-- The web whitelist limits what the application shows; the database is what holds when the application is bypassed.
+
+-- GRANT SELECT ON "sales"."clients" TO <a role every web account belongs to>;
+-- GRANT INSERT ON "sales"."clients" TO "sales";
+-- GRANT UPDATE ON "sales"."clients" TO "sales", "boss";
+-- GRANT DELETE ON "sales"."clients" TO "boss";
+-- ALTER TABLE "sales"."clients" ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE "sales"."clients" FORCE ROW LEVEL SECURITY;
+-- CREATE POLICY "clients_own_rows" ON "sales"."clients" USING ("Owner" = current_user) WITH CHECK ("Owner" = current_user);
+"
+`;
+
+exports[`generateConstraints > SQL Server: ALTER COLUMN with the type, WITH CHECK, DEFAULT constraint, filtered unique index, security policy template 1`] = `
+"-- BaseCraft: database constraints for the web (SQL Server).
+-- Generated from the rules BaseCraft keeps in its front end. Review every statement before running it: nothing here has been run.
+-- A statement fails when rows already in the table break the rule: fix the data first (or add NOT VALID on PostgreSQL, WITH NOCHECK on SQL Server).
+-- Run it as the table owner.
+
+-- Clients
+ALTER TABLE [sales].[clients] ALTER COLUMN [Nom] nvarchar(50) NOT NULL;
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_nz_Clients_Nom] CHECK ([Nom] <> N'');
+ALTER TABLE [sales].[clients] ADD CONSTRAINT [bc_uq_Clients_Nom] UNIQUE ([Nom]);
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_chk_Clients_Age] CHECK (([Age] BETWEEN 18 AND 99)); -- Adults only
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_chk_Clients_Email] CHECK (([Email] LIKE N'%@%.%' ESCAPE '\\'));
+CREATE UNIQUE INDEX [bc_uq_Clients_Email] ON [sales].[clients] ([Email]) WHERE [Email] IS NOT NULL; -- Access allows several empty values: the index ignores NULL
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_fk_Clients_Ville] FOREIGN KEY ([Ville]) REFERENCES [sales].[Villes] ([code]); -- needs a primary key or unique constraint on code
+ALTER TABLE [sales].[clients] ADD CONSTRAINT [bc_df_Clients_Statut] DEFAULT (N'new') FOR [Statut];
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_list_Clients_Statut] CHECK ([Statut] IN (N'new', N'active', N'closed'));
+ALTER TABLE [sales].[clients] ADD CONSTRAINT [bc_df_Clients_Cree] DEFAULT (CAST(SYSDATETIME() AS date)) FOR [Cree];
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_chk_Clients_Solde] CHECK (([Solde] >= 0));
+ALTER TABLE [sales].[clients] ADD CONSTRAINT [bc_df_Clients_Actif] DEFAULT (1) FOR [Actif];
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_chk_Clients_Actif] CHECK ((([Actif] = 1) OR ([Actif] = 0)));
+CREATE UNIQUE INDEX [bc_uq_Clients_NomVille] ON [sales].[clients] ([Nom], [Ville]) WHERE [Nom] IS NOT NULL AND [Ville] IS NOT NULL;
+ALTER TABLE [sales].[clients] WITH CHECK ADD CONSTRAINT [bc_chk_Clients] CHECK ((([Solde] >= 0) OR ([Statut] = N'closed'))); -- A client owing money must be closed
+
+-- Not translated (write them by hand, or leave them to the application):
+--   Clients.Reduc validationRule: Python_rule([Reduc]) -- the expression does not parse (unknownFunction); a Python function cannot run on the server
+
+-- ---------------------------------------------------------------------------
+-- Templates (commented out): rights and row level security. Adapt, then uncomment.
+-- The web whitelist limits what the application shows; the database is what holds when the application is bypassed.
+
+-- GRANT SELECT ON [sales].[clients] TO <a role every web account belongs to>;
+-- GRANT INSERT ON [sales].[clients] TO [sales];
+-- GRANT UPDATE ON [sales].[clients] TO [sales], [boss];
+-- GRANT DELETE ON [sales].[clients] TO [boss];
+-- CREATE SCHEMA [Security];  -- once
+-- CREATE FUNCTION [Security].[bc_clients_rows](@owner AS nvarchar(255)) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS ok WHERE @owner = USER_NAME() OR IS_MEMBER('db_owner') = 1;
+-- CREATE SECURITY POLICY [Security].[bc_clients_policy] ADD FILTER PREDICATE [Security].[bc_clients_rows]([Owner]) ON [sales].[clients], ADD BLOCK PREDICATE [Security].[bc_clients_rows]([Owner]) ON [sales].[clients] AFTER INSERT, ADD BLOCK PREDICATE [Security].[bc_clients_rows]([Owner]) ON [sales].[clients] AFTER UPDATE WITH (STATE = ON);
+"
+`;

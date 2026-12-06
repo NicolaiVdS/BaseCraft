@@ -1,0 +1,21 @@
+# Caddy terminates TLS (automatic certificates for a public name; BASECRAFT_HOST=localhost uses a local CA) and passes the request on.
+# The Host header goes through unchanged (Caddy's default; the server checks it against publicHost), WebSockets need no setting.
+# The application sends its own security headers (CSP, COOP/COEP, nosniff, ...): add none here except HSTS, which only the TLS terminator can know about.
+{$BASECRAFT_HOST:localhost} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# the largest body is a report's HTML for the PDF (maxPrintMb, 16 MB by default); everything else is small JSON
+	@pdf path /api/report/pdf
+	handle @pdf {
+		request_body {
+			max_size 20MB
+		}
+		reverse_proxy basecraft:8080
+	}
+	handle {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy basecraft:8080
+	}
+}

@@ -112,9 +112,6 @@ Tak jak `.accdr` w Accessie, baza zapisana z rozszerzeniem **`.basecraftr`** otw
 
 Tryb uruchomieniowy uniemożliwia zmiany projektu; nie chroni danych. Plik `.basecraftr` pozostaje zwykłą bazą danych SQLite, a okienko nawigacji, o ile baza go nie ukrywa, pokazuje wszystkie obiekty. W Accessie zmieniasz nazwę `.accdb` na `.accdr`; w BaseCraft używasz Plik › Zapisz dla trybu uruchomieniowego, co zapisuje sprawdzoną kopię (`VACUUM INTO`) i zostawia otwarty Twój `.basecraft` do projektowania.
 
-#### BaseCraft Runtime (osobny produkt): zastąpiony
-
-Osobny **BaseCraft Runtime** (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) jest **zastąpiony przez BaseCraft i `.basecraftr`**. W tej wersji nadal jest publikowany, abyś mógł przenieść użytkowników, a **po niej nie będzie już publikowany**. Otwiera też pliki `.basecraftr` (w Windows widnieje na liście *Otwórz za pomocą*, nigdy jako domyślny; w Linuksie i macOS jest dla nich aplikacją dodatkową). Przejdź na `.basecraftr` i BaseCraft.
 
 ### Makra, kwerendy funkcjonalne i foldery zaufane
 
@@ -145,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stos technologiczny: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

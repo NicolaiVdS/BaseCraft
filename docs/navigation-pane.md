@@ -63,10 +63,10 @@ In a custom group:
 
 In **Properties** (right-click an object), tick **Hidden** to hide it from every category. Show it again with **Show Hidden Objects**, or untick **Hidden**.
 
-## Read-only databases and the Runtime
+## Read-only databases and runtime mode
 
 - On a **read-only** database, your category, filter, sort and View By changes last for the session and are not saved. Navigation Options and group edits are refused with the read-only message.
-- In the **Runtime** (run mode), there is no **Tables and Related Views** category: it falls back to Object Type. The background menu has no **Paste** or **Navigation Options...**.
+- In **runtime mode** (a `.basecraftr` base), there is no **Tables and Related Views** category: it falls back to Object Type. The background menu has no **Paste** or **Navigation Options...**.
 - The header menu still opens when default shortcut menus are turned off.
 
 ## Limits

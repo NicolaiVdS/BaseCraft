@@ -1,5 +1,5 @@
-// The designers' modules (B5): never in BaseCraft Runtime's renderer bundle. Run code reaches them only through
-// src/renderer/design/entry.ts (the Runtime build aliases it to entry.runtime.ts); electron.vite.config.ts checks the bundle.
+// The designers' modules (B5): never reached by a runtime base. Run code reaches them only through
+// src/renderer/design/entry.ts; electron.vite.config.ts checks the bundle.
 const R = 'src/renderer/';
 export const DESIGNER_MODULES: readonly string[] = [
   ...['Designer', 'DesignCanvas', 'PropertySheet', 'Toolbox', 'FieldList'].map((m) => `${R}designer/${m}.tsx`),
@@ -21,8 +21,8 @@ export const DESIGNER_MODULES: readonly string[] = [
   ...['ImportTextWizard', 'AdvancedDialog', 'FixedRuler', 'PreviewGrid'].map((m) => `${R}import-text/${m}.tsx`),
   ...['WizardShell', 'QueryWizard', 'FormWizard', 'ReportWizard', 'LabelWizard', 'ChoiceMenu'].map((m) => `${R}wizards/${m}.tsx`),
   ...['query-wizard-model', 'form-wizard-model', 'report-wizard-model', 'label-wizard-model', 'more-forms-model'].map((m) => `${R}wizards/${m}.ts`),
-  ...['DocumentDialog', 'DependenciesDialog', 'DocumenterDialog', 'PerformanceDialog'].map((m) => `${R}database-tools/${m}.tsx`),
-  ...['documents', 'dependencies', 'performance'].map((m) => `${R}database-tools/${m}.ts`),
+  ...['DocumentDialog', 'DependenciesDialog', 'DocumenterDialog', 'PerformanceDialog', 'PublishWebDialog', 'WebReadyPanel'].map((m) => `${R}database-tools/${m}.tsx`),
+  ...['documents', 'dependencies', 'performance', 'web-publish', 'web-ready', 'web-convert'].map((m) => `${R}database-tools/${m}.ts`),
   `${R}data-macros/data-macros.tsx`,
   `${R}datasheet/EditListDialog.tsx`,
   `${R}shell/CurrentDatabaseOptions.tsx`,

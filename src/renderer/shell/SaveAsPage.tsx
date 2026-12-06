@@ -1,11 +1,11 @@
 // File › Save As, laid out as Access's « Enregistrer sous » page: file types on the left, the choices of the selected type on the right,
 // one Save As button under them. Save Database As: the BaseCraft file, Save for runtime (Access's Make ACCDE) and Back Up Database.
 // Save Object As: a copy of the open (or selected) object under a new name; Access's « as Report » conversion does not exist here.
-import { Archive, Database, Play, Save } from 'lucide-react';
+import { Archive, Database, FileOutput, Globe, Play, Save } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export type SaveChoice = 'basecraft' | 'runtime' | 'backup';
+export type SaveChoice = 'basecraft' | 'runtime' | 'web' | 'backup' | 'accdb';
 interface Props {
   hasBase: boolean;
   /** The object Save Object As acts on (the open document, else the selected object); null: none. */
@@ -21,7 +21,7 @@ export function SaveAsPage(p: Props) {
   const run = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (type === 'object') run.current?.focus(); }, [type]);   // the Object page has no list: the focus goes to its button
   const choices: { id: SaveChoice; Icon: typeof Save; advanced: boolean }[] = [
-    { id: 'basecraft', Icon: Database, advanced: false }, { id: 'runtime', Icon: Play, advanced: true }, { id: 'backup', Icon: Archive, advanced: true },
+    { id: 'basecraft', Icon: Database, advanced: false }, { id: 'runtime', Icon: Play, advanced: true }, { id: 'web', Icon: Globe, advanced: true }, { id: 'backup', Icon: Archive, advanced: true }, { id: 'accdb', Icon: FileOutput, advanced: true },
   ];
   // arrow keys move through the choices of the list, as Access's page
   const arrows = (e: KeyboardEvent) => {

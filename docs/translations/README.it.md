@@ -112,9 +112,6 @@ Come il `.accdr` di Access, un database salvato con l'estensione **`.basecraftr`
 
 La modalità runtime impedisce le modifiche alla struttura; non protegge i dati. Un file `.basecraftr` resta un normale database SQLite e, a meno che il database non lo nasconda, il riquadro di spostamento elenca tutti gli oggetti. In Access si rinomina `.accdb` in `.accdr`; in BaseCraft si usa File › Salva per il runtime, che scrive una copia verificata (`VACUUM INTO`) e lascia aperto il vostro `.basecraft` per la progettazione.
 
-#### BaseCraft Runtime (prodotto separato): sostituito
-
-Il **BaseCraft Runtime** separato (`BaseCraft-Runtime-x.y.z-<os>-<arch>`) è **sostituito da BaseCraft e dai file `.basecraftr`**. È ancora pubblicato in questa versione per permettervi di far passare i vostri utenti, e **non sarà più pubblicato dopo**. Apre anche i file `.basecraftr` (su Windows è elencato sotto *Apri con*, mai come predefinito; su Linux e macOS è un'applicazione secondaria per questi file). Passate a `.basecraftr` e a BaseCraft da subito.
 
 ### Macro, query di comando e cartelle attendibili
 
@@ -145,8 +142,6 @@ npm run e2e        # end-to-end tests (Playwright + Electron)
 npm run dist:win   # Windows installer and zip, in dist/ (run on Windows)
 npm run dist:linux # Linux .deb, AppImage and tar.gz (x64 and ARM64), in dist/ (run on Linux)
 npm run dist:mac   # macOS dmg and zip (arm64), in dist/ (run on macOS)
-npm run dist:runtime:win   # BaseCraft Runtime installer and zip (last release that has it), in dist-runtime/ (run on Windows)
-npm run dist:runtime:linux # BaseCraft Runtime .deb, AppImage and tar.gz (x64 and ARM64), in dist-runtime/ (run on Linux)
 ```
 
 Stack: Electron, React, TypeScript, Vite, Glide Data Grid, SQLite.

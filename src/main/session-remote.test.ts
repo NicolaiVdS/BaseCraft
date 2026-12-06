@@ -842,3 +842,39 @@ describe('the server link dialog and the Linked Table Manager (Task 12)', () => 
     expect(await s2.relinkServer(['Vue', 'Villes'], 'postgresql', P2)).toEqual({ ok: false, reason: 'missingTables', names: ['Villes'] });
   });
 });
+
+describe('the web server opens the published file (G1: SessionDeps.web)', () => {
+  it('takes no lock, leaves the file as it is, and any number of sessions read and write the server source', async () => {
+    await s.close(); // the beforeEach session held the lock
+    fs.chmodSync(fe, 0o444);
+    const before = fs.readFileSync(fe);
+    const a = open({ connectors: { postgresql: fake }, web: true, sessionId: 'w1' });
+    const b = open({ connectors: { postgresql: fake }, web: true, sessionId: 'w2' });
+    a.setCredential(KEY, 'ana', 'secret'); b.setCredential(KEY, 'ana', 'secret');
+    expect(a.state).toMatchObject({ readOnly: true, readOnlyReason: 'web' });
+    expect(b.state.readOnlyReason).toBe('web');
+    expect(fs.existsSync(`${fe}.lock`)).toBe(false);
+    expect(await a.count('Clients')).toBe(3);
+    const p = await b.page('Clients', { offset: 0, limit: 5 });
+    expect((await a.update('Clients', p.rows[0]!.rowid, { Ville: 'Pau' })).ok).toBe(true); // the server source is writable
+    expect(await b.describeSource({ kind: 'table', name: 'Clients' })).toMatchObject({ updatable: true });
+    expect(await a.insert('Notes', { Texte: 'x' }).then(() => 'wrote', (e) => (e as Error).name)).toBe('ReadOnlyError'); // a local table is not
+    await a.close(); await b.close();
+    expect(fs.readFileSync(fe).equals(before)).toBe(true);
+    fs.chmodSync(fe, 0o666);
+  });
+
+  it('G3: a record saved through a query over a server source is written, a local one is not', async () => {
+    await s.close();
+    fs.chmodSync(fe, 0o444);
+    const w = open({ connectors: { postgresql: fake }, web: true, sessionId: 'w3' });
+    w.setCredential(KEY, 'ana', 'secret');
+    const q = { kind: 'sql' as const, sql: 'SELECT id, Nom AS N FROM Clients' };
+    const p = await w.pageSource(q, { offset: 0, limit: 5 });
+    expect(await w.saveSource(q, { rowid: p.rowids[0]!, values: { N: 'Zoé' } })).toMatchObject({ ok: true, values: { id: 1, N: 'Zoé' } });
+    expect(await w.saveSource(q, { rowid: null, values: { N: 'Neuf' } })).toMatchObject({ ok: true });
+    await expect(w.saveSource({ kind: 'sql', sql: 'SELECT c, Texte FROM Notes' }, { rowid: 1, values: { Texte: 'x' } })).rejects.toThrow(ReadOnlyError); // a local table stays read-only
+    await w.close();
+    fs.chmodSync(fe, 0o666);
+  });
+});

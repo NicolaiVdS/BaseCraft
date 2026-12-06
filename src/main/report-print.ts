@@ -7,30 +7,14 @@ import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs
 import { join } from 'node:path';
 import type { PrintRequest } from '../shared/api';
 import { mailtoUrl, type MailDraft } from './mailto';
-import { FONT_FILES } from '../shared/fonts';
 
-export const PRINT_SCHEME = 'bc-print';
-const PREFIX = `${PRINT_SCHEME}://doc/`;
+import { PREFIX, PRINT_SCHEME, pdfFileName, resolvePrintRequest } from './print-doc';
+export { PRINT_SCHEME, pdfFileName, resolvePrintRequest };
 const CSP = `default-src 'none'; style-src 'unsafe-inline'; font-src ${PRINT_SCHEME}:; img-src data:`;
-const FONTS = new Set(Object.values(FONT_FILES).flatMap((f) => Object.values(f)));
 /** Documents of the jobs under way, by id (bc-print://doc/<id>). */
 const docs = new Map<string, string>();
 
 const e2e = () => process.env.BASECRAFT_E2E === '1' && !app.isPackaged;
-
-/** What a bc-print URL serves: a job's document, or an embedded font file (exact allowlist). Anything else: null (404). */
-export function resolvePrintRequest(url: string, docs: ReadonlyMap<string, string>): { kind: 'doc'; html: string } | { kind: 'font'; file: string } | null {
-  if (!url.startsWith(PREFIX)) return null;
-  let rest: string;
-  try { rest = decodeURIComponent(url.slice(PREFIX.length)); } catch { return null; } // decoded once
-  if (rest.includes('..') || rest.includes('\\')) return null;
-  if (rest.startsWith('fonts/')) {
-    const file = rest.slice('fonts/'.length);
-    return FONTS.has(file) ? { kind: 'font', file } : null; // exact names: no subfolder, no other file
-  }
-  const html = docs.get(rest);
-  return html === undefined ? null : { kind: 'doc', html };
-}
 
 /** The embedded fonts: the build's (out/renderer/fonts, inside the package once packaged), the sources' in dev; e2e may
  *  point elsewhere (BASECRAFT_E2E_FONTS_DIR) to test a missing face. */
@@ -38,14 +22,6 @@ export function fontsDir(): string {
   if (e2e() && process.env.BASECRAFT_E2E_FONTS_DIR) return process.env.BASECRAFT_E2E_FONTS_DIR;
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) return join(__dirname, '../../src/renderer/public/fonts');
   return join(__dirname, '../renderer/fonts');
-}
-
-/** File name proposed for the PDF: the report's name, characters Windows refuses replaced by '_', cut to 200 characters
- *  (file systems refuse a name past 255 bytes or UTF-16 units; an external tool may name a report at length, C8), without
- *  trailing dots and spaces; a Windows device name (CON, NUL, COM1…, extension or not) gets a leading '_'. */
-export function pdfFileName(name: string): string {
-  const stem = Array.from(name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_')).slice(0, 200).join('').replace(/[. ]+$/, '');
-  return `${stem === '' || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(stem) ? `_${stem}` : stem}.pdf`;
 }
 
 /** Writes `data` to `path` through a sibling temp file renamed over it: a failure (read-only file, full disk) removes only

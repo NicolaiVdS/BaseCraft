@@ -1,8 +1,6 @@
 // D3 Task 7 (R9): the Runtime runs Python (events, calculated controls, reports, error dialog without « Débogage »)
 // while the editor, the Immediate window, the builders and View Code are absent.
 import { test, expect, type Page } from '@playwright/test'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { createTable } from '../../src/main/db/schema'
 import { saveObject } from '../../src/main/db/objects'
 import type { ControlDef, DesignDoc, SectionDef } from '../../src/shared/design/model'
@@ -76,18 +74,4 @@ test('Runtime: Python events, calculated controls, reports and the error dialog 
     await page.getByTestId('nav-item-report-EPrix').dblclick()
     await expect.poll(() => reportText(page), { timeout: 60_000 }).toMatch(/90,00 180,00/)
   } finally { await app.close() }
-})
-
-test('Runtime bundle: python-worker chunk present; no editor, Immediate window or builder code', () => {
-  const root = join(__dirname, '../../out-runtime/renderer')
-  const files: string[] = []
-  const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? walk(p) : /\.(js|css|html)$/.test(n) && files.push(p) } }
-  walk(root)
-  expect(readdirSync(join(root, 'assets')).some((n) => /^python-worker-.*\.js$/.test(n))).toBe(true)
-  // unique string literals survive minification: test ids of the editor, the Immediate window and the two builders, and the component names
-  const banned = ['module-editor', 'immediate-window', 'immediate-input', 'fn-item-', 'choose-macro', 'ModuleEditorView', 'ImmediateWindow']
-  for (const file of files) {
-    const text = readFileSync(file, 'utf8')
-    for (const s of banned) expect(text.includes(s), `${file} contains ${s}`).toBe(false)
-  }
 })

@@ -48,8 +48,24 @@
   </provides>
   <screenshots>
     <screenshot type="default">
+      <caption>Report Design view on Linux, with grouping and totals</caption>
+      <image type="source" width="1600" height="978">https://gdsolutions-dev.github.io/BaseCraft/images/linux/report-design.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Table Design view: fields, types and properties</caption>
+      <image type="source" width="1600" height="978">https://gdsolutions-dev.github.io/BaseCraft/images/linux/table-design.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Query Design view with joined tables</caption>
+      <image type="source" width="1600" height="978">https://gdsolutions-dev.github.io/BaseCraft/images/linux/query-design.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Python module editor: code instead of VBA</caption>
+      <image type="source" width="1600" height="978">https://gdsolutions-dev.github.io/BaseCraft/images/linux/python-module.png</image>
+    </screenshot>
+    <screenshot>
       <caption>Report Design view with grouping and totals</caption>
-      <image type="source" width="1923" height="1203">https://gdsolutions-dev.github.io/BaseCraft/images/screenshot.png</image>
+      <image type="source" width="2358" height="1577">https://gdsolutions-dev.github.io/BaseCraft/images/screenshot.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
