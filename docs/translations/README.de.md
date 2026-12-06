@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft bringt die Access-Art, kleine Datenanwendungen zu bauen, zurück – Tabellen, Abfragen, Formulare, Berichte, Makros und Code – mit moderner Oberfläche und ohne Bindung an Windows. Alles, was eine Datenbank enthält, liegt in **einer einzigen Datei**, einer gewöhnlichen SQLite-Datenbank, die sich mit jedem SQLite-Werkzeug weiterhin öffnen lässt.
 
-> **Status: frühe Entwicklung.** Die Stufen A bis F sind in der Vorschauversion 0.8.1 abgeschlossen, Access-Import eingeschlossen. Bis 1.0 sind inkompatible Änderungen zu erwarten.
+> **Status: frühe Entwicklung.** Die Stufen A bis F sind in der Vorschauversion 0.8.2 abgeschlossen, Access-Import eingeschlossen. Bis 1.0 sind inkompatible Änderungen zu erwarten.
 
 ## Screenshots
 
