@@ -51,6 +51,7 @@ describe('Latest', () => {
 });
 
 describe('controlDefaults', () => {
+  it('a Default Value written with its = (Access) reads as the one without', async () => expect(await controlDefaults([bound('Qté', { DefaultValue: '= 2 + 3' })], infoWith(sf('Qté', 'number')), env())).toEqual({ Qté: 5 }));
   it('control default overrides field default', async () => expect(await controlDefaults([bound('Qté', { DefaultValue: '5' })], infoWith(sf('Qté', 'number', { defaultValue: '1' })), env()))
     .toEqual({ Qté: 5 }));
   it('field default when the control has none', async () => expect(await controlDefaults([bound('Qté')], infoWith(sf('Qté', 'number', { defaultValue: '1' })), env()))

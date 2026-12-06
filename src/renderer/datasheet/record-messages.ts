@@ -51,9 +51,9 @@ export function fieldErrorParams(e: { field: string; code: FieldErrorCode | 'con
   if (e.field === '' && e.code === 'validation') return { field: '', message: e.message || tableRuleMessage(e.table ?? '', design?.validationRule, ctx, t), context: 'record' };
   if (e.field === '' && e.code === 'expressionError') return { field: '', message: t('fieldError.tableRuleError', { table: e.table ?? '' }), context: 'record' };
   const name = field?.props.caption || e.field;
+  if (e.code === 'noMaster') return { field: name, message: e.message ? t('form.subform.noMasterNamed', { form: e.message }) : t('form.subform.noMaster') };   // a subform under a master not saved
   if (e.message) return { field: name, message: e.message };
   if (e.code === 'controlValidation') return { field: name, message: t('form.controlValidation') };
-  if (e.code === 'noMaster') return { field: name, message: t('form.subform.noMaster') };   // a subform under a master not saved
   if (e.code !== 'validation') return { field: name, message: t(`fieldError.${e.code}`, { table: e.table ?? '', context: e.table === undefined && e.code === 'related' ? 'unnamed' : undefined }) };
   const rule = field?.props.validationRule ?? '';
   let shown = rule;

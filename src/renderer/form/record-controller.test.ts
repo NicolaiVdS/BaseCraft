@@ -241,6 +241,17 @@ describe('FormRecords', () => {
     expect(await r.setLink([2])).toBe(true);   // then the new values (called again by the view)
     expect(api.lastPage.filter).toContainEqual({ field: 'Client', criteria: '2' });
   });
+  it('a subform shows its new row under a NEW master with no values (not under a saved one with a null link), an insert there is refused with the master form named', async () => {
+    const r = await opened({ info: commandes, link: { childFields: ['Client'], values: null, master: { isNew: true, form: 'Fiche' } } });
+    expect(r.snapshot).toMatchObject({ total: 0, canAdd: true });
+    expect(await r.newRecord()).toBe(true);
+    r.edit('Montant', '5');
+    expect(await r.save()).toBe(false);
+    expect(r.snapshot.errors).toEqual([{ field: 'Client', code: 'noMaster', message: 'Fiche' }]);
+    expect(api.inserts).toEqual([]);
+    const saved = await opened({ info: commandes, link: { childFields: ['Client'], values: null, master: { isNew: false, form: 'Fiche' } } });
+    expect(saved.snapshot).toMatchObject({ total: 0, canAdd: false });
+  });
   it('the master values going to none: the pending child record is saved under the old ones first', async () => {
     const r = await opened({ info: commandes, rows: [], link: { childFields: ['Client'], values: [1] } });
     await r.newRecord(); r.edit('Montant', '5');

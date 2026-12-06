@@ -167,6 +167,7 @@ button:disabled { opacity: .45; }
 .ctxmenu button { gap: var(--bc-space-2); }
 .ctxmenu button[aria-disabled="true"] > * { opacity: .6; }
 .ctxmenu-chev { margin-left: auto; }
+.ctxmenu .ctxmenu-ic-on { background: color-mix(in srgb, var(--bc-accent) 30%, transparent); outline: 1px solid var(--bc-accent); outline-offset: 1px; border-radius: 2px; }   /* a toggle that is on: its icon framed, as Access */
 .ctxmenu .filter-values { max-height: 260px; max-width: 360px; overflow-y: auto; }
 .ctxmenu .filter-values span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long value never widens the menu past the window */
 .ctxmenu .filter-values .filter-box { flex: none; width: 13px; height: 13px; display: grid; place-items: center; border: 1px solid var(--bc-text-muted); border-radius: 2px; overflow: visible; }

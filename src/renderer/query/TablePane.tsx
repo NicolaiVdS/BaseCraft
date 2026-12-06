@@ -2,7 +2,7 @@
 // la souris et au clavier ; les jointures en lignes, dans le style de la fenêtre Relations. Glisser un champ sur le champ d'une
 // autre boîte crée une jointure interne ; double-cliquer un champ (ou le glisser sur la grille) l'ajoute à la grille.
 import { KeyRound, Table, X } from 'lucide-react';
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sameName } from '../../shared/field-types';
 import type { QbeJoin } from '../../shared/query/qbe';
@@ -27,18 +27,31 @@ interface Props {
   onEditJoin(index: number): void;
   onRemoveJoin(index: number): void;
   onRemoveTable(alias: string): void;
+  /** Right-click or Shift+F10 / the menu key: the menu of a field list, a join line or the background, at `at` (viewport px). */
+  onMenu(target: PaneMenuTarget, at: { x: number; y: number }): void;
+  /** Boxes resized by « Fit to Contents » (not saved with the query). */
+  sizes?: Record<string, { w: number; h: number }>;
 }
+export type PaneMenuTarget = { kind: 'list'; alias: string } | { kind: 'join'; index: number } | { kind: 'pane' };
+/** Where a context menu opens: the pointer, or (keyboard: 0,0) the element's corner. */
+export const menuPoint = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { x: e.clientX || r.left + 24, y: e.clientY || r.top + 24 };
+};
 
-export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddField, onJoin, onEditJoin, onRemoveJoin, onRemoveTable }: Props) {
+export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddField, onJoin, onEditJoin, onRemoveJoin, onRemoveTable, onMenu, sizes = {} }: Props) {
   const { t } = useTranslation();
   const [scrolls, setScrolls] = useState(new Map<string, number>());
   const [selJoin, setSelJoin] = useState<number | null>(null);
+  const aliasKey = boxes.map((b) => b.alias).join('|');
+  // a removed (or renamed) box's scroll goes: a box of that alias shown again is a new element, scrolled to the top
+  useEffect(() => setScrolls((m) => { const keep = new Map([...m].filter(([k]) => boxes.some((b) => b.alias === k))); return keep.size === m.size ? m : keep; }), [aliasKey]);
   const drag = useRef<{ alias: string; x: number; y: number; from: Point; moved: boolean } | null>(null);
   const arrow = `qbe-arrow${useId().replace(/:/g, '')}`; // one per pane: every tab stays mounted, hidden ones too
 
   const rowH = rowFor(currentSettings().queryFontSize); // re-read on each render: App re-renders when the settings change
   const shown = boxes.filter((b) => positions[b.alias]);
-  const boxOf = (b: PaneBox): Box => ({ ...positions[b.alias], w: BOX_W, h: boxHeight(b.fields.length + 1, rowH), scroll: scrolls.get(b.alias) ?? 0, row: rowH });
+  const boxOf = (b: PaneBox): Box => ({ ...positions[b.alias], w: sizes[b.alias]?.w ?? BOX_W, h: sizes[b.alias]?.h ?? boxHeight(b.fields.length + 1, rowH), scroll: scrolls.get(b.alias) ?? 0, row: rowH });
   const extent = shown.reduce((m, b) => {
     const r = boxOf(b);
     return { w: Math.max(m.w, r.x + r.w + 80), h: Math.max(m.h, r.y + r.h + 80) };
@@ -102,6 +115,7 @@ export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddFiel
     return (
       <g key={i} className={`rline${selJoin === i ? ' is-selected' : ''}`} role="button" tabIndex={0} aria-label={label} data-testid={`qbe-join-${i}`}
         data-kind={j.kind} onFocus={() => setSelJoin(i)} onClick={() => setSelJoin(i)} onDoubleClick={() => { if (!readOnly) onEditJoin(i); }}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setSelJoin(i); onMenu({ kind: 'join', index: i }, menuPoint(e)); }}
         onKeyDown={(e) => {
           if (readOnly) return;
           if (e.key === 'Delete') { e.preventDefault(); setSelJoin(null); onRemoveJoin(i); } else if (e.key === 'Enter') { e.preventDefault(); onEditJoin(i); }
@@ -115,7 +129,8 @@ export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddFiel
 
   return (
     <div className="rel-canvas qbe-pane" role="region" aria-label={t('query.tablePane')} data-testid="qbe-pane"
-      onPointerDown={(e) => { if (!(e.target as Element).closest('.rline')) setSelJoin(null); }}>
+      onPointerDown={(e) => { if (!(e.target as Element).closest('.rline')) setSelJoin(null); }}
+      onContextMenu={(e) => { e.preventDefault(); onMenu({ kind: 'pane' }, menuPoint(e)); }}>
       <div className="rel-extent" style={{ width: extent.w, height: extent.h }} />
       <svg className="rel-lines" width={extent.w} height={extent.h}>
         <defs>
@@ -139,7 +154,8 @@ export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddFiel
         );
         return (
           <div key={b.alias} className="rel-box card" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} role="group" tabIndex={0}
-            aria-label={t('query.box', { name: b.alias })} data-testid={`qbe-box-${b.alias}`} onKeyDown={boxKeys(b.alias)}>
+            aria-label={t('query.box', { name: b.alias })} data-testid={`qbe-box-${b.alias}`} onKeyDown={boxKeys(b.alias)}
+            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMenu({ kind: 'list', alias: b.alias }, menuPoint(e)); }}>
             <div className="rel-box-head" onPointerDown={startMove(b.alias)} onPointerMove={moving} onPointerUp={endMove} onPointerCancel={endMove}>
               <Table className="ic" aria-hidden /><span>{b.alias}</span>
               {!readOnly && (

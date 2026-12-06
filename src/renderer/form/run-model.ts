@@ -95,6 +95,11 @@ export const linkAddress = (c: ControlDef): string => (c.kind === 'label' && typ
 /** A hyperlink label is drawn as a link, whatever its fore colour: accent, underlined. */
 export const LINK_LOOK: CSSProperties = { color: 'var(--bc-accent)', textDecoration: 'underline' };
 
+/** Special Effect replaces the border: the 3D ones as CSS borders, shadowed as a line with an offset shadow. */
+const EFFECT_BORDER: Record<string, CSSProperties> = {
+  raised: { borderStyle: 'outset' }, sunken: { borderStyle: 'inset' }, etched: { borderStyle: 'groove' }, chiseled: { borderStyle: 'ridge' },
+  shadowed: { borderStyle: 'solid', boxShadow: '2px 2px 0 #808080' },
+};
 /** Colours, border and font: the same in Form view and in the Design view's preview (form-host). */
 export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
   const st: CSSProperties = {};
@@ -104,6 +109,7 @@ export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
     if (b === 'transparent') st.borderStyle = 'none';
     else Object.assign(st, { borderStyle: b, borderWidth: Math.max(1, Number(prop(c, 'BorderWidth')) || 0), borderColor: color(c, 'BorderColor', ctx) });   // 0: a hairline (A5)
   }
+  if (applies(c, 'SpecialEffect')) { const fx = EFFECT_BORDER[String(prop(c, 'SpecialEffect'))]; if (fx) Object.assign(st, fx, fx.borderStyle === 'solid' ? { borderWidth: 1, borderColor: '#000000' } : { borderWidth: 2, borderColor: '#808080' }); }
   if (applies(c, 'Shape') && prop(c, 'Shape') === 'rectangle') st.borderRadius = 0;
   if (applies(c, 'FontName')) {
     const name = String(prop(c, 'FontName') || 'Inter');

@@ -96,6 +96,12 @@ export interface ColumnSetup { count: number; spacing: number; across: boolean;
   /** Column Size (twips), explicit when present (several columns only): the column width, the height of each Detail cell, and the
    *  space between rows; absent: the computed width, the Detail's own height, no space ("Same as Detail"). */
   width?: number; height?: number; rowSpacing?: number }
+/** Special Effect as the border the print draws (a flat effect keeps the control's own border). */
+const EFFECT_BORDER: Record<string, Border> = {
+  raised: { width: 30, color: '#808080', style: 'outset' }, sunken: { width: 30, color: '#808080', style: 'inset' },
+  etched: { width: 30, color: '#808080', style: 'groove' }, chiseled: { width: 30, color: '#808080', style: 'ridge' },
+  shadowed: { width: 15, color: '#000000', style: 'solid', shadow: true },
+};
 export const DEFAULT_COLUMNS: ColumnSetup = Object.freeze({ count: 1, spacing: 0, across: false });
 export const MAX_COLUMNS = 10;
 /** The width of one column: `width` (twips) split in `count`, `spacing` apart (layout and the Page Setup dialog share it). */
@@ -234,8 +240,9 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
       font, color: link ? '#0563c1' : readColor(p, 'ForeColor', target, theme),
       back: r('BackStyle') === 'transparent' ? null : readColor(p, 'BackColor', target, theme),
       // BorderWidth: px 0–6; 0 = hairline, drawn 1 px (15 twips) wide, as in A4
-      border: r('BorderStyle') === 'transparent' ? null
-        : { width: Math.round(Math.max(1, r('BorderWidth') as number) * 15), color: readColor(p, 'BorderColor', target, theme), style: r('BorderStyle') as Border['style'] },
+      // Special Effect replaces the border (Access draws one or the other): raised, sunken, etched and chiseled as 3D borders, shadowed as a line with a shadow
+      border: EFFECT_BORDER[String(r('SpecialEffect'))] ?? (r('BorderStyle') === 'transparent' ? null
+        : { width: Math.round(Math.max(1, r('BorderWidth') as number) * 15), color: readColor(p, 'BorderColor', target, theme), style: r('BorderStyle') as Border['style'] }),
       align: r('TextAlign') as ControlSpec['align'],
       margin, gridlines: Object.values(lines).some(Boolean) ? { ...lines, padding: four((s) => r(`${s}Padding`) as number) } : null,
       // Picture (incorporée ou partagée, résolue ci-dessus), SizeMode et LineSlant.

@@ -1,6 +1,6 @@
 // Mode Page (L2) : les premiers enregistrements de la source, lus une fois, et la valeur qu'un contrôle en montre. Module pur,
 // hors loadLive dont l'api est injectée (le pont par défaut, chargé à la demande : les tests n'ont pas de window).
-import type { BasecraftApi } from '../../shared/api';
+import type { BasecraftApi, FieldFilter, SortSpec } from '../../shared/api';
 import type { SqlValue } from '../../shared/coerce';
 import type { ControlDef } from '../../shared/design/model';
 import type { RecordSourceRef, SourceInfo } from '../../shared/record-source';
@@ -18,7 +18,7 @@ const none = (notice: LiveNotice, info = NO_INFO): LiveData => ({ info, rows: []
 
 /** Les LIVE_ROWS premiers enregistrements de `ref`, paramètres demandés par `ask`. Ne rejette jamais : une erreur donne
  *  'unreadable', pas de source 'noSource', aucune ligne 'empty', des paramètres refusés 'parameters'. */
-export async function loadLive(ref: RecordSourceRef | null, ask: AskParameters, api?: LiveApi): Promise<LiveData> {
+export async function loadLive(ref: RecordSourceRef | null, ask: AskParameters, api?: LiveApi, view?: { sort?: SortSpec; filter?: FieldFilter[] }): Promise<LiveData> {
   if (!ref) return none('noSource');
   try {
     const a = api ?? (await import('../bridge')).api;
@@ -30,7 +30,7 @@ export async function loadLive(ref: RecordSourceRef | null, ask: AskParameters, 
       // une analyse croisée dont les en-têtes dépendent des paramètres est redécrite avec eux (comme runParameters)
       if (info.crosstab?.headings === 'needsParameters') info = await a.sources.describe(ref, params);
     }
-    const rows = (await a.sources.page(ref, { offset: 0, limit: LIVE_ROWS, ...(params && { params }) })).rows.slice(0, LIVE_ROWS);
+    const rows = (await a.sources.page(ref, { offset: 0, limit: LIVE_ROWS, ...(params && { params }), ...(view?.sort && { sort: [view.sort] }), ...(view?.filter?.length && { filter: view.filter }) })).rows.slice(0, LIVE_ROWS);
     return { info, rows, notice: rows.length ? null : 'empty' };
   } catch {
     return none('unreadable');

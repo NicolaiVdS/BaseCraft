@@ -19,6 +19,7 @@ import type { PropertySheetContext } from '../../designer/sheet-types';
 import { gridlineStyle, linkAddress, LINK_LOOK, marginInset, themedFamily, type ThemeCtx } from '../../form/run-model';
 import { useDocTheme } from '../../design/doc-theme';
 import { i18n } from '../../i18n';
+import type { HeaderToggle } from '../../designer/design-menu';
 import { newReportControls, sectionLabel, togglePageHeaderFooter, toggleReportHeaderFooter } from './report-sections';
 import { Caption } from '../../form/Caption';
 import './report-design.css';
@@ -133,6 +134,13 @@ export function reportHost(p: { doc: DesignDoc; sheet: PropertySheetContext; t: 
       { id: 'pageHeaderFooter', labelKey: 'report.pageHeaderFooter', action: { type: 'edit', apply: togglePageHeaderFooter } },
       { id: 'reportHeaderFooter', labelKey: 'report.headerFooter', action: { type: 'edit', apply: toggleReportHeaderFooter } },
     ],
+    headerToggles: (d) => {
+      const has = (k: string) => d.sections.some((s) => s.kind === k);
+      return [
+        { id: 'pageHF', on: has('pageHeader'), enabled: true, action: { type: 'edit', apply: togglePageHeaderFooter } },
+        { id: 'reportHF', on: has('reportHeader'), enabled: true, action: { type: 'edit', apply: toggleReportHeaderFooter } },
+      ];
+    },
     sheet,
   };
 }

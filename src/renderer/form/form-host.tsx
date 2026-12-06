@@ -15,6 +15,7 @@ import { controlSourceToDisplay } from '../designer/property-sheet-model';
 import type { PropertySheetContext } from '../designer/sheet-types';
 import { MAX_TWIPS } from '../designer/units';
 import { nextTabIndex, TAB_KINDS } from '../designer/field-controls';
+import type { HeaderToggle } from '../designer/design-menu';
 import { formLabels, headerFooterShown, toggleHeaderFooter, type FormLabels } from './form-def';
 import { parseTargets } from './nav-targets';
 import { DesignChart } from './controls/ChartCtl';
@@ -83,6 +84,13 @@ export function newFormControls(kind: ControlKind, rect: Rect, section: number, 
   }
   return [{ kind, name, ...r, props }];
 }
+
+/** The background menu's pairs: the form has no page header and footer (greyed), the form's header and footer toggle as the section bar's item does. */
+export const formHeaderToggles = (doc: DesignDoc): HeaderToggle[] => {
+  const losing = headerFooterShown(doc) && doc.sections.some((s) => (s.kind === 'formHeader' || s.kind === 'formFooter') && s.controls.length > 0);
+  return [{ id: 'pageHF', on: false, enabled: false, action: { type: 'edit', apply: (d) => d } },
+    { id: 'formHF', on: headerFooterShown(doc), enabled: true, action: { type: 'edit', apply: toggleHeaderFooter }, ...(losing ? { confirmKey: 'form.headerFooterConfirm' } : {}) }];
+};
 
 /** Barres de l'en-tête et du pied : En-tête/pied de formulaire, avec confirmation quand les masquer supprime des contrôles. */
 export const formSectionMenu: NonNullable<DesignerHost['sectionMenu']> = (index, doc) => {
@@ -170,6 +178,8 @@ export function useFormHost(sheet: PropertySheetContext, onPageTabOrder?: (contr
     renderControl,
     newControls: (kind, rect, section, doc) => newFormControls(kind, rect, section, doc, labels),
     sectionMenu: formSectionMenu,
+    formHeader: { shown: headerFooterShown, toggle: toggleHeaderFooter },
+    headerToggles: formHeaderToggles,
     ...(onPageTabOrder && { pageMenu: (control: string, page: number) => [{ id: 'taborder', labelKey: 'form.tabOrder.pageItem', run: () => onPageTabOrder(control, page) }] }),
     sheet,
   }), [t, sheet, renderControl, labels, onPageTabOrder]);

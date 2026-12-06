@@ -91,6 +91,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('BorderStyle', 'format', 'enum', BORDERED, 'solid', {
     options: ['transparent', 'solid', 'dashed', 'dotted'], defaults: { label: 'transparent', 'report:textBox': 'transparent', 'report:comboBox': 'transparent', 'report:label': 'transparent' },
   }),
+  p('SpecialEffect', 'format', 'enum', BORDERED.filter((k) => k !== 'line' && k !== 'checkBox'), 'flat', { options: ['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled'] }), // Access's Special Effect: drawn by the form views (forms draw it as a border, reports print it as one)
   p('BorderWidth', 'format', 'number', BORDERED, 0, { min: 0, max: 6, integer: true }), // px; 0 = hairline, drawn 1 px wide as in Access
   p('BorderColor', 'format', 'color', BORDERED, 'theme:border'),
   p('Shape', 'format', 'enum', ['commandButton'], 'rounded', { options: ['rounded', 'rectangle'], ...FORM_ONLY }), // the corners; a printed button is a rectangle

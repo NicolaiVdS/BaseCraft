@@ -32,7 +32,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   const values = shown.current ?? null;
   const key = JSON.stringify(values);
   const embed = useMemo<EmbedLink | null>(() => (sub ? {
-    master: sub.records, childFields: childF, values,
+    master: sub.records, childFields: childF, values, masterNew: { isNew: x.snap.isNew, form: sub.ancestors.at(-1) ?? '' },
     register: (a) => { api.current = a; sub.register(c.name, a); },
     exit: (dir) => sub.exit(c.name, dir),
     focusWanted: () => { const w = wanted.current; wanted.current = false; return w; },
@@ -41,7 +41,7 @@ export function SubformCtl({ c, x, style }: CtlProps) {
     current: () => (masterF.length ? masterValues(masterF, sub.records.snapshot, x.linkControl) : null),
     loaded: settle,
     onCurrent: (has) => { ownCurrent.current = has; },
-  } : null), [sub?.records, masterF, childF, key, c.name]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
+  } : null), [sub?.records, masterF, childF, key, c.name, x.snap.isNew]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
 
   const info = x.info;
   let problem: 'missing' | 'recursive' | 'badLink' | null = null;

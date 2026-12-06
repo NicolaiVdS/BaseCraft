@@ -50,7 +50,9 @@ import { PageSetupDialog, PageSetupMenu } from '../PageSetupDialog';
 import { ReportLayoutCanvas } from '../ReportLayoutCanvas';
 import { previewFromDesign, ReportIssues } from '../ReportPreviewView';
 import { useReportFlow } from '../useReportFlow';
-import { addTotal, TOTAL_FNS, type TotalFn } from './grouping-model';
+import { addTotal, groupOn, sortOn, TOTAL_FNS, type TotalFn } from './grouping-model';
+import { openEventCode } from '../../designer/event-code';
+import type { DesignMenuApi } from '../../designer/design-menu';
 import { GroupingPane } from './GroupingPane';
 import { headerItemControls, insertPageNumbers, reportHeaderItem } from './header-items';
 import { askHyperlink } from '../../designer/hyperlink-item';
@@ -165,15 +167,17 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
     .filter((i) => resourcesReady || i.code !== 'pictureMissing')   // pas d'avertissement tant que la galerie n'est pas lue
     .filter((i) => !sourceError || i.code !== 'unknownField'), [state.doc, described, sourceKey, sourceError, theme, resources, resourcesReady]);
   // Totaux : une seule zone de texte du Détail liée à un champ de la source est sélectionnée
-  const totalTarget = useMemo(() => {
-    const sel = state.selection;
-    if (sel.kind !== 'controls' || sel.names.length !== 1) return null;
-    const e = findControl(state.doc, sel.names[0]!);
+  const totalOf = (doc: DesignDoc, name: string) => {
+    const e = findControl(doc, name);
     const src = e?.control.props.ControlSource;
-    if (!e || e.control.kind !== 'textBox' || state.doc.sections[e.section]?.kind !== 'detail' || typeof src !== 'string' || src.startsWith('=')) return null;
+    if (!e || e.control.kind !== 'textBox' || doc.sections[e.section]?.kind !== 'detail' || typeof src !== 'string' || src.startsWith('=')) return null;
     const field = fields.find((f) => sameName(f.name, src));
     return field ? { name: e.control.name, field } : null;
-  }, [state.selection, state.doc, fields]);
+  };
+  const totalTarget = useMemo(() => {
+    const sel = state.selection;
+    return sel.kind !== 'controls' || sel.names.length !== 1 ? null : totalOf(state.doc, sel.names[0]!);
+  }, [state.selection, state.doc, fields]);   // eslint-disable-line react-hooks/exhaustive-deps -- totalOf reads `fields`
   const totalKey = totalTarget?.name ?? null;
 
   const live = useRef({ state, readOnly, tab, phase, totalTarget });
@@ -356,8 +360,9 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
     readPictureFile(f).then((url) => headerItem('logo', url), (e: unknown) => { void showError(e); });
   };
   /** Le total choisi, sous la zone de texte sélectionnée ; le premier contrôle ajouté est sélectionné (la feuille le montre). */
-  const total = (fn: TotalFn) => {
-    const { state: s, readOnly: ro, totalTarget: target } = live.current;
+  const total = (fn: TotalFn, control?: string) => {
+    const { state: s, readOnly: ro, totalTarget } = live.current;
+    const target = control ? totalOf(s.doc, control) : totalTarget;
     const e = target && findControl(s.doc, target.name);
     if (ro || !target || !e) return;
     const apply = (d: DesignDoc) => addTotal(d, target.field, fn, e.control.left, e.control.width, target.name);
@@ -467,6 +472,24 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
   const closeLayoutMenu = useCallback(() => setLayoutMenu(null), []);
   const closePageMenu = useCallback(() => setPageMenu(null), []);
   const closeSheet = useCallback(() => setSheetVisible(false), []);
+  // the right-click menus (design-menu.ts): Group On, Total and Sort act on the field a control is bound to; a report control has no event of its own
+  const fieldOf = (control: string): string | null => {
+    const c = findControl(state.doc, control)?.control;
+    const src = c?.kind === 'textBox' || c?.kind === 'comboBox' ? c.props.ControlSource : undefined;
+    return typeof src === 'string' && !src.startsWith('=') ? fields.find((f) => sameName(f.name, src))?.name ?? null : null;
+  };
+  const menuApi: DesignMenuApi = {
+    eventCode: (at) => { const { state: s, readOnly: ro } = live.current; void openEventCode({ doc: s.doc, tabId: tab.id, getDoc: () => live.current.state.doc, objectKind: 'report', object: tab.name, at, readOnly: ro, send,
+      open: (name, line) => { void dispatch({ type: 'open', kind: 'module', name, mode: 'design', args: { line } }); } }).catch(showError); },
+    conditions: () => { void cmds.current.conditions(); },
+    showSheet: () => setSheetVisible(true),
+    report: {
+      field: fieldOf, totalOk: (n) => totalOf(state.doc, n) !== null,
+      groupOn: (n) => { const f = fieldOf(n); if (f) guarded({ type: 'edit', apply: (d) => groupOn(d, f) }); },
+      total: (n, fn) => total(fn, n),
+      sortOn: (n, dir) => { const f = fieldOf(n); if (f) guarded({ type: 'edit', apply: (d) => sortOn(d, f, dir) }); },
+    },
+  };
   const closeTotals = useCallback(() => setTotalsMenu(false), []);
   const closeGrouping = useCallback(() => setGrouping(false), []);
   useEffect(() => { if (readOnly) setPageMenu(null); }, [readOnly]);
@@ -498,7 +521,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
     <div className="rd" ref={root} data-testid="report-design">
       {sourceError && <div className="rd-banner" role="status" data-testid="report-source-error">{sourceError}</div>}
       {/* en Page : pas de surface de section, donc ni menu contextuel de section ni dépôt de la Liste des champs (Global Constraints) */}
-      <Designer state={state} dispatch={guarded} host={host} readOnly={readOnly} tool={tool} onTool={setTool} sheetVisible={sheetVisible} onSheetClose={closeSheet}
+      <Designer state={state} dispatch={guarded} host={host} readOnly={readOnly} tool={tool} onTool={setTool} sheetVisible={sheetVisible} onSheetClose={closeSheet} menu={menuApi}
         side={<>{fieldList && !layout && <FieldList fields={fields} readOnly={readOnly} onAdd={onAdd} />}{chartPane.side}</>} restrict={view.restrict} canvas={canvas} background={sectionBackground(picture, state.doc, layout)} />
       {grouping && !layout && <GroupingPane doc={state.doc} fields={fields} display={display} readOnly={readOnly} dispatch={guarded} onClose={closeGrouping} />}
       <ReportIssues issues={issues} />

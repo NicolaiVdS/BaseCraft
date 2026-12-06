@@ -62,6 +62,12 @@ describe('readReport (brief)', () => {
     const c = readReport(doc({ sections: [sec('detail', undefined, [tb('A', '[Client]', { BorderStyle: 'dashed', BorderWidth: 2, BorderColor: 'theme:accent', BackStyle: 'transparent' }), tb('B', '[Client]', { BorderStyle: 'solid', BorderWidth: 0 })])] }), fields).detail!.controls;
     expect(c[0]!.border).toEqual({ width: 30, style: 'dashed', color: LIGHT_THEME_HEX.accent }); expect(c[0]!.back).toBeNull(); expect(c[1]!.border?.width).toBe(15);
   });
+  it('Special Effect replaces the border: 3D effects as 3D borders, shadowed as a line with a shadow', () => {
+    const c = readReport(doc({ sections: [sec('detail', undefined, [tb('A', '[Client]', { SpecialEffect: 'sunken', BorderStyle: 'dashed' }), tb('B', '[Client]', { SpecialEffect: 'shadowed' }), tb('C', '[Client]', { SpecialEffect: 'flat', BorderStyle: 'dashed', BorderWidth: 2 })])] }), fields).detail!.controls;
+    expect(c[0]!.border).toEqual({ width: 30, color: '#808080', style: 'inset' });
+    expect(c[1]!.border).toMatchObject({ style: 'solid', shadow: true });
+    expect(c[2]!.border?.style).toBe('dashed');
+  });
   it('width', () => {
     expect(readReport(doc({ props: { Width: 9000 } }), fields).width).toBe(9000);
     expect(readReport(doc({ sections: [sec('detail', undefined, [tb('A', '[Client]', { left: 1000, width: 2000 })])] }), fields).width).toBe(3000);

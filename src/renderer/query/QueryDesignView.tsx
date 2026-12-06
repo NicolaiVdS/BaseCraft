@@ -21,15 +21,18 @@ import { printSql } from '../../shared/query/print';
 import { fromQbe, oneLine, toQbe, type IsField, type QbeDesign, type QbeKind } from '../../shared/query/qbe';
 import { parseSql } from '../../shared/query/sql-parser';
 import { api } from '../bridge';
-import { autoLayout, type Point } from '../relations/relations-layout';
+import { autoLayout, rowFor, type Point } from '../relations/relations-layout';
 import type { DocViewProps } from '../shell/DocumentTabs';
-import type { AppDispatch } from '../shell/nav-menu';
+import { ZoomBox } from '../datasheet/ZoomBox';
+import type { AppDispatch, NavMenuContext } from '../shell/nav-menu';
+import { NavMenu } from '../shell/NavMenu';
 import type { DocMode, DocTab } from '../state/app-state';
 import { useErrorDialog, useModal } from '../shell/Modal';
 import { ModalTab, shellDispatch } from '../shell/modal-tab';
 import { currentSettings } from '../settings-store';
 import { nameErrorKey } from '../shell/NavPane';
-import { MODAL_SCOPE, modeGuard, registerCommandStates, registerCommands, registerModeGuard, type CommandId } from '../shell/ribbon-model';
+import { MODAL_SCOPE, commandEnabledNow, modeGuard, registerCommandStates, registerCommands, registerModeGuard, runCommand, type CommandId } from '../shell/ribbon-model';
+import { currentUi } from '../shell/startup';
 import { Splitter } from '../shell/Splitter';
 import { SPLIT_DEFAULT, loadRatio, pxToRatio, ratioToPx, saveRatio } from '../shell/splitter-model';
 import { unsavedDesignSave, unsavedRunSql } from './unsaved-run';
@@ -43,7 +46,9 @@ import { QueryRunView } from './QueryRunView';
 import { runActionFlow } from './run-action';
 import { SqlView } from './SqlView';
 import { ShowTableDialog } from './ShowTableDialog';
-import { TablePane, type PaneBox } from './TablePane';
+import { TablePane, type PaneBox, type PaneMenuTarget } from './TablePane';
+import { ListPropertiesPanel } from './ListProperties';
+import { QUERY_TYPE_COMMANDS, fitSize, qdMenuGroups } from './query-menus';
 import './query-design.css';
 
 // ---------- The catalog: tables, queries, relations, and the fields of each source shown ----------
@@ -135,7 +140,8 @@ function modelReducer(m: Model, a: ModelAction): Model {
     default: {
       const design = qbeReducer(m.design, a);
       const positions = a.type === 'removeTable'
-        ? Object.fromEntries(Object.entries(m.positions).filter(([k]) => !sameName(k, a.alias))) : m.positions;
+        ? Object.fromEntries(Object.entries(m.positions).filter(([k]) => !sameName(k, a.alias)))
+        : a.type === 'renameAlias' ? Object.fromEntries(Object.entries(m.positions).map(([k, v]) => [sameName(k, a.from) ? a.to : k, v])) : m.positions;
       if (a.type === 'insertRow' || a.type === 'deleteRow') {
         const invalid = Object.fromEntries(Object.entries(m.invalid).filter(([k]) => !k.includes(':criteria')));
         return { ...m, design, invalid, dirty: true, epoch: m.epoch + 1 };
@@ -170,12 +176,14 @@ interface EditorProps {
   split: { px: number; set(px: number): void; reset(): void; min: number; max: number; total: number } | null;
   /** The query's property sheet, on the right of the grid (null: hidden). */
   sheet?: ReactNode;
+  /** Join Properties' dialog (the menu opens it too), the boxes' sizes (Fit to Contents), the shortcut menus. */
+  joinEdit: number | null; setJoinEdit(i: number | null): void; sizes: Record<string, { w: number; h: number }>; onMenu(t: MenuTarget, at: { x: number; y: number }): void;
 }
+type MenuTarget = PaneMenuTarget | { kind: 'grid'; col: number; cell: HTMLInputElement | null };
 
-function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable, setShowTable, selected, setSelected, split, tableRow = true, sheet }: EditorProps) {
+function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable, setShowTable, selected, setSelected, split, tableRow = true, sheet, joinEdit, setJoinEdit, sizes, onMenu }: EditorProps) {
   const { t } = useTranslation();
   const pane = useRef<HTMLDivElement>(null);
-  const [joinEdit, setJoinEdit] = useState<number | null>(null);
   const d = model.design;
   const fieldsOf = (name: string): Fields => fieldsIn(catalog.fields, name);
   const boxes: PaneBox[] = d.tables.map((x) => ({ alias: aliasOf(x), fields: fieldsOf(x.name) }));
@@ -218,7 +226,8 @@ function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable
           onMove={(alias, p, done) => set({ type: 'move', alias, p, dirty: done && !readOnly })}
           onAddField={(alias, field) => set({ type: 'addField', table: alias, field })}
           onJoin={(j) => set({ type: 'addJoin', join: j })} onEditJoin={setJoinEdit}
-          onRemoveJoin={(index) => set({ type: 'removeJoin', index })} onRemoveTable={(alias) => set({ type: 'removeTable', alias })} />
+          onRemoveJoin={(index) => set({ type: 'removeJoin', index })} onRemoveTable={(alias) => set({ type: 'removeTable', alias })}
+          onMenu={onMenu} sizes={sizes} />
       </div>
       {split && (
         <Splitter testId="qbe-splitter" label={t('query.splitter')} total={split.total} value={split.px} min={split.min} max={split.max}
@@ -229,7 +238,8 @@ function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable
         onSelect={setSelected} onCell={(col, row, value) => set({ type: 'setCell', col, row, value })} onField={onField}
         onInvalid={(key, code: ExprErrorCode | null) => set({ type: 'invalid', key, code })}
         onDropField={(col, alias, field) => set({ type: 'addField', table: alias, field, at: col })}
-        onMoveColumn={(from, to) => { set({ type: 'moveColumn', from, to }); setSelected(to); }} />
+        onMoveColumn={(from, to) => { set({ type: 'moveColumn', from, to }); setSelected(to); }}
+        onMenu={(col, cell, at) => { setSelected(col); onMenu({ kind: 'grid', col, cell }, at); }} />
       </div>
       {sheet}
       {showTable && (
@@ -291,6 +301,7 @@ export function openSqlView(dispatch: AppDispatch, name: string, isNew = false, 
   }
 }
 
+
 type SqlError = { code: string; span: Span };
 /** An empty text where a statement is needed (saving, Parameters). */
 const EMPTY: SqlError = { code: 'unexpectedEnd', span: { start: 0, end: 0 } };
@@ -331,6 +342,16 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   const [showTable, setShowTable] = useState(() => builder ? !!startDesign && !startDesign.tables.length
     : !!tab.isNew && !readOnly && sqlRequested(tab.name) < 0);
   const [selected, setSelected] = useState(0);
+  const [joinEdit, setJoinEdit] = useState<number | null>(null);
+  /** Fit to Contents: sizes of the field lists (view only, not saved); the menu open (shortcut menus); the field list whose properties the sheet shows. */
+  const [sizes, setSizes] = useState<Record<string, { w: number; h: number }>>({});
+  const [menu, setMenu] = useState<{ t: MenuTarget; x: number; y: number } | null>(null);
+  const [listSheet, setListSheet] = useState<string | null>(null);
+  // a removed table's size goes (an alias added again starts at the default); a renamed one's follows (onAlias)
+  useEffect(() => setSizes((z) => {
+    const keep = Object.fromEntries(Object.entries(z).filter(([k]) => model.design.tables.some((x) => sameName(aliasOf(x), k))));
+    return Object.keys(keep).length === Object.keys(z).length ? z : keep;
+  }), [model.design.tables]);
   const [saving, setSaving] = useState(false);
   const [requests, setRequests] = useState(0);
   const busy = useRef<Promise<boolean> | null>(null);   // the save under way
@@ -681,7 +702,76 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
     const { passThrough: pt } = live.current;
     if (pt) return passThroughSheet(pt);
     if (!sheet) await readDescription(); // the panel shows the stored description when it opens
+    setListSheet(null);
     setSheet((v) => !v);
+  };
+
+  /** The property sheet showing a field list's (`alias`) or the query's (null). */
+  const openSheet = async (alias: string | null) => {
+    if (live.current.passThrough) return passThroughSheet(live.current.passThrough);
+    await readDescription();
+    setListSheet(alias);
+    setSheet(true);
+  };
+  const closeQuery = async () => {
+    if (builder) { builder.close(); return; }
+    if (await cmds.current.leave('close')) void dispatch({ type: 'close', id: tab.id });
+  };
+  const cellText = (cell: HTMLInputElement | null): cell is HTMLInputElement => !!cell && cell.isConnected;
+  /** The shortcut menus (right-click, Shift+F10, the menu key); Use Shortcut Menus off: none. */
+  const openMenu = (t: MenuTarget, at: { x: number; y: number }) => { if (currentUi().shortcutMenus) setMenu({ t, ...at }); };
+  /** An item of the menu: the ribbon's command of the same name where there is one. */
+  const runMenu = async (t: MenuTarget, id: string) => {
+    const { model: m, catalog: cat, readOnly: ro } = live.current;
+    const d = m.design;
+    if (t.kind === 'list') {
+      const box = d.tables.find((x) => sameName(aliasOf(x), t.alias));
+      if (!box) return;
+      const isTable = cat.tables.some((n) => sameName(n, box.name));
+      if (id === 'open') void dispatch({ type: 'open', kind: isTable ? 'table' : 'query', name: box.name, mode: isTable ? 'datasheet' : 'run' });
+      else if (id === 'design') void dispatch({ type: 'open', kind: isTable ? 'table' : 'query', name: box.name, mode: 'design' });
+      else if (id === 'fit') setSizes((z) => ({ ...z, [t.alias]: fitSize(t.alias, fieldsIn(cat.fields, box.name).map((f) => f.name), rowFor(currentSettings().queryFontSize)) }));
+      else if (id === 'remove') set({ type: 'removeTable', alias: t.alias });
+      else if (id === 'props') await openSheet(t.alias);
+    } else if (t.kind === 'join') {
+      if (id === 'joinProps') setJoinEdit(t.index);
+      else if (id === 'joinDel') set({ type: 'removeJoin', index: t.index });
+    } else if (t.kind === 'pane') {
+      const type = QUERY_TYPE_COMMANDS.find(([k]) => k === id);
+      if (type) runCommand(type[1]);
+      else if (id === 'sql') runCommand('viewSql');
+      else if (id === 'sheet') runCommand('viewDatasheet');
+      else if (id === 'showTable') runCommand('addTables');
+      else if (id === 'params') runCommand('parameters');
+      else if (id === 'uni') runCommand('unionQuery');
+      else if (id === 'pt') runCommand('passThroughQuery');
+      else if (id === 'rel') void dispatch({ type: 'open', kind: 'relations', name: 'Relations', mode: 'run' });
+      else if (id === 'props') await openSheet(null);
+      else if (id === 'close') await closeQuery();
+    } else {
+      const { cell } = t;
+      if (id === 'totals') runCommand('queryTotals');
+      else if (id === 'names') runCommand('tableNames');
+      else if (id === 'build') runCommand('builder');
+      else if (id === 'props') await openSheet(null);
+      else if (cellText(cell)) {
+        await new Promise((r) => setTimeout(r)); // the menu gives the focus back first
+        cell.focus();
+        if (id === 'cut' || id === 'copy' || id === 'paste') {
+          if (id !== 'paste' && cell.selectionStart === cell.selectionEnd) cell.select(); // nothing selected: the whole cell, as Access
+          await api.app.edit(id); // the focused element's, as the ribbon's Clipboard buttons
+        }
+        else if (id === 'zoom') {
+          if (busy.current) return; // a save is under way: the cell is not changed under it
+          const next = await modal.custom<string>((close) => <ZoomBox text={cell.value} readOnly={ro} close={close} />, { titleKey: 'ribbon.cmd.zoom' });
+          if (next === null || next === cell.value || ro || busy.current) return;
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(cell, next); // React's onChange hears it
+          cell.dispatchEvent(new Event('input', { bubbles: true }));
+          cell.focus();
+          cell.blur(); // the cell commits when left
+        }
+      }
+    }
   };
 
   /** Run of an action query (Task 10): the grid's SQL, or the SQL view's text, as it stands (Access runs the design, saved
@@ -817,7 +907,17 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   const panePx = ratioToPx(1 - ratio, avail, PANE_MIN, GRID_MIN); // the stored ratio is the grid's share (default 0.6: tables 40 %)
   const setPane = (px: number) => { const r = 1 - pxToRatio(px, avail); setRatio(r); saveRatio(SPLIT_KEY, r); };
   const d = model.design;
-  const propsPanel = sheet ? (
+  const listBox = listSheet === null ? undefined : d.tables.find((x) => sameName(aliasOf(x), listSheet));
+  const propsPanel = sheet && listBox ? (
+    <ListPropertiesPanel alias={aliasOf(listBox)} source={listBox.name} disabled={readOnly || saving}
+      taken={(v) => d.tables.some((x) => sameName(aliasOf(x), v) && !sameName(aliasOf(x), aliasOf(listBox)))}
+      onAlias={(to) => {
+        const from = aliasOf(listBox);
+        setSizes((z) => (z[from] ? Object.fromEntries(Object.entries(z).map(([k, v]) => [k === from ? to : k, v])) : z));
+        set({ type: 'renameAlias', from, to });
+        setListSheet(to);
+      }} />
+  ) : sheet ? (
     <QueryPropertiesPanel kind={d.kind} ctx={ctx} description={description.current?.value ?? ''} disabled={readOnly || saving}
       props={{ outputAll: outputAll(d), distinct: d.distinct, top: d.top ?? null, headings: d.headings ?? [] }}
       onDescription={(v) => { description.current = { stored: description.current?.stored ?? '', value: v }; set({ type: 'touch' }); }}
@@ -832,8 +932,16 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
         if (row) lastRow.current = Number(row[1]);
       }}>
       <QbeEditor model={model} set={set} catalog={catalog} ensure={ensure} readOnly={readOnly || saving} ctx={ctx} self={state.original}
+        joinEdit={joinEdit} setJoinEdit={setJoinEdit} sizes={sizes} onMenu={openMenu}
         showTable={showTable} setShowTable={setShowTable} selected={selected} setSelected={setSelected} tableRow={tableRow} sheet={propsPanel}
         split={avail > 0 ? { px: panePx, set: setPane, reset: () => { setRatio(SPLIT_DEFAULT); saveRatio(SPLIT_KEY, SPLIT_DEFAULT); }, min: PANE_MIN, max: avail - GRID_MIN, total: avail } : null} />
+      {menu && (
+        <NavMenu ctx={{} as NavMenuContext} testId={`qd-menu-${menu.t.kind}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)}
+          groups={qdMenuGroups(menu.t.kind, {
+            readOnly: readOnly || saving, builder: !!builder, kind: d.kind, totals: d.totals, tableRow, cmd: commandEnabledNow, busy: saving,
+            cell: menu.t.kind === 'grid' && !!menu.t.cell,
+          }).map((g) => g.map((x) => ({ ...x, run: () => runMenu(menu.t, x.id), submenu: x.submenu?.map((y) => ({ ...y, run: () => runMenu(menu.t, y.id) })) })))} />
+      )}
     </div>
   );
 }

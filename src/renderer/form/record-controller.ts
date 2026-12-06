@@ -37,7 +37,7 @@ export interface FormRecordOptions {
   ref: RecordSourceRef | null;   // null = formulaire indépendant : aucun enregistrement, aucune barre de navigation
   locale: string; readOnly: boolean;
   allowAdditions: boolean; allowEdits: boolean; allowDeletions: boolean;
-  link?: { childFields: string[]; values: SqlValue[] | null };   // null = maître vide : aucun enregistrement, pas d'ajout
+  link?: { childFields: string[]; values: SqlValue[] | null; master?: { isNew: boolean; form: string } };   // null = maître vide : aucun enregistrement, pas d'ajout
   newRecordValues?: () => Promise<Record<string, CellInput>>;    // valeurs par défaut des contrôles (tâche 7)
   params?: Record<string, CellInput>;                            // valeurs des paramètres de la source, envoyées avec chaque page
   /** Asks the values of a source's parameters (open's, and Python's Record Source); null: declined. */
@@ -447,8 +447,8 @@ export class FormRecords {
   }
   /** The master's values: the pending record is saved first, under the values it was typed for; refused, they stay (and setLink
    *  is called again once it is saved or undone). */
-  setLink(values: SqlValue[] | null): Promise<boolean> {
-    return this.reread(() => { this.link = { childFields: this.link?.childFields ?? [], values }; });
+  setLink(values: SqlValue[] | null, master?: { isNew: boolean; form: string }): Promise<boolean> {
+    return this.reread(() => { this.link = { childFields: this.link?.childFields ?? [], values, ...(master ? { master } : {}) }; });
   }
   /** Saves first, then reads again from the start; `params`: new parameter values (kept from then on). */
   requery(params?: Record<string, CellInput>): Promise<boolean> {
@@ -518,7 +518,7 @@ export class FormRecords {
     return !!i && !this.ro && this.moving <= this.reloads && i.updatable && (this.isNew ? this.opts.allowAdditions : this.opts.allowEdits && this.onRow && !Number.isNaN(this.rowid));
   }
   private get canAdd(): boolean {
-    return !!this.info && !this.ro && !this.declined && this.info.updatable && this.opts.allowAdditions && this.link?.values !== null;
+    return !!this.info && !this.ro && !this.declined && this.info.updatable && this.opts.allowAdditions && !(this.link?.values === null && !this.link.master?.isNew);   // a subform shows its new row under a NEW master not saved yet (Access): the master is saved when the focus enters; an insert before that refuses (noMaster)
   }
   private get canDelete(): boolean {
     return !!this.info && !this.ro && this.info.updatable && this.opts.allowDeletions && this.onRow && !Number.isNaN(this.rowid);
@@ -735,7 +735,7 @@ export class FormRecords {
     if (!info || !this.dirty) return true; // an untouched new record is never inserted
     if (this.controlErrors.length || this.ro) return false;
     if (this.isNew && this.link?.values === null) {   // a subform under a master with no values adds nothing: said why
-      this.errors = [{ field: this.link.childFields[0] ?? '', code: 'noMaster' }];
+      this.errors = [{ field: this.link.childFields[0] ?? '', code: 'noMaster', ...(this.link.master ? { message: this.link.master.form } : {}) }];
       this.emit();
       return false;
     }

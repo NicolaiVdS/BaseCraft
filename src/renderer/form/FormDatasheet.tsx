@@ -53,8 +53,9 @@ export interface FormDatasheetProps extends Omit<SingleFormProps, 'doc'> {
   ro: boolean; locale: string; lang: 'fr' | 'en';
   onRow(i: number): Promise<boolean>;                           // another row selected: its record made current (saved first)
   onFocusControl(name: string): void;                           // a column selected on the current record
+  onCellMenu?(control: string, at: { x: number; y: number }): void;   // a right-click (or Shift+F10) on a cell: its row current, then the cell menu
   onHeaderMenu?(control: string, at: { x: number; y: number }): void;   // a column header's drop-down: sort and filter on its field
-  onEdited(c: ControlDef): void;                                // a cell edited: the control's checks (Limit To List, rule)
+  onEdited(c: ControlDef, apply: () => void, immediate: boolean): void;   // a cell edited (`apply` puts its value in the record; immediate: a pick or a check box): the control's checks and update events
   onEscape(c: ControlDef): void;
   onDeleteRecord(): void;                                        // the current record's row selected, then Delete
   error: string | null;                                         // the first error (a field no control shows included)
@@ -200,28 +201,46 @@ export function FormDatasheet(p: FormDatasheetProps) {
     const b = fieldOf(c, x);
     const en = controlEnabled(c, x.snap, b?.f ?? null);
     if (en.disabled || en.readOnly) return;
+    let apply: () => void;
     if (isList(c)) {
       if (cell.kind !== GridCellKind.Text) return;
       // the editor gives the chosen row's bound value as its edit text, else the text typed
       const { data } = x.lists[c.name] ?? NO_LIST;
       let r = rowOfValue(data, cell.data, b ? (v) => editText(b.f, v, locale) : String);
       if (r < 0) r = rowOfText(data, cell.data);
-      listChoose(c, x, r, cell.data);
+      apply = () => listChoose(c, x, r, cell.data);
     } else if (cell.kind === GridCellKind.Boolean) {
-      if (isUnbound(c)) x.editUnbound(c, bool(cell.data === true)); else if (b) x.edit(b.f, cell.data === true);
+      apply = () => { if (isUnbound(c)) x.editUnbound(c, bool(cell.data === true)); else if (b) x.edit(b.f, cell.data === true); };
     } else if (cell.kind === GridCellKind.Text) {
-      if (isUnbound(c)) x.editUnbound(c, typedValue(cell.data, locale), cell.data); else if (b) x.edit(b.f, cell.data);
+      apply = () => { if (isUnbound(c)) x.editUnbound(c, typedValue(cell.data, locale), cell.data); else if (b) x.edit(b.f, cell.data); };
     } else return;
-    p.onEdited(c);
+    p.onEdited(c, apply, isList(c) || cell.kind === GridCellKind.Boolean);
   };
 
   const onKeyDown = (e: GridKeyEventArgs) => {
     const col = live.current.sel.current?.cell[0];
+    if (((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') && col !== undefined && e.bounds && columns[col]) {
+      e.cancel();
+      p.onCellMenu?.(columns[col].control, { x: e.bounds.x + 8, y: e.bounds.y + e.bounds.height });
+      return;
+    }
     if (e.key !== 'Escape') return;   // outside a cell editor (which handles its own): the cell's change, then the record
     const c = col === undefined ? undefined : columns[col] && byName.get(columns[col].control);
     if (!c) return;
     e.cancel();
     p.onEscape(c);
+  };
+  /** A right-click on a cell: inside a selection it stays, else the cell is selected, its record made current; then the menu. */
+  const onCellMenu = async ([col, row]: Item, at: { x: number; y: number }) => {
+    const cur = live.current.sel.current;
+    const inside = !!cur && col >= cur.range.x && col < cur.range.x + cur.range.width && row >= cur.range.y && row < cur.range.y + cur.range.height;
+    const [c, r] = inside ? cur.cell : [col, row];
+    const name = columns[c]?.control;
+    if (!name) return;
+    if (!inside) setSel(cellSelection(c, r));
+    if (r !== live.current.current && !(await p.onRow(r))) return;
+    p.onFocusControl(name);
+    p.onCellMenu?.(name, at);
   };
 
   // Access's keys (O2), as DatasheetView's; a subform leaves past its last cell (or before its first) as Tab does
@@ -288,7 +307,7 @@ export function FormDatasheet(p: FormDatasheetProps) {
         <DataEditor ref={editor} theme={palette.theme} columns={gridColumns} rows={count} headerIcons={HEADER_ICONS}
           getCellContent={getCellContent} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection
           gridSelection={sel} onGridSelectionChange={select} onCellEdited={onCellEdited} onKeyDown={onKeyDown}
-          onDelete={onDelete} onPaste={onPaste} onCellClicked={() => focusClickedGrid(wrap.current, editor.current)} onCellActivated={openAttachments} keybindings={{ search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize}
+          onDelete={onDelete} onPaste={onPaste} onCellClicked={() => focusClickedGrid(wrap.current, editor.current)} onCellActivated={openAttachments} onCellContextMenu={(cell, e) => { if (!p.onCellMenu) return; e.preventDefault(); void onCellMenu(cell, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} keybindings={{ search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize}
           onHeaderMenuClick={(col, b) => { const c = columns[col]; if (c && !resizing.current) p.onHeaderMenu?.(c.control, { x: b.x, y: b.y + b.height }); }}
           onVisibleRegionChanged={() => { if (snap.dirty) scrolled((n) => n + 1); }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={ROW_HEIGHT} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY

@@ -6,7 +6,7 @@ import { serializeCriteria } from '../../shared/expr/parser';
 import { sameName, type FieldDef } from '../../shared/field-types';
 import { MAX_LOADED_ROWS } from './page-cache';
 
-export type SelectionFilter = 'equals' | 'notEquals' | 'contains' | 'notContains';
+export type SelectionFilter = 'equals' | 'notEquals' | 'contains' | 'notContains' | 'lte' | 'gte' | 'selected' | 'notSelected';
 /** items: one criterion per field, combined with And; applied: a form's ApplyFilter Where Condition (B2 R14), ANDed with them;
  *  active: applied (Toggle Filter keeps the items and the Where Condition). */
 export interface FilterState { items: FieldFilter[]; applied: string | null; active: boolean }
@@ -33,6 +33,7 @@ function literal(field: FieldDef, v: string | number): Expr {
 export function selectionCriteria(kind: SelectionFilter, field: FieldDef, value: SqlValue): string {
   const not = kind === 'notEquals' || kind === 'notContains';
   const subject: Expr = { k: 'subject' };
+  if (kind === 'selected' || kind === 'notSelected') return serializeCriteria({ k: 'bin', op: '=', l: subject, r: { k: 'bool', v: kind === 'selected' } }); // Yes/No cell menu
   // A BLOB another tool stored (readRows gives it as is): no literal can stand for it.
   if (value !== null && typeof value !== 'string' && typeof value !== 'number') throw new Error('bc:unsupportedValue');
   if (value === null) return serializeCriteria({ k: 'isnull', e: subject, not });
@@ -40,7 +41,44 @@ export function selectionCriteria(kind: SelectionFilter, field: FieldDef, value:
     const pattern = `*${String(value).replace(/[[*?#]/g, '[$&]')}*`;
     return serializeCriteria({ k: 'like', e: subject, pattern: { k: 'str', v: pattern }, not });
   }
-  return serializeCriteria({ k: 'bin', op: not ? '<>' : '=', l: subject, r: literal(field, value) });
+  return serializeCriteria({ k: 'bin', op: kind === 'lte' ? '<=' : kind === 'gte' ? '>=' : not ? '<>' : '=', l: subject, r: literal(field, value) });
+}
+
+/** The cell menu's typed filters (Text / Number / Date Filters ›), on values the user typed: `a` (and `b`, Between) are stored
+ *  values, text for the text filters. */
+export type TypedFilter = 'equals' | 'notEquals' | 'beginsWith' | 'notBeginsWith' | 'contains' | 'notContains' | 'endsWith' | 'notEndsWith' | 'lt' | 'gt' | 'lte' | 'gte' | 'between';
+export function typedCriteria(kind: TypedFilter, field: FieldDef, a: SqlValue, b?: SqlValue): string {
+  const subject: Expr = { k: 'subject' };
+  const lit = (v: SqlValue) => { if (v === null || typeof v === 'object') throw new Error('bc:unsupportedValue'); return literal(field, v); };
+  if (kind === 'between') {
+    // a date: the whole end day (Access), so up to the next day's midnight
+    if (field.props.type === 'dateTime' && typeof b === 'string' && DATE.test(b)) {
+      const next = new Date(`${b.slice(0, 10)}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      return serializeCriteria({ k: 'bin', op: 'And', l: { k: 'bin', op: '>=', l: subject, r: lit(a) }, r: { k: 'bin', op: '<', l: subject, r: { k: 'date', v: `${next.toISOString().slice(0, 10)} 00:00:00` } } });
+    }
+    return serializeCriteria({ k: 'between', e: subject, lo: lit(a), hi: lit(b ?? null), not: false });
+  }
+  if (kind === 'lt' || kind === 'gt' || kind === 'lte' || kind === 'gte' || kind === 'equals' || kind === 'notEquals') {
+    return serializeCriteria({ k: 'bin', op: { lt: '<', gt: '>', lte: '<=', gte: '>=', equals: '=', notEquals: '<>' }[kind] as '<', l: subject, r: lit(a) });
+  }
+  const text = String(a).replace(/[[*?#]/g, '[$&]');
+  const not = kind.startsWith('not');
+  const pattern = kind.endsWith('eginsWith') ? `${text}*` : kind.endsWith('ndsWith') ? `*${text}` : `*${text}*`;
+  return serializeCriteria({ k: 'like', e: subject, pattern: { k: 'str', v: pattern }, not });
+}
+
+/** A text filter on a Lookup field, which Access applies to the text shown: the bound values whose text matches (a Not filter:
+ *  those left out). No match: nothing kept (a Not filter: no criterion). ponytail: a list too long for a criterion is refused by the filter. */
+export function lookupTextCriteria(kind: TypedFilter, field: FieldDef, text: string, lookup: ReadonlyMap<SqlValue, string>): string {
+  const lc = text.toLocaleLowerCase();
+  const hit = (shown: string) => {
+    const s = shown.toLocaleLowerCase();
+    return kind.endsWith('quals') ? s === lc : kind.endsWith('eginsWith') ? s.startsWith(lc) : kind.endsWith('ndsWith') ? s.endsWith(lc) : s.includes(lc);
+  };
+  const ids = [...lookup].filter(([, shown]) => hit(shown)).map(([v]) => v);
+  if (kind.startsWith('not')) return ids.map((v) => selectionCriteria('notEquals', field, v)).join(' And ');
+  return ids.length ? valuesCriteria(field, ids, false) : 'Is Null And Is Not Null';
 }
 
 /** The field's criterion set ('' removes it); the filter is then on (off without criteria). At most MAX_FILTERS fields:

@@ -292,7 +292,7 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
       case 'textList': editor = <TextListEditor id={id} testId={testId} value={v} mixed={mixed} disabled={row.readOnly} commit={commit} />; break;
       case 'expression': case 'criteria':
         editor = <ExprEditor id={id} testId={testId} value={v} mixed={mixed} criteria={d.editor === 'criteria'} disabled={row.readOnly} ctx={ctx}
-          commit={commit} onLost={onLost} />;
+          commit={commit} onLost={onLost} leadingEquals={row.d.name === 'DefaultValue'} />;
         break;
       default: editor = null;
     }
@@ -384,14 +384,14 @@ function EmbeddedEditor({ id, testId, disabled, build, commit }: { id: string; t
   );
 }
 
-function ExprEditor({ id, testId, value, mixed, criteria, disabled, ctx, commit, onLost }: { id: string; testId: string; value: unknown; mixed: boolean;
+function ExprEditor({ id, testId, value, mixed, criteria, disabled, ctx, commit, onLost, leadingEquals }: { leadingEquals?: boolean; id: string; testId: string; value: unknown; mixed: boolean;
   criteria: boolean; disabled: boolean; ctx: PropertySheetContext; commit(v: unknown): string | null; onLost(msg: string): void }) {
   const { t } = useTranslation();
   const [code, setCode] = useState<string | null>(null);
   return (
     <div className="dz-pfield">
       <ExpressionField id={id} testId={testId} value={typeof value === 'string' && value ? value : undefined} criteria={criteria} ctx={ctx.display}
-        fields={ctx.fields} disabled={disabled} error={code ?? undefined} placeholder={mixed ? t('sheet.mixed') : undefined} onCommit={(c) => commit(c)} onInvalid={setCode} userFunctions
+        fields={ctx.fields} disabled={disabled} error={code ?? undefined} placeholder={mixed ? t('sheet.mixed') : undefined} onCommit={(c) => commit(c)} onInvalid={setCode} userFunctions leadingEquals={leadingEquals}
         onLostDraft={(c) => onLost(`expr.error.${c}`)} />
     </div>
   );

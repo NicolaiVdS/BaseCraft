@@ -18,7 +18,7 @@ import { parseSql } from '../../shared/query/sql-parser';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
 import { parseCm } from '../designer/units';
-import { formNamed, formOfTab, formOpening, memberValue, resolveObjectMember, whenFormOpened, type FormInstance, type RecordTarget, type SettableProperty } from '../form/form-instances';
+import { formNamed, formOfTab, formOpening, memberValue, resolveObjectMember, SUB_SEP, whenFormOpened, type FormInstance, type RecordTarget, type SettableProperty } from '../form/form-instances';
 import { promptParameters } from '../query/prompt-parameters';
 import { runActionFlow } from '../query/run-action';
 import type { SectionEvent } from '../../shared/report/types';
@@ -156,7 +156,13 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
   const namedForm = (name: string): FormInstance => { const f = formNamed(name); if (!f) throw notOpen(name); return f; };
   /** The form an action acts on: the event's form, else the active tab's (a dialog when one is open: it is the active tab, R12). */
   const currentForm = (event: EventContext | undefined): FormInstance => {
-    if (event?.object.kind === 'form') return namedForm(event.object.name);
+    if (event?.object.kind === 'form') {
+      // a form shown in a subform control: its instance (`Top␟Sub`), not an open form of its own name
+      const [top, ...subs] = (event.path ?? event.object.name).split(SUB_SEP);
+      let f = namedForm(top!);
+      for (const c of subs) f = f.subform(c) ?? ((): never => { throw notOpen(`${top} > ${subs.join(' > ')}`); })();   // not loaded (runEvent loads those it can first)
+      return f;
+    }
     const tab = d.active();
     const f = tab && formOfTab(tab.id);
     if (!f) throw new Error('bc:noActiveForm');
@@ -402,6 +408,11 @@ export async function runEvent(binding: EventBinding, ctx: EventContext): Promis
   if (!d || binding.kind === 'none' || binding.kind === 'other') return false;
   if ((binding.kind === 'python' || binding.kind === 'procedure') && !d.contentEnabled()) { contentBlocked(); return false; }   // R3: disabled code does not run, the event is not cancelled
   const label = binding.kind === 'macro' ? binding.name : embeddedLabel(ctx);
+  if (ctx.path?.includes(SUB_SEP) && binding.kind !== 'python' && binding.kind !== 'procedure') {   // a subform on a page not shown: its rows for the master's record first, as for Python
+    const [top, ...subs] = ctx.path.split(SUB_SEP);
+    let f = formNamed(top!);
+    try { for (const c of subs) { await f?.followSubform?.(c); f = f?.subform(c) ?? undefined; } } catch { /* the action then says which form is not there */ }
+  }
   let pyFailed = false;
   eventDepth++;   // events bypass `running` (R6): they nest instead
   const epoch = haltEpoch;

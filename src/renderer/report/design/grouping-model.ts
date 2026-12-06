@@ -48,6 +48,19 @@ export function addGroup(doc: DesignDoc, expression: string): DesignDoc {
 export function addSort(doc: DesignDoc, expression: string): DesignDoc {
   return regroup(doc, [...groupLevels(doc), { expression, order: 'asc', header: false, footer: false, keepTogether: 'no' }], same(doc));
 }
+/** Sort Ascending / Descending on a field (the right-click menu): the level of that field takes the order, else a sort-only level is added. */
+export function sortOn(doc: DesignDoc, expression: string, order: 'asc' | 'desc'): DesignDoc {
+  const at = groupLevels(doc).findIndex((l) => sameName(l.expression, expression));
+  const base = at >= 0 ? doc : addSort(doc, expression);
+  return setGroup(base, at >= 0 ? at : groupLevels(base).length - 1, { order });
+}
+/** Group On a field: a group level with a header; a level the field already has (a sort-only one) gets its header instead of a second level. */
+export function groupOn(doc: DesignDoc, expression: string): DesignDoc {
+  const at = groupLevels(doc).findIndex((l) => sameName(l.expression, expression));
+  if (at < 0) return addGroup(doc, expression);
+  const l = groupLevels(doc)[at]!;
+  return l.header || l.footer ? doc : setGroup(doc, at, { header: true });
+}
 export function removeGroup(doc: DesignDoc, level: number): DesignDoc {
   const levels = groupLevels(doc);
   if (!levels[level]) return doc;

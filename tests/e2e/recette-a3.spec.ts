@@ -315,9 +315,10 @@ test('recette A3', async () => {
     await expect(cell(page, 2, 1)).toHaveText('0,1');
     await page.getByTestId('doc-tab-close-Commandes').click();
 
-    // 7. the base's own tables are out of reach of a query, even from the page's API: the parser refuses their names (the
-    // authorizer itself, behind it, is met after the reopen, on a table the parser lets through)
-    const refused = await page.evaluate(() => (window as unknown as Win).basecraft.sources.page({ kind: 'sql', sql: 'SELECT * FROM bc_meta' }, { offset: 0, limit: 10 })
+    // 7. the base's own stores stay out of reach of a query, even from the page's API: the parser refuses their names (the
+    // authorizer itself, behind it, is met after the reopen, on a table the parser lets through). The system tables listed in
+    // docs/system-tables.md (bc_meta, bc_objects…) are readable since then, as MSysObjects; bc_resources never is.
+    const refused = await page.evaluate(() => (window as unknown as Win).basecraft.sources.page({ kind: 'sql', sql: 'SELECT * FROM bc_resources' }, { offset: 0, limit: 10 })
       .then(() => 'ok', (e: Error) => e.message));
     expect(refused).toMatch(/bc:invalidQuery\|reservedName\|/);
 

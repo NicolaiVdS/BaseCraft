@@ -14,7 +14,7 @@ import type { PaneBox } from './TablePane';
 export type QbeAction =
   // automatic alias « Clients_1 » when already present; default joins (`autoJoin`: a source's fields, AutoJoin on, O3 R6)
   | { type: 'addTable'; name: string; relations: Relation[]; autoJoin?: (source: string) => PaneBox['fields'] }
-  | { type: 'removeTable'; alias: string } | { type: 'addJoin'; join: QbeDesign['joins'][number] } | { type: 'setJoinKind'; index: number; kind: JoinKind }
+  | { type: 'removeTable'; alias: string } | { type: 'renameAlias'; from: string; to: string } | { type: 'addJoin'; join: QbeDesign['joins'][number] } | { type: 'setJoinKind'; index: number; kind: JoinKind }
   | { type: 'removeJoin'; index: number } | { type: 'addField'; table: string; field: string; at?: number }
   | { type: 'setCell'; col: number; row: QbeRow; value: string | boolean } | { type: 'insertColumn'; at: number } | { type: 'deleteColumn'; at: number }
   | { type: 'moveColumn'; from: number; to: number } | { type: 'setTotals'; on: boolean } | { type: 'setKind'; kind: QbeKind; target?: string }
@@ -110,6 +110,27 @@ function forKind(d: QbeDesign, kind: QbeKind, target?: string): QbeDesign {
   };
 }
 
+/** `[from].` -> `[to].` in a canonical cell text, outside the string, 'string' and #date# literals (a qualifier is always bracketed
+ *  in the canonical form: the cell's parser writes it so, even typed as Alias.Field). */
+export function renameQualifier(text: string, from: string, to: string): string {
+  let out = '';
+  for (let i = 0; i < text.length;) {
+    const c = text[i]!;
+    if (c === '"' || c === "'" || c === '#') {
+      const j = text.indexOf(c, i + 1);
+      const end = j < 0 ? text.length : j + 1;
+      out += text.slice(i, end);
+      i = end;
+    } else if (c === '[') {
+      let j = i + 1;
+      while (j < text.length && !(text[j] === ']' && text[j + 1] !== ']')) j += text[j] === ']' ? 2 : 1;
+      const name = text.slice(i + 1, j).replace(/]]/g, ']');
+      if (sameName(name, from) && text[j + 1] === '.') { out += `${bracket(to)}.`; i = j + 2; } else { out += text.slice(i, j + 1); i = j + 1; }
+    } else { out += c; i++; }
+  }
+  return out;
+}
+
 export function qbeReducer(d: QbeDesign, a: QbeAction): QbeDesign {
   const cols = d.columns as GridColumn[];
   const setCol = (i: number, f: (c: QbeColumn) => QbeColumn): QbeDesign => {
@@ -132,6 +153,17 @@ export function qbeReducer(d: QbeDesign, a: QbeAction): QbeDesign {
         joins: d.joins.filter((j) => !sameName(j.l, a.alias) && !sameName(j.r, a.alias)),
         columns: cols.filter((c) => c.table === undefined || !sameName(c.table, a.alias)),
       };
+    case 'renameAlias': { // the field list's Alias property: the joins and columns that name the alias follow (a typed [Alias].[Field] too)
+      const { from, to } = a;
+      const text = (v: string) => renameQualifier(v, from, to);
+      const rn = (n: string) => (sameName(n, from) ? to : n);
+      return {
+        ...d,
+        tables: d.tables.map((t) => (sameName(aliasOf(t), from) ? (sameName(t.name, to) ? { name: t.name } : { name: t.name, alias: to }) : t)),
+        joins: d.joins.map((j) => ({ ...j, l: rn(j.l), r: rn(j.r) })),
+        columns: cols.map((c) => ({ ...c, field: text(c.field), criteria: c.criteria.map(text), ...(c.updateTo !== undefined && { updateTo: text(c.updateTo) }), ...(c.table !== undefined && { table: rn(c.table) }) })),
+      };
+    }
     case 'addJoin': {
       const j = a.join;
       const same = (x: QbeJoin) => (sameName(x.l, j.l) && sameName(x.r, j.r) && sameName(x.lField, j.lField) && sameName(x.rField, j.rField))

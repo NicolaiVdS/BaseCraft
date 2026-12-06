@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ControlDef, DesignDoc, SectionDef } from '../../../shared/design/model';
 import { FACTURES_FIELDS } from '../../../shared/report/fixtures/factures';
 import { readReport } from '../../../shared/report/model';
-import { addGroup, addSort, addTotal, moveGroup, orderKind, removeGroup, setGroup } from './grouping-model';
+import { addGroup, addSort, addTotal, groupOn, moveGroup, orderKind, removeGroup, setGroup, sortOn } from './grouping-model';
 import { blankReport, removesControls, sectionOrder } from './report-sections';
 import { readLayouts } from '../../../shared/design/layout';
 import { instantReport } from '../../../shared/report/instant';
@@ -137,5 +137,22 @@ describe('a layout in a group section follows its group', () => {
   it('a group section removed takes its layout away', () => {
     const s = designerReducer(initDesigner(grouped(), 'report'), { type: 'edit', apply: (d) => removeGroup(d, 1) });
     expect(readLayouts(s.doc)).toEqual([]);
+  });
+});
+
+describe('right-click menu: Group On and Sort', () => {
+  const levels = (d: DesignDoc) => (d.props.grouping as { expression: string; order: string; header: boolean }[]).map((l) => [l.expression, l.order, l.header]);
+  it('Group On adds a level with a header, once per field', () => {
+    const d = groupOn(blankReport(), 'Client');
+    expect(levels(d)).toEqual([['Client', 'asc', true]]);
+    expect(groupOn(d, 'client')).toBe(d);
+    const sorted = sortOn(blankReport(), 'Client', 'desc');   // a sort-only level gets its header, no second level
+    expect(levels(groupOn(sorted, 'Client'))).toEqual([['Client', 'desc', true]]);
+  });
+  it('Sort adds a sort-only level, then turns the same field around without a second level', () => {
+    const asc = sortOn(blankReport(), 'Montant', 'asc');
+    expect(levels(asc)).toEqual([['Montant', 'asc', false]]);
+    expect(levels(sortOn(asc, 'Montant', 'desc'))).toEqual([['Montant', 'desc', false]]);
+    expect(levels(sortOn(groupOn(blankReport(), 'Client'), 'Client', 'desc'))).toEqual([['Client', 'desc', true]]);
   });
 });

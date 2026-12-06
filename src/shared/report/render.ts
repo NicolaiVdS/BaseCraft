@@ -19,7 +19,9 @@ const box = (left: number, top: number, width: number, height: number) => `left:
 /** Layout resolves colours to #rrggbb; anything else never reaches CSS. */
 const hex = (c: string | null): string | null => c !== null && /^#[0-9a-f]{6}$/i.test(c) ? c : null;
 const back = (c: string | null) => { const h = hex(c); return h ? `;background:${h}` : ''; };
-const STYLES = ['solid', 'dashed', 'dotted'];
+const STYLES = ['solid', 'dashed', 'dotted', 'outset', 'inset', 'groove', 'ridge'];
+/** A box's border declaration (Special Effect Shadowed adds its offset shadow). */
+const bd = (b: Border | null) => (b ? `;border:${stroke(b)}${b.shadow ? ';box-shadow:2px 2px 0 #808080' : ''}` : '');
 const stroke = (b: Border) => `${pt(b.width)} ${STYLES.includes(b.style) ? b.style : 'solid'} ${hex(b.color) ?? '#000000'}`;
 /** A number written raw (attribute, SVG): never anything but a number, even from a model that did not come from layout. */
 const n = (v: number): string => String(Number(v));
@@ -78,7 +80,7 @@ function itemHtml(i: LaidOutItem, looks?: Looks, nextId: () => string = chartIds
       // Rich Text: the stored HTML through the allow-list, the margins as padding; every other text is escaped above
       const inner = i.rich ? sanitizeRich(i.rich.html) : lines.join('');
       const rich = i.rich ? `${lh};padding:${i.rich.inset.map(pt).join(' ')};text-align:${i.align}` : '';
-      return `<div ${attrs(i.rich ? 'bc-text bc-rich' : 'bc-text', box(i.left, i.top, i.width, i.height), `${i.border ? `;border:${stroke(i.border)}` : ''}${back(i.back)}`
+      return `<div ${attrs(i.rich ? 'bc-text bc-rich' : 'bc-text', box(i.left, i.top, i.width, i.height), `${bd(i.border)}${back(i.back)}`
         + `;color:${hex(i.color) ?? '#000000'};${fontCss(i.font)}${rich}`, looks)}>${inner}</div>`;
     }
     case 'check': {
@@ -96,7 +98,7 @@ function itemHtml(i: LaidOutItem, looks?: Looks, nextId: () => string = chartIds
         + `x2="${n(i.x2 - left)}" y2="${n(i.y2 - top)}" stroke="${hex(i.border.color) ?? '#000000'}" stroke-width="${bw}"${dash}/></svg>`;
     }
     case 'rect':
-      return `<div ${attrs('bc-rect', box(i.left, i.top, i.width, i.height), `${i.border ? `;border:${stroke(i.border)}` : ''}${back(i.back)}`, looks)}></div>`;
+      return `<div ${attrs('bc-rect', box(i.left, i.top, i.width, i.height), `${bd(i.border)}${back(i.back)}`, looks)}></div>`;
     case 'image':
       if (!i.src.startsWith('data:image/')) return '';
       if (i.tiling) return `<div class="bc-img" style="${box(i.left, i.top, i.width, i.height)};${esc(cssDecl(pictureCss({ src: i.src, sizeMode: 'clip', alignment: i.pictureAlign ?? 'center', tiling: true })))}"></div>`;

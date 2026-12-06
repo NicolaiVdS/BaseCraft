@@ -87,6 +87,7 @@ const BY_EDITOR: Partial<Record<PropertyEditorKind, Conv>> = {
 // Enums, by catalogue name.
 const SPECIAL: Record<string, Conv> = {
   BackStyle: table(['transparent', 'normal']),
+  SpecialEffect: table(['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']),   // Access's 0..5
   FontWeight: (v) => (typeof v === 'number' ? (v >= 600 ? 'bold' : 'normal') : undefined),
   TextAlign: (v) => (typeof v === 'number' ? ['general', 'left', 'center', 'right'][v] ?? 'general' : undefined),
   DefaultView: (v, x) => { const r = typeof v === 'number' ? ['single', 'continuous', 'datasheet'][v] : undefined; if (!r) x.count('DefaultView'); return r ?? 'single'; },
@@ -117,7 +118,7 @@ const DESC = new Map(PROPERTY_CATALOG.map((d) => [d.name, d]));
 /** Every SaveAsText property that is carried, by its SaveAsText name: the catalogue name it becomes and how. `also`: names read with it (consumed). */
 const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
 for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
-  'BackStyle', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
+  'BackStyle', 'SpecialEffect', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions', 'DataEntry', 'Cycle',
   'AllowEdits', 'AllowDeletions', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',

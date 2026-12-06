@@ -21,8 +21,10 @@ import { api } from '../bridge';
 import { promptParameters } from '../query/prompt-parameters';
 import { unsavedDesignSave, unsavedRunDoc } from '../query/unsaved-run';
 import { i18n } from '../i18n';
-import { activeFilter, NO_FILTER, selectionCriteria, withCriteria, type FilterState, type SelectionFilter } from '../datasheet/filter-model';
+import { activeFilter, NO_FILTER, selectionCriteria, lookupTextCriteria, typedCriteria, withCriteria, type FilterState, type SelectionFilter } from '../datasheet/filter-model';
 import { FilterMenu, type BuiltList, type FilterMenuState } from '../datasheet/FilterMenu';
+import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from '../datasheet/CellMenu';
+import { cellMenuGroups } from '../datasheet/cell-menu';
 import { fieldMenu } from '../datasheet/filter-menu-data';
 import { FindDialog, type FindTab } from '../datasheet/FindDialog';
 import { matchText, replaceText } from '../datasheet/find-commands';
@@ -209,6 +211,7 @@ export interface EmbedLink {
   master: FormRecords;                         // the master's records: a leave hook saves the subform's record first
   childFields: string[];                       // Link Child Fields ([]: not linked, the subform is not filtered)
   values: SqlValue[] | null;                   // the master's values of Link Master Fields (null: no record, or new and not saved)
+  masterNew: { isNew: boolean; form: string };   // the master's record is new (saved or not: its subform shows its new row) and the master form's name (the message when it cannot be saved)
   register(api: RunnerApi | null): void;
   exit(dir: 1 | -1): void;                     // Tab past the last control (or before the first): the master's next stop
   focusWanted(): boolean;                      // entered while the master's new record was saved: the focus once read again (once)
@@ -300,6 +303,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const filterRef = useRef(filter);
   useEffect(() => records.onSourceChange(() => { filterRef.current = NO_FILTER; setFilterState(NO_FILTER); }), [records]);   // Python's Record Source: the old source's criteria go
   const [menu, setMenu] = useState<FilterMenuState | null>(null);
+  const [cellMenu, setCellMenu] = useState<CellMenuState | null>(null);
   const built = useRef(new Map<string, BuiltList>()); // what each field's list last set (R14)
   const [finding, setFinding] = useState(0);   // Home › Find: the Find dialog is open (O2 R10; its key: each opening starts it again)
   const [findTab, setFindTab] = useState<FindTab>('find');   // the tab it opens on (Replace: the ribbon's Replace button)
@@ -730,11 +734,45 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   };
   /** A check that fails, each time the control is left (a datasheet cell: each time it is edited): its message box, and the
    *  focus stays in the control until the entry is fixed or undone (Access). */
-  const checked = (c: ControlDef) => {
-    void queue(() => checkRule(c)).then(async (found) => {
-      const { err, quiet } = await inSerial(() => notInList(c, found));
+  const checked = (c: ControlDef, restore?: () => void) => {
+    if (!restore) typedIn.current.add(c.name);   // at once: a Tab or a move right after the edit settles it first (settle), Access's order
+    // one turn of the control's events from now (a save or a move waits for it): its checks, then Before Update (cancelled: a pick or
+    // a check box goes back to its value before, a typed text stays with the focus, nothing shown, Escape undoes; a save or a move
+    // asks again), then After Update
+    void hub.serial(async () => {
+      const found = await queue(() => checkRule(c));
+      const { err, quiet } = await notInList(c, found);
       setCalcTick((n) => n + 1);
-      if (err && !quiet) void showRefusal({ name: c.name, err });
+      if (err) { if (!quiet) void showRefusal({ name: c.name, err }); return true; }
+      if (quiet) return true;
+      if (!typedIn.current.has(c.name) && !restore) return true;   // already settled by a save or a move
+      if (!hub.has('BeforeUpdate', c) && !hub.has('AfterUpdate', c)) { typedIn.current.delete(c.name); return true; }
+      if (!(await updated(c))) {
+        if (restore) restore(); else typedIn.current.add(c.name);
+        setCalcTick((n) => n + 1);
+        focusBack(c.name);
+      }
+      return true;
+    });
+  };
+  /** A datasheet cell edited: its value goes in, with what a pick or a check box needs to go back to its value before. */
+  const edited = (c: ControlDef, apply: () => void, immediate: boolean) => {
+    const s = records.snapshot;
+    const f = s.info ? boundField(c, s.info) : null;
+    const k = f ? Object.keys(s.pending).find((n) => sameName(n, f.name)) : undefined;
+    const was = k === undefined ? undefined : s.pending[k];
+    const u = unboundRef.current[c.name];
+    apply();
+    void raiseCtl('OnChange', c.name);   // Access: a changed cell raises On Change before its update events
+    if (!immediate) { checked(c); return; }
+    checked(c, () => {
+      if (isUnbound(c)) {
+        const { [c.name]: _, ...rest } = unboundRef.current;
+        putUnbound(u ? { ...rest, [c.name]: u } : rest);
+      } else if (f) {
+        if (k === undefined) records.undoField(f.name); else records.edit(f.name, was ?? null, { silent: true });
+        setTyped(c.name, undefined);
+      }
     });
   };
   /** Escape: once, the control's change; again (nothing left on it), the whole record. */
@@ -1064,6 +1102,69 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const shown = controlTexts(at.c, at.f, value, undefined, display).display;
     setMenu({ kind: 'selection', field: fd(at.f), value, shown, ...menuAt('filterSelection') });
   };
+  /** The right-click menu of a bound control (Form view) or a cell (Datasheet view): the control becomes the focused one; its
+   *  filter items need the saved record (the new one has none). */
+  const openControlMenu = async (name: string, at: { x: number; y: number }) => {
+    if (!shortcutMenusOn()) return;
+    lastFocused.current = name;
+    const hit = focusedField();
+    // the box and what is selected in it, read now: the awaits below let the focus and the selection move
+    const input = () => { const e = ownOne<HTMLElement>(`[data-ctl="${CSS.escape(name)}"]`); return e?.matches('input, textarea') ? e : e?.querySelector<HTMLElement>('input, textarea'); };
+    const box = input() as HTMLInputElement | HTMLTextAreaElement | null | undefined;
+    const [a, b] = box && hit && !isRichBox(hit.c, hit.f) && typeof box.selectionStart === 'number' ? [box.selectionStart, box.selectionEnd ?? box.selectionStart] : [0, 0];
+    const text = box && 'value' in box && (box.type === 'text' || box.tagName === 'TEXTAREA') ? box.value : '';
+    const selection = view !== 'datasheet' && b > a ? { text: text.slice(a, b), atStart: a === 0, atEnd: b === text.length } : undefined;
+    if (!hit || !(await attempt(() => records.save()))) return;
+    const s = records.snapshot;
+    const el = ownOne<HTMLElement>(`[data-ctl="${CSS.escape(name)}"]`);
+    if (el && !el.contains(document.activeElement)) focusCtl(name);
+    const field = fd(hit.f);
+    let value: SqlValue | undefined = s.isNew || !s.info || s.index >= s.total ? undefined : s.values[s.info.fields.indexOf(hit.f)] ?? null;
+    try { if (value !== undefined) selectionCriteria('equals', field, value); } catch { value = undefined; }   // a BLOB: no filter on it
+    const lookup = (hit.c.kind === 'comboBox' || hit.c.kind === 'listBox' ? listsNow.current[hit.c.name]?.data.text : undefined) as ReadonlyMap<SqlValue, string> | undefined;   // the text a list shows, which a text filter compares
+    const shown = value === undefined ? '' : lookup?.get(value) ?? controlTexts(hit.c, hit.f, value, undefined, display).display;
+    const canPaste = (await api.app.readClipboard()) !== '';
+    const en = controlEnabled(hit.c, s, hit.f);
+    const editable = !ro && !en.disabled && !en.readOnly;
+    const apply = (criteria: string) => void setCriteria(field.name, criteria);
+    setCellMenu({ ...at, groups: cellMenuGroups(t, {
+      field, value, shown, canPaste, canEdit: editable, form: view !== 'datasheet', selection, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)),
+      run: {
+        clip: (cmd) => { focusCtl(name); void api.app.edit(cmd); },
+        sort: (dir) => void sortBy(dir),
+        clearField: () => apply(''),
+        pick: (kind) => { if (value !== undefined) apply(lookup && (kind === 'contains' || kind === 'notContains') ? lookupTextCriteria(kind, field, shown, lookup) : selectionCriteria(kind, field, value)); },
+        typed: (kind) => void askTyped({ modal, t, field, kind, locale: ctx.region, lookup }).then((crit) => { if (crit !== null) apply(crit); else back(); }),
+        selText: (kind, txt) => apply(lookup ? lookupTextCriteria(kind, field, txt, lookup) : typedCriteria(kind, field, txt)),
+        // the selected text removed through the box's own input event (as typing does: the form's entry, its undo), not execCommand
+        deleteText: () => {
+          const i = input() as HTMLInputElement | HTMLTextAreaElement | undefined;
+          if (!i || i.value !== text) return;
+          i.focus();
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value')!.set!.call(i, text.slice(0, a) + text.slice(b));
+          i.setSelectionRange(a, a);
+          i.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+      },
+    }) });
+  };
+  useEffect(() => {   // Form view: a right-click on a bound control (the keyboard's menu key too: its own point is the control's)
+    const el = root.current;
+    if (!el) return;
+    const onMenu = (e: MouseEvent) => {
+      const at = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-ctl]') : null;
+      if (!at || !own(at) || at.closest('[data-row-other]') || !shortcutMenusOn()) return;
+      const n = at.dataset.ctl ?? '';
+      const c = byName.get(n);
+      const info = records.snapshot.info;
+      if (!c || !info || !boundField(c, info)) return;
+      e.preventDefault();
+      const r = at.getBoundingClientRect();
+      void openControlMenu(n, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: r.left, y: r.bottom });
+    };
+    el.addEventListener('contextmenu', onMenu);
+    return () => el.removeEventListener('contextmenu', onMenu);
+  });
   const filterField = async () => {
     const at = focusedField();
     const ref = records.source;
@@ -1463,23 +1564,26 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   useEffect(() => embed?.master.addLeaveHook(() => cmds.current.saveAll()), [embed?.master]);
   const linkKey = embed && embed.childFields.length ? JSON.stringify(embed.values) : null;
   const applied = useRef('null');   // the records start with no master values
+  const appliedNew = useRef(false);   // ... and no new master
   // on a page not shown, code may have read it for a later master record (follow): its page showing compares again
   const hiddenPage = useContext(HiddenPage);
   const badLink = !!embed && embed.childFields.length > 0 && snap.status === 'ready'   // (a source that cannot be read says so)
     && (!info || embed.childFields.some((n) => !info.fields.some((f) => sameName(f.name, n))));
   useEffect(() => {
-    if (linkKey === null || !info || badLink || applied.current === linkKey) return;
+    const isNew = !!embed?.masterNew.isNew;
+    if (linkKey === null || !info || badLink || (applied.current === linkKey && appliedNew.current === isNew)) return;
     const key = linkKey;
     applied.current = key;
+    appliedNew.current = isNew;
     // refused (its record cannot be saved): tried again after its next save or once its entry is undone; read again with the focus in it (entered while the
     // master's new record was being saved): the focus on its control, on its first record or its new record. Overtaken by a
     // later link read (false too): not a refusal, that read's key stands
-    void attempt(() => records.setLink(embed!.values)).then((ok) => {
+    void attempt(() => records.setLink(embed!.values, embed!.masterNew)).then((ok) => {
       if (!ok) { if (applied.current === key) applied.current = 'stale'; }
       // (the focused cell may have gone with the rows read again: the focus is then nowhere)
       else if (embed!.focusWanted() || root.current?.closest('.frun-subform')?.contains(document.activeElement)) requestAnimationFrame(() => cmds.current.focusIn());
     });
-  }, [linkKey, info, badLink, snap.saves, snap.dirty, hiddenPage]);   // eslint-disable-line react-hooks/exhaustive-deps -- dirty: retried once undone
+  }, [linkKey, embed?.masterNew.isNew, info, badLink, snap.saves, snap.dirty, hiddenPage]);   // eslint-disable-line react-hooks/exhaustive-deps -- dirty: retried once undone
   useEffect(() => {
     if (!embed) return undefined;
     embed.register({
@@ -1612,7 +1716,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const v = embed?.current() ?? null, key = JSON.stringify(v);
     if (!embed?.childFields.length || !info || badLink || applied.current === key) return;
     applied.current = key;
-    if (!(await attempt(() => records.setLink(v))) && applied.current === key) applied.current = 'stale';
+    if (!(await attempt(() => records.setLink(v, embed.masterNew))) && applied.current === key) applied.current = 'stale';
   };
   const cmds = useRef({ leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow });
   cmds.current = { leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow };
@@ -1757,8 +1861,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       {view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
       {view === 'datasheet' && (
         <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={root} focusHook={focusHook} {...nav}
-          ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={(control, at) => void filterMenu({ control, ...at })}
-          onEdited={checked} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
+          ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={(control, at) => void filterMenu({ control, ...at })} onCellMenu={(control, at) => void openControlMenu(control, at)}
+          onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
           onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }} />
       )}
       {richPop && (
@@ -1774,6 +1878,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       )}
       {finding > 0 && <FindDialog key={finding} find={findHere} initialTab={findTab} close={() => { setFinding(0); back(); }}
         replace={ro ? undefined : { one: replaceOne, all: replaceAll }} />}
+      {cellMenu && <CellMenu menu={cellMenu} onClose={() => setCellMenu(null)} />}
       {menu && (
         <FilterMenu menu={menu} hasFilter={menu.kind === 'field' ? filter.items.some((x) => sameName(x.field, menu.field.name)) : hasFilter}
           onPick={(kind: SelectionFilter) => { if (menu.kind !== 'selection') return; setMenu(null); void setCriteria(menu.field.name, selectionCriteria(kind, menu.field, menu.value)); }}

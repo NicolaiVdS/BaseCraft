@@ -38,6 +38,8 @@ interface Props {
   label?: string;
   /** D3: Python function names of the modules are accepted (a control's ControlSource, rule, default; a macro condition or argument). */
   userFunctions?: boolean;
+  /** A control's Default Value: Access writes it with its `=` (`=MyFunc()`), which the stored text leaves out. */
+  leadingEquals?: boolean;
 }
 
 function shownText(value: string | undefined, ctx: DisplayContext, criteria: boolean, query: Props['query'], uf?: boolean): string {
@@ -51,7 +53,7 @@ function shownText(value: string | undefined, ctx: DisplayContext, criteria: boo
   } catch { return value; } // unreadable stored text: shown as stored
 }
 
-export function ExpressionField({ id, testId, value, criteria = false, ctx, fields, disabled, error, onCommit, onInvalid, aggregates = false, placeholder, onLostDraft, query, label, userFunctions }: Props) {
+export function ExpressionField({ id, testId, value, criteria = false, ctx, fields, disabled, error, onCommit, onInvalid, aggregates = false, placeholder, onLostDraft, query, label, userFunctions, leadingEquals }: Props) {
   const { t } = useTranslation();
   const modal = useModal();
   const shown = useMemo(() => shownText(value, ctx, criteria, query, userFunctions), [value, ctx, criteria, query, userFunctions]);
@@ -66,7 +68,7 @@ export function ExpressionField({ id, testId, value, criteria = false, ctx, fiel
       parsed = expr.trim();
       const star = query?.alias ? starField(parsed) : undefined;   // a query's Field cell: `*`, `T.*`, which no expression reads
       // aggregates only where a group exists (a report) or a query grid cell says
-      return { canonical: text === '' ? undefined : named(alias?.trim(), star ?? toCanonical(expr.trim(), ctx, { ...query, criteria, fields, aggregates: query?.aggregates ?? aggregates, ...(userFunctions ? { functions: withUserFunctions() } : {}) })) };
+      return { canonical: text === '' ? undefined : named(alias?.trim(), star ?? toCanonical(leadingEquals ? expr.trim().replace(/^=\s*/, '') : expr.trim(), ctx, { ...query, criteria, fields, aggregates: query?.aggregates ?? aggregates, ...(userFunctions ? { functions: withUserFunctions() } : {}) })) };
     } catch (e) {
       return { code: e instanceof ExprSyntaxError ? refinedCode(e, parsed) : 'tooComplex' }; // RangeError: nesting too deep
     }

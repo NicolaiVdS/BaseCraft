@@ -146,6 +146,9 @@ export async function buildCalcEnv(controls: ControlDef[], info: SourceInfo, sto
   return { ...env, results };
 }
 
+/** A Default Value as Access writes it (`=MyFunc()`) or as the Property Sheet stores it (`MyFunc()`). */
+const defaultExpr = (own: string): Expr => parseExpr(own.replace(/^\s*=/, ''), false);
+
 /** Values of a new record for its bound controls: the control's Default Value converted for the field (empty on an error),
  *  else the field's own default. Shown at once, sent only on insert (FormRecords' newRecordValues). None for a join's 'one'
  *  table: a new record does not insert into it, AutoLookup shows its parent (B4 R2, R4). */
@@ -160,7 +163,7 @@ export async function controlDefaults(controls: ControlDef[], info: SourceInfo, 
     seen.add(f.name);
     const own = prop(c, 'DefaultValue');
     try {
-      if (own) out[f.name] = toStored(f, await evaluate(parseExpr(own, false), { field: noField, now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser }), region);
+      if (own) out[f.name] = toStored(f, await evaluate(defaultExpr(own), { field: noField, now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser }), region);
       else if (f.props.defaultValue) out[f.name] = await defaultInput(f, region, env.now);
     } catch {
       if (own) out[f.name] = null; // the write layer reports a bad field default itself on insert
@@ -181,7 +184,7 @@ export async function unboundDefaults(controls: ControlDef[], env: BaseEnv): Pro
   const out: Record<string, Value> = {};
   for (const c of flattenControls(controls).filter(isUnbound)) {
     const own = prop(c, 'DefaultValue');
-    try { out[c.name] = own ? await evaluate(parseExpr(own, false), { field: noField, now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser }) : null; }
+    try { out[c.name] = own ? await evaluate(defaultExpr(own), { field: noField, now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser }) : null; }
     catch { out[c.name] = null; }
   }
   return out;

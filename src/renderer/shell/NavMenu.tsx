@@ -81,9 +81,16 @@ function MenuLevel({ testId, groups, ctx, onRun, onExit, autoFocus, sub, anchor,
     else if (e.key === 'Escape' || (sub && e.key === 'ArrowLeft')) onExit();
     else if (e.key === 'Tab') onExit();
     else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      const hit = groups.flat().find((x) => navItemEnabled(x, ctx) && !x.heading && foldKey(itemLabel(t, x).key) === foldKey(e.key));
-      if (!hit) return;
-      if (hit.submenu) ref.current?.querySelector<HTMLElement>(`[data-testid="${testId}-${hit.id}"]`)?.focus();
+      const hits = groups.flat().filter((x) => navItemEnabled(x, ctx) && !x.heading && foldKey(itemLabel(t, x).key) === foldKey(e.key));
+      if (!hits.length) return;
+      const focusItem = (x: NavMenuItem) => ref.current?.querySelector<HTMLElement>(`[data-testid="${testId}-${x.id}"]`)?.focus();
+      if (hits.length > 1) { // Windows: several items share the key, each press moves to the next without activating
+        focusItem(hits[(hits.findIndex((x) => x === current) + 1) % hits.length]!);
+        e.preventDefault();
+        return;
+      }
+      const hit = hits[0]!;
+      if (hit.submenu) focusItem(hit);
       activate(hit);
     } else return;
     e.preventDefault();
@@ -110,9 +117,9 @@ function MenuLevel({ testId, groups, ctx, onRun, onExit, autoFocus, sub, anchor,
               aria-haspopup={item.submenu ? 'menu' : undefined} aria-expanded={item.submenu ? open === item.id : undefined}
               aria-controls={item.submenu && open === item.id ? subId : undefined}
               onClick={() => activate(item)} onMouseEnter={() => setOpen(item.submenu && enabled ? item.id : null)}>
-              {Icon ? <Icon className="ic ic-sm" aria-hidden /> : checked ? <Check className="ic ic-sm" aria-hidden /> : <span className="ic ic-sm" aria-hidden />}
+              {Icon ? <Icon className={`ic ic-sm${checked ? " ctxmenu-ic-on" : ""}`} aria-hidden /> : checked ? <Check className="ic ic-sm" aria-hidden /> : <span className="ic ic-sm" aria-hidden />}
               <span>{label.before}{label.key && <u>{label.key}</u>}{label.after}</span>
-              {item.submenu && <ChevronRight className="ic ic-sm ctxmenu-chev" aria-hidden />}
+              {(item.submenu || item.chevron) && <ChevronRight className="ic ic-sm ctxmenu-chev" aria-hidden />}
             </button>
           );
           if (!item.submenu) return button;

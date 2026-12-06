@@ -18,6 +18,8 @@ import { currentValue, fillAction, outlineAction, selectionSet, type FormatPopup
 import { anchorAction, gridlineColorAction, gridlineStyleAction, gridlinesAction, gridlineWidthAction, marginsAction, paddingAction, type GridlinePreset, type LayoutPopup } from './layout-commands';
 import { fontWarning } from './property-sheet-model';
 import { RibbonPopup } from './RibbonPopup';
+import type { DesignMenuApi, HeaderToggle } from './design-menu';
+import type { FormHeader } from './layout-commands';
 import { ColorPicker } from './ColorPicker';
 import { PropertySheet } from './PropertySheet';
 import { fontFromLabel, fontLabel, themeFontChoices } from './property-sheet-model';
@@ -43,6 +45,10 @@ export interface DesignerHost {
   sectionMenu?(index: number, doc: DesignDoc): { id: string; labelKey: string; action: DesignerAction; confirmKey?: string }[];
   /** Menu contextuel d'une page d'un contrôle à onglets (clic droit sur son onglet) ; reste ouvert en lecture seule (consultation). */
   pageMenu?(control: string, page: number): { id: string; labelKey: string; run(): void }[];
+  /** The header and footer pairs of the background menu (design-menu.ts); a form has no page pair (greyed). */
+  headerToggles?(doc: DesignDoc): HeaderToggle[];
+  /** The form's header, shown by Tabular (layout-commands). */
+  formHeader?: FormHeader;
   sheet: PropertySheetContext;
   /** Mode Page d'un formulaire continu : `count` copies en lecture seule du corps du Détail sous celui qu'on modifie ; `row` = 1…count,
    *  l'écart avec l'enregistrement courant. Absent (mode Création, formulaire simple) : rien de plus n'est dessiné. */
@@ -59,12 +65,13 @@ export function Designer(p: { state: DesignerState; dispatch: (a: DesignerAction
   onSheetClose?(): void /* bouton Fermer de la feuille (l'hôte remet sheetVisible à faux) */;
   restrict?: DesignerRestrict /* Mode Page : gestes restreints ; absent, le concepteur est entier */;
   background?: CSSProperties /* mode Page d'un formulaire : l'image d'arrière-plan, dessinée dans chaque section */;
+  menu?: DesignMenuApi /* right-click menus (design-menu.ts): the view's own actions; absent, the surface has no shortcut menu */;
   canvas?: ReactNode | ((c: CanvasProps) => ReactNode) /* Mode Page d'un état : remplace la surface de création ; absent, DesignCanvas */ }) {
   return (
     <div className="dz" data-testid="designer">
       {!p.restrict?.toolbox && <Toolbox tools={p.host.tools} tool={p.tool} onTool={p.onTool} readOnly={p.readOnly} />}
       {p.canvas === undefined
-        ? <DesignCanvas state={p.state} dispatch={p.dispatch} host={p.host} readOnly={p.readOnly} tool={p.tool} onTool={p.onTool} restrict={p.restrict} background={p.background} />
+        ? <DesignCanvas state={p.state} dispatch={p.dispatch} host={p.host} readOnly={p.readOnly} tool={p.tool} onTool={p.onTool} restrict={p.restrict} background={p.background} menu={p.menu} />
         : typeof p.canvas === 'function' ? p.canvas({ state: p.state, dispatch: p.dispatch, readOnly: p.readOnly, host: p.host, tool: p.tool, onTool: p.onTool }) : p.canvas}
       {p.sheetVisible && <PropertySheet state={p.state} dispatch={p.dispatch} docKind={p.host.target} ctx={p.host.sheet} readOnly={p.readOnly}
         onClose={p.onSheetClose} sectionLabel={p.host.sectionLabel} restrict={p.restrict} />}

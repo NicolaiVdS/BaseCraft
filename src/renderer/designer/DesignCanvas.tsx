@@ -22,6 +22,14 @@ import { currentSettings } from '../settings-store';
 import { withToolProps } from './image-gallery-model';
 import { fieldDrop } from './FieldList';
 import { PopupMenu } from './RibbonPopup';
+import { NavMenu } from '../shell/NavMenu';
+import type { NavMenuContext, NavMenuItem } from '../shell/nav-menu';
+import { areaMenu, controlMenu, type DesignMenuApi, type MenuCtx } from './design-menu';
+import { ColorPicker, type ColorPickerProps } from './ColorPicker';
+import { conditionTarget } from './ConditionsDialog';
+import { currentValue, fillAction, selectionSet } from './format-commands';
+import { pasteEnabled } from './designer-clipboard';
+import { useDocTheme } from '../design/theme-context';
 import { useModal } from '../shell/Modal';
 import { formatCm, gridStep, MAX_TWIPS, pxToTwips, snap, twipsToPx } from './units';
 
@@ -84,7 +92,7 @@ export const DetailCopies = memo(function DetailCopies({ s, count, render, cells
 });
 
 export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerAction): void; host: DesignerHost; readOnly: boolean; tool: ToolState; onTool(t: ToolState): void;
-  restrict?: DesignerRestrict; background?: CSSProperties }) {
+  restrict?: DesignerRestrict; background?: CSSProperties; menu?: DesignMenuApi }) {
   const { state, dispatch, host, readOnly, tool, restrict, background } = p;
   const placing = !readOnly && !!tool.kind && gestureAllowed(restrict, 'place');   // Mode Page d'un état : pas de placement d'outil (restrict.toolbox)
   const sizable = gestureAllowed(restrict, 'sectionHeight');   // Mode Page : la hauteur des sections ne se tire pas
@@ -97,6 +105,11 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
   const [drag, setDrag] = useState<Drag | null>(null);
   const [menu, setMenu] = useState<SectionMenu | null>(null);
   const [pageMenu, setPageMenu] = useState<PageMenu | null>(null);
+  // the shortcut menu of a control or of the background of a section (design-menu.ts), and the colour palette its colour items open
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; groups: NavMenuItem[][] } | null>(null);
+  const [colorMenu, setColorMenu] = useState<{ x: number; y: number; prop: 'BackColor' | 'ForeColor' | 'AlternateBackColor'; snap: DesignerState; section: number | null } | null>(null);
+  const [viewToggles, setViewToggles] = useState({ ruler: true, grid: true });
+  const docTheme = useDocTheme();
   const [typing, setTyping] = useState<{ cell: CellRef; text: string } | null>(null);   // la légende en cours de saisie dans une cellule vide ; rien n'est créé avant la validation
   const typingRef = useRef(typing);
   typingRef.current = typing;
@@ -353,6 +366,46 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
     setPageMenu({ x: e.clientX, y: e.clientY, items });
   };
 
+  /** Right-click on a control (its menu) or on the empty body of a section (the background menu); the object is selected first, a multi-selection the control belongs to is kept. */
+  const openDesignMenu = (e: MouseEvent) => {
+    if (!p.menu || e.defaultPrevented) return;
+    const el = e.target as HTMLElement;
+    if (el.closest('[role="menu"], [data-err], [data-handle]')) return;
+    const ctl = el.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
+    const body = el.closest<HTMLElement>('[data-section-body]')?.dataset.sectionBody;
+    if (!ctl && body === undefined) return;
+    e.preventDefault();
+    // the keyboard (Shift+F10, the Menu key) gives 0, 0: the menu opens at the control or at the section
+    const r = (el.closest('[data-ctl]') ?? el.closest('[data-section-body]')!).getBoundingClientRect();
+    const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: r.left + 8, y: r.bottom };
+    let snap = state;
+    if (ctl) { if (!isSel(ctl)) { snap = designerReducer(state, { type: 'select', selection: { kind: 'controls', names: [ctl] } }); dispatch({ type: 'select', selection: snap.selection }); } }
+    else { snap = designerReducer(state, { type: 'select', selection: { kind: 'section', index: Number(body) } }); dispatch({ type: 'select', selection: snap.selection }); }
+    const ctx: MenuCtx = {
+      state: snap, kind: host.target, readOnly, layout: !!restrict, tools: host.tools, api: p.menu,
+      pasteable: pasteEnabled(host.tools.map((x) => x.kind)), conditionOk: conditionTarget(snap) !== null, formHeader: host.formHeader,
+      act: (a) => { if (a) dispatch(a); },
+      clip: (cmd) => { const a = clipboardAction(cmd, snap, clipContext(host, t)); if (a) dispatch(a); },
+      colors: (prop) => setColorMenu({ ...at, prop, snap, section: ctl ? null : Number(body) }),
+      view: { ...viewToggles, toggle: (w) => setViewToggles((v) => ({ ...v, [w]: !v[w] })) },
+      toggles: host.headerToggles?.(snap.doc) ?? [],
+      confirmAct: (a, key) => { void (async () => { if (key && (await modal.confirm({ titleKey: 'app.title', messageKey: key, buttons: ['yes', 'no'], defaultButton: 'no' })) !== 'yes') return; dispatch(a); })(); },
+    };
+    setCtxMenu({ ...at, groups: ctl ? controlMenu(ctx) : areaMenu(ctx, Number(body)) });
+  };
+  useEffect(() => { setCtxMenu(null); setColorMenu(null); }, [state.doc]);   // the menu was built from the document as it was: a change closes it
+  const pickMenuColor: ColorPickerProps['onPick'] = (c) => {
+    const m = colorMenu;
+    setColorMenu(null);
+    if (!m) return;
+    const kind = documentKind(m.snap);
+    if (m.section !== null) { dispatch({ type: 'setProp', targets: [{ kind: 'section', index: m.section }], name: m.prop, value: c === null || c === 'transparent' ? undefined : c }); return; }
+    const a = c === 'transparent' ? selectionSet(m.snap.doc, kind, m.snap.selection, { BackStyle: 'transparent' })
+      : c === null ? selectionSet(m.snap.doc, kind, m.snap.selection, { [m.prop]: undefined })
+        : m.prop === 'BackColor' ? fillAction(m.snap.doc, kind, m.snap.selection, c) : selectionSet(m.snap.doc, kind, m.snap.selection, { [m.prop]: c });
+    if (a) dispatch(a);
+  };
+
   const runSectionItem = async (m: SectionMenu['items'][number]) => {
     setMenu(null);
     if (m.confirmKey && (await modal.confirm({ titleKey: m.labelKey, messageKey: m.confirmKey, buttons: ['yes', 'no'], defaultButton: 'no' })) !== 'yes') return;
@@ -363,7 +416,7 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
   const band = drag && drag.g.kind === 'band' ? { o: drag.g.origin, at: drag.at } : null;
 
   return (
-    <div className="dz-surface" style={{ ['--cm' as string]: `${CM_PX}px` }}>
+    <div className={`dz-surface${viewToggles.ruler ? '' : ' dz-noruler'}${viewToggles.grid ? '' : ' dz-nogrid'}`} style={{ ['--cm' as string]: `${CM_PX}px` }}>
     {/* le sélecteur du formulaire / de l'état, comme Access : un clic sélectionne le document, un carré plein le montre sélectionné */}
     <button type="button" className={`dz-ruler-corner${state.selection.kind === 'doc' ? ' is-sel' : ''}`} data-testid="doc-selector"
       aria-pressed={state.selection.kind === 'doc'} aria-label={t(`tabs.kind.${kind}`)} title={t(`tabs.kind.${kind}`)}
@@ -384,7 +437,7 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
       onScroll={followScroll} onFocus={(e) => { lastFocus.current = e.target as HTMLElement; }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancel} onLostPointerCapture={() => drag && cancel()}>
       <div ref={sheet} className={`dz-sheet${placing ? ' is-placing' : ''}`} style={{ width: px(width) }}
-        onContextMenu={openPageMenu} onDragStart={(e) => e.preventDefault()} onDragOver={onDragOver} onDrop={onDrop}>   {/* une image d'un aperçu ne part pas en glisser-déposer natif */}
+        onContextMenu={(e) => { openPageMenu(e); openDesignMenu(e); }} onDragStart={(e) => e.preventDefault()} onDragOver={onDragOver} onDrop={onDrop}>   {/* une image d'un aperçu ne part pas en glisser-déposer natif */}
         {docIssue && errButton(docIssue, { right: 4, top: 2 })}
         {host.pageGuide && <div className="dz-page-guide" aria-hidden data-testid="page-guide" style={{ width: px(host.pageGuide.width), height: px(host.pageGuide.height) }} />}
         {doc.sections.map((s: SectionDef, i) => (
@@ -469,6 +522,13 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
           {pageMenu.items.map((m) => (
             <button key={m.id} type="button" role="menuitem" data-testid={`page-menu-${m.id}`} onClick={() => { setPageMenu(null); m.run(); }}>{t(m.labelKey)}</button>
           ))}
+        </PopupMenu>
+      )}
+      {ctxMenu && <NavMenu ctx={{} as NavMenuContext} groups={ctxMenu.groups} x={ctxMenu.x} y={ctxMenu.y} testId="design-menu" onClose={() => setCtxMenu(null)} />}
+      {colorMenu && (
+        <PopupMenu x={colorMenu.x} y={colorMenu.y} testId="design-menu-colors" labelKey={`designMenu.${colorMenu.prop === 'ForeColor' ? 'foreColor' : colorMenu.prop === 'BackColor' ? 'backColor' : 'altBack'}`} role="dialog" onClose={() => setColorMenu(null)}>
+          <ColorPicker value={colorMenu.section !== null ? doc.sections[colorMenu.section]?.props[colorMenu.prop] : currentValue(colorMenu.snap.doc, documentKind(colorMenu.snap), colorMenu.snap.selection, colorMenu.prop)}
+            fill={colorMenu.prop !== 'ForeColor'} theme={docTheme.theme} mode={docTheme.mode} testId="design-menu-colors-picker" onPick={pickMenuColor} />
         </PopupMenu>
       )}
       {menu && (

@@ -12,7 +12,7 @@ import { printSelect } from '../../shared/query/print';
 import { QUERY_PARSE } from '../../shared/query/sql-parser';
 import { ExpressionField } from '../expr/ExpressionField';
 import { gridRows, type GridColumn, type QbeRow } from './qbe-edit';
-import { FIELD_DRAG, type PaneBox } from './TablePane';
+import { FIELD_DRAG, menuPoint, type PaneBox } from './TablePane';
 
 const TOTALS: QbeTotal[] = ['groupBy', 'sum', 'avg', 'min', 'max', 'count', 'stDev', 'var', 'first', 'last', 'expression', 'where'];
 const CROSSTAB: QbeCrosstab[] = ['rowHeading', 'columnHeading', 'value', 'none'];
@@ -35,12 +35,14 @@ interface Props {
   onInvalid(key: string, code: ExprErrorCode | null): void;
   onDropField(col: number, alias: string, field: string): void;
   onMoveColumn(from: number, to: number): void;
+  /** Right-click or Shift+F10: the grid's menu; `cell` is the text box it was opened on (Cut, Copy, Paste, Zoom work on it). */
+  onMenu(col: number, cell: HTMLInputElement | null, at: { x: number; y: number }): void;
 }
 
 /** Its cell key in the grid's error map. */
 export const cellKey = (c: GridColumn | undefined, col: number, row: QbeRow): string => `${c?.uid ?? `new${col}`}:${row}`;
 
-export function QbeGrid({ design, boxes, ctx, readOnly, selected, invalid, tableRow, targetFields, onSelect, onCell, onField, onInvalid, onDropField, onMoveColumn }: Props) {
+export function QbeGrid({ design, boxes, ctx, readOnly, selected, invalid, tableRow, targetFields, onSelect, onCell, onField, onInvalid, onDropField, onMoveColumn, onMenu }: Props) {
   const { t } = useTranslation();
   const uid = useId();
   const cols = design.columns as GridColumn[];
@@ -163,6 +165,13 @@ export function QbeGrid({ design, boxes, ctx, readOnly, selected, invalid, table
     <div className="qbe-grid" data-testid="qbe-grid">
       <datalist id={`${uid}-target`}>{['*', ...targetFields].map((f) => <option key={f} value={f} />)}</datalist>
       <table className="qg" aria-label={t('query.grid')} onKeyDown={onKeyDown}
+        // ponytail: a column selector opens the same menu (Access's has Insert / Delete Columns too); add them when asked
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const el = e.target as HTMLElement;
+          const m = /^qbe-(?:cell-\w+|colsel)-(\d+)$/.exec(el.dataset.testid ?? '');
+          onMenu(m ? Number(m[1]) : selected, el instanceof HTMLInputElement && el.type !== 'checkbox' ? el : null, menuPoint({ clientX: e.clientX, clientY: e.clientY, currentTarget: el }));
+        }}
         onFocus={(e) => { const m = /^qbe-(?:cell-\w+|colsel)-(\d+)$/.exec((e.target as HTMLElement).dataset.testid ?? ''); if (m) onSelect(Number(m[1])); }}>
         <tbody>
           <tr className="colsel">

@@ -40,6 +40,11 @@ describe('measured on real applications (E4 task 6)', () => {
     expect([pic('C'), pic('D')]).toEqual([undefined, undefined]);
     expect(Object.fromEntries(r.ignored)).toEqual({ PictureData: 2, PictureType: 1, Picture: 1 });   // C: not a bitmap; D: a shared picture
   });
+  it('Special Effect is carried as its name (0 Flat to 5 Chiseled); Flat is the default and not written', () => {
+    const r = convertAccessDesign(wrap(['Flat', 'Raised', 'Sunken', 'Etched', 'Shadowed', 'Chiseled'].map((n, i) => ctlBlock('TextBox', n, `     SpecialEffect =${i}
+`)).join('')), 'form');
+    expect(['Flat', 'Raised', 'Sunken', 'Etched', 'Shadowed', 'Chiseled'].map((n) => ctl(r.doc, n).props.SpecialEffect)).toEqual([undefined, 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']);
+  });
   it('Order By is carried when Access applies it at opening, counted otherwise', () => {
     const form = (...head: string[]) => convertAccessDesign(`Begin Form\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n  End\n End\nEnd\n`, 'form');
     const on = form('OrderBy ="[Nom] DESC"', 'OrderByOn = NotDefault');

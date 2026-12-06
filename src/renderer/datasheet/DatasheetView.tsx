@@ -32,7 +32,7 @@ import { currentBaseOptions, currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
 import { AttachmentsDialog, type AttachmentTarget } from './AttachmentsDialog';
 import { defaultValues, editText, fromEdit, inputCell, lookupList, measureIn, pasteAllowed, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
-import { activeFilter, NO_FILTER, selectionCriteria, withCriteria, type FilterState, type SelectionFilter } from './filter-model';
+import { activeFilter, lookupTextCriteria, NO_FILTER, selectionCriteria, withCriteria, type FilterState, type SelectionFilter } from './filter-model';
 import { installEditorCommitFix } from './glide-keyboard';
 import { datasheetLook } from './datasheet-look';
 import { columnWidthPx, layoutSavable, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
@@ -58,6 +58,8 @@ import { TOTAL_LABEL, totalFnsFor, totalOf, totalsLayout, type TotalFn } from '.
 import type { FindOptions } from '../form/form-instances';
 import { FilterMenu, type BuiltList, type FilterMenuState } from './FilterMenu';
 import { fieldMenu } from './filter-menu-data';
+import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from './CellMenu';
+import { cellMenuGroups } from './cell-menu';
 import { hasLookupEditor, lookupEditor } from './LookupEditor';
 import { maskedEditor } from './MaskedEditor';
 import { dateEditor } from './DateEditor';
@@ -185,6 +187,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const [sort, setSort] = useState<Sort>(null);
   const [filter, setFilter] = useState<FilterState>(NO_FILTER);
   const [menu, setMenu] = useState<FilterMenuState | null>(null);
+  const [cellMenu, setCellMenu] = useState<CellMenuState | null>(null);
   const built = useRef(new Map<string, BuiltList>()); // what each field's list last set (R14: its ticks come back while it stands)
   const [selection, setSelectionState] = useState<GridSelection>(NO_SELECTION);
   const [error, setError] = useState<FieldError | null>(null);
@@ -986,6 +989,11 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     idle();
     // Escape outside a cell editor (which handles its own) cancels the pending row, as in Access.
     if (e.key === 'Escape' && buffer.pending && !busyRef.current) { e.cancel(); discardRow(); }
+    const cur = live.current.selection.current;
+    if (((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') && cur && e.bounds && shortcutMenusOn()) { // the menu key: on the active cell
+      e.cancel();
+      void openCellMenu(cur.cell[0], cur.cell[1], { x: e.bounds.x + 8, y: e.bounds.y + e.bounds.height });
+    }
   };
 
   /** `at`: the column (a header's drop-down), else the selected one. */
@@ -1146,6 +1154,42 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const cell = cellAt.current([at.col, row]);
     const shown = cell.kind === GridCellKind.Text ? cell.displayData : editText(at.field, value, s.locale);
     setMenu({ kind: 'selection', field: at.field, value, shown, ...menuAt('filterSelection') });
+  };
+  /** The right-click menu of a cell (or Shift+F10 on the active one): of the active cell when the click is inside a selection
+   *  of several, else of the clicked one, which becomes the selection. Its filter items need the saved record. */
+  const openCellMenu = async (col: number, row: number, at: { x: number; y: number }) => {
+    if (!shortcutMenusOn()) return;
+    flushCellEditor();
+    if (!(await commitRow())) return;
+    const s = live.current.shape;
+    const cur = live.current.selection.current;
+    const inside = !!cur && col >= cur.range.x && col < cur.range.x + cur.range.width && row >= cur.range.y && row < cur.range.y + cur.range.height;
+    const [c, r] = inside ? cur.cell : [col, row];
+    const field = s?.design.fields[c];
+    if (!s || !field) return;
+    if (!inside) setSelection(cellSelection(c, r));
+    const saved = s.cache.get(r);
+    let value: SqlValue | undefined = saved ? saved.values[c] ?? null : undefined;
+    try { if (value !== undefined) selectionCriteria('equals', field, value); } catch { value = undefined; } // a BLOB: no filter on it
+    const cell = cellAt.current([c, r]);
+    const shown = value === undefined ? '' : cell.kind === GridCellKind.Text ? cell.displayData : editText(field, value, s.locale);
+    const canPaste = (await api.app.readClipboard()) !== '';
+    const lookup = live.current.lookups.get(field.name)?.list?.text;   // a Lookup field: text filters compare the text shown
+    const canEdit = cell.kind !== GridCellKind.Loading && !(cell as { readonly?: boolean }).readonly;   // the cell's own lock (a query column, an AutoNumber, a calculated column, a read-only sheet…)
+    const back = () => requestAnimationFrame(() => { if (!document.querySelector('[aria-modal="true"]') && !cellEditorOpen()) editor.current?.focus(); });
+    const apply = (criteria: string) => void setCriteria(field.name, criteria);
+    setCellMenu({ ...at, groups: cellMenuGroups(t, {
+      field, value, shown, canPaste, canEdit, textual: !!lookup, filtered: live.current.filter.items.some((x) => sameName(x.field, field.name)),
+      run: {
+        clip: (cmd) => { editor.current?.focus(); void api.app.edit(cmd); },
+        sort: (dir) => void sortBy(dir, c),
+        clearField: () => apply(''),
+        pick: (kind) => { if (value !== undefined) apply(lookup && (kind === 'contains' || kind === 'notContains') ? lookupTextCriteria(kind, field, shown, lookup) : selectionCriteria(kind, field, value)); },
+        typed: (kind) => void askTyped({ modal, t, field, kind, locale: localeInfo(s.locale), lookup }).then((crit) => { if (crit !== null) apply(crit); else back(); }),
+        deleteText: () => {},
+        selText: () => {},
+      },
+    }) });
   };
   const pickSelection = (kind: SelectionFilter) => {
     if (menu?.kind !== 'selection') return;
@@ -1566,7 +1610,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         <DataEditor ref={editor} theme={theme} verticalBorder={gridlines.vertical} drawCell={look.underline || edge ? drawUnderline : undefined} minColumnWidth={20} maxColumnWidth={2112} columns={gridColumns} freezeColumns={view.frozen} rows={count + (more || adding ? 1 : 0)} headerIcons={HEADER_ICONS}
           getCellContent={gridCell} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection={cellsFor}
           gridSelection={gridSelection} onGridSelectionChange={(s) => select(mapSelection(s, fieldOf))} onCellEdited={([c, r], v) => onCellEdited([fieldOf(c), r], v)} onFinishedEditing={() => refreshIfMissed(false)}
-          onRowAppended={ro || more ? undefined : onRowAppended} onCellClicked={(_, e) => { focusClickedGrid(wrap.current, editor.current); if (appendClick.current) e.preventDefault(); }} onCellActivated={([c, r]) => openAttachments(fieldOf(c), r)} trailingRowOptions={ro || more ? undefined : { hint: t('datasheet.nav.new'), tint: true }}
+          onRowAppended={ro || more ? undefined : onRowAppended} onCellClicked={(_, e) => { focusClickedGrid(wrap.current, editor.current); if (appendClick.current) e.preventDefault(); }} onCellActivated={([c, r]) => openAttachments(fieldOf(c), r)} onCellContextMenu={([c, r], e) => { if (!shortcutMenusOn()) return; e.preventDefault(); void openCellMenu(fieldOf(c), r, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} trailingRowOptions={ro || more ? undefined : { hint: t('datasheet.nav.new'), tint: true }}
           onDelete={(s) => onDelete(mapSelection(s, fieldOf))} onPaste={onPaste} onKeyDown={onKeyDown} keybindings={{ search: false, activateCell: ' |shift+Enter' }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={rowHeight} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY
           onColumnResize={onColumnResize} onHeaderMenuClick={(col, b) => { if (!resizing.current) void cmds.current.filterMenu(fieldOf(col), { x: b.x, y: b.y + b.height }); }}
@@ -1698,6 +1742,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       {finding > 0 && <FindDialog key={finding} find={(o) => cmds.current.findInSheet(o)} initialTab={findTab}
         replace={{ one: (o, w) => cmds.current.replaceOne(o, w), all: (o, w) => cmds.current.replaceAll(o, w) }}
         close={() => { setFinding((k) => -k); requestAnimationFrame(() => { if (!cellEditorOpen()) editor.current?.focus(); }); }} />}
+      {cellMenu && <CellMenu menu={cellMenu} onClose={() => setCellMenu(null)} />}
       {menu && (
         <FilterMenu menu={menu} hasFilter={menu.kind === 'field' ? filter.items.some((x) => x.field === menu.field.name) : filter.items.length > 0}
           onPick={pickSelection} onClear={clearFilter}

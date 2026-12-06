@@ -205,15 +205,15 @@ test('Form view: the subform follows the master record, adds linked rows, keeps 
     await expect(page.getByTestId('modal')).toHaveCount(0);
     expect(await rows(page, 'Commandes')).toHaveLength(3);
 
-    // a new client: the subform has no rows and allows no addition; typing « Durand » then entering the subform saves it, and
+    // a new client: the subform has no rows but shows its new-record row (Access); typing « Durand » then entering the subform saves it, and
     // the subform is ready for its first order
     await m.add.click();
     await expect(s.count).toHaveText('0');
-    await expect(s.add).toBeDisabled();
-    await nom.fill('Durand');
-    await s.at(1, 0);   // no row there yet
-    await expect(m.count).toHaveText('4');
     await expect(s.add).toBeEnabled();
+    await expect(s.cell(1, 0)).toBeAttached();   // the blank new-record row, the master not saved yet
+    await nom.fill('Durand');
+    await s.at(1, 0);
+    await expect(m.count).toHaveText('4');
     await expect.poll(async () => (await rows(page, 'Clients')).map((r) => r[1])).toEqual(['Dupont', 'Martin', 'Bernard', 'Durand']);
     // its new record, ready: selected, the focus in its grid (the cell itself once Glide has drawn the row)
     await expect(s.cell(0, 0)).toHaveAttribute('aria-selected', 'true');

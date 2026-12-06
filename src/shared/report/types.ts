@@ -15,7 +15,8 @@ import type { ChartSpec } from '../chart/spec';
 /** A font as typed in a property sheet; `name` may be any font, portable or not. */
 export interface FontSpec { name: string /* nom saisi */; size: number /* pt */; bold: boolean; italic: boolean; underline: boolean }
 
-export interface Border { width: number /* twips */; color: string; style: 'solid' | 'dashed' | 'dotted' }
+/** style: a line style, or a Special Effect drawn as a border (CSS outset / inset / groove / ridge); shadow: Special Effect Shadowed's offset shadow. */
+export interface Border { width: number /* twips */; color: string; style: 'solid' | 'dashed' | 'dotted' | 'outset' | 'inset' | 'groove' | 'ridge'; shadow?: true }
 
 /** The gridlines of a control (a side null: none) over its cell rectangle: the control grown by its own padding (twips). */
 export interface Gridlines { top: Border | null; right: Border | null; bottom: Border | null; left: Border | null;

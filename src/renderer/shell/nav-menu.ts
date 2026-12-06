@@ -42,7 +42,7 @@ export interface NavMenuItem {
   children?(c: NavMenuContext): NavMenuItem[];
   /** Pane menus: defined = a check mark (a radio, or a checkbox when `toggle`). `literal`: labelKey is shown as is (an object's name),
    *  `labelValues` interpolate it. `heading`: a non-focusable title row. `sepBefore`: a separator before this submenu item. */
-  checked?(c: NavMenuContext): boolean; toggle?: boolean; literal?: boolean; labelValues?: Record<string, string>; heading?: boolean; sepBefore?: boolean;
+  checked?(c: NavMenuContext): boolean; toggle?: boolean; /** a submenu arrow on an item that opens something else (a colour palette) */ chevron?: boolean; literal?: boolean; labelValues?: Record<string, string>; heading?: boolean; sepBefore?: boolean;
 }
 
 interface Batch { items: NavMenuItem[]; fallback: boolean }

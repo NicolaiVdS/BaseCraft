@@ -44,6 +44,12 @@ import { useFormHost } from './form-host';
 import { viewHost } from './layout-host';
 import { LayoutRecordBar } from './LayoutRecordBar';
 import { loadLive, type LiveData } from './live-records';
+import { openEventCode } from '../designer/event-code';
+import type { DesignMenuApi } from '../designer/design-menu';
+import { selectionCriteria } from '../datasheet/filter-model';
+import { boundField } from './control-values';
+import { sameName } from '../../shared/field-types';
+import type { FieldFilter, SortSpec } from '../../shared/api';
 import { proposeLinks } from './links';
 import { askHyperlink } from '../designer/hyperlink-item';
 import { GALLERY_TOOLS, headerItem, insertHyperlink } from './form-ribbon';
@@ -187,13 +193,15 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   // ni un enregistrement d'ici ne relisent : les paramètres ne sont demandés qu'une fois, comme en mode Formulaire) ; seul
   // l'enregistrement montré change, rien n'est écrit
   const layout = tab.mode === 'layout';
-  const liveKey = `${liveGen}|${sourceKey}`;
+  // Layout view's sort and filter by selection (the right-click menu): they act on the records shown, nothing is saved
+  const [recView, setRecView] = useState<{ sort?: SortSpec; filter: FieldFilter[] }>({ filter: [] });
+  const liveKey = `${liveGen}|${sourceKey}|${JSON.stringify(recView)}`;
   const [liveRows, setLiveRows] = useState<{ key: string; data: LiveData } | null>(null);
   const [row, setRow] = useState(0);
   useEffect(() => {
     if (!layout || region === null || phase !== 'ready' || liveRows?.key === liveKey) return;
     let current = true;
-    void loadLive(source, (ps) => promptParameters(modal, ps, localeInfo(region))).then((data) => {
+    void loadLive(source, (ps) => promptParameters(modal, ps, localeInfo(region)), undefined, recView).then((data) => {
       if (current) { setLiveRows({ key: liveKey, data }); setRow(0); }
     });
     return () => { current = false; };
@@ -448,6 +456,38 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const closeLayoutMenu = useCallback(() => setLayoutMenu(null), []);
   const closeSheet = useCallback(() => setSheetVisible(false), []);
 
+  // the right-click menus (design-menu.ts): what needs this view's dialogs and panes
+  const recordsApi: DesignMenuApi['records'] = layout && liveData ? {
+    field: (name) => {
+      const c = findControl(state.doc, name)?.control;
+      const f = c && boundField(c, liveData.info);
+      if (!f) return null;
+      const v = liveData.rows[row]?.[liveData.info.fields.indexOf(f)];
+      return { field: f.name, value: v === null || v === undefined ? '' : String(v), filtered: recView.filter.some((x) => sameName(x.field, f.name)) };
+    },
+    sort: (field, dir) => setRecView((v) => ({ ...v, sort: { field, dir } })),
+    clearFilter: (field) => setRecView((v) => ({ ...v, filter: v.filter.filter((x) => !sameName(x.field, field)) })),
+    filter: (field, op, by) => {
+      const def = liveData.info.fields.find((x) => sameName(x.name, field));
+      if (!def) return;
+      void (async () => {
+        const raw = by === 'current' ? liveData.rows[row]?.[liveData.info.fields.indexOf(def)] ?? null : await modal.prompt({ titleKey: 'datasheet.filter.fieldTitle', labelKey: 'designMenu.filterValue', initial: '' });
+        if (raw === null && by === 'ask') return;
+        try {
+          const criteria = selectionCriteria(op, def as never, raw);
+          setRecView((v) => ({ ...v, filter: [...v.filter.filter((x) => !sameName(x.field, field)), { field, criteria }] }));
+        } catch (e) { await showError(e); }
+      })();
+    },
+  } : undefined;
+  const menuApi: DesignMenuApi = {
+    eventCode: (at) => { const { state: s, readOnly: ro, tab: doc } = live.current; void openEventCode({ doc: s.doc, tabId: tab.id, getDoc: () => live.current.state.doc, objectKind: 'form', object: doc.name, at, readOnly: ro, send,
+      open: (name, line) => { void dispatch({ type: 'open', kind: 'module', name, mode: 'design', args: { line } }); } }).catch(showError); },
+    ...(layout ? {} : { tabOrder: () => { void cmds.current.tabOrder(); } }),
+    conditions: () => { void cmds.current.conditions(); },
+    showSheet: () => setSheetVisible(true),
+    ...(recordsApi && { records: recordsApi }),
+  };
   if (typeof phase === 'object') return <div className="doc-empty muted" role="alert" data-testid="form-load-error">{phase.error}</div>;
   if (phase === 'loading' || region === null) return <div className="form-design" ref={root} />;
   return (
@@ -458,7 +498,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
       {sourceError && <div className="fz-banner" role="status" data-testid="form-source-error">{sourceError}</div>}
       {linked && <div className="fz-banner" role="status" data-testid="form-subform-linked">{linked}</div>}
       {layout && liveData?.notice && !(liveData.notice === 'unreadable' && sourceError) && <div className="fz-banner" role="status" data-testid="layout-notice">{t(`layoutView.notice.${liveData.notice}`)}</div>}
-      <Designer state={state} dispatch={dispatchDesign} host={view.host} readOnly={readOnly} tool={tool} onTool={setTool} sheetVisible={sheetVisible} onSheetClose={closeSheet}
+      <Designer state={state} dispatch={dispatchDesign} host={view.host} readOnly={readOnly} tool={tool} onTool={setTool} sheetVisible={sheetVisible} onSheetClose={closeSheet} menu={menuApi}
         side={<>{fieldList && <FieldList fields={fields} readOnly={readOnly} onAdd={onAdd} />}{chartPane.side}</>} restrict={view.restrict} background={bgPicture} />
       {layout && <LayoutRecordBar row={row} count={liveData?.rows.length ?? 0} onGo={setRow} />}
       {menu && <ArrangePopup menu={menu} state={state} dispatch={send} onClose={closeMenu} readOnly={readOnly} />}
