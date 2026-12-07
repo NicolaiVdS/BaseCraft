@@ -205,3 +205,31 @@ export function itemText(i: ReadyItem): string {
   const at = i.line !== undefined ? ` line ${i.line}` : i.where ? ` ${i.where}` : '';
   return `${i.object.kind} ${i.object.name}${at}: ${i.code} (${i.snippet})`;
 }
+
+/** The findings of one object. `shared` is the code when the group has several findings that all share it (its advice is then said once). */
+export interface ReadyGroup { object: ReadyItem['object']; items: ReadyItem[]; shared: ReadyCode | null }
+const NAV_KINDS: ReadyKind[] = ['table', 'query', 'form', 'report', 'macro', 'module'];
+
+/** The report by object, objects in the order of the Navigation Pane (kind, then name); the findings of an object keep their order. */
+export function groupReport(items: ReadyItem[]): ReadyGroup[] {
+  const map = new Map<string, ReadyGroup>();
+  for (const i of items) {
+    const key = `${i.object.kind}:${foldName(i.object.name)}`;
+    const g = map.get(key) ?? { object: i.object, items: [], shared: null };
+    g.items.push(i);
+    map.set(key, g);
+  }
+  const groups = [...map.values()];
+  for (const g of groups) g.shared = g.items.length > 1 && g.items.every((i) => i.code === g.items[0]!.code) ? g.items[0]!.code : null;
+  const rank = (g: ReadyGroup) => NAV_KINDS.indexOf(g.object.kind);
+  return groups.sort((a, b) => rank(a) - rank(b) || foldName(a.object.name).localeCompare(foldName(b.object.name)));
+}
+
+/** The groups open at first: all of them up to `limit` findings in all, else the first ones that fit (at least the first). */
+export function openGroups(groups: ReadyGroup[], limit = 8): Set<number> {
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const open = new Set<number>();
+  let run = 0;
+  groups.forEach((g, n) => { run += g.items.length; if (total <= limit || run <= limit || n === 0) open.add(n); });
+  return open;
+}

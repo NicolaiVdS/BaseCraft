@@ -1,4 +1,5 @@
 // "Publish for web" (G6): the web readiness report with one-click conversions (preview, then apply), and the database constraints script for review. Never runs SQL.
+import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../bridge';
@@ -8,7 +9,8 @@ import { moduleDefForSave, parseModuleDef } from '../../shared/python/module-def
 import type { WebApp } from '../../shared/web-app';
 import { generateConstraints, type ConstraintTable, type SqlDialect } from '../../shared/web-ready/constraints';
 import { planConversion, type Conversion } from './web-convert';
-import { webReport, type ReadyItem, type ReadyWorld } from './web-ready';
+import { DOC_ICONS } from '../shell/DocumentTabs';
+import { groupReport, openGroups, webReport, type ReadyItem, type ReadyWorld } from './web-ready';
 
 /** The report of a world: what the web refuses, with the data the table checks need (server tables, attachments, columns). */
 export async function loadReadyWorld(base: { tables: string[]; objects: ReadyWorld['objects']; modules: ReadyWorld['modules'] }): Promise<ReadyWorld> {
@@ -22,11 +24,13 @@ export async function loadReadyWorld(base: { tables: string[]; objects: ReadyWor
   return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), attachments, columns };
 }
 
-const text = (i: ReadyItem) => (i.line !== undefined ? i.line : i.where ?? '');
-
 export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; app: WebApp; onChanged(reload: ReadyWorld, newQuery?: { name: string; kind: 'action' | 'select'; roles: string[] }): void | Promise<void> }) {
   const { t } = useTranslation();
   const items = useMemo(() => webReport(world, app), [world, app]);
+  const groups = useMemo(() => groupReport(items), [items]);
+  // the groups the reader opened or closed by hand, by object; the others follow the default (all open when few findings, else the first ones)
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const open0 = useMemo(() => openGroups(groups), [groups]);
   const [pending, setPending] = useState<{ item: ReadyItem; c: Conversion } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const preview = (item: ReadyItem) => {
@@ -57,23 +61,53 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
     } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); }
   };
   const convertible = items.filter((i) => i.fix).length;
+  const finding = (i: ReadyItem, n: number, hint: boolean) => {
+    const at = typeof i.line === 'number' ? t('webready.at', { n: i.line }) : i.where;
+    return (
+      <li key={n} className="wr-finding" data-testid={`pw-report-${i.code}-${i.object.name}`}>
+        <div className="wr-main">
+          <p className="wr-what"><TriangleAlert className="ic wr-warn" aria-hidden />{at ? <span className="wr-at">{at}</span> : null}<span>{t(`webready.short.${i.code}`)}</span></p>
+          {i.snippet && !i.where?.includes(i.snippet) && <code className="wr-code" tabIndex={0} title={i.snippet}>{i.snippet}</code>}
+          {hint && <p className="wr-hint muted">{t(`webready.hint.${i.code}`)}</p>}
+        </div>
+        {i.fix && <button type="button" className="btn wr-convert" aria-label={`${t('webready.convert')} ${i.object.name}, ${at ? `${at}, ` : ''}${t(`webready.short.${i.code}`)}`} data-testid={`pw-convert-${i.code}-${i.object.name}`} onClick={() => preview(i)}>{t('webready.convert')}</button>}
+      </li>
+    );
+  };
   return (
-    <section data-testid="pw-report">
+    <section data-testid="pw-report" className="wr">
       <h3>{t('webready.title')}</h3>
       <p className="muted">{t('webready.intro')}</p>
       {items.length === 0 ? <p className="muted" data-testid="pw-report-none">{t('webready.none')}</p> : (
-        <ul className="dbt-list">
-          {items.map((i, n) => (
-            <li key={n} className="dbt-issue dbt-warning" data-testid={`pw-report-${i.code}-${i.object.name}`}>
-              <strong>{t(`webready.kind.${i.object.kind}`)} “{i.object.name}”</strong>{text(i) !== '' && <> ({typeof i.line === 'number' ? t('webready.line', { n: i.line }) : i.where})</>}: {t(`webready.item.${i.code}`)}
-              {i.snippet && <code className="dbt-snippet"> {i.snippet}</code>}
-              <div className="muted">{t(`webready.hint.${i.code}`)}</div>
-              {i.fix && <button type="button" className="btn" data-testid={`pw-convert-${i.code}-${i.object.name}`} onClick={() => preview(i)}>{t('webready.convert')}</button>}
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="wr-summary" data-testid="pw-report-summary">{t('webready.summary', { findings: items.length, objects: groups.length, convertible })}</p>
+          {groups.map((g, n) => {
+            const key = `${g.object.kind}:${g.object.name}`;
+            const open = toggled[key] ?? open0.has(n);
+            const Icon = DOC_ICONS[g.object.kind];
+            const id = `wr-g-${n}`;
+            return (
+              <div key={key} className="wr-group" data-testid={`pw-group-${g.object.name}`}>
+                <h4 className="wr-head">
+                  <button type="button" className="wr-toggle" aria-expanded={open} aria-controls={id} data-testid={`pw-group-toggle-${g.object.name}`} onClick={() => setToggled({ ...toggled, [key]: !open })}>
+                    {open ? <ChevronDown className="ic" aria-hidden /> : <ChevronRight className="ic" aria-hidden />}
+                    <Icon className="ic" aria-hidden />
+                    <span className="wr-kind muted">{t(`webready.kind.${g.object.kind}`)}</span>
+                    <span className="wr-name" title={g.object.name}>{g.object.name}</span>
+                    <span className="wr-count muted">{t('webready.groupCount', { count: g.items.length })}</span>
+                  </button>
+                </h4>
+                {open && (
+                  <div id={id} className="wr-body">
+                    {g.shared && <p className="wr-hint muted" data-testid={`pw-group-hint-${g.object.name}`}>{t(`webready.hint.${g.shared}`)}</p>}
+                    <ul className="wr-list">{g.items.map((i, k) => finding(i, k, !g.shared))}</ul>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </>
       )}
-      {convertible > 1 && <p className="muted">{t('webready.convertible', { count: convertible })}</p>}
       {failed && <p className="dbt-error" role="alert" data-testid="pw-convert-error">{failed}</p>}
       {pending && (
         <div className="dbt-preview" data-testid="pw-convert-preview">

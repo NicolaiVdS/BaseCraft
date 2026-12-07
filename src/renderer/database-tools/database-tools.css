@@ -17,3 +17,28 @@
 .dbt-fmt { margin-right: 8px; }
 .dbt-error { color: var(--bc-danger, #b00020); }
 .dbt-warning { color: var(--bc-warning, #8a6100); }
+
+/* Web readiness (G6): findings grouped by object, one column each; colour only on the warning mark. Long names and code wrap, never widen the dialog. */
+.wr { min-width: 0; }
+.wr-summary { margin: var(--bc-space-2) 0; font-weight: 600; }
+.wr-group { border: 1px solid var(--bc-border); border-radius: var(--bc-radius); margin-bottom: var(--bc-space-2); background: var(--bc-surface); min-width: 0; }
+.wr-head { margin: 0; font-size: 13px; }
+.wr-toggle { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 8px; text-align: left; min-width: 0; border-radius: var(--bc-radius); background: var(--bc-surface-2); }
+.wr-toggle .ic { flex: none; width: 16px; height: 16px; }
+.wr-name { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.wr-count { flex: none; }
+.wr-body { padding: 4px 8px 8px; }
+.wr-body > .wr-hint { margin: 4px 0 6px; }
+.wr-list { margin: 0; padding: 0; list-style: none; }
+.wr-finding { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: 4px 12px; align-items: start; padding: 6px 0; border-top: 1px solid var(--bc-border); }
+.wr-finding:first-child { border-top: 0; }
+.wr-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wr-what { margin: 0; display: flex; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
+.wr-warn { flex: none; align-self: center; width: 14px; height: 14px; color: var(--bc-warning); }
+.wr-at { font-weight: 600; }
+.wr-at::after { content: " \00b7"; font-weight: 400; }
+.wr-code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 3px 6px; border-radius: var(--bc-radius); background: var(--bc-surface-2); border: 1px solid var(--bc-border); font: 12px/1.4 var(--bc-mono, ui-monospace, Consolas, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wr-code:hover, .wr-code:focus-visible { display: block; -webkit-line-clamp: unset; }
+.wr-hint { margin: 0; overflow-wrap: anywhere; }
+.wr-convert { grid-column: 2; align-self: start; justify-self: stretch; white-space: nowrap; }
+.wr .dbt-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemText, webReport, type ReadyWorld } from './web-ready';
+import { groupReport, itemText, openGroups, webReport, type ReadyItem, type ReadyWorld } from './web-ready';
 import { parseWebApp } from '../../shared/web-app';
 
 const design = (extra: object = {}, controls: object[] = []) => ({ formatVersion: '1.0', recordSource: { kind: 'table', name: 'Clients' }, props: {},
@@ -65,5 +65,30 @@ describe('exportColumns', () => {
   it('names the columns of the source the report never reads, only when an export is listed', () => {
     expect(webReport(rep(['Name']), app).filter((i) => i.code === 'exportColumns').map((i) => i.snippet)).toEqual(['Dept, Salary']);
     expect(webReport(rep(['Name']), { ...app, reports: [{ name: 'R', roles: ['*'], export: ['pdf'] }] }).filter((i) => i.code === 'exportColumns')).toEqual([]);
+  });
+});
+
+describe('groupReport', () => {
+  const mkItem = (kind: ReadyItem['object']['kind'], name: string, code: ReadyItem['code'], line = 1): ReadyItem => ({ code, object: { kind, name }, line, snippet: '' });
+  it('one group per object, in the Navigation Pane order of the kinds then by name, findings kept in order', () => {
+    const g = groupReport([mkItem('module', 'Util', 'files', 1), mkItem('macro', 'MClose', 'mail', 1), mkItem('module', 'Util', 'shell', 2), mkItem('form', 'F1', 'sqlSource', 1), mkItem('table', 'T', 'localWrite', 1), mkItem('module', 'abc', 'files', 3)]);
+    expect(g.map((x) => `${x.object.kind}:${x.object.name}:${x.items.length}`)).toEqual(['table:T:1', 'form:F1:1', 'macro:MClose:1', 'module:abc:1', 'module:Util:2']);
+    expect(g[4]!.items.map((i) => i.line)).toEqual([1, 2]);
+  });
+  it('the advice is shared only when a group has several findings and all have the same code', () => {
+    const g = groupReport([mkItem('module', 'A', 'files', 1), mkItem('module', 'A', 'files', 2), mkItem('module', 'B', 'files', 1), mkItem('module', 'C', 'files', 1), mkItem('module', 'C', 'mail', 2)]);
+    expect(g.map((x) => x.shared)).toEqual(['files', null, null]);
+  });
+  it('the real report groups without losing a finding', () => {
+    const items = webReport(world, app);
+    const g = groupReport(items);
+    expect(g.flatMap((x) => x.items).length).toBe(items.length);
+    expect(g.find((x) => x.object.name === 'Bad')!.shared).toBeNull();
+  });
+  it('openGroups: all open up to the limit, else the first groups that fit (at least one)', () => {
+    const mk = (n: number, name: string) => Array.from({ length: n }, (_, k) => mkItem('module', name, 'files', k + 1));
+    expect([...openGroups(groupReport([...mk(3, 'A'), ...mk(5, 'B')]))]).toEqual([0, 1]);
+    expect([...openGroups(groupReport([...mk(5, 'A'), ...mk(4, 'B'), ...mk(2, 'C')]))]).toEqual([0]);
+    expect([...openGroups(groupReport(mk(20, 'Z')))]).toEqual([0]);
   });
 });

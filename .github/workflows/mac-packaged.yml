@@ -12,6 +12,10 @@ on:
         description: Arguments given to the application
         required: false
         default: ''
+      times:
+        description: How many times it is started
+        required: false
+        default: '1'
 permissions:
   contents: read
   actions: read
@@ -51,8 +55,16 @@ jobs:
           codesign --display --verbose=2 dist/mac-arm64/BaseCraft.app 2>&1 | grep -E 'Authority|flags'
           spctl --assess --type execute --verbose=2 dist/mac-arm64/BaseCraft.app
       - name: The packaged application starts and serves
-        run: npm run smoke:packaged
+        run: |
+          failed=0
+          for i in $(seq 1 "$TIMES"); do
+            echo "start $i"; s=$SECONDS
+            npm run -s smoke:packaged || { failed=$((failed + 1)); mv test-results/packaged-screen.png "test-results/screen-$i.png" || true; }
+            echo "start $i took $((SECONDS - s)) s"
+          done
+          echo "failed: $failed of $TIMES"; [ "$failed" = 0 ]
         env:
+          TIMES: ${{ inputs.times }}
           SMOKE_ARGS: ${{ inputs.args }}
       - uses: actions/upload-artifact@v4
         if: always()
