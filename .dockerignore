@@ -9,4 +9,5 @@
 !src
 !resources
 !scripts/python-assets.mjs
+!scripts/mdb-reader.mjs
 !build/icons
