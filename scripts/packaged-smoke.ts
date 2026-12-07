@@ -28,8 +28,9 @@ function look(): void {
 }
 
 const LATE = 3;
-/** macOS, about 1 start in 20: the application is open and ready with its base on the screen, but Playwright's launch never returns. That one
- *  failure is tried again, twice, from nothing; every other one counts at once. */
+/** Playwright holds back the start of an application it runs from its sources, not of a packaged one (executablePath: its loader is not given):
+ *  one that starts faster than Playwright attaches is open on the screen, its base shown, while launch() never returns (macOS: 21 of 60 starts;
+ *  the 20 tried again all right at the second try). That one failure is tried again, twice, from nothing; every other one counts at once. */
 export default async function smoke(args: string[]): Promise<number> {
   for (let i = 0; i < 3; i++) {
     const r = await once(args);
@@ -75,7 +76,7 @@ async function once([given]: string[]): Promise<number> {
     return 0;
   } catch (e) {
     console.error(`FAILED ${(e as Error).message}`);
-    return MAC && /electron\.launch: Timeout/.test((e as Error).message) ? LATE : 1;
+    return /electron\.launch: Timeout/.test((e as Error).message) ? LATE : 1;
   } finally {
     clearTimeout(watch);
     await app?.close().catch(() => undefined);

@@ -1,15 +1,12 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import { configDefaults, defineConfig } from 'vitest/config';
+// @ts-expect-error plain .mjs script
+import { mdbReaderAlias } from './scripts/mdb-reader.mjs';
 
 // Worktrees and agent folders hold other branches' copies of the tests: never scanned.
 const exclude = [...configDefaults.exclude, '.worktrees/**', '.claude/**'];
 
-// access-file-structure.ts reads the pages of an encrypted .accdb through mdb-reader's Database class, which its exports map hides (pinned 3.2.0).
-const mdbDatabase = join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js');
-
 export default defineConfig({
-  resolve: { alias: { 'mdb-reader-database': mdbDatabase, 'mdb-reader-lib': dirname(mdbDatabase) } },
+  resolve: { alias: mdbReaderAlias },
   test: {
     environment: 'node', include: ['src/**/*.test.ts', 'tests/bench/**/*.test.ts', 'tests/spike/**/*.test.ts'], exclude, globals: true,
     // Many tests open real base files (lock, journal, synchronous=FULL; src/main, src/shared/expr/sql): under a full parallel run,
