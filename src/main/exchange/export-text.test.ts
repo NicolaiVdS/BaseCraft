@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,6 @@ import { f, t } from '../../shared/test-fixtures';
 import type { ImportTexts } from '../import/text-import';
 import { seedSales } from '../query/test-db';
 
-vi.setConfig({ testTimeout: 15_000, hookTimeout: 15_000 });
 const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:\\Users\\x', windowsDriveType: () => 3 };
 const fr = localeInfo('fr-FR');
 const words = { yes: 'Vrai', no: 'Faux' };

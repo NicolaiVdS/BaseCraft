@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,6 @@ import { f, t } from '../../shared/test-fixtures';
 import { localeInfo } from '../../shared/locale-format';
 import { Session } from '../session';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 15_000 });
 
 let dir: string;
 let p: string;

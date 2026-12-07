@@ -12,6 +12,8 @@ Language files need BaseCraft 0.9.1 or later: 0.9.0 does not have the **Add a la
 
 The interface switches to the new language at once, and the language stays in the list at the next start. The list shows how much of the interface each file translates, for example `O‘zbek (63%)`. To update a language, add its new file the same way: it replaces the old one.
 
+BaseCraft checks the form of a file, not what its texts say. Add only files from the [languages folder](../languages) or from someone you trust: a wrong text could make you confirm a deletion, or allow the code of a database, by mistake.
+
 If the file is missing or damaged when BaseCraft starts, the interface is in English and Options says why. Your choice is kept, so the language comes back with a good file.
 
 ## Translate

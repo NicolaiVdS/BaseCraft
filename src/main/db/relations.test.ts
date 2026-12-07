@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,9 +19,6 @@ import { countRows } from './rows';
 import { deleteRows, insertRow, updateRow } from './write-layer';
 import { deleteRelation, listRelations, relationsLayout, relationsOf, saveRelation, saveRelationsLayout } from './relations';
 
-// Every test writes a real base file (synchronous=FULL): on Windows, a scan of the new temp files can stall one for
-// seconds under the full suite's load, also before this task. The default 5 s timeout then fails at random.
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const fr = localeInfo('fr-FR');
 const now = () => new Date(2026, 9, 22);

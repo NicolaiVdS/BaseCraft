@@ -1,5 +1,5 @@
 // Règle de validation de la table (niveau enregistrement, comme Access) : stockage, couche d'écriture, contrôle des données.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +15,6 @@ import { localeInfo } from '../../shared/locale-format';
 import { validateDesign, type TableDesign } from '../../shared/field-types';
 import { designReducer, fromDesign, savedModel, toSaveRequest } from '../../renderer/table-design/design-model';
 
-vi.setConfig({ testTimeout: 15_000, hookTimeout: 15_000 });
 
 let dir: string;
 let db: DatabaseSync;

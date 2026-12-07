@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,6 @@ import { BUILTIN_THEMES, DEFAULT_THEME } from '../../shared/design/theme';
 import { createBaseFile, openBaseFile, readOptions, updateOptions } from './file-format';
 import { baseTheme, saveBaseTheme } from './theme';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 let dir: string;
 let db: DatabaseSync;

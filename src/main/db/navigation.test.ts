@@ -10,7 +10,6 @@ import { deleteObject, renameObject, saveObject } from './objects';
 import { createTable, dropTable, listTables, renameTable, writeTableMetadata, tableDesign } from './schema';
 import { defaultProps } from '../../shared/field-types';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 let dir: string;
 let db: DatabaseSync;

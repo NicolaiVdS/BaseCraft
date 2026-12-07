@@ -12,7 +12,6 @@ import { localeInfo } from '../../shared/locale-format';
 import { writeExcelExport } from './export-excel';
 import { sheetOf } from '../../../tests/e2e/fixtures/xlsx-fixture';
 
-vi.setConfig({ testTimeout: 15_000, hookTimeout: 15_000 });
 const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:\\Users\\x', windowsDriveType: () => 3 };
 let dir: string;
 let session: Session;

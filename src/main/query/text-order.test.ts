@@ -1,5 +1,5 @@
 // C7b: a query's text comparisons, grouping, DISTINCT, Min/Max follow the base's sort order (legacy: as before).
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,6 @@ import { authorizedPrepare } from './authorizer';
 import { compileSelect } from './compile';
 import type { SortOrderId } from '../../shared/sort-orders';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 15_000 });
 const dirs: string[] = [];
 const dbs: DatabaseSync[] = [];
 afterEach(() => { for (const d of dbs.splice(0)) d.close(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });

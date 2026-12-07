@@ -1,4 +1,4 @@
-import { vi, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs, { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,6 @@ import { clients } from '../../shared/test-fixtures';
 import type { RiskProbe } from './location-risk';
 import { ReadOnlyError, Session, type SessionDeps } from '../session';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 15_000 });
 
 let dir: string;
 let p: string;

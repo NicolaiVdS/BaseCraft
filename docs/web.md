@@ -71,7 +71,7 @@ Several bases: run one compose project per base (different `name`, data folder a
 For a machine with Node.js 24 (24.22 or later) and no Docker. On Windows, Node.js 24.15.0 sometimes ended without a message while connections opened and closed, with or without BaseCraft's code; 24.22.0 and 24.23.0 did not in the same test. `npm run pack:web` (or the release asset) produces `basecraft-web-<version>.tar.gz` with the bundled server, the browser client, Pyodide, a launcher, a systemd unit, a logrotate file, a Caddyfile and a config example.
 
 ```bash
-sudo tar xzf basecraft-web-0.9.0.tar.gz -C /opt && sudo mv /opt/basecraft-web-0.9.0 /opt/basecraft-web
+sudo tar xzf basecraft-web-0.9.1.tar.gz -C /opt && sudo mv /opt/basecraft-web-0.9.1 /opt/basecraft-web
 sudo useradd --system --home /var/lib/basecraft --create-home --shell /usr/sbin/nologin basecraft
 sudo mkdir -p /etc/basecraft && sudo cp /opt/basecraft-web/config.example.json /etc/basecraft/config.json
 sudo cp my-base.basecraftr /var/lib/basecraft/ && sudo chown -R basecraft: /var/lib/basecraft

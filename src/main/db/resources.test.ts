@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +8,6 @@ import { createBaseFile, openBaseFile } from './file-format';
 import { saveObject } from './objects';
 import { addResource, getResources, listResources, removeResource, replaceResource, resourceUsage } from './resources';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 let dir: string;
 let db: DatabaseSync;

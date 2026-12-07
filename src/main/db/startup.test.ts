@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,8 +7,6 @@ import { DEFAULT_STARTUP } from '../../shared/startup';
 import { createBaseFile, openBaseFile, readOptions, updateOptions } from './file-format';
 import { peekStartup, saveStartupOptions, startupOptions } from './startup';
 
-// Every test writes a real base file (synchronous=FULL): a slow scan of the temp files must not fail one at random.
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 let dir: string;
 let db: DatabaseSync;
