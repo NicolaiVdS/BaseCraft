@@ -20,17 +20,25 @@ const get = (url: string) => new Promise<{ status: number; body: string }>((ok, 
 });
 
 const MAC = process.platform === 'darwin';
-/** macOS, while the application does not answer: what is on the screen, and where its process stands (test-results/, kept by the CI). */
+/** macOS, while Playwright waits: what is on the screen (test-results/, kept by the CI). */
 function look(): void {
   mkdirSync('test-results', { recursive: true });
   spawnSync('screencapture', ['-x', 'test-results/packaged-screen.png'], { timeout: 10_000 });
-  const ps = spawnSync('pgrep', ['-lf', 'BaseCraft'], { encoding: 'utf8', timeout: 10_000 }).stdout ?? '';
-  console.log(`still waiting; processes:\n${ps}`);
-  const pid = /^(\d+) .*MacOS\/BaseCraft(?! Helper)/m.exec(ps)?.[1];
-  if (pid) console.log((spawnSync('sample', [pid, '2', '-mayDie'], { encoding: 'utf8', timeout: 20_000 }).stdout ?? '').split('\n').slice(0, 70).join('\n'));
+  console.log('still waiting; processes:', spawnSync('pgrep', ['-lf', 'BaseCraft'], { encoding: 'utf8', timeout: 10_000 }).stdout ?? '');
 }
 
-export default async function smoke([given]: string[]): Promise<number> {
+const LATE = 3;
+/** macOS, about 1 start in 20: the application is open and ready with its base on the screen, but Playwright's launch never returns. That one
+ *  failure is tried again, twice, from nothing; every other one counts at once. */
+export default async function smoke(args: string[]): Promise<number> {
+  for (let i = 0; i < 3; i++) {
+    const r = await once(args);
+    if (r !== LATE) return r;
+  }
+  return 1;
+}
+
+async function once([given]: string[]): Promise<number> {
   const exe = given ?? PLACES.find((p) => existsSync(p));
   if (!exe || !existsSync(exe)) { console.error('no packaged application found'); return 2; }
   const dir = mkdtempSync(join(tmpdir(), 'basecraft-packaged-'));
@@ -43,9 +51,9 @@ export default async function smoke([given]: string[]): Promise<number> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), BASECRAFT_USER_DATA: join(dir, 'user') };
   delete env.ELECTRON_RUN_AS_NODE; // set by VS Code: the executable would start as plain Node
   let app: ElectronApplication | undefined;
-  const watch = MAC ? setTimeout(look, 40_000) : undefined;
+  const watch = MAC ? setTimeout(look, 30_000) : undefined;
   try {
-    app = await _electron.launch({ executablePath: resolve(exe), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...(process.env.SMOKE_ARGS?.split(' ').filter(Boolean) ?? []), base], env, timeout: MAC ? 90_000 : 45_000 });
+    app = await _electron.launch({ executablePath: resolve(exe), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...(process.env.SMOKE_ARGS?.split(' ').filter(Boolean) ?? []), base], env, timeout: 45_000 });
     const page = await app.firstWindow();
     await page.waitForSelector('[data-testid="nav-item-Items"]', { timeout: 45_000 });
     const [packaged, version, resources] = await app.evaluate(({ app: a }) => [a.isPackaged, a.getVersion(), process.resourcesPath] as const);
@@ -67,7 +75,7 @@ export default async function smoke([given]: string[]): Promise<number> {
     return 0;
   } catch (e) {
     console.error(`FAILED ${(e as Error).message}`);
-    return 1;
+    return MAC && /electron\.launch: Timeout/.test((e as Error).message) ? LATE : 1;
   } finally {
     clearTimeout(watch);
     await app?.close().catch(() => undefined);
