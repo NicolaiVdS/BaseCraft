@@ -265,11 +265,14 @@ test('Query Design: Use Shortcut Menus off gives no menu', async () => {
   try {
     await r.page.getByTestId('ribbon-tab-file').click();
     await openDbOptions(r.page);
+    await r.page.getByTestId('opt-db-statusbar').uncheck();   // what the second opening shows when the base's options are applied
     await r.page.getByTestId('opt-db-shortcutmenus').uncheck();
-    await expect.poll(() => r.page.evaluate(() => (window as unknown as { basecraft: { base: { startup(): Promise<{ shortcutMenus: boolean }> } } }).basecraft.base.startup())).toMatchObject({ shortcutMenus: false });
+    await expect.poll(() => r.page.evaluate(() => (window as unknown as { basecraft: { base: { startup(): Promise<{ shortcutMenus: boolean; statusBar: boolean }> } } }).basecraft.base.startup())).toMatchObject({ shortcutMenus: false, statusBar: false });
   } finally { await r.app.close(); }
   r = await launchApp({ args: [path], env: FR, userDataDir });
   try {
+    await expect(r.page.getByTestId('nav-item-Clients')).toBeVisible();
+    await expect(r.page.getByTestId('status-mode')).toHaveCount(0);   // the options apply a moment after the base shows (the Shift key may still bypass them)
     await newQuery(r.page);
     await doc(r.page).getByTestId('qbe-box-Clients').locator('.rel-box-head').click({ button: 'right' });
     await doc(r.page).getByTestId('qbe-pane').click({ button: 'right', position: { x: 4, y: 4 } });

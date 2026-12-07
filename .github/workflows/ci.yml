@@ -82,6 +82,10 @@ jobs:
       - name: Install xvfb
         if: runner.os == 'Linux'
         run: sudo apt-get install -y xvfb
+      # g8-serve.spec.ts opens the base the desktop serves in a real browser.
+      - name: Chromium for the served base
+        if: runner.os != 'macOS'
+        run: npx playwright install --with-deps chromium
       # e2e writes test-results/perf-a1.json, which the strict bench reads: keep this order.
       - name: e2e (Linux, under xvfb)
         if: runner.os == 'Linux'

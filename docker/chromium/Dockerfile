@@ -7,6 +7,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --uid 10001 --create-home --shell /usr/sbin/nologin chrome
 USER chrome
+# compose.yaml mounts the root read-only: what Chromium writes in its home (its crash reporter ends it when it cannot) goes to the tmpfs.
+ENV HOME=/tmp
 EXPOSE 9222
 # Chromium only listens on 127.0.0.1 in recent versions (--remote-debugging-address is ignored): socat hands the container's own address to it.
 # --no-sandbox: the kernel sandbox needs capabilities this container does not have (cap_drop ALL); the container IS the sandbox.
