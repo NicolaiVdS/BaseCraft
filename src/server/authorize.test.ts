@@ -71,6 +71,11 @@ describe('authorization matrix', () => {
     expect(guard(app, staff, 'relationsCascadeChildren', ['Clients'])!([{ table: 'Clients' }, { table: 'Salaries' }])).toEqual([{ table: 'Clients' }]);
     expect(guard(app, staff, 'baseStartup', [])!({ appTitle: 'Mine', startupForm: 'Admin', x: 1 })).toEqual({ appTitle: 'Shop', startupForm: 'Home', x: 1 });
     expect((guard(app, staff, 'baseStartup', [])!({ appTitle: '', startupForm: '' }) as { startupForm: string }).startupForm).toBe('Home');
+    // none chosen for the web: the base's own startup form (Options > Current Database), when this account may open it
+    const own = (form: string) => (guard({ ...app, startForm: null }, staff, 'baseStartup', [])!({ appTitle: '', startupForm: form }) as { startupForm: string }).startupForm;
+    expect(own('home')).toBe('home');
+    expect(own('Admin')).toBe('');
+    expect(own('')).toBe('');
     const nav = { categories: [{ groups: [{ items: ['table:Clients', 'table:Salaries', 'form:Admin', 'form:Home'] }] }], hidden: ['report:Sales', 'form:Home'], hiddenIn: ['c|g|form:Admin', 'c|g|form:Home'] };
     expect(guard(app, staff, 'baseNavOptions', [])!(nav)).toEqual({ categories: [{ groups: [{ items: ['table:Clients', 'form:Home'] }] }], hidden: ['form:Home'], hiddenIn: ['c|g|form:Home'] });
   });
@@ -219,5 +224,14 @@ describe('lookups and pictures', () => {
     expect(guard(app, staff, 'resourcesList', [], res)!([{ name: 'Logo' }, { name: 'Other' }])).toEqual([{ name: 'Logo' }]);
     expect(() => guard(app, staff, 'resourcesGet', [['Logo', 'Other']], res)).toThrow('bc:notFound');
     expect(guard(app, staff, 'resourcesGet', [['LOGO']], res)).toBeUndefined();
+  });
+  it('a query on a link renamed Clients1 (file table Clients) shows its own name, not the published local Clients', () => {
+    // the session names the link; the whitelisted Clients is another table, so the link's name is hidden
+    const post = guard(app, staff, 'sourcesDescribe', [q('Q_Open')])!;
+    const info = { fields: [{ name: 'Nom', origin: { table: 'Clients1', field: 'Nom' } }, { name: 'Id', origin: { table: 'Clients', field: 'Id' } }], keyTable: 'Clients1', tables: [{ table: 'Clients1' }] };
+    const out = post(info) as typeof info;
+    expect(out.keyTable).toBe('t1');
+    expect(out.fields.map((f) => f.origin.table)).toEqual(['t1', 'Clients']);
+    expect(out.tables).toEqual([{ table: 't1' }]);
   });
 });

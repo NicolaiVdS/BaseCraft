@@ -20,6 +20,7 @@
 
 /* Web readiness (G6): findings grouped by object, one column each; colour only on the warning mark. Long names and code wrap, never widen the dialog. */
 .wr { min-width: 0; }
+.wr-top { display: flex; align-items: center; justify-content: space-between; gap: var(--bc-space-3); flex-wrap: wrap; }
 .wr-summary { margin: var(--bc-space-2) 0; font-weight: 600; }
 .wr-group { border: 1px solid var(--bc-border); border-radius: var(--bc-radius); margin-bottom: var(--bc-space-2); background: var(--bc-surface); min-width: 0; }
 .wr-head { margin: 0; font-size: 13px; }
@@ -41,4 +42,15 @@
 .wr-code:hover, .wr-code:focus-visible { display: block; -webkit-line-clamp: unset; }
 .wr-hint { margin: 0; overflow-wrap: anywhere; }
 .wr-convert { grid-column: 2; align-self: start; justify-self: stretch; white-space: nowrap; }
-.wr .dbt-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The conversion preview, over the dialog: the changes scroll, the buttons stay. */
+.modal.wr-preview { width: min(900px, 100%); }
+.wr-plan { max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--bc-space-2); margin: var(--bc-space-2) 0; }
+.wr-change { flex: none; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); padding: 6px 10px; }
+.wr-change summary { cursor: pointer; overflow-wrap: anywhere; }
+.wr-change p { margin: 6px 0 4px; overflow-wrap: anywhere; }
+.wr-change pre { margin: 2px 0 6px; padding: 6px 8px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface-2); font: 12px/1.45 var(--bc-mono, ui-monospace, Consolas, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wr-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 4px 12px; }
+.wr-diff > div { min-width: 0; }
+.wr-plan h3 { margin: var(--bc-space-2) 0 4px; font-size: 13px; }
+.wr-skipped { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid var(--bc-border); overflow-wrap: anywhere; }
+.wr-skipped:first-child { border-top: 0; }

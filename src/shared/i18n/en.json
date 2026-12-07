@@ -4,6 +4,10 @@
     "language": {
       "label": "Interface language",
       "system": "System language",
+      "add": "Add a language…",
+      "filter": "Language files",
+      "damaged": "{{name}} (damaged file)",
+      "unavailable": "The file of this language is missing or damaged: BaseCraft is shown in English.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -668,6 +672,9 @@
       "ignore": "Ignore"
     },
     "error": {
+      "badLanguageFile_name": "The name of a language file is its language code, for example uz.json for Uzbek.",
+      "badLanguageFile_builtIn": "BaseCraft already has this language.",
+      "badLanguageFile_content": "This file is damaged or holds no translation BaseCraft can use. Nothing was added.",
       "busy": "The data file is busy on another workstation. Try again in a moment.",
       "fileDamaged": "The data file could not be read correctly. Try again; if it happens again, have the share checked (opportunistic locks off) or run Compact and Repair from a workstation that has it open alone.",
       "dataFileInUse": "The structure cannot be changed: the data file is in use by {{detail}}. Ask them to close it, then try again.",
@@ -3674,6 +3681,8 @@
     "title": "Link Tables",
     "ok": "Link",
     "taken": "Name already used in this database",
+    "as": "linked as",
+    "manager": { "remote": "Name in the file" },
     "refreshed": "Link refreshed.",
     "confirmConvert": "Convert “{{name}}” to a local table? The data is copied into this database and the link is removed.",
     "confirmDelete": "Delete the link to “{{name}}”? The table stays in {{path}}.",
@@ -3726,6 +3735,7 @@
     "error": {
       "unsupportedKind": "BaseCraft cannot link these tables: {{names}}. Nothing was changed.",
       "nameExists": "These names are already used in this database: {{names}}.",
+      "nameInvalid": "These names are not valid: {{names}}.",
       "missingTables": "These tables are no longer in the file: {{names}}.",
       "self": "A database cannot be linked to itself.",
       "readOnly": "The database is open read-only."
@@ -3967,6 +3977,7 @@
     "intro": "Choose what a browser may see and use. Anything not listed stays private.",
     "appTitle": "Title",
     "startForm": "Start form",
+    "baseStartForm": "(the database’s: {{name}})",
     "noStartForm": "(none)",
     "published": "Published",
     "name": "Name",
@@ -4181,7 +4192,15 @@
     "params": "Values the code passes to the query: {{list}}",
     "before": "Before",
     "after": "After (the original stays as a comment)",
-    "publishNote": "The saved query is added to the published queries, for the same roles as the object that runs it.",
+    "convertAll": "Convert all...",
+    "planSummary": "Conversions: {{conversions}} · New saved queries: {{queries}}",
+    "notConverted": "Cannot be converted",
+    "queryPublished": "Can be run from a browser by: {{roles}}",
+    "everyAccount": "every account",
+    "stopped": "The conversion stopped. {{cause}} What was converted before is kept, and the list shows what is left.",
+    "openToAll": "These queries change data, and every account will be able to run them: {{list}}",
+    "afterSource": "After",
+    "queryUnpublished": "Not published: no published object runs this query.",
     "apply": "Convert",
     "cancel": "Cancel",
     "queryKind": {
@@ -4214,7 +4233,7 @@
       "menu": "Uses a menu command",
       "localWrite": "Local table is read-only on the web",
       "attachUpload": "Attachment columns: no upload",
-      "notPublished": "Opens an unpublished object",
+      "notPublished": "Uses an unpublished object",
       "exportColumns": "Export omits columns:"
     },
     "hint": {

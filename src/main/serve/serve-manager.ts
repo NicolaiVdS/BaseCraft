@@ -6,6 +6,7 @@ import os from 'node:os';
 import { domainToASCII } from 'node:url';
 import path from 'node:path';
 import type { SessionState } from '../../shared/api';
+import type { LanguagePack } from '../../shared/i18n';
 import { publishedServerTables, type ServeAccount, type ServeBind, type ServeError, type ServeStatus } from '../../shared/serve';
 import type { WebApp } from '../../shared/web-app';
 import { peekWebApp } from '../db/web-app';
@@ -23,6 +24,8 @@ export interface ServeDeps {
   /** userData/web-serve: users.json, audit.log, cert.pem, key.pem, serve.json. */
   dir: string;
   clientDir: string; pythonDir: string; appVersion: string; region: string;
+  /** The desktop's language files: its browsers may use them too. */
+  languages?: () => LanguagePack[];
   link(): ServeLink | null;
   /** A browser wrote: the desktop window refreshes its views. */
   onRemoteWrite(): void;
@@ -101,7 +104,7 @@ export class ServeManager {
       const hosts: string[] = o.port > 0 ? hostsFor(o.port) : ['pending.invalid'];
       const server = createWebServer({
         mode: 'app', app, resources: check.resources, bound: check.bound, exports: check.exports, limits: DEFAULT_LIMITS, accounts: this.accounts, audit, tls: { key: cert.key, cert: cert.cert },
-        shared: { state: () => link.state() }, factory: sharedHost((m, a) => link.call(m, a)), clientDir: this.d.clientDir, pythonDir: this.d.pythonDir,
+        shared: { state: () => link.state() }, factory: sharedHost((m, a) => link.call(m, a)), clientDir: this.d.clientDir, pythonDir: this.d.pythonDir, languages: this.d.languages,
         host: o.bind === 'all' ? '0.0.0.0' : '127.0.0.1', port: o.port, base: link.path, appVersion: this.d.appVersion, region: this.d.region, refreshSeconds: 30, idleSeconds: 300,
         publicHost: hosts, onWrite: () => this.d.onRemoteWrite(),
       });

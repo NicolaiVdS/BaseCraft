@@ -54,9 +54,32 @@ describe('the browser shim', () => {
     expect(seen).toEqual(['de', 'de', 'de']);
     await expect(api.app.setLocale('klingon' as never)).rejects.toThrow('bc:invalidArgument');
     await expect(api.app.setSetting('trustedLocations' as never, [] as never)).rejects.toThrow('bc:invalidArgument');
-    expect(call).not.toHaveBeenCalled();
+    expect(call.mock.calls).toEqual([['appLanguages', []]]); // the server's language files, once; no setting
     // a second page of the same browser finds them again
     expect(await make(call, env('en-US')).api.app.getSettings()).toMatchObject({ locale: 'de', uiLanguage: 'de', region: 'en-US' });
+  });
+  it("shows a language of the server's files once they are there, without waiting for them; English while one is damaged or the server does not answer", async () => {
+    const uz = { code: 'uz', name: 'O‘zbek', percent: 40, texts: { ribbon: { file: 'Fayl' } } };
+    const page = (call: Transport['call'], language: string) => { const { api } = make(call, env(language)), seen: string[] = []; api.app.onSettingsChanged((s) => seen.push(s.uiLanguage)); return { api, seen }; };
+    mem.clear();
+    let answer = (_: unknown) => {};
+    const a = page(() => new Promise((r) => { answer = r; }), 'uz-UZ');
+    expect(await a.api.app.getSettings()).toMatchObject({ locale: 'system', uiLanguage: 'en' }); // the server has not answered yet
+    answer([uz]);
+    expect(await a.api.app.languages()).toEqual([uz]);
+    expect(a.seen).toEqual(['uz']);
+    expect(await a.api.app.getSettings()).toMatchObject({ uiLanguage: 'uz' });
+    const b = page(async () => [uz], 'fr-FR');
+    await b.api.app.languages();
+    expect(b.seen).toEqual([]); // a built-in language: nothing changes
+    await b.api.app.setLocale('uz');
+    expect(b.seen).toEqual(['uz']);
+    for (const call of [async () => [{ ...uz, texts: null }], async () => { throw new Error('bc:hostCrashed'); }]) {
+      const c = page(call, 'fr-FR');
+      await c.api.app.languages();
+      expect(await c.api.app.getSettings()).toMatchObject({ locale: 'uz', uiLanguage: 'en' });
+    }
+    mem.clear();
   });
   it('does the window, clipboard and link work in the page', async () => {
     const call = vi.fn(async () => null);

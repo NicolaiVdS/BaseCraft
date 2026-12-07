@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { join } from 'node:path';
 import { BaseFileError } from './db/file-format';
 import {
-  basePath, excelOutputPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_IMPORT_BYTES, MAX_PAGE_ROWS,
+  basePath, excelOutputPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, linkPicks, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_IMPORT_BYTES, MAX_PAGE_ROWS,
   lookupName, nameArg, MAX_RULE_CHARS, MAX_SORT_KEYS, objectKind, objectKindOrAll, pageRequest, relation, relationsLayout, columnWidths, saveRequest, sourcePageRequest, sourceRef, str,
   strOrNull, sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
 } from './ipc-validate';
@@ -693,5 +693,16 @@ describe('Access import report (E1)', () => {
     expect(linkColumns(Array.from({ length: 255 }, () => 'c'), many)).toHaveLength(255);
     expect(() => linkColumns(Array.from({ length: 256 }, () => 'c'), many)).toThrow(INVALID);
     expect(() => linkFields([{ name: 'A' }])).toThrow(INVALID);
+  });
+});
+
+describe('linkPicks (0.9.1)', () => {
+  it('takes pairs of names and refuses the rest', () => {
+    expect(linkPicks([{ remote: 'Clients', name: 'Clients1' }])).toEqual([{ remote: 'Clients', name: 'Clients1' }]);
+    expect(() => linkPicks(['Clients'])).toThrow();
+    expect(() => linkPicks([])).toThrow();
+    expect(() => linkPicks([{ remote: 'a', name: 'x'.repeat(1025) }])).toThrow();
+    expect(() => linkPicks([{ remote: 'a' }])).toThrow();
+    expect(() => linkPicks(Array.from({ length: 1001 }, () => ({ remote: 'a', name: 'b' })))).toThrow();
   });
 });

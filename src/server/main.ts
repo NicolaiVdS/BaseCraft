@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseConfig } from './config';
 import { createWebServer } from './http';
+import { readLanguages } from '../main/languages';
 import { inWorker } from './session-link';
 import { Accounts } from './accounts';
 import { fileAudit } from './audit';
@@ -66,7 +67,9 @@ async function main(): Promise<void> {
   else if (c.chromium && !c.chromiumUrl && !fs.existsSync(c.chromium)) console.warn(`WARNING: --chromium ${c.chromium} does not exist: the PDF of a report will fail`);
   if (c.chromiumNoSandbox) console.warn('WARNING: --chromiumNoSandbox: Chromium runs without its own sandbox; acceptable only in a container of its own (cap-drop ALL, read-only root, no egress, no secrets)');
   const limits = { ...DEFAULT_LIMITS, maxHtmlBytes: c.maxPrintMb * 1024 ** 2, maxImageBytes: c.maxImageMb * 1024 ** 2, maxExportRows: c.maxExportRows, maxExportBytes: c.maxExportMb * 1024 ** 2, neutralise: c.exportFormulaGuard };
-  const server = createWebServer({ ...c, app, resources, bound, exports, limits, pdf, maxPdf: c.maxPdf, maxExports: c.maxExports, outputsPerMinute: c.outputsPerMinute, outputWaitSeconds: c.outputWaitSeconds, audit, accounts: new Accounts(c.usersFile), idleSeconds: c.idleSeconds, appVersion: APP_VERSION, factory: inWorker(c.worker, { maxOldGenerationSizeMb: c.workerMemoryMb, callTimeoutMs: c.callTimeoutSeconds * 1000 }) });
+  const languages = c.languagesDir ? readLanguages([c.languagesDir]) : [];
+  for (const p of languages) console.log(p.texts ? `language ${p.code}: ${p.percent} % translated` : `WARNING: language file ${p.code}.json is damaged or holds no translation`);
+  const server = createWebServer({ ...c, languages: () => languages, app, resources, bound, exports, limits, pdf, maxPdf: c.maxPdf, maxExports: c.maxExports, outputsPerMinute: c.outputsPerMinute, outputWaitSeconds: c.outputWaitSeconds, audit, accounts: new Accounts(c.usersFile), idleSeconds: c.idleSeconds, appVersion: APP_VERSION, factory: inWorker(c.worker, { maxOldGenerationSizeMb: c.workerMemoryMb, callTimeoutMs: c.callTimeoutSeconds * 1000 }) });
   const port = await server.listen();
   // The token is never printed (logs and terminals are kept): a generated one goes to a file only the owner reads, a given one is where it came from.
   console.log(`mode ${c.mode}, audit log ${c.auditFile}`);

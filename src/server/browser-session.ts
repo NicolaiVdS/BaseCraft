@@ -13,7 +13,9 @@ import { DATA_FORMATS, DEFAULT_LIMITS, FILE_EXTENSION, FILE_TYPE, fileStem, shee
 import { uint } from '../main/ipc-validate';
 import { guard, guardLookup, guardOutput, guardSave, Refused, type Bound, type Entered, type Exports, type Output, type Principal } from './authorize';
 import type { WebApp } from '../shared/web-app';
+import type { LanguagePack } from '../shared/i18n';
 import { foldName } from '../shared/field-types';
+import { RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
 
 export interface BrowserSessionOptions {
   base: string;
@@ -41,6 +43,8 @@ export interface BrowserSessionOptions {
   /** The server decides to run the base's content (macros, Python): the administrator published it (study 3.5). */
   appVersion: string;
   region: string;
+  /** The languages read from files, beside the client's built-in ones. */
+  languages?: () => LanguagePack[];
   /** Seconds between two looks for another user's write (the desktop's refresh interval). */
   refreshSeconds: number;
   factory: HostFactory;
@@ -117,7 +121,9 @@ export class BrowserSession {
     const { path, origin: _o, lockHolder: _h, lockStale: _l, linkedLocks: _k, users: _u, migratedBackupPath: _m, ...rest } = this.state;
     // readOnly false: the file is read-only by design (readOnlyReason 'web') but the server sources are written (G3), so the page must not treat the whole base as read-only; a local table
     // refuses its writes (bc:readOnly), as in the desktop Runtime front-end.
-    return { ...rest, readOnly: this.o.shared ? this.state.readOnly : false, path: this.state.fileName || path.replace(/^.*[\/]/, '') };
+    // A browser uses the base, it never designs it: its name is a runtime base's (no design tab, no design command), also when the desktop serves the base it designs.
+    const name = this.state.fileName || path.replace(/^.*[\\/]/, '');
+    return { ...rest, readOnly: this.o.shared ? this.state.readOnly : false, path: isRuntimeBase(name) ? name : `${name.replace(/\.basecraft$/i, '')}${RUNTIME_EXTENSION}` };
   }
 
   push(ch: string, value: unknown): void { for (const s of this.sockets) s(ch, value); }
@@ -271,6 +277,7 @@ export class BrowserSession {
       case 'baseOpenFailure': return null;
       case 'appInfo': return { version: this.o.appVersion, electron: '', chromium: '', node: process.versions.node, sqlite: process.versions.sqlite ?? '', platform: 'web', arch: process.arch,
         copyright: '© 2026 GD Solutions', licence: 'GNU AGPL v3', links: { homepage: '', issues: '', licence: '', site: '', releases: '' } } satisfies AppInfo;
+      case 'appLanguages': return this.o.languages?.() ?? [];
       case 'appTrust': return { folders: [], approvals: 0 };
       default: return []; // appLicenses, themesList
     }

@@ -177,7 +177,8 @@ export function guard(app: WebApp | null, who: Principal, ch: Served | Entered, 
     }
     case 'baseStartup': return (v) => {
       const s = v as StartupOptions;
-      return { ...s, appTitle: app.title || s.appTitle, startupForm: app.startForm !== null && x.form(app.startForm) ? app.startForm : '' };
+      const form = app.startForm ?? s.startupForm; // none chosen for the web: the base's own, as on the desktop
+      return { ...s, appTitle: app.title || s.appTitle, startupForm: form && x.form(form) ? form : '' };
     };
     case 'baseNavOptions': return (v) => {
       const n = v as NavOptions;

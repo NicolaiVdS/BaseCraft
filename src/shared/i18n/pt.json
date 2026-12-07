@@ -4,6 +4,10 @@
     "language": {
       "label": "Idioma da interface",
       "system": "Idioma do sistema",
+      "add": "Adicionar um idioma…",
+      "filter": "Arquivos de idioma",
+      "damaged": "{{name}} (arquivo danificado)",
+      "unavailable": "O arquivo deste idioma está ausente ou danificado: o BaseCraft é exibido em inglês.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "Ignorar"
     },
     "error": {
+      "badLanguageFile_name": "O nome de um arquivo de idioma é o código do idioma, por exemplo uz.json para o uzbeque.",
+      "badLanguageFile_builtIn": "O BaseCraft já tem este idioma.",
+      "badLanguageFile_content": "Este arquivo está danificado ou não contém nenhuma tradução que o BaseCraft possa usar. Nada foi adicionado.",
       "busy": "O arquivo de dados está ocupado por outra estação de trabalho. Tente novamente em instantes.",
       "fileDamaged": "Não foi possível ler corretamente o arquivo de dados. Tente novamente; se o problema voltar, peça para verificar o compartilhamento (bloqueios oportunistas desativados) ou execute Compactar e Reparar em uma estação de trabalho que o tenha aberto sozinha.",
       "dataFileInUse": "A estrutura não pode ser alterada: o arquivo de dados está sendo usado por {{detail}}. Peça que o fechem e tente novamente.",
@@ -3806,6 +3813,8 @@
     "title": "Vincular Tabelas",
     "ok": "Vincular",
     "taken": "Nome já usado neste banco de dados",
+    "as": "vinculada como",
+    "manager": { "remote": "Nome no arquivo" },
     "refreshed": "Vínculo atualizado.",
     "confirmConvert": "Converter “{{name}}” em uma tabela local? Os dados são copiados para este banco de dados e o vínculo é removido.",
     "confirmDelete": "Excluir o vínculo com “{{name}}”? A tabela permanece em {{path}}.",
@@ -3824,6 +3833,7 @@
     "error": {
       "unsupportedKind": "O BaseCraft não pode vincular estas tabelas: {{names}}. Nada foi alterado.",
       "nameExists": "Estes nomes já são usados neste banco de dados: {{names}}.",
+      "nameInvalid": "Estes nomes não são válidos: {{names}}.",
       "missingTables": "Estas tabelas não estão mais no arquivo: {{names}}.",
       "self": "Um banco de dados não pode ser vinculado a si mesmo.",
       "readOnly": "O banco de dados está aberto somente para leitura."
@@ -4119,6 +4129,7 @@
     "intro": "Escolha o que um navegador pode ver e usar. O que não está listado permanece privado.",
     "appTitle": "Título",
     "startForm": "Formulário inicial",
+    "baseStartForm": "(o do banco de dados: {{name}})",
     "noStartForm": "(nenhum)",
     "published": "Publicado",
     "name": "Nome",
@@ -4333,7 +4344,15 @@
     "params": "Valores que o código passa para a consulta: {{list}}",
     "before": "Antes",
     "after": "Depois (o original permanece como comentário)",
-    "publishNote": "A consulta salva é adicionada às consultas publicadas, para as mesmas funções do objeto que a executa.",
+    "convertAll": "Converter tudo...",
+    "planSummary": "Conversões: {{conversions}} · Novas consultas salvas: {{queries}}",
+    "notConverted": "Não é possível converter",
+    "queryPublished": "Pode ser executada em um navegador por: {{roles}}",
+    "everyAccount": "todas as contas",
+    "stopped": "A conversão parou. {{cause}} O que já foi convertido é mantido, e a lista mostra o que falta.",
+    "openToAll": "Estas consultas alteram dados e todas as contas poderão executá-las: {{list}}",
+    "afterSource": "Depois",
+    "queryUnpublished": "Não publicada: nenhum objeto publicado executa esta consulta.",
     "apply": "Converter",
     "cancel": "Cancelar",
     "queryKind": {
@@ -4366,7 +4385,7 @@
       "menu": "Usa um comando de menu",
       "localWrite": "Tabela local somente leitura na web",
       "attachUpload": "Anexos: sem envio",
-      "notPublished": "Abre um objeto não publicado",
+      "notPublished": "Usa um objeto não publicado",
       "exportColumns": "A exportação omite colunas:"
     },
     "hint": {

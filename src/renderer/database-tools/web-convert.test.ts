@@ -3,7 +3,7 @@ import { applyConversion, convertAll, parametrise, planConversion } from './web-
 import { webReport, type ReadyFix, type ReadyWorld } from './web-ready';
 import { scanPython } from '../../shared/web-ready/py-scan';
 
-const mod = (source: string): ReadyWorld => ({ tables: ['Clients', 'Commandes'], objects: [{ kind: 'query', name: 'DeleteClients', definition: { formatVersion: '1.0', sql: 'SELECT 1' } }], modules: [{ name: 'M', source }] });
+const mod = (source: string): ReadyWorld => ({ tables: ['Clients', 'Commandes'], objects: [{ kind: 'query', name: 'qryDeleteClients', definition: { formatVersion: '1.0', sql: 'SELECT 1' } }], modules: [{ name: 'M', source }] });
 const fixOf = (w: ReadyWorld, n = 0): ReadyFix => webReport(w).filter((i) => i.fix)[n]!.fix!;
 
 describe('parametrise', () => {
@@ -19,40 +19,40 @@ describe('Python conversion', () => {
     const w = mod('def purge():\n    n = db.execute("DELETE FROM Commandes WHERE Montant < 1")\n    return n\n');
     const c = planConversion(w, fixOf(w));
     if ('error' in c) throw new Error(c.error);
-    expect(c.query).toMatchObject({ name: 'DeleteCommandes', reused: false, kind: 'action', definition: { sql: 'DELETE FROM Commandes WHERE Montant < 1' } });
-    expect(c.edit.source).toBe('def purge():\n    # web: was n = db.execute("DELETE FROM Commandes WHERE Montant < 1")\n    n = db.execute("DeleteCommandes")\n    return n\n');
+    expect(c.query).toMatchObject({ name: 'qryDeleteCommandes', reused: false, kind: 'action', definition: { sql: 'DELETE FROM Commandes WHERE Montant < 1' } });
+    expect(c.edit.source).toBe('def purge():\n    # web: was n = db.execute("DELETE FROM Commandes WHERE Montant < 1")\n    n = db.execute("qryDeleteCommandes")\n    return n\n');
     expect(webReport(applyConversion(w, c))).toEqual([]);   // nothing left to report
   });
   it('form references become parameters passed by the call, with the original params kept', () => {
     const w = mod('def f():\n    db.execute("DELETE FROM Commandes WHERE Client = [Forms]![FClients]![N°]")\n    docmd.run_sql("UPDATE Clients SET Ville = [v] WHERE N = Forms!F!Id", {"v": "x"})\n');
     const r = convertAll(w);
-    expect(r.done.map((c) => c.query.name)).toEqual(['DeleteCommandes', 'UpdateClients']);
+    expect(r.done.map(({ c }) => c.query.name)).toEqual(['qryDeleteCommandes', 'qryUpdateClients']);
     expect(r.world.modules[0]!.source).toBe([
       'def f():', '    # web: was db.execute("DELETE FROM Commandes WHERE Client = [Forms]![FClients]![N°]")',
-      '    db.execute("DeleteCommandes", {"Forms_FClients_N_": forms["FClients"]["N°"].value})',
+      '    db.execute("qryDeleteCommandes", {"Forms_FClients_N_": forms["FClients"]["N°"].value})',
       '    # web: was docmd.run_sql("UPDATE Clients SET Ville = [v] WHERE N = Forms!F!Id", {"v": "x"})',
-      '    db.execute("UpdateClients", {**{"v": "x"}, "Forms_F_Id": forms["F"]["Id"].value})', ''].join('\n'));
+      '    db.execute("qryUpdateClients", {**{"v": "x"}, "Forms_F_Id": forms["F"]["Id"].value})', ''].join('\n'));
     expect(webReport(r.world)).toEqual([]);
     expect(scanPython(r.world.modules[0]!.source).calls.filter((c) => c.callee === 'db.execute')).toHaveLength(2);
   });
   it('db.open_recordset with SELECT text opens the saved select query; an identical saved query is reused', () => {
     const w = mod('rs = db.open_recordset("SELECT * FROM Clients", None)\nrs2 = db.open_recordset("select * from clients")\n');
     const r = convertAll(w);
-    expect(r.done.map((c) => `${c.query.name}:${c.query.kind}:${c.query.reused}`)).toEqual(['SelectClients:select:false', 'SelectClients:select:true']);
-    expect(r.world.modules[0]!.source).toContain('rs = db.open_recordset("SelectClients", None)');
+    expect(r.done.map(({ c }) => `${c.query.name}:${c.query.kind}:${c.query.reused}`)).toEqual(['qrySelectClients:select:false', 'qrySelectClients:select:true']);
+    expect(r.world.modules[0]!.source).toContain('rs = db.open_recordset("qrySelectClients", None)');
   });
   it('a name taken by a table or query gets a number; SQL that does not parse is skipped; a moved call is refused', () => {
     const w = mod('db.execute("DELETE FROM Clients")\ndb.execute("DELETE FROM")\n');
     const r = convertAll(w);
-    expect(r.done.map((c) => c.query.name)).toEqual(['DeleteClients2']);
-    expect(r.skipped).toBe(1);
+    expect(r.done.map(({ c }) => c.query.name)).toEqual(['qryDeleteClients2']);
+    expect(r.skipped.map((x) => x.error)).toEqual(['unparseable']);
     expect(planConversion({ ...w, modules: [{ name: 'M', source: '\n' + w.modules[0]!.source }] }, fixOf(w))).toEqual({ error: 'moved' });
   });
   it('does not comment after a backslash continuation (it would break the line)', () => {
     const w = mod('x = 1 + \\\n    db.execute("DELETE FROM Commandes")\n');
     const c = planConversion(w, fixOf(w));
     if ('error' in c) throw new Error(c.error);
-    expect(c.edit.source).toBe('x = 1 + \\\n    db.execute("DeleteCommandes")\n');
+    expect(c.edit.source).toBe('x = 1 + \\\n    db.execute("qryDeleteCommandes")\n');
   });
 });
 
@@ -64,12 +64,12 @@ describe('macro and design conversion', () => {
   it('RunSQL becomes OpenQuery with the original as a comment item, in nested blocks too', () => {
     const r = convertAll(world);
     const m = r.world.objects.find((o) => o.name === 'M1')!.definition as { items: { branches: { items: unknown[] }[] }[] };
-    expect(m.items[0]!.branches[0]!.items).toEqual([{ k: 'comment', text: 'RunSQL: DELETE FROM Clients WHERE N = [Forms]![F]![N]' }, { k: 'action', action: 'OpenQuery', args: { QueryName: 'DeleteClients' } }]);
-    expect(r.world.objects.find((o) => o.name === 'DeleteClients')!.definition).toEqual({ formatVersion: '1.0', sql: 'DELETE FROM Clients WHERE N = [Forms]![F]![N]' });
+    expect(m.items[0]!.branches[0]!.items).toEqual([{ k: 'comment', text: 'RunSQL: DELETE FROM Clients WHERE N = [Forms]![F]![N]' }, { k: 'action', action: 'OpenQuery', args: { QueryName: 'qryDeleteClients' } }]);
+    expect(r.world.objects.find((o) => o.name === 'qryDeleteClients')!.definition).toEqual({ formatVersion: '1.0', sql: 'DELETE FROM Clients WHERE N = [Forms]![F]![N]' });
   });
   it('a record source and a row source typed as SQL name the saved query', () => {
     const f = convertAll(world).world.objects.find((o) => o.name === 'FSql')!.definition as { recordSource: unknown; sections: { controls: { props: { RowSource: string } }[] }[] };
-    expect(f.recordSource).toEqual({ kind: 'query', name: 'SelectClients' });
-    expect(f.sections[0]!.controls[0]!.props.RowSource).toBe('SelectClients2');   // another SQL text (N only): another saved query
+    expect(f.recordSource).toEqual({ kind: 'query', name: 'qrySelectClients' });
+    expect(f.sections[0]!.controls[0]!.props.RowSource).toBe('qrySelectClients2');   // another SQL text (N only): another saved query
   });
 });

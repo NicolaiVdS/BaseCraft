@@ -4,6 +4,10 @@
     "language": {
       "label": "Interfacetaal",
       "system": "Systeemtaal",
+      "add": "Een taal toevoegen…",
+      "filter": "Taalbestanden",
+      "damaged": "{{name}} (bestand beschadigd)",
+      "unavailable": "Het bestand van deze taal ontbreekt of is beschadigd: BaseCraft wordt in het Engels weergegeven.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "Negeren"
     },
     "error": {
+      "badLanguageFile_name": "De naam van een taalbestand is de taalcode, bijvoorbeeld uz.json voor Oezbeeks.",
+      "badLanguageFile_builtIn": "BaseCraft heeft deze taal al.",
+      "badLanguageFile_content": "Dit bestand is beschadigd of bevat geen vertaling die BaseCraft kan gebruiken. Er is niets toegevoegd.",
       "busy": "Het gegevensbestand is bezet door een andere werkplek. Probeer het zo meteen opnieuw.",
       "fileDamaged": "Het gegevensbestand kon niet correct worden gelezen. Probeer het opnieuw; gebeurt het weer, laat dan de share controleren (opportunistische vergrendelingen uit) of voer Comprimeren en herstellen uit op een werkplek die het als enige geopend heeft.",
       "dataFileInUse": "De structuur kan niet worden gewijzigd: het gegevensbestand wordt gebruikt door {{detail}}. Vraag hen het te sluiten en probeer het opnieuw.",
@@ -3783,6 +3790,8 @@
     "title": "Tabellen koppelen",
     "ok": "Koppelen",
     "taken": "Naam al in gebruik in deze database",
+    "as": "gekoppeld als",
+    "manager": { "remote": "Naam in het bestand" },
     "refreshed": "Koppeling vernieuwd.",
     "confirmConvert": "“{{name}}” converteren naar een lokale tabel? De gegevens worden naar deze database gekopieerd en de koppeling wordt verwijderd.",
     "confirmDelete": "De koppeling naar “{{name}}” verwijderen? De tabel blijft in {{path}} staan.",
@@ -3801,6 +3810,7 @@
     "error": {
       "unsupportedKind": "BaseCraft kan deze tabellen niet koppelen: {{names}}. Er is niets gewijzigd.",
       "nameExists": "Deze namen worden al gebruikt in deze database: {{names}}.",
+      "nameInvalid": "Deze namen zijn ongeldig: {{names}}.",
       "missingTables": "Deze tabellen staan niet meer in het bestand: {{names}}.",
       "self": "Een database kan niet aan zichzelf worden gekoppeld.",
       "readOnly": "De database is alleen-lezen geopend."
@@ -4096,6 +4106,7 @@
     "intro": "Kies wat een browser mag zien en gebruiken. Wat niet in de lijst staat, blijft privé.",
     "appTitle": "Titel",
     "startForm": "Startformulier",
+    "baseStartForm": "(dat van de database: {{name}})",
     "noStartForm": "(geen)",
     "published": "Gepubliceerd",
     "name": "Naam",
@@ -4310,7 +4321,15 @@
     "params": "Waarden die de code aan de query doorgeeft: {{list}}",
     "before": "Voor",
     "after": "Na (het origineel blijft als opmerking staan)",
-    "publishNote": "De opgeslagen query wordt toegevoegd aan de gepubliceerde query’s, voor dezelfde rollen als het object dat de query uitvoert.",
+    "convertAll": "Alles converteren...",
+    "planSummary": "Conversies: {{conversions}} · Nieuwe opgeslagen query’s: {{queries}}",
+    "notConverted": "Kan niet worden geconverteerd",
+    "queryPublished": "Kan vanuit een browser worden uitgevoerd door: {{roles}}",
+    "everyAccount": "alle accounts",
+    "stopped": "De conversie is gestopt. {{cause}} Wat al was geconverteerd, blijft behouden en de lijst toont wat er nog over is.",
+    "openToAll": "Deze query’s wijzigen gegevens en kunnen door alle accounts worden uitgevoerd: {{list}}",
+    "afterSource": "Na",
+    "queryUnpublished": "Niet gepubliceerd: geen enkel gepubliceerd object voert deze query uit.",
     "apply": "Converteren",
     "cancel": "Annuleren",
     "queryKind": {
@@ -4343,7 +4362,7 @@
       "menu": "Gebruikt een menuopdracht",
       "localWrite": "Lokale tabel is op het web alleen-lezen",
       "attachUpload": "Bijlagen: niet uploaden",
-      "notPublished": "Opent een niet-gepubliceerd object",
+      "notPublished": "Gebruikt een niet-gepubliceerd object",
       "exportColumns": "Export laat kolommen weg:"
     },
     "hint": {

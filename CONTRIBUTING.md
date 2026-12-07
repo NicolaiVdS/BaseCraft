@@ -37,7 +37,7 @@ Open an issue with the feature request form. Tell us what you want to do and how
 
 Your pull request is not merged as is: we apply your change in our main repository and credit you as co-author, then close it.
 
-User-facing text goes through the translation files in `src/shared/i18n/`: add new strings to `en.json` and leave the other languages to us if you do not speak them.
+User-facing text goes through the translation files in `src/shared/i18n/`: add new strings to `en.json` and leave the other languages to us if you do not speak them. A language BaseCraft does not have is a separate file: see [docs/translating.md](docs/translating.md).
 
 ## License
 

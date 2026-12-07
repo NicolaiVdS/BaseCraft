@@ -1,7 +1,7 @@
 // window.basecraft for a browser: the preload's shape (generated from its source) over a transport to the server. What Electron's main process
 // did for the one window (settings, clipboard, external links, spell check, close veto) is done here, per browser; every other call is the server's.
 import { CH, SETTING_KEYS, type AppSettings, type BasecraftApi, type SettingsView } from '../shared/api';
-import { isUiLanguage, resolveUiLanguage } from '../shared/i18n';
+import { isLanguageCode, resolveUiLanguage, type LanguagePack } from '../shared/i18n';
 import { regionTag } from '../shared/locale-format';
 import { safeUrl } from '../shared/hyperlink';
 import { DEFAULT_SETTINGS } from '../shared/settings-defaults';
@@ -47,22 +47,30 @@ export function buildApi(shape: Shape, t: Transport, env: BrowserEnv): Basecraft
       return Object.fromEntries(Object.entries(v).filter(([k]) => k === 'locale' || k === 'theme' || KEYS.includes(k)));
     } catch { return {}; }
   };
+  let packs: LanguagePack[] = [];
   const view = (): SettingsView => {
     const s = { ...DEFAULT_SETTINGS, ...stored() } as AppSettings;
-    return { ...s, uiLanguage: resolveUiLanguage(s.locale, env.language), region: regionTag(env.language) };
+    return { ...s, uiLanguage: resolveUiLanguage(s.locale, env.language, packs.filter((p) => p.texts).map((p) => p.code)), region: regionTag(env.language) };
   };
   const listeners = new Set<(s: SettingsView) => void>();
-  const update = (patch: Partial<AppSettings>) => {
-    env.set(STORE_KEY, JSON.stringify({ ...stored(), ...patch }));
-    const s = view();
-    for (const cb of listeners) cb(s);
-  };
+  const tell = () => { const s = view(); for (const cb of listeners) cb(s); };
+  const update = (patch: Partial<AppSettings>) => { env.set(STORE_KEY, JSON.stringify({ ...stored(), ...patch })); tell(); };
+  // the server's language files, asked once per page. The settings never wait for them (the server may still be opening the base):
+  // when they change the language shown, the page is told as for a settings write
+  let asking: Promise<LanguagePack[]> | undefined;
+  const languages = () => (asking ??= (t.call('appLanguages', []) as Promise<LanguagePack[] | null>).then((l) => {
+    const before = view().uiLanguage;
+    packs = l ?? [];
+    if (view().uiLanguage !== before) tell();
+    return packs;
+  }, () => { asking = undefined; return []; }));
   const invalid = (): never => { throw new TypeError('bc:invalidArgument'); };
 
   // the channels the browser answers itself (channels.ts BROWSER), by CH key
   const mine: Record<string, (...a: any[]) => unknown> = {
-    getSettings: () => view(),
-    setLocale: (l: unknown) => update({ locale: l === 'system' || isUiLanguage(l) ? (l as AppSettings['locale']) : invalid() }),
+    getSettings: () => { void languages(); return view(); },
+    appLanguages: () => languages(),
+    setLocale: (l: unknown) => update({ locale: l === 'system' || isLanguageCode(l) ? l as string : invalid() }),
     setTheme: (v: unknown) => update({ theme: v === 'system' || v === 'light' || v === 'dark' ? v : invalid() }),
     setSetting: (k: unknown, v: unknown) => { if (typeof k !== 'string' || !KEYS.includes(k)) invalid(); update({ [k as string]: v }); },
     pickFolder: () => null,

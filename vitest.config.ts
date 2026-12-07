@@ -8,6 +8,7 @@ const exclude = [...configDefaults.exclude, '.worktrees/**', '.claude/**'];
 export default defineConfig({
   resolve: { alias: mdbReaderAlias },
   test: {
+    globalSetup: './tests/vitest-global-setup.ts', // the run's temporary folder, removed at the end
     environment: 'node', include: ['src/**/*.test.ts', 'tests/bench/**/*.test.ts', 'tests/spike/**/*.test.ts'], exclude, globals: true,
     // Many tests open real base files (lock, journal, synchronous=FULL; src/main, src/shared/expr/sql): under a full parallel run,
     // disk contention (and the Windows scan of new temp files), not a race, can push one past vitest's 5 s default.

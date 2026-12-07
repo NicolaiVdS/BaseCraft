@@ -4,6 +4,10 @@
     "language": {
       "label": "表示言語",
       "system": "システムの言語",
+      "add": "言語の追加…",
+      "filter": "言語ファイル",
+      "damaged": "{{name}} (破損したファイル)",
+      "unavailable": "この言語のファイルが見つからないか、破損しています。BaseCraft は英語で表示されます。",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "無視(I)"
     },
     "error": {
+      "badLanguageFile_name": "言語ファイルの名前は言語コードにしてください。たとえば、ウズベク語は uz.json です。",
+      "badLanguageFile_builtIn": "この言語は BaseCraft に既に含まれています。",
+      "badLanguageFile_content": "このファイルは破損しているか、BaseCraft で使用できる翻訳が含まれていません。何も追加されませんでした。",
       "busy": "データ ファイルは別のコンピューターで使用中です。しばらくしてからもう一度お試しください。",
       "fileDamaged": "データ ファイルを正しく読み取れませんでした。もう一度お試しください。再発する場合は、共有の設定 (OpLock 無効) を確認してもらうか、このファイルを単独で開いているコンピューターから最適化/修復を実行してください。",
       "dataFileInUse": "構造を変更できません: データ ファイルは {{detail}} が使用中です。ファイルを閉じてもらってから、もう一度お試しください。",
@@ -3760,6 +3767,8 @@
     "title": "テーブルのリンク",
     "ok": "リンク",
     "taken": "この名前はこのデータベースで既に使用されています",
+    "as": "リンク名",
+    "manager": { "remote": "ファイル内の名前" },
     "refreshed": "リンクを更新しました。",
     "confirmConvert": "「{{name}}」をローカル テーブルに変換しますか? データがこのデータベースにコピーされ、リンクは削除されます。",
     "confirmDelete": "「{{name}}」へのリンクを削除しますか? テーブルは {{path}} に残ります。",
@@ -3778,6 +3787,7 @@
     "error": {
       "unsupportedKind": "BaseCraft は次のテーブルをリンクできません: {{names}}。何も変更されていません。",
       "nameExists": "これらの名前はこのデータベースで既に使用されています: {{names}}。",
+      "nameInvalid": "次の名前は使用できません: {{names}}。",
       "missingTables": "これらのテーブルはファイルに存在しなくなりました: {{names}}。",
       "self": "データベースを自分自身にリンクすることはできません。",
       "readOnly": "データベースは読み取り専用で開かれています。"
@@ -4073,6 +4083,7 @@
     "intro": "ブラウザーが表示・使用できるものを選びます。一覧にないものは非公開のままです。",
     "appTitle": "タイトル",
     "startForm": "開始フォーム",
+    "baseStartForm": "(データベースの設定: {{name}})",
     "noStartForm": "(なし)",
     "published": "公開",
     "name": "名前",
@@ -4287,7 +4298,15 @@
     "params": "コードがクエリに渡す値: {{list}}",
     "before": "変換前",
     "after": "変換後(元のコードはコメントとして残ります)",
-    "publishNote": "保存済みクエリは、それを実行するオブジェクトと同じロールで、公開クエリに追加されます。",
+    "convertAll": "すべて変換...",
+    "planSummary": "変換: {{conversions}} · 新しい保存済みクエリ: {{queries}}",
+    "notConverted": "変換できない項目",
+    "queryPublished": "ブラウザーから実行できるロール: {{roles}}",
+    "everyAccount": "すべてのアカウント",
+    "stopped": "変換が停止しました。{{cause}} それまでに変換されたものは保持され、残りは一覧に表示されます。",
+    "openToAll": "次のクエリはデータを変更し、すべてのアカウントが実行できるようになります: {{list}}",
+    "afterSource": "変換後",
+    "queryUnpublished": "公開されません: このクエリを実行する公開オブジェクトはありません。",
     "apply": "変換",
     "cancel": "キャンセル",
     "queryKind": {
@@ -4320,7 +4339,7 @@
       "menu": "メニューコマンドを使用",
       "localWrite": "ローカルテーブルは Web では読み取り専用",
       "attachUpload": "添付ファイル: アップロード不可",
-      "notPublished": "未公開のオブジェクトを開く",
+      "notPublished": "未公開のオブジェクトを使用",
       "exportColumns": "エクスポートで省かれる列:"
     },
     "hint": {

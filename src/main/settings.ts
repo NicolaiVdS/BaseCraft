@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
 import type { AppSettings } from '../shared/api';
-import { isUiLanguage } from '../shared/i18n';
+import { isLanguageCode } from '../shared/i18n';
 import { isSortOrder } from '../shared/sort-orders';
 import { isRibbonCustom } from '../shared/ribbon-custom';
 import { DEFAULT_SETTINGS } from '../shared/settings-defaults';
@@ -24,7 +24,7 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 const objectName = (v: unknown): v is string => typeof v === 'string' && v.length <= 64 && !CONTROL.test(v);
 /** One check per key: a value that fails it is read as the key's default. */
 export const SETTING_CHECKS: { [K in keyof AppSettings]: (v: unknown) => v is AppSettings[K] } = {
-  locale: (v): v is AppSettings['locale'] => v === 'system' || isUiLanguage(v),
+  locale: (v): v is AppSettings['locale'] => v === 'system' || isLanguageCode(v),
   theme: (v): v is AppSettings['theme'] => v === 'system' || v === 'light' || v === 'dark',
   recentFiles: (v): v is string[] => Array.isArray(v) && v.every((p) => typeof p === 'string'),
   defaultFolder: (v): v is string => typeof v === 'string' && (v === '' || (v.length <= 4096 && !v.includes('\0') && isAbsolute(v))),

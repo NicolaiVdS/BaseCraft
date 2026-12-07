@@ -8,7 +8,7 @@ import type { ImportField, ImportPlan, ImportProgress, ImportResult, ImportSpec,
 import type { OdbcRequest } from './odbc';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource, BackEndPlan } from './access-import';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from './migrate';
-import type { UiLanguage } from './i18n';
+import type { LanguagePack } from './i18n';
 import type { AccessExportReport } from './access-write/model';
 import type { FieldType, NumberSize } from './field-types';
 import type { RecordSourceRef, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from './record-source';
@@ -50,14 +50,17 @@ export type LinkState = 'ok' | 'readOnly' | 'missingFile' | 'missingTable' | 'ne
  *  them (C4 R6: never a password), the server link dialog's prefill when it is relinked. */
 export interface LinkInfo { name: string; sourceId: string; kind: string; path: string; state: LinkState; holder?: LockInfo; stale?: boolean; risk?: LocationRisk; shared?: true;
   params?: Record<string, unknown>;
-  /** A server link: the table's name and schema on the server (G6, for the constraint script). */
+  /** The table's name in its file or on its server, when it differs from the link's (a server link always: G6, its schema too, for the constraint script). */
   remote?: string; schema?: string;
   /** Refresh Link of a server link that failed otherwise (a timeout, a refusal): the `bc:` error, its state cannotConnect. */
   error?: string }
-/** A file to link (R7): its kind and its linkable tables; `taken`: the front-end already uses that name (R2). An Access table (C2 R6):
+/** A table of a file to link and the name it gets here (0.9.1): `remote` is its name in the file. */
+export interface LinkPick { remote: string; name: string }
+/** A file to link (R7): its kind and its linkable tables; `taken`: the front-end already uses that name (R2), `free` then the name proposed
+ *  instead (Employees1); `takenNames`: every table, query and link name the front-end uses. An Access table (C2 R6):
  *  `skipped`, its columns BaseCraft does not link (attachments, OLE objects, multivalued, binary, Date/Time Extended); `unsupported`, the DesignErrorCode that
  *  keeps it from being linked. */
-export interface LinkFileInfo { kind: 'basecraft' | 'sqlite' | 'access'; tables: { name: string; taken: boolean; skipped?: string[]; unsupported?: string }[] }
+export interface LinkFileInfo { kind: 'basecraft' | 'sqlite' | 'access'; takenNames: string[]; tables: { name: string; taken: boolean; free?: string; skipped?: string[]; unsupported?: string }[] }
 /** A server's linkable tables (C4 Task 12) for its `key` (credentials) and `label`: `name`, the link name offered — R6's, else with 1, 2…
  *  appended (never one the front-end uses: `taken` stays false, the field is LinkForm's); `remote` and `schema`, the server's table;
  *  readOnly: no primary key; skipped: columns BaseCraft does not link; unsupported: the DesignErrorCode that keeps it from being linked. */
@@ -65,7 +68,7 @@ export interface ServerLinkInfo { key: string; label: string;
   tables: { name: string; remote: string; schema?: string; taken: boolean; readOnly: boolean; skipped?: string[]; unsupported?: string }[] }
 /** nameExists (R2) and missingTables (R9) list the names; self: the file is the front-end itself; unsupportedKind (C4 relink):
  *  tables the server holds that BaseCraft cannot link. */
-export type LinkResult = { ok: true } | { ok: false; reason: 'nameExists' | 'missingTables' | 'self' | 'readOnly' | 'unsupportedKind'; names: string[] };
+export type LinkResult = { ok: true } | { ok: false; reason: 'nameExists' | 'nameInvalid' | 'missingTables' | 'self' | 'readOnly' | 'unsupportedKind'; names: string[] };
 export interface ReconcileReport {
   addedTables: string[];
   removedTables: string[];
@@ -111,7 +114,8 @@ export type RowWriteResult =
 export type WriteConflict<V> = { ok: false; conflict: 'changed'; current: V; rowid?: RowRef /* the current row's reference (R8) */ } | { ok: false; conflict: 'deleted' };
 
 export interface AppSettings {
-  locale: 'system' | UiLanguage;
+  /** 'system', a built-in language, or the code of a language file (kept while its file is away: English is shown). */
+  locale: string;
   theme: 'system' | 'light' | 'dark';
   recentFiles: string[];
   defaultFolder: string; // '' : the Documents folder; else absolute
@@ -184,7 +188,7 @@ export const SETTING_KEYS = ['defaultFolder', 'newSortOrder', 'recentCount', 'op
   'ribbonCustom', 'formTemplate', 'reportTemplate', 'errorChecking', 'errorUnassociated', 'errorNewLabels', 'errorProperties', 'errorReport', 'errorShortcut', 'errorColor', 'interfaceZoom', 'previewZoom', 'trustedLocations', 'trustNetwork'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 /** What getSettings returns and settingsChanged carries: the settings and the language and region they resolve to. */
-export type SettingsView = AppSettings & { uiLanguage: UiLanguage; region: string };
+export type SettingsView = AppSettings & { uiLanguage: string; region: string };
 
 /** Compact and Repair (A6): sizes in bytes; `repaired`: the problems PRAGMA integrity_check found that the copy no longer has.
  *  `corrupt`: the base could not be copied, the original is untouched (its backup made first). */
@@ -298,6 +302,8 @@ export const CH = {
   setZoomOverride: 'bc:app:setZoomOverride',
   setLocale: 'bc:app:setLocale',
   setTheme: 'bc:app:setTheme',
+  appLanguages: 'bc:app:languages', // the languages read from files, with their texts
+  appAddLanguage: 'bc:app:addLanguage', // a language file chosen in the system dialog (bc:badLanguageFile|name, |builtIn, |content)
   setSetting: 'bc:app:setSetting', // one of SETTING_KEYS, validated key by key (bc:invalidArgument)
   appTrust: 'bc:app:trust', // the Trust Center page: the administrator's trusted folders, how many approvals this user has
   appClearApprovals: 'bc:app:clearApprovals',
@@ -514,6 +520,10 @@ export interface BasecraftApi {
     setZoomOverride(percent: number | null): Promise<void>;
     setLocale(l: AppSettings['locale']): Promise<void>;
     setTheme(t: AppSettings['theme']): Promise<void>;
+    /** The languages of the language files, the damaged ones with no texts. */
+    languages(): Promise<LanguagePack[]>;
+    /** Adds a language file chosen in the system dialog and switches to it: its code, or null when cancelled. */
+    addLanguage(): Promise<string | null>;
     setSetting<K extends SettingKey>(k: K, v: AppSettings[K]): Promise<void>;
     /** A folder chosen in the system dialog, or null when cancelled. */
     pickFolder(): Promise<string | null>;
@@ -829,7 +839,7 @@ export interface BasecraftApi {
     /** first (C2 R10): the file picker's filter shown first. */
     pick(first?: LinkFileInfo['kind'] | 'text' | 'excel'): Promise<string | null>;
     inspect(path: string): Promise<LinkFileInfo>;
-    create(path: string, names: string[]): Promise<LinkResult>;
+    create(path: string, tables: LinkPick[]): Promise<LinkResult>;
     list(): Promise<LinkInfo[]>;
     refresh(names: string[]): Promise<LinkInfo[]>;
     relink(names: string[], path: string): Promise<LinkResult>;

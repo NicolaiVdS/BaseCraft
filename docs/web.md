@@ -91,8 +91,9 @@ Environment variables for secrets go in `/etc/basecraft/env` (mode 600): `BASECR
 
 1. Build the base as usual in BaseCraft (desktop): tables linked to PostgreSQL or SQL Server (External Data), forms, reports, queries, macros, Python.
 2. **File > Save As > Publish for web.** The dialog lists the objects of the base and, for each, who may use it (roles). A form brings what it needs (subforms, row sources, charts, reports, macros, procedures): the dialog checks this *closure* and tells what is missing. A *web-readiness report* lists what the web refuses (raw SQL text, file dialogs, local paths, SendObject...).
-3. The dialog writes the whitelist into a `.basecraftr` file. Copy that file to the server (`data/` for Docker).
-4. Restart the server (`docker compose restart basecraft`, `systemctl restart basecraft-web`). Sessions open at that time finish on the old version.
+3. **Start form**: the form that opens after the sign-in. When none is chosen, it is the database's own (Options > Current Database > Display Form), if it is published to the account. A published `AutoExec` macro runs after it, as on the desktop.
+4. The dialog writes the whitelist into a `.basecraftr` file. Copy that file to the server (`data/` for Docker).
+5. Restart the server (`docker compose restart basecraft`, `systemctl restart basecraft-web`). Sessions open at that time finish on the old version.
 
 At start the server checks the whitelist against the base again: errors stop it (it prints why), warnings are printed. A base with **no whitelist is not served** (nothing is public by default).
 
@@ -244,6 +245,7 @@ Order of precedence: command line, then environment variable, then the JSON conf
 | `exportFormulaGuard` | `true` | text cells starting with `= + - @` get an apostrophe in CSV, XML and HTML exports |
 | `dbUser`, `dbPassword` | none | the service account (application accounts); `BASECRAFT_WEB_DB_USER`, `BASECRAFT_WEB_DB_PASSWORD`. Never on the command line |
 | `dev`, `token` | off | development only: a shared token instead of accounts. Never in production |
+| `languages` | none | a folder of [language files](translating.md), offered in each browser's Options besides the built-in languages; read when the server starts |
 | `client`, `python`, `worker`, `tokenFile` | next to the server | where the browser client, Pyodide, the worker and the dev token file are |
 
 `--region`-style locale, language and number formats follow each browser user; the server's `region` is only the default.

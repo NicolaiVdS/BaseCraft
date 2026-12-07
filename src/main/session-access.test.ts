@@ -6,7 +6,7 @@ import { createBaseFile, openBaseFile } from './db/file-format';
 import type { RiskProbe } from './db/location-risk';
 import { createTable } from './db/schema';
 import { ReadOnlyError, Session, type SessionDeps } from './session';
-import { f, t } from '../shared/test-fixtures';
+import { f, own, t } from '../shared/test-fixtures';
 import { ACCESS_PASSWORD } from '../../tests/fixtures/access/expected';
 import { hasAccess } from './import/access-export';
 
@@ -29,7 +29,7 @@ const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:\\Users\\x', 
 const deps: SessionDeps = { appVersion: '0.0.0', region: 'fr-FR', probe, lockDeps: { now: () => 0 }, sessionId: 'a' };
 const open = (p: string) => { const x = Session.open(p, deps); opened.push(x); return x; };
 const def = (sql: string) => ({ formatVersion: '1.0', sql });
-const link = () => expect(s.createLinks(access, ['Clients', 'Commandes'])).toEqual({ ok: true });
+const link = () => expect(s.createLinks(access, own(['Clients', 'Commandes']))).toEqual({ ok: true });
 
 beforeEach(() => {
   dir = fs.realpathSync.native(fs.mkdtempSync(join(os.tmpdir(), 'bcaccess-')));
@@ -117,7 +117,7 @@ describe('Access sources in the session (C2 Task 3)', () => {
   });
 
   it('a table gone from the file is missingTable, the others still read', async () => {
-    expect(s.createLinks(access, ['Clients', 'Divers'])).toEqual({ ok: true });
+    expect(s.createLinks(access, own(['Clients', 'Divers']))).toEqual({ ok: true });
     s.close();
     const db = openBaseFile(fe, 'write', '0.0.0').db;
     db.prepare(`UPDATE bc_links SET remote_name = 'Absente' WHERE name = 'Divers'`).run();
@@ -133,7 +133,7 @@ describe('Access sources in the session (C2 Task 3)', () => {
     expect(() => s.inspectLinkFile(protectedCopy)).toThrow('|needsPassword|');
     expect(s.unlockAccess(protectedCopy, ACCESS_PASSWORD, true)).toBe(true);
     expect(s.inspectLinkFile(protectedCopy).tables.map((x) => x.name)).toEqual(['Clients', 'Commandes', 'Divers']);
-    expect(s.createLinks(protectedCopy, ['Divers'])).toEqual({ ok: true });
+    expect(s.createLinks(protectedCopy, own(['Divers']))).toEqual({ ok: true });
     expect((await s.page('Divers', { offset: 0, limit: 1 })).rows).toHaveLength(1);
     s.close();
     expect(readFileSync(fe).includes(Buffer.from(ACCESS_PASSWORD, 'utf8'))).toBe(false);

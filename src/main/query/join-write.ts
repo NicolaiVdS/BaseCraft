@@ -95,7 +95,7 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
       const i = plan.findIndex((w) => sameOrigin(c.origin, w.table));
       const id = i === 0 ? rowid : i < 0 || at === 'ambiguous' ? undefined : at[i];
       if (id === undefined) continue;
-      const s = db.prepare(`SELECT ${quoteIdent(c.origin!.field)} FROM ${quoteIdent(plan[i].table)} WHERE rowid = ?`);
+      const s = db.prepare(`SELECT ${quoteIdent(c.origin!.field)} FROM ${quoteIdent(designOf(level, plan[i]).name)} WHERE rowid = ?`);
       s.setReturnArrays(true);
       out.push([c.name, id === null ? null : ((s.get(id) as unknown as SqlValue[] | undefined)?.[0] ?? null)]);
     }

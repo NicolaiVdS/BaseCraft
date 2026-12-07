@@ -16,7 +16,7 @@ export const SERVED = [
   'baseStartup', 'baseSortOrder', 'baseNavOptions', 'baseTheme', 'resourcesList', 'resourcesGet',
 ] as const;
 export const ENTRY = ['rowsInsert', 'rowsUpdate', 'rowsDelete', 'sourcesSave', 'queriesActionCount', 'queriesRunAction', 'attRemove'] as const;
-export const SERVER = ['baseState', 'baseOpenFailure', 'appInfo', 'appLicenses', 'appTrust', 'themesList'] as const;
+export const SERVER = ['baseState', 'baseOpenFailure', 'appInfo', 'appLicenses', 'appTrust', 'themesList', 'appLanguages'] as const;
 export const BROWSER = [
   'getSettings', 'setLocale', 'setTheme', 'setSetting', 'pickFolder', 'openExternal', 'openHyperlink', 'appSetIcon', 'edit', 'beep',
   'setZoomOverride', 'appWriteClipboard', 'appReadClipboard', 'spellCheck', 'spellPrepare', 'closeAllowed', 'closeAck', 'linksCanRemember',
@@ -33,6 +33,7 @@ export const LATER = [
 export const REFUSED = [
   'reportsMailPdf', 'exchangeExportExcelTo', // mail (SendObject) and a path on the server: never on the web
   'attSaveTo', // a path on the server
+  'appAddLanguage', // the server's administrator adds language files (--languages)
   'appClearApprovals', 'baseCreate', 'baseOpen', 'baseClose', 'baseTakeOverLock', 'tablesSave', 'tablesRename', 'tablesDrop', 'tablesSaveColumnWidths', 'tablesSaveSheetLayout',
   'tablesDataMacros', 'tablesSaveDataMacros', 'tablesCopy', 'tablesAppend', 'relationsSave', 'relationsDelete', 'relationsSaveLayout',
   'importPick', 'importPreview', 'importRun', 'linkText', 'linkExcel', 'importExcelPick', 'importExcelPreview', 'importExcelRun', 'importSpecs', 'importSaveSpec', 'importDeleteSpec',

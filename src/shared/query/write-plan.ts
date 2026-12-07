@@ -64,9 +64,9 @@ export function writePlan(sources: BoundSource[], from: FromItem[], refs: Map<Ex
   return order.map((i) => {
     const s = sources[i], p = parentOf.get(i);
     const computed = s.design!.fields.filter((x) => serverComputed(x.props)).map((x) => x.name);
-    if (!p) return { table: s.design!.name, alias: s.alias, role: 'key', readOnly: computed };
+    if (!p) return { table: s.name, alias: s.alias, role: 'key', readOnly: computed };
     const joined = p.fields.filter((x, j) => p.fields.findIndex((y) => sameName(x, y)) === j);
     const readOnly = [...joined, ...computed.filter((x) => !joined.some((y) => sameName(x, y)))];
-    return { table: s.design!.name, alias: s.alias, role: 'one', readOnly, parent: { via: p.via, pairs: p.pairs } };
+    return { table: s.name, alias: s.alias, role: 'one', readOnly, parent: { via: p.via, pairs: p.pairs } };
   });
 }

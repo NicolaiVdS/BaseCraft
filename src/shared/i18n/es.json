@@ -4,6 +4,10 @@
     "language": {
       "label": "Idioma de la interfaz",
       "system": "Idioma del sistema",
+      "add": "Agregar un idioma…",
+      "filter": "Archivos de idioma",
+      "damaged": "{{name}} (archivo dañado)",
+      "unavailable": "El archivo de este idioma falta o está dañado: BaseCraft se muestra en inglés.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "Omitir"
     },
     "error": {
+      "badLanguageFile_name": "El nombre de un archivo de idioma es el código del idioma, por ejemplo uz.json para el uzbeko.",
+      "badLanguageFile_builtIn": "BaseCraft ya tiene este idioma.",
+      "badLanguageFile_content": "Este archivo está dañado o no contiene ninguna traducción que BaseCraft pueda usar. No se ha agregado nada.",
       "busy": "Otro puesto de trabajo está usando el archivo de datos. Vuelva a intentarlo en un momento.",
       "fileDamaged": "No se pudo leer correctamente el archivo de datos. Vuelva a intentarlo; si el problema persiste, haga revisar el recurso compartido (bloqueos oportunistas desactivados) o ejecute Compactar y reparar desde un puesto que lo tenga abierto en exclusiva.",
       "dataFileInUse": "No se puede modificar la estructura: el archivo de datos lo está usando {{detail}}. Pídales que lo cierren y vuelva a intentarlo.",
@@ -3806,6 +3813,8 @@
     "title": "Vincular tablas",
     "ok": "Vincular",
     "taken": "Nombre ya usado en esta base de datos",
+    "as": "vinculada como",
+    "manager": { "remote": "Nombre en el archivo" },
     "refreshed": "Vínculo actualizado.",
     "confirmConvert": "¿Desea convertir “{{name}}” en una tabla local? Los datos se copian en esta base de datos y se quita el vínculo.",
     "confirmDelete": "¿Desea eliminar el vínculo con “{{name}}”? La tabla permanece en {{path}}.",
@@ -3824,6 +3833,7 @@
     "error": {
       "unsupportedKind": "BaseCraft no puede vincular estas tablas: {{names}}. No se cambió nada.",
       "nameExists": "Estos nombres ya se usan en esta base de datos: {{names}}.",
+      "nameInvalid": "Estos nombres no son válidos: {{names}}.",
       "missingTables": "Estas tablas ya no están en el archivo: {{names}}.",
       "self": "Una base de datos no se puede vincular consigo misma.",
       "readOnly": "La base de datos está abierta en modo de solo lectura."
@@ -4119,6 +4129,7 @@
     "intro": "Elija lo que un navegador puede ver y usar. Lo que no figura en la lista permanece privado.",
     "appTitle": "Título",
     "startForm": "Formulario de inicio",
+    "baseStartForm": "(el de la base de datos: {{name}})",
     "noStartForm": "(ninguno)",
     "published": "Publicado",
     "name": "Nombre",
@@ -4333,7 +4344,15 @@
     "params": "Valores que el código pasa a la consulta: {{list}}",
     "before": "Antes",
     "after": "Después (el original se conserva como comentario)",
-    "publishNote": "La consulta guardada se añade a las consultas publicadas, para los mismos roles que el objeto que la ejecuta.",
+    "convertAll": "Convertir todo...",
+    "planSummary": "Conversiones: {{conversions}} · Nuevas consultas guardadas: {{queries}}",
+    "notConverted": "No se puede convertir",
+    "queryPublished": "Puede ejecutarse desde un navegador por: {{roles}}",
+    "everyAccount": "todas las cuentas",
+    "stopped": "La conversión se detuvo. {{cause}} Lo convertido antes se conserva, y la lista muestra lo que queda.",
+    "openToAll": "Estas consultas modifican datos y todas las cuentas podrán ejecutarlas: {{list}}",
+    "afterSource": "Después",
+    "queryUnpublished": "No publicada: ningún objeto publicado ejecuta esta consulta.",
     "apply": "Convertir",
     "cancel": "Cancelar",
     "queryKind": {
@@ -4366,7 +4385,7 @@
       "menu": "Usa un comando de menú",
       "localWrite": "Tabla local de solo lectura en la web",
       "attachUpload": "Datos adjuntos: no se pueden subir",
-      "notPublished": "Abre un objeto no publicado",
+      "notPublished": "Usa un objeto no publicado",
       "exportColumns": "La exportación omite columnas:"
     },
     "hint": {

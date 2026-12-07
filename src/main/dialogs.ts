@@ -42,6 +42,15 @@ export async function pickFolder(dir: string, seam = 'BASECRAFT_E2E_FOLDER_PATH'
   return r.canceled ? null : (r.filePaths[0] ?? null);
 }
 
+/** A language file (Options); `name`: the filter's label. */
+export async function pickLanguagePath(dir: string, name: string): Promise<string | null> {
+  if (e2e()) return process.env.BASECRAFT_E2E_LANGUAGE_PATH ?? null;
+  const opts = { defaultPath: dir, filters: [{ name, extensions: ['json'] }], properties: ['openFile' as const] };
+  const win = BrowserWindow.getFocusedWindow();
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  return r.canceled ? null : (r.filePaths[0] ?? null);
+}
+
 /** Fichier texte à importer ; `names` : libellés des filtres (langue de l'interface). */
 export async function pickImportPath(names: { text: string; all: string }): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_IMPORT_PATH ?? null;

@@ -340,6 +340,9 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 /* what is said of a table: right under its name, not between two tables */
 .link-notes { margin: 0 0 8px 19px; font-size: 12px; }
 .link-notes p { margin: 0; }
+.link-as { margin: 0 0 8px 19px; font-size: 13px; }
+.link-as label { display: inline-flex; align-items: center; gap: 6px; }
+.link-as .modal-error { display: block; margin-top: 2px; }
 /* a file path has no space to break at: without this it widens the dialog and brings a horizontal scrollbar */
 .path-text { overflow-wrap: anywhere; }
 .ltm-table { border-collapse: collapse; margin-bottom: var(--bc-space-4); }

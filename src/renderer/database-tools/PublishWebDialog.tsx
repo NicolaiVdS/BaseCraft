@@ -9,6 +9,7 @@ import { EXPORT_FORMATS, emptyWebApp, parseWebApp, sameName, type ExportFormat, 
 import type { DepKind } from './dependencies';
 import { loadDepWorld } from './load-world';
 import { closure, defaultApp, readiness, type WebWorld } from './web-publish';
+import { unionRoles } from './web-convert';
 import type { ReadyWorld } from './web-ready';
 import { ConstraintsPanel, WebReadyPanel, loadReadyWorld } from './WebReadyPanel';
 import './database-tools.css';
@@ -59,11 +60,11 @@ function toApp(world: WebWorld, entries: Entries, title: string, startForm: stri
 }
 
 export async function publishWebDialog(modal: ModalApi, current: WebApp | null, opts: { serve?: boolean } = {}): Promise<WebApp | null> {
-  const world = await loadWebWorld();
-  return modal.custom<WebApp>((close) => <PublishWebView world={world} initial={current ?? defaultApp(world)} onDone={close} serve={!!opts.serve} />, { titleKey: 'webpublish.dialogTitle' });
+  const [world, startup] = await Promise.all([loadWebWorld(), api.base.startup()]);
+  return modal.custom<WebApp>((close) => <PublishWebView world={world} baseStart={startup.startupForm} initial={current ?? defaultApp(world)} onDone={close} serve={!!opts.serve} />, { titleKey: 'webpublish.dialogTitle' });
 }
 
-function PublishWebView({ world: first, initial, onDone, serve }: { world: ReadyWorld; initial: WebApp; onDone(a: WebApp | null): void; serve: boolean }) {
+function PublishWebView({ world: first, baseStart, initial, onDone, serve }: { world: ReadyWorld; baseStart: string; initial: WebApp; onDone(a: WebApp | null): void; serve: boolean }) {
   const { t } = useTranslation();
   const [world, setWorld] = useState<ReadyWorld>(first);
   const [entries, setEntries] = useState<Entries>(() => toEntries(world, initial));
@@ -72,6 +73,7 @@ function PublishWebView({ world: first, initial, onDone, serve }: { world: Ready
   const set = (k: Kind, name: string, patch: Partial<Entry>) => setEntries((x) => ({ ...x, [key(k, name)]: { ...x[key(k, name)]!, ...patch } }));
   const app = useMemo(() => toApp(world, entries, title, startForm), [world, entries, title, startForm]);
   const issues = useMemo(() => readiness(world, app), [world, app]);
+  const ownStart = app.forms.find((f) => sameName(f.name, baseStart)); // what the browsers open when none is chosen here
   const blocked = issues.some((i) => i.level === 'error');
   const addRequired = () => {
     const picked = (['form', 'report', 'macro', 'query'] as const).flatMap((k) => listOf(app, k).map((e) => ({ kind: k, name: e.name })));
@@ -95,7 +97,7 @@ function PublishWebView({ world: first, initial, onDone, serve }: { world: Ready
         <label>{t('webpublish.appTitle')} <input type="text" data-testid="pw-title" data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>{t('webpublish.startForm')}
           <select data-testid="pw-start" value={startForm} onChange={(e) => setStartForm(e.target.value)}>
-            <option value="">{t('webpublish.noStartForm')}</option>
+            <option value="">{ownStart ? t('webpublish.baseStartForm', { name: ownStart.name }) : t('webpublish.noStartForm')}</option>
             {app.forms.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
           </select>
         </label>
@@ -132,11 +134,18 @@ function PublishWebView({ world: first, initial, onDone, serve }: { world: Ready
       <p className="muted">{t('webpublish.rolesHint')}</p>
       {serverTables.length > 0 && <p className="dbt-issue dbt-warning" data-testid="pw-server-tables">{t('serve.serverTables', { tables: serverTables.join(', ') })}</p>}
       <p className="muted" data-testid="pw-action-note">{t('webpublish.actionNote')}</p>
-      <WebReadyPanel world={world} app={app} onChanged={async (_w, q) => {
+      <WebReadyPanel world={world} app={app} onChanged={async (run) => {
         const w = await loadWebWorld();
         setWorld(w);
-        // the new saved query is published to the roles of the object that runs it; the entries of the others stay as they are
-        setEntries((x) => { const n = { ...toEntries(w, emptyWebApp()), ...x }; if (q) n[key('query', q.name)] = { ...n[key('query', q.name)]!, on: true, roles: q.roles.join(', '), keep: { ...n[key('query', q.name)]!.keep, qkind: q.kind } }; return n; });
+        // a saved query that converted objects now run is published to their roles, beside those it already had; the entries of the others stay as they are
+        setEntries((x) => {
+          const n = { ...toEntries(w, emptyWebApp()), ...x };
+          for (const q of run) {
+            const e = n[key('query', q.name)]!;
+            n[key('query', q.name)] = { ...e, on: true, roles: (e.on ? unionRoles(parseRoles(e.roles), q.roles) : q.roles).join(', '), keep: { ...e.keep, qkind: q.kind } };
+          }
+          return n;
+        });
       }} />
       <ConstraintsPanel world={world} app={app} />
       <section data-testid="pw-issues">

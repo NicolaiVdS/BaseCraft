@@ -4,6 +4,10 @@
     "language": {
       "label": "界面语言",
       "system": "系统语言",
+      "add": "添加语言…",
+      "filter": "语言文件",
+      "damaged": "{{name}}（文件已损坏）",
+      "unavailable": "此语言的文件缺失或已损坏：BaseCraft 以英语显示。",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "忽略(I)"
     },
     "error": {
+      "badLanguageFile_name": "语言文件的名称必须是语言代码，例如乌兹别克语为 uz.json。",
+      "badLanguageFile_builtIn": "BaseCraft 已包含此语言。",
+      "badLanguageFile_content": "此文件已损坏，或不包含 BaseCraft 可用的翻译。未添加任何内容。",
       "busy": "数据文件正被另一台工作站占用。请稍后重试。",
       "fileDamaged": "无法正确读取数据文件。请重试；如果问题再次出现，请检查共享设置（关闭机会锁），或在单独打开该文件的工作站上运行压缩和修复。",
       "dataFileInUse": "无法修改结构：数据文件正由 {{detail}} 使用。请让他们关闭该文件，然后重试。",
@@ -3760,6 +3767,8 @@
     "title": "链接表",
     "ok": "链接",
     "taken": "此数据库中已使用该名称",
+    "as": "链接名称",
+    "manager": { "remote": "文件中的名称" },
     "refreshed": "链接已刷新。",
     "confirmConvert": "要将“{{name}}”转换为本地表吗？数据将复制到此数据库中，并删除该链接。",
     "confirmDelete": "要删除到“{{name}}”的链接吗？该表仍保留在 {{path}} 中。",
@@ -3778,6 +3787,7 @@
     "error": {
       "unsupportedKind": "BaseCraft 无法链接这些表：{{names}}。未更改任何内容。",
       "nameExists": "此数据库中已使用这些名称：{{names}}。",
+      "nameInvalid": "这些名称无效：{{names}}。",
       "missingTables": "这些表已不在文件中：{{names}}。",
       "self": "数据库不能链接到自身。",
       "readOnly": "数据库以只读方式打开。"
@@ -4073,6 +4083,7 @@
     "intro": "选择浏览器可以查看和使用的内容。未列出的内容保持私有。",
     "appTitle": "标题",
     "startForm": "启动窗体",
+    "baseStartForm": "（数据库的设置：{{name}}）",
     "noStartForm": "(无)",
     "published": "已发布",
     "name": "名称",
@@ -4287,7 +4298,15 @@
     "params": "代码传给查询的值：{{list}}",
     "before": "转换前",
     "after": "转换后（原代码保留为注释）",
-    "publishNote": "已保存的查询会添加到已发布的查询中，角色与运行它的对象相同。",
+    "convertAll": "全部转换...",
+    "planSummary": "转换：{{conversions}} · 新的已保存查询：{{queries}}",
+    "notConverted": "无法转换",
+    "queryPublished": "可从浏览器运行此查询的角色：{{roles}}",
+    "everyAccount": "所有帐户",
+    "stopped": "转换已停止。{{cause}} 之前已转换的内容会保留，列表会显示剩余内容。",
+    "openToAll": "以下查询会更改数据，所有帐户都可以运行它们：{{list}}",
+    "afterSource": "转换后",
+    "queryUnpublished": "未发布：没有已发布的对象运行此查询。",
     "apply": "转换",
     "cancel": "取消",
     "queryKind": {
@@ -4320,7 +4339,7 @@
       "menu": "使用菜单命令",
       "localWrite": "本地表在网页上为只读",
       "attachUpload": "附件：不能上传",
-      "notPublished": "打开未发布的对象",
+      "notPublished": "使用未发布的对象",
       "exportColumns": "导出省略的列："
     },
     "hint": {

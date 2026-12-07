@@ -238,7 +238,7 @@ test('links in the Runtime: the datasheet saves to the data file, Refresh Link o
     const outcomes = await page.evaluate(async (p) => {
       const l = (window as unknown as Win).basecraft.links;
       const settle = (x: Promise<unknown>) => x.then(() => 'resolved', () => 'rejected');
-      return [await settle(l.create(p, ['Commandes'])), await settle(l.relink(['Clients'], p)), await settle(l.convert('Clients')), await settle(l.refresh(['Clients']))];
+      return [await settle(l.create(p, [{ remote: 'Commandes', name: 'Commandes' }])), await settle(l.relink(['Clients'], p)), await settle(l.convert('Clients')), await settle(l.refresh(['Clients']))];
     }, data);
     expect(outcomes).toEqual(['rejected', 'rejected', 'rejected', 'resolved']);
   } finally {

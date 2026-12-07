@@ -13,7 +13,8 @@ import type { AccessImportResult } from '../shared/access-import';
 import { logLabels } from '../shared/autocorrect/labels';
 import { MAX_EXCEL_ROWS } from '../shared/exchange';
 import { sheetName } from '../shared/export-format';
-import { isUiLanguage, resolveUiLanguage } from '../shared/i18n';
+import { isLanguageCode, isUiLanguage, resolveUiLanguage, type LanguagePack } from '../shared/i18n';
+import { fileCatalog } from '../shared/i18n/language-file';
 import { catalogs } from '../shared/i18n/catalogs';
 import { regionTag } from '../shared/locale-format';
 import { readNavOptions } from '../shared/nav-view';
@@ -32,11 +33,11 @@ import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type 
 import { DbHost, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
 import { accessBuildScript, accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
-import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
+import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, objectKind, objectKindOrAll, pageRequest, relation,
+  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
   relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
@@ -47,6 +48,7 @@ import { setWindowIcon } from './window-icon';
 import { addRecentFile, dialogDir, lastBaseToOpen, loadSettings, saveSettings, type AppSettings } from './settings';
 import { inBaseFolder, readLinkedPictures } from './linked-picture';
 import { readThmx } from './thmx';
+import { addLanguage, readLanguages } from './languages';
 import { readUserThemes, removeUserTheme, saveUserTheme } from './user-themes';
 import { CredentialStore, refusedKey } from './credentials';
 import { ServeManager } from './serve/serve-manager';
@@ -81,8 +83,10 @@ const trustCfg = (): TrustConfig => effectiveTrust(trustConfig, settings.trusted
 let credentials: CredentialStore;
 
 const region = () => regionTag(process.env.BASECRAFT_REGION ?? app.getSystemLocale());
-const uiLanguage = () => resolveUiLanguage(settings.locale, region());
-const catalog = () => catalogs[uiLanguage()];
+/** The languages of the language files, read when the application starts and after one is added. */
+let languages: LanguagePack[] = [];
+const uiLanguage = () => resolveUiLanguage(settings.locale, region(), languages.filter((p) => p.texts).map((p) => p.code));
+const catalog = () => { const l = uiLanguage(); return isUiLanguage(l) ? catalogs[l] : fileCatalog(languages.find((p) => p.code === l)!); };
 /** What an import writes into the base, in the interface language (as Access does). */
 const importTexts = (): ImportTexts => {
   const c = catalog();
@@ -591,6 +595,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   void clearMailDrafts();
   dir = app.getPath('userData');
   settings = loadSettings(dir);
+  const languageDirs = [join(dir, 'languages'), join(dirname(process.env.APPIMAGE ?? app.getPath('exe')), 'languages')];
+  languages = readLanguages(languageDirs);
   approvals = new ApprovalStore(join(dir, 'trust.json'));
   credentials = new CredentialStore(join(dir, 'credentials.json'), safeStorage);
   // E2E only (unpackaged + BASECRAFT_E2E=1): the tests' trusted folders replace the system file.
@@ -622,8 +628,17 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     mainWindow()?.webContents.setZoomFactor(zoomFactor());
   });   // read at each start: the zoom applies
   handle(CH.setLocale, (l) => {
-    if (l !== 'system' && !isUiLanguage(l)) throw new Error('Invalid locale');
+    if (l !== 'system' && !isLanguageCode(l)) throw new Error('Invalid locale');
     update({ locale: l as AppSettings['locale'] });
+  });
+  handle(CH.appLanguages, () => languages);
+  handle(CH.appAddLanguage, async () => {
+    const p = await pickLanguagePath(app.getPath('downloads'), catalog().app.language.filter);
+    if (!p) return null;
+    const code = addLanguage(languageDirs[0]!, p);
+    languages = readLanguages(languageDirs);
+    update({ locale: code });
+    return code;
   });
   handle(CH.setTheme, (t) => {
     if (!['system', 'light', 'dark'].includes(t as string)) throw new Error('Invalid theme');
@@ -743,6 +758,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     dir: join(dir, 'web-serve'), appVersion: app.getVersion(), region: region(),
     clientDir: app.isPackaged ? join(process.resourcesPath, 'web-client') : join(__dirname, '../../out-web/client'),
     pythonDir: app.isPackaged ? join(process.resourcesPath, 'python') : join(__dirname, '../../build/python'),
+    languages: () => languages,
     // the browsers' calls follow the open data process (a Stop restarts it) and only for the base that was served
     link: () => { const h = host; if (!h) return null; const path = h.opened.path; return { path, state: () => host?.state ?? h.state, call: (m, a) => { if (!host || host.opened.path !== path) throw new Error('bc:noBase'); return (host.session as unknown as Record<string, (...x: unknown[]) => Promise<unknown>>)[m]!(...a); } }; },
     onRemoteWrite: () => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.baseDataChanged); },
@@ -999,7 +1015,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return p;
   });
   handle(CH.linksInspect, (p) => need().inspectLinkFile(linkPath(p, chosenLinks)));
-  handle(CH.linksCreate, (p, n) => { const path = linkPath(p, chosenLinks); const names = nameList(n); return tableOp(() => need().createLinks(path, names)); });
+  handle(CH.linksCreate, (p, n) => { const path = linkPath(p, chosenLinks); const picks = linkPicks(n); return tableOp(() => need().createLinks(path, picks)); });
   handle(CH.linksList, () => need().listLinks());
   handle(CH.linksRefresh, (n) => need().refreshLinks(nameList(n)));
   handle(CH.linksRelink, (n, p) => { const names = nameList(n); const path = linkPath(p, chosenLinks); return tableOp(() => need().relink(names, path)); });

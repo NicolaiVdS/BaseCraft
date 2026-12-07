@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import net from 'node:net';
 import { saveObject } from '../../src/main/db/objects';
 import { createTable } from '../../src/main/db/schema';
+import { saveStartupOptions, startupOptions } from '../../src/main/db/startup';
 import { saveWebApp } from '../../src/main/db/web-app';
 import { emptyWebApp } from '../../src/shared/web-app';
 import { f, t } from '../../src/shared/test-fixtures';
@@ -16,7 +17,10 @@ test('serves a local base to a browser: sign in, edit, both ways, unpublished re
     createTable(db, t('Secret', [f('Code', 'shortText')]));
     db.exec("INSERT INTO Items (Name) VALUES ('first'); INSERT INTO Secret (Code) VALUES ('x')");
     saveObject(db, 'query', 'Q_Upd', { formatVersion: '1.0', sql: "UPDATE Items SET Name = 'by action'" }, null);
-    saveWebApp(db, { ...emptyWebApp(), title: 'Serve', tables: [{ name: 'Items', read: ['*'], insert: ['*'], update: ['*'], delete: ['*'] }] });
+    // the base's own startup form (Options > Current Database), none chosen in Publish for web
+    saveObject(db, 'form', 'Home', { formatVersion: '1.0', recordSource: null, props: {}, sections: [{ kind: 'detail', height: 2000, props: {}, controls: [{ kind: 'label', name: 'Hello', left: 300, top: 300, width: 3000, height: 340, props: { Caption: 'Welcome here' } }] }] } as never, null);
+    saveStartupOptions(db, { ...startupOptions(db), startupForm: 'Home' });
+    saveWebApp(db, { ...emptyWebApp(), title: 'Serve', forms: [{ name: 'Home', roles: ['*'], rights: { edit: false, add: false, delete: false } }], tables: [{ name: 'Items', read: ['*'], insert: ['*'], update: ['*'], delete: ['*'] }] });
   });
   const { app, page } = await launchApp({ args: [base] });
   const chromePath = chromium.executablePath();
@@ -48,6 +52,11 @@ test('serves a local base to a browser: sign in, edit, both ways, unpublished re
     await web.locator('#b').click();
     await web.waitForURL((u) => u.pathname === '/');
     await expect(web.getByTestId('web-session-bar')).toContainText('ana');
+    await expect(web.getByText('Welcome here')).toBeVisible(); // the startup form opens in the browser as on the desktop
+    // a browser uses the base, it never designs it: no design tab, though the desktop serves the base it designs
+    await expect(web.getByTestId('ribbon-tab-home')).toBeVisible();
+    for (const tab of ['create', 'externalData', 'databaseTools']) await expect(web.getByTestId(`ribbon-tab-${tab}`)).toHaveCount(0);
+    await expect(page.getByTestId('serve-panel')).toBeVisible();
     const wb = <T,>(fn: string) => web.evaluate(fn) as Promise<T>;
     await expect.poll(() => wb<number>("window.basecraft.rows.count('Items')")).toBe(1);
 

@@ -14,7 +14,7 @@ import { ReadOnlyError, Session, type SessionDeps } from './session';
 import { expectedValues } from './ipc-validate';
 import { defaultSpec } from '../shared/import-text';
 import { localeInfo } from '../shared/locale-format';
-import { clients, f, t } from '../shared/test-fixtures';
+import { clients, f, own, t } from '../shared/test-fixtures';
 import type { ImportTexts } from './import/text-import';
 import type { SaveTableRequest, SessionState } from '../shared/api';
 import { DEFAULT_STARTUP } from '../shared/startup';
@@ -124,7 +124,7 @@ describe('linked tables in the session (C1 Task 3)', () => {
     const b = new DatabaseSync(blobs);
     b.exec(`CREATE TABLE B (id INTEGER PRIMARY KEY, n INTEGER, b BLOB); INSERT INTO B VALUES (1, 1, x'0102')`);
     b.close();
-    expect(s.createLinks(blobs, ['B'])).toMatchObject({ ok: true });
+    expect(s.createLinks(blobs, own(['B']))).toMatchObject({ ok: true });
     const record = async () => {
       const names = s.tableDesign('B').fields.map((x) => x.name);
       const row = (await s.page('B', { offset: 0, limit: 1 })).rows[0]!;
@@ -389,9 +389,9 @@ describe('link operations (C1 Task 5)', () => {
 
   it('inspect lists real tables only', () => { // Review Focus 5
     const before = readFileSync(other);
-    expect(s.inspectLinkFile(other)).toEqual({ kind: 'sqlite', tables: [{ name: 'Notes', taken: true }, { name: 'T2', taken: false }, { name: 'W2', taken: false }] });
+    expect(s.inspectLinkFile(other)).toEqual({ kind: 'sqlite', takenNames: ['Notes', 'Clients', 'Commandes', 'T', 'W'], tables: [{ name: 'Notes', taken: true, free: 'Notes1' }, { name: 'T2', taken: false }, { name: 'W2', taken: false }] });
     expect(readFileSync(other)).toEqual(before);
-    expect(s.inspectLinkFile(plain)).toEqual({ kind: 'sqlite', tables: [{ name: 'T', taken: true }, { name: 'W', taken: true }] }); // no V
+    expect(s.inspectLinkFile(plain)).toMatchObject({ kind: 'sqlite', tables: [{ name: 'T', taken: true, free: 'T1' }, { name: 'W', taken: true, free: 'W1' }] }); // no V
     expect(s.inspectLinkFile(data).kind).toBe('basecraft');
     expect(existsSync(`${data}.lock`)).toBe(false); // no lock
     const textFile = join(dir, 'x.txt');
@@ -401,19 +401,19 @@ describe('link operations (C1 Task 5)', () => {
   });
 
   it('create refuses the front-end itself and taken names', async () => { // R2
-    expect(s.createLinks(fe, ['Notes'])).toEqual({ ok: false, reason: 'self', names: [] });
-    expect(s.createLinks(other, ['Notes', 'T2'])).toEqual({ ok: false, reason: 'nameExists', names: ['Notes'] });
-    expect(s.createLinks(other, ['T2', 'V', 'Absent'])).toEqual({ ok: false, reason: 'missingTables', names: ['V', 'Absent'] });
-    expect(s.createLinks(other, ['T2', 'bc_x'])).toEqual({ ok: false, reason: 'nameExists', names: ['bc_x'] }); // a bc_* name is never a link's (system tables read first)
-    expect(s.createLinks(other, ['T2', 'W2'])).toEqual({ ok: true });
+    expect(s.createLinks(fe, own(['Notes']))).toEqual({ ok: false, reason: 'self', names: [] });
+    expect(s.createLinks(other, own(['Notes', 'T2']))).toEqual({ ok: false, reason: 'nameExists', names: ['Notes'] });
+    expect(s.createLinks(other, own(['T2', 'V', 'Absent']))).toEqual({ ok: false, reason: 'missingTables', names: ['V', 'Absent'] });
+    expect(s.createLinks(other, own(['T2', 'bc_x']))).toEqual({ ok: false, reason: 'nameExists', names: ['bc_x'] }); // a bc_* name is never a link's (system tables read first)
+    expect(s.createLinks(other, own(['T2', 'W2']))).toEqual({ ok: true });
     expect(s.listTables().find((x) => x.name === 'T2')!.link).toEqual({ kind: 'sqlite', path: other });
     expect(await s.insert('T2', { n: '1' })).toMatchObject({ ok: true });
-    expect(s.createLinks(other, ['T2'])).toEqual({ ok: false, reason: 'nameExists', names: ['T2'] }); // links too
+    expect(s.createLinks(other, own(['T2']))).toEqual({ ok: false, reason: 'nameExists', names: ['T2'] }); // links too
     s.saveObject('query', 'Q', { formatVersion: '1.0', sql: 'SELECT Texte FROM Notes' }, null);
     const q = new DatabaseSync(other);
     q.exec('CREATE TABLE Q (a)');
     q.close();
-    expect(s.createLinks(other, ['Q'])).toEqual({ ok: false, reason: 'nameExists', names: ['Q'] }); // queries too
+    expect(s.createLinks(other, own(['Q']))).toEqual({ ok: false, reason: 'nameExists', names: ['Q'] }); // queries too
   });
 
   it('a moved pair links one more table into the same source; a join across both works', async () => { // final review I1, R5
@@ -427,7 +427,7 @@ describe('link operations (C1 Task 5)', () => {
     renameSync(fe3, join(sub, 'front3.basecraft'));
     renameSync(data, join(sub, 'data.basecraft'));
     const m = open(join(sub, 'front3.basecraft'));
-    expect(m.createLinks(join(sub, 'data.basecraft'), ['Commandes'])).toEqual({ ok: true });
+    expect(m.createLinks(join(sub, 'data.basecraft'), own(['Commandes']))).toEqual({ ok: true });
     expect(new Set(m.listLinks().map((l) => l.path))).toEqual(new Set([join(sub, 'data.basecraft')]));
     expect((await m.pageSource({ kind: 'sql', sql: 'SELECT Nom, Montant FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client' }, { offset: 0, limit: 50 })).rows.length).toBeGreaterThan(0);
   });
@@ -513,7 +513,7 @@ describe('link operations (C1 Task 5)', () => {
     expect(r.listLinks().map((l) => l.state)).toEqual(['readOnly', 'readOnly', 'readOnly', 'readOnly']);
     expect((await r.refreshLinks(['T'])).map((l) => l.state)).toEqual(['readOnly']);
     expect(existsSync(`${data}.lock`)).toBe(false);
-    expect(() => r.createLinks(other, ['T2'])).toThrow(ReadOnlyError);
+    expect(() => r.createLinks(other, own(['T2']))).toThrow(ReadOnlyError);
     expect(() => r.relink(['Clients'], data)).toThrow(ReadOnlyError);
     expect(() => r.convertLink('Clients')).toThrow(ReadOnlyError);
   });
@@ -665,5 +665,149 @@ describe("the Runtime's front-end (C3 Task 10, R14, R15)", () => {
     x.close();
     const full = open(fe); // the full application, run mode included, still writes them
     expect((await full.insert('Notes', { Texte: '1' })).ok).toBe(true);
+  });
+});
+
+describe('a file link under another name (0.9.1)', () => {
+  let fe4: string;
+  let r: Session;
+  beforeEach(() => {
+    fe4 = join(dir, 'front4.basecraft');
+    createBaseFile(fe4, '0.0.0');
+    const db = openBaseFile(fe4, 'write', '0.0.0').db;
+    createTable(db, t('Clients', [f('Nom', 'shortText')]));
+    db.close();
+    r = open(fe4);
+  });
+
+  it('inspect proposes a free name for a taken table', () => {
+    const tables = r.inspectLinkFile(data).tables;
+    expect(tables.find((x) => x.name === 'Clients')).toMatchObject({ taken: true, free: 'Clients1' });
+    expect(tables.find((x) => x.name === 'Commandes')!.free).toBeUndefined();
+  });
+
+  it('the link has its own name in its design, rows, queries and relations; the file keeps its name', async () => {
+    expect(r.createLinks(data, [{ remote: 'Clients', name: 'Clients1' }, { remote: 'Commandes', name: 'Commandes' }])).toEqual({ ok: true });
+    const d = r.tableDesign('Clients1');
+    expect(d.name).toBe('Clients1');
+    expect(d.fields.map((x) => x.name)).toEqual(['N°', 'Nom', 'Ville']);
+    expect(r.tableDesign('Clients').fields.map((x) => x.name)).toEqual(['Nom']); // the local one
+    expect(r.listLinks().find((l) => l.name === 'Clients1')).toMatchObject({ remote: 'Clients' });
+    expect(r.listLinks().find((l) => l.name === 'Commandes')!.remote).toBeUndefined();
+    expect(await r.describeSource({ kind: 'table', name: 'Clients1' })).toMatchObject({ keyTable: 'Clients1', updatable: true, fields: [{ origin: { table: 'Clients1' } }, { origin: { table: 'Clients1' } }, { origin: { table: 'Clients1' } }] });
+    // rows: each name reads its own table, writes reach the file's Clients
+    expect((await r.page('Clients1', { offset: 0, limit: 10 })).rows).toHaveLength(4);
+    expect((await r.page('Clients', { offset: 0, limit: 10 })).rows).toHaveLength(0);
+    expect(await r.insert('Clients1', { Nom: 'Neuf' })).toMatchObject({ ok: true });
+    expect(await r.update('Clients1', 1, { Ville: 'Nice' })).toMatchObject({ ok: true });
+    expect(readBack(data, 'SELECT Ville FROM Clients WHERE rowid = 1')).toBe('Nice');
+    expect(await r.delete('Clients1', [5])).toEqual({ ok: true, count: 1 });
+    expect(readBack(data, 'SELECT count(*) FROM Clients')).toBe(4);
+    // queries: the link's name qualifies its columns; a join with another table of the same file reads both
+    const sql = 'SELECT Clients1.Nom, Commandes.Montant FROM Clients1 INNER JOIN Commandes ON Clients1.[N°] = Commandes.Client';
+    expect((await r.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 })).rows.length).toBeGreaterThan(0);
+    expect((await r.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients' }, { offset: 0, limit: 5 })).rows).toHaveLength(0); // the local one
+    await expect(r.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients, Clients1' }, { offset: 0, limit: 5 })).rejects.toThrow('|mixedSources|');
+    // a relation the file holds between two linked tables
+    expect(r.listRelations().filter((x) => x.linked).map((x) => [x.parentTable, x.childTable])).toEqual([['Clients1', 'Commandes']]);
+  });
+
+  it('refresh and relink find the table by its name in the file; convert gives the link\'s name', async () => {
+    r.createLinks(data, [{ remote: 'Clients', name: 'Clients1' }]);
+    expect((await r.refreshLinks(['Clients1']))[0]).toMatchObject({ name: 'Clients1', state: 'ok', remote: 'Clients' });
+    const copy = join(dir, 'copy.basecraft');
+    fs.copyFileSync(data, copy);
+    expect(r.relink(['Clients1'], copy)).toEqual({ ok: true });
+    expect(r.listLinks()[0]).toMatchObject({ name: 'Clients1', path: copy, remote: 'Clients' });
+    expect((await r.page('Clients1', { offset: 0, limit: 10 })).rows).toHaveLength(4);
+    expect(r.convertLink('Clients1')).toEqual({ ok: true });
+    expect(r.listTables().find((x) => x.name === 'Clients1')!.link).toBeUndefined();
+    expect(r.tableDesign('Clients1').name).toBe('Clients1');
+    expect(await r.count('Clients1')).toBe(4);
+    expect(await r.count('Clients')).toBe(0);
+  });
+
+  it('a name the front-end uses, an invalid one or a repeated one links nothing', () => {
+    expect(r.createLinks(data, [{ remote: 'Clients', name: 'Clients' }])).toEqual({ ok: false, reason: 'nameExists', names: ['Clients'] });
+    expect(r.createLinks(data, [{ remote: 'Clients', name: 'a.b' }])).toEqual({ ok: false, reason: 'nameInvalid', names: ['a.b'] });
+    expect(r.createLinks(data, [{ remote: 'Clients', name: '' }])).toEqual({ ok: false, reason: 'nameInvalid', names: [''] });
+    expect(r.createLinks(data, [{ remote: 'Clients', name: 'X' }, { remote: 'Commandes', name: 'x' }])).toEqual({ ok: false, reason: 'nameExists', names: ['x'] });
+    expect(r.createLinks(data, [{ remote: 'Clients', name: 'X' }, { remote: 'Clients', name: 'Y' }])).toEqual({ ok: false, reason: 'nameExists', names: ['Y'] }); // one table twice: refused
+    expect(r.listLinks()).toEqual([]);
+  });
+
+  it('a link numbered by the split import (name differs from remote in the store) gets its name with no change to the file', () => {
+    const db = (r as unknown as { db: DatabaseSync }).db;
+    addLinks(db, fe4, 'basecraft', data, [{ name: 'Clients2', remote: 'Clients' }]);
+    const before = readFileSync(data);
+    expect(r.tableDesign('Clients2').name).toBe('Clients2');
+    expect(readFileSync(data)).toEqual(before);
+  });
+
+  it('a query on a renamed link names the link, never the local table of the file name (origin, keyTable, tables)', async () => {
+    r.createLinks(data, [{ remote: 'Clients', name: 'Clients1' }, { remote: 'Commandes', name: 'Commandes' }]);
+    const info = await r.describeSource({ kind: 'sql', sql: 'SELECT * FROM Clients1' });
+    expect(new Set(info.fields.map((x) => x.origin?.table))).toEqual(new Set(['Clients1']));
+    expect(info.keyTable).toBe('Clients1');
+    expect(info.tables).toMatchObject([{ table: 'Clients1' }]);
+    expect(info.updatable).toBe(true);
+    // both names exist: a join of the link and Commandes writes each table of the file, by the file's names
+    const j = await r.describeSource({ kind: 'sql', sql: 'SELECT Clients1.Nom, Commandes.Montant FROM Clients1 INNER JOIN Commandes ON Clients1.[N°] = Commandes.Client' });
+    expect(j.tables?.map((x) => x.table).sort()).toEqual(['Clients1', 'Commandes']);
+    expect(await r.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients' }, { offset: 0, limit: 5 })).toMatchObject({ rows: [] }); // the local one
+    // an action query writes the file's table
+    r.saveObject('query', 'QUp', { formatVersion: '1.0', sql: "UPDATE Clients1 SET Ville = 'ZZ'" }, null);
+    r.setContentEnabled(r.activeContent().fingerprint);
+    expect((await r.actionCount({ kind: 'query', name: 'QUp' }, {})).table).toBe('Clients1'); // what the confirmation names: not the local Clients
+    expect(await r.runAction({ kind: 'query', name: 'QUp' }, {}, { skipFailures: false, replaceTable: false })).toMatchObject({ ok: true });
+    expect(readBack(data, "SELECT count(*) FROM Clients WHERE Ville = 'ZZ'")).toBe(4);
+    expect(await r.count('Clients')).toBe(0);
+  });
+
+  it('swapped names: link Clients is the Commandes of the file and link Commandes its Clients', async () => {
+    const x = (r as unknown as { db: DatabaseSync }).db;
+    x.exec('DROP TABLE Clients');
+    addLinks(x, fe4, 'basecraft', data, [{ name: 'Commandes', remote: 'Clients' }, { name: 'Clients', remote: 'Commandes' }]);
+    const info = await r.describeSource({ kind: 'sql', sql: 'SELECT * FROM Clients' });
+    expect(new Set(info.fields.map((f) => f.origin?.table))).toEqual(new Set(['Clients']));
+    expect(info.fields.map((f) => f.name)).toEqual(['N°', 'Client', 'Montant', 'Le']); // the Commandes of the file
+    expect((await r.pageSource({ kind: 'sql', sql: 'SELECT * FROM Commandes' }, { offset: 0, limit: 10 })).rows).toHaveLength(4); // the Clients of the file
+    expect(r.tableDesign('Commandes').fields.map((f) => f.name)).toEqual(['N°', 'Nom', 'Ville']);
+  });
+
+  it('attachments and lookup of a field read through a query go to the link, not to the local table of the file name', async () => {
+    const d = openBaseFile(data, 'write', '0.0.0').db;
+    createTable(d, t('Docs', [f('N°', 'autoNumber'), f('Fichier', 'attachment')]));
+    d.exec("INSERT INTO Docs DEFAULT VALUES");
+    d.close();
+    const x = (r as unknown as { db: DatabaseSync }).db;
+    createTable(x, t('Docs', [f('N°', 'autoNumber'), f('Fichier', 'attachment')]));
+    x.exec("INSERT INTO Docs DEFAULT VALUES");
+    r.createLinks(data, [{ remote: 'Docs', name: 'Docs1' }]);
+    const origin = (await r.describeSource({ kind: 'sql', sql: 'SELECT * FROM Docs1' })).fields[1]!.origin!;
+    expect(origin.table).toBe('Docs1');
+    r.attachmentAdd(origin.table, origin.field, 1, [{ name: 'a.txt', data: new Uint8Array([1, 2]) }]);
+    expect(r.attachmentList(origin.table, origin.field, 1)).toHaveLength(1);
+    expect(r.attachmentList('Docs', 'Fichier', 1)).toHaveLength(0); // the local one is untouched
+    expect(await r.lookup(origin.table, 'N°')).toBeDefined();
+  });
+
+  it('Name AutoCorrect: renaming the local Clients leaves the query on the link alone, and the reverse', async () => {
+    r.createLinks(data, [{ remote: 'Clients', name: 'Clients1' }]);
+    r.saveObject('query', 'QL', { formatVersion: '1.0', sql: 'SELECT Nom FROM Clients1' }, null);
+    r.saveObject('query', 'QLocal', { formatVersion: '1.0', sql: 'SELECT Nom FROM Clients' }, null);
+    expect(await r.renameTable('Clients', 'Clientele')).toMatchObject({ ok: true });
+    expect(JSON.stringify(r.getObject('query', 'QL')!.definition)).toContain('Clients1');
+    expect(JSON.stringify(r.getObject('query', 'QLocal')!.definition)).toContain('Clientele');
+  });
+
+  it('a WITHOUT ROWID table linked under another name is read-only; cascade children carry the link names', async () => {
+    expect(r.createLinks(plain, [{ remote: 'W', name: 'W2' }, { remote: 'T', name: 'T2' }])).toEqual({ ok: true });
+    expect((await r.describeSource({ kind: 'table', name: 'W2' })).updatable).toBe(false);
+    expect((await r.describeSource({ kind: 'table', name: 'T2' })).updatable).toBe(true);
+    r.createLinks(data, [{ remote: 'Clients', name: 'Clients1' }, { remote: 'Commandes', name: 'Cmd' }]);
+    const k = new DatabaseSync(data);
+    k.exec('SELECT 1'); k.close();
+    expect(r.cascadeChildren('Clients1').every((c) => c.table !== 'Commandes')).toBe(true);
   });
 });

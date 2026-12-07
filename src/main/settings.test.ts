@@ -19,7 +19,7 @@ describe('settings', () => {
     const s: AppSettings = { ...DEFAULT_SETTINGS, locale: 'fr', theme: 'dark', recentFiles: ['a'], defaultFolder: abs, recentCount: 0, openLast: true, confirmDocumentDeletions: false };
     saveSettings(dir, s);
     expect(loadSettings(dir)).toEqual(s);
-    writeFileSync(join(dir, 'settings.json'), '{"locale":"xx","theme":3,"recentFiles":"z"}');
+    writeFileSync(join(dir, 'settings.json'), '{"locale":"klingon","theme":3,"recentFiles":"z"}');
     expect(loadSettings(dir)).toEqual(DEFAULT_SETTINGS);
   });
   it('reads each key alone, a wrong value gives its default', () => {

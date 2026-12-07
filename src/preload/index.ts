@@ -23,6 +23,8 @@ const api: BasecraftApi = {
     setZoomOverride: (p) => ipcRenderer.invoke(CH.setZoomOverride, p),
     setLocale: (l) => ipcRenderer.invoke(CH.setLocale, l),
     setTheme: (t) => ipcRenderer.invoke(CH.setTheme, t),
+    languages: () => ipcRenderer.invoke(CH.appLanguages),
+    addLanguage: () => ipcRenderer.invoke(CH.appAddLanguage),
     setSetting: (k, v) => ipcRenderer.invoke(CH.setSetting, k, v),
     pickFolder: () => ipcRenderer.invoke(CH.pickFolder),
     trust: () => ipcRenderer.invoke(CH.appTrust),
@@ -251,7 +253,7 @@ const api: BasecraftApi = {
   links: {
     pick: (first) => ipcRenderer.invoke(CH.linksPick, first),
     inspect: (path) => ipcRenderer.invoke(CH.linksInspect, path),
-    create: (path, names) => ipcRenderer.invoke(CH.linksCreate, path, names),
+    create: (path, tables) => ipcRenderer.invoke(CH.linksCreate, path, tables),
     list: () => ipcRenderer.invoke(CH.linksList),
     refresh: (names) => ipcRenderer.invoke(CH.linksRefresh, names),
     relink: (names, path) => ipcRenderer.invoke(CH.linksRelink, names, path),

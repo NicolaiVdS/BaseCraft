@@ -8,13 +8,13 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type {
-  ActionResult, AutoCorrectReport, PropertyItem, PropertyUpdate, CascadeChild, CompactResult, DeleteResult, QueryRef, RunActionOptions, FieldFilter, LinkFileInfo, LinkInfo, LinkResult, LinkState, LogLabels, LookupData, NameChange, ObjectKind, ObjectSummary, ObjRef, OpResult, Relation,
+  ActionResult, AutoCorrectReport, PropertyItem, PropertyUpdate, CascadeChild, CompactResult, DeleteResult, QueryRef, RunActionOptions, FieldFilter, LinkFileInfo, LinkInfo, LinkPick, LinkResult, LinkState, LogLabels, LookupData, NameChange, ObjectKind, ObjectSummary, ObjRef, OpResult, Relation,
   RelationResult, RelationsLayout, RenameResult, RowRef, SaveTableRequest, SaveTableResult, ServerLinkInfo, SessionState, SplitResult,
 } from '../shared/api';
 import type { RecordSourceRef, SourceField, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from '../shared/record-source';
 import type { CellInput, SqlValue } from '../shared/coerce';
-import { defaultProps, foldName, isCalculated, isReservedName, lookupOf, quoteIdent, sameName, serverComputed, shownColumns, validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../shared/field-types';
-import { sanitizeTableName, type ImportField, type ImportPlan, type ImportProgress, type ImportResult, type ImportSpec, type TextPreview } from '../shared/import-text';
+import { defaultProps, foldName, isCalculated, isValidObjectName, isReservedName, lookupOf, quoteIdent, sameName, serverComputed, shownColumns, validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../shared/field-types';
+import { sanitizeTableName, uniqueName, type ImportField, type ImportPlan, type ImportProgress, type ImportResult, type ImportSpec, type TextPreview } from '../shared/import-text';
 import type { OdbcRequest } from '../shared/odbc';
 import { CACHE_TEXTS, connectionString, defaultRunner, importOdbcTable, linkConnection, odbcCredKey, odbcLabel, odbcNativeResult, splitPassword, type OdbcRunner, type OdbcTable } from './import/odbc';
 import type { MigrateRequest, MigrateResult, ServerImportResult } from '../shared/migrate';
@@ -646,8 +646,14 @@ export class Session {
     const link = this.linkOf(name);
     const server = link && this.serverRow(link.sourceId);
     if (server) return this.remoteTable(link!, server).design; // C4 R6: the cached design, no connection
-    const { db, table } = this.where(name);
-    return tableDesign(db, table);
+    const at = this.where(name);
+    return this.linkDesign(at);
+  }
+  /** A link's design as the front-end knows it: under the link's own name, not its table's name in the file (0.9.1). What runs as SQL on
+   *  `at.db` (queries, rows, lookups) keeps `at.table`. */
+  private linkDesign(at: { db: DatabaseSync; table: string; link?: LinkRow }): TableDesign {
+    const d = tableDesign(at.db, at.table);
+    return at.link && d.name !== at.link.name ? { ...d, name: at.link.name } : d;
   }
 
   /** Name AutoCorrect (O4 R1–R3): the plan of `changes` against the base before them, read from every object and local table;
@@ -885,7 +891,7 @@ export class Session {
     }
     const c = conn();
     const state = c.db && !isTableName(c.db, cacheTable(l)) ? 'missingTable' : c.state;
-    return { name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(kind === ODBC ? { params: odbcParams(s!) } : {}), ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
+    return { name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(kind === ODBC ? { params: odbcParams(s!) } : {}), ...(!l.file && !l.odbc && !sameName(l.remote, l.name) ? { remote: l.remote } : {}), ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
       ...(c.shared ? { shared: true as const } : {}) };
   }
   /** Closes the sources of `ids` no link uses any more (their locks released); linkedLocks follows. */
@@ -909,19 +915,35 @@ export class Session {
     const front = this.conn();
     if (this.isSelf(path)) throw new Error(`bc:linkUnavailable|self|${path}`); // said before any table is ticked
     const { kind, tables } = this.links.inspect(path);
-    return { kind: kind as LinkFileInfo['kind'], tables: tables.map((x) => ({ ...x, taken: this.shadowed(front, x.name) || isLinkName(front, x.name) })) };
+    const used = [...tables.map((x) => x.name)]; // a proposed name is free here and not another table of the file
+    const out = tables.map((x) => {
+      const taken = this.nameUsed(front, x.name);
+      if (!taken) return { ...x, taken };
+      let free = uniqueName(x.name, used);
+      while (this.nameUsed(front, free)) { used.push(free); free = uniqueName(x.name, used); }
+      used.push(free);
+      return { ...x, taken, free };
+    });
+    const takenNames = [...listTables(front).map((x) => x.name), ...listObjects(front, 'query').map((x) => x.name), ...linkRows(front).map((l) => l.name)];
+    return { kind: kind as LinkFileInfo['kind'], takenNames, tables: out };
   }
-  /** Links `names`, tables of `path`, each under its own name (R2): a name the front-end uses refuses them all (nameExists). */
-  createLinks(path: string, names: string[]): LinkResult {
+  private nameUsed(front: DatabaseSync, name: string): boolean { return this.shadowed(front, name) || isLinkName(front, name); }
+  /** Links `tables` of `path`, each under its `name` (R2; a name other than the table's own is checked as a table's, nameInvalid): a name the
+   *  front-end uses, or two picks with one name, refuses them all (nameExists). */
+  createLinks(path: string, picks: LinkPick[]): LinkResult {
     const front = this.writeDb();
     if (this.isSelf(path)) return { ok: false, reason: 'self', names: [] };
     const { kind, tables } = this.links.inspect(path);
-    const wanted = names.filter((n, i) => names.findIndex((m) => sameName(m, n)) === i);
-    const taken = wanted.filter((n) => this.shadowed(front, n) || isLinkName(front, n));
+    const wanted = picks;
+    const twice = picks.filter((p, i) => picks.slice(0, i).some((m) => sameName(m.remote, p.remote))).map((p) => p.name); // one table picked twice: refused, not dropped
+    if (twice.length) return { ok: false, reason: 'nameExists', names: twice };
+    const invalid = wanted.filter((p) => p.name !== p.remote && !isValidObjectName(p.name)).map((p) => p.name);
+    if (invalid.length) return { ok: false, reason: 'nameInvalid', names: invalid };
+    const taken = wanted.filter((p, i) => this.nameUsed(front, p.name) || wanted.slice(0, i).some((o) => sameName(o.name, p.name))).map((p) => p.name);
     if (taken.length) return { ok: false, reason: 'nameExists', names: taken };
-    const missing = wanted.filter((n) => !tables.some((x) => !x.unsupported && x.name === n)); // an unsupported Access table (C2 R6) too
+    const missing = wanted.filter((p) => !tables.some((x) => !x.unsupported && x.name === p.remote)).map((p) => p.remote); // an unsupported Access table (C2 R6) too
     if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
-    addLinks(front, this.frontEndPath, kind, path, wanted);
+    addLinks(front, this.frontEndPath, kind, path, wanted.map((p) => (p.name === p.remote ? p.name : p)));
     return { ok: true };
   }
   /** The Linked Table Manager (R9): every usable link, its source opened as a read would (R4: writable when the front-end is). */
@@ -1512,8 +1534,11 @@ export class Session {
   relationsLayout(): RelationsLayout { return relationsLayout(this.conn()); }
   saveRelationsLayout(layout: RelationsLayout): void { saveRelationsLayout(this.writeDb(), layout); }
   cascadeChildren(table: string): CascadeChild[] {
-    const { db, table: t } = this.where(table);
-    return cascadeChildren(db, t);
+    const { db, table: t, link } = this.where(table);
+    return cascadeChildren(db, t).map((c) => { // the file's names, as the front-end knows them
+      const n = (name: string) => linkRows(this.conn()).find((l) => link && l.sourceId === link.sourceId && sameName(l.remote, name))?.name ?? name;
+      return link ? { ...c, table: n(c.table) } : c;
+    });
   }
 
   importPreview(path: string, spec: ImportSpec | null, fieldPrefix: string): TextPreview {
@@ -1637,8 +1662,8 @@ export class Session {
         tables: [{ table: t.name, role: 'key', readOnly, lookupBy: [] }] };
     }
     const at = this.where(ref.name);
-    const d = at.link ? tableDesign(at.db, at.table) : this.sourceTable(ref.name).d;
-    const updatable = at.link ? at.writable && hasRealRowid(at.db, d) : !this.localReadOnly;
+    const d = at.link ? this.linkDesign(at) : this.sourceTable(ref.name).d;
+    const updatable = at.link ? at.writable && hasRealRowid(at.db, tableDesign(at.db, at.table)) : !this.localReadOnly; // the file's own design: its name is the SQL's
     const fields = d.fields.map((x) => ({ name: x.name, type: x.props.type, props: x.props, origin: { table: d.name, field: x.name } }));
     const readOnly = d.fields.filter((x) => isCalculated(x.props)).map((x) => x.name); // Calculated fields: stored by the write layer, read-only in a form
     return { fields, updatable, keyTable: d.name, parameters: [], ...(readOnly.length && !at.link ? { tables: [{ table: d.name, role: 'key' as const, readOnly, lookupBy: [] }] } : {}) };

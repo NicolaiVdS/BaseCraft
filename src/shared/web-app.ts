@@ -19,6 +19,7 @@ export interface WebQuery { name: string; roles: Roles; kind: 'select' | 'action
 export interface WebApp {
   version: 1;
   title: string;
+  /** null: the base's own startup form (Options > Current Database), when it is published to the account */
   startForm: string | null;
   forms: WebForm[];
   reports: WebReport[];

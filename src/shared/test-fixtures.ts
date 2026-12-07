@@ -13,3 +13,6 @@ export const clients: TableDesign = t('Clients', [
   f('Solde', 'currency'),
   f('Email', 'shortText', { indexed: 'yesNoDuplicates' })
 ])
+
+/** Link picks that keep each table's own name (Session.createLinks). */
+export const own = (names: string[]): { remote: string; name: string }[] => names.map((n) => ({ remote: n, name: n }));

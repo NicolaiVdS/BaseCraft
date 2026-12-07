@@ -42,6 +42,14 @@ describe('a browser session', () => {
     expect(await s.call('rowsCount', ['Clients'])).toBe(2); // still unchanged
   });
 
+  it("gives the server's language files, none by default, and never adds one", async () => {
+    const uz = { code: 'uz', name: 'O‘zbek', percent: 40, texts: { ribbon: { file: 'Fayl' } } };
+    expect(await (await start()).call('appLanguages', [])).toEqual([]);
+    const s = await start({ languages: () => [uz] });
+    expect(await s.call('appLanguages', [])).toEqual([uz]);
+    await expect(s.call('appAddLanguage', [])).rejects.toThrow('bc:runtimeBase');
+  });
+
   it('tells the browsers when another user wrote (dataStamp changed)', async () => {
     const s = await start({ refreshSeconds: 0.05 });
     const got: string[] = [];

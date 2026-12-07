@@ -7,14 +7,14 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Info, LayoutPanelTop, type LucideIcon } from 'lucide-react';
 import { accessKey } from './nav-menu';
 import type { AppSettings, SettingKey, TrustedLocation, TrustInfo } from '../../shared/api';
-import { AUTO_INDEX_DEFAULT } from '../../shared/auto-index';
+import { autoIndexDefault } from '../../shared/auto-index';
 import { EMBEDDED_FONTS, FONT_ALIASES } from '../../shared/fonts';
-import { UI_LANGUAGES } from '../../shared/i18n';
+import { isUiLanguage, UI_LANGUAGES, type LanguagePack } from '../../shared/i18n';
 import { localeInfo } from '../../shared/locale-format';
 import { PRODUCT_TITLE_KEY } from '../../shared/product';
 import { api } from '../bridge';
 import { FONT_SIZES, formatCm, parseCm } from '../designer/units';
-import { applyTheme } from '../i18n';
+import { applyTheme, applyUi } from '../i18n';
 import type { Settings } from './Backstage';
 import { useErrorDialog } from './Modal';
 import { currentBaseOptions } from './startup';
@@ -103,6 +103,35 @@ function BoxRow<K extends 'propertyUpdateOptions' | 'showTableNames' | 'outputAl
   );
 }
 
+/** The built-in languages, then those of the language files with how much of the interface they translate. */
+function LanguageSelect({ s }: { s: Settings }) {
+  const { t, i18n } = useTranslation();
+  const showError = useErrorDialog();
+  const [files, setFiles] = useState<LanguagePack[]>([]);
+  const load = () => api.app.languages().then(setFiles, () => {});
+  useEffect(() => { void load(); }, []);
+  const add = async () => {
+    try {
+      const code = await api.app.addLanguage();
+      if (code) { await applyUi(s.theme, code, true); await load(); }
+    } catch (e) { void showError(e); }
+  };
+  const percent = (n: number) => new Intl.NumberFormat(i18n.language, { style: 'percent' }).format(n / 100);
+  const away = s.locale !== 'system' && !isUiLanguage(s.locale) && s.uiLanguage !== s.locale;   // its file is damaged or gone: English is shown
+  return (<>
+    <label>
+      <span>{t('app.language.label')}</span>
+      <select data-testid="opt-lang" value={s.locale} aria-describedby={away ? 'opt-lang-away' : undefined} onChange={(e) => void api.app.setLocale(e.target.value)}>
+        {(['system', ...UI_LANGUAGES] as const).map((l) => <option key={l} value={l}>{t(`app.language.${l}`)}</option>)}
+        {files.map((p) => <option key={p.code} value={p.code} disabled={!p.texts}>{p.texts ? `${p.name} (${percent(p.percent)})` : t('app.language.damaged', { name: p.name })}</option>)}
+        {s.locale !== 'system' && !isUiLanguage(s.locale) && !files.some((p) => p.code === s.locale) && <option value={s.locale}>{s.locale}</option>}
+      </select>
+    </label>
+    {away && <p id="opt-lang-away" className="muted" data-testid="opt-lang-away">{t('app.language.unavailable')}</p>}
+    {!(api as { web?: boolean }).web && <div><button type="button" className="btn" data-testid="opt-lang-add" onClick={() => void add()}>{t('app.language.add')}</button></div>}
+  </>);
+}
+
 function General({ s: stored }: { s: Settings }) {
   const { t } = useTranslation();
   const { s, put } = useLocal(stored);
@@ -117,12 +146,7 @@ function General({ s: stored }: { s: Settings }) {
     <p className="bs-opthead">{t('options.general.header', { product: t(PRODUCT_TITLE_KEY) })}</p>
     <h2>{t('options.general.ui')}</h2>
     <div className="bs-options">
-      <label>
-        <span>{t('app.language.label')}</span>
-        <select data-testid="opt-lang" value={s.locale} onChange={(e) => void api.app.setLocale(e.target.value as AppSettings['locale'])}>
-          {(['system', ...UI_LANGUAGES] as const).map((l) => <option key={l} value={l}>{t(`app.language.${l}`)}</option>)}
-        </select>
-      </label>
+      <LanguageSelect s={s} />
       <label>
         <span>{t('app.theme.label')}</span>
         <select data-testid="opt-theme" value={s.theme}
@@ -375,7 +399,7 @@ function Designers({ stored }: { stored: Settings }) {
     const n = Number(v);
     return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 255 ? n : refuse();
   });
-  const shown = (v: string | null) => v ?? AUTO_INDEX_DEFAULT[stored.uiLanguage];
+  const shown = (v: string | null) => v ?? autoIndexDefault(stored.uiLanguage);
   // A blur on the untouched default list stays null (the language's default), not a stored copy of it.
   const autoIndex = useCommit('autoIndex', stored.autoIndex, (v) => {
     if (v === shown(stored.autoIndex)) return stored.autoIndex;

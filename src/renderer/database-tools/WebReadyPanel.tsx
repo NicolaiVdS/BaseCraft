@@ -1,6 +1,6 @@
 // "Publish for web" (G6): the web readiness report with one-click conversions (preview, then apply), and the database constraints script for review. Never runs SQL.
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../bridge';
 import { isServerKind } from '../../shared/api';
@@ -8,8 +8,10 @@ import { sameName } from '../../shared/field-types';
 import { moduleDefForSave, parseModuleDef } from '../../shared/python/module-def';
 import type { WebApp } from '../../shared/web-app';
 import { generateConstraints, type ConstraintTable, type SqlDialect } from '../../shared/web-ready/constraints';
-import { planConversion, type Conversion } from './web-convert';
+import { convertAll, planOne, planWrites, runRoles, unionRoles, type ConversionPlan } from './web-convert';
+import { Frame } from '../relations/RelationDialog';
 import { DOC_ICONS } from '../shell/DocumentTabs';
+import { errorMessage } from '../shell/Modal';
 import { groupReport, openGroups, webReport, type ReadyItem, type ReadyWorld } from './web-ready';
 
 /** The report of a world: what the web refuses, with the data the table checks need (server tables, attachments, columns). */
@@ -24,42 +26,51 @@ export async function loadReadyWorld(base: { tables: string[]; objects: ReadyWor
   return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), attachments, columns };
 }
 
-export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; app: WebApp; onChanged(reload: ReadyWorld, newQuery?: { name: string; kind: 'action' | 'select'; roles: string[] }): void | Promise<void> }) {
+export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; app: WebApp; onChanged(run: { name: string; kind: 'action' | 'select'; roles: string[] }[]): void | Promise<void> }) {
   const { t } = useTranslation();
   const items = useMemo(() => webReport(world, app), [world, app]);
   const groups = useMemo(() => groupReport(items), [items]);
   // the groups the reader opened or closed by hand, by object; the others follow the default (all open when few findings, else the first ones)
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const open0 = useMemo(() => openGroups(groups), [groups]);
-  const [pending, setPending] = useState<{ item: ReadyItem; c: Conversion } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const preview = (item: ReadyItem) => {
-    const c = planConversion(world, item.fix!);
-    if ('error' in c) { setFailed(t(`webready.error.${c.error}`)); return; }
-    setFailed(null); setPending({ item, c });
-  };
-  const rolesOf = (o: { kind: string; name: string }): string[] => {
+  const [plan, setPlan] = useState<ConversionPlan | null>(null);
+  // a conversion takes its finding, and the button that had the focus, out of the list: the focus stays in the report
+  const root = useRef<HTMLElement>(null);
+  const converted = useRef(false);
+  useEffect(() => {
+    if (!converted.current) return;
+    converted.current = false;
+    if (document.activeElement === document.body) (root.current?.querySelector<HTMLElement>('.wr-convert, button') ?? root.current)?.focus({ preventScroll: true });
+  }, [items]);
+  const rolesOf = (o: { kind: string; name: string }): string[] | null => {
     const l = o.kind === 'module' ? app.modules : o.kind === 'macro' ? app.macros : o.kind === 'form' ? app.forms : o.kind === 'report' ? app.reports : [];
-    return (l as { name: string; roles: string[] }[]).find((x) => sameName(x.name, o.name))?.roles ?? ['*'];
+    return (l as { name: string; roles: string[] }[]).find((x) => sameName(x.name, o.name))?.roles ?? null;
   };
-  const apply = async () => {
-    if (!pending) return;
-    const { c } = pending;
+  /** Who may run a query of the plan from a browser: the roles it has already, and those of the published objects that now run it. */
+  const audience = (p: ConversionPlan) => (name: string): string[] =>
+    unionRoles(app.queries.find((q) => sameName(q.name, name))?.roles ?? [], runRoles(p, rolesOf).find((q) => q.name === name)?.roles ?? []);
+  /** The queries first: stopped half way, the base holds queries that nothing runs yet, never an object that runs a missing one. */
+  const apply = async (p: ConversionPlan) => {
+    const w = planWrites(p);
+    const written = new Set<string>();
+    const save = async (kind: 'query' | 'module' | 'macro' | 'form' | 'report', name: string, definition: unknown, original: string | null) => {
+      const r = await api.objects.save(kind, name, definition, original).catch((e: unknown) => { throw new Error(`${name}: ${said(e)}`); });
+      if (!r.ok) throw new Error(`${name}: ${t(`dialog.op.${r.reason}`, { name })}`);
+      written.add(`${kind}:${name}`);
+    };
+    const publish = () => onChanged(runRoles({ ...p, done: p.done.filter(({ c }) => written.has(`${c.edit.object.kind}:${c.edit.object.name}`)) }, rolesOf));
     try {
-      if (!c.query.reused) { const r = await api.objects.save('query', c.query.name, c.query.definition, null); if (!r.ok) throw new Error(r.reason); }
-      const o = c.edit.object;
-      if (o.kind === 'module') {
-        const cur = parseModuleDef((await api.objects.get('module', o.name)).definition);
-        const r = await api.objects.save('module', o.name, moduleDefForSave(cur, c.edit.source!, cur.exports), o.name);
-        if (!r.ok) throw new Error(r.reason);
-      } else {
-        const r = await api.objects.save(o.kind, o.name, c.edit.definition, o.name);
-        if (!r.ok) throw new Error(r.reason);
+      for (const q of w.queries) await save('query', q.name, q.definition, null);
+      for (const o of w.objects) {
+        const cur = o.kind === 'module' ? parseModuleDef((await api.objects.get('module', o.name)).definition) : null;
+        await save(o.kind, o.name, cur ? moduleDefForSave(cur, o.source!, cur.exports) : o.definition, o.name);
       }
-      setPending(null);
-      await onChanged(world, { name: c.query.name, kind: c.query.kind, roles: rolesOf(o) });
-    } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); }
+    } catch (e) { await publish(); throw e; } // what was written before it stays, and the list shows what is left
+    converted.current = true;
+    setPlan(null);
+    await publish();
   };
+  const said = (e: unknown) => { const m = errorMessage(e); return t(m.key, m.params); };
   const convertible = items.filter((i) => i.fix).length;
   const finding = (i: ReadyItem, n: number, hint: boolean) => {
     const at = typeof i.line === 'number' ? t('webready.at', { n: i.line }) : i.where;
@@ -70,17 +81,20 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
           {i.snippet && !i.where?.includes(i.snippet) && <code className="wr-code" tabIndex={0} title={i.snippet}>{i.snippet}</code>}
           {hint && <p className="wr-hint muted">{t(`webready.hint.${i.code}`)}</p>}
         </div>
-        {i.fix && <button type="button" className="btn wr-convert" aria-label={`${t('webready.convert')} ${i.object.name}, ${at ? `${at}, ` : ''}${t(`webready.short.${i.code}`)}`} data-testid={`pw-convert-${i.code}-${i.object.name}`} onClick={() => preview(i)}>{t('webready.convert')}</button>}
+        {i.fix && <button type="button" className="btn wr-convert" aria-label={`${t('webready.convert')} ${i.object.name}, ${at ? `${at}, ` : ''}${t(`webready.short.${i.code}`)}`} data-testid={`pw-convert-${i.code}-${i.object.name}`} onClick={() => setPlan(planOne(world, i))}>{t('webready.convert')}</button>}
       </li>
     );
   };
   return (
-    <section data-testid="pw-report" className="wr">
+    <section ref={root} tabIndex={-1} data-testid="pw-report" className="wr">
       <h3>{t('webready.title')}</h3>
       <p className="muted">{t('webready.intro')}</p>
       {items.length === 0 ? <p className="muted" data-testid="pw-report-none">{t('webready.none')}</p> : (
         <>
-          <p className="wr-summary" data-testid="pw-report-summary">{t('webready.summary', { findings: items.length, objects: groups.length, convertible })}</p>
+          <div className="wr-top">
+            <p className="wr-summary" data-testid="pw-report-summary">{t('webready.summary', { findings: items.length, objects: groups.length, convertible })}</p>
+            {convertible > 1 && <button type="button" className="btn" data-testid="pw-convert-all" onClick={() => setPlan(convertAll(world))}>{t('webready.convertAll')}</button>}
+          </div>
           {groups.map((g, n) => {
             const key = `${g.object.kind}:${g.object.name}`;
             const open = toggled[key] ?? open0.has(n);
@@ -108,25 +122,68 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
           })}
         </>
       )}
-      {failed && <p className="dbt-error" role="alert" data-testid="pw-convert-error">{failed}</p>}
-      {pending && (
-        <div className="dbt-preview" data-testid="pw-convert-preview">
-          <h4>{t('webready.preview')}</h4>
-          <p>{pending.c.query.reused ? t('webready.reusedQuery', { name: pending.c.query.name }) : t('webready.newQuery', { name: pending.c.query.name, kind: t(`webready.queryKind.${pending.c.query.kind}`) })}</p>
-          <pre data-testid="pw-convert-sql">{pending.c.query.definition.sql}</pre>
-          {pending.c.params.length > 0 && <p>{t('webready.params', { list: pending.c.params.join(', ') })}</p>}
-          <div className="dbt-diff">
-            <div><strong>{t('webready.before')}</strong><pre data-testid="pw-convert-before">{pending.c.before}</pre></div>
-            <div><strong>{t('webready.after')}</strong><pre data-testid="pw-convert-after">{pending.c.after}</pre></div>
-          </div>
-          <p className="muted">{t('webready.publishNote')}</p>
-          <div className="modal-buttons">
-            <button type="button" className="btn" data-testid="pw-convert-cancel" onClick={() => setPending(null)}>{t('webready.cancel')}</button>
-            <button type="button" className="btn btn-primary" data-testid="pw-convert-apply" onClick={() => void apply()}>{t('webready.apply')}</button>
-          </div>
-        </div>
-      )}
+      {plan && <ConversionDialog plan={plan} audience={audience(plan)} onCancel={() => setPlan(null)} onApply={apply} />}
     </section>
+  );
+}
+
+/** What will be converted, over the Publish for web dialog: each change before and after, who will be able to run each query,
+ *  what cannot be converted, then Convert or Cancel. */
+function ConversionDialog({ plan, audience, onCancel, onApply }: { plan: ConversionPlan; audience(query: string): string[]; onCancel(): void; onApply(p: ConversionPlan): Promise<void> }) {
+  const { t } = useTranslation();
+  const busy = useRef(false); // not `disabled`: the button pressed would lose the focus, and the next key go to the dialog behind
+  const [writing, setWriting] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const { done, skipped } = plan;
+  const place = (i: ReadyItem) => [`${t(`webready.kind.${i.object.kind}`)} ${i.object.name}`, typeof i.line === 'number' ? t('webready.at', { n: i.line }) : i.where].filter(Boolean).join(' \u00b7 ');
+  const who = (c: ConversionPlan['done'][number]['c']) => {
+    const roles = audience(c.query.name);
+    if (!roles.length) return <p className="muted" data-testid="pw-convert-who">{t('webready.queryUnpublished')}</p>;
+    const all = roles.includes('*');
+    return <p className={all && c.query.kind === 'action' ? 'dbt-warning' : 'muted'} data-testid="pw-convert-who">{t('webready.queryPublished', { roles: all ? t('webready.everyAccount') : roles.join(', ') })}</p>;
+  };
+  // said above the list too: its changes may be folded
+  const toAll = [...new Set(done.filter(({ c }) => c.query.kind === 'action' && audience(c.query.name).includes('*')).map(({ c }) => c.query.name))];
+  const apply = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setWriting(true);
+    onApply(plan).catch((e: unknown) => { setFailed(e instanceof Error ? e.message : String(e)); busy.current = false; setWriting(false); });
+  };
+  const cancel = () => { if (!busy.current) onCancel(); };
+  const over = failed !== null || !done.length; // nothing (more) to convert from here: the plan is no longer the list's
+  return (
+    <Frame titleKey="webready.preview" testId="pw-convert-preview" className="wr-preview" onCancel={cancel}>
+      {done.length > 1 && <p className="wr-summary" data-testid="pw-convert-count">{t('webready.planSummary', { conversions: done.length, queries: planWrites(plan).queries.length })}</p>}
+      {done.length > 1 && toAll.length > 0 && <p className="dbt-warning" data-testid="pw-convert-open">{t('webready.openToAll', { list: toAll.length > 8 ? `${toAll.slice(0, 8).join(', ')}\u2026 (+${toAll.length - 8})` : toAll.join(', ') })}</p>}
+      <div className="wr-plan" tabIndex={0} role="group" aria-label={t('webready.preview')}>
+        {done.map(({ item, c }, n) => (
+          <details key={n} className="wr-change" open={done.length <= 3} data-testid={`pw-change-${n}`}>
+            <summary><strong>{place(item)}</strong> <span className="muted">{c.query.name}</span></summary>
+            <p>{c.query.reused ? t('webready.reusedQuery', { name: c.query.name }) : t('webready.newQuery', { name: c.query.name, kind: t(`webready.queryKind.${c.query.kind}`) })}</p>
+            <pre data-testid="pw-convert-sql">{c.query.definition.sql}</pre>
+            {c.params.length > 0 && <p>{t('webready.params', { list: c.params.join(', ') })}</p>}
+            <div className="wr-diff">
+              <div><strong>{t('webready.before')}</strong><pre data-testid="pw-convert-before">{c.before}</pre></div>
+              <div><strong>{t(item.fix!.k === 'source' ? 'webready.afterSource' : 'webready.after')}</strong><pre data-testid="pw-convert-after">{c.after}</pre></div>
+            </div>
+            {who(c)}
+          </details>
+        ))}
+        {skipped.length > 0 && (
+          <div data-testid="pw-convert-skipped">
+            <h3>{t('webready.notConverted')}</h3>
+            <ul className="wr-list">{skipped.map(({ item, error }, n) => (
+              <li key={n} className="wr-skipped"><strong>{place(item)}</strong><code className="wr-code">{item.snippet}</code><span>{t(`webready.error.${error}`)}</span></li>))}</ul>
+          </div>
+        )}
+      </div>
+      {failed && <p className="dbt-error" role="alert" data-testid="pw-convert-error">{t('webready.stopped', { cause: failed })}</p>}
+      <div className="modal-buttons">
+        <button type="button" className="btn" data-testid="pw-convert-cancel" aria-disabled={writing} onClick={cancel}>{t(over ? 'dialog.button.ok' : 'webready.cancel')}</button>
+        {!over && <button type="button" className="btn btn-primary" data-testid="pw-convert-apply" aria-disabled={writing} onClick={apply}>{t('webready.apply')}</button>}
+      </div>
+    </Frame>
   );
 }
 

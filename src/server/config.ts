@@ -12,6 +12,8 @@ export interface ServerConfig {
   sessionIdleSeconds: number; sessionMaxSeconds: number; callsPerSecond: number; maxPerUser: number;
   login?: { user: string; password: string };
   clientDir: string; pythonDir: string; worker: string;
+  /** A folder of language files (`--languages dir`, docs/translating.md), read when the server starts. */
+  languagesDir?: string;
   refreshSeconds: number; idleSeconds: number; region: string;
   maxSessions: number; workerMemoryMb: number; callTimeoutSeconds: number;
   headersTimeoutSeconds: number; requestTimeoutSeconds: number; keepAliveSeconds: number;
@@ -34,7 +36,7 @@ export interface ServerConfig {
   tokenFile: string;
 }
 
-const USAGE = 'usage: basecraft-web --base <published.basecraftr> [--port 8080] [--host 127.0.0.1] [--config file.json] [--client dir] [--python dir] [--refresh seconds] [--idle seconds] [--region en-US] [--auth database|app] [--users users.json] [--audit audit.log] [--dev true]\n'
+const USAGE = 'usage: basecraft-web --base <published.basecraftr> [--port 8080] [--host 127.0.0.1] [--config file.json] [--client dir] [--python dir] [--languages dir] [--refresh seconds] [--idle seconds] [--region en-US] [--auth database|app] [--users users.json] [--audit audit.log] [--dev true]\n'
   + 'accounts: `basecraft-web user list|add|passwd|roles|disable|enable|remove --users users.json --name <name> [--roles a,b]` (password in BASECRAFT_WEB_NEW_PASSWORD or on stdin)\n'
   + 'environment: BASECRAFT_WEB_TOKEN, BASECRAFT_WEB_DB_USER, BASECRAFT_WEB_DB_PASSWORD (also keys token, dbUser, dbPassword of the config file)';
 
@@ -76,6 +78,7 @@ export function parseConfig(argv: string[], env: NodeJS.ProcessEnv, here: string
     sessionIdleSeconds: num('sessionIdle', 1800, 10, 86400), sessionMaxSeconds: num('sessionMax', 43200, 60, 604800), callsPerSecond: num('callsPerSecond', 50, 1, 10000), maxPerUser: num('maxPerUser', 3, 1, 100),
     ...(user !== undefined && password !== undefined ? { login: { user, password } } : {}),
     clientDir: path.resolve(pick('client') ?? path.join(here, '../client')), pythonDir: path.resolve(pick('python') ?? 'build/python'), worker: path.resolve(pick('worker') ?? path.join(here, 'worker.mjs')),
+    ...(pick('languages') ? { languagesDir: path.resolve(pick('languages')!) } : {}),
     refreshSeconds: num('refresh', 30, 1, 3600), idleSeconds: num('idle', 300, 1, 86400), region: pick('region') ?? 'en-US',
     maxSessions: num('maxSessions', 64, 1, 10000), workerMemoryMb: num('workerMemoryMb', 512, 64, 65536), callTimeoutSeconds: num('callTimeout', 60, 1, 3600),
     headersTimeoutSeconds: num('headersTimeout', 15, 1, 600), requestTimeoutSeconds: num('requestTimeout', 60, 1, 3600), keepAliveSeconds: num('keepAlive', 5, 1, 600),

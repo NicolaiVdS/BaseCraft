@@ -4,6 +4,10 @@
     "language": {
       "label": "Lingua dell'interfaccia",
       "system": "Lingua del sistema",
+      "add": "Aggiungi una lingua…",
+      "filter": "File di lingua",
+      "damaged": "{{name}} (file danneggiato)",
+      "unavailable": "Il file di questa lingua manca o è danneggiato: BaseCraft viene visualizzato in inglese.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "Ignora"
     },
     "error": {
+      "badLanguageFile_name": "Il nome di un file di lingua è il codice della lingua, ad esempio uz.json per l'uzbeco.",
+      "badLanguageFile_builtIn": "BaseCraft ha già questa lingua.",
+      "badLanguageFile_content": "Questo file è danneggiato o non contiene traduzioni utilizzabili da BaseCraft. Non è stato aggiunto nulla.",
       "busy": "Il file di dati è occupato da un'altra postazione. Riprovare tra un istante.",
       "fileDamaged": "Impossibile leggere correttamente il file di dati. Riprovare; se il problema si ripresenta, far verificare la condivisione (blocchi opportunistici disattivati) o eseguire Compatta e ripristina da una postazione che lo tiene aperto da sola.",
       "dataFileInUse": "Impossibile modificare la struttura: il file di dati è in uso da {{detail}}. Chiedi di chiuderlo, quindi riprova.",
@@ -3806,6 +3813,8 @@
     "title": "Collega tabelle",
     "ok": "Collega",
     "taken": "Nome già usato in questo database",
+    "as": "collegata come",
+    "manager": { "remote": "Nome nel file" },
     "refreshed": "Collegamento aggiornato.",
     "confirmConvert": "Convertire “{{name}}” in tabella locale? I dati vengono copiati in questo database e il collegamento viene rimosso.",
     "confirmDelete": "Eliminare il collegamento a “{{name}}”? La tabella rimane in {{path}}.",
@@ -3824,6 +3833,7 @@
     "error": {
       "unsupportedKind": "BaseCraft non può collegare queste tabelle: {{names}}. Nulla è stato modificato.",
       "nameExists": "Questi nomi sono già usati in questo database: {{names}}.",
+      "nameInvalid": "Questi nomi non sono validi: {{names}}.",
       "missingTables": "Queste tabelle non sono più presenti nel file: {{names}}.",
       "self": "Un database non può essere collegato a se stesso.",
       "readOnly": "Il database è aperto in sola lettura."
@@ -4119,6 +4129,7 @@
     "intro": "Scegli ciò che un browser può vedere e usare. Ciò che non è elencato resta privato.",
     "appTitle": "Titolo",
     "startForm": "Maschera iniziale",
+    "baseStartForm": "(quella del database: {{name}})",
     "noStartForm": "(nessuna)",
     "published": "Pubblicato",
     "name": "Nome",
@@ -4333,7 +4344,15 @@
     "params": "Valori che il codice passa alla query: {{list}}",
     "before": "Prima",
     "after": "Dopo (l’originale resta come commento)",
-    "publishNote": "La query salvata viene aggiunta alle query pubblicate, per gli stessi ruoli dell’oggetto che la esegue.",
+    "convertAll": "Converti tutto...",
+    "planSummary": "Conversioni: {{conversions}} · Nuove query salvate: {{queries}}",
+    "notConverted": "Non convertibili",
+    "queryPublished": "Può essere eseguita da un browser da: {{roles}}",
+    "everyAccount": "tutti gli account",
+    "stopped": "La conversione si è interrotta. {{cause}} Quanto già convertito resta, e l’elenco mostra ciò che manca.",
+    "openToAll": "Queste query modificano i dati e tutti gli account potranno eseguirle: {{list}}",
+    "afterSource": "Dopo",
+    "queryUnpublished": "Non pubblicata: nessun oggetto pubblicato esegue questa query.",
     "apply": "Converti",
     "cancel": "Annulla",
     "queryKind": {
@@ -4366,7 +4385,7 @@
       "menu": "Usa un comando di menu",
       "localWrite": "Tabella locale in sola lettura sul web",
       "attachUpload": "Allegati: nessun caricamento",
-      "notPublished": "Apre un oggetto non pubblicato",
+      "notPublished": "Usa un oggetto non pubblicato",
       "exportColumns": "L’esportazione omette colonne:"
     },
     "hint": {

@@ -41,6 +41,8 @@ export interface BoundQuery {
   aggregate: boolean; updatable: boolean;
   /** Updatable SELECT: the table written and its source's alias. UPDATE / DELETE / INSERT: the target table (and alias). */
   keyTable?: string; keyAlias?: string;
+  /** `keyTable`'s name in the file it lives in, when a link carries another name (0.9.1): what an action query writes by. */
+  keySql?: string;
   /** Updatable SELECT (B4 R1): the tables written, and the bound query whose FROM holds them (itself or an inner saved query). */
   writePlan?: WriteTable[]; writeLevel?: BoundQuery;
   /** Binding of each SELECT node of this query (not those of `inner` queries). */
@@ -256,10 +258,12 @@ function bindSource(f: Exclude<FromItem, { k: 'join' }>, ctx: Ctx): BoundSource 
   }
   const design = ctx.catalog.table(f.name);
   if (design) {
-    // asked by the name the query gives: a link's design carries its source table's name
+    // asked by the name the query gives: a link's design carries its source table's name (a link renamed here is still asked by its own)
     const source = sourceOf(ctx.catalog, f.name);
     joinSource(ctx, source, f.name);
-    return { alias: f.alias ?? design.name, name: design.name, kind: 'table', design, source };
+    // `name`: the catalogue's (a link's own, as the front-end knows it); `design.name` stays the table's name in its file, the SQL's
+    const name = sameName(design.name, f.name) ? design.name : f.name;
+    return { alias: f.alias ?? name, name, kind: 'table', design, source };
   }
   const inner = savedQuery(f.name, ctx);
   joinSource(ctx, inner.source, f.name);
@@ -364,7 +368,7 @@ function bindSelect(q: SelectQuery, parent: Level | undefined, ctx: Ctx): BoundS
   const bs: BoundSelect = {
     sources: lvl.sources, grouped,
     columns: plan.map((p, i) => {
-      const origin = p.direct && (p.direct.s.design ? { table: p.direct.s.design.name, field: p.direct.c.name } : p.direct.c.origin);
+      const origin = p.direct && (p.direct.s.design ? { table: p.direct.s.name, field: p.direct.c.name } : p.direct.c.origin);
       // type and props are filled once the parameters are typed (bindIn)
       return { name: named[i], type: 'shortText', props: defaultProps('shortText'), ...(origin && { origin }), expr: p.e };
     }),
@@ -501,7 +505,8 @@ function bindIn(q: Query, catalog: QueryCatalog, chain: string[], saved: Ctx['sa
         }
       }
       if (count !== null && count !== (body.columns.length || design.fields.length)) fail('insertArity');
-      out.keyTable = design.name;
+      out.keyTable = sameName(design.name, body.target) ? design.name : body.target;
+      out.keySql = design.name;
       break;
     }
     case 'update': {
@@ -518,7 +523,7 @@ function bindIn(q: Query, catalog: QueryCatalog, chain: string[], saved: Ctx['sa
       }
       if (body.where) { walk(body.where, lvl, ctx, false); noAggregate(body.where); }
       if (isReservedName(target!.design!.name)) fail('unknownTarget', target!.design!.name);
-      Object.assign(out, { sources: lvl.sources, keyTable: target!.design!.name, keyAlias: target!.alias });
+      Object.assign(out, { sources: lvl.sources, keyTable: target!.name, keySql: target!.design!.name, keyAlias: target!.alias });
       break;
     }
     case 'delete': {
@@ -528,7 +533,7 @@ function bindIn(q: Query, catalog: QueryCatalog, chain: string[], saved: Ctx['sa
       if (s.kind !== 'table') fail('updateTarget', s.alias);
       if (body.where) { walk(body.where, lvl, ctx, false); noAggregate(body.where); }
       if (isReservedName(s.design!.name)) fail('unknownTarget', s.design!.name);
-      Object.assign(out, { sources: lvl.sources, keyTable: s.design!.name, keyAlias: s.alias });
+      Object.assign(out, { sources: lvl.sources, keyTable: s.name, keySql: s.design!.name, keyAlias: s.alias });
       break;
     }
   }

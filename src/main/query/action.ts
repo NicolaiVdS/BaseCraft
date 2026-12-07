@@ -43,7 +43,7 @@ export function actionCount(x: QueryDb, ref: QueryRef, params: Record<string, Ce
   const { b, select, target } = prepare(x, ref, params, ctx.info, resolved);
   const db = queryConn(x).dbOf(b.source, false);
   const count = Number(run(db, `SELECT count(${select.hasRowid ? 'DISTINCT "bcx_rowid"' : '*'}) FROM (${select.sql})`, select.params)[0][0]);
-  const table = b.query.body.k === 'select' ? listTables(db).find((x) => sameName(x.name, target))?.name ?? target : target;
+  const table = b.query.body.k === 'select' ? listTables(db).find((x) => sameName(x.name, target))?.name ?? target : b.keyTable ?? target; // a link's own name
   return { count, table };
 }
 

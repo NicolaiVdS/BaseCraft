@@ -4,6 +4,10 @@
     "language": {
       "label": "Sprache der Benutzeroberfläche",
       "system": "Systemsprache",
+      "add": "Sprache hinzufügen…",
+      "filter": "Sprachdateien",
+      "damaged": "{{name}} (Datei beschädigt)",
+      "unavailable": "Die Datei dieser Sprache fehlt oder ist beschädigt: BaseCraft wird auf Englisch angezeigt.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "Ignorieren"
     },
     "error": {
+      "badLanguageFile_name": "Der Name einer Sprachdatei ist der Sprachcode, zum Beispiel uz.json für Usbekisch.",
+      "badLanguageFile_builtIn": "Diese Sprache ist in BaseCraft bereits vorhanden.",
+      "badLanguageFile_content": "Diese Datei ist beschädigt oder enthält keine Übersetzung, die BaseCraft verwenden kann. Es wurde nichts hinzugefügt.",
       "busy": "Die Datendatei wird gerade von einer anderen Arbeitsstation verwendet. Versuchen Sie es gleich noch einmal.",
       "fileDamaged": "Die Datendatei konnte nicht richtig gelesen werden. Versuchen Sie es erneut; tritt das Problem wieder auf, lassen Sie die Freigabe prüfen (Oplocks deaktiviert) oder führen Sie Komprimieren und reparieren an einer Arbeitsstation aus, die sie als einzige geöffnet hat.",
       "dataFileInUse": "Die Struktur kann nicht geändert werden: Die Datendatei wird von {{detail}} verwendet. Bitten Sie sie, die Datei zu schließen, und versuchen Sie es dann erneut.",
@@ -3783,6 +3790,8 @@
     "title": "Tabellen verknüpfen",
     "ok": "Verknüpfen",
     "taken": "Name in dieser Datenbank bereits verwendet",
+    "as": "verknüpft als",
+    "manager": { "remote": "Name in der Datei" },
     "refreshed": "Verknüpfung aktualisiert.",
     "confirmConvert": "„{{name}}“ in eine lokale Tabelle konvertieren? Die Daten werden in diese Datenbank kopiert und die Verknüpfung wird entfernt.",
     "confirmDelete": "Die Verknüpfung mit „{{name}}“ löschen? Die Tabelle verbleibt in {{path}}.",
@@ -3801,6 +3810,7 @@
     "error": {
       "unsupportedKind": "Diese Tabellen kann BaseCraft nicht verknüpfen: {{names}}. Es wurde nichts geändert.",
       "nameExists": "Diese Namen werden in dieser Datenbank bereits verwendet: {{names}}.",
+      "nameInvalid": "Diese Namen sind ungültig: {{names}}.",
       "missingTables": "Diese Tabellen sind nicht mehr in der Datei: {{names}}.",
       "self": "Eine Datenbank kann nicht mit sich selbst verknüpft werden.",
       "readOnly": "Die Datenbank ist schreibgeschützt geöffnet."
@@ -4096,6 +4106,7 @@
     "intro": "Legen Sie fest, was ein Browser sehen und verwenden darf. Was nicht aufgeführt ist, bleibt privat.",
     "appTitle": "Titel",
     "startForm": "Startformular",
+    "baseStartForm": "(das der Datenbank: {{name}})",
     "noStartForm": "(keines)",
     "published": "Veröffentlicht",
     "name": "Name",
@@ -4310,7 +4321,15 @@
     "params": "Werte, die der Code an die Abfrage übergibt: {{list}}",
     "before": "Vorher",
     "after": "Nachher (das Original bleibt als Kommentar erhalten)",
-    "publishNote": "Die gespeicherte Abfrage wird zu den veröffentlichten Abfragen hinzugefügt, für dieselben Rollen wie das Objekt, das sie ausführt.",
+    "convertAll": "Alle konvertieren...",
+    "planSummary": "Konvertierungen: {{conversions}} · Neue gespeicherte Abfragen: {{queries}}",
+    "notConverted": "Nicht konvertierbar",
+    "queryPublished": "Kann im Browser ausgeführt werden von: {{roles}}",
+    "everyAccount": "allen Konten",
+    "stopped": "Die Konvertierung wurde abgebrochen. {{cause}} Bereits Konvertiertes bleibt erhalten, und die Liste zeigt, was noch übrig ist.",
+    "openToAll": "Diese Abfragen ändern Daten und können von allen Konten ausgeführt werden: {{list}}",
+    "afterSource": "Nachher",
+    "queryUnpublished": "Nicht veröffentlicht: Kein veröffentlichtes Objekt führt diese Abfrage aus.",
     "apply": "Konvertieren",
     "cancel": "Abbrechen",
     "queryKind": {
@@ -4343,7 +4362,7 @@
       "menu": "Nutzt einen Menübefehl",
       "localWrite": "Lokale Tabelle im Web schreibgeschützt",
       "attachUpload": "Anlagen: kein Hochladen",
-      "notPublished": "Öffnet ein nicht veröffentlichtes Objekt",
+      "notPublished": "Verwendet ein nicht veröffentlichtes Objekt",
       "exportColumns": "Export lässt Spalten aus:"
     },
     "hint": {

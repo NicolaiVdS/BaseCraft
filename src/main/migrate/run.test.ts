@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { ImportProgress } from '../../shared/import-text';
 import type { MigrateResult, MigrationReport } from '../../shared/migrate';
-import { f, t } from '../../shared/test-fixtures';
+import { f, own, t } from '../../shared/test-fixtures';
 import type { Connection, RemoteTable, SchemaWriter } from '../connectors/connector';
 import { testConnector } from '../connectors/test-connector';
 import type { RiskProbe } from '../db/location-risk';
@@ -471,7 +471,7 @@ describe('C8: a front-end linked to several data files', () => {
   }
   const twoFiles = () => {
     expect(s.splitDatabase(join(dir, 'data.basecraft'))).toMatchObject({ ok: true });
-    expect(s.createLinks(stockFile(), ['Produits', 'Lignes'])).toEqual({ ok: true });
+    expect(s.createLinks(stockFile(), own(['Produits', 'Lignes']))).toEqual({ ok: true });
   };
 
   it('every data file is migrated in its own transaction, relations kept per file, every file backed up, every link relinked', async () => {

@@ -91,7 +91,7 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
             <tr key={l.name} data-testid={`ltm-row-${l.name}`}>
               <td><input type="checkbox" data-testid={`ltm-check-${l.name}`} aria-label={l.name} checked={picked.includes(l.name)}
                 onChange={(e) => toggle(l.name, e.target.checked)} /></td>
-              <td>{l.name}</td>
+              <td>{l.name}{l.remote && l.remote !== l.name && <em className="muted" data-testid={`ltm-remote-${l.name}`}> — {t('link.manager.remote')}: {l.remote}</em>}</td>
               <td>{t(`link.kind.${l.kind}`, { defaultValue: l.kind })}</td>
               <td className="ltm-path" data-testid={`ltm-path-${l.name}`}>{l.path}</td>
               <td>

@@ -4,6 +4,10 @@
     "language": {
       "label": "Langue de l'interface",
       "system": "Langue du système",
+      "add": "Ajouter une langue…",
+      "filter": "Fichiers de langue",
+      "damaged": "{{name}} (fichier endommagé)",
+      "unavailable": "Le fichier de cette langue est absent ou endommagé : BaseCraft s’affiche en anglais.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -668,6 +672,9 @@
       "ignore": "Ignorer"
     },
     "error": {
+      "badLanguageFile_name": "Le nom d’un fichier de langue est le code de la langue, par exemple uz.json pour l’ouzbek.",
+      "badLanguageFile_builtIn": "BaseCraft a déjà cette langue.",
+      "badLanguageFile_content": "Ce fichier est endommagé ou ne contient aucune traduction utilisable par BaseCraft. Rien n’a été ajouté.",
       "busy": "Le fichier de données est occupé par un autre poste. Réessayez dans un instant.",
       "fileDamaged": "Le fichier de données n'a pas pu être lu correctement. Réessayez ; si le problème revient, faites vérifier le partage (verrous opportunistes désactivés) ou lancez Compacter et réparer depuis un poste qui l'ouvre seul.",
       "dataFileInUse": "La structure ne peut pas être modifiée : le fichier de données est utilisé par {{detail}}. Demandez-leur de le fermer, puis réessayez.",
@@ -3674,6 +3681,8 @@
     "title": "Lier des tables",
     "ok": "Lier",
     "taken": "Nom déjà utilisé dans cette base",
+    "as": "lié sous le nom",
+    "manager": { "remote": "Nom dans le fichier" },
     "refreshed": "Lien actualisé.",
     "confirmConvert": "Convertir « {{name}} » en table locale ? Les données sont copiées dans cette base et le lien est supprimé.",
     "confirmDelete": "Supprimer le lien vers « {{name}} » ? La table reste dans {{path}}.",
@@ -3726,6 +3735,7 @@
     "error": {
       "unsupportedKind": "Ces tables ne peuvent pas être liées par BaseCraft : {{names}}. Rien n'a été modifié.",
       "nameExists": "Ces noms sont déjà utilisés dans cette base : {{names}}.",
+      "nameInvalid": "Ces noms ne sont pas valides : {{names}}.",
       "missingTables": "Ces tables ne sont plus dans le fichier : {{names}}.",
       "self": "Une base ne peut pas être liée à elle-même.",
       "readOnly": "La base est ouverte en lecture seule."
@@ -3967,6 +3977,7 @@
     "intro": "Choisissez ce qu’un navigateur peut voir et utiliser. Ce qui n’est pas listé reste privé.",
     "appTitle": "Titre",
     "startForm": "Formulaire de démarrage",
+    "baseStartForm": "(celui de la base : {{name}})",
     "noStartForm": "(aucun)",
     "published": "Publié",
     "name": "Nom",
@@ -4181,7 +4192,15 @@
     "params": "Valeurs que le code passe à la requête : {{list}}",
     "before": "Avant",
     "after": "Après (l’original reste en commentaire)",
-    "publishNote": "La requête enregistrée est ajoutée aux requêtes publiées, pour les mêmes rôles que l’objet qui l’exécute.",
+    "convertAll": "Tout convertir...",
+    "planSummary": "Conversions : {{conversions}} · Nouvelles requêtes enregistrées : {{queries}}",
+    "notConverted": "Impossible à convertir",
+    "queryPublished": "Exécutable depuis un navigateur par : {{roles}}",
+    "everyAccount": "tous les comptes",
+    "stopped": "La conversion s’est arrêtée. {{cause}} Ce qui a été converti avant est conservé, et la liste montre ce qui reste.",
+    "openToAll": "Ces requêtes modifient des données, et tous les comptes pourront les exécuter : {{list}}",
+    "afterSource": "Après",
+    "queryUnpublished": "Non publiée : aucun objet publié n’exécute cette requête.",
     "apply": "Convertir",
     "cancel": "Annuler",
     "queryKind": {
@@ -4198,7 +4217,7 @@
     },
     "error": {
       "unparseable": "BaseCraft ne peut pas lire ce SQL ; il ne peut donc pas être converti.",
-      "moved": "Le code a changé depuis la création de l’état. Fermez puis rouvrez cette boîte de dialogue.",
+      "moved": "Le code a changé depuis l’analyse. Fermez puis rouvrez cette boîte de dialogue.",
       "reportRef": "Ce SQL lit une valeur dans un état ouvert, ce qu’une requête enregistrée ne peut pas recevoir."
     },
     "short": {
@@ -4214,7 +4233,7 @@
       "menu": "Utilise une commande de menu",
       "localWrite": "Table locale en lecture seule sur le web",
       "attachUpload": "Pièces jointes : pas de dépôt",
-      "notPublished": "Ouvre un objet non publié",
+      "notPublished": "Utilise un objet non publié",
       "exportColumns": "L’exportation omet des colonnes :"
     },
     "hint": {

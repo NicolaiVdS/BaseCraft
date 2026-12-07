@@ -76,7 +76,10 @@ function pythonItems(world: ReadyWorld, app: WebApp | undefined, out: ReadyItem[
             const select = /^\s*(select|transform|parameters)\b/i.test(a.str);
             // a SELECT run by db.execute is an error at run time already: reported, not converted
             add(readsSql ? 'sqlSource' : 'sqlText', c.line, text, c.callee === '.execute' || (runsSql && select) || (readsSql && !select) ? undefined : { k: 'pyCall', module: m.name, start: c.start, end: c.end, callee: c.callee, sql: a.str, select });
-          } else if (runsSql && !queryNames.some((q) => sameName(q, a.str!))) add('sqlDynamic', c.line, text);
+          } else if (queryNames.some((q) => sameName(q, a.str!))) {
+            // a saved query run by its name: the accounts that run the module need it published
+            if (app && published(app.modules, m.name) && !published(app.queries, a.str)) add('notPublished', c.line, text);
+          } else if (runsSql) add('sqlDynamic', c.line, text);
         } else if (/["'][\s(]*(insert|update|delete|select|transform|parameters)\b/i.test(a.text) || runsSql) add('sqlDynamic', c.line, text);
         continue;
       }

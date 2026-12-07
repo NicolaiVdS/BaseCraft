@@ -7,7 +7,7 @@ import { isSelectBody } from '../../shared/query/ast';
 import { parseQueryDefinition } from '../../shared/query/definition';
 import { parseSql } from '../../shared/query/sql-parser';
 import { scanPython } from '../../shared/web-ready/py-scan';
-import type { ReadyFix, ReadyWorld } from './web-ready';
+import type { ReadyFix, ReadyItem, ReadyWorld } from './web-ready';
 import { webReport } from './web-ready';
 
 export interface Conversion {
@@ -38,14 +38,15 @@ export function parametrise(sql: string): { sql: string; params: { name: string;
   return { sql: out, params };
 }
 
-const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+/** The same SQL whatever its spaces and case, outside its text values: 'ABC' and 'abc', 'a  b' and 'a b' are not the same query. */
+const norm = (s: string) => s.split(/('(?:[^']|'')*'|"(?:[^"]|"")*"|\[[^\]]*\])/).map((p, i) => (i % 2 === 0 ? p.replace(/\s+/g, ' ').toLowerCase() : p[0] === '[' ? p.toLowerCase() : p)).join('').trim();
 const VERB: Record<string, string> = { insert: 'Append', update: 'Update', delete: 'Delete', select: 'Select', transform: 'Crosstab' };
 
-/** A new object name for `sql` that no table or query uses (they share one namespace). */
+/** A new object name for `sql`, `qry` first, that no table or query uses (they share one namespace): a name taken gets a number, nothing is replaced. */
 function queryNameFor(world: ReadyWorld, sql: string): string {
-  const verb = VERB[/^\s*(\w+)/.exec(sql)?.[1]?.toLowerCase() ?? ''] ?? 'Query';
+  const verb = VERB[/^\s*(\w+)/.exec(sql)?.[1]?.toLowerCase() ?? ''] ?? '';
   const table = new RegExp(String.raw`\b(?:from|into|update)\s+${NAME}`, 'iu').exec(sql);
-  const base = ident(`${verb}${table?.[1] ?? table?.[2] ?? ''}`).slice(0, 60);
+  const base = ident(`qry${verb}${table?.[1] ?? table?.[2] ?? ''}`).slice(0, 60);
   const used = (n: string) => world.tables.some((t) => sameName(t, n)) || world.objects.some((o) => o.kind === 'query' && sameName(o.name, n));
   let name = base, i = 2;
   while (used(name) || !isValidObjectName(name)) name = `${base}${i++}`;
@@ -84,9 +85,10 @@ export function planConversion(world: ReadyWorld, fix: ReadyFix): Conversion | C
     if (lineEnd < 0) lineEnd = src.length;
     const indent = /^[ \t]*/.exec(src.slice(lineStart))![0];
     const continued = lineStart > 0 && /\\\s*$/.test(src.slice(src.lastIndexOf('\n', lineStart - 2) + 1, lineStart - 1));
-    const comment = continued ? '' : src.slice(lineStart, lineEnd).split('\n').map((l) => `${indent}# web: was ${l.trim()}`.trimEnd()).join('\n') + '\n';
+    const eol = src.includes('\r\n') ? '\r\n' : '\n';
+    const comment = continued ? '' : src.slice(lineStart, lineEnd).split('\n').map((l) => `${indent}# web: was ${l.trim()}`.trimEnd() + eol).join('');
     const out = src.slice(0, lineStart) + comment + src.slice(lineStart, fix.start) + newCall + src.slice(fix.end);
-    return { query, edit: { object: { kind: 'module', name: m.name }, source: out }, params, before: src.slice(lineStart, lineEnd), after: (comment + src.slice(lineStart, fix.start) + newCall + src.slice(fix.end, lineEnd)).replace(/\n$/, '') };
+    return { query, edit: { object: { kind: 'module', name: m.name }, source: out }, params, before: src.slice(lineStart, lineEnd), after: (comment + src.slice(lineStart, fix.start) + newCall + src.slice(fix.end, lineEnd)).replace(/\r?\n$/, '') };
   }
 
   const o = world.objects.find((x) => x.kind === fix.object.kind && sameName(x.name, fix.object.name));
@@ -116,26 +118,53 @@ export function planConversion(world: ReadyWorld, fix: ReadyFix): Conversion | C
 
 /** The world after the conversion (what the dialog reloads from the base): the query, then the edited object. */
 export function applyConversion(world: ReadyWorld, c: Conversion): ReadyWorld {
-  const objects = world.objects.filter((o) => !(o.kind === 'query' && sameName(o.name, c.query.name)));
-  if (!c.query.reused) objects.push({ kind: 'query', name: c.query.name, definition: c.query.definition });
+  const objects = c.query.reused ? world.objects : [...world.objects, { kind: 'query' as const, name: c.query.name, definition: c.query.definition }];
   const e = c.edit;
   return e.object.kind === 'module'
     ? { ...world, objects, modules: world.modules.map((m) => (sameName(m.name, e.object.name) ? { ...m, source: e.source! } : m)) }
     : { ...world, objects: objects.map((o) => (o.kind === e.object.kind && sameName(o.name, e.object.name) ? { ...o, definition: e.definition } : o)) };
 }
 
-/** Converts every convertible finding, one at a time (each conversion changes the offsets of the next). */
-export function convertAll(world: ReadyWorld): { world: ReadyWorld; done: Conversion[]; skipped: number } {
-  const done: Conversion[] = [];
-  let skipped = 0;
-  const failed = new Set<string>();
-  for (let guard = 0; guard < 1000; guard++) {
-    const item = webReport(world).find((i) => i.fix && !failed.has(JSON.stringify(i.fix)));
-    if (!item) break;
-    const c = planConversion(world, item.fix!);
-    if ('error' in c) { failed.add(JSON.stringify(item.fix)); skipped++; continue; }
-    world = applyConversion(world, c);
-    done.push(c);
-  }
-  return { world, done, skipped };
+/** What a conversion will do, planned before anything is written: the findings converted, those that cannot be (and why), and the world after it. */
+export interface ConversionPlan { world: ReadyWorld; done: { item: ReadyItem; c: Conversion }[]; skipped: { item: ReadyItem; error: ConversionError['error'] }[] }
+
+export function planOne(world: ReadyWorld, item: ReadyItem): ConversionPlan {
+  const c = planConversion(world, item.fix!);
+  return 'error' in c ? { world, done: [], skipped: [{ item, error: c.error }] } : { world: applyConversion(world, c), done: [{ item, c }], skipped: [] };
 }
+
+/** Every convertible finding, one at a time (each conversion moves the ones after it), named as the report of `world` names them. */
+export function convertAll(world: ReadyWorld): ConversionPlan {
+  const plan: ConversionPlan = { world, done: [], skipped: [] };
+  const failed = new Set<string>();
+  for (const item of webReport(world).filter((i) => i.fix)) {
+    const now = webReport(plan.world).find((i) => i.fix && !failed.has(JSON.stringify(i.fix)));
+    if (!now) break;
+    const one = planOne(plan.world, now);
+    plan.world = one.world;
+    if (one.done[0]) plan.done.push({ item, c: one.done[0].c });
+    else { failed.add(JSON.stringify(now.fix)); plan.skipped.push({ item, error: one.skipped[0]!.error }); }
+  }
+  return plan;
+}
+
+/** What the plan writes: the new saved queries, then each object once, with all its conversions. */
+export function planWrites(plan: ConversionPlan): { queries: { name: string; definition: Conversion['query']['definition'] }[]; objects: { kind: 'module' | 'macro' | 'form' | 'report'; name: string; source?: string; definition?: unknown }[] } {
+  const objects = new Map(plan.done.map(({ c }) => [`${c.edit.object.kind}:${c.edit.object.name}`, c.edit]));
+  return { queries: plan.done.filter(({ c }) => !c.query.reused).map(({ c }) => ({ name: c.query.name, definition: c.query.definition })),
+    objects: [...objects.values()].map((e) => ({ ...e.object, ...(e.object.kind === 'module' ? { source: e.source } : { definition: e.definition }) })) };
+}
+
+/** The queries to publish: those that a published object now runs, each for the roles of the published objects that run it (`rolesOf`: null when the
+ *  object is not published). A query that only unpublished objects run stays unpublished: converting code must not open a DELETE to the accounts. */
+export function runRoles(plan: ConversionPlan, rolesOf: (o: Conversion['edit']['object']) => string[] | null): { name: string; kind: 'action' | 'select'; roles: string[] }[] {
+  const out = new Map<string, { name: string; kind: 'action' | 'select'; roles: string[] }>();
+  for (const { c } of plan.done) {
+    const roles = rolesOf(c.edit.object);
+    if (!roles?.length) continue; // published to nobody: nobody needs its query
+    const q = out.get(c.query.name) ?? { name: c.query.name, kind: c.query.kind, roles: [] };
+    out.set(c.query.name, { ...q, roles: unionRoles(q.roles, roles) });
+  }
+  return [...out.values()];
+}
+export const unionRoles = (a: string[], b: string[]): string[] => (a.includes('*') || b.includes('*') ? ['*'] : [...new Set([...a, ...b])]);

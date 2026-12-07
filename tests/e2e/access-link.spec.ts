@@ -3,6 +3,8 @@ import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ACCESS_EXPECTED, ACCESS_PASSWORD } from '../fixtures/access/expected';
+import { createTable } from '../../src/main/db/schema';
+import { f, t } from '../../src/shared/test-fixtures';
 import { launchApp, seedBase } from './helpers';
 
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
@@ -90,7 +92,8 @@ test('C2: link an Access file (read-only), a protected one asks its password, re
     await typePassword(page, ACCESS_PASSWORD);
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     for (const n of ['Clients', 'Commandes', 'Divers']) await expect(page.getByTestId(`link-table-${n}`)).toBeVisible();
-    await expect(page.getByTestId('link-table-Clients')).toBeDisabled(); // the name is taken (R2)
+    await expect(page.getByTestId('link-table-Clients')).toBeEnabled(); // the name is taken: it can be linked under another (0.9.1)
+    await expect(page.getByTestId('link-name-Clients')).toHaveCount(0); // its name box shows once it is ticked
     await page.getByTestId('link-table-Divers').check();
     await page.getByTestId('link-ok').click();
     await expect(page.getByTestId('nav-item-link-Divers')).toBeVisible();
@@ -125,10 +128,58 @@ test('C2: link an Access file (read-only), a protected one asks its password, re
     await typePassword(page, ACCESS_PASSWORD);
     await expect(page.getByTestId('nav-record-count')).toHaveText('1');
     const created = await page.evaluate((p) => {
-      const l = (window as unknown as { basecraft: { links: { create(p: string, n: string[]): Promise<unknown> } } }).basecraft.links;
-      return l.create(p, ['Commandes']).then(() => 'resolved', () => 'rejected');
+      const l = (window as unknown as { basecraft: { links: { create(p: string, n: { remote: string; name: string }[]): Promise<unknown> } } }).basecraft.links;
+      return l.create(p, [{ remote: 'Commandes', name: 'Commandes' }]).then(() => 'resolved', () => 'rejected');
     }, plain);
     expect(created).toBe('rejected');
+  } finally {
+    await app.close();
+  }
+});
+
+test('0.9.1: a table whose name is taken is linked under another name, proposed and editable', async () => {
+  test.setTimeout(120_000);
+  const { plain } = copies();
+  const front = seedBase('Front', (db) => createTable(db, t('Clients', [f('Nom', 'shortText')])));
+  const { app, page } = await launchApp({ args: [front], env: { ...FR, BASECRAFT_E2E_LINK_PATH: plain } });
+  try {
+    await page.getByTestId('ribbon-tab-externalData').click();
+    await page.getByTestId('cmd-linkAccess').click();
+    await expect(page.getByTestId('link-dialog')).toBeVisible();
+    await expect(page.getByTestId('link-table-Clients')).toBeEnabled();
+    await page.getByTestId('link-table-Clients').check();
+    await expect(page.getByTestId('link-name-Clients')).toHaveValue('Clients1');
+    await page.getByTestId('link-table-Commandes').check();
+    // the second line says it, nothing is linked while the name is wrong
+    await page.getByTestId('link-name-Clients').fill('Commandes');
+    await expect(page.getByTestId('link-name-error-Commandes')).toHaveText(fr.link.error.nameExists.replace('{{names}}', 'Commandes')); // said on the second line
+    await expect(page.getByTestId('link-name-error-Clients')).toHaveText(fr.link.error.nameExists.replace('{{names}}', 'Commandes')); // and on the line that has the box
+    await expect(page.getByTestId('link-name-Clients')).toHaveAttribute('aria-label', `Clients — ${fr.link.as}`);
+    await expect(page.getByTestId('link-ok')).toBeDisabled();
+    await page.getByTestId('link-name-Clients').fill('Clients');
+    await expect(page.getByTestId('link-name-error-Clients')).toHaveText(fr.link.error.nameExists.replace('{{names}}', 'Clients'));
+    await page.getByTestId('link-name-Clients').fill('');
+    await expect(page.getByTestId('link-name-error-Clients')).toHaveText(fr.link.error.nameInvalid.replace('{{names}}', ''));
+    await page.getByTestId('link-name-Clients').fill('ClientsAccess');
+    await expect(page.getByTestId('link-name-error-Clients')).toHaveCount(0);
+    await page.getByTestId('link-ok').click();
+    await expect(page.getByTestId('link-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('nav-item-link-ClientsAccess')).toBeVisible();
+    await expect(page.getByTestId('nav-item-Clients')).toBeVisible(); // the local one stays
+    await openSheet(page, 'ClientsAccess');
+    await expect(page.getByTestId('nav-record-count')).toHaveText('4');
+    for (const [r, row] of ACCESS_EXPECTED.clients.entries()) for (const c of [0, 1, 2]) await expect(cell(page, c, r)).toHaveText(String(row[c]));
+    await page.getByTestId('doc-tab-close-ClientsAccess').click();
+    // the Linked Table Manager shows the name in the file; Select All ticks the taken table too
+    await page.getByTestId('cmd-linkedTableManager').click();
+    await expect(page.getByTestId('ltm-remote-ClientsAccess')).toContainText('Clients');
+    await expect(page.getByTestId('ltm-remote-Commandes')).toHaveCount(0);
+    await page.getByTestId('ltm-close').click();
+    await page.getByTestId('cmd-linkAccess').click();
+    await page.getByTestId('link-select-all').click();
+    await expect(page.getByTestId('link-table-Clients')).toBeChecked();
+    await expect(page.getByTestId('link-name-Clients')).toHaveValue('Clients1');
+    await page.getByTestId('link-cancel').click();
   } finally {
     await app.close();
   }

@@ -24,11 +24,11 @@ export function actionSelect(b: BoundQuery): { q: SelectQuery; target: string; m
       if (body.into === undefined) break;
       return { q: body, target: body.into, mode: 'makeTable' };
     case 'insert':
-      if ('values' in body.source) return { q: own(body.source.values, []), target: b.keyTable!, mode: 'insert', values: body.source.values };
-      return { q: body.source, target: b.keyTable!, mode: 'insert' };
+      if ('values' in body.source) return { q: own(body.source.values, []), target: b.keySql ?? b.keyTable!, mode: 'insert', values: body.source.values };
+      return { q: body.source, target: b.keySql ?? b.keyTable!, mode: 'insert' };
     case 'update':
     case 'delete':
-      return { q: own(body.k === 'update' ? body.set.map((x) => x.value) : [], [body.from], body.where), target: b.keyTable!, mode: body.k };
+      return { q: own(body.k === 'update' ? body.set.map((x) => x.value) : [], [body.from], body.where), target: b.keySql ?? b.keyTable!, mode: body.k };
   }
   throw new Error('bc:invalidArgument');
 }

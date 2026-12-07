@@ -54,7 +54,7 @@ Cel: dobry użytkownik Excela, bez pisania kodu, w jedno popołudnie buduje mał
 - **Twoje dane pozostają twoje.** Plik `.basecraft` to zwykła baza SQLite. Tabele użytkownika to prawdziwe tabele SQLite o wybranych przez ciebie nazwach; BaseCraft nigdy nie umieszcza w schemacie własnych funkcji ani reguł porównywania.
 - **Bezpieczne domyślnie.** Brak utraty danych po awarii; kod i makra otrzymanego pliku nie uruchamiają się bez twojej zgody.
 - **Nic do instalowania przy pracy indywidualnej.** Bez serwera, bez Pythona, bez dodatkowego środowiska uruchomieniowego.
-- **Wielojęzyczne.** Interfejs w 11 językach (angielski, francuski, hiszpański, niemiecki, włoski, portugalski, niderlandzki, polski, japoński, chiński, koreański); wyrażenia są wyświetlane po francusku lub angielsku.
+- **Wielojęzyczne.** Interfejs w 11 językach (angielski, francuski, hiszpański, niemiecki, włoski, portugalski, niderlandzki, polski, japoński, chiński, koreański), a każdy inny z pliku językowego (zob. [docs/translating.md](../translating.md)); wyrażenia są wyświetlane po francusku lub angielsku.
 
 ## Co działa dziś
 

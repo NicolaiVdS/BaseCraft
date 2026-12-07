@@ -46,3 +46,9 @@ The settings you chose in the wizard are stored in the link: delimiter, qualifie
 - The generic Link dialog does not list these files: use the Text File and Excel wizards.
 
 A front-end that holds these links opens in an older BaseCraft with the links reported as unsupported; nothing is rewritten.
+
+## A table whose name is taken (BaseCraft, SQLite and Access files)
+
+In the Link dialog, a table of a BaseCraft, SQLite or Access file whose name is already used in your database (a table, a query or another link) is no longer greyed out. Tick it: its line shows the name it will have (`Employees1`), which you can edit. A name that is empty, invalid, used here or typed on another line is said on its line, and nothing is linked until every name is right. Select All ticks these tables too.
+
+The link behaves as any table under its new name: datasheet, queries, forms, reports and Python know it by that name. The Linked Table Manager shows « Nom dans le fichier » (the name in the file) beside it, Refresh Link and Change Source find the table by that name in the file, and Convert to Local Table gives the local table the link's name.

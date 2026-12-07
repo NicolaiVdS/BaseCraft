@@ -54,7 +54,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 - **Ihre Daten gehören Ihnen.** Eine `.basecraft`-Datei ist eine gewöhnliche SQLite-Datenbank. Benutzertabellen sind echte SQLite-Tabellen mit den von Ihnen gewählten Namen; BaseCraft legt niemals eigene Funktionen oder Sortierfolgen im Schema ab.
 - **Standardmäßig sicher.** Kein Datenverlust nach einem Absturz; Code und Makros einer erhaltenen Datei werden erst ausgeführt, wenn Sie es erlauben.
 - **Für den Einzelgebrauch nichts zu installieren.** Kein Server, kein Python, keine zusätzliche Laufzeitumgebung.
-- **Mehrsprachig.** Oberfläche in 11 Sprachen (Englisch, Französisch, Spanisch, Deutsch, Italienisch, Portugiesisch, Niederländisch, Polnisch, Japanisch, Chinesisch, Koreanisch); Ausdrücke werden auf Französisch oder Englisch angezeigt.
+- **Mehrsprachig.** Oberfläche in 11 Sprachen (Englisch, Französisch, Spanisch, Deutsch, Italienisch, Portugiesisch, Niederländisch, Polnisch, Japanisch, Chinesisch, Koreanisch), jede weitere über eine Sprachdatei (siehe [docs/translating.md](../translating.md)); Ausdrücke werden auf Französisch oder Englisch angezeigt.
 
 ## Was heute funktioniert
 

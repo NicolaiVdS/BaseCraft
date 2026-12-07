@@ -4,6 +4,10 @@
     "language": {
       "label": "Język interfejsu",
       "system": "Język systemu",
+      "add": "Dodaj język…",
+      "filter": "Pliki językowe",
+      "damaged": "{{name}} (plik uszkodzony)",
+      "unavailable": "Brak pliku tego języka lub plik jest uszkodzony: BaseCraft jest wyświetlany po angielsku.",
       "fr": "Français",
       "en": "English",
       "es": "Español",
@@ -675,6 +679,9 @@
       "ignore": "Ignoruj"
     },
     "error": {
+      "badLanguageFile_name": "Nazwą pliku językowego jest kod języka, na przykład uz.json dla uzbeckiego.",
+      "badLanguageFile_builtIn": "BaseCraft ma już ten język.",
+      "badLanguageFile_content": "Ten plik jest uszkodzony lub nie zawiera żadnego tłumaczenia, którego BaseCraft może użyć. Niczego nie dodano.",
       "busy": "Plik danych jest zajęty przez inną stację roboczą. Spróbuj ponownie za chwilę.",
       "fileDamaged": "Nie udało się poprawnie odczytać pliku danych. Spróbuj ponownie; jeśli problem się powtórzy, zleć sprawdzenie udziału (blokady oportunistyczne wyłączone) lub uruchom Kompaktuj i napraw na stacji roboczej, która jako jedyna ma go otwartego.",
       "dataFileInUse": "Nie można zmienić struktury: plik danych jest używany przez {{detail}}. Poproś o jego zamknięcie, a następnie spróbuj ponownie.",
@@ -3829,6 +3836,8 @@
     "title": "Łączenie tabel",
     "ok": "Połącz",
     "taken": "Nazwa jest już używana w tej bazie danych",
+    "as": "połączona jako",
+    "manager": { "remote": "Nazwa w pliku" },
     "refreshed": "Połączenie odświeżone.",
     "confirmConvert": "Przekonwertować „{{name}}” na tabelę lokalną? Dane zostaną skopiowane do tej bazy danych, a połączenie zostanie usunięte.",
     "confirmDelete": "Usunąć połączenie z „{{name}}”? Tabela pozostanie w {{path}}.",
@@ -3847,6 +3856,7 @@
     "error": {
       "unsupportedKind": "BaseCraft nie może połączyć tych tabel: {{names}}. Nic nie zostało zmienione.",
       "nameExists": "Te nazwy są już używane w tej bazie danych: {{names}}.",
+      "nameInvalid": "Te nazwy są nieprawidłowe: {{names}}.",
       "missingTables": "Tych tabel nie ma już w pliku: {{names}}.",
       "self": "Baza danych nie może być połączona sama ze sobą.",
       "readOnly": "Baza danych jest otwarta tylko do odczytu."
@@ -4142,6 +4152,7 @@
     "intro": "Wybierz, co przeglądarka może widzieć i używać. To, czego nie ma na liście, pozostaje prywatne.",
     "appTitle": "Tytuł",
     "startForm": "Formularz startowy",
+    "baseStartForm": "(z bazy danych: {{name}})",
     "noStartForm": "(brak)",
     "published": "Opublikowane",
     "name": "Nazwa",
@@ -4356,7 +4367,15 @@
     "params": "Wartości przekazywane przez kod do zapytania: {{list}}",
     "before": "Przed",
     "after": "Po (oryginał pozostaje jako komentarz)",
-    "publishNote": "Zapisane zapytanie jest dodawane do opublikowanych zapytań, dla tych samych ról co obiekt, który je uruchamia.",
+    "convertAll": "Konwertuj wszystko...",
+    "planSummary": "Konwersje: {{conversions}} · Nowe zapisane zapytania: {{queries}}",
+    "notConverted": "Nie można przekonwertować",
+    "queryPublished": "Z przeglądarki mogą uruchomić: {{roles}}",
+    "everyAccount": "wszystkie konta",
+    "stopped": "Konwersja została przerwana. {{cause}} To, co już przekonwertowano, pozostaje, a lista pokazuje resztę.",
+    "openToAll": "Te zapytania zmieniają dane i będą mogły je uruchamiać wszystkie konta: {{list}}",
+    "afterSource": "Po",
+    "queryUnpublished": "Nieopublikowane: żaden opublikowany obiekt nie uruchamia tego zapytania.",
     "apply": "Konwertuj",
     "cancel": "Anuluj",
     "queryKind": {
@@ -4389,7 +4408,7 @@
       "menu": "Używa polecenia menu",
       "localWrite": "Tabela lokalna tylko do odczytu w sieci",
       "attachUpload": "Załączniki: bez przesyłania",
-      "notPublished": "Otwiera nieopublikowany obiekt",
+      "notPublished": "Używa nieopublikowanego obiektu",
       "exportColumns": "Eksport pomija kolumny:"
     },
     "hint": {

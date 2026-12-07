@@ -3,7 +3,7 @@
 import { statSync } from 'node:fs';
 import { isAbsolute, posix, win32 } from 'node:path';
 import { isLocalAbsolute } from './trust';
-import type { ContentState } from '../shared/api';
+import type { ContentState, LinkPick } from '../shared/api';
 import {
   MAX_CRITERIA_CHARS, MAX_FILTERS, MAX_PRINT_HTML_CHARS, type FieldFilter, type NameChange, type ObjectKind, type PropertyItem, type PageRequest, type PrintRequest, type RowRef, type RecordSourceRef, type Relation, type RelationsLayout, type SaveTableRequest,
   type SourcePageRequest, type SourceSaveRequest, type QueryRef, type RunActionOptions, SETTING_KEYS, type AppSettings, type SettingKey, type LinkFileInfo,
@@ -518,6 +518,9 @@ export function migrateRequest(v: unknown): MigrateRequest {
 /** A server login's user name (C4 R10): 1 to 256 UTF-16 units. */
 export const loginUser = (v: unknown): string => (typeof v === 'string' && v.length >= 1 && v.length <= 256 ? v : bad());
 /** Link names (C1): `min` (1; 0 for the Access import, E5) to 1000 names that look up something that exists. */
+/** The tables of a file to link (0.9.1): 1 to 1000 pairs, the table's name in the file and the name it gets here. */
+export const linkPicks = (v: unknown): LinkPick[] =>
+  (Array.isArray(v) && v.length >= 1 && v.length <= 1000 ? Array.from(v, (x) => (isObj(x) ? { remote: lookupName(x.remote), name: lookupName(x.name) } : bad())) : bad());
 export const nameList = (v: unknown, min = 1): string[] => (Array.isArray(v) && v.length >= min && v.length <= 1000 ? Array.from(v, lookupName) : bad());
 export const importSpec = (v: unknown): ImportSpec => validSpec(v) ?? bad();
 export const importSpecOrNull = (v: unknown): ImportSpec | null => (v === null ? null : importSpec(v));

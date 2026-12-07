@@ -105,12 +105,14 @@ export function resolve(x: QueryDb, ref: QueryRef, action = false): BoundQuery {
   }
   // every table written (B4: the key table and the 'one' tables) is located by its rowid
   const written = bound.writePlan?.map((w) => w.table) ?? [bound.keyTable!];
+  // the same tables by their names in the file (a link renamed here is the file's table of another name)
+  const inFile = bound.writePlan?.map((w) => bound.writeLevel?.sources.find((s) => s.alias === w.alias)?.design?.name ?? w.table) ?? [bound.keySql ?? bound.keyTable!];
   const server = c.remote?.(bound.source);
   if (server) {
     if (bound.updatable && (!written.every((t) => server.table(t).key.length) || c.writable?.(bound.source) === false)) bound.updatable = false;
   } else if (bound.updatable) {
     const db = c.dbOf(bound.source, false); // where its tables are
-    if (!written.every((t) => hasRealRowid(db, tableDesign(db, t))) || c.writable?.(bound.source) === false) bound.updatable = false;
+    if (!inFile.every((t) => hasRealRowid(db, tableDesign(db, t))) || c.writable?.(bound.source) === false) bound.updatable = false;
   }
   return bound;
 }
