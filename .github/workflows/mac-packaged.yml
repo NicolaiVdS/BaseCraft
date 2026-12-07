@@ -1,14 +1,20 @@
-# By hand: builds the macOS application without signing it and starts it, to look into a failure of the CI's own check in minutes.
+# By hand: starts the macOS application on a fresh machine, to look into a failure of the CI's own check in minutes. Either built here, unsigned,
+# or the signed one of a release (v0.8.2) or of a CI run (its number): what a user downloads.
 name: macOS packaged check
 on:
   workflow_dispatch:
     inputs:
+      from:
+        description: A release's tag or a CI run's number (empty, build it here)
+        required: false
+        default: ''
       args:
         description: Arguments given to the application
         required: false
         default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
   check:
     runs-on: macos-latest
@@ -22,10 +28,28 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx electron-vite build
-      - run: npm run build:webclient
-      - run: node scripts/licenses.mjs --allow-pending
-      - run: npx electron-builder --mac dir --arm64 --publish never
+      - if: inputs.from == ''
+        run: npx electron-vite build
+      - if: inputs.from == ''
+        run: npm run build:webclient
+      - if: inputs.from == ''
+        run: node scripts/licenses.mjs --allow-pending
+      - if: inputs.from == ''
+        run: npx electron-builder --mac dir --arm64 --publish never
+      - name: The signed application, as downloaded
+        if: inputs.from != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          mkdir -p dist/mac-arm64 got
+          case "$FROM" in
+            v*) gh release download "$FROM" -R "$GITHUB_REPOSITORY" -p 'BaseCraft-[0-9]*-mac-arm64.zip' -D got ;;
+            *) gh run download "$FROM" -R "$GITHUB_REPOSITORY" -n installers-macOS -D got ;;
+          esac
+          ditto -x -k "$(find got -name 'BaseCraft-[0-9]*-mac-arm64.zip' | head -1)" dist/mac-arm64
+          codesign --display --verbose=2 dist/mac-arm64/BaseCraft.app 2>&1 | grep -E 'Authority|flags'
+          spctl --assess --type execute --verbose=2 dist/mac-arm64/BaseCraft.app
       - name: The packaged application starts and serves
         run: npm run smoke:packaged
         env:
