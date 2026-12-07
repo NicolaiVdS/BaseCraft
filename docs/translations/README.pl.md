@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft przywraca sposób budowania małych aplikacji danych znany z Accessa — tabele, kwerendy, formularze, raporty, makra i kod — we współczesnym interfejsie i bez przywiązania do Windows. Wszystko, co zawiera baza danych, mieści się w **jednym pliku**, który jest zwykłą bazą SQLite, nadal możliwą do otwarcia w dowolnym narzędziu SQLite.
 
-> **Status: wczesny etap rozwoju.** Etapy od A do F są ukończone w wersji zapoznawczej 0.8.2, wraz z importem z Accessa. Przed wersją 1.0 spodziewaj się zmian łamiących zgodność.
+> **Status: wczesny etap rozwoju.** Etapy od A do F są ukończone w wersji zapoznawczej 0.9.0, wraz z importem z Accessa. Przed wersją 1.0 spodziewaj się zmian łamiących zgodność.
 
 ## Zrzuty ekranu
 
@@ -72,6 +72,8 @@ Cel: dobry użytkownik Excela, bez pisania kodu, w jedno popołudnie buduje mał
 - Import: pliki tekstowe (rozdzielane i o stałej szerokości) oraz Excel; eksport: pliki tekstowe i Excel; Wytnij, Kopiuj i Wklej obiektów
 - Tabele połączone: łącz tabele z innego pliku BaseCraft lub pliku SQLite, Menedżer tabel połączonych
 - Połączone pliki tekstowe (CSV, rozdzielane, o stałej szerokości) i arkusze Excela (`.xlsx`): tylko do odczytu, odświeżane po zmianie pliku (zobacz [docs/linked-files.md](../linked-files.md))
+- Eksport do Accessa: Plik › Zapisz jako › Baza danych programu Access (`.accdb`) zapisuje tabele, dane, relacje, kwerendy, formularze, raporty, makra i kod VBA. Wymaga systemu Windows z programem Microsoft Access; inne systemy zapisują folder do dokończenia na takim komputerze
+- W przeglądarce internetowej (eksperymentalnie): formularze i raporty używane w Chrome lub Edge, udostępniane z własnego komputera albo z serwera z Dockerem lub Node.js (zobacz [docs/web.md](../web.md))
 - Zapisz jako, Kompaktuj i napraw; skojarzenie plików `.basecraft`
 - Wstążka, okienko nawigacji, karty, motywy jasny i ciemny
 - Plik › Opcje: ustawienia stanowiska (potwierdzenia, ostatnio używane bazy, ostatnia baza przy uruchomieniu, folder domyślny) oraz opcje bazy danych (menu, menu kontekstowe, klawisze specjalne, pasek stanu, karty, kompaktowanie przy zamknięciu), a także klawisze Enter i strzałek, linie siatki, szerokość i czcionkę arkuszy danych, czterocyfrowe lata oraz wartości domyślne funkcji Znajdź, wartości domyślne projektantów obiektów (typ i rozmiar nowych pól, AutoIndex, AutoJoin, czcionki projektantów, sposób zaznaczania) oraz domyślne marginesy wydruku, automatyczną korektę nazw (śledzenie, wykonywanie i dziennik zmian nazw) i opcje aktualizacji właściwości
@@ -86,7 +88,7 @@ Cel: dobry użytkownik Excela, bez pisania kodu, w jedno popołudnie buduje mał
 | **D — Python** ✅ | Kod w Pythonie (Pyodide) zamiast VBA, z obiektami BaseCraft: moduły, okno Immediate, zdarzenia, funkcje Pythona w wyrażeniach, konwersja makr na Pythona |
 | **E — Import z Accessa** ✅ | Tabele, dane, relacje, kwerendy, formularze, raporty i makra z plików `.mdb` / `.accdb`, tabele połączone łączone ponownie, VBA zamieniony na Pythona (czego nie da się zamienić, oznaczamy jako TODO), z raportem importu; wszystko jest odczytywane z samego pliku, w systemach Windows, macOS i Linux (chroniony projekt VBA nie jest odczytywany); nadal można użyć programu Microsoft Access (Windows) lub utworzonego za jego pomocą folderu eksportu |
 | **F — Ostatnie funkcje formularzy i raportów** ✅ | Kolejność tabulacji, motywy, obrazy, wykresy (ECharts) |
-| **G — Uruchamianie w przeglądarce** (0.9.0) | Formularze i raporty używane w przeglądarce internetowej (bez projektowania), z zapleczem PostgreSQL lub SQL Server, kontami i uprawnieniami |
+| **G — Uruchamianie w przeglądarce** (eksperymentalnie, 0.9.0) | Formularze i raporty używane w przeglądarce internetowej (bez projektowania), z zapleczem PostgreSQL lub SQL Server, kontami i uprawnieniami |
 
 Nie planujemy: uruchamiania VBA (jest tłumaczony na Pythona przy imporcie), równoczesnego projektowania przez kilka osób, projektowania w przeglądarce internetowej, wersji mobilnej.
 

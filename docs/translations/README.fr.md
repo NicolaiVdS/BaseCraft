@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft retrouve la manière Access de construire de petites applications de données — tables, requêtes, formulaires, états, macros et code — avec une interface moderne, sans être lié à Windows. Tout ce qu'une base contient vit dans **un seul fichier**, une simple base SQLite que n'importe quel outil SQLite peut encore ouvrir.
 
-> **État : développement précoce.** Les étapes A à F sont terminées dans la préversion 0.8.2, import Access compris. Attendez-vous à des changements incompatibles avant la 1.0.
+> **État : développement précoce.** Les étapes A à F sont terminées dans la préversion 0.9.0, import Access compris. Attendez-vous à des changements incompatibles avant la 1.0.
 
 ## Captures d'écran
 
@@ -72,6 +72,8 @@ L'objectif : un bon utilisateur d'Excel, sans écrire de code, construit en un a
 - Import : fichiers texte (délimités et à largeur fixe) et Excel ; export : fichiers texte et Excel ; Couper, Copier et Coller des objets
 - Tables liées : lier les tables d'un autre fichier BaseCraft ou d'un fichier SQLite, Gestionnaire de tables liées
 - Fichiers texte liés (CSV, délimités, largeur fixe) et feuilles Excel (`.xlsx`) : en lecture seule, actualisés quand le fichier change (voir [docs/linked-files.md](../linked-files.md))
+- Export vers Access : Fichier › Enregistrer sous › Base de données Access (`.accdb`) écrit les tables, les données, les relations, les requêtes, les formulaires, les états, les macros et le code VBA. Il faut Windows avec Microsoft Access ; les autres systèmes écrivent un dossier à terminer sur un tel PC
+- Dans un navigateur web (expérimental) : formulaires et états utilisés dans Chrome ou Edge, servis par votre PC (Fichier › Servir sur le réseau) ou par un serveur avec Docker ou Node.js (voir [docs/web.md](../web.md))
 - Enregistrer sous, Compacter et réparer ; association du type de fichier `.basecraft`
 - Ruban, volet de navigation, onglets, thèmes clair et sombre
 - Fichier › Options : paramètres du poste de travail (confirmations, bases récentes, dernière base au démarrage, dossier par défaut) et options de la base (menus, menus contextuels, touches spéciales, barre d'état, onglets, compactage à la fermeture), ainsi que les touches Entrée et de direction, le quadrillage, la largeur et la police des feuilles de données, les années sur quatre chiffres et les valeurs par défaut de Rechercher, les valeurs par défaut des concepteurs d'objets (type et taille des nouveaux champs, index automatique, jointure automatique, polices des concepteurs, mode de sélection) et les marges d'impression par défaut, la correction automatique de nom (suivi, exécution et historique des renommages) et les options de mise à jour des propriétés
@@ -86,7 +88,7 @@ L'objectif : un bon utilisateur d'Excel, sans écrire de code, construit en un a
 | **D — Python** ✅ | Code Python (Pyodide) à la place de VBA, avec les objets BaseCraft : modules, fenêtre Exécution, événements, fonctions Python dans les expressions, conversion des macros en Python |
 | **E — Import Access** ✅ | Tables, données, relations, requêtes, formulaires, états et macros depuis `.mdb` / `.accdb`, tables liées reliées, VBA converti en Python (ce qui ne se convertit pas est marqué d'un TODO), avec un rapport d'import ; tout est lu dans le fichier lui-même, sous Windows, macOS et Linux (un projet VBA protégé n'est pas lu) ; Microsoft Access (Windows) ou un dossier d'export fait avec lui restent possibles |
 | **F — Dernières fonctions des formulaires et états** ✅ | Ordre de tabulation, thèmes, images, graphiques (ECharts) |
-| **G — Exécution dans le navigateur** (0.9.0) | Formulaires et états utilisés dans un navigateur web (sans conception), sur une base PostgreSQL ou SQL Server, avec comptes et droits |
+| **G — Exécution dans le navigateur** (expérimental, 0.9.0) | Formulaires et états utilisés dans un navigateur web (sans conception), sur une base PostgreSQL ou SQL Server, avec comptes et droits |
 
 Non prévus : l'exécution du VBA (il est traduit en Python à l'import), la conception simultanée par plusieurs personnes, la conception dans un navigateur web, une version mobile.
 

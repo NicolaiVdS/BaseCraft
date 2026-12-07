@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft bringt die Access-Art, kleine Datenanwendungen zu bauen, zurück – Tabellen, Abfragen, Formulare, Berichte, Makros und Code – mit moderner Oberfläche und ohne Bindung an Windows. Alles, was eine Datenbank enthält, liegt in **einer einzigen Datei**, einer gewöhnlichen SQLite-Datenbank, die sich mit jedem SQLite-Werkzeug weiterhin öffnen lässt.
 
-> **Status: frühe Entwicklung.** Die Stufen A bis F sind in der Vorschauversion 0.8.2 abgeschlossen, Access-Import eingeschlossen. Bis 1.0 sind inkompatible Änderungen zu erwarten.
+> **Status: frühe Entwicklung.** Die Stufen A bis F sind in der Vorschauversion 0.9.0 abgeschlossen, Access-Import eingeschlossen. Bis 1.0 sind inkompatible Änderungen zu erwarten.
 
 ## Screenshots
 
@@ -72,6 +72,8 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 - Import: Textdateien (getrennt und mit fester Breite) und Excel; Export: Textdateien und Excel; Ausschneiden, Kopieren und Einfügen von Objekten
 - Verknüpfte Tabellen: Tabellen einer anderen BaseCraft-Datei oder einer SQLite-Datei verknüpfen, Verknüpfte-Tabellen-Manager
 - Verknüpfte Textdateien (CSV, getrennt, feste Breite) und Excel-Tabellenblätter (`.xlsx`): schreibgeschützt, aktualisiert, wenn sich die Datei ändert (siehe [docs/linked-files.md](../linked-files.md))
+- Export nach Access: Datei › Speichern unter › Access-Datenbank (`.accdb`) schreibt Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte, Makros und VBA-Code. Nötig ist Windows mit Microsoft Access; andere Systeme schreiben einen Ordner, der dort fertiggestellt wird
+- Im Webbrowser (experimentell): Formulare und Berichte in Chrome oder Edge nutzen, bereitgestellt vom eigenen PC (Datei › Im Netzwerk bereitstellen) oder von einem Server mit Docker oder Node.js (siehe [docs/web.md](../web.md))
 - Speichern unter, Komprimieren und Reparieren; Dateizuordnung für `.basecraft`
 - Menüband, Navigationsbereich, Registerkarten, helle und dunkle Designs
 - Datei › Optionen: Einstellungen für den Arbeitsplatz (Bestätigungen, zuletzt verwendete Datenbanken, letzte Datenbank beim Start, Standardordner) und Datenbankoptionen (Menüs, Kontextmenüs, Sondertasten, Statusleiste, Registerkarten, Komprimieren beim Schließen), außerdem Eingabe- und Pfeiltasten, Gitternetzlinien, Breite und Schriftart der Datenblätter, vierstellige Jahreszahlen und Standardwerte für Suchen, Standardwerte der Objekt-Designer (Typ und Größe neuer Felder, AutoIndex, AutoJoin, Designer-Schriftarten, Auswahlverhalten) und Standardseitenränder beim Drucken, die automatische Namenskorrektur (Nachverfolgen, Durchführen und Protokollieren von Umbenennungen) und die Optionen zur Aktualisierung von Eigenschaften
@@ -86,7 +88,7 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 | **D — Python** ✅ | Python-Code (Pyodide) anstelle von VBA, mit BaseCraft-Objekten: Module, Direktbereich, Ereignisse, Python-Funktionen in Ausdrücken, Makros in Python konvertieren |
 | **E — Access-Import** ✅ | Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte und Makros aus `.mdb` / `.accdb`, verknüpfte Tabellen neu verknüpft, VBA in Python umgewandelt (was sich nicht umwandeln lässt, wird mit TODO markiert), mit einem Importbericht; alles wird aus der Datei selbst gelesen, unter Windows, macOS und Linux (ein geschütztes VBA-Projekt wird nicht gelesen); Microsoft Access (Windows) oder ein damit erstellter Exportordner kann weiterhin verwendet werden |
 | **F — Letzte Formular- und Berichtsfunktionen** ✅ | Aktivierreihenfolge, Designs, Bilder, Diagramme (ECharts) |
-| **G — Ausführung im Browser** (0.9.0) | Formulare und Berichte im Webbrowser nutzen (ohne Entwurf), mit PostgreSQL- oder SQL-Server-Back-End, Konten und Rechten |
+| **G — Ausführung im Browser** (experimentell, 0.9.0) | Formulare und Berichte im Webbrowser nutzen (ohne Entwurf), mit PostgreSQL- oder SQL-Server-Back-End, Konten und Rechten |
 
 Nicht geplant: VBA ausführen (es wird beim Import in Python übersetzt), gleichzeitiger Entwurf durch mehrere Personen, Entwurf im Webbrowser, eine Mobilversion.
 

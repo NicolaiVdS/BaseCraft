@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft riporta il modo di Access di costruire piccole applicazioni di dati — tabelle, query, maschere, report, macro e codice — con un'interfaccia moderna e senza essere legati a Windows. Tutto ciò che un database contiene vive in **un unico file**, un semplice database SQLite che qualsiasi strumento SQLite può ancora aprire.
 
-> **Stato: sviluppo iniziale.** Le fasi da A a F sono complete nell'anteprima 0.8.2, importazione da Access inclusa. Aspettati modifiche incompatibili prima della 1.0.
+> **Stato: sviluppo iniziale.** Le fasi da A a F sono complete nell'anteprima 0.9.0, importazione da Access inclusa. Aspettati modifiche incompatibili prima della 1.0.
 
 ## Schermate
 
@@ -72,6 +72,8 @@ L'obiettivo: un buon utente di Excel, senza scrivere codice, costruisce in un po
 - Importazione: file di testo (delimitati e a larghezza fissa) ed Excel; esportazione: file di testo ed Excel; Taglia, Copia e Incolla di oggetti
 - Tabelle collegate: collegamento delle tabelle di un altro file BaseCraft o di un file SQLite, Gestione tabelle collegate
 - File di testo collegati (CSV, delimitati, a larghezza fissa) e fogli Excel (`.xlsx`): in sola lettura, aggiornati quando il file cambia (vedi [docs/linked-files.md](../linked-files.md))
+- Esportazione in Access: File › Salva con nome › Database di Access (`.accdb`) scrive tabelle, dati, relazioni, query, maschere, report, macro e codice VBA. Richiede Windows con Microsoft Access; gli altri sistemi scrivono una cartella da completare lì
+- In un browser web (sperimentale): maschere e report usati da Chrome o Edge, serviti dal proprio PC o da un server con Docker o Node.js (vedi [docs/web.md](../web.md))
 - Salva con nome, Compatta e ripristina; associazione dei file `.basecraft`
 - Barra multifunzione, riquadro di spostamento, schede, temi chiaro e scuro
 - File › Opzioni: impostazioni della postazione (conferme, database recenti, ultimo database all'avvio, cartella predefinita) e opzioni del database (menu, menu di scelta rapida, tasti speciali, barra di stato, schede, compattazione alla chiusura), inoltre i tasti Invio e freccia, le linee della griglia, la larghezza e il tipo di carattere dei fogli dati, gli anni a quattro cifre e i valori predefiniti di Trova, i valori predefiniti degli strumenti di progettazione degli oggetti (tipo e dimensione dei nuovi campi, AutoIndex, AutoJoin, caratteri dei designer, comportamento di selezione) e i margini di stampa predefiniti, la correzione automatica dei nomi (rilevamento, esecuzione e registro delle ridenominazioni) e le opzioni di aggiornamento delle proprietà
@@ -86,7 +88,7 @@ L'obiettivo: un buon utente di Excel, senza scrivere codice, costruisce in un po
 | **D — Python** ✅ | Codice Python (Pyodide) al posto di VBA, con gli oggetti BaseCraft: moduli, finestra Immediata, eventi, funzioni Python nelle espressioni, conversione delle macro in Python |
 | **E — Importazione da Access** ✅ | Tabelle, dati, relazioni, query, maschere, report e macro da `.mdb` / `.accdb`, tabelle collegate ricollegate, VBA convertito in Python (ciò che non si può convertire è segnato con un TODO), con un rapporto di importazione; tutto viene letto dal file stesso, su Windows, macOS e Linux (un progetto VBA protetto non viene letto); si possono ancora usare Microsoft Access (Windows) o una cartella di esportazione creata con esso |
 | **F — Ultime funzioni di maschere e report** ✅ | Ordine di tabulazione, temi, immagini, grafici (ECharts) |
-| **G — Esecuzione nel browser** (0.9.0) | Maschere e report usati in un browser web (senza progettazione), su un back-end PostgreSQL o SQL Server, con account e permessi |
+| **G — Esecuzione nel browser** (sperimentale, 0.9.0) | Maschere e report usati in un browser web (senza progettazione), su un back-end PostgreSQL o SQL Server, con account e permessi |
 
 Non previsti: l'esecuzione di VBA (viene tradotto in Python all'importazione), progettazione simultanea da parte di più persone, progettazione in un browser web, una versione mobile.
 

@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft brengt de Access-manier van kleine gegevenstoepassingen bouwen terug — tabellen, query's, formulieren, rapporten, macro's en code — met een moderne interface en zonder aan Windows gebonden te zijn. Alles wat een database bevat, staat in **één bestand**, een gewone SQLite-database die elk SQLite-hulpmiddel nog kan openen.
 
-> **Status: vroege ontwikkeling.** Fase A tot en met F zijn voltooid in preview 0.8.2, inclusief Access-import. Verwacht brekende wijzigingen vóór 1.0.
+> **Status: vroege ontwikkeling.** Fase A tot en met F zijn voltooid in preview 0.9.0, inclusief Access-import. Verwacht brekende wijzigingen vóór 1.0.
 
 ## Schermafbeeldingen
 
@@ -72,6 +72,8 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 - Import: tekstbestanden (gescheiden en met vaste breedte) en Excel; export: tekstbestanden en Excel; objecten knippen, kopiëren en plakken
 - Gekoppelde tabellen: koppel de tabellen van een ander BaseCraft-bestand of een SQLite-bestand, Beheer gekoppelde tabellen
 - Gekoppelde tekstbestanden (CSV, gescheiden, vaste breedte) en Excel-bladen (`.xlsx`): alleen-lezen, vernieuwd wanneer het bestand verandert (zie [docs/linked-files.md](../linked-files.md))
+- Exporteren naar Access: Bestand › Opslaan als › Access-database (`.accdb`) schrijft tabellen, gegevens, relaties, query's, formulieren, rapporten, macro's en VBA-code. Vereist Windows met Microsoft Access; andere systemen schrijven een map die daar wordt afgemaakt
+- In een webbrowser (experimenteel): formulieren en rapporten gebruiken in Chrome of Edge, aangeboden door uw eigen pc of door een server met Docker of Node.js (zie [docs/web.md](../web.md))
 - Opslaan als, Comprimeren en herstellen; bestandskoppeling voor `.basecraft`
 - Lint, navigatiedeelvenster, tabbladen, lichte en donkere thema's
 - Bestand › Opties: instellingen per werkplek (bevestigingen, recente databases, laatste database bij het opstarten, standaardmap) en database-opties (menu's, snelmenu's, speciale toetsen, statusbalk, tabbladen, comprimeren bij afsluiten), plus de Enter- en pijltoetsen, rasterlijnen, breedte en lettertype van gegevensbladen, jaartallen met vier cijfers en de standaardwaarden van Zoeken, de standaardwaarden van de objectontwerpers (type en grootte van nieuwe velden, AutoIndex, AutoJoin, lettertypen van de ontwerpers, selectiegedrag) en de standaard afdrukmarges, automatische naamcorrectie (bijhouden, uitvoeren en loggen van naamswijzigingen) en de opties voor het bijwerken van eigenschappen
@@ -86,7 +88,7 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 | **D — Python** ✅ | Python-code (Pyodide) in plaats van VBA, met BaseCraft-objecten: modules, Direct-venster, gebeurtenissen, Python-functies in expressies, macro's omzetten naar Python |
 | **E — Access-import** ✅ | Tabellen, gegevens, relaties, query's, formulieren, rapporten en macro's uit `.mdb` / `.accdb`, gekoppelde tabellen opnieuw gekoppeld, VBA omgezet naar Python (wat niet kan worden omgezet, krijgt een TODO), met een importrapport; alles wordt uit het bestand zelf gelezen, op Windows, macOS en Linux (een beveiligd VBA-project wordt niet gelezen); Microsoft Access (Windows) of een daarmee gemaakte exportmap kan nog steeds worden gebruikt |
 | **F — Laatste functies voor formulieren en rapporten** ✅ | Tabvolgorde, thema's, afbeeldingen, grafieken (ECharts) |
-| **G — Uitvoeren in de browser** (0.9.0) | Formulieren en rapporten gebruiken in een webbrowser (zonder ontwerp), op een PostgreSQL- of SQL Server-back-end, met accounts en rechten |
+| **G — Uitvoeren in de browser** (experimenteel, 0.9.0) | Formulieren en rapporten gebruiken in een webbrowser (zonder ontwerp), op een PostgreSQL- of SQL Server-back-end, met accounts en rechten |
 
 Niet gepland: VBA uitvoeren (het wordt bij het importeren naar Python vertaald), gelijktijdig ontwerpen door meerdere personen, ontwerpen in een webbrowser, een mobiele versie.
 

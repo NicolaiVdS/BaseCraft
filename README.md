@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft brings back the Access way of building small data applications — tables, queries, forms, reports, macros and code — with a modern interface, and without being tied to Windows. Everything a database contains lives in **a single file**, which is a plain SQLite database that any SQLite tool can still open.
 
-> **Status: early development.** Stages A to F are complete in preview 0.8.2, Access import included. Expect breaking changes before 1.0.
+> **Status: early development.** Stages A to F are complete in preview 0.9.0, Access import included. Expect breaking changes before 1.0.
 
 ## Screenshots
 
@@ -107,6 +107,8 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 - Images: a shared image gallery stored in the database (PNG, JPEG, GIF, WebP, 1 MB), Insert Image with Browse, replace and delete, form and report background pictures (size mode, alignment, tiling), Image control alignment and tiling, command button pictures, `basecraft-cli resources` (see [Images](docs/images.md))
 - Charts: Insert Modern Chart (Column, Bar, Line, Area, Pie, Radar, Combo, Doughnut, Arc, Scatter, Bubble, Box and Whisker, Funnel, Pareto, Waterfall; clustered, stacked, 100 % for the first four), Chart Settings, Link Master/Child, drawn in forms and printed in report PDFs in the theme's colours (see [Charts](docs/charts.md))
 - Layouts and Layout view (Mode Page) for forms and reports: Stacked and Tabular layouts, merge and split, gridlines, margins, padding, anchoring, empty cells (see [Layout view](docs/layout-view.md))
+- Export to Access: File › Save As › Access Database (`.accdb`) writes the tables, data, relationships, queries, forms, reports, macros and VBA code. It needs Windows with Microsoft Access; other systems write a folder to finish there
+- In a web browser (experimental): forms and reports used from Chrome or Edge, served by your own PC (File › Serve on the network) or by a server with Docker or Node.js (see [docs/web.md](docs/web.md))
 - Save As, Compact and Repair; `.basecraft` file association
 - Ribbon, navigation pane, tabs, light and dark themes
 - File › Options: workstation settings (confirmations, recent databases, last database at startup, default folder) and database options (menus, shortcut menus, special keys, status bar, tabs, compact on close), plus Enter and arrow keys, datasheet gridlines, width and font, four-digit years and Find defaults, object designers' defaults (new field type and size, AutoIndex, AutoJoin, designer fonts, selection behavior) and default print margins, Name AutoCorrect (track, perform, and log renames) and the property update options
@@ -121,7 +123,7 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 | **D — Python** ✅ | Python code (Pyodide) in place of VBA, with BaseCraft objects: modules, Immediate window, events, Python functions in expressions, Convert Macros to Python |
 | **E — Access import** ✅ | Tables, data, relationships, queries, forms, reports and macros from `.mdb` / `.accdb`, linked tables relinked, VBA converted to Python (what cannot be converted is marked with a TODO), with an import report; everything is read from the file itself, on Windows, macOS and Linux (a protected VBA project is not read); Microsoft Access (Windows) or an export folder made with it can still be used |
 | **F — Last form and report features** ✅ | Tab order, themes, images, charts (ECharts) |
-| **G — Browser runtime** (0.9.0) | Forms and reports used in a web browser (no design), on a PostgreSQL or SQL Server back end, with accounts and rights |
+| **G — Browser runtime** (experimental, 0.9.0) | Forms and reports used in a web browser (no design), on a PostgreSQL or SQL Server back end, with accounts and rights |
 
 Not planned: running VBA (it is translated to Python at import), concurrent design by several people, design in a web browser, a mobile version.
 

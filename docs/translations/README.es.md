@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft recupera la forma de construir pequeñas aplicaciones de datos al estilo Access (tablas, consultas, formularios, informes, macros y código) con una interfaz moderna y sin depender de Windows. Todo lo que contiene una base de datos vive en **un único archivo**, que es una base de datos SQLite normal que cualquier herramienta SQLite puede seguir abriendo.
 
-> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.8.2, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
+> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.9.0, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
 
 ## Capturas de pantalla
 
@@ -72,6 +72,8 @@ El objetivo: que un buen usuario de Excel, sin escribir código, construya en un
 - Importación: archivos de texto (delimitados y de ancho fijo) y Excel; exportación: archivos de texto y Excel; Cortar, Copiar y Pegar objetos
 - Tablas vinculadas: vincula las tablas de otro archivo BaseCraft o de un archivo SQLite, Administrador de tablas vinculadas
 - Archivos de texto vinculados (CSV, delimitados, de ancho fijo) y hojas de Excel (`.xlsx`): de solo lectura, se actualizan cuando cambia el archivo (véase [docs/linked-files.md](../linked-files.md))
+- Exportación a Access: Archivo › Guardar como › Base de datos de Access (`.accdb`) escribe las tablas, los datos, las relaciones, las consultas, los formularios, los informes, las macros y el código VBA. Requiere Windows con Microsoft Access; los demás sistemas escriben una carpeta que se termina allí
+- En un navegador web (experimental): formularios e informes usados desde Chrome o Edge, servidos por su propio PC o por un servidor con Docker o Node.js (véase [docs/web.md](../web.md))
 - Guardar como, Compactar y reparar; asociación de archivos `.basecraft`
 - Cinta de opciones, panel de navegación, pestañas, temas claro y oscuro
 - Archivo › Opciones: ajustes del equipo (confirmaciones, bases de datos recientes, última base de datos al iniciar, carpeta predeterminada) y opciones de la base de datos (menús, menús contextuales, teclas especiales, barra de estado, pestañas, compactar al cerrar), además de las teclas Entrar y de dirección, las líneas de cuadrícula, el ancho y la fuente de las hojas de datos, los años de cuatro dígitos y los valores predeterminados de Buscar, los valores predeterminados de los diseñadores de objetos (tipo y tamaño de los campos nuevos, AutoIndex, AutoJoin, fuentes de los diseñadores, comportamiento de selección) y los márgenes de impresión predeterminados, la corrección automática de nombres (seguimiento, aplicación y registro de los cambios de nombre) y las opciones de actualización de propiedades
@@ -86,7 +88,7 @@ El objetivo: que un buen usuario de Excel, sin escribir código, construya en un
 | **D — Python** ✅ | Código Python (Pyodide) en lugar de VBA, con objetos de BaseCraft: módulos, ventana Inmediato, eventos, funciones Python en expresiones, convertir macros a Python |
 | **E — Importación de Access** ✅ | Tablas, datos, relaciones, consultas, formularios, informes y macros desde `.mdb` / `.accdb`, tablas vinculadas revinculadas, VBA convertido a Python (lo que no se puede convertir se marca con un TODO), con un informe de importación; todo se lee del propio archivo, en Windows, macOS y Linux (un proyecto VBA protegido no se lee); se puede seguir usando Microsoft Access (Windows) o una carpeta de exportación hecha con él |
 | **F — Últimas funciones de formularios e informes** ✅ | Orden de tabulación, temas, imágenes, gráficos (ECharts) |
-| **G — Ejecución en el navegador** (0.9.0) | Formularios e informes usados en un navegador web (sin diseño), sobre un back-end PostgreSQL o SQL Server, con cuentas y permisos |
+| **G — Ejecución en el navegador** (experimental, 0.9.0) | Formularios e informes usados en un navegador web (sin diseño), sobre un back-end PostgreSQL o SQL Server, con cuentas y permisos |
 
 No previsto: ejecutar VBA (se traduce a Python al importar), diseño simultáneo por varias personas, diseño en un navegador web, una versión móvil.
 
