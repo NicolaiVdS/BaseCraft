@@ -9,9 +9,9 @@ Everything comes from the file, with no Access and no other program:
 - the tables and their data;
 - the keys and indexes (primary key, unique, descending fields), and the relationships with their referential integrity;
 - the field and table properties: caption, description, format, input mask, decimal places, default value, validation rule and text, required, allow zero length, and lookup lists;
-- calculated fields, with their expression (one BaseCraft cannot compute keeps its values, and the report says they are no longer recalculated). Versions up to 0.8.2 read wrong values in calculated fields (0, 30/12/1899, garbled text): import such a database again. Linked tables are right again at the next refresh;
-- empty fields of the records that are older than a field added to their table. Versions up to 0.8.2 could put a meaningless value there (-805303809 for an empty number): import such a database again. Linked tables are right again at the next refresh;
-- negative Currency values. Versions up to 0.8.2 could drop their minus sign in a table for which the import report says « Indexes, field rules, default values, captions and lookup lists are not read »: import such a database again;
+- calculated fields, with their expression (one BaseCraft cannot compute keeps its values, and the report says they are no longer recalculated). Versions up to 0.8.2 read wrong values in calculated fields (0, 30/12/1899, garbled text): see [Databases imported with 0.8.2 or earlier](#databases-imported-with-082-or-earlier). Linked tables are right again at the next refresh;
+- empty fields of the records that are older than a field added to their table. Versions up to 0.8.2 could put a meaningless value there (-805303809 for an empty number): see [Databases imported with 0.8.2 or earlier](#databases-imported-with-082-or-earlier). Linked tables are right again at the next refresh;
+- negative Currency values. Versions up to 0.8.2 could drop their minus sign in a table for which the import report says « Indexes, field rules, default values, captions and lookup lists are not read »: see [Databases imported with 0.8.2 or earlier](#databases-imported-with-082-or-earlier);
 - the queries (kept as SQL text when BaseCraft's SQL does not read them, and listed in the report);
 - the forms, reports, macros and VBA modules (the VBA source is converted to Python where it can be; what cannot be converted is marked with a TODO);
 - the theme fonts and colours of the file.
@@ -31,3 +31,11 @@ A protected `.accdb` asks for its password; BaseCraft decrypts the file in memor
 - Some form and report properties have no BaseCraft equivalent; each one that is not carried over is listed in the import report, with the reason.
 
 The report appears at the end of each import and can be saved as a text file.
+
+## Databases imported with 0.8.2 or earlier
+
+These versions could copy wrong values from Access, with no warning: in calculated fields, in empty fields of records older than the field, and in some negative Currency values (see above). Updating BaseCraft does not correct values already imported.
+
+1. Keep your current `.basecraft` file. A new import starts from the Access file: what you entered or changed in BaseCraft since then is not in it.
+2. Import the Access file again into a new, separate database.
+3. Compare the two, and correct the wrong values in your current database. If you changed nothing since the first import, use the new one instead.

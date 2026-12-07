@@ -1,45 +1,48 @@
 // Starts the packaged application (electron-builder's unpacked folder) and checks what only packaging can break: it opens a base with no
 // node_modules beside it, its resources are there, and it serves the base over HTTPS from its own web client.
 //   node scripts/run-ts.mjs scripts/packaged-smoke.ts [path of the executable]     (Linux without a display: under xvfb-run)
-import { spawnSync } from 'node:child_process';
+// The application is started as a user starts it and its window is read through Chromium's debugging port, once it is there. Not with Playwright's
+// electron.launch: it holds back an application run from its sources, not a packaged one, and attaching while the window is being made it can
+// wait for ever beside an application that is open and ready (21 of 60 starts on macOS, seen on the screen; 3 of 3 on GitHub's Windows).
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { _electron, type ElectronApplication } from 'playwright-core';
+import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import WebSocket from 'ws';
 import { createBaseFile, openBaseFile } from '../src/main/db/file-format';
 import { createTable } from '../src/main/db/schema';
 import { saveWebApp } from '../src/main/db/web-app';
 import { f, t } from '../src/shared/test-fixtures';
 import { emptyWebApp } from '../src/shared/web-app';
-import type { BasecraftApi } from '../src/shared/api';
 
 const PLACES = ['dist/win-unpacked/BaseCraft.exe', 'dist/linux-unpacked/basecraft', 'dist/mac-arm64/BaseCraft.app/Contents/MacOS/BaseCraft'];
+const RESOURCES = ['app.asar', 'web-client/index.html', 'python/pyodide.mjs', 'licenses.json', 'access-export.ps1', 'access-build.ps1', 'odbc.ps1', 'spellcheck.ps1'];
+const WINDOW_MS = 90_000;
 const get = (url: string) => new Promise<{ status: number; body: string }>((ok, no) => {
   https.get(url, { rejectUnauthorized: false }, (r) => { let body = ''; r.on('data', (d) => { body += d; }); r.on('end', () => ok({ status: r.statusCode ?? 0, body })); }).on('error', no);
 });
 
-const MAC = process.platform === 'darwin';
-/** macOS, while Playwright waits: what is on the screen (test-results/, kept by the CI). */
-function look(): void {
-  mkdirSync('test-results', { recursive: true });
-  spawnSync('screencapture', ['-x', 'test-results/packaged-screen.png'], { timeout: 10_000 });
-  console.log('still waiting; processes:', spawnSync('pgrep', ['-lf', 'BaseCraft'], { encoding: 'utf8', timeout: 10_000 }).stdout ?? '');
+/** The value of `expression` (a promise is awaited) in the page at `ws`. */
+function evaluate(ws: string, expression: string): Promise<unknown> {
+  return new Promise((ok, no) => {
+    const s = new WebSocket(ws);
+    const end = setTimeout(() => { s.terminate(); no(new Error(`the window does not answer: ${expression.slice(0, 60)}`)); }, 30_000);
+    s.on('error', (e) => { clearTimeout(end); no(e); });
+    s.on('open', () => s.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })));
+    s.on('message', (m) => {
+      const r = JSON.parse(String(m)) as { id?: number; result?: { result: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text: string } } };
+      if (r.id !== 1) return;
+      clearTimeout(end);
+      s.close();
+      const e = r.result?.exceptionDetails;
+      if (e) no(new Error(e.exception?.description ?? e.text)); else ok(r.result?.result.value);
+    });
+  });
 }
 
-const LATE = 3;
-/** Playwright holds back the start of an application it runs from its sources, not of a packaged one (executablePath: its loader is not given):
- *  one that starts faster than Playwright attaches is open on the screen, its base shown, while launch() never returns (macOS: 21 of 60 starts;
- *  the 20 tried again all right at the second try). That one failure is tried again, twice, from nothing; every other one counts at once. */
-export default async function smoke(args: string[]): Promise<number> {
-  for (let i = 0; i < 3; i++) {
-    const r = await once(args);
-    if (r !== LATE) return r;
-  }
-  return 1;
-}
-
-async function once([given]: string[]): Promise<number> {
+export default async function smoke([given]: string[]): Promise<number> {
   const exe = given ?? PLACES.find((p) => existsSync(p));
   if (!exe || !existsSync(exe)) { console.error('no packaged application found'); return 2; }
   const dir = mkdtempSync(join(tmpdir(), 'basecraft-packaged-'));
@@ -49,37 +52,49 @@ async function once([given]: string[]): Promise<number> {
   createTable(db, t('Items', [f('Name', 'shortText')]));
   saveWebApp(db, { ...emptyWebApp(), title: 'Smoke', tables: [{ name: 'Items', read: ['*'], insert: [], update: [], delete: [] }] });
   db.close();
-  const env: Record<string, string> = { ...(process.env as Record<string, string>), BASECRAFT_USER_DATA: join(dir, 'user') };
+  const env: NodeJS.ProcessEnv = { ...process.env, BASECRAFT_USER_DATA: join(dir, 'user') };
   delete env.ELECTRON_RUN_AS_NODE; // set by VS Code: the executable would start as plain Node
-  let app: ElectronApplication | undefined;
-  const watch = MAC ? setTimeout(look, 30_000) : undefined;
+  const app = spawn(resolve(exe), [...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--remote-debugging-port=0', base], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', ended: string | undefined;
+  for (const s of [app.stdout, app.stderr]) s.on('data', (d) => { out += d; });
+  app.on('error', (e) => { ended = e.message; });
+  app.on('exit', (code, signal) => { ended ??= `it ended (${code ?? signal})`; });
   try {
-    app = await _electron.launch({ executablePath: resolve(exe), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...(process.env.SMOKE_ARGS?.split(' ').filter(Boolean) ?? []), base], env, timeout: 45_000 });
-    const page = await app.firstWindow();
-    await page.waitForSelector('[data-testid="nav-item-Items"]', { timeout: 45_000 });
-    const [packaged, version, resources] = await app.evaluate(({ app: a }) => [a.isPackaged, a.getVersion(), process.resourcesPath] as const);
-    if (!packaged) throw new Error('this is not a packaged application');
+    let page: string | undefined, seen = 'no window';
+    for (const until = Date.now() + WINDOW_MS; !page;) {
+      if (ended) throw new Error(ended);
+      if (Date.now() > until) throw new Error(`the base is not shown after ${WINDOW_MS / 1000} s: ${seen}`);
+      await sleep(300);
+      const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(out)?.[1];
+      if (!port) continue;
+      const list = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json() as Promise<{ type: string; url: string; title: string; webSocketDebuggerUrl: string }[]>).catch(() => []);
+      for (const p of list.filter((x) => x.type === 'page')) {
+        seen = `${p.title} ${p.url}`;
+        if (await evaluate(p.webSocketDebuggerUrl, `!!document.querySelector('[data-testid="nav-item-Items"]')`).catch(() => false)) page = p.webSocketDebuggerUrl;
+      }
+    }
+    const version = /BaseCraft\/(\S+)/i.exec(String(await evaluate(page, 'navigator.userAgent')))?.[1];
     console.log(`ok   ${exe} ${version} opens a base`);
-    const missing = ['web-client/index.html', 'python/pyodide.mjs', 'licenses.json', 'access-export.ps1', 'access-build.ps1', 'odbc.ps1', 'spellcheck.ps1'].filter((x) => !existsSync(join(resources, x)));
+    const resources = process.platform === 'darwin' ? join(dirname(exe), '../Resources') : join(dirname(exe), 'resources');
+    const missing = RESOURCES.filter((x) => !existsSync(join(resources, x)));
     if (missing.length) throw new Error(`missing from the package: ${missing.join(', ')}`);
     console.log('ok   its resources are there');
-    const st = await page.evaluate(async () => {
-      const b = (window as unknown as { basecraft: BasecraftApi }).basecraft;
-      await b.serve.account('add', 'ana', 'ana long password', []);
-      return b.serve.start(0, 'local');
-    });
-    const url = (st as { urls?: string[] }).urls?.[0];
+    const st = await evaluate(page, `basecraft.serve.account('add', 'ana', 'ana long password', []).then(() => basecraft.serve.start(0, 'local'))`) as { urls?: string[] };
+    const url = st.urls?.[0];
     if (!url) throw new Error(`serving did not start: ${JSON.stringify(st)}`);
     const [health, login] = [await get(`${url}healthz`), await get(`${url}login`)];
     if (health.status !== 200 || login.status !== 200 || !/<form|<html/i.test(login.body)) throw new Error(`served page: healthz ${health.status}, login ${login.status}`);
     console.log(`ok   it serves the base at ${url}`);
     return 0;
   } catch (e) {
-    console.error(`FAILED ${(e as Error).message}`);
-    return /electron\.launch: Timeout/.test((e as Error).message) ? LATE : 1;
+    console.error(`FAILED ${(e as Error).message}\n${out.slice(-4000)}`);
+    if (process.platform === 'darwin') { // what is on the screen (kept by the CI)
+      mkdirSync('test-results', { recursive: true });
+      spawnSync('screencapture', ['-x', 'test-results/packaged-screen.png'], { timeout: 10_000 });
+    }
+    return 1;
   } finally {
-    clearTimeout(watch);
-    await app?.close().catch(() => undefined);
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    if (!ended) { app.kill(); await Promise.race([new Promise((ok) => app.once('exit', ok)), sleep(10_000, undefined, { ref: false })]); }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 });
   }
 }

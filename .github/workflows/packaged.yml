@@ -1,15 +1,16 @@
-# By hand: starts the macOS application on a fresh machine, to look into a failure of the CI's own check in minutes. Either built here, unsigned,
-# or the signed one of a release (v0.8.2) or of a CI run (its number): what a user downloads.
-name: macOS packaged check
+# By hand: starts the packaged application on a fresh machine (macOS or Windows), to look into a failure
+# of the CI's own check in minutes. Either built here, or the one of a release (v0.8.2) or of a CI run (its number): what a user downloads.
+name: Packaged application check
 on:
   workflow_dispatch:
     inputs:
+      os:
+        description: The machine
+        type: choice
+        options: [macos-latest, windows-latest]
+        default: macos-latest
       from:
         description: A release's tag or a CI run's number (empty, build it here)
-        required: false
-        default: ''
-      args:
-        description: Arguments given to the application
         required: false
         default: ''
       times:
@@ -21,7 +22,10 @@ permissions:
   actions: read
 jobs:
   check:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.os }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 25
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false
@@ -39,21 +43,28 @@ jobs:
       - if: inputs.from == ''
         run: node scripts/licenses.mjs --allow-pending
       - if: inputs.from == ''
-        run: npx electron-builder --mac dir --arm64 --publish never
-      - name: The signed application, as downloaded
+        run: npx electron-builder ${{ runner.os == 'macOS' && '--mac dir --arm64' || '--win dir --x64' }} --publish never
+      - name: The application, as downloaded
         if: inputs.from != ''
         env:
           GH_TOKEN: ${{ github.token }}
           FROM: ${{ inputs.from }}
         run: |
-          mkdir -p dist/mac-arm64 got
+          [ "$RUNNER_OS" = macOS ] && kind=mac-arm64 || kind=win-x64
+          mkdir -p dist got
           case "$FROM" in
-            v*) gh release download "$FROM" -R "$GITHUB_REPOSITORY" -p 'BaseCraft-[0-9]*-mac-arm64.zip' -D got ;;
-            *) gh run download "$FROM" -R "$GITHUB_REPOSITORY" -n installers-macOS -D got ;;
+            v*) gh release download "$FROM" -R "$GITHUB_REPOSITORY" -p "BaseCraft-[0-9]*-$kind.zip" -D got ;;
+            *) gh run download "$FROM" -R "$GITHUB_REPOSITORY" -n "installers-$RUNNER_OS" -D got ;;
           esac
-          ditto -x -k "$(find got -name 'BaseCraft-[0-9]*-mac-arm64.zip' | head -1)" dist/mac-arm64
-          codesign --display --verbose=2 dist/mac-arm64/BaseCraft.app 2>&1 | grep -E 'Authority|flags'
-          spctl --assess --type execute --verbose=2 dist/mac-arm64/BaseCraft.app
+          zip=$(find got -name "BaseCraft-[0-9]*-$kind.zip" | head -1)
+          if [ "$RUNNER_OS" = macOS ]; then
+            ditto -x -k "$zip" dist/mac-arm64
+            codesign --display --verbose=2 dist/mac-arm64/BaseCraft.app 2>&1 | grep -E 'Authority|flags'
+            spctl --assess --type execute --verbose=2 dist/mac-arm64/BaseCraft.app
+          else
+            7z x -y -odist/win-unpacked "$zip" > /dev/null
+            powershell -NoProfile -Command "(Get-AuthenticodeSignature dist/win-unpacked/BaseCraft.exe).Status"
+          fi
       - name: The packaged application starts and serves
         run: |
           failed=0
@@ -65,11 +76,10 @@ jobs:
           echo "failed: $failed of $TIMES"; [ "$failed" = 0 ]
         env:
           TIMES: ${{ inputs.times }}
-          SMOKE_ARGS: ${{ inputs.args }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-packaged
+          name: packaged-${{ runner.os }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 3
