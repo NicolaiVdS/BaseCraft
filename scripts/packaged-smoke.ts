@@ -1,7 +1,8 @@
 // Starts the packaged application (electron-builder's unpacked folder) and checks what only packaging can break: it opens a base with no
 // node_modules beside it, its resources are there, and it serves the base over HTTPS from its own web client.
 //   node scripts/run-ts.mjs scripts/packaged-smoke.ts [path of the executable]     (Linux without a display: under xvfb-run)
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,6 +19,17 @@ const get = (url: string) => new Promise<{ status: number; body: string }>((ok, 
   https.get(url, { rejectUnauthorized: false }, (r) => { let body = ''; r.on('data', (d) => { body += d; }); r.on('end', () => ok({ status: r.statusCode ?? 0, body })); }).on('error', no);
 });
 
+const MAC = process.platform === 'darwin';
+/** macOS, while the application does not answer: what is on the screen, and where its process stands (test-results/, kept by the CI). */
+function look(): void {
+  mkdirSync('test-results', { recursive: true });
+  spawnSync('screencapture', ['-x', 'test-results/packaged-screen.png'], { timeout: 10_000 });
+  const ps = spawnSync('pgrep', ['-lf', 'BaseCraft'], { encoding: 'utf8', timeout: 10_000 }).stdout ?? '';
+  console.log(`still waiting; processes:\n${ps}`);
+  const pid = /^(\d+) .*MacOS\/BaseCraft(?! Helper)/m.exec(ps)?.[1];
+  if (pid) console.log((spawnSync('sample', [pid, '2', '-mayDie'], { encoding: 'utf8', timeout: 20_000 }).stdout ?? '').split('\n').slice(0, 70).join('\n'));
+}
+
 export default async function smoke([given]: string[]): Promise<number> {
   const exe = given ?? PLACES.find((p) => existsSync(p));
   if (!exe || !existsSync(exe)) { console.error('no packaged application found'); return 2; }
@@ -31,8 +43,9 @@ export default async function smoke([given]: string[]): Promise<number> {
   const env: Record<string, string> = { ...(process.env as Record<string, string>), BASECRAFT_USER_DATA: join(dir, 'user') };
   delete env.ELECTRON_RUN_AS_NODE; // set by VS Code: the executable would start as plain Node
   let app: ElectronApplication | undefined;
+  const watch = MAC ? setTimeout(look, 40_000) : undefined;
   try {
-    app = await _electron.launch({ executablePath: resolve(exe), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), base], env, timeout: 45_000 });
+    app = await _electron.launch({ executablePath: resolve(exe), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...(process.env.SMOKE_ARGS?.split(' ').filter(Boolean) ?? []), base], env, timeout: MAC ? 90_000 : 45_000 });
     const page = await app.firstWindow();
     await page.waitForSelector('[data-testid="nav-item-Items"]', { timeout: 45_000 });
     const [packaged, version, resources] = await app.evaluate(({ app: a }) => [a.isPackaged, a.getVersion(), process.resourcesPath] as const);
@@ -56,6 +69,7 @@ export default async function smoke([given]: string[]): Promise<number> {
     console.error(`FAILED ${(e as Error).message}`);
     return 1;
   } finally {
+    clearTimeout(watch);
     await app?.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }

@@ -1,0 +1,39 @@
+# By hand: builds the macOS application without signing it and starts it, to look into a failure of the CI's own check in minutes.
+name: macOS packaged check
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: Arguments given to the application
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx electron-vite build
+      - run: npm run build:webclient
+      - run: node scripts/licenses.mjs --allow-pending
+      - run: npx electron-builder --mac dir --arm64 --publish never
+      - name: The packaged application starts and serves
+        run: npm run smoke:packaged
+        env:
+          SMOKE_ARGS: ${{ inputs.args }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-packaged
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3
