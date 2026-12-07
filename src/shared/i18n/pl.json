@@ -3703,6 +3703,7 @@
         "defaultValue": "BaseCraft nie może zachować tej wartości domyślnej.",
         "validationRule": "BaseCraft nie może zachować tej reguły poprawności.",
         "inputMask": "BaseCraft nie może zachować tej maski wprowadzania.",
+        "calculated": "BaseCraft nie może zachować tego obliczenia: jego wartości są importowane, ale nie są już przeliczane.",
         "lookup": "BaseCraft nie może zachować tej listy wyszukiwania.",
         "unknownFunction": "używa funkcji {{part}}, której BaseCraft nie ma",
         "dataDefinition": "to zapytanie definiujące dane",
@@ -3855,7 +3856,7 @@
     "designWarning": "„{{name}}” jest tabelą połączoną: jej struktura należy do pliku źródłowego i nie można jej tutaj zmienić. Czy mimo to otworzyć ją tylko do odczytu?",
     "designBanner": "Tabela połączona, tylko do odczytu: jej struktura należy do pliku {{path}}.",
     "designBannerServer": "Tabela połączona z serwerem: jej struktura należy do {{path}}. Zmienione właściwości BaseCraft są zapisywane w tej bazie danych.",
-    "skipped": "Kolumny niepołączone, typu nieobsługiwanego przez BaseCraft (załącznik, obiekt OLE, pole wielowartościowe, binarne, Data/Godzina rozszerzona): {{names}}",
+    "skippedNote": "Kolumny niepołączone, typu nieobsługiwanego przez BaseCraft (załącznik, obiekt OLE, pole wielowartościowe, binarne, Data/Godzina rozszerzona).",
     "unsupported": "Tabela nieobsługiwana: {{reason}}",
     "password": {
       "title": "Hasło bazy danych",

@@ -36,6 +36,15 @@ describe('withStructure', () => {
     expect(withStructure(d, table({ name: 'T', fields: [field({ name: 'Q', props: { DecimalPlaces: 2 } })] })).design.fields[0].props.decimalPlaces).toBe(2);
   });
 
+  it('a calculated field keeps its expression; one BaseCraft cannot compute keeps its values only, and the report says so', () => {
+    const one = (Expression: string) => withStructure(base, table({ fields: [field({ name: 'Nom', props: { Expression } })] }));
+    expect(one('[Client] & "-x"')).toMatchObject({ applied: true, lines: [], design: { fields: [{}, { props: { calculated: '[Client] & "-x"' } }, {}] } });
+    const { design, lines, applied } = one('PasUneFonction([Client])');
+    expect(applied).toBe(true);
+    expect('calculated' in design.fields[1].props).toBe(false);
+    expect(lines).toEqual([{ code: 'propertyDropped', object: 'Clients', part: 'Nom', reason: 'calculated' }]);
+  });
+
   it('an expression BaseCraft refuses is dropped and reported, the rest is kept', () => {
     const { design, lines } = withStructure(base, table({ fields: [field({ name: 'Nom', defaultValue: 'PasUneFonction(', props: { Caption: 'C' } })] }));
     expect(design.fields[1].props.defaultValue).toBeUndefined(); expect(design.fields[1].props.caption).toBe('C');

@@ -3547,6 +3547,7 @@
         "defaultValue": "BaseCraft cannot keep this default value.",
         "validationRule": "BaseCraft cannot keep this validation rule.",
         "inputMask": "BaseCraft cannot keep this input mask.",
+        "calculated": "BaseCraft cannot keep this calculation: its values are imported but are no longer recalculated.",
         "lookup": "BaseCraft cannot keep this lookup list.",
         "unknownFunction": "it uses the function {{part}}, which BaseCraft does not have",
         "dataDefinition": "it is a data-definition query",
@@ -3685,7 +3686,7 @@
     "tables": "Tables",
     "selectAll": "Select All",
     "noTables": "This file has no tables.",
-    "skipped": "Columns not linked, of a type BaseCraft does not read (attachment, OLE object, multivalued field, binary, Date/Time Extended): {{names}}",
+    "skippedNote": "Columns not linked, of a type BaseCraft does not read (attachment, OLE object, multivalued field, binary, Date/Time Extended).",
     "unsupported": "Table not supported: {{reason}}",
     "password": { "title": "Database Password", "label": "Password for {{path}}:", "wrong": "Incorrect password." },
     "server": {

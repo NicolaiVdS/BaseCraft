@@ -3657,6 +3657,7 @@
         "defaultValue": "BaseCraft kan deze standaardwaarde niet behouden.",
         "validationRule": "BaseCraft kan deze validatieregel niet behouden.",
         "inputMask": "BaseCraft kan dit invoermasker niet behouden.",
+        "calculated": "BaseCraft kan deze berekening niet behouden: de waarden worden geïmporteerd, maar niet meer opnieuw berekend.",
         "lookup": "BaseCraft kan deze opzoeklijst niet behouden.",
         "unknownFunction": "ze gebruikt de functie {{part}}, die BaseCraft niet heeft",
         "dataDefinition": "het is een gegevensdefinitiequery",
@@ -3809,7 +3810,7 @@
     "designWarning": "“{{name}}” is een gekoppelde tabel: de structuur ervan hoort bij het bronbestand en kan hier niet worden gewijzigd. Wilt u de tabel toch openen, alleen-lezen?",
     "designBanner": "Gekoppelde tabel, alleen-lezen: de structuur ervan hoort bij {{path}}.",
     "designBannerServer": "Aan een server gekoppelde tabel: de structuur ervan hoort bij {{path}}. Gewijzigde BaseCraft-eigenschappen worden in deze database opgeslagen.",
-    "skipped": "Niet-gekoppelde kolommen, van een type dat BaseCraft niet leest (bijlage, OLE-object, meerwaardig veld, binair, Datum/tijd uitgebreid): {{names}}",
+    "skippedNote": "Niet-gekoppelde kolommen, van een type dat BaseCraft niet leest (bijlage, OLE-object, meerwaardig veld, binair, Datum/tijd uitgebreid).",
     "unsupported": "Tabel niet ondersteund: {{reason}}",
     "password": {
       "title": "Databasewachtwoord",

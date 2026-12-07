@@ -9,6 +9,7 @@ Everything comes from the file, with no Access and no other program:
 - the tables and their data;
 - the keys and indexes (primary key, unique, descending fields), and the relationships with their referential integrity;
 - the field and table properties: caption, description, format, input mask, decimal places, default value, validation rule and text, required, allow zero length, and lookup lists;
+- calculated fields, with their expression (one BaseCraft cannot compute keeps its values, and the report says they are no longer recalculated). Versions up to 0.8.2 read wrong values in calculated fields (0, 30/12/1899, garbled text): import such a database again. Linked tables are right again at the next refresh;
 - the queries (kept as SQL text when BaseCraft's SQL does not read them, and listed in the report);
 - the forms, reports, macros and VBA modules (the VBA source is converted to Python where it can be; what cannot be converted is marked with a TODO);
 - the theme fonts and colours of the file.

@@ -161,6 +161,7 @@ try {
     foreach ($f in $td.Fields) {
       $props = [ordered]@{}
       foreach ($pn in $fieldProps) { $v = Prop $f $pn; if ($null -ne $v) { $props[$pn] = $v } }
+      $v = Prop $f 'Expression'; if ($v) { $props['Expression'] = [string]$v }   # a calculated field's; empty for any other
       $fields.Add([ordered]@{ name = $f.Name; type = [int]$f.Type; size = [int]$f.Size; attributes = [int]$f.Attributes; required = [bool]$f.Required
         allowZeroLength = [bool]$f.AllowZeroLength; defaultValue = [string]$f.DefaultValue; validationRule = [string]$f.ValidationRule
         validationText = [string]$f.ValidationText; props = $props })
@@ -184,7 +185,8 @@ try {
   foreach ($q in $dao.QueryDefs) { if ($q.Name -notlike '~*') { $list.Add(@{ type = 'query'; name = $q.Name; q = $q }) } }
   $kinds = @(@('form', 'Forms', 2, 'forms', 'txt'), @('report', 'Reports', 3, 'reports', 'txt'), @('macro', 'Scripts', 4, 'macros', 'txt'), @('module', 'Modules', 5, 'modules', 'txt'))
   foreach ($k in $kinds) {
-    foreach ($doc in $dao.Containers.Item($k[1]).Documents) { if ($doc.Name -notlike '~*') { $list.Add(@{ type = $k[0]; name = $doc.Name; k = $k }) } }
+    try { $docs = $dao.Containers.Item($k[1]).Documents } catch { continue }   # a file Access never opened (made by a program) has no such container
+    foreach ($doc in $docs) { if ($doc.Name -notlike '~*') { $list.Add(@{ type = $k[0]; name = $doc.Name; k = $k }) } }
   }
   $scratch = $false
   $done = 0; $total = $list.Count; $seq = @{}

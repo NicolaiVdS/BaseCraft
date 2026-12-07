@@ -337,6 +337,9 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 .modal:has(.ltm-dialog) { width: min(760px, 100%); }
 /* the table list scrolls, the buttons stay in view (an Access file can hold hundreds of tables) */
 .link-list { max-height: min(50vh, 420px); overflow-y: auto; }
+/* what is said of a table: right under its name, not between two tables */
+.link-notes { margin: 0 0 8px 19px; font-size: 12px; }
+.link-notes p { margin: 0; }
 /* a file path has no space to break at: without this it widens the dialog and brings a horizontal scrollbar */
 .path-text { overflow-wrap: anywhere; }
 .ltm-table { border-collapse: collapse; margin-bottom: var(--bc-space-4); }

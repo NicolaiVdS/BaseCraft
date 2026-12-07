@@ -3634,6 +3634,7 @@
         "defaultValue": "BaseCraft 无法保留此默认值。",
         "validationRule": "BaseCraft 无法保留此验证规则。",
         "inputMask": "BaseCraft 无法保留此输入掩码。",
+        "calculated": "BaseCraft 无法保留此计算：其值会被导入，但不再重新计算。",
         "lookup": "BaseCraft 无法保留此查阅列表。",
         "unknownFunction": "它使用了 BaseCraft 没有的函数 {{part}}",
         "dataDefinition": "它是数据定义查询",
@@ -3786,7 +3787,7 @@
     "designWarning": "“{{name}}”是链接表：其结构属于源文件，无法在此处修改。仍要以只读方式打开吗？",
     "designBanner": "链接表，只读：其结构属于 {{path}}。",
     "designBannerServer": "链接到服务器的表：其结构属于 {{path}}。所做的 BaseCraft 属性更改将保存在此数据库中。",
-    "skipped": "未链接的列（BaseCraft 不读取的类型：附件、OLE 对象、多值字段、二进制、扩展的日期/时间）：{{names}}",
+    "skippedNote": "未链接的列（BaseCraft 不读取的类型：附件、OLE 对象、多值字段、二进制、扩展的日期/时间）。",
     "unsupported": "不支持的表：{{reason}}",
     "password": {
       "title": "数据库密码",

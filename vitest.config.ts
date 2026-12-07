@@ -9,7 +9,7 @@ const exclude = [...configDefaults.exclude, '.worktrees/**', '.claude/**'];
 const mdbDatabase = join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js');
 
 export default defineConfig({
-  resolve: { alias: { 'mdb-reader-database': mdbDatabase } },
+  resolve: { alias: { 'mdb-reader-database': mdbDatabase, 'mdb-reader-lib': dirname(mdbDatabase) } },
   test: {
     environment: 'node', include: ['src/**/*.test.ts', 'tests/bench/**/*.test.ts', 'tests/spike/**/*.test.ts'], exclude, globals: true,
     // Many tests open real base files (lock, journal, synchronous=FULL; src/main, src/shared/expr/sql): under a full parallel run,

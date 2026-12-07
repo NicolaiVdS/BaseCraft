@@ -3634,6 +3634,7 @@
         "defaultValue": "BaseCraft ではこの既定値を保持できません。",
         "validationRule": "BaseCraft ではこの入力規則を保持できません。",
         "inputMask": "BaseCraft ではこの入力マスクを保持できません。",
+        "calculated": "BaseCraft ではこの計算を保持できません。値はインポートされますが、再計算されなくなります。",
         "lookup": "BaseCraft ではこのルックアップリストを保持できません。",
         "unknownFunction": "BaseCraft にない関数 {{part}} を使っています",
         "dataDefinition": "データ定義クエリです",
@@ -3786,7 +3787,7 @@
     "designWarning": "「{{name}}」はリンク テーブルです。構造はソース ファイルに属しており、ここでは変更できません。読み取り専用で開きますか?",
     "designBanner": "リンク テーブル (読み取り専用): 構造は {{path}} に属しています。",
     "designBannerServer": "サーバーにリンクされたテーブル: 構造は {{path}} に属しています。変更した BaseCraft のプロパティはこのデータベースに保存されます。",
-    "skipped": "リンクされていない列 (BaseCraft が読み取れない型: 添付ファイル、OLE オブジェクト、複数値フィールド、バイナリ、拡張日付/時刻): {{names}}",
+    "skippedNote": "リンクされていない列 (BaseCraft が読み取れない型: 添付ファイル、OLE オブジェクト、複数値フィールド、バイナリ、拡張日付/時刻)。",
     "unsupported": "サポートされていないテーブル: {{reason}}",
     "password": {
       "title": "データベースのパスワード",

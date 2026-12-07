@@ -14,11 +14,11 @@ const SYSTEM = 0x80000002; // MSysObjects.Flags: system object, or hidden by Acc
 const MAX_TDEF_PAGES = 64, MAX_TDEF_BYTES = 4 * 1024 * 1024; // a real table definition is a few pages
 const COMPLEX = 0x12; // column type: attachment or multi-value
 // Offsets of the Jet 4 / ACE table definition page (as mdb-reader's JetFormat has them).
-const OFF = { columns: 45, logical: 47, real: 51, realStart: 63, realEntry: 12, column: 25, colNum: 5, realDef: 52, logicalDef: 28, realMax: 10 };
+export const OFF = { columns: 45, logical: 47, real: 51, realStart: 63, realEntry: 12, column: 25, colNum: 5, realDef: 52, logicalDef: 28, realMax: 10 };
 
 /** The properties DAO reports for a field, which the export keeps in `props` (the rest are fields of the export entry itself). */
 const FIELD_PROPS = ['Caption', 'Description', 'Format', 'InputMask', 'DecimalPlaces', 'TextFormat', 'DisplayControl', 'RowSourceType', 'RowSource',
-  'BoundColumn', 'ColumnCount', 'ColumnHeads', 'ColumnWidths', 'ListRows', 'ListWidth', 'LimitToList', 'AllowValueListEdits'];
+  'BoundColumn', 'ColumnCount', 'ColumnHeads', 'ColumnWidths', 'ListRows', 'ListWidth', 'LimitToList', 'AllowValueListEdits', 'Expression'];
 
 type PropMap = Map<string, Value>;
 export interface Properties { table: PropMap; fields: Map<string, PropMap> }
@@ -71,7 +71,7 @@ const str = (m: PropMap, k: string): string => { const v = m.get(k); return type
 const flag = (m: PropMap, k: string): boolean => m.get(k) === true;
 
 /** The pages of a table definition, joined as mdb-reader joins them (the first whole, the next ones without their 8-byte header). */
-function definition(page: (n: number) => Buffer | undefined, first: number): Buffer | undefined {
+export function definition(page: (n: number) => Buffer | undefined, first: number): Buffer | undefined {
   const parts: Buffer[] = [];
   let size = 0;
   const seen = new Set<number>();

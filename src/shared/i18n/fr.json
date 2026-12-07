@@ -3547,6 +3547,7 @@
         "defaultValue": "BaseCraft ne peut pas conserver cette valeur par défaut.",
         "validationRule": "BaseCraft ne peut pas conserver cette règle de validation.",
         "inputMask": "BaseCraft ne peut pas conserver ce masque de saisie.",
+        "calculated": "BaseCraft ne peut pas conserver ce calcul : ses valeurs sont importées, mais ne sont plus recalculées.",
         "lookup": "BaseCraft ne peut pas conserver cette liste de choix.",
         "unknownFunction": "elle utilise la fonction {{part}}, que BaseCraft n'a pas",
         "dataDefinition": "c'est une requête de définition de données",
@@ -3685,7 +3686,7 @@
     "tables": "Tables",
     "selectAll": "Sélectionner tout",
     "noTables": "Ce fichier ne contient aucune table.",
-    "skipped": "Colonnes non liées, d'un type que BaseCraft ne lit pas (pièce jointe, objet OLE, champ à plusieurs valeurs, binaire, Date/Heure étendue) : {{names}}",
+    "skippedNote": "Colonnes non liées, d'un type que BaseCraft ne lit pas (pièce jointe, objet OLE, champ à plusieurs valeurs, binaire, Date/Heure étendue).",
     "unsupported": "Table non prise en charge : {{reason}}",
     "password": { "title": "Mot de passe de la base", "label": "Mot de passe de {{path}} :", "wrong": "Mot de passe incorrect." },
     "server": {

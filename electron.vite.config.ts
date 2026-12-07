@@ -87,7 +87,8 @@ export default defineConfig(() => {
     // jszip (xlsx, thmx) and mdb-reader (C2, Access files) are bundled (the packaged app has no node_modules)
     // pg (C4) and tedious (C5) are bundled too, each in its own chunk loaded on first use (lazyDriverGuard)
     // `mdb-reader-database`: mdb-reader's Database class (its exports map hides it), for the pages of an encrypted .accdb (access-file-structure.ts); pinned 3.2.0
-    main: { resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js') } }, plugins: [pythonAssets, lazyDriverGuard], build: { externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
+    // `mdb-reader-lib`: the folder of its other modules, for calculated columns (access-calculated.ts)
+    main: { resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js'), 'mdb-reader-lib': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node') } }, plugins: [pythonAssets, lazyDriverGuard], build: { externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
       input: { index: 'src/main/index.ts', 'db-host': 'src/main/db-host/host.ts' },
       // pg requires pg-native (native bindings) only through its `native` getter, which BaseCraft never reads
       external: ['pg-native'],

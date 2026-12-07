@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 // The web server (G1): a plain Node bundle of src/server (no Electron) and its session worker, dependencies included so it runs with no node_modules.
 // Output: out-web/server/main.mjs and worker.mjs. mdb-reader's Database class is aliased as in electron.vite.config.ts and vitest.config.ts.
 export default defineConfig({
-  resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js') } },
+  resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js'), 'mdb-reader-lib': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node') } },
   ssr: { noExternal: true },
   build: {
     ssr: true,

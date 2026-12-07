@@ -96,19 +96,23 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
         <fieldset className="modal-field">
           <legend>{t('link.tables')}</legend>
           <div className="link-list" data-testid="link-list">
-          {tables.map((x) => (
+          {tables.map((x, i) => (
             <div key={x.name}>
               <label title={x.taken ? t('link.taken') : undefined}>
                 <input type="checkbox" data-testid={`link-table-${x.name}`} disabled={x.taken || !!x.unsupported} checked={picked.includes(x.name)}
+                  aria-describedby={x.unsupported || x.skipped?.length ? `link-notes-${i}` : undefined}
                   onChange={(e) => toggle(x.name, e.target.checked)} />
                 {x.name}{x.taken && <em className="muted"> — {t('link.taken')}</em>}
                 {x.readOnly && <em className="muted" data-testid={`link-readonly-${x.name}`}> — {t('link.server.readOnly')}</em>}
               </label>
-              {x.unsupported && <p className="muted" data-testid={`link-unsupported-${x.name}`}>{t('link.unsupported', { reason: t(`designError.${x.unsupported}`) })}</p>}
-              {!!x.skipped?.length && <p className="muted" data-testid={`link-skipped-${x.name}`}>{t(skippedKey ?? (server ? 'link.server.skipped' : 'link.skipped'), { names: x.skipped.join(', ') })}</p>}
+              {(x.unsupported || !!x.skipped?.length) && <div className="link-notes muted" id={`link-notes-${i}`}>
+              {x.unsupported && <p data-testid={`link-unsupported-${x.name}`}>{t('link.unsupported', { reason: t(`designError.${x.unsupported}`) })}</p>}
+              {!!x.skipped?.length && <p data-testid={`link-skipped-${x.name}`}>{t(skippedKey ?? 'link.server.skipped', { names: x.skipped.join(', ') })}</p>}
+              </div>}
             </div>
           ))}
           </div>
+          {!server && tables.some((x) => x.skipped?.length) && <p className="muted" data-testid="link-skipped-note">{t('link.skippedNote')}</p>}
         </fieldset>
       )}
       {error && <p className="modal-error" role="alert" data-testid="link-error">{error}</p>}

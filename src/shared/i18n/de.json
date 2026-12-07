@@ -3657,6 +3657,7 @@
         "defaultValue": "BaseCraft kann diesen Standardwert nicht beibehalten.",
         "validationRule": "BaseCraft kann diese Gültigkeitsregel nicht beibehalten.",
         "inputMask": "BaseCraft kann diese Eingabeformatmaske nicht beibehalten.",
+        "calculated": "BaseCraft kann diese Berechnung nicht beibehalten: Ihre Werte werden importiert, aber nicht mehr neu berechnet.",
         "lookup": "BaseCraft kann diese Nachschlageliste nicht beibehalten.",
         "unknownFunction": "sie verwendet die Funktion {{part}}, die BaseCraft nicht hat",
         "dataDefinition": "es ist eine Datendefinitionsabfrage",
@@ -3809,7 +3810,7 @@
     "designWarning": "„{{name}}“ ist eine verknüpfte Tabelle: Ihre Struktur gehört zur Quelldatei und kann hier nicht geändert werden. Möchten Sie sie trotzdem schreibgeschützt öffnen?",
     "designBanner": "Verknüpfte Tabelle, schreibgeschützt: Ihre Struktur gehört zu {{path}}.",
     "designBannerServer": "Mit einem Server verknüpfte Tabelle: Ihre Struktur gehört zu {{path}}. Geänderte BaseCraft-Eigenschaften werden in dieser Datenbank gespeichert.",
-    "skipped": "Nicht verknüpfte Spalten, deren Typ BaseCraft nicht liest (Anlage, OLE-Objekt, mehrwertiges Feld, Binärdaten, erweitertes Datum/Uhrzeit): {{names}}",
+    "skippedNote": "Nicht verknüpfte Spalten, deren Typ BaseCraft nicht liest (Anlage, OLE-Objekt, mehrwertiges Feld, Binärdaten, erweitertes Datum/Uhrzeit).",
     "unsupported": "Tabelle nicht unterstützt: {{reason}}",
     "password": {
       "title": "Datenbankkennwort",

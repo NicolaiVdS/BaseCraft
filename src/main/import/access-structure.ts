@@ -65,6 +65,7 @@ export function withStructure(design: TableDesign, t: ExportTable): { design: Ta
     const dv = text(f.defaultValue);
     const word = p.type === 'yesNo' ? /^(?:(yes|on)|(no|off))$/i.exec(dv?.trim() ?? '') : null;
     set('defaultValue', word ? (word[1] ? 'True' : 'False') : dv); set('validationRule', text(f.validationRule)); set('validationText', text(f.validationText));
+    set('calculated', text(ex.Expression)); // refused below when BaseCraft cannot compute it: the values stay
     set('caption', text(ex.Caption)); set('description', text(ex.Description)); set('format', text(ex.Format)); set('inputMask', text(ex.InputMask));
     const places = num(ex.DecimalPlaces);
     if ((p.type === 'number' || p.type === 'currency') && places !== undefined && (places === 255 || (Number.isInteger(places) && places >= 0 && places <= 15))) p.decimalPlaces = places === 255 ? 'auto' : places;

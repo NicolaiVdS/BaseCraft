@@ -41,7 +41,8 @@ test('C2: link an Access file (read-only), a protected one asks its password, re
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     await expect(page.getByTestId('link-kind')).toHaveText(fr.link.kind.access);
     for (const n of ['Clients', 'Commandes', 'Divers']) await expect(page.getByTestId(`link-table-${n}`)).toBeVisible();
-    await expect(page.getByTestId('link-skipped-Clients')).toHaveText(fr.link.skipped.replace('{{names}}', 'Photo'));
+    await expect(page.getByTestId('link-skipped-Clients')).toHaveText(fr.link.server.skipped.replace('{{names}}', 'Photo'));
+    await expect(page.getByTestId('link-skipped-note')).toHaveText(fr.link.skippedNote); // said once, under the list
     await expect(page.getByTestId('link-skipped-Commandes')).toHaveCount(0);
     await page.getByTestId('link-table-Clients').check();
     await page.getByTestId('link-table-Commandes').check();

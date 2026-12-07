@@ -10,6 +10,7 @@ import { quoteIdent, validateDesign, type DesignErrorCode, type FieldDef, type F
 import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { createTable } from '../db/schema';
 import { inTransaction } from '../db/tx';
+import { readCalculated } from './access-calculated';
 
 export interface AccessTableInfo { name: string; skipped: string[]; unsupported?: DesignErrorCode }
 
@@ -66,6 +67,7 @@ export function openAccess(path: string, password?: string): MDBReader {
     try {
       r = new MDBReader(buf, password === undefined ? undefined : { password });
       r.getTableNames(); // a file that is not Access can pass the constructor and fail here
+      if (format >= 2) readCalculated(r, buf, password);
     } catch (e) {
       if (format >= 2 && e instanceof Error && e.message === 'Wrong password') remember(key, null, 0);
       throw e;

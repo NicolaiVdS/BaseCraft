@@ -3680,6 +3680,7 @@
         "defaultValue": "BaseCraft non può mantenere questo valore predefinito.",
         "validationRule": "BaseCraft non può mantenere questa regola di convalida.",
         "inputMask": "BaseCraft non può mantenere questa maschera di input.",
+        "calculated": "BaseCraft non può mantenere questo calcolo: i suoi valori vengono importati, ma non vengono più ricalcolati.",
         "lookup": "BaseCraft non può mantenere questo elenco di ricerca.",
         "unknownFunction": "usa la funzione {{part}}, che BaseCraft non ha",
         "dataDefinition": "è una query di definizione dei dati",
@@ -3832,7 +3833,7 @@
     "designWarning": "“{{name}}” è una tabella collegata: la sua struttura appartiene al file di origine e non può essere modificata qui. Aprirla comunque in sola lettura?",
     "designBanner": "Tabella collegata, in sola lettura: la sua struttura appartiene a {{path}}.",
     "designBannerServer": "Tabella collegata a un server: la sua struttura appartiene a {{path}}. Le proprietà BaseCraft modificate vengono salvate in questo database.",
-    "skipped": "Colonne non collegate, di un tipo che BaseCraft non legge (allegato, oggetto OLE, campo a più valori, binario, Data/ora estesa): {{names}}",
+    "skippedNote": "Colonne non collegate, di un tipo che BaseCraft non legge (allegato, oggetto OLE, campo a più valori, binario, Data/ora estesa).",
     "unsupported": "Tabella non supportata: {{reason}}",
     "password": {
       "title": "Password del database",

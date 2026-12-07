@@ -8,7 +8,7 @@ export type ReportCode =
   | 'structureExact'      // carried      object: table — keys, indexes and field properties read from the export
   | 'relationCreated'      // carried      object: relation name
   | 'keyApproximated'     // approximated object: table, part: the Access key's fields — kept as a unique index, the AutoNumber stays the key
-  | 'propertyDropped'     // ignored      object: table, part: field (absent: the table's own rule), reason: 'defaultValue' | 'validationRule' | 'inputMask' | 'lookup' | a DesignErrorCode
+  | 'propertyDropped'     // ignored      object: table, part: field (absent: the table's own rule), reason: 'defaultValue' | 'validationRule' | 'inputMask' | 'lookup' | 'calculated' | a DesignErrorCode
   | 'indexDropped'        // ignored      object: table, part: index name — over a skipped column, or refused by BaseCraft
   | 'keyAssumed'           // approximated object: table, part: the AutoNumber field taken as primary key
   | 'keyNotRead'           // approximated object: table (no AutoNumber: imported without a primary key)
@@ -120,7 +120,7 @@ export const lineKey = ({ code, object, part, reason }: ReportLine): string =>
     : code === 'designEventDropped' ? `designEventDropped_${reason}` : code === 'tableLinked' && reason !== undefined ? `tableLinked_${reason}` : code === 'designSourceMissing' && part === undefined ? 'designSourceNotRead' : code === 'queryPassThrough' && part === undefined ? 'queryPassThroughPlain' : code;
 
 // A reason is a code: shown as the text the Relationships window or the table designer already has, or as this report's own
-const OWN_REASONS = ['tableNotImported', 'violations', 'defaultValue', 'validationRule', 'inputMask', 'lookup',
+const OWN_REASONS = ['tableNotImported', 'violations', 'defaultValue', 'validationRule', 'inputMask', 'lookup', 'calculated',
   'unknownFunction', 'dataDefinition', 'notRead', 'notBound', 'nameInvalid', 'duplicate', 'unreadable', 'nameTaken', 'nameTooLong', 'notSaved', 'vbaProtected', 'fileNotRead', 'compiled'];
 /** The text key of the reason `reason` of a line of code `code`. */
 export const reasonKey = (code: string, reason: string): string =>
