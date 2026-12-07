@@ -181,7 +181,7 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
                 return (
                 <button key={itemKey(x)} data-testid={itemTestId(x)} title={x.description || x.name}
                   className={`nitem${itemKey(x) === selected ? ' is-selected' : ''}${x.hidden ? ' is-hidden' : ''}`}
-                  onClick={() => { setSelected(x); if (navOptions.singleClick) open(x); }}
+                  onClick={(e) => { setSelected(x); if (navOptions.singleClick && e.detail < 2) open(x); }} // detail 2: a double-click's second click, the first one opened it
                   onDoubleClick={() => { if (!navOptions.singleClick) open(x); }} // single-click mode: the click already opened it
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') { e.preventDefault(); open(x); return; }

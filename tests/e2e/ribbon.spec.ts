@@ -26,17 +26,17 @@ test('a planned command: disabled but focusable, its tooltip names the batch on 
   const base = seedBase('ruban', (db) => createTable(db, clients));
   const { app, page } = await launchApp({ args: [base], env: { BASECRAFT_REGION: 'fr-FR' } });
   try {
-    await page.getByTestId('ribbon-tab-externalData').click();
-    const query = page.getByTestId('cmd-exportAccess'); // a placeholder (later)
-    await expect(query).toHaveAccessibleName(fr.ribbon.cmd.exportAccess);
-    await expect(page.getByTestId('cmd-exportAccess')).toHaveAccessibleName(fr.ribbon.cmd.exportAccess); // the French labels are laid out (the hover lands on the right button)
+    await page.getByTestId('ribbon-tab-databaseTools').click();
+    const query = page.getByTestId('cmd-analyzeTable'); // a placeholder (later)
+    await expect(query).toHaveAccessibleName(fr.ribbon.cmd.analyzeTable);
+    await expect(page.getByTestId('cmd-analyzeTable')).toHaveAccessibleName(fr.ribbon.cmd.analyzeTable); // the French labels are laid out (the hover lands on the right button)
     await expect(query).toHaveAttribute('aria-disabled', 'true');
     await expect(query).toHaveAttribute('data-planned', 'later');
     await expect(query).not.toHaveAttribute('disabled');
     await expect(page.getByRole('tooltip')).toHaveCount(0);
 
     await query.hover();
-    await expect(page.getByRole('tooltip')).toHaveText(fr.ribbon.cmd.exportAccess + fr.ribbon.planned.later);   // a small button's tooltip also names it
+    await expect(page.getByRole('tooltip')).toHaveText(fr.ribbon.cmd.analyzeTable + fr.ribbon.planned.later);   // a small button's tooltip also names it
     await expect(query).toHaveAccessibleDescription(fr.ribbon.planned.later); // aria-describedby
     await query.click({ force: true }); // Playwright would wait for an aria-disabled button to become enabled
     await expect(docTabs(page)).toHaveCount(0);
@@ -44,11 +44,11 @@ test('a planned command: disabled but focusable, its tooltip names the batch on 
     await page.mouse.move(600, 600);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
 
-    // keyboard: Tab reaches it from the previous command (export to text; the PDF export between them is disabled with no document), and the tooltip shows on focus
-    await page.getByTestId('cmd-exportText').focus();
+    // keyboard: Tab reaches it from the previous command, and the tooltip shows on focus
+    await page.getByTestId('cmd-analyzePerformance').focus();
     await page.keyboard.press('Tab');
     await expect(query).toBeFocused();
-    await expect(page.getByRole('tooltip')).toHaveText(fr.ribbon.cmd.exportAccess + fr.ribbon.planned.later);   // a small button's tooltip also names it
+    await expect(page.getByRole('tooltip')).toHaveText(fr.ribbon.cmd.analyzeTable + fr.ribbon.planned.later);   // a small button's tooltip also names it
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
     await expect(docTabs(page)).toHaveCount(0);
@@ -58,11 +58,11 @@ test('a planned command: disabled but focusable, its tooltip names the batch on 
     await expect(query).toBeFocused();
 
     // stages, and an icon-only button whose tooltip also names it; implemented commands keep their behaviour
-    await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-exportAccess').hover(); // importAccess is delivered (E1); exportAccess is still planned
-    await expect(page.getByRole('tooltip')).toHaveText(`${fr.ribbon.cmd.exportAccess}${fr.ribbon.planned.later}`);
-    await expect(page.getByTestId('cmd-exportAccess')).toHaveAccessibleName(fr.ribbon.cmd.exportAccess);
-    await expect(page.getByTestId('cmd-exportAccess')).toHaveAccessibleDescription(fr.ribbon.planned.later); // the name is not read twice
+    await page.getByTestId('ribbon-tab-databaseTools').click();
+    await page.getByTestId('cmd-analyzeTable').hover();
+    await expect(page.getByRole('tooltip')).toHaveText(`${fr.ribbon.cmd.analyzeTable}${fr.ribbon.planned.later}`);
+    await expect(page.getByTestId('cmd-analyzeTable')).toHaveAccessibleName(fr.ribbon.cmd.analyzeTable);
+    await expect(page.getByTestId('cmd-analyzeTable')).toHaveAccessibleDescription(fr.ribbon.planned.later); // the name is not read twice
     await page.getByTestId('ribbon-tab-home').click();
     await page.getByTestId('cmd-alternateRowColor').hover();
     await expect(page.getByRole('tooltip')).toHaveText(`${fr.ribbon.cmd.alternateRowColor}${fr.ribbon.planned.later}`); // no label shown: the tooltip names it

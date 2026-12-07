@@ -128,6 +128,28 @@ test('single-click mode: a double-click runs a macro once', async () => {
   } finally { await app.close(); }
 });
 
+test('single-click mode: a double-click runs a macro that shows nothing once', async () => {
+  const base = seedBase('nav-single-silent', (db) => {
+    const macro = (name: string, action: string, args: Record<string, string>) => {
+      const r = saveObject(db, 'macro', name, { formatVersion: '1.0', items: [{ k: 'action', action, args }] }, null);
+      if (!r.ok) throw new Error(r.reason);
+    };
+    macro('MCompte', 'SetTempVar', { Name: 'Log', Expression: '[TempVars]![Log] & "|x"' });
+    macro('MLire', 'MessageBox', { Message: '="L:" & [TempVars]![Log]', Beep: 'no', Type: 'information' });
+  });
+  const { app, page } = await launchApp({ args: [base], env: FR });
+  try {
+    await background(page, 'options');
+    await page.getByTestId('nav-options-single').check();
+    await page.getByTestId('nav-options-ok').click();
+    await page.getByTestId('nav-item-macro-MCompte').dblclick({ delay: 100 }); // a hand's pace: the first run is over at the second click
+    await page.waitForTimeout(500);
+    await page.getByTestId('nav-item-macro-MLire').click();
+    await expect(page.getByTestId('macro-msgbox-text')).toHaveText('L:|x');
+    await page.getByTestId('macro-msgbox-ok').click();
+  } finally { await app.close(); }
+});
+
 test('navigation options dialog: OK on a read-only base shows the read-only error', async () => {
   const base = seed('nav-options-ro');
   const a = await launchApp({ args: [base], env: FR });

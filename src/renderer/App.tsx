@@ -455,6 +455,7 @@ function Shell() {
     exportExcel: () => exportSelected('excel'),
     exportXml: () => exportSelected('xml'),
     exportMore: async () => { const f = await chooseMoreExport(modal); if (f) await exportSelected(f); },
+    exportAccess: () => saveDatabase('accdb'),
     savedExports: () => runSavedExport(modal),
     compactRepair: () => compact(),
     saveAs: () => switchBase(api.base.saveAs),

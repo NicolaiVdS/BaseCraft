@@ -398,6 +398,14 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
     expect(commands.filter((c) => c.planned === 'C').map((c) => c.id)).toEqual([]);
   });
 
+  it('exports to Access from External Data, a read-only base too (as File > Save As)', () => {
+    const cmd = commands.find((c) => c.id === 'exportAccess')!;
+    expect(cmd.planned).toBeUndefined();
+    expect(cmd.enabled(ctx({}))).toBe(true);
+    expect(cmd.enabled(ctx({ readOnly: true }))).toBe(true);
+    expect(cmd.enabled(ctx({ hasBase: false }))).toBe(false);
+  });
+
   it('SQL Server links from External Data; the import is real (C7 R17)', () => { // C5 R17
     const cmd = (id: CommandId) => commands.find((c) => c.id === id)!;
     expect(cmd('linkSqlServer').planned).toBeUndefined();
@@ -429,7 +437,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
 
   it('a placeholder has a valid batch and is never enabled; the implemented commands are not placeholders', () => {
     const planned = commands.filter((c) => c.planned !== undefined);
-    expect(planned.length).toBeGreaterThanOrEqual(13); // exact count: 13 after the backlog batch C5b (the report gallery Attachment); 14 after the backlog batches C4 (ODBC import) and C5 (Attachment); before: after merging main and Access import (E1) (18); 12 Arrange layout commands delivered (dispositions L1); Insert Image, Data Only (report designer), Replace, More (datasheet), the report's Subreport, the form's Insert Image, the datasheet's Totals and text formatting (bold, italic, underline, size, alignment, font, font colour, background colour, Datasheet Formatting), the five Help tab commands, the Clipboard launcher, Subform and Subreport in New Window, Format Painter since; Background Image and Conditional Formatting (E1, E2); the report gallery's Button, Tab Control, Option Group and List Box (D1); the Toggle Button of both galleries (D2); the Hyperlink of both galleries (D3); the form's Navigation Control (D4); Table Fields' Modify Lookups (T1); Spelling (C2); Import XML, Export XML, Saved Exports and Export More (the last one in two places) (F1, F4, F5); Query, Form and Report Wizards (H1, H2, H3); Labels (H4), Navigation and More Forms (H5); Relationship Report (K3); Object Dependencies (K2, three places); Database Documenter (K1); Analyze Performance (K4); the data macros' eight (five table events, Named Macro, Create Data Macros, Rename/Delete Macro) (T2); the rich text commands, Bullets, Numbering, the two indents, Text Direction and Text Highlight Color (A6); ODBC Database import (backlog C4)
+    expect(planned.length).toBeGreaterThanOrEqual(12); // exact count: 12 after Export to Access; 13 after the backlog batch C5b (the report gallery Attachment); 14 after the backlog batches C4 (ODBC import) and C5 (Attachment); before: after merging main and Access import (E1) (18); 12 Arrange layout commands delivered (dispositions L1); Insert Image, Data Only (report designer), Replace, More (datasheet), the report's Subreport, the form's Insert Image, the datasheet's Totals and text formatting (bold, italic, underline, size, alignment, font, font colour, background colour, Datasheet Formatting), the five Help tab commands, the Clipboard launcher, Subform and Subreport in New Window, Format Painter since; Background Image and Conditional Formatting (E1, E2); the report gallery's Button, Tab Control, Option Group and List Box (D1); the Toggle Button of both galleries (D2); the Hyperlink of both galleries (D3); the form's Navigation Control (D4); Table Fields' Modify Lookups (T1); Spelling (C2); Import XML, Export XML, Saved Exports and Export More (the last one in two places) (F1, F4, F5); Query, Form and Report Wizards (H1, H2, H3); Labels (H4), Navigation and More Forms (H5); Relationship Report (K3); Object Dependencies (K2, three places); Database Documenter (K1); Analyze Performance (K4); the data macros' eight (five table events, Named Macro, Create Data Macros, Rename/Delete Macro) (T2); the rich text commands, Bullets, Numbering, the two indents, Text Direction and Text Highlight Color (A6); ODBC Database import (backlog C4)
     for (const c of planned) {
       expect(PLANNED, c.id).toContain(c.planned);
       for (const x of contexts) expect(c.enabled(x), c.id).toBe(false);

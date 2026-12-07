@@ -783,7 +783,8 @@ export const RIBBON: RibbonTab[] = [
         { id: 'importOdbc', icon: Cable, labelKey: 'ribbon.cmd.importOdbc', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }, // C4
         { id: 'savedImports', icon: FolderInput, labelKey: 'ribbon.cmd.savedImports', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly },
         { id: 'linkedTableManager', icon: Link, labelKey: 'ribbon.cmd.linkedTableManager', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }),
-      group('export', { id: 'savedExports', icon: FolderOutput, labelKey: 'ribbon.cmd.savedExports', size: 'sm', enabled: (c) => c.hasBase }, exportExcel, exportText, exportPdf, plan('later', 'exportAccess', Database),
+      group('export', { id: 'savedExports', icon: FolderOutput, labelKey: 'ribbon.cmd.savedExports', size: 'sm', enabled: (c) => c.hasBase }, exportExcel, exportText, exportPdf,
+        { id: 'exportAccess', icon: Database, labelKey: 'ribbon.cmd.exportAccess', size: 'sm', enabled: (c) => c.hasBase },   // the whole base, as File > Save As > Access Database
         exportXml, exportMore),
     ],
   },
