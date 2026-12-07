@@ -4007,6 +4007,7 @@
       "startForm": "The start form “{{name}}” is not a published form.",
       "missing": "“{{name}}” no longer exists in this database.",
       "needs": "“{{name}}” needs {{what}}, which is not published.",
+      "needsAction": "“{{name}}” runs the query “{{detail}}”, which changes or deletes data and is not published. Publish the query to the roles that may run it, or do not publish “{{name}}”.",
       "rawSql": "“{{name}}” uses SQL text as a record or row source; the web refuses free SQL. Save it as a query.",
       "macroAction": "Macro “{{name}}” uses the action {{detail}}, which the web cannot do.",
       "macroReport": "Macro “{{name}}” opens the report “{{detail}}”, which is not published.",

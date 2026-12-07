@@ -4159,6 +4159,7 @@
       "startForm": "La maschera iniziale «{{name}}» non è una maschera pubblicata.",
       "missing": "«{{name}}» non esiste più in questo database.",
       "needs": "«{{name}}» richiede {{what}}, che non è pubblicato.",
+      "needsAction": "«{{name}}» esegue la query «{{detail}}», che modifica o elimina dati e non è pubblicata. Pubblica la query per i ruoli che possono eseguirla, oppure non pubblicare «{{name}}».",
       "rawSql": "«{{name}}» usa testo SQL come origine di record o di righe; il web rifiuta l’SQL libero. Salvalo come query.",
       "macroAction": "La macro «{{name}}» usa l’azione {{detail}}, che il web non può eseguire.",
       "macroReport": "La macro «{{name}}» apre il report «{{detail}}», che non è pubblicato.",

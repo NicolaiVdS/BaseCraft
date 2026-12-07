@@ -171,11 +171,11 @@ test('Publish for web: Convert all, every change shown first, what cannot be con
     await page.getByTestId('pw-roles-macro-MPurge').fill('*');
     await page.getByTestId('pw-closure').click();
     await expect(page.getByTestId('pw-on-query-qryDeleteCommandes')).not.toBeChecked();
-    await expect(page.getByTestId('pw-issue-error-needs-MPurge')).toContainText('qryDeleteCommandes');
+    await expect(page.getByTestId('pw-issue-error-needsAction-MPurge')).toContainText('qryDeleteCommandes');
     await page.getByTestId('pw-roles-macro-MPurge').fill('boss');
     await page.getByTestId('pw-closure').click();
     await expect(page.getByTestId('pw-roles-query-qryDeleteCommandes')).toHaveValue('boss');
-    await expect(page.getByTestId('pw-issue-error-needs-MPurge')).toHaveCount(0);
+    await expect(page.getByTestId('pw-issue-error-needsAction-MPurge')).toHaveCount(0);
     await page.getByTestId('pw-cancel').click();
   } finally {
     await app.close();

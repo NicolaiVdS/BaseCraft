@@ -4136,6 +4136,7 @@
       "startForm": "Das Startformular „{{name}}“ ist kein veröffentlichtes Formular.",
       "missing": "„{{name}}“ existiert in dieser Datenbank nicht mehr.",
       "needs": "„{{name}}“ benötigt {{what}}, das nicht veröffentlicht ist.",
+      "needsAction": "„{{name}}“ führt die Abfrage „{{detail}}“ aus, die Daten ändert oder löscht und nicht veröffentlicht ist. Veröffentlichen Sie die Abfrage für die Rollen, die sie ausführen dürfen, oder veröffentlichen Sie „{{name}}“ nicht.",
       "rawSql": "„{{name}}“ verwendet SQL-Text als Datensatz- oder Zeilenquelle; das Web lehnt freies SQL ab. Speichern Sie ihn als Abfrage.",
       "macroAction": "Makro „{{name}}“ verwendet die Aktion {{detail}}, die das Web nicht ausführen kann.",
       "macroReport": "Makro „{{name}}“ öffnet den Bericht „{{detail}}“, der nicht veröffentlicht ist.",

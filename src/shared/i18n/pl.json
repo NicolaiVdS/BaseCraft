@@ -4182,6 +4182,7 @@
       "startForm": "Formularz startowy „{{name}}” nie jest opublikowanym formularzem.",
       "missing": "„{{name}}” nie istnieje już w tej bazie danych.",
       "needs": "„{{name}}” wymaga {{what}}, co nie jest opublikowane.",
+      "needsAction": "„{{name}}” uruchamia zapytanie „{{detail}}”, które zmienia lub usuwa dane i nie jest opublikowane. Opublikuj zapytanie dla ról, które mogą je uruchamiać, albo nie publikuj „{{name}}”.",
       "rawSql": "„{{name}}” używa tekstu SQL jako źródła rekordów lub wierszy; sieć web odrzuca dowolny SQL. Zapisz go jako zapytanie.",
       "macroAction": "Makro „{{name}}” używa akcji {{detail}}, której sieć web nie potrafi wykonać.",
       "macroReport": "Makro „{{name}}” otwiera raport „{{detail}}”, który nie jest opublikowany.",

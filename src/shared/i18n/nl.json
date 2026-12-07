@@ -4136,6 +4136,7 @@
       "startForm": "Het startformulier “{{name}}” is geen gepubliceerd formulier.",
       "missing": "“{{name}}” bestaat niet meer in deze database.",
       "needs": "“{{name}}” heeft {{what}} nodig, dat niet is gepubliceerd.",
+      "needsAction": "“{{name}}” voert de query “{{detail}}” uit, die gegevens wijzigt of verwijdert en niet is gepubliceerd. Publiceer de query voor de rollen die deze mogen uitvoeren, of publiceer “{{name}}” niet.",
       "rawSql": "“{{name}}” gebruikt SQL-tekst als record- of rijbron; het web weigert vrije SQL. Sla het op als query.",
       "macroAction": "Macro “{{name}}” gebruikt de actie {{detail}}, die het web niet kan uitvoeren.",
       "macroReport": "Macro “{{name}}” opent het rapport “{{detail}}”, dat niet is gepubliceerd.",

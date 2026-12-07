@@ -4159,6 +4159,7 @@
       "startForm": "O formulário inicial “{{name}}” não é um formulário publicado.",
       "missing": "“{{name}}” já não existe nesta base de dados.",
       "needs": "“{{name}}” precisa de {{what}}, que não está publicado.",
+      "needsAction": "“{{name}}” executa a consulta “{{detail}}”, que altera ou exclui dados e não está publicada. Publique a consulta para as funções que podem executá-la, ou não publique “{{name}}”.",
       "rawSql": "“{{name}}” usa texto SQL como origem de registos ou de linhas; a web recusa SQL livre. Guarde-o como consulta.",
       "macroAction": "A macro “{{name}}” usa a ação {{detail}}, que a web não consegue fazer.",
       "macroReport": "A macro “{{name}}” abre o relatório “{{detail}}”, que não está publicado.",

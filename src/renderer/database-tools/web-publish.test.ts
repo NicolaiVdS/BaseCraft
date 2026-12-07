@@ -38,6 +38,16 @@ describe('defaultApp', () => {
     expect(app.queries).toEqual([{ name: 'QTotaux', roles: ['*'], kind: 'select' }]);
     expect(() => parseWebApp(app)).not.toThrow();
   });
+  it('never proposes a query that changes data to every account: the check names it, until the user publishes it', () => {
+    const w: WebWorld = { ...world, objects: [...world.objects, { kind: 'macro', name: 'MPurge', definition: { formatVersion: '1.0', items: [{ k: 'action', action: 'OpenQuery', args: { QueryName: 'QPurge' } }] } }] };
+    const first = defaultApp(w);
+    expect(first.macros.map((m) => m.name)).toContain('MPurge');
+    expect(first.queries.map((q) => q.name)).toEqual(['QTotaux']);
+    const issues = (a: typeof first) => readiness(w, a).filter((i) => i.object.name === 'MPurge').map((i) => `${i.level} ${i.code} ${i.detail}`);
+    expect(issues(first)).toEqual(['error needsAction QPurge']);
+    expect(issues({ ...first, queries: [...first.queries, { name: 'QPurge', roles: ['boss'], kind: 'action' }] })).toEqual([]);
+    expect(issues({ ...first, queries: [] }).filter((x) => x.includes('QTotaux'))).toEqual([]); // the macro does not run that one
+  });
 });
 
 describe('action queries keep the power of their designer: roles wider than the write roles of the tables warn (G3 M2)', () => {

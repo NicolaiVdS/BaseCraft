@@ -4113,6 +4113,7 @@
       "startForm": "启动窗体“{{name}}”不是已发布的窗体。",
       "missing": "“{{name}}”在此数据库中已不存在。",
       "needs": "“{{name}}”需要 {{what}}，但它尚未发布。",
+      "needsAction": "“{{name}}”会运行查询“{{detail}}”，该查询会更改或删除数据且尚未发布。请将该查询发布给可以运行它的角色，或不发布“{{name}}”。",
       "rawSql": "“{{name}}”使用 SQL 文本作为记录源或行源；网页不接受自由 SQL。请将其保存为查询。",
       "macroAction": "宏“{{name}}”使用了网页无法执行的操作 {{detail}}。",
       "macroReport": "宏“{{name}}”打开了尚未发布的报表“{{detail}}”。",

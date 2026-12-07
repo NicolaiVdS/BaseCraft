@@ -29,7 +29,8 @@ export function closure(world: WebWorld, picked: DepRef[]): DepRef[] {
 
 const queryKind = (world: WebWorld, name: string): WebQuery['kind'] => (isActionDefinition(find(world, { kind: 'query', name })?.definition) ? 'action' : 'select');
 
-/** Everything published to any signed-in account, read-only: each form, report, macro and module, and what they need. */
+/** Everything published to any signed-in account, read-only: each form, report, macro and module, and what they need. Read-only holds for the queries too:
+ *  one that changes data is never proposed to every account, the check names it (`needsAction`) and the user publishes it, to whom they choose. */
 export function defaultApp(world: WebWorld): WebApp {
   const need = closure(world, world.objects.filter((o) => o.kind === 'form' || o.kind === 'report' || o.kind === 'macro'));
   const of = (k: DepKind) => need.filter((r) => r.kind === k).map((r) => r.name);
@@ -40,7 +41,7 @@ export function defaultApp(world: WebWorld): WebApp {
     macros: of('macro').map((name) => ({ name, roles: ['*'] })),
     modules: world.modules.map((m) => ({ name: m.name, roles: ['*'] })),
     tables: of('table').map((name) => ({ name, read: ['*'], insert: [], update: [], delete: [] })),
-    queries: of('query').map((name) => ({ name, roles: ['*'], kind: queryKind(world, name) })),
+    queries: of('query').filter((name) => queryKind(world, name) === 'select').map((name) => ({ name, roles: ['*'], kind: 'select' as const })),
   };
 }
 
@@ -82,6 +83,7 @@ export function readiness(world: WebWorld, app: WebApp): WebIssue[] {
           if (published(app, r)) continue;
           // a macro opening an unpublished report still runs, it fails at that action only: a warning (as the other actions the web cannot do)
           if (o.kind === 'macro' && r.kind === 'report') add('warning', 'macroReport', o, r.name);
+          else if (r.kind === 'query' && queryKind(world, r.name) === 'action') add('error', 'needsAction', o, r.name);
           else add('error', 'needs', o, `${r.kind}:${r.name}`);
         }
       }

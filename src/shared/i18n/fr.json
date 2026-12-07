@@ -4007,6 +4007,7 @@
       "startForm": "Le formulaire de démarrage « {{name}} » n’est pas un formulaire publié.",
       "missing": "« {{name}} » n’existe plus dans cette base.",
       "needs": "« {{name}} » a besoin de {{what}}, qui n’est pas publié.",
+      "needsAction": "« {{name}} » lance la requête « {{detail}} », qui modifie ou supprime des données et n’est pas publiée. Publiez cette requête pour les rôles qui ont le droit de la lancer, ou ne publiez pas « {{name}} ».",
       "rawSql": "« {{name}} » utilise du texte SQL comme source d’enregistrements ou de lignes ; le web refuse le SQL libre. Enregistrez-le comme requête.",
       "macroAction": "La macro « {{name}} » utilise l’action {{detail}}, que le web ne sait pas faire.",
       "macroReport": "La macro « {{name}} » ouvre l’état « {{detail}} », qui n’est pas publié.",
