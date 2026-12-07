@@ -44,6 +44,8 @@
 .wr-convert { grid-column: 2; align-self: start; justify-self: stretch; white-space: nowrap; }
 /* The conversion preview, over the dialog: the changes scroll, the buttons stay. */
 .modal.wr-preview { width: min(900px, 100%); }
+.wr-open { display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.wr-open input { flex: none; }
 .wr-plan { max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--bc-space-2); margin: var(--bc-space-2) 0; }
 .wr-change { flex: none; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); padding: 6px 10px; }
 .wr-change summary { cursor: pointer; overflow-wrap: anywhere; }

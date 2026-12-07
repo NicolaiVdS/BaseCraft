@@ -47,10 +47,10 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
     return (l as { name: string; roles: string[] }[]).find((x) => sameName(x.name, o.name))?.roles ?? null;
   };
   /** Who may run a query of the plan from a browser: the roles it has already, and those of the published objects that now run it. */
-  const audience = (p: ConversionPlan) => (name: string): string[] =>
-    unionRoles(app.queries.find((q) => sameName(q.name, name))?.roles ?? [], runRoles(p, rolesOf).find((q) => q.name === name)?.roles ?? []);
+  const audience = (p: ConversionPlan) => (name: string, openToAll: boolean): string[] =>
+    unionRoles(app.queries.find((q) => sameName(q.name, name))?.roles ?? [], runRoles(p, rolesOf, openToAll).find((q) => q.name === name)?.roles ?? []);
   /** The queries first: stopped half way, the base holds queries that nothing runs yet, never an object that runs a missing one. */
-  const apply = async (p: ConversionPlan) => {
+  const apply = async (p: ConversionPlan, openToAll: boolean) => {
     const w = planWrites(p);
     const written = new Set<string>();
     const save = async (kind: 'query' | 'module' | 'macro' | 'form' | 'report', name: string, definition: unknown, original: string | null) => {
@@ -58,7 +58,7 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
       if (!r.ok) throw new Error(`${name}: ${t(`dialog.op.${r.reason}`, { name })}`);
       written.add(`${kind}:${name}`);
     };
-    const publish = () => onChanged(runRoles({ ...p, done: p.done.filter(({ c }) => written.has(`${c.edit.object.kind}:${c.edit.object.name}`)) }, rolesOf));
+    const publish = () => onChanged(runRoles({ ...p, done: p.done.filter(({ c }) => written.has(`${c.edit.object.kind}:${c.edit.object.name}`)) }, rolesOf, openToAll));
     try {
       for (const q of w.queries) await save('query', q.name, q.definition, null);
       for (const o of w.objects) {
@@ -129,33 +129,39 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
 
 /** What will be converted, over the Publish for web dialog: each change before and after, who will be able to run each query,
  *  what cannot be converted, then Convert or Cancel. */
-function ConversionDialog({ plan, audience, onCancel, onApply }: { plan: ConversionPlan; audience(query: string): string[]; onCancel(): void; onApply(p: ConversionPlan): Promise<void> }) {
+function ConversionDialog({ plan, audience, onCancel, onApply }: { plan: ConversionPlan; audience(query: string, openToAll: boolean): string[]; onCancel(): void; onApply(p: ConversionPlan, openToAll: boolean): Promise<void> }) {
   const { t } = useTranslation();
   const busy = useRef(false); // not `disabled`: the button pressed would lose the focus, and the next key go to the dialog behind
   const [writing, setWriting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const { done, skipped } = plan;
+  // the queries that change data and that the code's own `*` would open to every account: only when the user ticks it (those open already are not asked about)
+  const [openToAll, setOpenToAll] = useState(false);
+  const toAll = [...new Set(done.filter(({ c }) => c.query.kind === 'action' && audience(c.query.name, true).includes('*') && !audience(c.query.name, false).includes('*')).map(({ c }) => c.query.name))];
   const place = (i: ReadyItem) => [`${t(`webready.kind.${i.object.kind}`)} ${i.object.name}`, typeof i.line === 'number' ? t('webready.at', { n: i.line }) : i.where].filter(Boolean).join(' \u00b7 ');
   const who = (c: ConversionPlan['done'][number]['c']) => {
-    const roles = audience(c.query.name);
-    if (!roles.length) return <p className="muted" data-testid="pw-convert-who">{t('webready.queryUnpublished')}</p>;
+    const roles = audience(c.query.name, openToAll);
+    if (!roles.length) return <p className="muted" data-testid="pw-convert-who">{t(toAll.includes(c.query.name) ? 'webready.queryHeld' : 'webready.queryUnpublished')}</p>;
     const all = roles.includes('*');
     return <p className={all && c.query.kind === 'action' ? 'dbt-warning' : 'muted'} data-testid="pw-convert-who">{t('webready.queryPublished', { roles: all ? t('webready.everyAccount') : roles.join(', ') })}</p>;
   };
-  // said above the list too: its changes may be folded
-  const toAll = [...new Set(done.filter(({ c }) => c.query.kind === 'action' && audience(c.query.name).includes('*')).map(({ c }) => c.query.name))];
   const apply = () => {
     if (busy.current) return;
     busy.current = true;
     setWriting(true);
-    onApply(plan).catch((e: unknown) => { setFailed(e instanceof Error ? e.message : String(e)); busy.current = false; setWriting(false); });
+    onApply(plan, openToAll).catch((e: unknown) => { setFailed(e instanceof Error ? e.message : String(e)); busy.current = false; setWriting(false); });
   };
   const cancel = () => { if (!busy.current) onCancel(); };
   const over = failed !== null || !done.length; // nothing (more) to convert from here: the plan is no longer the list's
   return (
     <Frame titleKey="webready.preview" testId="pw-convert-preview" className="wr-preview" onCancel={cancel}>
       {done.length > 1 && <p className="wr-summary" data-testid="pw-convert-count">{t('webready.planSummary', { conversions: done.length, queries: planWrites(plan).queries.length })}</p>}
-      {done.length > 1 && toAll.length > 0 && <p className="dbt-warning" data-testid="pw-convert-open">{t('webready.openToAll', { list: toAll.length > 8 ? `${toAll.slice(0, 8).join(', ')}\u2026 (+${toAll.length - 8})` : toAll.join(', ') })}</p>}
+      {toAll.length > 0 && (
+        <label className="wr-open dbt-warning" data-testid="pw-convert-open">
+          <input type="checkbox" data-testid="pw-convert-open-all" checked={openToAll} onChange={(e) => setOpenToAll(e.target.checked)} />
+          <span>{t('webready.openToAll', { list: toAll.length > 8 ? `${toAll.slice(0, 8).join(', ')}\u2026 (+${toAll.length - 8})` : toAll.join(', ') })}</span>
+        </label>
+      )}
       <div className="wr-plan" tabIndex={0} role="group" aria-label={t('webready.preview')}>
         {done.map(({ item, c }, n) => (
           <details key={n} className="wr-change" open={done.length <= 3} data-testid={`pw-change-${n}`}>
@@ -180,7 +186,7 @@ function ConversionDialog({ plan, audience, onCancel, onApply }: { plan: Convers
       </div>
       {failed && <p className="dbt-error" role="alert" data-testid="pw-convert-error">{t('webready.stopped', { cause: failed })}</p>}
       <div className="modal-buttons">
-        <button type="button" className="btn" data-testid="pw-convert-cancel" aria-disabled={writing} onClick={cancel}>{t(over ? 'dialog.button.ok' : 'webready.cancel')}</button>
+        <button type="button" className="btn" data-autofocus data-testid="pw-convert-cancel" aria-disabled={writing} onClick={cancel}>{t(over ? 'dialog.button.ok' : 'webready.cancel')}</button>
         {!over && <button type="button" className="btn btn-primary" data-testid="pw-convert-apply" aria-disabled={writing} onClick={apply}>{t('webready.apply')}</button>}
       </div>
     </Frame>

@@ -156,12 +156,14 @@ export function planWrites(plan: ConversionPlan): { queries: { name: string; def
 }
 
 /** The queries to publish: those that a published object now runs, each for the roles of the published objects that run it (`rolesOf`: null when the
- *  object is not published). A query that only unpublished objects run stays unpublished: converting code must not open a DELETE to the accounts. */
-export function runRoles(plan: ConversionPlan, rolesOf: (o: Conversion['edit']['object']) => string[] | null): { name: string; kind: 'action' | 'select'; roles: string[] }[] {
+ *  object is not published). A query that only unpublished objects run stays unpublished: converting code must not open a DELETE to the accounts.
+ *  A query that changes data is given to every account (`*`, what Publish for web proposes for the code) only when the user says so (`openToAll`);
+ *  else it goes to the roles that are named, if there are any. */
+export function runRoles(plan: ConversionPlan, rolesOf: (o: Conversion['edit']['object']) => string[] | null, openToAll: boolean): { name: string; kind: 'action' | 'select'; roles: string[] }[] {
   const out = new Map<string, { name: string; kind: 'action' | 'select'; roles: string[] }>();
   for (const { c } of plan.done) {
-    const roles = rolesOf(c.edit.object);
-    if (!roles?.length) continue; // published to nobody: nobody needs its query
+    const roles = (rolesOf(c.edit.object) ?? []).filter((r) => r !== '*' || openToAll || c.query.kind === 'select');
+    if (!roles.length) continue; // published to nobody: nobody needs its query
     const q = out.get(c.query.name) ?? { name: c.query.name, kind: c.query.kind, roles: [] };
     out.set(c.query.name, { ...q, roles: unionRoles(q.roles, roles) });
   }

@@ -82,7 +82,11 @@ function PublishWebView({ world: first, baseStart, initial, onDone, serve }: { w
       const n = { ...x };
       const wanted = picked.flatMap((r) => (n[key(r.kind, r.name)]?.roles ?? '').split(',').map((v) => v.trim()).filter(Boolean));
       const roles = wanted.length === 0 || wanted.includes('*') ? '*' : [...new Set(wanted)].join(', ');
-      for (const r of closure(world, picked)) { const e = n[key(r.kind, r.name)]; if (e && !e.on) n[key(r.kind, r.name)] = { ...e, on: true, roles }; }
+      for (const r of closure(world, picked)) {
+        const e = n[key(r.kind, r.name)];
+        // a query that changes data is never opened to every account by this button: the check below goes on naming it, until it is ticked by hand or its macro has a role
+        if (e && !e.on && !(r.kind === 'query' && e.keep.qkind === 'action' && roles === '*')) n[key(r.kind, r.name)] = { ...e, on: true, roles };
+      }
       return n;
     });
   };

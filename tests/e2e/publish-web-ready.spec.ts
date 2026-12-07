@@ -52,9 +52,15 @@ test('Publish for web: the readiness report, a one-click conversion with preview
     await expect(page.getByTestId('pw-convert-sql')).toHaveText('DELETE FROM Commandes WHERE Montant < 1');
     await expect(page.getByTestId('pw-convert-after')).toContainText('db.execute("qryDeleteCommandes")');
     await expect(page.getByTestId('pw-convert-after')).toContainText('# web: was');
+    // the module is published to `*`, as proposed: its query deletes data, so every account gets it only when the box is ticked
+    await expect(page.getByTestId('pw-convert-open-all')).not.toBeChecked();
+    await expect(page.getByTestId('pw-convert-who')).toHaveText(/^(Not published|Non publiée)/);
+    await page.getByTestId('pw-convert-open-all').check();
+    await expect(page.getByTestId('pw-convert-who')).toHaveText(/(every account|tous les comptes)$/);
     await page.getByTestId('pw-convert-apply').click();
     await expect(page.getByTestId('pw-report-sqlText-Util')).toHaveCount(0);
     await expect(page.getByTestId('pw-on-query-qryDeleteCommandes')).toBeChecked();
+    await expect(page.getByTestId('pw-roles-query-qryDeleteCommandes')).toHaveValue('*');
     // no table is linked to a server: the constraints script says so
     await page.getByTestId('pw-constraints-open').click();
     await expect(page.getByTestId('pw-constraints-none')).toBeVisible();
@@ -144,6 +150,9 @@ test('Publish for web: Convert all, every change shown first, what cannot be con
     await page.getByTestId('pw-roles-macro-MPurge').fill('*');
     await page.getByTestId('pw-convert-all').click();
     await expect(page.getByTestId('pw-convert-open')).toHaveText(/qryDeleteCommandes$/);
+    await expect(who('Purge')).toHaveText(/: stock$/); // unticked: the role that is named, not every account
+    await page.getByTestId('pw-convert-open-all').check();
+    await expect(who('Purge')).toHaveText(/(every account|tous les comptes)$/);
     await page.getByTestId('pw-convert-cancel').click();
     await page.getByTestId('pw-roles-macro-MPurge').fill('boss');
     await page.getByTestId('pw-convert-all').click();
@@ -157,6 +166,16 @@ test('Publish for web: Convert all, every change shown first, what cannot be con
     // published after all, the module runs a query that nobody may run: the report says it
     await page.getByTestId('pw-on-module-Secret').check();
     await expect(page.getByTestId('pw-report-notPublished-Secret')).toBeVisible();
+    // Add what is required does not open it to every account either: it goes to a role, or stays named
+    await page.getByTestId('pw-on-query-qryDeleteCommandes').uncheck();
+    await page.getByTestId('pw-roles-macro-MPurge').fill('*');
+    await page.getByTestId('pw-closure').click();
+    await expect(page.getByTestId('pw-on-query-qryDeleteCommandes')).not.toBeChecked();
+    await expect(page.getByTestId('pw-issue-error-needs-MPurge')).toContainText('qryDeleteCommandes');
+    await page.getByTestId('pw-roles-macro-MPurge').fill('boss');
+    await page.getByTestId('pw-closure').click();
+    await expect(page.getByTestId('pw-roles-query-qryDeleteCommandes')).toHaveValue('boss');
+    await expect(page.getByTestId('pw-issue-error-needs-MPurge')).toHaveCount(0);
     await page.getByTestId('pw-cancel').click();
   } finally {
     await app.close();
@@ -194,12 +213,14 @@ test('Publish for web: a conversion that stops says why and can be started again
     await page.getByTestId('pw-convert-cancel').click();
     // again, from the list as it is now: a double click, then Escape while it writes
     await page.getByTestId('pw-convert-all').click();
+    await expect(page.getByTestId('pw-convert-open-all')).not.toBeChecked(); // asked each time
     await page.getByTestId('pw-convert-apply').dblclick();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('publish-web-dialog')).toBeVisible();
     await expect(page.getByTestId('pw-convert-preview')).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByTestId('pw-title')).toHaveValue('My title');
     await expect(page.locator('[data-testid^="pw-convert-"]')).toHaveCount(0); // nothing left to convert
+    await expect(page.locator('input[data-testid^="pw-on-query-qryDelete"]:checked')).toHaveCount(0); // and no query that deletes data was opened
     await page.getByTestId('pw-cancel').click();
   } finally {
     await app.close();

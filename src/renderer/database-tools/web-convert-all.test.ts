@@ -40,8 +40,8 @@ describe('convert all', () => {
 
   it('a query run by several objects is for the roles of all of them', () => {
     const roles: Record<string, string[]> = { M: ['sales'], N: ['sales', 'stock'], Mac: ['boss'] };
-    expect(runRoles(convertAll(world), (o) => roles[o.name]!)).toEqual([{ name: 'qryDeleteCommandes', kind: 'action', roles: ['sales', 'stock', 'boss'] }, { name: 'qryUpdateClients', kind: 'action', roles: ['boss'] }]);
-    expect(runRoles(convertAll(world), (o) => (o.name === 'N' ? ['*'] : roles[o.name]!))[0]!.roles).toEqual(['*']);
+    expect(runRoles(convertAll(world), (o) => roles[o.name]!, false)).toEqual([{ name: 'qryDeleteCommandes', kind: 'action', roles: ['sales', 'stock', 'boss'] }, { name: 'qryUpdateClients', kind: 'action', roles: ['boss'] }]);
+    expect(runRoles(convertAll(world), (o) => (o.name === 'N' ? ['*'] : roles[o.name]!), true)[0]!.roles).toEqual(['*']);
   });
 
   it('SQL that differs in a text value is another query; spaces and case elsewhere do not matter', () => {
@@ -56,9 +56,18 @@ describe('convert all', () => {
   });
 
   it('a query that only unpublished objects run is not published; an unpublished object adds no role to the others', () => {
-    expect(runRoles(convertAll(world), () => null)).toEqual([]);
-    expect(runRoles(convertAll(world), () => [])).toEqual([]); // published to nobody
-    expect(runRoles(convertAll(world), (o) => (o.name === 'N' ? ['stock'] : null))).toEqual([{ name: 'qryDeleteCommandes', kind: 'action', roles: ['stock'] }]);
+    expect(runRoles(convertAll(world), () => null, true)).toEqual([]);
+    expect(runRoles(convertAll(world), () => [], true)).toEqual([]); // published to nobody
+    expect(runRoles(convertAll(world), (o) => (o.name === 'N' ? ['stock'] : null), true)).toEqual([{ name: 'qryDeleteCommandes', kind: 'action', roles: ['stock'] }]);
+  });
+
+  it('a query that changes data goes to every account only when the user says so; a select query follows its code', () => {
+    const all = () => ['*'];
+    expect(runRoles(convertAll(world), all, false)).toEqual([]);
+    expect(runRoles(convertAll(world), all, true).map((q) => `${q.name} ${q.roles}`)).toEqual(['qryDeleteCommandes *', 'qryUpdateClients *']);
+    expect(runRoles(convertAll(world), (o) => (o.name === 'Mac' ? ['boss'] : ['*']), false).map((q) => `${q.name} ${q.roles}`)).toEqual(['qryDeleteCommandes boss', 'qryUpdateClients boss']); // the roles that are named stay
+    const read: ReadyWorld = { tables: ['Clients'], objects: [], modules: [{ name: 'R', source: 'rs = db.open_recordset("SELECT * FROM Clients")' }] };
+    expect(runRoles(convertAll(read), all, false)).toEqual([{ name: 'qrySelectClients', kind: 'select', roles: ['*'] }]);
   });
 
   it('a published module that runs a saved query nobody may run is reported, an unpublished one is not', () => {
