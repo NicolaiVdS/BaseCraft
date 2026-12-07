@@ -4440,6 +4440,7 @@
     "stop": "Bereitstellung beenden",
     "choose": "Veröffentlichung auswählen...",
     "addresses": "Weiterzugebende Adressen",
+    "localHint": "Diese Adresse funktioniert nur auf diesem PC. Um die Datenbank von einem anderen PC zu öffnen, beenden Sie die Bereitstellung, wählen Sie „Alle im Netzwerk“ und starten Sie sie erneut.",
     "addressesHint": "Geben Sie eine dieser Adressen im Browser ein. Browser warnen einmalig wegen des Zertifikats: siehe Zertifikat unten.",
     "certificate": "Zertifikat",
     "certificateHint": "BaseCraft hat dieses Zertifikat für diesen PC erstellt. Ein Browser warnt, dass es nicht von einer bekannten Zertifizierungsstelle stammt; um zu prüfen, ob es Ihres ist, vergleichen Sie seinen SHA-256-Fingerabdruck mit diesem und akzeptieren Sie es dann (docs/web.md erklärt, wie Sie ihm auf jedem PC vertrauen). Auf einem PC, auf dem die Warnung nur akzeptiert wurde, wird der Python-Code der Formulare möglicherweise nicht ausgeführt: Installieren Sie das Zertifikat auf jenem PC, und erneut, wenn BaseCraft ein neues erstellt (neue Adresse dieses PCs oder nach etwa einem Jahr).",

@@ -4311,6 +4311,7 @@
     "stop": "Stop serving",
     "choose": "Choose what to publish...",
     "addresses": "Addresses to give",
+    "localHint": "This address works on this PC only. To open the database from another PC, stop serving, choose “Everyone on the network”, then start again.",
     "addressesHint": "People type one of these in their browser. Browsers warn once about the certificate: see the certificate below.",
     "certificate": "Certificate",
     "certificateHint": "BaseCraft made this certificate for this PC. A browser warns that it is not from a known authority; to check it is yours, compare its SHA-256 fingerprint with this one, then accept it (docs/web.md explains how to trust it on each PC). On a PC where the warning is only accepted, the Python code of forms may not run: install the certificate on that PC, and again whenever BaseCraft makes a new one (a new address for this PC, or after about a year).",

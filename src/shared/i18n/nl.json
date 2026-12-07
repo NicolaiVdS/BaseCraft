@@ -4440,6 +4440,7 @@
     "stop": "Delen stoppen",
     "choose": "Kiezen wat gepubliceerd wordt...",
     "addresses": "Door te geven adressen",
+    "localHint": "Dit adres werkt alleen op deze pc. Als u de database vanaf een andere pc wilt openen, stopt u het delen, kiest u ‘Iedereen op het netwerk’ en start u het opnieuw.",
     "addressesHint": "Mensen typen een van deze adressen in hun browser. Browsers waarschuwen één keer over het certificaat: zie het certificaat hieronder.",
     "certificate": "Certificaat",
     "certificateHint": "BaseCraft heeft dit certificaat voor deze pc gemaakt. Een browser waarschuwt dat het niet van een bekende instantie afkomstig is; om te controleren of het van u is, vergelijkt u de SHA-256-vingerafdruk met deze en accepteert u het daarna (docs/web.md legt uit hoe u het op elke pc vertrouwt). Op een pc waar de waarschuwing alleen wordt geaccepteerd, wordt de Python-code van formulieren mogelijk niet uitgevoerd: installeer het certificaat op die pc, en opnieuw wanneer BaseCraft een nieuw certificaat maakt (een nieuw adres van deze pc, of na ongeveer een jaar).",

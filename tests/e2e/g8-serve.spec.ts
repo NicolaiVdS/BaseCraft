@@ -37,6 +37,7 @@ test('serves a local base to a browser: sign in, edit, both ways, unpublished re
     await expect(page.getByTestId('serve-state')).toHaveAttribute('data-running', 'true');
     const url = (await page.getByTestId('serve-urls').locator('code').first().textContent())!.trim();
     expect(url).toMatch(/^https:\/\/127\.0\.0\.1:\d+\/$/);
+    await expect(page.getByTestId('serve-urls-hint')).toHaveClass('srv-warn'); // this PC only: the address is no use to another one, and the page says so
     await expect(page.getByTestId('serve-fingerprint')).toHaveText(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
 
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true });

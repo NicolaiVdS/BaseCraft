@@ -110,6 +110,9 @@ jobs:
       - name: Installers (Windows)
         if: runner.os == 'Windows'
         run: npx electron-builder --win --x64 --publish never
+      - name: The packaged application starts and serves (Windows)
+        if: runner.os == 'Windows'
+        run: npm run smoke:packaged
       # Signed (Developer ID) and notarized where the repository has the secrets, unsigned elsewhere: scripts/mac-dist.sh.
       # The secrets go to these two steps only.
       - name: Installers (macOS)
@@ -121,10 +124,16 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: The packaged application starts and serves (macOS)
+        if: runner.os == 'macOS'
+        run: npm run smoke:packaged
       # ponytail: .deb needs author.email (decision gate, Task 13); once set, drop "AppImage tar.gz" to build all targets.
       - name: Installers (Linux)
         if: runner.os == 'Linux'
         run: npx electron-builder --linux AppImage tar.gz --x64 --arm64 --publish never
+      - name: The packaged application starts and serves (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke:packaged
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ runner.os }}

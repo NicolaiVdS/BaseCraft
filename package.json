@@ -51,6 +51,7 @@
     "build:web": "vite build -c vite.web.config.ts && vite build -c vite.server.config.ts",
     "serve:web": "node out-web/server/main.mjs",
     "pack:web": "npm run build:web && node scripts/pack-web.mjs",
+    "smoke:packaged": "node scripts/run-ts.mjs scripts/packaged-smoke.ts",
     "e2e:web": "npm run build:web && playwright test -c playwright.web.config.ts",
     "licenses": "node scripts/licenses.mjs",
     "dist:win": "electron-vite build && npm run build:webclient && npm run licenses && electron-builder --win --x64 --publish never",

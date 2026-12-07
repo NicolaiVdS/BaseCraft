@@ -76,7 +76,7 @@ ${refused.detail}` : '') : '';
       {st.running && (
         <section data-testid="serve-urls">
           <h3>{t('serve.addresses')}</h3>
-          <p className="muted">{t('serve.addressesHint')}</p>
+          <p className={bind === 'local' ? 'srv-warn' : 'muted'} data-testid="serve-urls-hint">{t(bind === 'local' ? 'serve.localHint' : 'serve.addressesHint')}</p>
           <ul className="srv-list">{st.urls.map((u) => <li key={u}><code>{u}</code></li>)}</ul>
         </section>
       )}

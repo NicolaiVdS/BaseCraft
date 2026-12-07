@@ -1,6 +1,6 @@
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
-import { createRequire } from 'node:module';
+import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { DESIGNER_MODULES } from './src/shared/designer-modules';
 // @ts-expect-error plain .mjs script
@@ -40,6 +40,20 @@ function designerGuard() {
     },
   };
 }
+
+/** The packaged application has no node_modules: the build fails when the main bundle still asks for a package (0.9.0's first build could not start: `ws`).
+ *  Allowed: what the packages themselves only try, and do without. */
+const OPTIONAL = [/^pg-native$/, /^bufferutil$/, /^utf-8-validate$/];
+const bundledGuard = {
+  name: 'bundled-guard',
+  apply: 'build' as const,
+  generateBundle(this: { error(msg: string): never }, _: unknown, bundle: Record<string, { type: string; imports?: string[]; dynamicImports?: string[] }>) {
+    for (const [file, c] of Object.entries(bundle)) for (const i of [...(c.imports ?? []), ...(c.dynamicImports ?? [])]) {
+      if (i in bundle || i === 'electron' || i.startsWith('node:') || builtinModules.includes(i) || OPTIONAL.some((o) => o.test(i))) continue;
+      this.error(`bundled-guard: ${file} asks for the package ${i}: add it to externalizeDeps.exclude`);
+    }
+  },
+};
 
 /** C4 R1, C5 R1: each server driver (`pg`, `tedious`) sits in a chunk of its own, reached from the main bundle's entries (index,
  *  db-host) only through import(); the build fails if an entry loads one statically, or if no chunk holds it (externalized: the
@@ -88,10 +102,11 @@ export default defineConfig(() => {
     // pg (C4) and tedious (C5) are bundled too, each in its own chunk loaded on first use (lazyDriverGuard)
     // `mdb-reader-database`: mdb-reader's Database class (its exports map hides it), for the pages of an encrypted .accdb (access-file-structure.ts); pinned 3.2.0
     // `mdb-reader-lib`: the folder of its other modules, for calculated columns (access-calculated.ts)
-    main: { resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js'), 'mdb-reader-lib': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node') } }, plugins: [pythonAssets, lazyDriverGuard], build: { externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious'] }, rollupOptions: {
+    main: { resolve: { alias: { 'mdb-reader-database': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node/Database.js'), 'mdb-reader-lib': join(dirname(createRequire(import.meta.url).resolve('mdb-reader/package.json')), 'lib/node') } }, plugins: [pythonAssets, lazyDriverGuard, bundledGuard], build: { externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious', 'ws'] }, rollupOptions: {
       input: { index: 'src/main/index.ts', 'db-host': 'src/main/db-host/host.ts' },
       // pg requires pg-native (native bindings) only through its `native` getter, which BaseCraft never reads
-      external: ['pg-native'],
+      // ws tries two accelerators and does without them
+      external: ['pg-native', 'bufferutil', 'utf-8-validate'],
     } } },
     // sandbox: true impose un preload empaqueté en CJS
     preload: { build: { rollupOptions: { output: { format: 'cjs' as const, entryFileNames: '[name].js' } } } },

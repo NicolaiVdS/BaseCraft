@@ -4463,6 +4463,7 @@
     "stop": "Parar serviço",
     "choose": "Escolher o que publicar...",
     "addresses": "Endereços a informar",
+    "localHint": "Este endereço funciona somente neste PC. Para abrir o banco de dados em outro PC, pare o serviço, escolha “Todos na rede” e inicie-o novamente.",
     "addressesHint": "As pessoas digitam um destes endereços no navegador. Os navegadores avisam uma vez sobre o certificado: veja o certificado abaixo.",
     "certificate": "Certificado",
     "certificateHint": "O BaseCraft criou este certificado para este PC. O navegador avisa que ele não é de uma autoridade conhecida; para verificar que é seu, compare a impressão digital SHA-256 dele com esta e depois aceite-o (docs/web.md explica como confiar nele em cada PC). Em um PC em que o aviso foi apenas aceito, o código Python dos formulários pode não ser executado: instale o certificado nesse PC, e novamente sempre que o BaseCraft criar outro (novo endereço deste PC, ou após cerca de um ano).",
