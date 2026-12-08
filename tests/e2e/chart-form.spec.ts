@@ -153,6 +153,28 @@ const seed5b = (name: string) => seedBase(name, async (db) => {
   ] }] });
 });
 
+test('a Box and Whisker with a category that has no value draws the other box and keeps the window (it blanked it)', async () => {
+  const base = await seedBase('chart-box-empty', async (db) => {
+    createTable(db, mesures);
+    for (const [Groupe, Valeur] of [['A', 1], ['A', 2], ['A', 3], ['B', null], ['B', null]] as const) await insertRow(db, mesures, { Groupe, Valeur }, region);
+    seedForm(db, 'FicheVide', { formatVersion: '1.0', recordSource: { kind: 'table', name: 'Mesures' }, props: { Width: 5500 }, sections: [{ kind: 'detail', height: 3000, props: {}, controls: [
+      chart('Boite', 100, { ChartType: 'boxWhisker', HasLegend: false, ChartAxis: ['Groupe'], ChartValues: [{ field: 'Valeur', agg: 'none' }] }),
+    ] }] });
+  });
+  const { app, page } = await launchApp({ args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-form-FicheVide').dblclick();
+    await expect(page.getByTestId('form-run')).toBeVisible();
+    const box = page.getByTestId('form-ctl-Boite').filter({ visible: true }).locator('svg').first();
+    await expect.poll(() => box.locator('path[fill-opacity="0.35"]').count()).toBe(1);   // la boîte de A ; B n'a aucune valeur
+    expect(await box.textContent()).toContain('B');   // la catégorie sans valeur reste sur l'axe
+    await expect(page.getByTestId('nav-pane')).toBeVisible();   // la fenêtre est toujours là
+    await pickView(page, 'viewDesign');   // la vue Création dessine les mêmes données
+    await expect.poll(() => page.getByTestId('design-chart-svg').filter({ visible: true }).first().locator('path[fill-opacity="0.35"]').count()).toBe(1);
+    await expect(page.getByTestId('nav-pane')).toBeVisible();
+  } finally { await app.close(); }
+});
+
 test('F5b form view: a Box and Whisker draws two boxes and the outlier point; the Waterfall total bar and legend follow "Afficher le total"', async () => {
   test.setTimeout(120000);
   const { app, page } = await launchApp({ args: [await seed5b('chart-f5b-form')], env: FR });

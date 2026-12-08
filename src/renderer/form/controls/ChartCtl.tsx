@@ -38,7 +38,9 @@ function Canvas({ c, data, prefix }: { c: Ctl; data: ChartData; prefix: string }
     return () => { ro.disconnect(); inst.dispose(); chart.current = null; };
   }, []);
   useEffect(() => {
-    chart.current?.setOption(option, true);
+    // Une option qu'ECharts refuse ne doit pas emporter la fenêtre : une erreur levée dans un effet démonte toute l'application
+    // (onglets ouverts et saisies en cours perdus). ponytail: cadre vide et erreur en console, sans message à l'écran.
+    try { chart.current?.setOption(option, true); } catch (e) { console.error(e); try { chart.current?.clear(); } catch { /* instance inutilisable */ } }
     box.current?.querySelector('svg')?.setAttribute('data-testid', `${prefix}chart-svg`);
   }, [option, prefix]);
   // cadre du graphique (ChartBorder*) : aucun trait quand la bordure est transparente

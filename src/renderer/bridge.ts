@@ -1,4 +1,5 @@
 import type { BasecraftApi } from '../shared/api';
+import { noting } from './renumbered';
 import { track } from './shell/running';
 
 const raw = typeof window === 'undefined' ? (undefined as unknown as BasecraftApi) : (window as unknown as { basecraft: BasecraftApi }).basecraft;   // undefined hors navigateur (tests purs)
@@ -107,9 +108,10 @@ function withPassword<G extends object>(g: G): G {
 }
 
 /** The renderer's only way out: the preload bridge. Query reads, datasheet pages and action queries can be stopped. */
-export const api: BasecraftApi = raw && withPassword({
+const tracking = (): BasecraftApi => ({
   ...raw,
   sources: tracked(raw.sources, ['describe', 'page'])!,
   queries: tracked(raw.queries, ['actionCount', 'runAction'])!,
   rows: tracked(raw.rows, ['page', 'count'])!,
 });
+export const api: BasecraftApi = raw && withPassword((() => { const t = tracking(); return { ...t, ...noting(t) }; })());

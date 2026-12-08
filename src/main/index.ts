@@ -74,7 +74,8 @@ function createWindow(): void {
   win.on('closed', () => { mainWindow = null; closePrintWindows(); void closeBase(); }); // a hung print job never keeps the app alive
   win.on('session-end', abandonBase); // Windows shutdown/logoff: before-quit is not emitted, an async close may never end
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // no navigation away from the app; its own address stays allowed: the display error panel's « Reload the Window » (location.reload)
+  win.webContents.on('will-navigate', (e, url) => { if (url !== win.webContents.getURL()) e.preventDefault(); });
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadURL(`${APP_ORIGIN}/index.html`);
 }

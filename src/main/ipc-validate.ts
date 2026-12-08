@@ -157,6 +157,8 @@ export function chartDataRequest(v: unknown): ChartDataRequest {
 }
 
 export const MAX_PAGE_ROWS = 10_000;
+/** The most rowids one keys-only page gives (numbers, not rows). */
+export const MAX_KEY_ROWS = 250_000;
 const MAX_SQL_CHARS = 1_048_576; // a query definition's SQL (definition.ts); Access stops at 64 000 characters
 export const MAX_SORT_KEYS = 8;
 const MAX_PARAMS = 100;
@@ -167,7 +169,8 @@ export const MAX_WHERE_CHARS = 65_536;
 export function sourcePageRequest(v: unknown): SourcePageRequest {
   if (!isObj(v)) bad();
   const r: SourcePageRequest = { offset: uint(v.offset), limit: uint(v.limit) };
-  if (r.limit > MAX_PAGE_ROWS) bad();
+  if (v.keysOnly !== undefined) r.keysOnly = v.keysOnly === true ? true : bad();
+  if (r.limit > (r.keysOnly ? MAX_KEY_ROWS : MAX_PAGE_ROWS)) bad();
   if (v.sort !== undefined) {
     if (!Array.isArray(v.sort) || v.sort.length > MAX_SORT_KEYS) bad();
     r.sort = Array.from(v.sort, (s) => (isObj(s) && (s.dir === 'asc' || s.dir === 'desc') ? { field: lookupName(s.field), dir: s.dir } : bad()));

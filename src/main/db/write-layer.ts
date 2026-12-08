@@ -4,7 +4,7 @@ import { coerce, listItemValue, type CellInput, type FieldErrorCode, type SqlVal
 import { isCalculated, lookupOf, MASK_TYPES, sameName, valueListRows, type FieldDef, type LookupProps, type TableDesign } from '../../shared/field-types';
 import { checkMasked, parseMask } from '../../shared/expr/input-mask';
 import type { LocaleInfo } from '../../shared/locale-format';
-import { foreignKeys, listTables, parentOf, pickName, quoteIdent, refColumns, sqliteSameName, tableDesign } from './schema';
+import { foreignKeys, listTables, parentOf, pickName, quoteIdent, refColumns, rowidAlias, sqliteSameName, tableDesign } from './schema';
 import { copySets, purgeOrphanSets, attachmentCountSql } from './attachments';
 import { calculatedFields, calculatedValues } from './calculated';
 import { applyDefaults, checkRecordRule, checkRules, DefaultValueError } from './rules';
@@ -14,7 +14,7 @@ import { inTransaction, inTransactionAsync } from './tx';
 import { dataMacrosOf, runEvent, type Row } from './data-macro-run';
 import type { DataMacros } from '../../shared/macro/data-macro';
 
-import type { DeleteResult, RowWriteResult, WriteConflict } from '../../shared/api';
+import type { DeleteResult, Renumbered, RowWriteResult, WriteConflict } from '../../shared/api';
 export type { DeleteResult, RowWriteResult };
 /** What the local write layer returns: the row's reference is its rowid (a number). */
 export type LocalWriteResult = (Omit<Extract<RowWriteResult, { ok: true }>, 'rowid'> & { rowid: number }) | Exclude<RowWriteResult, { ok: true }>;
@@ -341,6 +341,48 @@ function referencedField(db: DatabaseSync, table: string, changed: string[]): st
   return changed.find((n) => keys.some((k) => refColumns(db, k, table).some((c) => sqliteSameName(c, n)))) ?? changed[0]!;
 }
 
+/** The row's number after writing `cols`: the new key when the key column is the rowid (rowidAlias), else unchanged. */
+function movedTo(db: DatabaseSync, design: TableDesign, rowid: number, cols: { fd: FieldDef; value: SqlValue }[]): number {
+  const alias = rowidAlias(db, design);
+  const c = alias === undefined ? undefined : cols.find((x) => sqliteSameName(x.fd.name, alias));
+  return c ? Number(c.value) : rowid;
+}
+
+const fkCache = new WeakMap<DatabaseSync, { version: number; keys: ReturnType<typeof foreignKeys> }>();
+/** foreignKeys, kept until the schema changes (an update asks for it each time). */
+function cascadingKeys(db: DatabaseSync) {
+  const version = Number((db.prepare('PRAGMA schema_version').get() as { schema_version: number | bigint }).schema_version);
+  let c = fkCache.get(db);
+  if (c?.version !== version) fkCache.set(db, (c = { version, keys: foreignKeys(db).filter((k) => k.onUpdate === 'CASCADE' && k.from.length === 1) }));
+  return c.keys;
+}
+/** The children a cascade renumbers: those whose own key (their rowid) is the foreign key of a parent column that `cols` change, and
+ *  so on down; their old and new numbers ARE the parent's old and new values. Read before the write (the row's old values). */
+function cascadeRenumbers(db: DatabaseSync, design: TableDesign, rowid: number, cols: { fd: FieldDef; value: SqlValue }[]): Renumbered[] {
+  const keys = cascadingKeys(db);
+  if (!keys.some((k) => sqliteSameName(k.parent, design.name))) return [];
+  const old = readRow(db, design, rowid);
+  if (!old) return [];
+  const out: Renumbered[] = [];
+  const walk = (parent: string, col: string, o: number, to: number, depth: number): void => {
+    for (const k of keys) {
+      if (!sqliteSameName(k.parent, parent) || depth > 8) continue;
+      const refs = refColumns(db, k, parent);
+      if (refs.length !== 1 || !sqliteSameName(refs[0]!, col)) continue;
+      const child = tableDesign(db, k.child);
+      const alias = rowidAlias(db, child);
+      if (alias === undefined || !sqliteSameName(alias, k.from[0]!)) continue;
+      out.push({ table: child.name, old: o, to });
+      walk(child.name, alias, o, to, depth + 1);
+    }
+  };
+  for (const c of cols) {
+    const o = old[design.fields.indexOf(c.fd)], to = c.value;
+    if (typeof o === 'number' && typeof to === 'number' && o !== to) walk(design.name, c.fd.name, o, to, 0);
+  }
+  return out;
+}
+
 /** Only the changed fields' rules are checked (a row that broke a later rule stays editable). With `opts.expected` (R8): the
  *  row changed since editing began → `{ conflict: 'changed', current }` (as `values` would be), gone → `'deleted'`. */
 export async function updateRow(db: DatabaseSync, design: TableDesign, rowid: number, changes: Record<string, CellInput>, info: LocaleInfo, now: () => Date = () => new Date(), opts: WriteOptions = {}): Promise<LocalWriteResult> {
@@ -382,13 +424,15 @@ export async function updateRow(db: DatabaseSync, design: TableDesign, rowid: nu
     const write = (): LocalWriteResult => {
       const c = opts.expected && expectedConflict(db, design, rowid, opts.expected);
       if (c) return c;
+      const renumbered = cols.length > 0 ? cascadeRenumbers(db, design, rowid, cols) : [];
       if (cols.length > 0) {
         const n = db.prepare(`UPDATE OR ABORT ${quoteIdent(design.name)} SET ${cols.map((c) => `${quoteIdent(c.fd.name)} = ?`).join(', ')} WHERE rowid = ?`)
           .run(...cols.map((c) => c.value), rowid).changes;
         if (Number(n) === 0) throw new Error('row not found');
         if (Number(n) !== 1) throw new Error('update changed an unexpected number of rows');
       }
-      return { ok: true as const, rowid, values: readBack(db, design, rowid), ...(nulled.length && { nulled }) };
+      const now = movedTo(db, design, rowid, cols);   // a key that is the rowid: the row now has the new key's number
+      return { ok: true as const, rowid: now, values: readBack(db, design, now), ...(nulled.length && { nulled }), ...(renumbered.length && { renumbered }) };
     };
     if (!dm.events?.afterUpdate || !old) return inTransaction(db, write);
     return await inTransactionAsync(db, async () => {   // After Update (T2): same transaction; a failure of the macro is not the write's

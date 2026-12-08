@@ -130,14 +130,14 @@ it('a single-table query saves as in A3', async () =>
 it('through a saved join query: the inner key rowid, the inner join', async () => {
   expect(session.saveObject('query', 'QV', { formatVersion: '1.0', sql: QV }, null)).toEqual({ ok: true });
   expect(await save('SELECT Nom AS Qui, Montant FROM QV WHERE Montant > 1', { rowid: 3, values: { Qui: 'Martin SA' } }))
-    .toEqual({ ok: true, rowid: 3, values: { Qui: 'Martin SA', Montant: 0.2 } });
+    .toEqual({ ok: true, rowid: 3, table: 'Commandes', values: { Qui: 'Martin SA', Montant: 0.2 } });
   expect(row('Clients', 2)[1]).toBe('Martin SA');
 });
 
 it('aliased tables: the plan\'s aliases locate the parent (Task 1 deferred)', async () => {
   const sql = 'SELECT O.Montant, O.Client, C.Nom FROM Clients AS C INNER JOIN Commandes AS O ON C.[N°] = O.Client';
   expect(await save(sql, { rowid: 4, values: { Montant: '1,5', Nom: 'Durand & fils' } }))
-    .toEqual({ ok: true, rowid: 4, values: { Montant: 1.5, Client: 3, Nom: 'Durand & fils' } });
+    .toEqual({ ok: true, rowid: 4, table: 'Commandes', values: { Montant: 1.5, Client: 3, Nom: 'Durand & fils' } });
   expect(row('Clients', 3)[1]).toBe('Durand & fils');
   expect(lookup(sql, { Client: '1' })).toEqual({ Nom: 'Dupont' });
 });
@@ -189,7 +189,7 @@ it('two nested saved queries: the page rowid is the key table\'s, and a save wri
   expect(session.saveObject('query', 'QV2', { formatVersion: '1.0', sql: 'SELECT Nom, Montant FROM QV' }, null)).toEqual({ ok: true });
   const ref = { kind: 'sql', sql: 'SELECT Nom AS Qui, Montant FROM QV2' } as const;
   expect((await session.pageSource(ref, { offset: 0, limit: 10 })).rowids).toEqual([1, 2, 3, 4, 5]);
-  expect(await session.saveSource(ref, { rowid: 4, values: { Qui: 'Durand SA', Montant: '98' } })).toEqual({ ok: true, rowid: 4, values: { Qui: 'Durand SA', Montant: 98 } });
+  expect(await session.saveSource(ref, { rowid: 4, values: { Qui: 'Durand SA', Montant: '98' } })).toEqual({ ok: true, rowid: 4, table: 'Commandes', values: { Qui: 'Durand SA', Montant: 98 } });
   expect(row('Clients', 3)[1]).toBe('Durand SA');
   expect(row('Commandes', 4)[2]).toBe(98);
 });
@@ -228,4 +228,11 @@ it('only a "one" column edited: the key row is still compared first (R8, review 
       .toMatchObject({ ok: false, conflict: 'changed', current: { Client: 3, Nom: 'Martin', Ville: 'LYON' } });
     expect([read(b, 'SELECT Ville FROM Clients WHERE rowid = 2'), read(b, 'SELECT Ville FROM Clients WHERE rowid = 3')]).toEqual(['LYON', 'LYON']);
   } finally { b.close(); }
+});
+
+it('a query record whose key is the rowid: the key changes, the result carries the new rowid', async () => {
+  createTable(db, t('K', [f('Code', 'number', { numberSize: 'longInteger', primaryKey: true }), f('Nom', 'shortText')]));
+  db.exec(`INSERT INTO "K" ("Code", "Nom") VALUES (1, 'a'), (2, 'b')`);
+  expect(await save('SELECT Code, Nom FROM K', { rowid: 1, values: { Code: '10' } })).toMatchObject({ ok: true, rowid: 10, values: { Code: 10, Nom: 'a' } });
+  expect(await save('SELECT Code, Nom FROM K', { rowid: 2, values: { Code: '10' } })).toMatchObject({ ok: false, errors: [{ field: 'Code', code: 'duplicate' }] });
 });

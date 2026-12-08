@@ -12,6 +12,7 @@ import { applyUi } from './i18n';
 import { activeDesign } from './design/active';
 import { pythonHost } from './python/python-host';
 import { clearUserFunctions, notifyUserFunctions, refreshUserFunctions } from './python/user-function-names';
+import { clearRenumbered } from './renumbered';
 import { PythonVeil, usePythonRunning } from './python/PythonVeil';
 import { dbHandlers } from './python/db-handlers';
 import { docmdHandlers } from './python/docmd-handlers';
@@ -532,7 +533,7 @@ function Shell() {
   useEffect(() => {
     const p = session === undefined ? undefined : session?.path ?? null;
     if (p === undefined) return;
-    if (lastBase.current !== undefined && lastBase.current !== p) clearUserFunctions(); // R5: the next base fills it at its own opening
+    if (lastBase.current !== undefined && lastBase.current !== p) { clearUserFunctions(); clearRenumbered(); } // R5: the next base fills it at its own opening
     if (lastBase.current !== undefined && lastBase.current !== p && pythonHost().state() !== 'off') pythonHost().restart();
     lastBase.current = p;
   }, [session]);

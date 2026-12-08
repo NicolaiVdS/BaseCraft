@@ -1,6 +1,6 @@
 // Source d'enregistrements d'une feuille de requête, d'un formulaire ou d'un état (contrat A3/A4/A5, section 1.2).
 // Le socle sert `table` ; le lot A3 sert `query` et `sql` (src/main/query/source.ts) sans changer ces types.
-import type { FieldFilter, RowRef, RowWriteResult, WriteConflict } from './api';
+import type { FieldFilter, Renumbered, RowRef, RowWriteResult, WriteConflict } from './api';
 import type { CellInput, SqlValue } from './coerce';
 import { sameName, type FieldProps, type FieldType } from './field-types';
 import type { TotalFn } from './sheet-layout';
@@ -23,12 +23,13 @@ export interface SourcePageRequest { offset: number; limit: number; sort?: SortS
   fresh?: boolean /* C6 R7: an open or a Requery: a pass-through runs again */
   aggregates?: { field: string; fn: TotalFn }[] /* totals over every row the filter keeps, in SourcePage.aggregates (not for a server source) */
   rowids?: RowRef[] /* only these rows, by the key table's rowid (a Data Entry form's own records); a source that cannot say: bc:invalidArgument */
+  keysOnly?: true /* only the rowids, in the order and under the filter of the request (rows left empty); up to MAX_KEY_ROWS at once */
   count?: false /* the rows only, not counted (a query's datasheet counts once idle, as Access): total is then -1 */ }
 export interface SourcePage { rows: SqlValue[][]; rowids: (RowRef | null)[]; total: number /* -1: not counted (count: false, no count kept) */; columns?: string[] /* a crosstab: this page's column names (R14) */; aggregates?: (number | string | null)[] /* the request's, in order; null: no value */ }
 /** A record saved through an updatable query or SQL source (B4 R2, R3). */
 export interface SourceSaveRequest { rowid: RowRef | null /* key table rowid; null = new record */; values: Record<string, CellInput> /* by output column */
   expected?: Record<string, SqlValue> /* by output column: the record as read when editing began (C3 R8) */ }
-export type SourceSaveResult = { ok: true; rowid: RowRef; values: Record<string, SqlValue> /* re-read columns of the plan's tables, by output column */ }
+export type SourceSaveResult = { ok: true; rowid: RowRef; table?: string /* the key table written, for the renumbering log */; renumbered?: Renumbered[]; values: Record<string, SqlValue> /* re-read columns of the plan's tables, by output column */ }
   | Extract<RowWriteResult, { errors: unknown }>   // errors[].field = output column; table set for a 'one' table
   | WriteConflict<Record<string, SqlValue>>;      // current: the plan tables' columns read back, by output column
 

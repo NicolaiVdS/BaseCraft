@@ -417,7 +417,8 @@ export function chartOption(spec: ChartSpec, data: ChartData | null, fmt: ChartF
     const name = valueCols[0]!.c.name;
     return { ...base, ...title, ...legendOf([name]), tooltip: { trigger: 'item' }, grid: { ...box, containLabel: true },
       xAxis: { ...category(bottomTitle), data: keys }, yAxis: value(leftTitle),
-      series: [{ type: 'boxplot', name, itemStyle: { color: fill, borderColor: edge }, data: stats.map((b) => (b ? [b.whiskerLow, b.q1, b.median, b.q3, b.whiskerHigh] : null)) },
+      // une catégorie sans valeur numérique : case vide [], la catégorie reste sur l'axe (un null fait planter ECharts : « reading 'value' »)
+      series: [{ type: 'boxplot', name, itemStyle: { color: fill, borderColor: edge }, data: stats.map((b) => (b ? [b.whiskerLow, b.q1, b.median, b.q3, b.whiskerHigh] : [])) },
         // silent : ni survol ni info-bulle (le nom 'outliers' n'est pas localisé)
         { type: 'scatter', name: 'outliers', silent: true, itemStyle: { color: accent }, data: stats.flatMap((b, i) => (b ? b.outliers.map((o) => [i, o]) : [])) }] };
   }

@@ -1822,7 +1822,15 @@
     }
   },
   "doc": {
-    "unavailable": "Niedostępne w tej wersji"
+    "unavailable": "Niedostępne w tej wersji",
+    "error": {
+      "title": "Nie można wyświetlić tego obiektu.",
+      "text": "Niezapisane zmiany w tym obiekcie zostały utracone. Pozostałe otwarte obiekty nie zostały naruszone.",
+      "retry": "Spróbuj ponownie",
+      "appTitle": "Program BaseCraft napotkał problem i nie może już wyświetlić tego okna.",
+      "appText": "Niezapisane zmiany zostały utracone.",
+      "reload": "Załaduj okno ponownie"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} jest funkcją wbudowaną, a nie funkcją Pythona." },

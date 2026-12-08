@@ -238,3 +238,23 @@ it('IIf runs only its chosen branch: 1/0 on the other rows gives no error', asyn
   expect(await runAction(db, sqlRef('UPDATE Clients SET Ville = IIf([N°] = 2, 1 / 0, Nom)'), {}, { skipFailures: true, replaceTable: false }, ctx)).toEqual({ ok: true, count: 4 });
   expect(rowsOf('Clients').map((r) => r[2])).toEqual(['Dupont', null, 'Durand', 'Éric']);
 });
+
+it('an update of a key that is the rowid: moved rows keep their data, a clash refuses as a whole', async () => {
+  createTable(db, t('K', [f('Code', 'number', { numberSize: 'longInteger', primaryKey: true }), f('Nom', 'shortText')]));
+  db.exec(`INSERT INTO "K" ("Code", "Nom") VALUES (1, 'a'), (2, 'b'), (3, 'c')`);
+  const pairs = () => (db.prepare('SELECT Code, Nom FROM K ORDER BY Nom').all() as { Code: number; Nom: string }[]).map((r) => `${r.Nom}${r.Code}`);
+  expect(await runAction(db, sqlRef('UPDATE K SET Code = Code + 100'), {}, opts0, ctx)).toEqual({ ok: true, count: 3, renumbered: [{ table: 'K', old: 1, to: 101 }, { table: 'K', old: 2, to: 102 }, { table: 'K', old: 3, to: 103 }] });
+  expect(pairs()).toEqual(['a101', 'b102', 'c103']);
+  expect(db.prepare('SELECT rowid AS r FROM K ORDER BY Nom').all()).toEqual([{ r: 101 }, { r: 102 }, { r: 103 }]);
+  db.exec('UPDATE K SET Code = Code - 100');
+  // Access refuses Code + 1 as a whole (a key clash on the way): nothing changes
+  expect(await runAction(db, sqlRef('UPDATE K SET Code = Code + 1'), {}, opts0, ctx)).toMatchObject({ ok: false, reason: 'rowErrors', byCause: { key: 2 } });
+  expect(pairs()).toEqual(['a1', 'b2', 'c3']);
+  // when the user lets the other rows through, no row ends up in another's record
+  expect(await runAction(db, sqlRef('UPDATE K SET Code = Code + 1'), {}, { ...opts0, skipFailures: true }, ctx)).toMatchObject({ ok: true });
+  expect(pairs()).toEqual(['a1', 'b2', 'c4']);
+  // what renumbers nothing says nothing: another field, an insert, a delete
+  expect(await runAction(db, sqlRef(`UPDATE K SET Nom = 'z'`), {}, opts0, ctx)).toEqual({ ok: true, count: 3 });
+  expect(await runAction(db, sqlRef(`INSERT INTO K (Code, Nom) VALUES (9, 'i')`), {}, opts0, ctx)).toEqual({ ok: true, count: 1 });
+  expect(await runAction(db, sqlRef('DELETE FROM K WHERE Code = 9'), {}, opts0, ctx)).toEqual({ ok: true, count: 1 });
+});

@@ -1811,7 +1811,15 @@
     }
   },
   "doc": {
-    "unavailable": "Não disponível nesta versão"
+    "unavailable": "Não disponível nesta versão",
+    "error": {
+      "title": "Não foi possível exibir este objeto.",
+      "text": "As alterações não salvas deste objeto foram perdidas. Os outros objetos abertos não são afetados.",
+      "retry": "Tentar novamente",
+      "appTitle": "O BaseCraft encontrou um problema e não pode mais exibir esta janela.",
+      "appText": "As alterações não salvas foram perdidas.",
+      "reload": "Recarregar a janela"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} é uma função interna, não uma função Python." },

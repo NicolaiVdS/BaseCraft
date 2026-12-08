@@ -1800,7 +1800,15 @@
     }
   },
   "doc": {
-    "unavailable": "In dieser Version nicht verfügbar"
+    "unavailable": "In dieser Version nicht verfügbar",
+    "error": {
+      "title": "Dieses Objekt konnte nicht angezeigt werden.",
+      "text": "Nicht gespeicherte Änderungen an diesem Objekt sind verloren. Die anderen geöffneten Objekte sind nicht betroffen.",
+      "retry": "Erneut versuchen",
+      "appTitle": "BaseCraft hat ein Problem festgestellt und kann dieses Fenster nicht mehr anzeigen.",
+      "appText": "Nicht gespeicherte Änderungen sind verloren.",
+      "reload": "Fenster neu laden"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} ist eine integrierte Funktion, keine Python-Funktion." },

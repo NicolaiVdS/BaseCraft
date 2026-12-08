@@ -74,6 +74,33 @@ const SNAPSHOTS = 4;
 
 // Errors (contract 1.2): an invalid sort (unknown field) rejects bc:invalidArgument; the caller (Session) rejects bc:notFound
 // for a missing table. ponytail: pagination par OFFSET, qui suffit jusqu'à environ 1 million de lignes ; au-delà, passer à une pagination par clé.
+function snapshotIds(db: DatabaseSync, design: TableDesign, req: { filter?: PageRequest['filter']; where?: string }, locale: string, sorts: readonly SortSpec[], seq: number,
+  w: { sql: string; params: SqlValue[] }, from: string): Float64Array {
+  let cache = snapshots.get(db);
+  if (cache?.seq !== seq) snapshots.set(db, (cache = { seq, byKey: new Map() }));
+  const key = JSON.stringify([design.name, sorts, req.filter ?? [], req.where ?? null, locale]);
+  let ids = cache.byKey.get(key);
+  if (ids) cache.byKey.delete(key); // re-set below: most recent last
+  else {
+    const stmt = db.prepare(`SELECT rowid ${from}${w.sql} ORDER BY ${orderBy(design, sorts)}`);
+    stmt.setReturnArrays(true);
+    ids = Float64Array.from(stmt.all(...w.params) as unknown as [number | bigint][], ([id]) => Number(id));
+    if (cache.byKey.size >= SNAPSHOTS) cache.byKey.delete(cache.byKey.keys().next().value!);
+  }
+  cache.byKey.set(key, ids);
+  return ids;
+}
+
+/** The rowids alone of a page, in the order and under the filter of `readRows`, with no value read (a recordset's list of records). */
+export function readRowIds(db: DatabaseSync, design: TableDesign, req: PageRequest & { where?: string }, locale = 'en-US', sorts: readonly SortSpec[] = req.sort ? [req.sort] : [], seq?: number): number[] {
+  const w = where(design, req.filter, locale, req.where);
+  const from = `FROM ${quoteIdent(design.name)}`;
+  if (seq !== undefined && isText(design, sorts)) return Array.from(snapshotIds(db, design, req, locale, sorts, seq, w, from).subarray(req.offset, req.offset + req.limit));
+  const stmt = db.prepare(`SELECT rowid ${from}${w.sql} ORDER BY ${orderBy(design, sorts)} LIMIT ? OFFSET ?`);
+  stmt.setReturnArrays(true);
+  return (stmt.all(...w.params, req.limit, req.offset) as unknown as [number | bigint][]).map(([id]) => Number(id));
+}
+
 /** With `seq` (the session's write sequence) and a text sort key: the rows come from a snapshot of the sorted rowids, built
  *  once per (table, sorts, filter, region) with the same ORDER BY (text keys use UDFs no index serves: one sort of the whole
  *  table, not one per page), then sliced; the last SNAPSHOTS keys are kept until `seq` moves. */
@@ -89,18 +116,7 @@ export function readRows(
     const rows = stmt.all(...w.params, req.limit, req.offset) as unknown as SqlValue[][];
     return { rows: rows.map(([rowid, ...values]) => ({ rowid: Number(rowid), values })) };
   }
-  let cache = snapshots.get(db);
-  if (cache?.seq !== seq) snapshots.set(db, (cache = { seq, byKey: new Map() }));
-  const key = JSON.stringify([design.name, sorts, req.filter ?? [], req.where ?? null, locale]);
-  let ids = cache.byKey.get(key);
-  if (ids) cache.byKey.delete(key); // re-set below: most recent last
-  else {
-    const stmt = db.prepare(`SELECT rowid ${from}${w.sql} ORDER BY ${orderBy(design, sorts)}`);
-    stmt.setReturnArrays(true);
-    ids = Float64Array.from(stmt.all(...w.params) as unknown as [number | bigint][], ([id]) => Number(id));
-    if (cache.byKey.size >= SNAPSHOTS) cache.byKey.delete(cache.byKey.keys().next().value!);
-  }
-  cache.byKey.set(key, ids);
+  const ids = snapshotIds(db, design, req, locale, sorts, seq, w, from);
   const page = ids.subarray(req.offset, req.offset + req.limit);
   const byId = new Map<number, SqlValue[]>();
   for (let i = 0; i < page.length; i += 500) { // within SQLite's bound-parameter limit

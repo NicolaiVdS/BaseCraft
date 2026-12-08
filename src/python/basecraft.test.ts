@@ -321,7 +321,7 @@ def err(exc, f):
         return { rows: Array.from({ length: n }, () => [1]), rowids: Array.from({ length: n }, (_, i) => off + i), total: 2500 }
       },
       'db.execute': 7,
-      'db.save': { rowid: 9 }
+      'db.save': (a: unknown[]) => ({ rowid: (a as number[])[1] ?? 9 })   // the record's number (a new one: 9)
     })
     expect(run(imp + 'rs = db.open_recordset("Commandes"); sum(r["Montant"] for r in rs)')).toBe(2500)
     expect(sent('db.page')).toEqual([[1, 0, 1000], [1, 1000, 1000], [1, 2000, 1000]])
@@ -450,6 +450,31 @@ out + [rs.record_count]`).toJs()).toEqual(['a', 'b', 'c', 3])
     expect(data.map((x) => x.n)).toEqual(['b', 'c', 'd'])
     expect(run(imp + 'rs.move_last(); rs.move_next(); [rs.eof, rs.bof]').toJs()).toEqual([true, false])
     expect(run(imp + 'rs.move_first(); rs.move_previous(); [rs.bof, rs.eof]').toJs()).toEqual([true, false])
+  })
+
+  it('a Row takes the number its record has after a key change, the cursor reloads its record; a frozen list sets the count', () => {
+    let total = 2
+    table({
+      'db.open': () => ({ handle: 1, fields: [{ name: 'n', type: 'text' }, { name: 'k', type: 'number' }], updatable: true, total }),
+      'db.page': () => ({ frozen: true, rows: [['a', 10]], rowids: [10], total: 7 }),
+      'db.save': (a: unknown[]) => ({ rowid: (a as number[])[1] + 10 })
+    })
+    run(imp + 'r = next(iter(db.open_recordset("T"))); r.update({"k": 20}); r.update({"n": "B"})')
+    expect(sent('db.save').map((x) => (x as number[])[1])).toEqual([10, 20])   // the second write goes to the new number
+    expect(run(imp + 'rs = db.open_recordset("T"); rs.move_first(); rs.edit(); rs["k"] = 5; rs.update(); (rs["n"], len(rs))').toJs()).toEqual(['a', 7])
+  })
+
+  it('a bookmark is an int that carries its table and the sequence it was read at, sent back as such', () => {
+    table({
+      'db.open': () => ({ handle: 1, fields: [{ name: 'n', type: 'text' }], updatable: true, total: 1 }),
+      'db.page': () => ({ rows: [['a']], rowids: [{ $bm: 1, seq: 3, table: 'T' }], total: 1 }),
+      'db.find': () => 0,
+      'db.save': () => null
+    })
+    expect(run(imp + 'rs = db.open_recordset("T"); mark = rs.bookmark; (mark, mark == 1, isinstance(mark, int), str(mark))').toJs()).toEqual([1, true, true, '1'])
+    run(imp + 'rs.bookmark = mark; rs.edit(); rs["n"] = "b"; rs.update()')
+    expect(sent('db.find').at(-1)).toEqual([1, null, { $bm: 1, seq: 3, table: 'T' }])
+    expect(sent('db.save').at(-1)).toEqual([1, { $bm: 1, seq: 3, table: 'T' }, { n: 'b' }])
   })
 
   describe('recordset iteration with changes', () => {

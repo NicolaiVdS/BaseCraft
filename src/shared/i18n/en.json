@@ -1775,7 +1775,15 @@
     }
   },
   "doc": {
-    "unavailable": "Not available in this version"
+    "unavailable": "Not available in this version",
+    "error": {
+      "title": "This object could not be displayed.",
+      "text": "Changes not yet saved in this object are lost. The other open objects are not affected.",
+      "retry": "Try Again",
+      "appTitle": "BaseCraft ran into a problem and cannot display this window.",
+      "appText": "Changes not yet saved are lost.",
+      "reload": "Reload the Window"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} is a built-in function, not a Python function." },

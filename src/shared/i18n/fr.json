@@ -1775,7 +1775,15 @@
     }
   },
   "doc": {
-    "unavailable": "Non disponible dans cette version"
+    "unavailable": "Non disponible dans cette version",
+    "error": {
+      "title": "Cet objet n'a pas pu être affiché.",
+      "text": "Les modifications non enregistrées de cet objet sont perdues. Les autres objets ouverts ne sont pas touchés.",
+      "retry": "Réessayer",
+      "appTitle": "BaseCraft a rencontré un problème et ne peut plus afficher cette fenêtre.",
+      "appText": "Les modifications non enregistrées sont perdues.",
+      "reload": "Recharger la fenêtre"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} est une fonction intégrée, pas une fonction Python." },

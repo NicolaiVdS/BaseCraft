@@ -72,7 +72,9 @@ class Row:
     def update(self, values):
         self._rs._live()
         values = {self._key(k): v for k, v in values.items()}
-        call('db.save', [self._rs._handle, self._rowid, values])
+        res = call('db.save', [self._rs._handle, self._rowid, values])
+        if res:  # a key that is the rowid: the record has a new number, the next write goes to it
+            self._rowid = res['rowid']
         self._values.update(values)
 
     def delete(self):
@@ -129,6 +131,11 @@ class Recordset:
     def _load(self):
         self._live()
         page = call('db.page', [self._handle, self._pos, 1]) if 0 <= self._pos < self._total else {'rows': []}
+        if page.get('frozen'):  # the host holds the records' list (a key was changed): its length, records gone passed over
+            before, self._total = self._total, page['total']
+            if not page['rows'] and 0 < self._total <= self._pos < before:  # the last records were gone: the last one that is left
+                self._pos = self._total - 1
+                return self._load()
         self._cur = Row(self, dict(zip(self.fields, page['rows'][0])), page['rowids'][0]) if page['rows'] else None
         self._fresh = True
 
@@ -241,12 +248,16 @@ class Recordset:
         if self._edit is None:
             raise BaseCraftError('Update or CancelUpdate without AddNew or Edit')
         values, new = self._edit, self._new
-        call('db.save', [self._handle, None if new else self._row()._rowid, values])  # a refused change raises: the edit stays open
+        old = None if new else self._row()._rowid
+        res = call('db.save', [self._handle, old, values])  # a refused change raises: the edit stays open
         self._edit, self._new = None, False
         if new:
             self._total += 1
-        else:
-            self._load()
+            return
+        # a key that is the rowid: the host keeps the records' order (its list), the record stays where it was, under its new number
+        self._load()
+        if res and res['rowid'] != old and self._follow and self._cur is not None:
+            call('form.prop.set', [self._form, 'bookmark', self._cur._rowid])
 
     def cancel_update(self):
         self._live()

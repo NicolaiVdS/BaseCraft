@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { isServerKind, type TableSummary } from '../../shared/api';
 import { hosted, isPopup, type AppState, type DocKind, type DocTab } from '../state/app-state';
 import { docTabId, showsKind } from './doc-tab-ids';
-import { DocumentView } from './document-views';
+import { GuardedDocumentView } from './document-views';
 import { inertRef, setModalTabSlot, useModalTab } from './modal-tab';
 import type { AppDispatch, NavMenuContext, NavMenuItem } from './nav-menu';
 import { NavMenu } from './NavMenu';
@@ -100,7 +100,7 @@ export function DocumentTabs({ state, readOnly, linkOf, dispatch, onClose, onClo
         // opener stays active: its dialog closing is no coming back to it (no reading again under a macro's SetValue that follows)
         return (
           <section key={x.id} id={`doc-${x.id}`} role={showTabs ? 'tabpanel' : undefined} className="doc" hidden={!!modalTab || x.id !== front}>
-            <DocumentView tab={x} active={x.id === front} readOnly={readOnly || (!!link && !isServerKind(link.kind))} link={link} dispatch={dispatch} tabs={state.tabs}
+            <GuardedDocumentView tab={x} active={x.id === front} readOnly={readOnly || (!!link && !isServerKind(link.kind))} link={link} dispatch={dispatch} tabs={state.tabs}
               designOpen={state.tabs.some((o) => o.id !== x.id && o.kind === 'table' && o.name === x.name && o.mode === 'design')} />
           </section>
         );

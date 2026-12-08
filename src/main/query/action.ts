@@ -1,7 +1,7 @@
 // Requêtes action (A3) : Création de table, Ajout, Mise à jour et Suppression. Les lignes visées sont lues par un SELECT
 // compilé et autorisé (compileAction), puis écrites une à une par la couche d'écriture (règles, Null interdit, relations et
 // cascades, comme une saisie en feuille de données ; jamais les masques), dans une seule transaction.
-import type { ActionResult, RowWriteResult, RunActionOptions } from '../../shared/api';
+import type { ActionResult, Renumbered, RowWriteResult, RunActionOptions } from '../../shared/api';
 import type { CellInput } from '../../shared/coerce';
 import { ExprRuntimeError } from '../../shared/expr/ast';
 import { toStored } from '../../shared/expr/evaluate';
@@ -17,6 +17,8 @@ import { deleteRowsWithMacros, insertRow, updateRow } from '../db/write-layer';
 import { compileAction } from './compile';
 import { paramValues, queryConn, resolve, run, type QueryCtx, type QueryDb, type QueryRef } from './source';
 
+/** The most renumberings one action query reports per table; past it the table's held numbers are refused (`unknown`). */
+const MAX_RENUMBERED = 100_000;
 type FieldError = Extract<RowWriteResult, { errors: unknown }>['errors'][number];
 type ByCause = Extract<ActionResult, { reason: 'rowErrors' }>['byCause'];
 /** Access's causes of a refused row: a key (duplicate, missing parent, related records), else a rule (Validation Rule,
@@ -95,6 +97,15 @@ export async function runAction(x: QueryDb, ref: QueryRef, params: Record<string
   let nulledFields = 0;
   const errors: FieldError[] = [];
   const byCause: ByCause = { conversion: 0, key: 0, lock: 0, validation: 0 };
+  const renumbered = new Map<string, Renumbered[]>();   // by table, in order; past MAX_RENUMBERED a table is only said to be unknown
+  const unknown = new Set<string>();
+  const renumber = (e: Renumbered) => {
+    if (unknown.has(e.table)) return;
+    const l = renumbered.get(e.table) ?? [];
+    if (l.length >= MAX_RENUMBERED) { unknown.add(e.table); renumbered.delete(e.table); return; }
+    l.push(e);
+    renumbered.set(e.table, l);
+  };
   /** A row: its values converted, then written by `write`. */
   const row = async (v: ReturnType<typeof inputs>, write: (values: Record<string, CellInput>) => Promise<RowWriteResult>) => {
     const r = await write(v.values);
@@ -141,7 +152,11 @@ export async function runAction(x: QueryDb, ref: QueryRef, params: Record<string
           const rowid = Number(r[0]);
           if (seen.has(rowid)) continue; // a join gives a row more than once: its first values win
           seen.add(rowid);
-          await row(inputs(fields, r.slice(1), info), (v) => updateRow(db, design, rowid, v, info, ctx.now, { enforceMask: false, nullOnConversion: true }));
+          await row(inputs(fields, r.slice(1), info), async (v) => {
+            const w = await updateRow(db, design, rowid, v, info, ctx.now, { enforceMask: false, nullOnConversion: true });
+            if (w.ok) { if (w.rowid !== rowid) renumber({ table: design.name, old: rowid, to: w.rowid }); w.renumbered?.forEach(renumber); }
+            return w;
+          });
         }
         total = seen.size;
       } else {
@@ -167,7 +182,7 @@ export async function runAction(x: QueryDb, ref: QueryRef, params: Record<string
         for (const r of rows) await row(inputs(fields, r, info), (v) => insertRow(db, design, v, info, ctx.now, { enforceMask: false, allowAutoNumber: true, nullOnConversion: true }));
       }
       if ((failed || nulledFields) && !opts.skipFailures) throw new Refused({ ok: false, reason: 'rowErrors', failed, total, errors, byCause });
-      return { ok: true, count: written };
+      return { ok: true, count: written, ...(renumbered.size && { renumbered: [...renumbered.values()].flat() }), ...(unknown.size && { unknown: [...unknown] }) };
     });
   } catch (e) {
     if (e instanceof Refused) return e.result;

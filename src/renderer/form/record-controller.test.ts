@@ -72,6 +72,8 @@ function fakeApi() {
     async page(_ref, req) {
       a.calls.push('page'); a.pages.push(req);
       if (a.byKeyRefused && req.rowids) throw new Error('bc:invalidArgument');
+      const lt = req.limit === 0 ? req.filter?.map((x) => ({ i: a.info.fields.findIndex((f) => f.name === x.field), n: Number(/^<(-?\d+)$/.exec(x.criteria)?.[1]) })).find((x) => x.i >= 0 && !Number.isNaN(x.n)) : undefined;
+      if (lt) return { rows: [], rowids: [], total: a.rows.filter((r) => Number(r[lt.i]) < lt.n).length };   // a count of the smaller keys
       if (req.rowids) {   // by key: only these rows
         const at = a.rowids.flatMap((id, i) => (id !== null && req.rowids!.includes(id) ? [i] : []));
         return { rows: at.map((i) => a.rows[i]!), rowids: at.map((i) => a.rowids[i]!), total: at.length };
@@ -454,6 +456,50 @@ describe('FormRecords', () => {
     // the session's records are read by key (the source is never scanned from the start)
     expect(api.pages.length).toBeGreaterThan(0);
     expect(api.pages.some((p) => p.rowids?.length === 2 && p.offset === 0)).toBe(true);
+  });
+  it('Data Entry: a record whose key (its rowid) changed is the same record under its new number, not a second one', async () => {
+    const r = await opened({ dataEntry: true });
+    r.edit('Nom', 'A'); await r.save();   // inserted as rowid 99
+    const update = api.update;
+    api.update = async (table, rowid, changes, expected) => {   // the key moved: 99 is now 500
+      const res = await update(table, rowid, changes, expected);
+      const i = api.rowids.indexOf(rowid); api.rowids[i] = 500;
+      return res.ok ? { ...res, rowid: 500 } : res;
+    };
+    r.edit('Nom', 'A2'); expect(await r.save()).toBe(true);
+    await r.newRecord(); r.edit('Nom', 'B'); await r.save();   // inserted as rowid 100
+    api.pages.length = 0;
+    await r.first(); await r.reload();
+    expect(r.snapshot.total).toBe(2);
+    expect(api.pages.some((p) => p.rowids?.join() === '500,100')).toBe(true);
+  });
+  it('a key (rowid) change moves the record: it stays current at its new place, Next and Previous are the records that were around it', async () => {
+    api.rows.splice(0, api.rows.length, ...[1, 2, 3, 4, 5].map((n) => [n, 'n' + n, null] as SqlValue[])); api.rowids.splice(0, api.rowids.length, 1, 2, 3, 4, 5);
+    const r = await opened({});
+    const update = api.update;
+    const key = async (to: number) => {   // the current record's key becomes `to`: it is renumbered and the rows are in key order
+      api.update = async (table, rowid, changes, expected) => {
+        const res = await update(table, rowid, changes, expected), i = api.rowids.indexOf(rowid);
+        api.rowids[i] = to; api.rows[i] = [to, ...api.rows[i]!.slice(1)];
+        const order = api.rowids.map((id, j) => [id, api.rows[j]!] as const).sort((x, y) => x[0] - y[0]);
+        api.rowids.splice(0, 5, ...order.map((x) => x[0])); api.rows.splice(0, 5, ...order.map((x) => x[1]));
+        return res.ok ? { ...res, rowid: to, values: api.rows[api.rowids.indexOf(to)]! } : res;
+      };
+      r.edit('Nom', 'x'); expect(await r.save()).toBe(true);   // (the key itself is an AutoNumber here: the fake renumbers on any save)
+    };
+    await r.goTo(1);                       // n2
+    await key(100);                        // n2 goes last
+        expect(r.snapshot).toMatchObject({ index: 4 }); expect(r.snapshot.values[1]).toBe('n2');
+    expect(await r.next()).toBe(true); expect(r.snapshot.values[1]).toBe('n3');            // the one that followed it, not a new record
+    await r.goTo(1); await key(0);         // n3 goes first
+    expect(r.snapshot.values[1]).toBe('n3'); expect(r.snapshot.index).toBe(0);
+    expect(await r.previous()).toBe(true); expect(r.snapshot.values[1]).toBe('n1');        // n1 was before n3, though n3 is first now
+    await r.goTo(2);                       // n4
+    await key(50);                         // n4 goes between n5 and n2
+    expect(r.snapshot.values[1]).toBe('n4');
+    expect(await r.previous()).toBe(true); expect(r.snapshot.values[1]).toBe('n1');
+    await r.goTo(3); await key(60);        // n4 again, its place does not change: the record that followed is n2
+    expect(await r.next()).toBe(true); expect(r.snapshot.values[1]).toBe('n2');
   });
   it('Data Entry with Allow Additions = No: no new record, no existing one shown, nothing to add (as Access: an empty, read-only frame)', async () => {
     const r = await opened({ dataEntry: true, allowAdditions: false });

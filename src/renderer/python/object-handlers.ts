@@ -8,6 +8,8 @@ import { MAX_TEMP_VARS } from '../macro/engine'
 import { setOnBand } from '../macro/macro-shell'
 import { tempVars } from '../macro/temp-vars'
 import type { DocTab } from '../state/app-state'
+import { api } from '../bridge'
+import { isMark, markOf, unmark } from '../renumbered'
 import { topEvent } from './event-stack'
 import { handled } from './handler-error'
 import type { BridgeHandler } from './python-host'
@@ -74,9 +76,18 @@ export function objectHandlers(o: { projectName(): string | null; activeTab(): D
     },
     'form.prop.get': async ([f, p]) => {
       const x = await formOf(f)
-      return p === 'name' ? x.name : valueToWire(x.formProp(formProp(p)))
+      if (p === 'name') return x.name
+      const w = valueToWire(x.formProp(formProp(p)))
+      if (p !== 'bookmark' || typeof w !== 'number') return w
+      const ref = x.recordsRequest()?.ref   // a bookmark keeps its table and the sequence it was read at (renumbered.ts)
+      const table = ref?.kind === 'table' ? ref.name : ref ? (await api.sources.describe(ref)).keyTable : undefined
+      return table === undefined ? w : markOf(table, w)
     },
-    'form.prop.set': async ([f, p, v]) => { await (await formOf(f)).setFormProp(formProp(p), wireToValue(v)); return null },
+    'form.prop.set': async ([f, p, v]) => {
+      const n = unmark(v)
+      if (isMark(v) && n === null) throw new Error('bc:cantGoToRecord')
+      await (await formOf(f)).setFormProp(formProp(p), wireToValue(n)); return null
+    },
     'form.module': async ([f]) => codeBehindModule('form', (await formOf(f)).name),   // `form.Proc()`: the procedure is looked for there
     'control.call': async ([f, c, m, a]) => {
       const x = await formOf(f), args = Array.isArray(a) ? a : []

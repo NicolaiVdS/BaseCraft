@@ -9,6 +9,8 @@ import { QueryRunView } from '../query/QueryRunView';
 import { unsavedRunDoc, unsavedRunSql } from '../query/unsaved-run';
 import type { DocViewProps } from './DocumentTabs';
 import type { AppDispatch } from './nav-menu';
+import { DocGuard } from './ErrorGuard';
+import { runModeNow } from './ribbon-model';
 import { ReportPreviewView } from '../report/ReportPreviewView';
 
 type ViewMode = 'design' | 'run' | 'layout' | 'state';
@@ -31,6 +33,12 @@ registerDocumentView('query', 'run', QueryRunView);
 export function UnavailableView() {
   const { t } = useTranslation();
   return <div className="doc-empty muted" data-testid="doc-unavailable">{t('doc.unavailable')}</div>;
+}
+
+/** What the tab, window, pop-up and dialog hosts show: the document, its display errors kept inside it (ErrorGuard). Design view is offered as the ribbon does. */
+export function GuardedDocumentView(p: DocViewProps) {
+  const design = (p.tab.kind === 'form' || p.tab.kind === 'report') && p.tab.mode !== 'design' && !!views?.has(`${p.tab.kind}:design`) && !runModeNow();
+  return <DocGuard tab={p.tab} dispatch={p.dispatch} design={design}><DocumentView {...p} /></DocGuard>;
 }
 
 export function DocumentView(p: DocViewProps) {

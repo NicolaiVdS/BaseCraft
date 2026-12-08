@@ -1800,7 +1800,15 @@
     }
   },
   "doc": {
-    "unavailable": "Niet beschikbaar in deze versie"
+    "unavailable": "Niet beschikbaar in deze versie",
+    "error": {
+      "title": "Dit object kan niet worden weergegeven.",
+      "text": "Niet-opgeslagen wijzigingen in dit object zijn verloren gegaan. De andere geopende objecten worden niet beïnvloed.",
+      "retry": "Opnieuw proberen",
+      "appTitle": "BaseCraft heeft een probleem ondervonden en kan dit venster niet meer weergeven.",
+      "appText": "Niet-opgeslagen wijzigingen zijn verloren gegaan.",
+      "reload": "Venster opnieuw laden"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} is een ingebouwde functie, geen Python-functie." },

@@ -1811,7 +1811,15 @@
     }
   },
   "doc": {
-    "unavailable": "Non disponibile in questa versione"
+    "unavailable": "Non disponibile in questa versione",
+    "error": {
+      "title": "Impossibile visualizzare questo oggetto.",
+      "text": "Le modifiche non salvate di questo oggetto sono andate perse. Gli altri oggetti aperti non sono interessati.",
+      "retry": "Riprova",
+      "appTitle": "BaseCraft ha riscontrato un problema e non può più visualizzare questa finestra.",
+      "appText": "Le modifiche non salvate sono andate perse.",
+      "reload": "Ricarica la finestra"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} è una funzione incorporata, non una funzione Python." },

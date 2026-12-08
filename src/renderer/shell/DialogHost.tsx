@@ -10,7 +10,7 @@ import { api } from '../bridge';
 import { twipsToPx } from '../designer/units';
 import { parseFormDoc } from '../form/form-def';
 import type { DocTab } from '../state/app-state';
-import { DocumentView } from './document-views';
+import { GuardedDocumentView } from './document-views';
 import { useErrorDialog, trapFocus } from './Modal';
 import { inertRef } from './modal-tab';
 import type { AppDispatch } from './nav-menu';
@@ -72,7 +72,7 @@ function FormDialog({ tab, active, top, dispatch, readOnly }: { tab: DocTab; act
           </div>
         ) : <h2 id={titleId} className="sr-only">{caption || tab.name}</h2>}
         <div className="form-dialog-body" style={{ width }}>
-          <DocumentView tab={tab} active={active} readOnly={readOnly} dispatch={dispatch} />
+          <GuardedDocumentView tab={tab} active={active} readOnly={readOnly} dispatch={dispatch} />
         </div>
       </div>
     </div>

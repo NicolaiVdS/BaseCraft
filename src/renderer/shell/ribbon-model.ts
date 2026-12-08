@@ -359,6 +359,10 @@ export function registerModeGuard(tabId: string, guard: ModeGuard): () => void {
     if (rest.length) modeGuards.set(tabId, rest); else modeGuards.delete(tabId);
   };
 }
+/** A tab whose content died (display error) is closed without asking: what it had registered must not hold back a later close. */
+export const dropModeGuards = (tabId: string): void => { modeGuards.delete(tabId); };
+/** The base runs as a Runtime (its ribbon hides the Design views). */
+export const runModeNow = (): boolean => !!context.runMode;
 export const modeGuard = (tabId: string): ModeGuard | undefined => {
   const list = modeGuards.get(tabId);
   if (!list) return undefined;

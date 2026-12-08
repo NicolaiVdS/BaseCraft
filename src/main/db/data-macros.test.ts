@@ -105,6 +105,16 @@ describe('data macros in the write layer', () => {
     expect(texts()).toEqual(['new a', 'a -> b']);
   });
 
+  it('a key that is the rowid changes: Before Change sees [Old], After Update runs once on the row under its new number', async () => {
+    createTable(db, t('K', [f('Code', 'number', { numberSize: 'longInteger', primaryKey: true }), f('Nom', 'shortText')]));
+    expect(setDataMacros(db, 'K', { events: {
+      beforeChange: def(when('[Old].[Code] <> [Code]', act('SetField', { Name: 'Nom', Value: '"moved from " & [Old].[Code]' }))),
+      afterUpdate: def(act('CreateRecord', { TableName: 'Journal', Values: 'Texte = [Old].[Code] & " -> " & [Code]' })) } })).toBe(true);
+    db.exec(`INSERT INTO K (Code, Nom) VALUES (1, 'a'), (2, 'b')`);
+    expect(await updateRow(db, tableDesign(db, 'K'), 1, { Code: 7 }, fr)).toEqual({ ok: true, rowid: 7, values: [7, 'moved from 1'] });
+    expect(texts()).toEqual(['1 -> 7']);
+  });
+
   it('a refused CreateRecord does not undo the write; a failing After macro is not the write\'s', async () => {
     use({ events: { afterInsert: def(act('CreateRecord', { TableName: 'Journal', Values: 'Texte = [Nom]' })) } });
     db.exec('ALTER TABLE Journal ADD COLUMN Req TEXT NOT NULL DEFAULT 1');

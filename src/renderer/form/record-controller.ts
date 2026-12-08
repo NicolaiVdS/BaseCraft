@@ -123,6 +123,7 @@ export class FormRecords {
   private controlErrors: RecordError[] = [];
   private writeError: unknown;
   private refused = false;
+  private moved: { from: number; to: number } | null = null;   // the current record went from `from` to `to` by a key change; until the next move
   private sort: SortSpec[] = [];
   private filter: FieldFilter[] = [];
   private applied: string | null = null;
@@ -256,8 +257,30 @@ export class FormRecords {
     return this.userMove(index);
   }
   first(): Promise<boolean> { return this.goTo(0); }
-  previous(): Promise<boolean> { return this.goTo(this.index - 1); }
-  next(): Promise<boolean> { return this.goTo(this.index + 1); }
+  previous(): Promise<boolean> { return this.goTo(this.hop(-1)); }
+  next(): Promise<boolean> { return this.goTo(this.hop(1)); }
+  /** The index `d` records away. Right after a key (rowid) change moved the current record from `from` to `to`, it is the record that
+   *  was `d` away in the order the form had (Access keeps it until Requery), now shifted by one if the moved record passed it. */
+  private hop(d: number): number {
+    const m = this.moved;
+    if (!m || m.to !== this.index || this.isNew) return this.index + d;
+    const k = m.from + d;
+    return k === m.from ? m.to : m.from < k && k <= m.to ? k - 1 : m.to <= k && k < m.from ? k + 1 : k;
+  }
+  /** Where the record just saved with a new key (rowid) is in the order now: the count of the smaller keys. Only in the source's own
+   *  order (no sort, filter or Data Entry), where the key decides it; null elsewhere (the form stays on its index). */
+  private async newPlace(was: SqlValue[] | null, back: SqlValue[], oldId: RowRef, newId: RowRef): Promise<number | null> {
+    const ref = this.ref, info = this.info;
+    if (!ref || !info || !was || typeof oldId !== 'number' || typeof newId !== 'number' || oldId === newId) return null;
+    if (this.sort.length || this.filter.length || this.applied || this.opts.where !== undefined || this.entry) return null;
+    const k = info.fields.findIndex((_f, i) => was[i] === oldId && back[i] === newId);   // the key: the field that went from the old number to the new one
+    if (k < 0) return null;
+    const link = this.linked();
+    if (link.some((x) => sameName(x.field, info.fields[k]!.name))) return null;
+    try {
+      return (await this.api.page(ref, { offset: 0, limit: 0, filter: [...link, { field: info.fields[k]!.name, criteria: `<${newId}` }], ...(this.params && { params: this.params }) })).total;
+    } catch { return null; }
+  }
   last(): Promise<boolean> { return this.goTo(this.total - 1); }
 
   async newRecord(): Promise<boolean> {
@@ -366,10 +389,10 @@ export class FormRecords {
     return on === this.entry ? Promise.resolve(true) : this.reread(() => { this.entry = on; this.session = []; if (on) { this.sort = []; this.filter = []; this.applied = null; } }, true);
   }
   /** A record saved under Data Entry joins the session's, or is replaced in it. */
-  private keep(rowid: RowRef, values: SqlValue[]): void {
+  private keep(rowid: RowRef, values: SqlValue[], was: RowRef = rowid): void {   // `was`: the number the record had before this save (a key that is the rowid moves it)
     if (!this.entry) return;
-    const at = this.session.findIndex((x) => Object.is(x.rowid, rowid));
-    if (at < 0) this.session.push({ rowid, values, link: this.linkKey() }); else this.session[at] = { ...this.session[at]!, values };
+    const at = this.session.findIndex((x) => Object.is(x.rowid, was));
+    if (at < 0) this.session.push({ rowid, values, link: this.linkKey() }); else this.session[at] = { ...this.session[at]!, rowid, values };
   }
   /** Data Entry, on a reload: the session's records as the source has them now (another user's edit shows, a delete drops the record).
    *  Read by key, a page of them at a time; a source that cannot say (a server's) is scanned from the start until every record is found. */
@@ -683,6 +706,7 @@ export class FormRecords {
     }
     if (tok !== this.nav) return false;
     this.record++;
+    this.moved = null;
     this.index = Math.max(at, 0);
     this.isNew = at >= 0 && at === this.total;
     this.rowid = row?.rowid ?? NaN;
@@ -802,7 +826,7 @@ export class FormRecords {
         }
         return false;
       }
-      if (rec !== this.record) { if (r.ok) { this.keep(r.rowid, this.readBack(r.values)); this.done(isNew); } this.invalidate(); return r.ok; }
+      if (rec !== this.record) { if (r.ok) { this.keep(r.rowid, this.readBack(r.values), rowid); this.done(isNew); } this.invalidate(); return r.ok; }
       if (r.ok || 'errors' in r) break;
       if (r.conflict === 'deleted') {   // the message, then the changes go and the form moves on (its records read again)
         await this.opts.onDeleted?.().catch(() => undefined);
@@ -835,6 +859,8 @@ export class FormRecords {
       return false;
     }
     const back = this.readBack(r.values);
+    const to = isNew || Object.is(rowid, r.rowid) ? null : await this.newPlace(this.original, back, rowid, r.rowid);   // (no await when the number is the same)
+    if (to !== null && rec === this.record) { this.moved = { from: this.index, to }; this.index = to; }   // the record keeps being current, at its new place
     // Changes typed during the save stay pending, against the record that now exists.
     for (const k of Object.keys(sent)) if (Object.is(this.pending[k], sent[k])) delete this.pending[k];
     this.errors = [];
@@ -844,7 +870,7 @@ export class FormRecords {
     if (look === this.lookups.asked) this.looked = Object.create(null) as Record<string, SqlValue>; // else a lookup since: still shown
     this.reshow();
     if (isNew) { this.total++; this.isNew = false; } // at the end of the list, as in Access, until the next sort
-    this.keep(r.rowid, back);
+    this.keep(r.rowid, back, rowid);
     this.done(isNew);
     this.invalidate();
     this.cache?.set(this.index, { rowid: r.rowid, values: back });

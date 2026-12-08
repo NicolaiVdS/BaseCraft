@@ -107,7 +107,8 @@ export interface LookupRow { value: SqlValue; display: string[] }
  *  in twips, and their heads with Column Heads. */
 export interface LookupData { rows: LookupRow[]; widths: number[]; heads?: string[] }
 export type RowWriteResult =
-  | { ok: true; rowid: RowRef; values: SqlValue[]; nulled?: { field: string; code: FieldErrorCode }[] /* WriteOptions.nullOnConversion (A3) */ }
+  | { ok: true; rowid: RowRef; values: SqlValue[]; nulled?: { field: string; code: FieldErrorCode }[] /* WriteOptions.nullOnConversion (A3) */;
+    renumbered?: Renumbered[] /* children renumbered by a cascade (their key is their foreign key) */ }
   | { ok: false; errors: { field: string; code: FieldErrorCode; message?: string /* validationText */; table?: string }[] }
   | WriteConflict<SqlValue[]>;
 /** An update whose record changed since editing began (C3 R8): `current` as `values` would be; deleted: the row is gone. */
@@ -267,7 +268,10 @@ export type QueryRef = Exclude<RecordSourceRef, { kind: 'table' }>;
  *  refuse); `byCause`: every refused row counted by Access's causes (conversion, key, lock, validation). `tableExists` (Make-Table without
  *  replaceTable), `related` (a delete or a replaced table refused by a related table; '' when it cannot be named),
  *  `nameExists` (Make-Table naming a query: never replaced); `hasRelations` (the table to replace has relations). */
-export type ActionResult = { ok: true; count: number }
+/** A record whose number (rowid) changed because a key that is the rowid was changed: by the write, or by a cascade onto a child whose own key is the foreign key. */
+export interface Renumbered { table: string; old: number; to: number }
+/** `renumbered`: in order, what an UPDATE renumbered; `unknown`: tables whose renumberings were too many to list (numbers held of them are refused). */
+export type ActionResult = { ok: true; count: number; renumbered?: Renumbered[]; unknown?: string[] }
   | { ok: false; reason: 'rowErrors'; failed: number; total: number; errors: Extract<RowWriteResult, { errors: unknown }>['errors'];
     byCause: { conversion: number; key: number; lock: number; validation: number } }
   | { ok: false; reason: 'tableExists' | 'related' | 'nameExists'; table: string } | { ok: false; reason: 'hasRelations' | 'readOnly' }

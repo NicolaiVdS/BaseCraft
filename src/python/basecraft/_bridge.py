@@ -18,7 +18,19 @@ from .errors import BaseCraftError
 _FMT = '%Y-%m-%d %H:%M:%S'
 
 
+class Bookmark(int):
+    """A record's number as read: an int for scripts that print or compare it, and the table and the moment it was read at, so the host
+    can follow the record if its key (its number) was changed since."""
+
+    def __new__(cls, n, seq, table):
+        o = super().__new__(cls, n)
+        o.seq, o.table = seq, table
+        return o
+
+
 def _clean(v):
+    if isinstance(v, Bookmark):
+        return {'$bm': int(v), 'seq': v.seq, 'table': v.table}
     if v is EMPTY or v is MISSING:  # Null on the host side: Access writes Null for Empty; expr.call gets $empty (vba._host)
         return None
     # json.dumps emits NaN/Infinity (JSON.parse rejects) and raises on non-str keys
@@ -45,6 +57,8 @@ def _clean(v):
 
 def _decode(v):
     if isinstance(v, dict):
+        if '$bm' in v:
+            return Bookmark(v['$bm'], v['seq'], v['table'])
         if len(v) == 1 and '$date' in v:
             return datetime.datetime.strptime(v['$date'], _FMT)
         return {k: _decode(x) for k, x in v.items()}

@@ -9,7 +9,7 @@ import { effectiveProp } from '../../shared/design/properties';
 import { api } from '../bridge';
 import { parseFormDoc } from '../form/form-def';
 import { isPopup, type DocTab } from '../state/app-state';
-import { DocumentView } from './document-views';
+import { GuardedDocumentView } from './document-views';
 import { chrome, DEFAULT_WIN } from './form-window';
 import { inertRef } from './modal-tab';
 import type { AppDispatch } from './nav-menu';
@@ -68,7 +68,7 @@ function PopupWindow({ tab, index, active, dispatch, readOnly, onClose, inert, f
           </>}
         </div>
       )}
-      <section className="doc owin-body" hidden={g.min}><DocumentView tab={tab} active={active} readOnly={readOnly} dispatch={dispatch} /></section>
+      <section className="doc owin-body" hidden={g.min}><GuardedDocumentView tab={tab} active={active} readOnly={readOnly} dispatch={dispatch} /></section>
       {!g.min && !g.max && ch.resize && <div className="owin-grip" onPointerDown={start('size')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />}
     </div>
   );

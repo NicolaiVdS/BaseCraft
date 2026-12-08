@@ -15,6 +15,8 @@ vi.mock('../i18n', () => ({
 }))
 import { registerForm, type FormInstance } from '../form/form-instances'
 import { dbHandlers } from './db-handlers'
+import { noteRenumbered, noteRenumberedUnknown, renumberedSeq } from '../renumbered'
+const bm = (table: unknown, n: number) => ({ $bm: n, seq: renumberedSeq(), table })
 
 const fields = [{ name: 'Id', type: 'autoNumber', props: {} }, { name: 'Montant', type: 'currency', props: {} },
   { name: 'Date', type: 'dateTime', props: {} }, { name: 'Payee', type: 'yesNo', props: {} }]
@@ -42,6 +44,52 @@ describe('db handlers', () => {
     await expect(h['db.open']!(['Nope', null])).rejects.toThrow(/notFound/)
   })
 
+  it('a bookmark follows its record through the renumberings since it was read, never to the record that has its number now', async () => {
+    const { handle } = await open('Commandes')
+    api.sources.page.mockResolvedValue({ rows: [[1, 1, null, 0]], rowids: [1], total: 1 })
+    const [mark] = ((await h['db.page']!([handle, 0, 1])) as { rowids: unknown[] }).rowids   // record a, number 1
+    noteRenumbered('Commandes', 1, 10)                                                       // a: 1 -> 10
+    noteRenumbered('commandes', 2, 1)                                                        // b: 2 -> 1
+    api.sources.page.mockResolvedValue({ rows: [[1, 1, null, 0], [10, 1, null, 0]], rowids: [1, 10], total: 2 })
+    expect(await h['db.find']!([handle, null, mark])).toBe(1)                                // a, at 10: not b at 1
+    api.rows.update.mockResolvedValue({ ok: true, rowid: 10, values: [] })
+    await h['db.save']!([handle, mark, { Montant: 5 }])
+    expect(api.rows.update).toHaveBeenLastCalledWith('Commandes', 10, { Montant: 5 })
+    noteRenumberedUnknown('Commandes')                                                       // too many to list: not followed
+    expect(await h['db.find']!([handle, null, mark])).toBeNull()
+    await expect(h['db.save']!([handle, mark, { Montant: 6 }])).rejects.toThrow(/cantGoToRecord|goTo/i)
+  })
+
+  it('once a write renumbers a record the recordset goes by its list of records: order kept, followed numbers, gone passed over, added not seen, filter ignored', async () => {
+    const table = new Map<number, string>([[1, 'a'], [2, 'b'], [3, 'c'], [4, 'd']])   // number -> Nom
+    api.sources.describe.mockResolvedValue(info({ fields: [{ name: 'Id', type: 'number', props: { primaryKey: true } }, { name: 'Nom', type: 'shortText', props: {} }] }))
+    api.sources.page.mockImplementation(async (_ref: unknown, req: { offset: number; limit: number; rowids?: number[]; filter?: unknown }) => {
+      const ids = req.rowids ? req.rowids.filter((i) => table.has(i)) : [...table.keys()].sort((x, y) => x - y)
+      const page = req.rowids ? ids : ids.slice(req.offset, req.offset + req.limit)
+      return { rows: page.map((i) => [i, table.get(i)]), rowids: page, total: req.rowids ? page.length : table.size }
+    })
+    api.rows.update.mockImplementation(async (_t: string, id: number, v: { Id?: number }) => {
+      const to = v.Id ?? id; const nom = table.get(id)!; table.delete(id); table.set(to, nom)
+      if (to !== id) noteRenumbered('Commandes', id, to)
+      return { ok: true, rowid: to, values: [] }
+    })
+    api.rows.delete.mockResolvedValue({ ok: true, count: 1 })
+    const { handle } = await open('Commandes')
+    const page = async (o: number, n: number) => (await h['db.page']!([handle, o, n])) as { rows: unknown[][]; rowids: { $bm: number }[]; total: number; frozen?: boolean }
+    const first = (await page(0, 10)).rowids[0]
+    expect((await page(0, 10)).frozen).toBeUndefined()                                   // no renumbering: the plain path
+    await h['db.save']!([handle, first, { Id: 100 }])                                   // a: 1 -> 100, the order is kept
+    table.delete(3); table.set(7, 'added')                                              // c deleted meanwhile, g added meanwhile
+    const p = await page(0, 10)
+    expect(p.frozen).toBe(true)
+    expect(p.rows.map((r) => r[1])).toEqual(['a', 'b', 'd'])                            // a first (now 100), c passed over, 'added' not seen
+    expect(p.rowids.map((x) => x.$bm)).toEqual([100, 2, 4]); expect(p.total).toBe(3)
+    expect(api.sources.page).toHaveBeenCalledWith({ kind: 'table', name: 'Commandes' }, expect.objectContaining({ rowids: [100, 2, 3, 4] }))
+    expect(await h['db.find']!([handle, null, p.rowids[2]])).toBe(2)                    // the position in the list
+    await h['db.delete']!([handle, p.rowids[1]])
+    expect((await page(0, 10)).rows.map((r) => r[1])).toEqual(['a', 'd'])
+  })
+
   it('close releases a handle: 100 open/close pairs leave an older handle usable', async () => {
     const outer = (await open('Commandes')).handle
     for (let i = 0; i < 100; i++) { const { handle } = await open('Commandes'); expect(await h['db.close']!([handle])).toBeNull() }
@@ -52,21 +100,21 @@ describe('db handlers', () => {
     const { handle } = await open('Commandes')
     api.sources.page.mockResolvedValue({ rows: [[1, 2, '2026-01-02 03:04:05', -1], [2, null, '2026-01-02', 0]], rowids: [1, 2], total: 2 })
     expect(await h['db.page']!([handle, 0, 1000])).toEqual({
-      rows: [[1, 2, { $date: '2026-01-02 03:04:05' }, true], [2, null, { $date: '2026-01-02 00:00:00' }, false]], rowids: [1, 2], total: 2 })
+      rows: [[1, 2, { $date: '2026-01-02 03:04:05' }, true], [2, null, { $date: '2026-01-02 00:00:00' }, false]], rowids: [bm('Commandes', 1), bm('Commandes', 2)], total: 2 })
     expect(api.sources.page).toHaveBeenLastCalledWith({ kind: 'table', name: 'Commandes' }, { offset: 0, limit: 1000 })
   })
 
   it('save: table update/insert, query via sources.save, refused write rejects with the datasheet text', async () => {
     const t = (await open('Commandes')).handle
     api.rows.update.mockResolvedValue({ ok: true, rowid: 7, values: [] })
-    expect(await h['db.save']!([t, 7, { Montant: 2 }])).toEqual({ rowid: 7 })
+    expect(await h['db.save']!([t, 7, { Montant: 2 }])).toEqual({ rowid: bm('Commandes', 7) })
     expect(api.rows.update).toHaveBeenCalledWith('Commandes', 7, { Montant: 2 })
     api.rows.insert.mockResolvedValue({ ok: true, rowid: 8, values: [] })
-    expect(await h['db.save']!([t, null, { Montant: { $date: '2026-01-02 03:04:05' } }])).toEqual({ rowid: 8 })
+    expect(await h['db.save']!([t, null, { Montant: { $date: '2026-01-02 03:04:05' } }])).toEqual({ rowid: bm('Commandes', 8) })
     expect(api.rows.insert).toHaveBeenCalledWith('Commandes', { Montant: '2026-01-02 03:04:05' })
     const q = (await open('RCommandes')).handle
     api.sources.save.mockResolvedValue({ ok: true, rowid: 7, values: {} })
-    expect(await h['db.save']!([q, 7, { Montant: 2 }])).toEqual({ rowid: 7 })
+    expect(await h['db.save']!([q, 7, { Montant: 2 }])).toEqual({ rowid: 7 })   // no key table known: the plain number
     expect(api.sources.save).toHaveBeenCalledWith({ kind: 'query', name: 'RCommandes' }, { rowid: 7, values: { Montant: 2 } })
     api.rows.insert.mockResolvedValue({ ok: false, errors: [{ field: 'Client', code: 'required' }] })
     await expect(h['db.save']!([t, null, {}])).rejects.toThrow(/saveRefused.*Client.*fieldError\.required/)
@@ -163,7 +211,7 @@ describe('recordsets taken from a form, find and bookmark (Task 10)', () => {
     api.sources.page.mockClear()
     const r = (await h['form.recordset']!(['clients', false])) as { handle: number; total: number }
     expect(r.total).toBe(1)
-    expect(await h['db.page']!([r.handle, 0, 1000])).toMatchObject({ rowids: [70], total: 1 })
+    expect(await h['db.page']!([r.handle, 0, 1000])).toMatchObject({ rowids: [bm('Commandes', 70)], total: 1 })
     expect(api.sources.page).not.toHaveBeenCalled()
   })
   it('form.recordset: an unbound form has no records; a form that is not open is notOpen', async () => {

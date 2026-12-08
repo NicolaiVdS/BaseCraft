@@ -617,10 +617,13 @@ describe('boîte à moustaches', () => {
     const o = opt(bs, box([['a', 1], ['B', 2], [null, 3]]), fmt({ emptyLabel: '(vide)' }));
     expect(o.xAxis.data).toEqual(['(vide)', 'B', 'a']);
   });
-  it('un texte numérique est lu, un autre texte est ignoré ; une catégorie sans observation garde une case null', () => {
+  it('un texte numérique est lu, un autre texte est ignoré ; une catégorie sans observation garde une case vide, et le graphique se dessine', () => {
     const o = opt(bs, box([['A', '12'], ['A', 'x'], ['B', 'y'], ['B', null]]));
-    expect(o.series[0].data).toEqual([[12, 12, 12, 12, 12], null]);
+    expect(o.series[0].data).toEqual([[12, 12, 12, 12, 12], []]);   // jamais null : ECharts plante dessus (« reading 'value' »)
     expect(o.series[1].data).toEqual([]);
+    const svg = chartSvg(o, size);   // l'erreur d'ECharts, levée dans un effet React, vidait toute la fenêtre de l'application
+    expect(svg).toContain('>B</text>');   // la catégorie sans valeur reste sur l'axe
+    expect(svg).not.toMatch(/NaN|undefined/);
   });
   it('sans axe : une seule boîte ; la légende (colonne catégorie, légende, valeur) est ignorée', () => {
     const none = opt(spec('boxWhisker', { axis: [], values: [{ field: 'Montant', agg: 'none' }] }), box([[1], [2], [3]], [v1]));

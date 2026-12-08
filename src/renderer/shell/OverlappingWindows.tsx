@@ -9,7 +9,7 @@ import { isServerKind, type TableSummary } from '../../shared/api';
 import { hosted, type AppState, type DocTab } from '../state/app-state';
 import { docTabId } from './doc-tab-ids';
 import { DOC_ICONS, frontTabId, modalLabel } from './DocumentTabs';
-import { DocumentView } from './document-views';
+import { GuardedDocumentView } from './document-views';
 import { chrome, DEFAULT_WIN } from './form-window';
 import { inertRef, setModalTabSlot, useModalTab } from './modal-tab';
 import type { AppDispatch } from './nav-menu';
@@ -72,7 +72,7 @@ export function OverlappingWindows({ state, readOnly, linkOf, dispatch, onClose,
         return (
           <Win key={x.id} tab={x} g={geo(x)} z={1 + order.indexOf(x.id)} front={x.id === front && !modalTab} inert={!!modalTab} slot={minimized.indexOf(x)} bounds={bounds}
             formIcon={formIcon} patch={(p) => patch(x.id, p)} dispatch={dispatch} onClose={() => onClose(x)}>
-            <DocumentView tab={x} active={x.id === front} readOnly={readOnly || (!!link && !isServerKind(link.kind))} link={link} dispatch={dispatch} tabs={state.tabs}
+            <GuardedDocumentView tab={x} active={x.id === front} readOnly={readOnly || (!!link && !isServerKind(link.kind))} link={link} dispatch={dispatch} tabs={state.tabs}
               designOpen={state.tabs.some((o) => o.id !== x.id && o.kind === 'table' && o.name === x.name && o.mode === 'design')} />
           </Win>
         );

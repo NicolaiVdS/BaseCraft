@@ -389,6 +389,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     setBusy(true);
     const run = async (): Promise<boolean> => {
       try {
+        let moved: { from: number; values: SqlValue[] } | null = null; // a key that is the rowid: the record has a new number, so a new place
         for (let p = buffer.pending; p; p = buffer.pending) { // edits typed during a save are saved next
           if (buffer.lookups.busy) await buffer.lookups.settled(); // the parents' values first: a lookup drops what was typed for the old one (R4)
           const failed = buffer.lookups.failure;
@@ -400,6 +401,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
           if (out.status === 'saved') {
             const cache = live.current.shape?.cache;
             cache?.set(p.rowIndex, { rowid: out.rowid, values: out.values });
+            if (p.rowid !== null && !Object.is(p.rowid, out.rowid)) moved = { from: p.rowIndex, values: out.values };
             if (p.rowid === null) setRows({ count: rows.current.count + 1, adding: false });
             // Sorted: the row takes its place. Filtered (a query too: its criteria): it stays until its page is read again,
             // then goes if it no longer matches, and the count follows. Never a row shown twice or lost at a page edge.
@@ -421,6 +423,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
             setError(null);
           }
         }
+        if (moved) await followMoved(moved.from, moved.values);
         return true;
       } catch (e) {
         // The row stays to be saved, selected (Access): back on it when it was left for another row (its save failed there).
@@ -441,6 +444,27 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     committing.current = promise;
     void promise.finally(() => { if (committing.current === promise) committing.current = null; });
     return promise;
+  };
+
+  /** A saved record whose key (its rowid) changed has a new place in the order: read again, and the selection follows its record
+   *  (the record itself, or the one it was on, a row between the old place and the new one having moved by one). Known in the
+   *  default order of a table (no sort, no filter): its new index is the count of the smaller keys; elsewhere the rows are only read again. */
+  const followMoved = async (from: number, values: SqlValue[]) => {
+    const l = live.current, s = l.shape;
+    l.shape?.cache.invalidate();
+    const pk = s?.design.fields.findIndex((x) => x.props.primaryKey) ?? -1;
+    const key = pk < 0 ? null : values[pk];
+    if (!s || l.sort || activeFilter(l.filter) || l.source || typeof key !== 'number') return;
+    try {
+      const to = await countRows([{ field: s.design.fields[pk]!.name, criteria: `<${key}` }]);
+      const at = live.current.selection.current?.cell;
+      if (!at) return;
+      const r = at[1];
+      const now = r === from ? to : r > from && r <= to ? r - 1 : r < from && r >= to ? r + 1 : r;
+      if (now !== r) setSelection(cellSelection(at[0], now));
+    } catch (e) {
+      dataError(e);
+    }
   };
 
   /** C3 R9: the row changed since its editing began, or was deleted. Save Record: the next save expects the row as it is now

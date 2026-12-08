@@ -1789,7 +1789,15 @@
     }
   },
   "doc": {
-    "unavailable": "此版本中不可用"
+    "unavailable": "此版本中不可用",
+    "error": {
+      "title": "无法显示此对象。",
+      "text": "此对象中未保存的更改已丢失。其他已打开的对象不受影响。",
+      "retry": "重试",
+      "appTitle": "BaseCraft 遇到问题，无法再显示此窗口。",
+      "appText": "未保存的更改已丢失。",
+      "reload": "重新加载窗口"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} 是内置函数，不是 Python 函数。" },

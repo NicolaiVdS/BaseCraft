@@ -9,6 +9,7 @@ import { quoteIdent, sameName, type FieldDef, type TableDesign } from '../../sha
 import type { LocaleInfo } from '../../shared/locale-format';
 import { toSourceInfo, type BoundQuery } from '../../shared/query/bind';
 import type { WriteTable } from '../../shared/query/write-plan';
+import type { Renumbered } from '../../shared/api';
 import { writableColumn, type SourceSaveRequest, type SourceSaveResult } from '../../shared/record-source';
 import { inTransactionAsync } from '../db/tx';
 import { expectedConflict, insertRow, updateRow, type RowWriteResult } from '../db/write-layer';
@@ -81,10 +82,12 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
   const plan = b.writePlan, level = b.writeLevel;
   const { refused, valuesOf, mapped, expectedOf, first } = planRequest(b, req);
   if (refused.length) return { ok: false, errors: refused.map((field) => ({ field, code: 'readOnly' as const })) };
+  const cascaded: Renumbered[] = [];   // children a key change renumbered (their key is their foreign key)
   const update = async (i: number, d: TableDesign, id: number, values: Record<string, CellInput>) => {
     const r = await updateRow(db, d, id, values, info, undefined, { enforceMask: true /* datasheet and form entry */, expected: expectedOf(i) });
     if ('conflict' in r) throw new Conflict(r.conflict);
     if (!r.ok) throw new Refused(mapped(i, r.errors));
+    if (r.renumbered) cascaded.push(...r.renumbered);
     return r;
   };
   /** Each plan table's row of key row `rowid`, for its output columns. */
@@ -118,7 +121,7 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
           const r = await insertRow(db, kd, keyValues, info, undefined, { enforceMask: true });
           if (!r.ok) throw new Refused(mapped(0, r.errors));
           rowid = r.rowid;
-        } else await update(0, kd, rowid, keyValues);
+        } else rowid = (await update(0, kd, rowid, keyValues)).rowid;   // a key that is the rowid: the row's new number
       }
       for (let i = 1; i < plan.length; i++) {
         const values = valuesOf(i);
@@ -128,7 +131,7 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
         if (at[i] === null) throw new Refused([{ field: first(i), code: 'noParent', table: plan[i].table }]);
         await update(i, designOf(level, plan[i]), at[i]!, values);
       }
-      return { ok: true as const, rowid, values: readValues(rowid) };
+      return { ok: true as const, rowid, table: designOf(level, plan[0]).name, values: readValues(rowid), ...(cascaded.length && { renumbered: cascaded }) };
     });
   } catch (e) {
     if (e instanceof Refused) return { ok: false, errors: e.errors };

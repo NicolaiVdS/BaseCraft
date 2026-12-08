@@ -460,6 +460,10 @@ describe('session (objects and record sources)', () => {
     await expect(s.pageSource({ kind: 'table', name: 'Clients' }, { offset: 0, limit: 1, sort: [{ field: 'Inconnu', dir: 'asc' }] })).rejects.toThrow(/^bc:notFound$/);
     await expect(s.pageSource({ kind: 'table', name: 'Clients' }, { offset: 0, limit: 0, sort: [{ field: 'Nom', dir: 'asc' }, { field: 'Inconnu', dir: 'asc' }] })).rejects.toThrow(/^bc:notFound$/);
     await expect(s.page('Clients', { offset: 0, limit: 1, sort: { field: 'Inconnu', dir: 'asc' } })).rejects.toThrow(/^bc:invalidArgument$/);
+    // the numbers alone: many at once from a table, no more than a page of rows from a query, which runs whole for them
+    expect(await s.pageSource({ kind: 'table', name: 'Clients' }, { offset: 0, limit: 200_000, keysOnly: true })).toMatchObject({ rows: [], rowids: expect.any(Array) });
+    await expect(s.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients' }, { offset: 0, limit: 10_001, keysOnly: true })).rejects.toThrow('bc:invalidArgument');
+    expect(await s.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients' }, { offset: 0, limit: 10_000, keysOnly: true })).toMatchObject({ rows: [] });
     expect(await s.pageSource({ kind: 'table', name: 'Clients' }, { offset: 0, limit: 0 })).toEqual({ rows: [], rowids: [], total: 3 });
     expect(await s.pageSource({ kind: 'sql', sql: 'SELECT Nom FROM Clients ORDER BY Nom' }, { offset: 0, limit: 1 })).toEqual({ rows: [['a']], rowids: [2], total: 3 });
   });

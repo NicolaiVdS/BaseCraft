@@ -31,7 +31,7 @@ import { clearThemeOverrides, copyObject, deleteObject, getObject, listObjects, 
 import { acquireLock, peekLock, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo } from './db/lock';
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from './db/location-risk';
 import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceEntry, sharedRefusal, type ExclusiveResult, type PresenceDeps } from './db/presence';
-import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRows, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
+import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
   getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, usableProps, ViewBrokenError, type TableSummary,
@@ -83,6 +83,7 @@ import { parseQueryDefinition, passThroughOf } from '../shared/query/definition'
 import { loadSnapshot, passThroughServers, PT_TABLE, runNative, snapshotDesign } from './query/pass-through';
 import { autoLookup, saveSourceRow } from './query/join-write';
 import { actionCount, runAction } from './query/action';
+import { MAX_PAGE_ROWS } from './ipc-validate';
 import { activeContent, type ActiveContent } from './db/active-content';
 import { isWritable, isZip, LinkedSources, sourceKindOf, type SourceConn } from './links/connections';
 import {
@@ -1672,6 +1673,7 @@ export class Session {
    *  table lacks rejects bc:notFound, a criterion compileFilter refuses rejects bc:invalidArgument (rows.page keeps
    *  bc:invalidArgument for an unknown sort field and bc:invalidFilter). A table has no params. */
   async pageSource(ref: RecordSourceRef, req: SourcePageRequest): Promise<SourcePage> {
+    if (req.keysOnly && ref.kind !== 'table') { if (req.limit > MAX_PAGE_ROWS) throw new Error('bc:invalidArgument'); const { keysOnly: _only, ...rest } = req; return { ...(await this.pageSource(ref, rest)), rows: [] }; }   // a query runs as it does, no larger than any page of it: only its values are not sent
     const pt = this.passThrough(ref);
     if (pt) { // C6 R1: sorted, filtered and counted on the snapshot; a pass-through takes no parameters
       if (req.rowids) throw new Error('bc:invalidArgument');   // no key on its rows
@@ -1704,6 +1706,7 @@ export class Session {
     if (filter.some((f) => missing(f.field)) || (req.sort ?? []).some((s) => missing(s.field))) throw new Error('bc:notFound');
     try {
       const { where } = req;
+      if (req.keysOnly) { const ids = readRowIds(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq()); return { rows: [], rowids: ids, total: -1 }; }
       const { rows } = readRows(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq());
       const aggregates = req.aggregates && aggregateRows(db, d, req.aggregates, filter, this.info.locale, where);
       return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: countRows(db, d.name, filter, this.info.locale, where), ...(aggregates ? { aggregates } : {}) };

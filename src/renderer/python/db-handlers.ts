@@ -9,6 +9,7 @@ import { isActionDefinition } from '../../shared/query/definition'
 import { parseSql } from '../../shared/query/sql-parser'
 import { sqlToWire, wireToCell } from '../../shared/python/values'
 import { api } from '../bridge'
+import { followNumber, markOf, renumberedSeq, unmark } from '../renumbered'
 import { rowTest } from '../form/search-record'
 import { memberValue } from '../form/form-instances'
 import { fieldErrorParams } from '../datasheet/record-messages'
@@ -21,9 +22,15 @@ import type { BridgeHandler } from './python-host'
 
 const MAX_HANDLES = 64
 const PAGE = 1000
+const KEYS_PAGE = 200_000   // numbers per request of a table (the data process allows 250,000); a query runs whole for them: as a page of its rows
+const QUERY_KEYS_PAGE = 10_000
 /** `extra`: what a form's records read with besides the source (sort, filters, Where Condition), for a recordset taken from a form. */
 type Source = { ref: RecordSourceRef; info: SourceInfo; params?: Record<string, CellInput>; extra?: Pick<SourcePageRequest, 'sort' | 'filter' | 'where'>;
-  local?: { rows: SqlValue[][]; rowids: RowRef[] } /* a Data Entry form's records: only the ones added since */ }
+  local?: { rows: SqlValue[][]; rowids: RowRef[] } /* a Data Entry form's records: only the ones added since */
+  /** Once a write renumbers a record of the source (a key that is the rowid), the numbers of its records in their order at that moment, read
+   *  once: from then on the recordset goes by this list (as Access's holds its records' keys until Requery), each number followed through
+   *  the renumberings since `kseq`. A record gone is dropped from it when met; a record added since is not seen. */
+  keys?: number[]; kseq?: number; ktable?: string; freezing?: Promise<void> }
 type Errors = Extract<RowWriteResult, { errors: unknown }>['errors']
 
 const bad = (what: string): never => { throw new Error(`bc:badArgument|${what}`) }
@@ -50,8 +57,55 @@ export function dbHandlers(): Record<string, BridgeHandler> {
     if (ref.kind === 'table') return { table: ref.name, field: f.name }
     return info.updatable && f.origin && info.keyTable !== undefined && sameName(f.origin.table, info.keyTable) ? f.origin : bad('attachment')
   }
+  /** The table a source's row numbers belong to (a query's: its key table). */
+  const tableOf = (s: Source): string | undefined => (s.ref.kind === 'table' ? s.ref.name : s.info.keyTable)
+  /** A number from a script, followed through the renumberings since it was read; a record that cannot be followed is refused. */
+  const numberOf = (x: unknown): unknown => unmark(x) ?? (() => { throw new Error('bc:cantGoToRecord') })()
+  /** A page of the frozen list: its records read by their (followed) numbers, in the list's order, without the form's sort and filters. */
+  const keyedPage = async (s: Source, offset: number, limit: number) => {
+    const keys = s.keys!
+    const rows: SqlValue[][] = [], rowids: number[] = []
+    let at = offset
+    while (rows.length < limit && at < keys.length) {
+      const slice = keys.slice(at, at + Math.min(limit - rows.length, 500))
+      const now = slice.map((k) => followNumber(s.ktable!, k, s.kseq!))
+      const asked = now.filter((n): n is number => n !== null)
+      const got = asked.length ? await api.sources.page(s.ref, { offset: 0, limit: asked.length, rowids: asked, count: false, ...(s.params && { params: s.params }) }) : { rows: [], rowids: [] }
+      const byId = new Map(got.rowids.map((id, i) => [id, got.rows[i]!]))
+      // a query's record that no longer matches it (its key changed it out of the criteria) stays in the list, as in Access: its values come from its key table
+      const out = asked.filter((n) => !byId.has(n))
+      if (out.length && s.ref.kind !== 'table') {
+        const [t, d] = await Promise.all([api.sources.page({ kind: 'table', name: s.ktable! }, { offset: 0, limit: out.length, rowids: out, count: false }), api.sources.describe({ kind: 'table', name: s.ktable! })])
+        t.rowids.forEach((id, i) => byId.set(id, s.info.fields.map((f) => { const k = f.origin && sameName(f.origin.table, s.ktable!) ? d.fields.findIndex((x) => sameName(x.name, f.origin!.field)) : -1; return k < 0 ? null : t.rows[i]![k] ?? null })))
+      }
+      const gone: number[] = []
+      slice.forEach((_k, j) => { const r = now[j] === null ? undefined : byId.get(now[j]!); if (r) { rows.push(r); rowids.push(now[j]!) } else gone.push(at + j) })
+      for (let g = gone.length - 1; g >= 0; g--) keys.splice(gone[g]!, 1)   // a record gone is passed over
+      at += slice.length - gone.length
+    }
+    return { rows, rowids, total: keys.length }
+  }
+  /** Before a write that may renumber a record of the source: its list of records, once (a source that cannot read by key goes on by position). */
+  const freeze = async (s: Source): Promise<void> => {
+    const t = tableOf(s)
+    if (s.keys || s.local || t === undefined || !s.info.updatable) return
+    s.freezing ??= (async () => {
+      const keys: number[] = []
+      const size = s.ref.kind === 'table' ? KEYS_PAGE : QUERY_KEYS_PAGE
+      for (let offset = 0; ; offset += size) {   // the numbers alone, in the recordset's order and under its filter: no value is read or sent
+        const p = await api.sources.page(s.ref, { offset, limit: size, keysOnly: true, ...(s.params && { params: s.params }), ...s.extra })
+        if (p.rowids.some((id) => typeof id !== 'number' || Number.isNaN(id))) return   // a row with no number of its own: by position
+        for (const id of p.rowids) keys.push(id as number)
+        if (p.rowids.length < size) break
+      }
+      const seq = renumberedSeq()
+      if (keys.length) { try { await api.sources.page(s.ref, { offset: 0, limit: 1, rowids: [keys[0]!], count: false, ...(s.params && { params: s.params }) }) } catch { return } }
+      Object.assign(s, { keys, kseq: seq, ktable: t })
+    })()
+    await s.freezing
+  }
   /** A page of a source: from memory for a Data Entry form's recordset, else read. */
-  const pageOf = async (s: Pick<Source, 'ref' | 'params' | 'extra' | 'local'>, offset: number, limit: number, fresh = false) => s.local
+  const pageOf = async (s: Pick<Source, 'ref' | 'params' | 'extra' | 'local'> & Partial<Pick<Source, 'keys' | 'kseq' | 'ktable'>>, offset: number, limit: number, fresh = false) => s.keys ? keyedPage(s as Source, offset, limit) : s.local
     ? { rows: s.local.rows.slice(offset, offset + limit), rowids: s.local.rowids.slice(offset, offset + limit), total: s.local.rows.length }
     : api.sources.page(s.ref, { offset, limit, ...(s.params && { params: s.params }), ...s.extra, ...(fresh && { fresh: true }) })
   const openSource = async (ref: RecordSourceRef, p: Record<string, CellInput> | undefined, extra?: Source['extra'], local?: Source['local']) => {
@@ -80,6 +134,9 @@ export function dbHandlers(): Record<string, BridgeHandler> {
     // the position of the first row passing the DAO criteria (or whose key is the bookmark), read from the start; null: none
     'db.find': async ([h, criteria, mark]) => {
       const s = source(h)
+      const want = mark == null ? null : unmark(mark)
+      if (mark != null && want === null) return null   // the record cannot be followed: none
+      if (mark != null && s.keys) { const i = s.keys.findIndex((k) => followNumber(s.ktable!, k, s.kseq!) === want); return i < 0 ? null : i }   // the position in its list
       let test: ((row: never) => Promise<boolean>) | null = null
       if (criteria != null) {
         const st = await api.app.getSettings()
@@ -88,7 +145,7 @@ export function dbHandlers(): Record<string, BridgeHandler> {
       for (let offset = 0; ; offset += PAGE) {
         const page = await pageOf(s, offset, PAGE)
         for (let i = 0; i < page.rows.length; i++) {
-          if (mark != null ? page.rowids[i] === mark || String(page.rowids[i]) === String(mark) : await test!(page.rows[i] as never)) return offset + i
+          if (mark != null ? page.rowids[i] === want || String(page.rowids[i]) === String(want) : await test!(page.rows[i] as never)) return offset + i
         }
         if (page.rows.length < PAGE) return null
       }
@@ -97,36 +154,39 @@ export function dbHandlers(): Record<string, BridgeHandler> {
     'db.page': async ([h, offset, limit]) => {
       const s = source(h)
       const page = await pageOf(s, Number(offset), Number(limit))
-      return { rows: page.rows.map((r) => r.map((v, i) => sqlToWire(v, s.info.fields[i]?.type))), rowids: page.rowids, total: page.total }
+      const t = tableOf(s)
+      return { ...(s.keys && { frozen: true }), rows: page.rows.map((r) => r.map((v, i) => sqlToWire(v, s.info.fields[i]?.type))), rowids: page.rowids.map((id) => (t !== undefined && typeof id === 'number' ? markOf(t, id) : id)), total: page.total }
     },
-    'db.attachments': async ([h, rowid, field]) => { const a = attachmentOf(h, field); return api.attachments.list(a.table, a.field, rowid as never) },
+    'db.attachments': async ([h, rowid, field]) => { const a = attachmentOf(h, field); return api.attachments.list(a.table, a.field, numberOf(rowid) as never) },
     'db.attachmentData': async ([h, rowid, field, id]) => {
       const a = attachmentOf(h, field)
-      const { data } = await api.attachments.read(a.table, a.field, rowid as never, Number(id))
+      const { data } = await api.attachments.read(a.table, a.field, numberOf(rowid) as never, Number(id))
       let bin = ''
       for (let i = 0; i < data.length; i += 0x8000) bin += String.fromCharCode(...data.subarray(i, i + 0x8000))
       return btoa(bin)
     },
     'db.attachmentSave': async ([h, rowid, field, id, path]) => {
       const a = attachmentOf(h, field)
-      await api.attachments.saveTo(a.table, a.field, rowid as never, Number(id), String(path))
+      await api.attachments.saveTo(a.table, a.field, numberOf(rowid) as never, Number(id), String(path))
       return null
     },
     'db.save': async ([h, rowid, values]) => {
       const s = writable(source(h)), v = cells(values)
+      if (rowid !== null && s.info.fields.some((f) => f.props?.primaryKey && Object.keys(v).some((k) => sameName(k, f.name)))) await freeze(s)   // the key may change: the order is kept first
       if (s.ref.kind === 'table') {
-        const r = rowid === null ? await api.rows.insert(s.ref.name, v) : await api.rows.update(s.ref.name, rowid as number, v)
-        if (r.ok) return { rowid: r.rowid }
+        const r = rowid === null ? await api.rows.insert(s.ref.name, v) : await api.rows.update(s.ref.name, numberOf(rowid) as number, v)
+        if (r.ok) return { rowid: typeof r.rowid === 'number' ? markOf(s.ref.name, r.rowid) : r.rowid }
         return 'errors' in r ? refused(r.errors, s.info) : conflict()
       }
-      const r = await api.sources.save(s.ref as QueryRef, { rowid: rowid as never, values: v })
-      if (r.ok) return { rowid: r.rowid }
+      const r = await api.sources.save(s.ref as QueryRef, { rowid: (rowid === null ? null : numberOf(rowid)) as never, values: v })
+      if (r.ok) return { rowid: typeof r.rowid === 'number' && s.info.keyTable !== undefined ? markOf(s.info.keyTable, r.rowid) : r.rowid }
       return 'errors' in r ? refused(r.errors, s.info) : conflict()
     },
     'db.delete': async ([h, rowid]) => {
       const s = writable(source(h))
+      if (s.keys) { const n = numberOf(rowid); const i = s.keys.findIndex((k) => followNumber(s.ktable!, k, s.kseq!) === n); if (i >= 0) s.keys.splice(i, 1) }
       const table = s.ref.kind === 'table' ? s.ref.name : s.info.keyTable ?? bad('keyTable')
-      const r = await api.rows.delete(table, [rowid as never])
+      const r = await api.rows.delete(table, [numberOf(rowid) as never])
       if (!r.ok) refused([{ field: '', code: 'related', table: r.table }], s.info)
       return null
     },

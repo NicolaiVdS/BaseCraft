@@ -851,6 +851,18 @@ export function hasRealRowid(db: DatabaseSync, d: TableDesign): boolean {
   const noRowid = db.prepare(`SELECT 1 FROM pragma_table_list WHERE schema = 'main' AND name = ? AND wr = 1`).get(d.name);
   return !noRowid && !d.fields.some((x) => ROWID_NAMES.includes(x.name.toLowerCase()));
 }
+/**
+ * The column that IS the table's rowid, else undefined: SQLite makes the only primary-key column of a table with rowids an
+ * alias of the rowid when its declared type is exactly INTEGER (Long Integer, Integer, Byte keys and AutoNumber, not Double
+ * or Decimal). Changing that column changes the row's rowid. The one place that knows it.
+ */
+export function rowidAlias(db: DatabaseSync, d: TableDesign): string | undefined {
+  if (!hasRealRowid(db, d)) return undefined;
+  const pk = (db.prepare(`SELECT name, type FROM pragma_table_info(?) WHERE pk > 0`).all(d.name) as { name: string; type: string }[]);
+  // `INTEGER PRIMARY KEY DESC` is not an alias: SQLite then keeps a separate index for the key (origin 'pk')
+  const indexed = db.prepare(`SELECT 1 FROM pragma_index_list(?) WHERE origin = 'pk'`).get(d.name);
+  return pk.length === 1 && pk[0]!.type.toUpperCase() === 'INTEGER' && !indexed ? pk[0]!.name : undefined;
+}
 /** The design of a table read and written by rowid (datasheet, action queries); bc:unsupportedTable without a real rowid. */
 export function dataDesign(db: DatabaseSync, table: string): TableDesign {
   const d = tableDesign(db, table);

@@ -1811,7 +1811,15 @@
     }
   },
   "doc": {
-    "unavailable": "No disponible en esta versión"
+    "unavailable": "No disponible en esta versión",
+    "error": {
+      "title": "No se pudo mostrar este objeto.",
+      "text": "Los cambios sin guardar de este objeto se han perdido. Los demás objetos abiertos no se ven afectados.",
+      "retry": "Reintentar",
+      "appTitle": "BaseCraft ha encontrado un problema y ya no puede mostrar esta ventana.",
+      "appText": "Los cambios sin guardar se han perdido.",
+      "reload": "Volver a cargar la ventana"
+    }
   },
   "prop": {
     "event": { "builtinFunction": "{{name}} es una función integrada, no una función de Python." },
