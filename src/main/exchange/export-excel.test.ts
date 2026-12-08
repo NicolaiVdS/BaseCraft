@@ -147,3 +147,15 @@ it.each([[1, 12], [3, 12_000]])('stream failing on write %i of a %i-row export: 
   expect(fs.readFileSync(out(), 'utf8')).toBe('old');
   expect(fs.existsSync(`${out()}.bc-tmp`)).toBe(false);
 });
+
+it.each([0, 1, 4999, 5000, 5001, 10000])('%i rows: the file reads back whole (a page that ends exactly on the last row writes no empty chunk)', async (n) => {
+  createTable(db, t('N', [f('Id', 'shortText')]));
+  const ins = db.prepare('INSERT INTO "N" ("Id") VALUES (?)');
+  db.exec('BEGIN');
+  for (let i = 1; i <= n; i++) ins.run(`r${i}`);
+  db.exec('COMMIT');
+  expect(await exportT('N')).toMatchObject({ ok: true, rows: n });
+  const ws = await readBack();
+  expect(ws.rows.map((r) => r.cells[0])).toEqual(['Id', ...Array.from({ length: n }, (_, i) => `r${i + 1}`)]);
+  expect(ws.sheetXml.endsWith('</worksheet>')).toBe(true);
+}, 60000);

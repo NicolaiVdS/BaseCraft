@@ -229,7 +229,7 @@ export class FormEvents {
     const s = records?.snapshot;
     if (!records || !s) throw new Error('bc:cantGoToRecord');
     const i = r === 'first' ? 0 : r === 'last' ? s.total - 1 : r === 'next' ? s.index + offset : r === 'previous' ? s.index - offset : offset - 1;
-    if (!(await (r === 'new' ? records.newRecord() : records.goTo(i)))) throw new Error('bc:cantGoToRecord');
+    if (!(await (r === 'new' ? records.newRecord() : r === 'last' ? records.last() : records.goTo(i)))) throw new Error('bc:cantGoToRecord');
     await this.currentRun;
   }
 

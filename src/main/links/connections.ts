@@ -16,6 +16,7 @@ import type MDBReader from 'mdb-reader';
 import { inspectAccess, isJet3, loadAccessCache, openAccess } from './access';
 import { buildTextCache } from './file-link';
 import { odbcCredKey } from '../import/odbc';
+import { serverOf } from './network';
 import { linkRows, ODBC, resolveSourcePath, sourceRows, type ExcelLinkProps, type LinkRow, type SourceKind } from './store';
 
 /** shared: a data file written in shared mode, through this session's presence entry (C3 R3). */
@@ -145,7 +146,17 @@ export class LinkedSources {
   /** Excel sources whose last build failed: the stamp it failed at (staleExcel does not retry it until the file changes). */
   private readonly failedFile = new Map<string, string>();
 
+  /** The database's content is enabled (Session.setContentEnabled): files on another computer may be opened. */
+  private foreign = false;
   constructor(private readonly front: () => DatabaseSync, private readonly deps: LinkedDeps) {}
+
+  allowForeign(on: boolean): void { this.foreign = on; }
+  /** A file on another computer than the database's own is not touched (not even to see whether it exists: that already connects to it, with
+   *  the user's Windows identity) until the content is enabled. Windows paths only; a mapped drive is a drive. */
+  private blocked(p: string): boolean {
+    const k = serverOf(p, this.deps.probe.platform);
+    return k !== null && !this.foreign && k !== serverOf(this.deps.frontEnd, this.deps.probe.platform);
+  }
 
   private connect(kind: SourceKind, p: string, mode: 'write' | 'readOnly'): DatabaseSync { return openSource(kind, p, mode, this.deps.appVersion); }
 
@@ -157,6 +168,7 @@ export class LinkedSources {
     const risk = detectLocationRisk(p, this.deps.probe);
     const failed = (state: LinkState): SourceConn => ({ db: null, writable: false, state, path: p, risk });
     if (!row) return failed('cannotOpen');
+    if (this.blocked(p)) return failed('contentDisabled');
     if (row.kind !== 'basecraft' && row.kind !== 'sqlite' && row.kind !== 'access' && row.kind !== 'text' && row.kind !== 'excel') return failed('unsupportedKind');
     const kind = row.kind;
     if (!fs.existsSync(p)) return failed('missingFile');
@@ -281,7 +293,7 @@ export class LinkedSources {
    *  share makes it slow); the old copy is retired, not closed: this request may still be reading it. */
   open(sourceId: string, write: boolean): SourceConn {
     const c = this.conns.get(sourceId);
-    const valid = (e: Entry) => e.kind === ODBC || (fs.existsSync(e.path) && (e.kind === 'excel' ? isZip(e.path) : e.kind === 'access' || e.kind === 'text' ? this.fresh(sourceId, e) : true));
+    const valid = (e: Entry) => e.kind === ODBC || (!this.blocked(e.path) && fs.existsSync(e.path) && (e.kind === 'excel' ? isZip(e.path) : e.kind === 'access' || e.kind === 'text' ? this.fresh(sourceId, e) : true));
     if (c && valid(c)) return c;
     if (c && COPIES.includes(c.kind)) {
       this.conns.delete(sourceId);
@@ -306,7 +318,7 @@ export class LinkedSources {
     for (const s of sourceRows(this.front())) {
       if (s.kind !== 'excel') continue;
       const p = resolveSourcePath(s, this.deps.frontEnd);
-      if (!isZip(p)) continue;
+      if (this.blocked(p) || !isZip(p)) continue;
       let r: ReturnType<LinkedSources['stampOf']>;
       try { r = this.stampOf(s.id, p, 'excel'); } catch { continue; }
       if (!r.links.length || this.conns.get(s.id)?.stamp === r.stamp || this.failedFile.get(s.id) === r.stamp) continue;

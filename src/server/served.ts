@@ -6,6 +6,7 @@ import type { TableSummary } from '../shared/api';
 import { isActionDefinition } from '../shared/query/definition';
 import { exportSource as desktopExportSource, exportSpec, MAX_PAGE_ROWS, autoLookupRequest as desktopAutoLookup, cells, chartDataRequest as desktopChartData, bad, expectedValues, fieldFilters, lookupName, objectKind, objectKindOrAll, pageRequest, queryParams, queryRef as desktopQueryRef, relationsListOptions, resourceNamesArg, rowRef, rowRefs, sourcePageRequest, sourceRef as desktopSourceRef, sourceSaveRequest as desktopSaveRequest, uint } from '../main/ipc-validate';
 import type { ENTRY, SERVED } from './channels';
+import { MAX_ANSWER_BYTES } from '../main/db/read-cap';
 
 /** The data process of one browser session: `call` is the dispatcher's request (db-host/host.ts). */
 export interface Link { call(method: string, args: unknown[]): Promise<unknown> }
@@ -52,18 +53,18 @@ export const HANDLERS: Record<(typeof SERVED)[number], Handler> = {
   tablesDesign: (l, a) => l.call('tableDesign', [lookupName(a[0])]),
   tablesTestRules: (l, a) => l.call('testRules', [lookupName(a[0])]),
   rowsCount: (l, a) => l.call('count', [lookupName(a[0]), fieldFilters(a[1])]),
-  rowsPage: (l, a) => l.call('page', [lookupName(a[0]), webPageRequest(a[1])]),
+  rowsPage: (l, a) => l.call('page', [lookupName(a[0]), { ...webPageRequest(a[1]), maxBytes: MAX_ANSWER_BYTES }]),
   rowsLookup: (l, a) => l.call('lookup', [lookupName(a[0]), lookupName(a[1])]),
   attList: (l, a) => l.call('attachmentList', att(a[0], a[1], a[2])),
   attPreview: (l, a) => l.call('attachmentPreview', [...att(a[0], a[1], a[2]), uint(a[3])]),
-  attFaces: (l, a) => { const ids = rowRefs(a[2]); if (ids.length > 1000) throw new TypeError('bc:webRefused|tooMany'); return l.call('attachmentFaces', [lookupName(a[0]), lookupName(a[1]), ids]); },
+  attFaces: (l, a) => { const ids = rowRefs(a[2]); if (ids.length > 1000) throw new TypeError('bc:webRefused|tooMany'); return l.call('attachmentFaces', [lookupName(a[0]), lookupName(a[1]), ids, MAX_ANSWER_BYTES]); },
   relationsList: (l, a) => l.call('listRelations', [relationsListOptions(a[0])]),
   relationsLayout: (l) => l.call('relationsLayout', []),
   relationsCascadeChildren: (l, a) => l.call('cascadeChildren', [lookupName(a[0])]),
   objectsList: (l, a) => l.call('listObjects', [objectKindOrAll(a[0])]),
   objectsGet: async (l, a) => { const k = objectKind(a[0]); const o = (await l.call('getObject', [k, lookupName(a[1])])) as { definition: unknown }; return k === 'query' ? webQueryObject(o) : webObject(o); },
   sourcesDescribe: (l, a) => l.call('describeSource', [webSourceRef(a[0]), ...(a[1] === undefined ? [] : [queryParams(a[1])])]),
-  sourcesPage: (l, a) => l.call('pageSource', [webSourceRef(a[0]), sourcePageRequest(a[1])]),
+  sourcesPage: (l, a) => l.call('pageSource', [webSourceRef(a[0]), { ...sourcePageRequest(a[1]), maxBytes: MAX_ANSWER_BYTES }]),
   sourcesAutoLookup: (l, a) => l.call('autoLookup', autoLookupRequest(a[0], a[1])),
   chartsData: (l, a) => l.call('chartData', [chartDataRequest(a[0])]),
   queriesCancel: (l) => l.call('interrupt', []),

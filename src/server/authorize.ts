@@ -1,7 +1,7 @@
 // The authorization layer in front of every served call (G2): who may read what, from the published whitelist (src/shared/web-app.ts).
 // Deny by default; a name the account may not use answers `bc:notFound`, exactly as a name that does not exist (no probing). `guard` runs before the
 // Session is reached and returns the filter of the answer for the calls that list things. With no whitelist (`--dev true` only) everything served stays open.
-import type { ObjectKind, ObjectSummary, Relation, TableSummary } from '../shared/api';
+import { MAX_CRITERIA_CHARS, MAX_FILTERS, MAX_WHERE_CHARS, type ObjectKind, type ObjectSummary, type Relation, type TableSummary } from '../shared/api';
 import type { NavOptions } from '../shared/nav-view';
 import type { StartupOptions } from '../shared/startup';
 import { find, holds, type ExportFormat, type Roles, type WebApp } from '../shared/web-app';
@@ -117,14 +117,41 @@ export function guardOutput(app: WebApp | null, who: Principal, o: Output, expor
   return allowed.some((e) => e.columns === undefined) ? undefined : [...new Set(allowed.flatMap((e) => e.columns!))];
 }
 
+/** The text without its quoted texts, #dates# and [names] (each becomes a space), read once from left to right: the time follows the length. An opener with no closer stays as it is. */
+function bareText(t: string): string {
+  let out = '', from = 0, i = 0, noHash = false, noBracket = false;
+  while (i < t.length) {
+    const c = t[i]!;
+    let end = -1;
+    if (c === '"' || c === "'") {
+      // doubled quotes belong to the text; unclosed, the text ends at the first quote of the last doubled pair
+      let j = i + 1, pair = -1;
+      for (let k = t.indexOf(c, j); k >= 0; k = t.indexOf(c, j)) {
+        if (t[k + 1] === c) { pair = k; j = k + 2; continue; }
+        end = k + 1; break;
+      }
+      if (end < 0 && pair >= 0) end = pair + 1;
+    } else if (c === '#' && !noHash) { const k = t.indexOf('#', i + 1); if (k < 0) noHash = true; else end = k + 1; }
+    else if (c === '[' && !noBracket) { const k = t.indexOf(']', i + 1); if (k < 0) noBracket = true; else end = k + 1; }
+    if (end < 0) { i++; continue; }
+    out += `${t.slice(from, i)} `; from = i = end;
+  }
+  return out + t.slice(from);
+}
 /** Text a browser typed as a where condition or a filter criterion. The compiler reads only the source's own columns (no subquery, no domain
- *  function); this refuses them before it is reached, so a later compiler option cannot widen what a browser reads. Quoted text and [names] are ignored. */
+ *  function); this refuses them before it is reached, so a later compiler option cannot widen what a browser reads. Quoted text and [names] are ignored.
+ *  The length limit of the validators comes first: nothing reads a longer text. */
 const DOMAIN = /\bd(lookup|count|sum|avg|min|max|first|last|stdev|stdevp|var|varp)\s*\(/i;
-export function screenText(t: string): void {
-  const bare = t.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'|#[^#]*#|\[[^\]]*\]/g, ' ');
+export function screenText(t: string, max = MAX_WHERE_CHARS): void {
+  if (t.length > max) invalid('condition too long');
+  const bare = bareText(t);
   if (/\b(select|insert|update|delete|union|attach|pragma)\b/i.test(bare) || DOMAIN.test(bare)) invalid('subquery or domain function in a condition');
 }
-const screenFilters = (f: unknown): void => { if (Array.isArray(f)) for (const x of f) if (isObj(x)) screenText(str(x.criteria)); };
+const screenFilters = (f: unknown): void => {
+  if (!Array.isArray(f)) return;
+  if (f.length > MAX_FILTERS) invalid('too many filters');
+  for (const x of f) if (isObj(x)) screenText(str(x.criteria), MAX_CRITERIA_CHARS);
+};
 
 /** Throws Refused when the call is not allowed; else the filter of its answer, if any. */
 export function guard(app: WebApp | null, who: Principal, ch: Served | Entered, a: unknown[], resources: ReadonlySet<string> | null = null, bound: Bound | null = null): Post | undefined {

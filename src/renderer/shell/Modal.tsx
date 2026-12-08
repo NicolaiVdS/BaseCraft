@@ -99,7 +99,7 @@ export function useErrorDialog(): (e: unknown) => Promise<void> {
   return useCallback(async (e: unknown) => {
     const code = bcErrorCode(e);
     if (code === 'hostCrashed') return; // the shell's single notice says it (App: onHostCrashed)
-    if (code === 'contentDisabled') contentBlocked(); // the message points at the security bar: a dismissed one comes back
+    if (code === 'contentDisabled' || /bc:linkUnavailable\|contentDisabled\|/.test(e instanceof Error ? e.message : String(e))) contentBlocked(); // the message points at the security bar: a dismissed one comes back
     if (code === 'cancelled' && cancelledShown) return cancelledShown;
     const m = errorMessage(e);
     const shown = modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: m.key, params: m.params, buttons: ['ok'] }).then(() => {});

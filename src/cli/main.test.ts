@@ -78,6 +78,14 @@ describe('attachments', () => {
     expect(fs.readdirSync(out).sort()).toEqual(['a.txt', 'b.bin']);
     const errs: string[] = [];
     expect(await run(['attachments', p, 'Clients', 'Pieces', '2', '--extract', out], { out: () => {}, err: (s) => errs.push(s) })).toBe(1);   // never over a file
+    // two stored names that are the same once cleaned: numbered, the run does not stop
+    const raw = new DatabaseSync(p); registerFunctions(raw);
+    raw.prepare('INSERT INTO bc_attachments (set_id, name, type, data, created) SELECT set_id, ?, ?, ?, ? FROM bc_attachments LIMIT 1').run('..\\..\\same.txt', 'txt', Uint8Array.from([7]), 'now');
+    raw.prepare('INSERT INTO bc_attachments (set_id, name, type, data, created) SELECT set_id, ?, ?, ?, ? FROM bc_attachments LIMIT 1').run('same.txt', 'txt', Uint8Array.from([8]), 'now');
+    raw.close();
+    const out2 = out + '2';
+    expect((await json('Clients', 'Pieces', '2', '--extract', out2)).code).toBe(0);
+    expect(fs.readdirSync(out2).sort()).toEqual(['a.txt', 'b.bin', 'same (2).txt', 'same.txt']);
     expect(await run(['attachments', p, 'Clients', 'Nom'], { out: () => {}, err: (s) => errs.push(s) })).toBe(1);
     expect(errs.join('')).toContain('not an Attachment field');
     expect(await run(['attachments', p, 'Clients'], { out: () => {}, err: () => {} })).toBe(2);

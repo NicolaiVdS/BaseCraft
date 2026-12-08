@@ -801,6 +801,7 @@
       "invalidQuery_crosstabHeadingTotal": "O “Título de Coluna” de uma consulta de referência cruzada deve ter “Agrupar por” na linha Total.",
       "invalidQuery_crosstabNone": "Uma coluna “(não mostrado)” de uma consulta de referência cruzada deve ter “Onde” na linha Total; escolha sua função na linha Referência Cruzada.",
       "linkUnavailable_needsPassword": "Este banco de dados Access é protegido por senha: {{detail}}",
+      "linkUnavailable_contentDisabled": "O arquivo vinculado {{detail}} está em outro computador. Clique em \"Habilitar conteúdo\" na barra de segurança para abri-lo.",
       "linkUnavailable_needsLogin": "Login cancelado: as tabelas vinculadas de {{detail}} não estão disponíveis.",
       "linkUnavailable_cannotConnect": "Não é possível acessar o servidor {{detail}}. Verifique o nome do servidor, a porta e a rede.",
       "odbc_failed": "A origem ODBC comunicou um erro: {{detail}}",
@@ -970,7 +971,12 @@
       "font": "Fonte",
       "fontSize": "Tamanho da fonte",
       "colors": "Cores",
-      "format": "Formato"
+      "format": "Formato",
+      "lineWeight": "Espessura da linha",
+      "lineType": "Tipo de linha",
+      "hairline": "Linha ultrafina",
+"sizeLimits": "Digite um número inteiro de {{min}} a {{max}}.",
+"fontLength": "O nome de uma fonte tem no máximo {{max}} caracteres."
     },
     "cond": {
       "empty": "Sem regras. Adicione uma para formatar este controle de acordo com o seu valor.",
@@ -980,6 +986,7 @@
       "add": "Nova Regra",
       "invalid": "Regra {{n}}: não é possível ler a expressão.",
       "noColor": "Sem cor",
+"needOne": "Selecione exatamente uma caixa de texto ou caixa de combinação para definir a formatação condicional.",
       "op": {
         "between": "O valor do campo está entre",
         "equal": "O valor do campo é igual a",
@@ -3913,6 +3920,7 @@
       "cannotOpen": "Não é possível ler o arquivo",
       "unsupportedKind": "Origem não compatível",
       "needsPassword": "Senha necessária",
+      "contentDisabled": "Habilite o conteúdo para abrir este arquivo",
       "syncedFolder": "Pasta sincronizada: somente leitura",
       "needsLogin": "Login necessário",
       "cannotConnect": "Servidor inacessível",
@@ -4173,6 +4181,9 @@
       "macroReport": "A macro “{{name}}” abre o relatório “{{detail}}”, que não está publicado.",
       "pythonFiles": "O módulo “{{name}}” parece usar ficheiros, o que a web não consegue fazer.",
       "systemTable": "A consulta “{{name}}” lê uma tabela do sistema ({{detail}}), que contém o design de todos os objetos e os parâmetros do servidor: a web a recusa.",
+      "fileLink": "“{{name}}” lê {{detail}}, uma tabela vinculada a um arquivo: o servidor web não lê arquivos vinculados. Converta-a primeiro em tabela local (Converter em Tabela Local).",
+      "dataFileOutside": "“{{name}}” lê {{detail}}, uma tabela vinculada a um arquivo de dados do BaseCraft que não está ao lado da base: o servidor web só lê um arquivo de dados na pasta da base servida ou abaixo dela. Coloque o arquivo de dados ao lado da base.",
+      "dataFile": "“{{name}}” lê {{detail}}, uma tabela vinculada a um arquivo de dados do BaseCraft: no servidor web o arquivo de dados deve estar na pasta da base publicada ou abaixo dela. Coloque-o ao lado da base.",
       "actionRoles": "A consulta de ação \"{{name}}\" pode ser executada por perfis que não podem escrever \"{{detail}}\" diretamente: os seus perfis são o privilégio.",
       "actionPassThrough": "A consulta de ação \"{{name}}\" é uma consulta direta: executa SQL nativo tal como está, pelo que os seus perfis são o privilégio.",
       "pythonSql": "O módulo “{{name}}” parece executar texto SQL, que a web recusa."

@@ -16,6 +16,7 @@ import { api } from '../../bridge';
 import { ArrangePopup, Designer, FormatPopup, LayoutPopupMenu, type CanvasProps, type ToolState } from '../../designer/Designer';
 import { clipboardCommands, clipContext, pasteEnabled, subscribeClip } from '../../designer/designer-clipboard';
 import { designerCommands, historyCommands, historyStates, selectedCount, subObjectOf, type ArrangeMenu } from '../../designer/designer-commands';
+import { FormatBoxes } from '../../designer/FormatBoxes';
 import { formatCommands, type FormatPopupId } from '../../designer/format-commands';
 import { layoutCommands, layoutKey, type LayoutPopup } from '../../designer/layout-commands';
 import { deleteKeyAllowed } from '../../designer/delete-guard';
@@ -445,7 +446,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
   // L3 : mode Page éteint quand AllowLayoutView vaut false (la valeur en cours de modification compte) ; le volet Regrouper est
   // masqué en mode Page, son bouton n'y est donc pas enfoncé
   useBaseOptions();   // Enable Layout View can change while the view is open
-  const states = JSON.stringify({ ...reportDesignStates(state.doc, grouping && tab.mode !== 'layout'), ...historyStates(state), subreportInNewWindow: { enabled: subObjectOf(state) !== null }, conditionalFormatting: { enabled: conditionTarget(state) !== null }, formatPainter: painter.cmdState, paste: { enabled: pasteable }, viewLayout: { enabled: allowsLayout(state.doc, 'report') }, showMargins: { enabled: true, active: showMargins } });
+  const states = JSON.stringify({ ...reportDesignStates(state.doc, grouping && tab.mode !== 'layout'), ...historyStates(state), subreportInNewWindow: { enabled: subObjectOf(state) !== null }, conditionalFormatting: { enabled: conditionTarget(state) !== null, tip: conditionTarget(state) !== null ? undefined : t('designer.cond.needOne') }, formatPainter: painter.cmdState, paste: { enabled: pasteable }, viewLayout: { enabled: allowsLayout(state.doc, 'report') }, showMargins: { enabled: true, active: showMargins } });
   useEffect(() => (behind ? undefined : registerCommandStates(tab.id, JSON.parse(states))), [tab.id, behind, states]);
 
   // un champ de la Liste des champs : au point de dépôt, ou sous le contrôle le plus bas du Détail
@@ -533,6 +534,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
       {themesOpen && <ThemeGallery kind="report" dispatch={guarded} appDispatch={dispatch} onClose={closeThemes} readOnly={readOnly} />}
       {colorsOpen && <ColorsGallery kind="report" appDispatch={dispatch} dispatch={guarded} onClose={closeColors} readOnly={readOnly} />}
       {fontsOpen && <FontsGallery kind="report" appDispatch={dispatch} dispatch={guarded} onClose={closeFonts} readOnly={readOnly} />}
+      <FormatBoxes tabId={tab.id} behind={behind} state={state} dispatch={guarded} sectionLabel={host.sectionLabel} />
       {formatMenu && <FormatPopup id={formatMenu} state={state} dispatch={guarded} docKind="report" sectionLabel={host.sectionLabel} onClose={closeFormatMenu} readOnly={readOnly} />}
       {pageMenu && <PageSetupMenu menu={pageMenu} page={readReport(state.doc, []).page} onClose={closePageMenu}
         onPick={(v) => (v === 'custom' ? void cmds.current.pageSetupDialog() : setup(v))} />}

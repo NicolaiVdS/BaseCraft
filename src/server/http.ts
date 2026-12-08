@@ -14,7 +14,8 @@ import { BrowserSession, type BrowserSessionOptions } from './browser-session';
 import type { Accounts } from './accounts';
 import type { Audit, AuditEvent } from './audit';
 import type { Principal } from './authorize';
-import { Bucket, LoginThrottle } from './limits';
+import { Bucket, LoginThrottle, ipBucket } from './limits';
+import { Budget, DEFAULT_BUDGET, Outbox, SLICE, Stall } from './send-budget';
 import net from 'node:net';
 import { accountKey } from './accounts';
 import { LOGIN_JS, loginPage } from './login-page';
@@ -64,6 +65,10 @@ export interface WebServerOptions extends Omit<BrowserSessionOptions, 'refreshSe
   tls?: { key: string; cert: string };
   /** A browser write went through (G8: the desktop window is told, as the other browsers are). */
   onWrite?: () => void;
+  /** What may wait in memory to be sent (send-budget.ts): bytes for the whole server (96 MB), for one account (32 MB), and what a call that has not been computed yet is counted for (16 MB). */
+  budget?: Partial<typeof DEFAULT_BUDGET>;
+  /** Seconds without one slice taken by a browser, while some wait for it, before its connection is closed (60). */
+  stallSeconds?: number;
   /** Seconds a client has to send its request headers (15), the whole request (60), and an idle connection is kept (5). */
   headersTimeoutSeconds?: number;
   requestTimeoutSeconds?: number;
@@ -79,6 +84,26 @@ const WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; co
 export const MAX_MESSAGE_BYTES = 1024 * 1024; // G1 carries reads only; G3 raises it for uploads on their own route
 export const MAX_PENDING_CALLS = 32; // per socket
 export const MAX_SOCKETS = 10; // per login
+export const MAX_QUEUED_CALLS = 64; // calls of one account waiting for room in the send budget
+export const MAX_DOWNLOADS = 4; // HTTP downloads at once per login
+/** The calls whose answers can be large: they wait for room in the budget before they are computed. */
+/** What an answer of this call is counted for before it is computed: the rows it asks for (2 KB each, as a guide), or a size by kind. A small one does not wait behind large ones. */
+const rowBytes = new Map<string, number>(); // what a row of a table weighed in its last answers (the largest, slowly forgotten): 64 KB until one was seen
+const learning = new Map<string, Promise<void>>(); // the first page asked of a table nobody has weighed: the others wait for its answer, so a wrong guess is made once
+const sourceOf = (args: unknown): string => { const s = Array.isArray(args) ? args[0] : undefined; return typeof s === 'string' ? s : s && typeof s === 'object' ? `${(s as { kind?: unknown }).kind}:${(s as { name?: unknown }).name}` : ''; };
+const learn = (ch: string, args: unknown, value: unknown, bytes: number): void => {
+  const rows = (value as { rows?: unknown[] } | null)?.rows;
+  if ((ch !== 'rowsPage' && ch !== 'sourcesPage') || !Array.isArray(rows) || !rows.length) return;
+  const k = sourceOf(args), was = rowBytes.get(k) ?? 0;
+  if (rowBytes.size > 2000) rowBytes.clear();
+  rowBytes.set(k, Math.max(bytes / rows.length, was * 0.8));
+};
+const expected = (ch: string, args: unknown, cap = DEFAULT_BUDGET.reserve): number => {
+  const a = Array.isArray(args) ? args : [];
+  if (ch === 'rowsPage' || ch === 'sourcesPage') { const r = a[1] as { limit?: unknown } | null | undefined; const n = r && typeof r === 'object' && typeof r.limit === 'number' && r.limit >= 0 ? Math.floor(r.limit) : 1000; return Math.min(cap, Math.max(64 * 1024, n * 1.6 * (rowBytes.get(sourceOf(args)) ?? 65536) /* the rows in memory weigh more than their text */)); }
+  return ch === 'attFaces' || ch === 'attPreview' || ch === 'resourcesGet' ? 4 * 1024 ** 2 : 2 * 1024 ** 2;
+};
+const HEAVY = new Set(['rowsPage', 'sourcesPage', 'rowsLookup', 'chartsData', 'attPreview', 'attFaces', 'objectsGet', 'sourcesAutoLookup', 'resourcesGet']);
 /** The page's policy, also set as a header (the meta tag cannot give frame-ancestors). `unsafe-inline` styles: the renderer sets style attributes. */
 export const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -92,6 +117,8 @@ interface Entry {
   pw?: string;
   session?: Promise<BrowserSession>; idle?: ReturnType<typeof setTimeout>;
   sockets: Set<WebSocket>; bucket: Bucket; limitedAt: number;
+  /** HTTP downloads under way for this login, and the ones waiting for their turn. */
+  downloads: number; downloadWaiters: (() => void)[];
   /** A download (PDF, export) is being built for this login: one at a time. */
   output?: boolean;
 }
@@ -109,16 +136,37 @@ export function createWebServer(o: WebServerOptions): WebServer {
   const idleMs = (o.sessionIdleSeconds ?? 1800) * 1000, maxMs = (o.sessionMaxSeconds ?? 43200) * 1000;
   const maxPerUser = o.maxPerUser ?? 3, maxSessions = o.maxSessions ?? 64;
   const throttle = new LoginThrottle(now);
+  const budget = new Budget({ ...DEFAULT_BUDGET, ...o.budget }, now), stall = new Stall(now, (o.stallSeconds ?? 60) * 1000);
   let pendingLogins = 0;
   const seenAudit = new Map<string, number>();
+  /** Refused sign-ins: the first ten of each kind from one address in a minute, and the first sixty from all addresses together, are written one by one; every other one of that minute is counted
+   *  (a line the ten-second rule drops counts too) in one `audit.summary` line per address (and one for the rest, `ip: '*'`): kind, address, how many. The name typed is the visitor's own, so
+   *  it cannot tell two sources apart. What a signed-in account does, the sign-ins that worked and every change are never held back. */
+  type Quota = { at: number; written: number; held: number; ev: string; ip: string };
+  const quota = new Map<string, Quota>();
+  const SUMMED = new Set(['login.failed', 'login.blocked']), PER_ADDRESS = 10, ALL_ADDRESSES = 60, EVERYONE = 'login.refused|*';
+  const summarise = (k: string, q: Quota) => { quota.delete(k); if (q.held > 0) o.audit?.log({ ev: 'audit.summary', of: q.ev, n: q.held, seconds: 60, ip: q.ip }); };
+  const flushQuota = () => { for (const [k, q] of [...quota]) if (now() - q.at >= 60_000) summarise(k, q); };
+  const quotaOf = (k: string, ev: string, ip: string): Quota => {
+    let q = quota.get(k);
+    if (q && now() - q.at >= 60_000) { summarise(k, q); q = undefined; }
+    if (!q) { if (quota.size > 5000) quota.clear(); quota.set(k, q = { at: now(), written: 0, held: 0, ev, ip }); }
+    return q;
+  };
   /** A refusal repeated by the same account within 10 s is written once (a loop in a hostile page cannot fill the disk). */
   const audit = (e: AuditEvent) => {
+    let duplicate = false;
     if (e.ev === 'refused' || e.ev === 'login.blocked' || e.ev === 'rate.limited') {
       const k = `${e.ev}|${e.user}|${e.ip ?? ''}|${e.ch}|${e.what}`, t = now();
-      if ((seenAudit.get(k) ?? 0) > t - 10_000) return;
-      if (seenAudit.size > 5000) seenAudit.clear();
-      seenAudit.set(k, t);
+      duplicate = (seenAudit.get(k) ?? 0) > t - 10_000;
+      if (!duplicate) { if (seenAudit.size > 5000) seenAudit.clear(); seenAudit.set(k, t); }
     }
+    if (SUMMED.has(e.ev)) {
+      const ip = ipBucket(e.ip ?? '?'), q = quotaOf(`${e.ev}|${ip}`, e.ev, ip), all = quotaOf(EVERYONE, 'login.refused', '*');
+      if (duplicate || q.written >= PER_ADDRESS) { q.held++; return; }
+      if (all.written >= ALL_ADDRESSES) { all.held++; return; }
+      q.written++; all.written++;
+    } else if (duplicate) return;
     o.audit?.log(e);
   };
   /** The client's address: the socket's, or behind trusted proxies the entry of X-Forwarded-For `trustProxyHops` from the right (the ones to its left are the client's own claim). */
@@ -159,7 +207,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     await (await e.session?.catch(() => null))?.close();
   };
   /** Expired logins go, with their data process and sockets (a cookie nobody sends again would otherwise keep one for ever). */
-  const sweep = async () => { for (const [id, e] of [...entries]) if (expired(e)) { audit({ ev: 'session.expired', user: e.principal.user }); await drop(id); } throttle.sweep(); };
+  const sweep = async () => { for (const [id, e] of [...entries]) if (expired(e)) { audit({ ev: 'session.expired', user: e.principal.user }); await drop(id); } throttle.sweep(); flushQuota(); };
   const sweeper = setInterval(() => { void sweep(); }, (o.sweepSeconds ?? 60) * 1000);
   sweeper.unref();
   let pdfActive = 0;
@@ -193,7 +241,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     const mine = [...entries].filter(([, e]) => accountKey(e.principal.user) === accountKey(user)).sort((a, b) => a[1].created - b[1].created);
     for (const [id] of mine.slice(0, Math.max(0, mine.length - maxPerUser + 1))) void drop(id);
     const id = crypto.randomBytes(32).toString('hex');
-    entries.set(id, { principal, pw, ip: ipOf(req), created: now(), last: now(), session, sockets: new Set(), bucket: new Bucket(o.callsPerSecond ?? 50, (o.callsPerSecond ?? 50) * 2, now), limitedAt: 0 });
+    entries.set(id, { principal, pw, ip: ipOf(req), created: now(), last: now(), session, sockets: new Set(), bucket: new Bucket(o.callsPerSecond ?? 50, (o.callsPerSecond ?? 50) * 2, now), limitedAt: 0, downloads: 0, downloadWaiters: [] });
     const cookie = `${cookieName(req)}=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(maxMs / 1000)}${https(req) ? '; Secure' : ''}`;
     if (location) res.writeHead(303, headers({ location, 'cache-control': 'private, no-store', 'set-cookie': cookie })), res.end();
     else json(res, 200, { ok: true, user }, { 'set-cookie': cookie });
@@ -229,15 +277,23 @@ export function createWebServer(o: WebServerOptions): WebServer {
     const session = await e.session?.catch(() => undefined);
     if (!session) return json(res, 409, { error: 'bc:serverError|connection|No session' });
     if (!e.bucket.take()) return json(res, 429, { error: 'bc:serverError|rateLimited|Too many calls, slow down' });
+    if (!(await outgoing(res, e))) return res.writableEnded || res.destroyed ? undefined : json(res, 429, { error: 'bc:serverError|busy|Too many downloads at once' });
+    // room for the file (its size, as the row says it) before it is read
+    let size = 0;
+    try { size = await session.attachmentBytes(parts[0], parts[1], rowid, /^\d{1,15}$/.test(parts[3]!) ? Number(parts[3]) : -1); } catch (err) { return json(res, err instanceof Error && err.message === 'bc:notFound' ? 404 : 400, { error: failure(err) }); }
+    const release = await budget.acquire(accountKey(e.principal.user), Math.max(64 * 1024, size), 600_000);
+    if (!release) return res.writableEnded || res.destroyed ? undefined : json(res, 429, { error: 'bc:serverError|busy|Too many downloads at once' });
     try {
       {
         const f = await session.downloadAttachment(parts[0], parts[1], rowid, /^\d{1,15}$/.test(parts[3]!) ? Number(parts[3]) : -1);
         res.writeHead(200, headers({ 'content-type': 'application/octet-stream', 'content-length': String(f.data.byteLength), 'cache-control': 'private, no-store',
           'content-disposition': contentDisposition(f.name), 'content-security-policy': 'sandbox' }));
-        res.end(Buffer.from(f.data.buffer, f.data.byteOffset, f.data.byteLength));
+        const sending = sendBuffer(res, e, Buffer.from(f.data.buffer, f.data.byteOffset, f.data.byteLength));
+        release(); // the bytes are counted as they wait to leave: the room kept for the file is given back
+        await sending;
         return;
       }
-    } catch (err) { json(res, err instanceof Error && err.message === 'bc:notFound' ? 404 : 400, { error: failure(err) }); }
+    } catch (err) { json(res, err instanceof Error && err.message === 'bc:notFound' ? 404 : 400, { error: failure(err) }); } finally { release(); } // (release gives back once)
   };
 
   /** The status and body of a failed download: a refusal of the whitelist is the 404 of a name that does not exist (no probing), a `bc:webRefused` one 403, a busy one 429. */
@@ -274,6 +330,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     if (!rate.take()) { audit({ ev: 'rate.limited', user: e.principal.user, what: 'downloads' }); return json(res, 429, { error: 'bc:serverError|rateLimited|Too many downloads, slow down' }); }
     const max = isPdf ? lim.maxHtmlBytes + 4096 : 65536;
     if (Number(req.headers['content-length'] ?? 0) > max) { audit({ ev: 'refused', user: e.principal.user, ch: isPdf ? 'report.pdf' : 'export', what: 'body too large' }); req.resume(); return json(res, 413, { error: 'bc:webRefused|tooLarge' }); } // the body is read and dropped (never kept) so the browser sees the answer, not a broken connection; the request timeout bounds it
+    if (!(await outgoing(res, e))) { req.resume(); return res.destroyed ? undefined : json(res, 429, { error: 'bc:serverError|busy|Too many downloads at once' }); }
     const body = await readJson(req, max); // the body first: a slow upload holds no place
     if (!body) return json(res, 400, { error: 'bc:invalidArgument' });
     if (!(await place(key, isPdf))) return json(res, 429, { error: 'bc:serverError|busy|Too many downloads at once' });
@@ -285,11 +342,14 @@ export function createWebServer(o: WebServerOptions): WebServer {
         session.authorizePdf(report); // before anything else about the document: a report the account may not print is notFound
         if (!o.pdf) return json(res, 503, { error: 'bc:webRefused|noPdf' }); // the browser prints itself (shim)
         if (html.length > lim.maxHtmlBytes || oversizedPicture(html, lim.maxImageBytes)) { audit({ ev: 'refused', user: e.principal.user, ch: 'report.pdf', what: `too large ${report}` }); return json(res, 413, { error: 'bc:webRefused|tooLarge' }); }
-        const pdf = await o.pdf.render({ html: sanitizeReportHtml(html), landscape: body.landscape });
+        const room = await budget.acquire(accountKey(e.principal.user), budget.max.reserve, 600_000); // the document is held while Chromium makes it
+        if (!room) return json(res, 429, { error: 'bc:serverError|busy|Too many downloads at once' });
+        let pdf: Buffer;
+        try { pdf = await o.pdf.render({ html: sanitizeReportHtml(html), landscape: body.landscape }); } finally { room(); }
         session.pdfDone(report, pdf.length);
         res.writeHead(200, headers({ 'content-type': 'application/pdf', 'content-length': String(pdf.length), 'cache-control': 'private, no-store',
           'content-disposition': contentDisposition(pdfFileName(report)), 'content-security-policy': 'sandbox' }));
-        res.end(pdf);
+        await sendBuffer(res, e, pdf);
         return;
       }
       const f = await session.exportFile(body);
@@ -300,6 +360,10 @@ export function createWebServer(o: WebServerOptions): WebServer {
       const done = f.cleanup;
       cleanup = undefined;
       const rs = fs.createReadStream(f.path);
+      const w = { waiting: () => res.writableNeedDrain, progress: now(), cut: () => { audit({ ev: 'rate.limited', user: e.principal.user, what: 'unread download' }); res.destroy(); } }; // streamed: nothing held, a browser that reads nothing is cut
+      const unwatch = stall.add(w);
+      res.on('drain', () => { w.progress = now(); }); rs.on('data', () => { w.progress = now(); });
+      res.once('close', unwatch);
       res.once('close', () => { rs.destroy(); void done(); });
       rs.on('error', () => res.destroy());
       rs.pipe(res);
@@ -404,6 +468,41 @@ export function createWebServer(o: WebServerOptions): WebServer {
   const server: http.Server = o.tls ? nodeHttps.createServer({ ...timeouts, key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2' }, onRequest) as unknown as http.Server : http.createServer(timeouts, onRequest);
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+  const watcher = setInterval(() => stall.sweep(), 1000);
+  watcher.unref();
+  /** The one place where the server writes to a WebSocket (answers, pushes, announcements): its outbox (send-budget.ts) gives the socket one slice at a time and counts what waits. */
+  const outboxes = new WeakMap<WebSocket, Outbox>();
+  const sendTo = (ws: WebSocket, text: string) => { if (ws.readyState === ws.OPEN) outboxes.get(ws)?.send(text); };
+  /** An HTTP answer that leaves the server: counted for the login (4 at once; a page with a dozen pictures asks for a dozen, the others wait for their turn, up to a minute), cut when the socket
+   *  takes nothing. False: too many are waiting, or none came free in time. */
+  const outgoing = (res: http.ServerResponse, e: Entry): Promise<boolean> => new Promise((resolve) => {
+    const take = () => { e.downloads++; res.once('close', () => { e.downloads--; while (e.downloads < MAX_DOWNLOADS && e.downloadWaiters.length) e.downloadWaiters.shift()!(); }); resolve(true); };
+    if (e.downloads < MAX_DOWNLOADS) return take();
+    if (e.downloadWaiters.length >= 64) return resolve(false);
+    const go = () => { clearTimeout(timer); res.off('close', leave); take(); };
+    const leave = () => { clearTimeout(timer); const i = e.downloadWaiters.indexOf(go); if (i >= 0) e.downloadWaiters.splice(i, 1); resolve(false); };
+    const timer = setTimeout(leave, 60_000);
+    res.once('close', leave);
+    e.downloadWaiters.push(go);
+  });
+  /** A buffer for a browser, given to the socket one slice at a time (a slice is written when the one before was taken); what is not given yet is counted in the budget of the account. A browser that
+   *  takes no slice for a minute is cut. */
+  const sendBuffer = (res: http.ServerResponse, e: Entry, buf: Buffer): Promise<void> => new Promise((resolve) => {
+    const account = accountKey(e.principal.user);
+    let left = buf.byteLength, at = 0, closed = false;
+    budget.hold(account, left);
+    const w = { waiting: () => true, progress: now(), cut: () => { audit({ ev: 'rate.limited', user: e.principal.user, what: 'unread download' }); res.destroy(); } };
+    const unwatch = stall.add(w);
+    res.once('close', () => { closed = true; unwatch(); budget.free(account, left); left = 0; resolve(); });
+    const next = () => {
+      if (closed) return;
+      if (at >= buf.byteLength) return void res.end();
+      const piece = buf.subarray(at, at + SLICE);
+      at += piece.byteLength;
+      res.write(piece, () => { w.progress = now(); if (!closed) { budget.free(account, piece.byteLength); left -= piece.byteLength; } next(); });
+    };
+    next();
+  });
   server.on('upgrade', (req, socket, head) => {
     const refuse = (code: number) => { socket.write(`HTTP/1.1 ${code} Refused\r\nConnection: close\r\n\r\n`); socket.destroy(); };
     const id = cookieOf(req, cookieName(req));
@@ -424,7 +523,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
   function connection(ws: WebSocket, id: string, e: Entry, acceptLanguage: string | undefined, ip: string): void {
     clearTimeout(e.idle);
     e.sockets.add(ws);
-    const push = (ch: string, value: unknown) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ push: ch, value })); };
+    const push = (ch: string, value: unknown) => sendTo(ws, JSON.stringify({ push: ch, value }));
     let closed = false, attached: BrowserSession | undefined, inflight = 0;
     const detach = (s: BrowserSession) => {
       s.sockets.delete(push);
@@ -435,7 +534,10 @@ export function createWebServer(o: WebServerOptions): WebServer {
     };
     ws.on('error', () => undefined); // a message over the limit or a broken frame ends this socket (close follows), never the server
     // the close handler comes first: a socket that closes while the base opens must not be attached afterwards
-    ws.on('close', () => { closed = true; e.sockets.delete(ws); if (attached) detach(attached); });
+    const account = accountKey(e.principal.user), stop = new AbortController(), out = new Outbox(ws, account, budget, now);
+    outboxes.set(ws, out);
+    const unwatch = stall.add({ waiting: () => out.waiting(), get progress() { return out.progress; }, cut: () => { audit({ ev: 'rate.limited', user: e.principal.user, what: 'unread data' }); ws.terminate(); } });
+    ws.on('close', () => { closed = true; stop.abort(); unwatch(); out.close(); e.sockets.delete(ws); if (attached) detach(attached); });
     const crashed = () => { e.session = undefined; if (o.mode === 'database') void drop(id); else for (const w of e.sockets) w.close(1011, 'session ended'); };
     if (!e.session && o.mode === 'database') return void ws.close(4401, 'signed out'); // the data process is gone and its password with it
     e.session ??= BrowserSession.open({ ...sessionOptions(e.principal, crashed, ip), region: browserRegion(acceptLanguage, o.region) }, id, o.login);
@@ -454,7 +556,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
       let m: { id?: unknown; ch?: unknown; args?: unknown };
       try { m = JSON.parse(String(data)); } catch { return void ws.close(1003); }
       if (typeof m !== 'object' || m === null || Array.isArray(m) || typeof m.id !== 'number' || typeof m.ch !== 'string') return void ws.close(1003);
-      const reply = (r: object) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ id: m.id, ...r })); };
+      const reply = (r: object) => sendTo(ws, JSON.stringify({ id: m.id, ...r }));
       if (expired(e)) { audit({ ev: 'session.expired', user: e.principal.user }); void drop(id); return; }
       if (revoked(e)) { audit({ ev: 'session.revoked', user: e.principal.user }); void drop(id); return; }
       e.last = now();
@@ -463,11 +565,25 @@ export function createWebServer(o: WebServerOptions): WebServer {
         return reply({ ok: false, message: 'bc:serverError|rateLimited|Too many calls, slow down' });
       }
       if (inflight >= MAX_PENDING_CALLS) return reply({ ok: false, message: 'bc:serverError|busy|Too many calls at once' });
+      if (HEAVY.has(m.ch) && budget.queued(account) >= MAX_QUEUED_CALLS) return reply({ ok: false, message: 'bc:serverError|busy|Too many calls at once' });
       inflight++;
+      let release: (() => void) | null = null, learned: (() => void) | undefined;
       try {
+        if (m.ch === 'rowsPage' || m.ch === 'sourcesPage') {
+          const k = sourceOf(m.args);
+          for (let prior = learning.get(k); prior && !rowBytes.has(k); prior = learning.get(k)) await prior;
+          if (!rowBytes.has(k)) { let done = () => undefined as void; learning.set(k, new Promise<void>((r) => { done = r; })); learned = () => { learning.delete(k); done(); }; }
+        }
+        if (HEAVY.has(m.ch)) { // room for its answer first: a call that would fill the budget waits before it is computed
+          release = await budget.acquire(account, expected(m.ch, m.args), 600_000, stop.signal);
+          if (!release) { if (!stop.signal.aborted) reply({ ok: false, message: 'bc:serverError|busy|Too many calls at once' }); return; }
+        }
         const session = await opening;
-        reply({ ok: true, value: (await session.call(m.ch as string, m.args as unknown[])) ?? null });
-      } catch (err) { reply({ ok: false, message: failure(err) }); } finally { inflight--; }
+        const value = (await session.call(m.ch as string, m.args as unknown[])) ?? null;
+        const text = JSON.stringify({ id: m.id, ok: true, value });
+        learn(m.ch as string, m.args, value, text.length);
+        sendTo(ws, text);
+      } catch (err) { reply({ ok: false, message: failure(err) }); } finally { learned?.(); release?.(); inflight--; }
     });
   }
 
@@ -476,7 +592,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     /** The signed-in accounts with a data session open or a tab connected (the desktop's panel). */
     sessions: () => [...entries.values()].map((e) => ({ user: e.principal.user, ip: e.ip, since: e.created, last: e.last, tabs: e.sockets.size })),
     /** A push to every connected tab (G8: `serverStopping`). */
-    announce: (ch: string, value: unknown = null) => { for (const e of entries.values()) for (const w of e.sockets) if (w.readyState === w.OPEN) w.send(JSON.stringify({ push: ch, value })); },
+    announce: (ch: string, value: unknown = null) => { for (const e of entries.values()) for (const w of e.sockets) sendTo(w, JSON.stringify({ push: ch, value })); },
     /** The data changed under every session (the desktop wrote): the browsers refresh. */
     changed: () => { for (const e of entries.values()) void e.session?.then((s) => s.changed(), () => undefined); },
     /** The desktop's state moved (read-only, content...): the tabs are told. */
@@ -484,7 +600,8 @@ export function createWebServer(o: WebServerOptions): WebServer {
     stateChanged: () => { for (const e of entries.values()) void e.session?.then((s) => s.stateChanged(), () => undefined); },
     listen: () => new Promise((resolve, reject) => { server.once('error', reject); server.listen(o.port, o.host, () => { server.off('error', reject); resolve((server.address() as AddressInfo).port); }); }),
     close: async () => {
-      clearInterval(sweeper);
+      clearInterval(sweeper); clearInterval(watcher);
+      for (const [k, q] of [...quota]) summarise(k, q);
       for (const c of wss.clients) c.terminate();
       await Promise.all([...entries.keys()].map(drop));
       await new Promise<void>((r) => { server.close(() => r()); server.closeAllConnections(); });
@@ -509,7 +626,7 @@ export function failure(e: unknown): string {
     console.error(m);
     return `bc:serverError|${code}|${rest.length ? 'see the server log' : ''}`;
   }
-  if (m.startsWith('bc:') || (e instanceof Error && e.name === 'ReadOnlyError')) return m;
+  if (m.startsWith('bc:') || (e instanceof Error && e.name === 'ReadOnlyError')) return m.split('|').map((p, i) => (i > 0 && /[\\/]/.test(p) ? '' : p)).join('|'); // a path of the server never reaches a browser
   console.error(e);
   return 'bc:serverError|internal|Internal server error';
 }

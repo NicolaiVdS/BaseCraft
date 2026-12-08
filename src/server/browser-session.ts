@@ -15,6 +15,7 @@ import { guard, guardLookup, guardOutput, guardSave, Refused, type Bound, type E
 import type { WebApp } from '../shared/web-app';
 import type { LanguagePack } from '../shared/i18n';
 import { foldName } from '../shared/field-types';
+import { MAX_ANSWER_BYTES, sizeOf } from '../main/db/read-cap';
 import { RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
 
 export interface BrowserSessionOptions {
@@ -159,6 +160,7 @@ export class BrowserSession {
         throw e;
       }
       const v = await HANDLERS[ch as (typeof SERVED)[number]](this.host, args);
+      if (sizeOf(v, MAX_ANSWER_BYTES) > MAX_ANSWER_BYTES && !(Array.isArray((v as { rows?: unknown[] } | null)?.rows) && (v as { rows: unknown[] }).rows.length === 1)) throw new Error('bc:tooLarge'); // whatever else could be large: a lookup, a design, pictures
       return post ? post(v) : v;
     }
     if (entry.has(ch)) return this.enter(ch as Entered, args);
@@ -221,6 +223,13 @@ export class BrowserSession {
   async downloadAttachment(table: unknown, field: unknown, rowid: unknown, id: unknown): Promise<{ name: string; data: Uint8Array }> {
     try { guard(this.o.app, this.o.principal, 'attList', [table, field, rowid], this.o.resources ?? null, this.o.bound ?? null); } catch (e) { this.refuse(e); }
     return (await this.host.call('attachmentGet', [...attArgs(table, field, rowid), uint(id)])) as { name: string; data: Uint8Array };
+  }
+
+  /** The size of the attachment a download asks for (0 when the row says nothing): known before the file is read, so the budget is told the truth. */
+  async attachmentBytes(table: unknown, field: unknown, rowid: unknown, id: unknown): Promise<number> {
+    try { guard(this.o.app, this.o.principal, 'attList', [table, field, rowid], this.o.resources ?? null, this.o.bound ?? null); } catch (e) { this.refuse(e); }
+    const list = (await this.host.call('attachmentList', attArgs(table, field, rowid))) as { id: number; bytes: number }[];
+    return list.find((x) => x.id === id)?.bytes ?? 0;
   }
 
   /** The account may take the PDF of this report (G4): published, its roles, `pdf` listed. Throws the refusal (audited). */

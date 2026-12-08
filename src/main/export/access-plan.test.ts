@@ -51,6 +51,14 @@ describe('export plan', () => {
     expect(fs.readFileSync(join(dir, a.files[0]!.file), 'utf8')).toBe('hello attachment');
   });
 
+  it('writes the attachment files under plain names, whatever the base holds', () => {
+    const dir = out();
+    fx.db.prepare('UPDATE bc_attachments SET name = ?').run('..');
+    const f = buildExportPlan(fx.db, dir, 'x.basecraft').plan.tables[0]!.attachments[0]!.files[0]!;
+    expect(f.name).toBe('attachment');
+    expect(fs.readFileSync(join(dir, f.file), 'utf8')).toBe('hello attachment');
+  });
+
   it('carries the relation, orders queries by dependency and keeps pass-through apart', () => {
     const { plan, report } = buildExportPlan(fx.db, out(), 'x.basecraft');
     expect(plan.relations).toEqual([{ name: 'CustomersOrders', parent: 'Customers', child: 'Orders', parentFields: ['Id'], childFields: ['Customer'], enforce: true, cascadeUpdate: true, cascadeDelete: true, joinType: 1 }]);

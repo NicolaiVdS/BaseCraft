@@ -787,35 +787,65 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const s = live.current.shape, cur = live.current.selection.current?.cell;
     if (s && cur && !live.current.ro && cur[1] < rows.current.count && replaceable(cur[0])) {
       const cell = cellAt.current(cur);
-      if (cell.kind === GridCellKind.Text && matchText(cell.data, o.what, o.match, o.matchCase, s.locale)) replaceIn(cur[0], cur[1], o, replaceWith, false);
+      if (cell.kind === GridCellKind.Text && matchText(cell.data, o.what, o.match, o.matchCase, s.locale) && replaceIn(cur[0], cur[1], o, replaceWith, false) && (live.current.sort || activeFilter(live.current.filter) || live.current.source)) {
+        // a sorted or filtered sheet: the record saved moves, the one now at its place is searched too, not skipped
+        const id = s.cache.get(cur[1])?.rowid;
+        if (!(await commitRow())) throw new Error('bc:saveRefused');
+        await s.cache.ensure(cur[1], cur[1]);
+        if (!Object.is(s.cache.get(cur[1])?.rowid, id)) {
+          if (cur[1] > 0) select(cellSelection(cur[0], cur[1] - 1)); else { select(NO_SELECTION); return findInSheet({ ...o, search: 'all' }); }
+        }
+      }
     }
     return findInSheet(o);
   };
-  /** Replace All: every match of the loaded rows, row by row; a row is saved before the next one (a refused save stops it). */
+  /** Replace All: every match of the loaded rows. The records to change are listed first (their reference, their values, their new text), then each is
+   *  written by its reference: a save moves a record in a sorted or filtered sheet, so a walk by displayed row would skip some and change others twice.
+   *  Only what was saved is counted; a refused record stops it with its message (the others stay changed). */
   const replaceAll = async (o: FindOptions, replaceWith: string): Promise<number> => {
     flushCellEditor();
     const opened = findOpen.current;
     const gone = () => findOpen.current !== opened;
     const s = live.current.shape;
     if (!s || live.current.ro) return 0;
+    if (!(await commitRow())) throw new Error('bc:saveRefused');
     const n = Math.min(rows.current.count, MAX_LOADED_ROWS);
     const cur = live.current.selection.current?.cell;
     const cols = orderRef.current.filter((c) => replaceable(c) && (!o.onlyCurrentField || c === (cur?.[0] ?? firstEditable())));
-    let count = 0;
+    const todo: { rowid: RowRef; changes: Record<string, CellInput>; expected: Record<string, SqlValue>; col: number }[] = [];
     for (let row = 0; row < n; row++) {
       if (!s.cache.fresh(row)) {
         await s.cache.ensure(row, Math.min(n - 1, row + 799), gone);
-        if (gone() || live.current.shape !== s) return count;
+        if (gone() || live.current.shape !== s) return 0;
       }
+      const saved = s.cache.get(row);
+      if (!saved || Number.isNaN(saved.rowid)) continue;
+      const changes: Record<string, CellInput> = Object.create(null) as Record<string, CellInput>;
       for (const col of cols) {
         const cell = cellAt.current([col, row]);
         if (cell.kind !== GridCellKind.Text || !matchText(cell.data, o.what, o.match, o.matchCase, s.locale)) continue;
-        const p = buffer.pending;
-        if (p && p.rowIndex !== row && !(await commitRow())) throw new Error('bc:saveRefused');
-        if (replaceIn(col, row, o, replaceWith, true)) count++;
+        const next = replaceText(cell.data, o, replaceWith, true);
+        if (next !== cell.data) changes[s.design.fields[col]!.name] = next;
       }
+      if (Object.keys(changes).length) todo.push({ rowid: saved.rowid, changes, expected: Object.fromEntries(s.design.fields.map((fd, k) => [fd.name, saved.values[k] ?? null])), col: cols[0] ?? 0 });
     }
-    if (!(await commitRow())) throw new Error('bc:saveRefused');
+    let count = 0, refused = false;
+    try {
+      for (const t of todo) {
+        if (gone() || live.current.shape !== s) break;
+        const src = live.current.source;
+        const r = s.src && src ? await writeSource(s.src, src, t.rowid, t.changes, t.expected) : await api.rows.update(live.current.tab.name, t.rowid, t.changes, t.expected);
+        if (r.ok) { count++; continue; }
+        const e = 'errors' in r ? r.errors[0] : undefined;
+        await modal.confirm(e ? { titleKey: 'dialog.errorTitle', messageKey: 'datasheet.fieldError', params: errorParams(e), buttons: ['ok'] } : { titleKey: 'dialog.errorTitle', messageKey: 'dialog.error.unknown', params: { detail: 'conflict' }, buttons: ['ok'] });
+        refused = true;
+        break;
+      }
+    } finally {
+      s.cache.invalidate();
+      reloadRows();
+    }
+    if (refused) throw new Error('bc:saveRefused');   // its message is shown; the records written before it stay changed
     return count;
   };
 

@@ -801,6 +801,7 @@
       "invalidQuery_crosstabHeadingTotal": "De “Kolomkop” van een kruistabelquery moet “Groeperen op” hebben in de rij Totaal.",
       "invalidQuery_crosstabNone": "Een kolom “(niet weergegeven)” van een kruistabelquery moet “Waar” hebben in de rij Totaal; kies de rol ervan in de rij Kruistabel.",
       "linkUnavailable_needsPassword": "Deze Access-database is beveiligd met een wachtwoord: {{detail}}",
+      "linkUnavailable_contentDisabled": "Het gekoppelde bestand {{detail}} staat op een andere computer. Klik op \"Inhoud inschakelen\" in de beveiligingsbalk om het te openen.",
       "linkUnavailable_needsLogin": "Aanmelding geannuleerd: de gekoppelde tabellen van {{detail}} zijn niet beschikbaar.",
       "linkUnavailable_cannotConnect": "Kan de server {{detail}} niet bereiken. Controleer de servernaam, de poort en het netwerk.",
       "odbc_failed": "De ODBC-bron meldde een fout: {{detail}}",
@@ -965,7 +966,12 @@
       "font": "Lettertype",
       "fontSize": "Tekengrootte",
       "colors": "Kleuren",
-      "format": "Opmaak"
+      "format": "Opmaak",
+      "lineWeight": "Lijndikte",
+      "lineType": "Lijntype",
+      "hairline": "Haarlijn",
+"sizeLimits": "Voer een geheel getal in van {{min}} tot {{max}}.",
+"fontLength": "Een lettertypenaam heeft maximaal {{max}} tekens."
     },
     "cond": {
       "empty": "Geen regels. Voeg er een toe om dit besturingselement op te maken op basis van de waarde.",
@@ -975,6 +981,7 @@
       "add": "Nieuwe regel",
       "invalid": "Regel {{n}}: de expressie kan niet worden gelezen.",
       "noColor": "Geen kleur",
+"needOne": "Selecteer precies één tekstvak of keuzelijst met invoervak om voorwaardelijke opmaak in te stellen.",
       "op": {
         "between": "Veldwaarde ligt tussen",
         "equal": "Veldwaarde is gelijk aan",
@@ -3890,6 +3897,7 @@
       "cannotOpen": "Bestand kan niet worden gelezen",
       "unsupportedKind": "Bron niet ondersteund",
       "needsPassword": "Wachtwoord is vereist",
+      "contentDisabled": "Schakel inhoud in om dit bestand te openen",
       "syncedFolder": "Gesynchroniseerde map: alleen-lezen",
       "needsLogin": "Aanmelding vereist",
       "cannotConnect": "Server onbereikbaar",
@@ -4150,6 +4158,9 @@
       "macroReport": "Macro “{{name}}” opent het rapport “{{detail}}”, dat niet is gepubliceerd.",
       "pythonFiles": "Module “{{name}}” lijkt bestanden te gebruiken, wat het web niet kan.",
       "systemTable": "De query „{{name}}” leest een systeemtabel ({{detail}}), die het ontwerp van alle objecten en de serverparameters bevat: het web weigert dit.",
+      "fileLink": "“{{name}}” leest {{detail}}, een tabel die aan een bestand is gekoppeld: de webserver leest geen gekoppelde bestanden. Converteer de tabel eerst naar een lokale tabel (Converteren naar lokale tabel).",
+      "dataFileOutside": "“{{name}}” leest {{detail}}, een tabel die is gekoppeld aan een BaseCraft-gegevensbestand dat niet naast de database staat: de webserver leest een gegevensbestand alleen in de map van de aangeboden database of daaronder. Zet het gegevensbestand naast de database.",
+      "dataFile": "“{{name}}” leest {{detail}}, een tabel die aan een BaseCraft-gegevensbestand is gekoppeld: op de webserver moet het gegevensbestand in de map van de gepubliceerde database of daaronder staan. Zet het naast de database.",
       "actionRoles": "Actiequery \"{{name}}\" kan worden uitgevoerd door rollen die \"{{detail}}\" niet rechtstreeks mogen schrijven: de rollen ervan zijn het recht.",
       "actionPassThrough": "Actiequery \"{{name}}\" is een pass-throughquery: ze voert native SQL ongewijzigd uit, dus de rollen ervan zijn het recht.",
       "pythonSql": "Module “{{name}}” lijkt SQL-tekst uit te voeren, die het web weigert."

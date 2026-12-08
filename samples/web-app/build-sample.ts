@@ -67,7 +67,7 @@ export default async function main(args: string[]): Promise<number> {
     const world: ReadyWorld = { tables: ['hd_tickets', 'hd_customers'], modules: [{ name: 'Form_F_Tickets', source: PYTHON }],
       objects: objects.filter((o) => o.kind !== 'module').map((o) => ({ kind: o.kind as 'form' | 'report', name: o.name, definition: o.def })) };
     const r = convertAll(world);
-    if (r.skipped || webReport(r.world).length) throw new Error(`conversion left findings: ${JSON.stringify(webReport(r.world))}`);
+    if (r.skipped.length || webReport(r.world).length) throw new Error(`conversion left findings: ${JSON.stringify(webReport(r.world))}`);
     final = [{ kind: 'module', name: 'Form_F_Tickets', def: { formatVersion: '1.0', source: r.world.modules[0]!.source, exports: EXPORTS } },
       ...r.world.objects.map((o) => ({ kind: o.kind as 'form' | 'report' | 'query', name: o.name, def: o.definition }))];
   }

@@ -208,7 +208,7 @@ test('Publish for web: a conversion that stops says why and can be started again
     // another user takes a name the plan chose
     await page.evaluate("window.basecraft.objects.save('query', 'qryDeleteClients', { formatVersion: '1.0', sql: 'SELECT * FROM Commandes' }, null)");
     await page.getByTestId('pw-convert-apply').click();
-    await expect(page.getByTestId('pw-convert-error')).toContainText(/qryDeleteClients: .*(already|déjà)/);
+    await expect(page.getByTestId('pw-convert-error')).toContainText(/qryDeleteClients: .*(already|déjà)/, { timeout: 30_000 }); // 122 saves, about 5 s
     await expect(page.getByTestId('pw-convert-apply')).toHaveCount(0);
     await page.getByTestId('pw-convert-cancel').click();
     // again, from the list as it is now: a double click, then Escape while it writes

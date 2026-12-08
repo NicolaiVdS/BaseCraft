@@ -5,7 +5,10 @@ import { isActionDefinition, isSqlSource, passThroughOf } from '../../shared/que
 import { refsOf, sqlSources, type DepKind, type DepObject, type DepRef, type DepWorld } from './dependencies';
 
 /** The base's non-module objects and tables, plus its Python modules (their source text, for the warnings). */
-export interface WebWorld extends DepWorld { modules: { name: string; source: string }[] }
+export interface WebWorld extends DepWorld { modules: { name: string; source: string }[];
+  /** names of the tables linked to a file other than a BaseCraft data file (text, Excel, Access, SQLite): the separate web server does not read them */ fileTables?: string[];
+  /** names of the tables linked to a BaseCraft data file (Split Database): the separate server reads them when the file is in the folder of the served base or below it */ dataFileTables?: string[];
+  /** those of them whose file is not (known at the server's start only; the dialog cannot know where the base will be put) */ outsideDataTables?: string[] }
 export interface WebIssue { level: 'error' | 'warning'; code: string; object: DepRef | { kind: 'module'; name: string }; detail: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -68,7 +71,15 @@ export function tablesOfQuery(world: WebWorld, q: DepObject, seen = new Set<stri
 /** A role of the query that holds no write right on the table (M2): the query is a way to write the table that its own roles open. */
 const widerThan = (queryRoles: string[], write: string[]): boolean => !write.includes('*') && queryRoles.some((r) => !write.some((w) => sameName(w, r)));
 
-export function readiness(world: WebWorld, app: WebApp): WebIssue[] {
+/** The linked-file tables a published object reads: its own table, those of a query (queries it names followed), those of a form, report or macro and of what they open. */
+function fileTablesOf(world: WebWorld, kind: DepKind, name: string, list: string[]): string[] {
+  const isFile = (t: string) => list.some((f) => sameName(f, t));
+  const names = closure(world, [{ kind, name }]).flatMap((r) => (r.kind === 'table' ? [r.name] : r.kind === 'query' ? tablesOfQuery(world, find(world, r)!) : [])).filter(isFile);
+  return [...new Map(names.map((n) => [n.toLowerCase(), n])).values()];
+}
+
+/** `serve`: Serve on the network (the desktop's own server) reads linked files as the desktop does: they are the owner's. The separate server reads none (error `fileLink`). */
+export function readiness(world: WebWorld, app: WebApp, serve = false): WebIssue[] {
   const out: WebIssue[] = [];
   const add = (level: WebIssue['level'], code: string, object: WebIssue['object'], detail = '') => out.push({ level, code, object, detail });
   if (app.startForm !== null && !app.forms.some((f) => sameName(f.name, app.startForm!))) add('error', 'startForm', { kind: 'form', name: app.startForm });
@@ -78,6 +89,14 @@ export function readiness(world: WebWorld, app: WebApp): WebIssue[] {
       const exists = k === 'table' ? world.tables.some((t) => sameName(t, e.name)) : k === 'module' ? world.modules.some((m) => sameName(m.name, e.name)) : !!find(world, { kind: k, name: e.name });
       if (!exists) { add('error', 'missing', { kind: k, name: e.name }); continue; }
       const o = k === 'module' || k === 'table' ? undefined : find(world, { kind: k, name: e.name });
+      if (!serve && k !== 'module') {
+        const files = world.fileTables?.length ? fileTablesOf(world, k, e.name, world.fileTables) : [];
+        if (files.length) add('error', 'fileLink', { kind: k, name: e.name }, files.join(', '));
+        const data = world.dataFileTables?.length ? fileTablesOf(world, k, e.name, world.dataFileTables) : [];
+        const outside = data.filter((t) => world.outsideDataTables?.some((x) => sameName(x, t)));
+        if (outside.length) add('error', 'dataFileOutside', { kind: k, name: e.name }, outside.join(', '));
+        else if (data.length && world.outsideDataTables === undefined) add('warning', 'dataFile', { kind: k, name: e.name }, data.join(', '));
+      }
       if (o && o.kind !== 'query') {
         for (const r of refsOf(o, world)) {
           if (published(app, r)) continue;

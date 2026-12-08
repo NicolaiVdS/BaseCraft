@@ -8,8 +8,9 @@ import { CLOSED, comboKey, placeList, typed, visibleOptions, type ComboOption, t
 
 /** onChange gets the text as typed, or the label of the option picked. label: the field's name, given to the list.
  *  describedBy: the id of the field's message (an error with role="alert"). */
-export function ComboBox({ id, testId, label, value, options, disabled, onChange, describedBy }: {
+export function ComboBox({ id, testId, label, value, options, disabled, onChange, describedBy, named }: {
   id: string; testId: string; label: string; value: string; options: ComboOption[]; disabled?: boolean; onChange(text: string): void; describedBy?: string
+  named?: boolean   // the field has no <label>: `label` names it too
 }) {
   const { t } = useTranslation();
   const [s, setS] = useState<ComboState>(CLOSED);
@@ -56,7 +57,7 @@ export function ComboBox({ id, testId, label, value, options, disabled, onChange
   return (
     <div ref={box} className="cbx">
       <input ref={input} id={id} data-testid={testId} disabled={disabled} spellCheck={false} autoComplete="off" value={value} aria-describedby={describedBy}
-        role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
+        aria-label={named ? label : undefined} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
         aria-activedescendant={active ? optId(active) : undefined}
         onChange={(e) => { onChange(e.target.value); setS(typed(options, e.target.value)); }}
         onBlur={() => setS(CLOSED)} // click outside, Tab, another window

@@ -23,7 +23,7 @@ export async function loadReadyWorld(base: { tables: string[]; objects: ReadyWor
     columns[base.tables[i]!] = d.fields.map((f) => f.name);
     for (const f of d.fields) if (f.props.type === 'attachment') attachments.push({ table: base.tables[i]!, field: f.name });
   });
-  return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), attachments, columns };
+  return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), fileTables: links.filter((l) => !isServerKind(l.kind) && l.kind !== 'odbc' && l.kind !== 'basecraft').map((l) => l.name), dataFileTables: links.filter((l) => l.kind === 'basecraft').map((l) => l.name), attachments, columns };
 }
 
 export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; app: WebApp; onChanged(run: { name: string; kind: 'action' | 'select'; roles: string[] }[]): void | Promise<void> }) {
@@ -89,7 +89,7 @@ export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; ap
     <section ref={root} tabIndex={-1} data-testid="pw-report" className="wr">
       <h3>{t('webready.title')}</h3>
       <p className="muted">{t('webready.intro')}</p>
-      {items.length === 0 ? <p className="muted" data-testid="pw-report-none">{t('webready.none')}</p> : (
+      {items.length === 0 ? <p className="dialog-empty" data-testid="pw-report-none">{t('webready.none')}</p> : (
         <>
           <div className="wr-top">
             <p className="wr-summary" data-testid="pw-report-summary">{t('webready.summary', { findings: items.length, objects: groups.length, convertible })}</p>

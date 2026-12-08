@@ -1,6 +1,6 @@
 {
   "name": "basecraft",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "description": "Desktop database application in the spirit of Microsoft Access",
   "author": "SARL IN SET <info@in-set.com>",
@@ -14,6 +14,12 @@
     "files": ["out/**/*", "!**/node_modules/**"],
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
     "directories": { "buildResources": "build" },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
     "extraResources": [{ "from": "out/licenses.json", "to": "licenses.json" }, { "from": "build/icon.png", "to": "icon.png" }, { "from": "build/python", "to": "python" }, { "from": "out-web/client", "to": "web-client" }, { "from": "resources/access-export.ps1", "to": "access-export.ps1" }, { "from": "resources/access-build.ps1", "to": "access-build.ps1" }, { "from": "resources/spellcheck.ps1", "to": "spellcheck.ps1" }, { "from": "resources/odbc.ps1", "to": "odbc.ps1" }],
     "fileAssociations": [{ "ext": "basecraft", "name": "BaseCraft database", "role": "Editor", "rank": "Owner", "mimeType": "application/x-basecraft" }, { "ext": "basecraftr", "name": "BaseCraft runtime database", "role": "Editor", "rank": "Owner", "mimeType": "application/x-basecraft-runtime" }],
     "win": { "target": ["nsis", "zip"] },
@@ -87,7 +93,7 @@
     "react-i18next": "17.1.0",
     "react-responsive-carousel": "3.2.23",
     "tedious": "20.3.8",
-    "ws": "8.22.1"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

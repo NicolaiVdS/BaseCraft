@@ -76,7 +76,7 @@
 
 /* C5: the Attachments box */
 .attachments { min-width: 420px; }
-.att-list { min-height: 140px; max-height: 280px; overflow: auto; border: 1px solid var(--bc-border); border-radius: 4px; margin-bottom: var(--bc-space-3); }
+.att-list { min-height: min(180px, 30vh); max-height: 280px; overflow: auto; border: 1px solid var(--bc-border); border-radius: 4px; margin-bottom: var(--bc-space-3); }
 .att-item { display: flex; align-items: center; gap: 6px; padding: 4px 8px; cursor: default; }
 .att-item.selected { background: var(--bc-accent); color: var(--bc-accent-contrast); }
 .att-item.selected .muted { color: inherit; }

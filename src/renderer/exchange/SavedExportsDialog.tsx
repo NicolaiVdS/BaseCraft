@@ -18,7 +18,7 @@ export function SavedExportsDialog({ onClose }: { onClose(v: string | null): voi
   const names = Object.keys(list ?? {});
   return (
     <div>
-      {list !== null && names.length === 0 && <p className="modal-message" data-testid="saved-empty">{t('exchange.savedEmpty')}</p>}
+      {list !== null && names.length === 0 && <p className="dialog-empty" data-testid="saved-empty">{t('exchange.savedEmpty')}</p>}
       <ul className="modal-list" data-testid="saved-list">
         {names.map((n) => (
           <li key={n} className="modal-row" data-testid={`saved-${n}`}>

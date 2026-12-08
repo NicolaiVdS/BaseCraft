@@ -88,7 +88,7 @@ export class ServeManager {
       try {
         app = peekWebApp(link.path);
         if (!app) return fail('noWhitelist');
-        check = checkWhitelist(link.path, app);
+        check = checkWhitelist(link.path, app, true);
       } catch (e) { return fail('failed', (e as Error).message); }
       if (check.errors.length) return fail('whitelist', check.errors.join('\n'));
       // the browsers run the content of the base: not while the desktop's user has not enabled it (Enable Content), and never past a later disabling (the session follows the desktop's state)

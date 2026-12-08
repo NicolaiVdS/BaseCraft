@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { getAttachment, listAttachments, type AttachmentInfo } from '../main/db/attachments';
+import { fileIn } from '../main/ipc-validate';
+import { diskName } from '../shared/attachments';
 import { sameName } from '../shared/field-types';
 import type { CellInput } from '../shared/coerce';
 import type { LocaleInfo } from '../shared/locale-format';
@@ -57,7 +59,14 @@ export function attachmentsRead(db: DatabaseSync, args: { table: string; field: 
   const out = ids.map((rowid) => ({ rowid, files: listAttachments(db, table, fd.name, rowid) })).filter((r) => r.files.length);
   if (args.extractTo !== undefined) {
     fs.mkdirSync(args.extractTo, { recursive: true });
-    for (const r of out) for (const f of r.files) fs.writeFileSync(path.join(args.extractTo, f.name), getAttachment(db, table, fd.name, r.rowid, f.id).data, { flag: 'wx' });
+    const used = new Set<string>(); // names written by this run: two that become one once cleaned are numbered, as Save All does (a file already there still stops the run)
+    for (const r of out) for (const f of r.files) {
+      const name = diskName(f.name), ext = path.extname(name), stem = name.slice(0, name.length - ext.length);
+      let n = name;
+      for (let i = 2; used.has(n.toLowerCase()); i++) n = `${stem} (${i})${ext}`;
+      used.add(n.toLowerCase());
+      fs.writeFileSync(fileIn(args.extractTo, n), getAttachment(db, table, fd.name, r.rowid, f.id).data, { flag: 'wx' });
+    }
   }
   return out;
 }

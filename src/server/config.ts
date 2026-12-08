@@ -9,6 +9,8 @@ export interface ServerConfig {
   /** `database` (default): the web login is a database login. `app`: users file + roles + one service account. `dev`: `--dev true`, G1's shared token. */
   mode: 'database' | 'app' | 'dev';
   usersFile: string; auditFile: string;
+  /** The audit log is rotated at this size (MB, 10) and this many files are kept, the current one included (5). */
+  auditMaxMb: number; auditFiles: number;
   sessionIdleSeconds: number; sessionMaxSeconds: number; callsPerSecond: number; maxPerUser: number;
   login?: { user: string; password: string };
   clientDir: string; pythonDir: string; worker: string;
@@ -74,7 +76,7 @@ export function parseConfig(argv: string[], env: NodeJS.ProcessEnv, here: string
   return {
     base: path.resolve(base), host: pick('host') ?? '127.0.0.1', port: num('port', 8080, 0, 65535),
     token: token ?? (dev ? crypto.randomBytes(24).toString('base64url') : ''), tokenGenerated: dev && token === undefined,
-    mode: dev ? 'dev' : auth, usersFile: path.resolve(pick('users') ?? 'basecraft-web-users.json'), auditFile: path.resolve(pick('audit') ?? 'basecraft-web-audit.log'),
+    mode: dev ? 'dev' : auth, usersFile: path.resolve(pick('users') ?? 'basecraft-web-users.json'), auditFile: path.resolve(pick('audit') ?? 'basecraft-web-audit.log'), auditMaxMb: num('auditMaxMb', 10, 1, 10240), auditFiles: num('auditFiles', 5, 1, 100),
     sessionIdleSeconds: num('sessionIdle', 1800, 10, 86400), sessionMaxSeconds: num('sessionMax', 43200, 60, 604800), callsPerSecond: num('callsPerSecond', 50, 1, 10000), maxPerUser: num('maxPerUser', 3, 1, 100),
     ...(user !== undefined && password !== undefined ? { login: { user, password } } : {}),
     clientDir: path.resolve(pick('client') ?? path.join(here, '../client')), pythonDir: path.resolve(pick('python') ?? 'build/python'), worker: path.resolve(pick('worker') ?? path.join(here, 'worker.mjs')),

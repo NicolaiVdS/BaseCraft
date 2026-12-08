@@ -35,6 +35,7 @@ function prompted(p: Prompts, key: string, call: number, ask: () => Promise<bool
   return q;
 }
 
+import { contentBlocked } from './content-blocked';
 const NEEDS_PASSWORD = /bc:linkUnavailable\|needsPassword\|(.+)$/s;
 /** One prompt per file (prompted). The password lives in this closure until links.unlock returns, never in a state, never logged. */
 const passwords: Prompts = { pending: new Map(), answers: new Map() };
@@ -88,6 +89,7 @@ function withPassword<G extends object>(g: G): G {
     if (!(r instanceof Promise)) return r;
     return r.catch(async (e: unknown) => {
       const msg = e instanceof Error ? e.message : String(e);
+      if (/bc:linkUnavailable\|contentDisabled\|/.test(msg)) contentBlocked(); // a linked file on another computer, refused: the bar returns, whatever the view does with the error
       const path = NEEDS_PASSWORD.exec(msg)?.[1];
       const login = NEEDS_LOGIN.exec(msg);
       const key = login?.[1];

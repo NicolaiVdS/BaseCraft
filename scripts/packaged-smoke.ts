@@ -1,11 +1,13 @@
 // Starts the packaged application (electron-builder's unpacked folder) and checks what only packaging can break: it opens a base with no
 // node_modules beside it, its resources are there, and it serves the base over HTTPS from its own web client.
 //   node scripts/run-ts.mjs scripts/packaged-smoke.ts [path of the executable]     (Linux without a display: under xvfb-run)
+// It also runs Python (the Immediate window), prints a report to a PDF (Windows: the save dialog is answered with the keyboard) and checks that
+// ELECTRON_RUN_AS_NODE no longer turns the executable into Node (the Electron fuses, package.json « electronFuses »).
 // The application is started as a user starts it and its window is read through Chromium's debugging port, once it is there. Not with Playwright's
 // electron.launch: it holds back an application run from its sources, not a packaged one, and attaching while the window is being made it can
 // wait for ever beside an application that is open and ready (21 of 60 starts on macOS, seen on the screen; 3 of 3 on GitHub's Windows).
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -13,6 +15,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import { createBaseFile, openBaseFile } from '../src/main/db/file-format';
 import { createTable } from '../src/main/db/schema';
+import { saveStartupOptions } from '../src/main/db/startup';
+import { DEFAULT_STARTUP } from '../src/shared/startup';
 import { saveWebApp } from '../src/main/db/web-app';
 import { f, t } from '../src/shared/test-fixtures';
 import { emptyWebApp } from '../src/shared/web-app';
@@ -24,23 +28,31 @@ const get = (url: string) => new Promise<{ status: number; body: string }>((ok, 
   https.get(url, { rejectUnauthorized: false }, (r) => { let body = ''; r.on('data', (d) => { body += d; }); r.on('end', () => ok({ status: r.statusCode ?? 0, body })); }).on('error', no);
 });
 
-/** The value of `expression` (a promise is awaited) in the page at `ws`. */
-function evaluate(ws: string, expression: string): Promise<unknown> {
+/** The answer of the page at `ws` to a debugging command. */
+function command(ws: string, method: string, params: object, label = method): Promise<{ result: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text: string } }> {
   return new Promise((ok, no) => {
     const s = new WebSocket(ws);
-    const end = setTimeout(() => { s.terminate(); no(new Error(`the window does not answer: ${expression.slice(0, 60)}`)); }, 30_000);
+    const end = setTimeout(() => { s.terminate(); no(new Error(`the window does not answer: ${label.slice(0, 60)}`)); }, 30_000);
     s.on('error', (e) => { clearTimeout(end); no(e); });
-    s.on('open', () => s.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })));
+    s.on('open', () => s.send(JSON.stringify({ id: 1, method, params })));
     s.on('message', (m) => {
-      const r = JSON.parse(String(m)) as { id?: number; result?: { result: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text: string } } };
+      const r = JSON.parse(String(m)) as { id?: number; result?: never };
       if (r.id !== 1) return;
       clearTimeout(end);
       s.close();
-      const e = r.result?.exceptionDetails;
-      if (e) no(new Error(e.exception?.description ?? e.text)); else ok(r.result?.result.value);
+      ok(r.result ?? ({ result: {} } as never));
     });
   });
 }
+
+/** The value of `expression` (a promise is awaited) in the page at `ws`. */
+async function evaluate(ws: string, expression: string): Promise<unknown> {
+  const r = await command(ws, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, expression);
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+}
+const key = (ws: string, type: 'keyDown' | 'keyUp', k: string, code: string, vk: number, modifiers = 0) =>
+  command(ws, 'Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, modifiers });
 
 export default async function smoke([given]: string[]): Promise<number> {
   const exe = given ?? PLACES.find((p) => existsSync(p));
@@ -50,6 +62,7 @@ export default async function smoke([given]: string[]): Promise<number> {
   createBaseFile(base, '0.0.0');
   const db = openBaseFile(base, 'write', '0.0.0').db;
   createTable(db, t('Items', [f('Name', 'shortText')]));
+  saveStartupOptions(db, { ...DEFAULT_STARTUP, specialKeys: true }); // Ctrl+G opens the Immediate window
   saveWebApp(db, { ...emptyWebApp(), title: 'Smoke', tables: [{ name: 'Items', read: ['*'], insert: [], update: [], delete: [] }] });
   db.close();
   const env: NodeJS.ProcessEnv = { ...process.env, BASECRAFT_USER_DATA: join(dir, 'user') };
@@ -85,6 +98,37 @@ export default async function smoke([given]: string[]): Promise<number> {
     const [health, login] = [await get(`${url}healthz`), await get(`${url}login`)];
     if (health.status !== 200 || login.status !== 200 || !/<form|<html/i.test(login.body)) throw new Error(`served page: healthz ${health.status}, login ${login.status}`);
     console.log(`ok   it serves the base at ${url}`);
+    // Python: the Immediate window (Ctrl+G) runs 6 * 7 in Pyodide, loaded from the package's resources
+    await key(page, 'keyDown', 'g', 'KeyG', 71, 2);
+    await key(page, 'keyUp', 'g', 'KeyG', 71, 2);
+    await evaluate(page, `new Promise((ok) => { const w = () => { const i = document.querySelector('[data-testid="immediate-input"]'); if (i && !i.disabled) { i.focus(); ok(true); } else setTimeout(w, 200); }; w(); })`);
+    await command(page, 'Input.insertText', { text: '?6*7' });
+    await key(page, 'keyDown', 'Enter', 'Enter', 13);
+    await key(page, 'keyUp', 'Enter', 'Enter', 13);
+    for (let i = 0; ; i++) {
+      if (await evaluate(page, `[...document.querySelectorAll('[data-testid="immediate-log"] .immediate-line')].some((l) => l.textContent.trim() === '42')`) === true) break;
+      if (i > 400) throw new Error('Python did not answer 6*7 within 2 minutes');
+      await sleep(300);
+    }
+    console.log('ok   it runs Python');
+    // PDF: the report is rendered by the application and written where the save dialog is told to (Windows: the dialog is answered by the keyboard)
+    if (process.platform === 'win32') {
+      const pdf = join(dir, 'report.pdf');
+      await evaluate(page, `window.__pdf = basecraft.reports.exportPdf({ html: '<!doctype html><html><body><p>smoke</p></body></html>', name: 'smoke', landscape: false }), true`);
+      const typed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -AssemblyName System.Windows.Forms; Start-Sleep -Seconds 4; [System.Windows.Forms.SendKeys]::SendWait('${pdf.replace(/[{}+^%~()]/g, '{$&}').replace(/'/g, "''")}{ENTER}')`], { timeout: 60_000, encoding: 'utf8' });
+      if (typed.status !== 0) throw new Error(`the save dialog was not answered: ${typed.stderr}`);
+      const saved = await evaluate(page, 'window.__pdf');
+      if (saved !== 'saved' || !existsSync(pdf) || readFileSync(pdf).subarray(0, 4).toString() !== '%PDF') throw new Error(`no PDF written (${String(saved)})`);
+      console.log('ok   it prints a report to a PDF');
+    }
+    // the Electron fuses: ELECTRON_RUN_AS_NODE does not make the executable a Node (it would run the script and print)
+    const asNode = spawn(resolve(exe), ['-e', 'console.log("RAN-AS-NODE")'], { env: { ...env, BASECRAFT_USER_DATA: join(dir, 'user-node'), ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let nodeOut = '';
+    for (const s of [asNode.stdout, asNode.stderr]) s.on('data', (d) => { nodeOut += d; });
+    await sleep(8000);
+    asNode.kill();
+    if (nodeOut.includes('RAN-AS-NODE')) throw new Error('ELECTRON_RUN_AS_NODE still gives Node');
+    console.log('ok   ELECTRON_RUN_AS_NODE does not give Node');
     return 0;
   } catch (e) {
     console.error(`FAILED ${(e as Error).message}\n${out.slice(-4000)}`);

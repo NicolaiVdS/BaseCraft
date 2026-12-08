@@ -12,8 +12,8 @@ export function FunctionBuilder({ sep, close }: { sep: string; close(text: strin
   const done = (f: FunctionRef) => close(`=${f.fn}(${f.params.filter((p) => !p.startsWith('*')).map((p) => `[${p}]`).join(`${sep} `)})`);
   return (
     <div className="xb">
-      {list?.length === 0 && <p className="muted" data-testid="fn-empty">{t('builder.function.empty')}</p>}
-      <ul role="listbox" aria-label={t('builder.function.title')} style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 240, overflow: 'auto' }}>
+      {list?.length === 0 && <p className="dialog-empty" data-testid="fn-empty">{t('builder.function.empty')}</p>}
+      <ul role="listbox" aria-label={t('builder.function.title')} style={{ listStyle: 'none', margin: 0, padding: 0, minHeight: 'min(180px, 30vh)', maxHeight: 240, overflow: 'auto' }}>
         {list?.map((f) => {
           const id = `${f.module}.${f.fn}`;
           return (

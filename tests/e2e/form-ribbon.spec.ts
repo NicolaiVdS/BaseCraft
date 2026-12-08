@@ -99,15 +99,28 @@ test('Form ribbon: Controls gallery, Header/Footer, Format tab, Blank Form', asy
     await expect(page.getByTestId('prop-FontUnderline')).toHaveValue('true');
     await page.getByTestId('cmd-alignCenter').click();
     await expect(page.getByTestId('prop-TextAlign')).toHaveValue('center');
-    await page.getByTestId('cmd-font').click();
-    await expect(page.getByTestId('format-popup-font')).toBeVisible();
-    await page.getByTestId('format-popup-font-name').fill('Carlito');
-    await page.getByTestId('format-popup-font-name').press('Enter');
-    await expect(page.getByTestId('format-popup-font')).toHaveCount(0);
+    // les boîtes : Police et Taille se modifient sur place (Entrée applique, un choix aussi, Échap rend la valeur), le focus retourne à la surface
+    await page.getByTestId('cmd-font').fill('Carlito');
+    await page.getByTestId('cmd-font').press('Enter');
     await expect(page.getByTestId('prop-FontName')).toHaveValue('Carlito');
-    await page.getByTestId('cmd-fontSize').click();
-    await page.getByTestId('format-popup-fontSize-14').click();
+    await expect(page.getByTestId('cmd-font')).toHaveValue('Carlito');
+    await expect(page.getByTestId('design-canvas')).toBeFocused();
+    await page.getByTestId('cmd-fontSize').fill('abc');
+    await page.getByTestId('cmd-fontSize').press('Enter');
+    await expect(page.getByTestId('prop-FontSize')).not.toHaveValue('abc');
+    await page.getByTestId('cmd-fontSize').fill('99');   // out of the limits: nothing changes
+    await page.getByTestId('cmd-fontSize').press('Enter');
+    await expect(page.getByTestId('prop-FontSize')).not.toHaveValue('99');
+    await page.getByTestId('cmd-fontSize').fill('13');
+    await page.getByTestId('cmd-fontSize').press('Escape');   // the value shown before
+    await expect(page.getByTestId('cmd-fontSize')).not.toHaveValue('13');
+    await page.getByTestId('cmd-fontSize-toggle').click();
+    await page.getByTestId('cmd-fontSize-option-o5').click();   // 14
     await expect(page.getByTestId('prop-FontSize')).toHaveValue('14');
+    await expect(page.getByTestId('cmd-fontSize')).toHaveValue('14');
+    await expect(page.getByTestId('cmd-bold')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('cmd-alignCenter')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('cmd-alignLeft')).toHaveAttribute('aria-pressed', 'false');
     // les pastilles au clavier : le focus va à la couleur actuelle, flèches, Début/Fin, puis Échap referme
     await page.getByTestId('cmd-fontColor').click();
     await expect(page.getByTestId('format-popup-fontColor')).toHaveAttribute('role', 'dialog');   // colour choices, no menu items

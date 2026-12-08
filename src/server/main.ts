@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   }
   const loopback = /^(127\.|localhost$|::1$|\[::1\]$)/.test(c.host);
   if (!loopback && !c.trustProxy) console.warn(`WARNING: listening on ${c.host} with no TLS terminator declared (--trustProxy true behind a reverse proxy): the token and the cookie would cross the network in clear, and Python (cross-origin isolation) needs HTTPS off localhost.`);
-  const audit = fileAudit(c.auditFile);
+  const audit = fileAudit(c.auditFile, { maxBytes: c.auditMaxMb * 1024 ** 2, files: c.auditFiles });
   const pdf = c.chromium || c.chromiumUrl ? createPdfRenderer({ ...(c.chromiumUrl ? { chromiumUrl: c.chromiumUrl } : { chromium: c.chromium! }), fontsDir: path.join(c.clientDir, 'fonts'), timeoutSeconds: c.pdfTimeoutSeconds, noSandbox: c.chromiumNoSandbox,
     ...(c.chromiumUid !== undefined ? { uid: c.chromiumUid, gid: c.chromiumGid ?? c.chromiumUid } : {}), maxPages: c.maxPdfPages, maxBytes: c.maxPdfMb * 1024 ** 2 }) : undefined;
   if (!pdf) console.warn('WARNING: no --chromium and no --chromiumUrl: the PDF of a report is made by the browser\'s own print (window.print), not by the server');

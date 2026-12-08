@@ -18,7 +18,7 @@ export interface SourceInfo { fields: SourceField[]; updatable: boolean; keyTabl
   /** A crosstab (B4 R11): its headings from its IN list, from the data, or still unknown (the data, with parameters not given:
    *  `fields` are its row columns only). */
   crosstab?: { headings: 'fixed' | 'data' | 'needsParameters' } }
-export interface SourcePageRequest { offset: number; limit: number; sort?: SortSpec[]; filter?: FieldFilter[]; params?: Record<string, CellInput>;
+export interface SourcePageRequest { offset: number; limit: number; maxBytes?: number /* the web server's cap on the bytes of the page (read-cap.ts): over it, bc:tooLarge */; sort?: SortSpec[]; filter?: FieldFilter[]; params?: Record<string, CellInput>;
   where?: string /* an opening's Where Condition: canonical expression over the source's output columns, no member; ANDed with filter */
   fresh?: boolean /* C6 R7: an open or a Requery: a pass-through runs again */
   aggregates?: { field: string; fn: TotalFn }[] /* totals over every row the filter keeps, in SourcePage.aggregates (not for a server source) */

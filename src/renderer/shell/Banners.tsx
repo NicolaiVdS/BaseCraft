@@ -2,6 +2,7 @@
 import { Info, Lock, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { contentBlocked, onContentBlocked } from '../content-blocked';
 import type { LockInfo, ReconcileReport, SessionState } from '../../shared/api';
 
 type Kind = 'content' | 'readonly' | 'risk' | 'reconcile' | 'relationsRemoved' | 'relationsDowngraded' | 'relationsUpdated' | 'migrated';
@@ -9,14 +10,7 @@ type Kind = 'content' | 'readonly' | 'risk' | 'reconcile' | 'relationsRemoved' |
 /** Same rule as the main process (session.ts): an unreadable lock is reported as this placeholder. */
 const isPlaceholder = (i: LockInfo) => i.pid === 0 && i.sessionId === '?';
 
-const blockedListeners = new Set<() => void>();
-/** Something was refused because the content is disabled (an action query, a macro's unsafe action): its message tells the
- *  user to click the security bar's « Activer le contenu », so a dismissed bar comes back. */
-export function contentBlocked(): void { for (const f of blockedListeners) f(); }
-export function onContentBlocked(f: () => void): () => void {
-  blockedListeners.add(f);
-  return () => { blockedListeners.delete(f); };
-}
+export { contentBlocked, onContentBlocked };
 
 /** The security bar: shown while the base's active content (macros, action queries…) is disabled; "Enable Content" approves it. */
 export function contentBanner(s: SessionState): { key: 'banner.contentDisabled' } | null {

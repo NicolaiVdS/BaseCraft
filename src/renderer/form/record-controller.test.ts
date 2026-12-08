@@ -222,6 +222,17 @@ describe('FormRecords', () => {
     expect(r.snapshot).toMatchObject({ index: 0, pending: { Ville: 'Zzz' }, errors: [{ field: 'Ville', code: 'validation', message: 'Ville connue' }] }); });
   it('escape levels', async () => { const r = await opened(); r.edit('Nom', 'x'); r.edit('Ville', 'y'); r.undoField('Nom'); expect(r.snapshot.pending).toEqual({ Ville: 'y' });
     r.undoRecord(); expect(r.snapshot.dirty).toBe(false); });
+  it('New, or Last, while a new record is being entered: it is saved, then a blank record, or the one just saved', async () => {
+    const r = await opened();
+    await r.newRecord(); r.edit('Nom', 'Zola');
+    expect(await r.newRecord()).toBe(true);
+    expect(r.snapshot.isNew).toBe(true);   // never the record just saved: what is typed next would write over it
+    r.edit('Nom', 'Hugo');
+    expect(await r.last()).toBe(true);
+    expect(api.inserts.map(([, v]) => v.Nom)).toEqual(['Zola', 'Hugo']);
+    expect(api.updates).toEqual([]);
+    expect([r.snapshot.isNew, r.snapshot.index, r.snapshot.total]).toEqual([false, 4, 5]);
+  });
   it('untouched new record is never inserted', async () => { const r = await opened(); await r.newRecord(); await r.goTo(0); expect(api.inserts).toEqual([]); });
   it('insert merges defaults, link values, pending', async () => { const r = await opened({ info: commandes, rows: [], link: { childFields: ['Client'], values: [2] }, newRecordValues: async () => ({ Qté: '1' }) });
     await r.newRecord(); r.edit('Montant', '10'); await r.save(); expect(api.inserts).toEqual([['Commandes', { Qté: '1', Client: 2, Montant: '10' }]]); });

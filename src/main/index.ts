@@ -51,6 +51,10 @@ function createWindow(): void {
     },
   });
   mainWindow = win;
+  // No permission is granted to the page (camera, location, notifications, the asynchronous clipboard...): copy and paste go through the keyboard
+  // events of the page and the main process's clipboard (CH.appReadClipboard, CH.appWriteClipboard), which need none.
+  win.webContents.session.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
+  win.webContents.session.setPermissionCheckHandler(() => false);
   // A small screen (CI runners: 1024×768) shrinks a new window to fit it (Windows on creation, macOS when shown): the e2e
   // layouts assume the full size, which the off-screen window takes again (macOS: enableLargerThanScreen).
   const fullSize = () => { const [w, h] = win.getSize(); if (w < 1280 || h < 800) win.setSize(1280, 800); };

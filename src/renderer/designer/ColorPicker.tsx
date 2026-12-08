@@ -1,7 +1,7 @@
 // Sélecteur de couleurs à l'Access (feuille de propriétés et onglet Format) : Automatique, couleurs du thème (base + nuances),
 // couleurs standard, récentes, Transparent (fonds seulement), Autres couleurs… (<input type="color"> natif).
 // Un seul arrêt de tabulation ; les flèches passent d'une pastille à l'autre (haut/bas : même colonne dans la grille du thème).
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { colorCss, type ColorValue } from '../../shared/design/colors';
 import type { Mode, Theme } from '../../shared/design/theme';
@@ -14,9 +14,11 @@ const readRecent = (): ColorValue[] => {
 };
 const saveRecent = (r: ColorValue[]) => { try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* confort par utilisateur : sans stockage, pas de récentes */ } };
 
-export interface ColorPickerProps { value: unknown; fill: boolean; theme: Theme; mode: Mode; onPick(v: ColorValue | 'transparent' | null): void; testId: string }
+/** transparent: the Transparent entry (default: backgrounds, `fill`); `transparentOn` presses it. after: more entries below Other Colors, reached by the same arrow keys
+ *  (their buttons carry data-key and tabIndex -1: the Outline menu's Line Thickness and Line Type). */
+export interface ColorPickerProps { value: unknown; fill: boolean; theme: Theme; mode: Mode; onPick(v: ColorValue | 'transparent' | null): void; testId: string; transparent?: boolean; transparentOn?: boolean; after?: ReactNode }
 
-export function ColorPicker({ value, fill, theme, mode, onPick, testId }: ColorPickerProps) {
+export function ColorPicker({ value, fill, theme, mode, onPick, testId, transparent = fill, transparentOn, after }: ColorPickerProps) {
   const { t } = useTranslation();
   const custom = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState(readRecent);
@@ -34,7 +36,7 @@ export function ColorPicker({ value, fill, theme, mode, onPick, testId }: ColorP
     return () => el.removeEventListener('change', h);
   }, [hex]);   // l'élément est recréé quand la valeur change (key)
 
-  const keys: string[] = ['auto', ...(fill ? ['transparent'] : []), ...cols.flatMap((c) => [`theme:${c.slot}`, ...c.variants.map((v) => v.value)]), ...STANDARD_COLORS, ...recent.map((c) => `r:${c}`), 'more'];
+  const keys: string[] = ['auto', ...(transparent ? ['transparent'] : []), ...cols.flatMap((c) => [`theme:${c.slot}`, ...c.variants.map((v) => v.value)]), ...STANDARD_COLORS, ...recent.map((c) => `r:${c}`), 'more'];
   const first = value === undefined || value === null ? 'auto' : keys.find((k) => k === value) ?? (hex ? 'more' : 'auto');
   const tab = (k: string) => (k === (stop ?? first) ? 0 : -1);
   const rove = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -60,8 +62,8 @@ export function ColorPicker({ value, fill, theme, mode, onPick, testId }: ColorP
       <button type="button" data-key="auto" data-testid="colorpicker-auto" tabIndex={tab('auto')} aria-pressed={value === undefined || value === null} onClick={() => onPick(null)}>
         <i className="dz-swatch" style={{ background: colorCss(undefined, 'theme:text', ctx) }} aria-hidden />{t('colorpicker.automatic')}
       </button>
-      {fill && (
-        <button type="button" data-key="transparent" data-testid="colorpicker-transparent" tabIndex={tab('transparent')} onClick={() => onPick('transparent')}>
+      {transparent && (
+        <button type="button" data-key="transparent" data-testid="colorpicker-transparent" tabIndex={tab('transparent')} aria-pressed={transparentOn} onClick={() => onPick('transparent')}>
           <i className="dz-swatch dz-swatch-none" aria-hidden />{t('colorpicker.transparent')}
         </button>
       )}
@@ -80,6 +82,7 @@ export function ColorPicker({ value, fill, theme, mode, onPick, testId }: ColorP
         <i className="dz-swatch" style={{ background: hex ?? 'transparent' }} aria-hidden />{t('colorpicker.more')}
         <input ref={custom} key={hex ?? ''} type="color" defaultValue={hex ?? '#000000'} data-key="more" data-testid={`${testId}-custom`} tabIndex={tab('more')} />
       </label>
+      {after}
     </div>
   );
 }

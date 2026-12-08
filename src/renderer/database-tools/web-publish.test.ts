@@ -96,3 +96,36 @@ describe('system tables (bc_*) are never read by a published query', () => {
     expect(sys(['QTotaux'])).toEqual([]);
   });
 });
+
+describe('linked files are not read by the separate web server', () => {
+  const w: WebWorld = { ...world, fileTables: ['Villes'], objects: [...world.objects,
+    { kind: 'query', name: 'QVilles', definition: { formatVersion: '1.0', sql: 'SELECT * FROM Villes' } },
+    { kind: 'query', name: 'QOuter', definition: { formatVersion: '1.0', sql: 'SELECT * FROM QVilles' } },
+    { kind: 'form', name: 'FQ', definition: form({ kind: 'query', name: 'QOuter' }) }] };
+  const files = (app: Parameters<typeof readiness>[1], serve = false) => readiness(w, app, serve).filter((i) => i.code === 'fileLink').map((i) => `${i.level}:${i.object.kind}:${i.object.name}:${i.detail}`);
+  const all = defaultApp(w);
+  it('is an error on the table, on the queries, forms and macros that read it, whichever way', () => {
+    const app = { ...all, queries: [...all.queries, { name: 'QVilles', roles: ['*'], kind: 'select' as const }] };
+    expect(files(app).sort()).toEqual(['error:form:FClients:Villes', 'error:form:FQ:Villes', 'error:query:QOuter:Villes', 'error:query:QVilles:Villes', 'error:table:Villes:Villes']);
+  });
+  it('names nothing that does not read a linked file, and nothing that is not published', () => {
+    const other = { ...all, tables: [], forms: all.forms.filter((f) => f.name === 'FCommandes'), reports: [], macros: [], queries: all.queries.filter((q) => q.name === 'QTotaux') };
+    expect(files(other)).toEqual([]);
+  });
+  it('is no error for Serve on the network, whose own files are the owner\'s', () => {
+    expect(files(all, true)).toEqual([]);
+    expect(readiness({ ...w, fileTables: undefined }, all).filter((i) => i.code === 'fileLink')).toEqual([]);
+  });
+});
+
+describe('a BaseCraft data file on the separate web server', () => {
+  const w: WebWorld = { ...world, dataFileTables: ['Villes'] };
+  const app = defaultApp(w);
+  const codes = (x: WebWorld, serve = false) => readiness(x, app, serve).filter((i) => i.code === 'dataFile' || i.code === 'dataFileOutside').map((i) => `${i.level}:${i.code}:${i.object.name}`);
+  it('the dialog warns (it cannot know where the base will be put); the server checks the real place and makes it an error outside the folder', () => {
+    expect(codes(w)).toContain('warning:dataFile:Villes');
+    expect(codes({ ...w, outsideDataTables: [] })).toEqual([]);
+    expect(codes({ ...w, outsideDataTables: ['Villes'] })).toContain('error:dataFileOutside:Villes');
+    expect(codes({ ...w, outsideDataTables: ['Villes'] }, true)).toEqual([]);
+  });
+});

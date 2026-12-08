@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ATTACHMENT_MAX_BYTES, attachmentName, isRunnable } from '../../shared/attachments';
+import { ATTACHMENT_MAX_BYTES, attachmentName, diskName, isRunnable } from '../../shared/attachments';
 import { f, t } from '../../shared/test-fixtures';
 import { defaultExportSpec } from '../../shared/exchange';
 import { localeInfo } from '../../shared/locale-format';
@@ -106,6 +106,9 @@ describe('attachment faces (reports)', () => {
     expect(faces[1]).toEqual({ name: 'doc.pdf', type: 'pdf', src: null });
     expect(faces[2]).toBeNull();
     expect(() => s.attachmentFaces('Clients', 'Nom', [a!])).toThrow('bc:invalidArgument');
+    // a browser's cap: counted as the files are read, one record alone is never refused
+    expect(() => s.attachmentFaces('Clients', 'Pieces', [a!, b!], 20)).toThrow('bc:tooLarge');
+    expect(s.attachmentFaces('Clients', 'Pieces', [a!], 20)).toHaveLength(1);
   });
 });
 
@@ -116,6 +119,43 @@ describe('attachment names', () => {
     expect(attachmentName('con.txt')).toBe('_con.txt');
     expect(isRunnable('Setup.EXE')).toBe(true);
     expect(isRunnable('a.png')).toBe(false);
+  });
+});
+
+describe('hostile stored names', () => {
+  const conn = () => (s as unknown as { conn(): { prepare(q: string): { run(...a: unknown[]): unknown } } }).conn();
+  it('every reader gets a plain file name', async () => {
+    const { rowid } = await first('Clients');
+    s.attachmentAdd('Clients', 'Pieces', rowid, [{ name: 'a.txt', data: bytes(65) }]);
+    const bad = ['..\\..\\Startup\\x.txt', '../../etc/x.sh', 'C:\\Windows\\x.dll', 'x.exe::$DATA', 'x.exe. ', 'note\u202Etxt.exe', 'con.txt', 'a'.repeat(400) + '.pdf'];
+    for (const n of bad) conn().prepare('INSERT INTO bc_attachments (set_id, name, type, data, created) SELECT set_id, ?, ?, ?, ? FROM bc_attachments LIMIT 1').run(n, 'x', bytes(1), 'now');
+    const list = s.attachmentList('Clients', 'Pieces', rowid);
+    for (const { name: n } of list) {
+      expect(n).not.toMatch(/[\\/:\u202e]/);
+      expect(n).not.toMatch(/[. ]$/);
+      expect([...n].length).toBeLessThanOrEqual(255);
+    }
+    expect(list.slice(0, 8).map((x) => x.name)).toEqual(['a.txt', 'x.txt', 'x.sh', 'x.dll', 'x.exe__$DATA', 'x.exe', 'notetxt.exe', '_con.txt']);
+    expect(list[8]!.name).toMatch(/^a+\.pdf$/);
+    expect(s.attachmentGet('Clients', 'Pieces', rowid, list[1]!.id).name).toBe('x.txt');
+    expect(list[5]!.type).toBe('exe');
+  });
+
+  it('keeps normal names and the extension of a long one', () => {
+    for (const n of ['Rapport 2026 (final).v2.pdf', 'résumé été.docx', '請求書 2026年.xlsx', '.gitignore']) expect(attachmentName(n)).toBe(n);
+    expect(attachmentName(`${'é'.repeat(300)}.pdf`)).toMatch(/^é+\.pdf$/);
+    expect([...attachmentName(`${'é'.repeat(300)}.pdf`)!]).toHaveLength(255);
+    const long = `${'é'.repeat(200)}.pdf`; // 151 to 255 characters: kept whole, shortened only for a disk
+    expect(attachmentName(long)).toBe(long);
+    expect([...diskName(long)]).toHaveLength(150);
+    expect(diskName(long)).toMatch(/^é+\.pdf$/);
+    expect(diskName('a.txt')).toBe('a.txt');
+    for (const n of ['\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645.pdf', 'क्\u200dष.docx', '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}.png', 'a\u202f b.txt']) expect(attachmentName(n)).toBe(n); // joiners and a narrow space stay
+    expect(attachmentName('a\u200bb\u200ec\u202ed.txt')).toBe('abcd.txt');
+    expect(attachmentName('x.exe.')).toBe('x.exe');
+    expect(attachmentName('COM\u00b9.txt')).toBe('_COM\u00b9.txt');
+    expect(attachmentName('nul .txt')).toBe('_nul .txt');
+    for (const e of ['url', 'scf', 'chm', 'library-ms', 'website']) expect(isRunnable(`a.${e}`)).toBe(true);
   });
 });
 

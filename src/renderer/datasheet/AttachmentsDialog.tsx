@@ -55,7 +55,7 @@ export function AttachmentsDialog({ target, readOnly, onClose }: Props) {
       <div ref={ref} className="modal card attachments" role="dialog" aria-modal="true" aria-labelledby="att-title" data-testid="attachments-dialog" onKeyDown={onKeyDown}>
         <h2 id="att-title" className="modal-title">{t('attachments.title')}</h2>
         <div className="att-list" role="listbox" aria-labelledby="att-title" data-testid="att-list">
-          {files?.length === 0 && <div className="muted att-none" data-testid="att-none">{t('attachments.none')}</div>}
+          {files?.length === 0 && <div className="dialog-empty att-none" data-testid="att-none">{t('attachments.none')}</div>}
           {files?.map((f, i) => (
             <div key={f.id} role="option" aria-selected={i === at} className={`att-item${i === at ? ' selected' : ''}`} data-testid={`att-item-${i}`} tabIndex={-1}
               onClick={() => setAt(i)} onDoubleClick={() => setConfirm(f)}>

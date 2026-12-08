@@ -801,6 +801,7 @@
       "invalidQuery_crosstabHeadingTotal": "Die „Spaltenüberschrift“ einer Kreuztabellenabfrage muss „Gruppierung“ in der Zeile „Funktion“ haben.",
       "invalidQuery_crosstabNone": "Eine Spalte „(nicht angezeigt)“ einer Kreuztabellenabfrage muss „Bedingung“ in der Zeile „Funktion“ haben; wählen Sie ihre Rolle in der Zeile „Kreuztabelle“.",
       "linkUnavailable_needsPassword": "Diese Access-Datenbank ist kennwortgeschützt: {{detail}}",
+      "linkUnavailable_contentDisabled": "Die verknüpfte Datei {{detail}} liegt auf einem anderen Computer. Klicken Sie in der Sicherheitsleiste auf „Inhalt aktivieren“, um sie zu öffnen.",
       "linkUnavailable_needsLogin": "Anmeldung abgebrochen: Die verknüpften Tabellen von {{detail}} sind nicht verfügbar.",
       "linkUnavailable_cannotConnect": "Der Server {{detail}} ist nicht erreichbar. Überprüfen Sie den Servernamen, den Port und das Netzwerk.",
       "odbc_failed": "Die ODBC-Quelle meldete einen Fehler: {{detail}}",
@@ -965,7 +966,12 @@
       "font": "Schriftart",
       "fontSize": "Schriftgröße",
       "colors": "Farben",
-      "format": "Format"
+      "format": "Format",
+      "lineWeight": "Linienstärke",
+      "lineType": "Linientyp",
+      "hairline": "Haarlinie",
+"sizeLimits": "Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.",
+"fontLength": "Ein Schriftartname darf höchstens {{max}} Zeichen lang sein."
     },
     "cond": {
       "empty": "Keine Regeln. Fügen Sie eine hinzu, um dieses Steuerelement nach seinem Wert zu formatieren.",
@@ -975,6 +981,7 @@
       "add": "Neue Regel",
       "invalid": "Regel {{n}}: Der Ausdruck kann nicht gelesen werden.",
       "noColor": "Keine Farbe",
+"needOne": "Wählen Sie genau ein Textfeld oder Kombinationsfeld aus, um die bedingte Formatierung festzulegen.",
       "op": {
         "between": "Feldwert liegt zwischen",
         "equal": "Feldwert ist gleich",
@@ -3890,6 +3897,7 @@
       "cannotOpen": "Datei kann nicht gelesen werden",
       "unsupportedKind": "Quelle nicht unterstützt",
       "needsPassword": "Kennwort erforderlich",
+      "contentDisabled": "Inhalt aktivieren, um diese Datei zu öffnen",
       "syncedFolder": "Synchronisierter Ordner: schreibgeschützt",
       "needsLogin": "Anmeldung erforderlich",
       "cannotConnect": "Server nicht erreichbar",
@@ -4150,6 +4158,9 @@
       "macroReport": "Makro „{{name}}“ öffnet den Bericht „{{detail}}“, der nicht veröffentlicht ist.",
       "pythonFiles": "Modul „{{name}}“ scheint Dateien zu verwenden, was das Web nicht kann.",
       "systemTable": "Die Abfrage „{{name}}“ liest eine Systemtabelle ({{detail}}), die den Entwurf aller Objekte und die Serverparameter enthält: das Web lehnt das ab.",
+      "fileLink": "„{{name}}“ liest {{detail}}, eine mit einer Datei verknüpfte Tabelle: der Webserver liest keine verknüpften Dateien. Konvertieren Sie sie zuerst in eine lokale Tabelle (In lokale Tabelle konvertieren).",
+      "dataFileOutside": "„{{name}}“ liest {{detail}}, eine mit einer BaseCraft-Datendatei verknüpfte Tabelle, die nicht neben der Datenbank liegt: der Webserver liest eine Datendatei nur im Ordner der bereitgestellten Datenbank oder darunter. Legen Sie die Datendatei neben die Datenbank.",
+      "dataFile": "„{{name}}“ liest {{detail}}, eine mit einer BaseCraft-Datendatei verknüpfte Tabelle: auf dem Webserver muss die Datendatei im Ordner der veröffentlichten Datenbank oder darunter liegen. Legen Sie sie neben die Datenbank.",
       "actionRoles": "Die Aktionsabfrage „{{name}}“ kann von Rollen ausgeführt werden, die „{{detail}}“ nicht direkt schreiben dürfen: Ihre Rollen sind das Privileg.",
       "actionPassThrough": "Die Aktionsabfrage „{{name}}“ ist eine Pass-Through-Abfrage: Sie führt natives SQL unverändert aus, ihre Rollen sind also das Privileg.",
       "pythonSql": "Modul „{{name}}“ scheint SQL-Text auszuführen, den das Web ablehnt."

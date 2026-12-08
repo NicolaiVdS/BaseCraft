@@ -59,6 +59,11 @@ export async function applyScript(basePath: string, ops: ScriptOp[], info: Local
   if (got.status === 'heldByOther') return { ok: false, index: -1, op: 'lock', message: `${basePath} is in use by ${got.info.user}@${got.info.host}${got.stale ? `; the lock looks stale (its holder may have crashed): remove ${basePath}.lock if no one is using the base` : ''}` };
   const tmp = `${basePath}.cli-tmp`;
   try {
+    // a writer stopped in the middle left its journal beside the base: SQLite recovers the base at its first read, before it is copied without that journal
+    const base = new DatabaseSync(basePath);
+    try { base.prepare('SELECT count(*) FROM sqlite_master').get(); } finally { base.close(); }
+    // what a script stopped in the middle left: its journal would be played into the new copy
+    for (const suffix of ['', '-journal', '-wal', '-shm']) fs.rmSync(tmp + suffix, { force: true });
     fs.copyFileSync(basePath, tmp);
     let result: ScriptResult = { ok: true, applied: ops.length, activeContent: false };
     const db = new DatabaseSync(tmp);

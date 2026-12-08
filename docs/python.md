@@ -343,7 +343,7 @@ On a form or report in Design or Layout view, the **View Code** button of the ri
 
 Python in BaseCraft is a closed room:
 
-- **No files.** It cannot read or write anything on your disk.
+- **No files.** It cannot read or write anything on your disk. The one exception: `save_to(path)` on an attachment of your database writes that one file, and only when the database's content is enabled, to a full path (a local one, or a network folder) in a folder that exists, never over a file that already exists and never over the open database. The file name must have an extension. Programs, scripts, shortcuts, help files, Office files that can hold macros and system files (`.exe`, `.bat`, `.ps1`, `.lnk`, `.url`, `.chm`, `.docm`, `.xlam`, `.rdp`, `.sys`...) are refused, and so are names Windows would change (a trailing dot or space, `:`, device names such as `nul`), the Startup folders of Windows and BaseCraft's own settings folder.
 - **No network.** Any attempt to reach a web address fails with an error line.
 - **No programs.** It cannot start other programs or reach the system.
 

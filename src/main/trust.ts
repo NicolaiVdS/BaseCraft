@@ -5,6 +5,7 @@ import { readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, posix, sep, win32 } from 'node:path';
 import type { ContentState } from '../shared/api';
 import type { ActiveContent } from './db/active-content';
+import { lexicallyIn } from './links/network';
 
 export type { ContentState };
 export interface TrustConfig { trustedFolders: { path: string; subfolders: boolean }[] }
@@ -110,6 +111,9 @@ export class ApprovalStore {
 
 export function contentState(a: ActiveContent, dbUuid: string, file: string, deps: { store: ApprovalStore; cfg: TrustConfig; platform: NodeJS.Platform }): ContentState {
   if (!a.present) return 'none';
+  // links to files on another computer and nothing else: nothing to enable when every one of those files is in a trusted place (judged from the
+  // text of the paths, no connection)
+  if (a.links?.only && a.links.paths.every((p) => deps.cfg.trustedFolders.some((f) => lexicallyIn(p, f.path, f.subfolders)))) return 'none';
   return inTrustedFolder(file, deps.cfg, deps.platform) || deps.store.isApproved(dbUuid, a.fingerprint) ? 'enabled' : 'disabled';
 }
 

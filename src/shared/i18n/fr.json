@@ -751,6 +751,7 @@
       "linkUnavailable_readOnly": "Le fichier lié {{detail}} est ouvert par un autre utilisateur ou une autre fenêtre de BaseCraft : ses tables liées restent en lecture seule.",
       "linkUnavailable_self": "{{detail}} est la base ouverte : une base ne peut pas être liée à elle-même.",
       "linkUnavailable_needsPassword": "Cette base Access est protégée par un mot de passe : {{detail}}",
+      "linkUnavailable_contentDisabled": "Le fichier lié {{detail}} se trouve sur un autre ordinateur. Cliquez sur « Activer le contenu » dans la barre de sécurité pour l'ouvrir.",
       "linkUnavailable_needsLogin": "Connexion annulée : les tables liées de {{detail}} ne sont pas disponibles.",
       "linkUnavailable_cannotConnect": "Impossible de joindre le serveur {{detail}}. Vérifiez le nom du serveur, le port et le réseau.",
       "odbc_failed": "La source ODBC a signalé une erreur : {{detail}}",
@@ -955,7 +956,12 @@
       "font": "Police",
       "fontSize": "Taille de police",
       "colors": "Couleurs",
-      "format": "Format"
+      "format": "Format",
+      "lineWeight": "Épaisseur de ligne",
+      "lineType": "Type de ligne",
+      "hairline": "Filet",
+"sizeLimits": "Saisissez un nombre entier de {{min}} à {{max}}.",
+"fontLength": "Un nom de police compte au plus {{max}} caractères."
     },
     "cond": {
       "empty": "Aucune règle. Ajoutez-en une pour mettre en forme ce contrôle selon sa valeur.",
@@ -965,6 +971,7 @@
       "add": "Nouvelle règle",
       "invalid": "Règle {{n}} : l'expression est illisible.",
       "noColor": "Aucune couleur",
+"needOne": "Sélectionnez une seule zone de texte ou liste déroulante pour définir sa mise en forme conditionnelle.",
       "op": {
         "between": "La valeur du champ est comprise entre",
         "equal": "La valeur du champ est égale à",
@@ -3764,6 +3771,7 @@
       "cannotOpen": "Fichier illisible",
       "unsupportedKind": "Source non prise en charge",
       "needsPassword": "Mot de passe requis",
+      "contentDisabled": "Activez le contenu pour ouvrir ce fichier",
       "syncedFolder": "Dossier synchronisé : lecture seule",
       "needsLogin": "Connexion requise",
       "cannotConnect": "Serveur injoignable",
@@ -4021,6 +4029,9 @@
       "macroReport": "La macro « {{name}} » ouvre l’état « {{detail}} », qui n’est pas publié.",
       "pythonFiles": "Le module « {{name}} » semble utiliser des fichiers, ce que le web ne sait pas faire.",
       "systemTable": "La requête « {{name}} » lit une table système ({{detail}}), qui contient les définitions de tous les objets et les paramètres des serveurs : le web la refuse.",
+      "fileLink": "« {{name}} » lit {{detail}}, une table liée à un fichier : le serveur web ne lit pas les fichiers liés. Convertissez-la d’abord en table locale (Convertir en table locale).",
+      "dataFileOutside": "« {{name}} » lit {{detail}}, une table liée à un fichier de données BaseCraft qui n’est pas à côté de la base : le serveur web ne lit un fichier de données que dans le dossier de la base servie ou en dessous. Mettez le fichier de données à côté de la base.",
+      "dataFile": "« {{name}} » lit {{detail}}, une table liée à un fichier de données BaseCraft : sur le serveur web, le fichier de données doit être dans le dossier de la base publiée ou en dessous. Mettez-le à côté de la base.",
       "actionRoles": "La requête action « {{name}} » peut être lancée par des rôles qui n'ont pas le droit d'écrire « {{detail}} » directement : ses rôles sont le privilège.",
       "actionPassThrough": "La requête action « {{name}} » est une requête directe : elle exécute le SQL natif tel quel, ses rôles sont donc le privilège.",
       "pythonSql": "Le module « {{name}} » semble exécuter du texte SQL, que le web refuse."

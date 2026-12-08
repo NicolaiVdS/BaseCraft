@@ -2,6 +2,7 @@
   "base": "/data/my-base.basecraftr",
   "auth": "database",
   "publicHost": ["bases.example.com"],
+  "_trustProxy": "true for this compose layout: the Caddy container in front sets X-Forwarded-For and X-Forwarded-Proto. Set false if the server is reached without a proxy",
   "trustProxy": true,
   "region": "en-US",
   "maxSessions": 6

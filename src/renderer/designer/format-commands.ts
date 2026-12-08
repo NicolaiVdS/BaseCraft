@@ -17,6 +17,7 @@ const FORMAT_COMMANDS: FormatCommand[] = ['bold', 'italic', 'underline', 'alignL
 const POPUPS: FormatPopupId[] = ['objectList', 'font', 'fontSize', 'fontColor', 'backColor', 'format', 'shapeFill', 'shapeOutline'];
 const MAX_DECIMALS = 15;
 
+export type BorderStyle = 'transparent' | 'solid' | 'dashed' | 'dotted';
 export type Write = { targets: PropTarget[]; name: string; value: unknown };
 export type Target = { t: PropTarget; props: Record<string, unknown>; kind: ControlKind };
 
@@ -53,6 +54,10 @@ export function writes(list: Write[], docKind: 'form' | 'report'): DesignerActio
   return { type: 'edit', apply: (d) => ws.reduce((x, w) => designerReducer(initDesigner(x, docKind), { type: 'setProp', ...w }).doc, d) };
 }
 
+/** As selectionSet, but nothing (no undo step) when every value is already the selection's own. */
+export function selectionSetIfChanged(doc: DesignDoc, docKind: 'form' | 'report', sel: Selection, values: Record<string, unknown>): DesignerAction | null {
+  return Object.entries(values).every(([n, v]) => currentValue(doc, docKind, sel, n) === v) ? null : selectionSet(doc, docKind, sel, values);
+}
 export function selectionSet(doc: DesignDoc, docKind: 'form' | 'report', sel: Selection, values: Record<string, unknown>): DesignerAction | null {
   return writes(Object.entries(values).map(([name, value]) => ({ targets: targetsFor(doc, sel, name).map((x) => x.t), name, value })), docKind);
 }
@@ -95,6 +100,18 @@ export function outlineAction(doc: DesignDoc, docKind: 'form' | 'report', sel: S
   const ts = targetsFor(doc, sel, 'BorderColor');
   const hidden = ts.filter((x) => read(x, 'BorderStyle', docKind) === 'transparent');
   return writes([{ targets: ts.map((x) => x.t), name: 'BorderColor', value: color }, { targets: hidden.map((x) => x.t), name: 'BorderStyle', value: 'solid' }], docKind);
+}
+
+/** Contour › Transparent et Type de ligne : BorderStyle de la sélection (une seule annulation). */
+export function outlineStyleAction(doc: DesignDoc, docKind: 'form' | 'report', sel: Selection, style: BorderStyle): DesignerAction | null {
+  return selectionSetIfChanged(doc, docKind, sel, { BorderStyle: style });
+}
+/** Contour › Épaisseur de ligne : BorderWidth, et une bordure transparente devient pleine (sinon le trait ne se verrait pas). */
+export function outlineWidthAction(doc: DesignDoc, docKind: 'form' | 'report', sel: Selection, width: number): DesignerAction | null {
+  const ts = targetsFor(doc, sel, 'BorderWidth');
+  const hidden = ts.filter((x) => read(x, 'BorderStyle', docKind) === 'transparent');
+  if (!hidden.length && ts.every((x) => read(x, 'BorderWidth', docKind) === width)) return null;
+  return writes([{ targets: ts.map((x) => x.t), name: 'BorderWidth', value: width }, { targets: hidden.map((x) => x.t), name: 'BorderStyle', value: 'solid' }], docKind);
 }
 
 /** Couleur d'arrière-plan : BackColor, et un fond transparent devient normal (la zone de texte d'un état l'est par défaut). */

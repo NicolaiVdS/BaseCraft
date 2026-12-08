@@ -239,6 +239,33 @@ describe('revocation, proxies, hosts, audit volume', () => {
     expect(audit.events.filter((e) => e.ev === 'refused').length).toBe(2);
     ws.close();
   });
+  it('writes the first refused sign-ins of an address, then one summary line, whatever names are typed; what is useful stays', async () => {
+    const { post, audit, clock, s, signIn, socket } = await boot('database', ['sales']);
+    for (let i = 0; i < 60; i++) await post('/api/login', { user: `invented${i}`, password: 'wrong' }); // one address, a new name each time
+    const refusedSignIns = () => audit.events.filter((e) => e.ev === 'login.failed' || e.ev === 'login.blocked');
+    expect(refusedSignIns().length).toBe(20); // ten failures and ten blocks, in the order they happened
+    clock.t += 61_000; // the address is let in again, the minute is over
+    await s.sweep();
+    expect(audit.events.filter((e) => e.ev === 'audit.summary')).toEqual([expect.objectContaining({ of: 'login.blocked', n: 40, seconds: 60, ip: expect.any(String) })]);
+    expect(JSON.stringify(audit.events.filter((e) => e.ev === 'audit.summary'))).not.toContain('invented');
+    const ws = await socket((await signIn('bob', 'secret')).cookie); // a sign-in that works and a refusal of a real account are written as before
+    await ask(ws, 'rowsCount', ['Clients']);
+    expect(audit.events.map((e) => e.ev)).toEqual(expect.arrayContaining(['login.ok', 'refused']));
+    for (let i = 0; i < 40; i++) { clock.t += 11_000; await ask(ws, 'rowsCount', ['Clients']); } // a signed-in account's refusals are all written (one a ten seconds here)
+    expect(audit.events.filter((e) => e.ev === 'refused').length).toBe(41);
+    ws.close();
+  });
+  it('counts every refused sign-in: lines written and summarised add up, also for the same name again and for many addresses', async () => {
+    const { post, audit, clock, s } = await boot('database', ['*'], { trustProxy: true });
+    for (let i = 0; i < 30; i++) await post('/api/login', { user: 'same', password: 'wrong' }, { 'x-forwarded-for': '203.0.113.7' }); // one address, one name
+    for (let i = 0; i < 70; i++) await post('/api/login', { user: `n${i}`, password: 'wrong' }, { 'x-forwarded-for': `198.51.${i}.9` }); // seventy addresses
+    clock.t += 61_000; await s.sweep();
+    const lines = audit.events.filter((e) => e.ev === 'login.failed' || e.ev === 'login.blocked').length;
+    const held = audit.events.filter((e) => e.ev === 'audit.summary').reduce((n, e) => n + Number(e.n), 0);
+    expect(lines + held).toBe(100);
+    expect(lines).toBeLessThanOrEqual(70); // ten for the first address and sixty in all
+    expect(audit.events.some((e) => e.ev === 'audit.summary' && e.ip === '*')).toBe(true);
+  }, 240_000);
   it('gives a database login the roles of its exact name only', async () => {
     const { signIn, socket } = await boot('database', ['sales']);
     const exact = await socket((await signIn('dbonly', 'secret')).cookie);

@@ -882,10 +882,10 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
     const textBox = RIBBON.find((t) => t.id === 'formDesign')!.groups.flatMap((g) => g.commands).find((c) => c.id === 'textBox')!;
     expect(textBox.enabled(ctx({ mode: 'design', kind: 'form' }))).toBe(true); expect(textBox.enabled(ctx({ mode: 'design', kind: 'form', readOnly: true }))).toBe(false);
     expect(RIBBON.find((t) => t.id === 'format')!.groups.flatMap((g) => g.commands).filter((c) => c.popup).map((c) => c.id))
-      .toEqual(['objectList', 'font', 'fontSize', 'fontColor', 'backColor', 'format', 'backgroundImage', 'shapeFill', 'shapeOutline']);
+      .toEqual(['objectList', 'font', 'fontSize', 'fontColor', 'backColor', 'format', 'backgroundImage', 'alternateRowColor', 'shapeFill', 'shapeOutline']);
     // a font field or colour choices are no menu items: those open a dialog (aria-haspopup="dialog")
     expect(RIBBON.find((t) => t.id === 'format')!.groups.flatMap((g) => g.commands).filter((c) => c.popup === 'dialog').map((c) => c.id))
-      .toEqual(['font', 'fontColor', 'backColor', 'shapeFill', 'shapeOutline']);
+      .toEqual(['font', 'fontColor', 'backColor', 'alternateRowColor', 'shapeFill', 'shapeOutline']);
   });
 
   it('the open ribbon menu is known (its button shows aria-expanded) and a change notifies the ribbon', () => {
@@ -1292,5 +1292,22 @@ describe('Customize Ribbon (model)', () => {
     const fd = tabs.find((t) => t.id === 'formDesign')!;
     expect([fd.label, fd.groups.at(-1)!.label]).toEqual(['Mise en forme', 'Extra']);
     expect(toolTabsForOptions({ ...NO_RIBBON_CUSTOM, names: { formDesign: 'X' } }).find((t) => t.id === 'formDesign')!.label).toBe('X');
+  });
+});
+
+describe('Format tab boxes', () => {
+  it('a box command put in a custom group is a plain button with its menu; the built-in group keeps its boxes and rows', () => {
+    const tabs = customizedTabs({ ...NO_RIBBON_CUSTOM, groups: { format: [{ id: 'mine', label: 'Mine', commands: ['font', 'objectList', 'bold'] }] } });
+    const format = tabs.find((t) => t.id === 'format')!;
+    const mine = format.groups.find((g) => g.id === 'mine')!;
+    expect(mine.commands.map((c) => [c.id, c.box, !!c.popup])).toEqual([['font', undefined, true], ['objectList', undefined, true], ['bold', undefined, false]]);
+    expect(format.groups.find((g) => g.id === 'font')!.commands.filter((c) => c.box).map((c) => c.id)).toEqual(['font', 'fontSize']);
+    expect(format.groups.find((g) => g.id === 'font')!.rows).toBeDefined();
+  });
+  it('every row names commands of its group, each once', () => {
+    for (const g of RIBBON.find((t) => t.id === 'format')!.groups.filter((x) => x.rows)) {
+      const ids = g.rows!.flat().filter((x) => x !== '|');
+      expect([...ids].sort()).toEqual(g.commands.map((c) => c.id as string).sort());
+    }
   });
 });

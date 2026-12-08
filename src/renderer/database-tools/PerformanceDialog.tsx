@@ -61,7 +61,7 @@ function PerformanceView({ list, onClose }: { list: Suggestion[]; onClose(v: Sug
             </li>
           ))}
         </ul>
-      ) : <p data-testid="performance-list">{t('dbtools.perfNone')}</p>}
+      ) : <p className="dialog-empty" data-testid="performance-list">{t('dbtools.perfNone')}</p>}
       <div className="modal-buttons"><button type="button" className="btn" data-testid="perf-close" onClick={() => onClose(null)}>{t('dbtools.close')}</button></div>
     </div>
   );

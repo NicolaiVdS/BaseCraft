@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ControlDef, ControlKind, DesignDoc } from '../../shared/design/model';
 import { createLayout, insertCells, membersOf } from '../../shared/design/layout-edit';
 import { designerReducer, findControl, initDesigner, type Selection } from './designer-model';
-import { currentValue, decimalStep, fillAction, formatAction, formatCommands, outlineAction, paintAction, selectionSet } from './format-commands';
+import { currentValue, decimalStep, fillAction, formatAction, formatCommands, outlineAction, outlineStyleAction, outlineWidthAction, paintAction, selectionSet } from './format-commands';
 
 const ctl = (kind: ControlKind, name: string, props: Record<string, unknown> = {}): ControlDef => ({ kind, name, left: 0, top: 0, width: 1418, height: 340, props });
 const doc: DesignDoc = { formatVersion: '1.0', recordSource: null, props: {}, sections: [
@@ -107,5 +107,30 @@ describe('empty cells', () => {
     const a = fillAction(d, 'form', sc, '#ff0000')!;
     const next = designerReducer(initDesigner(d, 'form'), a).doc;
     expect(currentValue(next, 'form', sc, 'BackColor')).toBe('#ff0000');
+  });
+});
+
+describe('Outline: Transparent, Line Thickness, Line Type', () => {
+  const d = withProps(doc, { Nom: { BorderStyle: 'transparent' }, Titre: { BorderStyle: 'dashed' } });
+  const after = (a: ReturnType<typeof outlineWidthAction>) => designerReducer(initDesigner(d, 'form'), a!);
+  it('a type is written on every selected control that has a border, in one undo step', () => {
+    const a = outlineStyleAction(d, 'form', sel('Nom', 'Titre', 'Ligne'), 'dotted')!;
+    const s = after(a);
+    expect(['Nom', 'Titre', 'Ligne'].map((n) => findControl(s.doc, n)!.control.props.BorderStyle)).toEqual(['dotted', 'dotted', 'dotted']);
+    expect(s.past).toHaveLength(1);
+    expect(outlineStyleAction(d, 'form', { kind: 'doc' }, 'solid')).toBeNull();
+  });
+  it('a thickness makes a transparent border visible, and leaves the other types alone', () => {
+    const s = after(outlineWidthAction(d, 'form', sel('Nom', 'Titre'), 3));
+    expect(findControl(s.doc, 'Nom')!.control.props).toMatchObject({ BorderWidth: 3, BorderStyle: 'solid' });
+    expect(findControl(s.doc, 'Titre')!.control.props).toMatchObject({ BorderWidth: 3, BorderStyle: 'dashed' });
+    expect(s.past).toHaveLength(1);
+    expect(findControl(after(outlineWidthAction(d, 'form', sel('Nom'), 0)).doc, 'Nom')!.control.props).toMatchObject({ BorderWidth: 0, BorderStyle: 'solid' });   // 0: hairline
+    expect(outlineWidthAction(d, 'form', sel('Titre'), 0)).toBeNull();   // already so: no undo step
+    expect(outlineStyleAction(d, 'form', sel('Titre'), 'dashed')).toBeNull();
+  });
+  it('the report reads its own defaults: a text box is transparent there, the thickness shows it', () => {
+    const s = designerReducer(initDesigner(doc, 'report'), outlineWidthAction(doc, 'report', sel('Nom'), 2)!);
+    expect(findControl(s.doc, 'Nom')!.control.props).toMatchObject({ BorderWidth: 2, BorderStyle: 'solid' });
   });
 });

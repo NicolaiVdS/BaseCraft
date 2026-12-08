@@ -9,6 +9,7 @@ import {
 import { PopupMenu, RibbonPopup } from '../designer/RibbonPopup';
 import { api } from '../bridge';
 import { currentSettings } from '../settings-store';
+import { RibbonBox } from './RibbonBox';
 
 /** Clipboard buttons act on the focused element (a text field, a pane item): a click on them must not take the focus. So do the
  *  rich text buttons (A6): they act on the editor's selection, and its focus is what enables them. */
@@ -118,9 +119,12 @@ export function Ribbon({ ctx, onFile }: { ctx: RibbonContext; onFile: () => void
     // ponytail: a long label (Access's « Compacter et réparer une base de données ») needs a wider large button to stay on two lines;
     // decided by length, the 900 px layout e2e catches a label too long even for that.
     const size = `rbtn-${c.size}${c.size === 'lg' && label.length >= 24 ? ' rbtn-wide' : ''}`;
-    // a menu command shows its down arrow under the label (Taille, Marges); a dialog launcher has none (Access's)
-    const content = <><Icon className={c.size === 'lg' ? 'ic ic-lg' : 'ic'} aria-hidden />{!iconOnly && <span>{label}</span>}
-      {c.popup === true && <ChevronDown className="rcaret" aria-hidden />}</>;
+    // everything that drops something down (menu, palette, gallery) shows Access's down arrow; a dialog launcher has none. In a large
+    // button it follows the label's last word (kept with it), so it is never drawn over the text.
+    const caret = c.popup ? <ChevronDown className="rcaret" aria-hidden /> : null;
+    const cut = label.lastIndexOf(' ') + 1;
+    const text = c.size === 'lg' && caret ? <span>{label.slice(0, cut)}<span className="rlast">{label.slice(cut)}{caret}</span></span> : <span>{label}</span>;
+    const content = <><Icon className={c.size === 'lg' ? 'ic ic-lg' : 'ic'} aria-hidden />{!iconOnly && text}{(iconOnly || c.size === 'sm') && caret}</>;
     if (c.planned) {
       const tipId = `rtip-${c.id}`;
       const shown = tip?.id === c.id ? tip.el : null;
@@ -144,6 +148,10 @@ export function Ribbon({ ctx, onFile }: { ctx: RibbonContext; onFile: () => void
     }
     const on = commandState(c.id)?.active ?? c.active?.(ctx);
     const enabled = commandEnabled(c.id, ctx);
+    if (c.box) {
+      return <RibbonBox key={c.id} c={c} label={label} enabled={enabled} title={(!enabled && commandState(c.id)?.tip) || tipOf(label, c.id)} state={commandState(c.id)?.box}
+        expanded={openPopupOf() === c.id} onOpen={(e) => { setClickedButton(e.currentTarget); runCommand(c.id); }} />;
+    }
     return (
       <button key={c.id} data-testid={`cmd-${c.id}`} data-cmd={c.id} className={`${size}${on ? ' is-on' : ''}`} title={(!enabled && commandState(c.id)?.tip) || tipOf(label, c.id)}
         aria-label={iconOnly ? label : undefined} aria-pressed={c.active ? !!on : undefined} disabled={!enabled}
@@ -198,7 +206,9 @@ export function Ribbon({ ctx, onFile }: { ctx: RibbonContext; onFile: () => void
             return (
               <div key={g.id} className="rgroup" role="group" aria-label={g.label ?? t(g.labelKey)} data-testid={`ribbon-group-${g.id}`}>
                 <div className="ritems">
-                  {split ? viewSplit(shown) : items.map((it, i) => (!('cmds' in it) ? button(it)
+                  {g.rows ? <div className="rrows">{g.rows.map((row, i) => (
+                    <div key={i} className="rrow">{row.map((id, j) => { const c = shown.find((x) => x.id === id); return id === '|' ? <span key={j} className="rsep" aria-hidden /> : c ? button(c) : null; })}</div>))}</div>
+                    : split ? viewSplit(shown) : items.map((it, i) => (!('cmds' in it) ? button(it)
                     : it.size === 'sm' ? <div key={i} className="rstack">{it.cmds.map(button)}</div>
                     : <div key={i} className="rgrid" style={{ gridTemplateColumns: `repeat(${Math.ceil(it.cmds.length / STACK)}, auto)` }}>{it.cmds.map(button)}</div>))}
                 </div>

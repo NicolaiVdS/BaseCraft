@@ -180,7 +180,7 @@ function SpecsDialog({ specs, onCancel, onOpen, onDeleted }: { specs: Record<str
   };
   return (
     <StackedDialog titleKey="importText.advanced.specsTitle" testId="import-specs" onCancel={onCancel}>
-      {names.length === 0 ? <p className="modal-message muted">{t('importText.advanced.noSpecs')}</p> : (
+      {names.length === 0 ? <p className="dialog-empty">{t('importText.advanced.noSpecs')}</p> : (
         <div className="iw-list" role="listbox" aria-label={t('importText.advanced.specList')}>
           {names.map((n) => (
             <button key={n} type="button" role="option" aria-selected={n === sel} className={n === sel ? 'is-sel' : undefined}

@@ -337,6 +337,8 @@ export function registerCommands(tabId: string, handlers: CommandHandlers): () =
 export function runCommand(id: CommandId): boolean {
   const h = handler(id);
   if (!h || !commandEnabled(id, context)) return false;
+  // a Format box holding a draft applies it first; the command then runs on the document that has it (one tick: the view renders it)
+  if (flushBoxDrafts()) { setTimeout(() => { try { void Promise.resolve(h()).catch(reportError); } catch (e) { reportError(e); } }, 0); return true; }
   try {
     void Promise.resolve(h()).catch(reportError);
   } catch (e) {
@@ -397,7 +399,19 @@ export const commandsVersion = (): number => version;
 /** A document's own state of a command, past its entry's rule (A3 Task 9: a query's SQL view shows SQL View pressed and
  *  Design View not, and turns Design View off when only SQL can show the query). A tab's views each register their own
  *  (a form's run view, the design behind it): they merge, the later one winning a shared id; each unregisters only its own. */
-export interface CommandState { enabled?: boolean; active?: boolean; tip?: string /* shown on the button while it is disabled: why */ }
+export interface BoxState {
+  value: string;   // shown in the box ('' : nothing, or a selection whose values differ)
+  options?: string[]; apply?(text: string): void;   // 'combo' boxes: the list, and what a typed text (Enter) or a pick does
+  /** The `apply` of the selection as it is now: a draft typed for it is applied to it, whatever is selected when the box is left. */
+  bind?(): ((text: string) => void) | undefined;
+  valid?(text: string): boolean;   // a typed text that applies; any other is dropped when the box is left
+  note?(draft: string): { key: string; params?: Record<string, unknown> } | null;   // a message about the text being typed (not embedded, out of limits)
+}
+/** The Format boxes holding a typed text register here: a command, a shortcut or a close applies it first (true: something was applied). */
+const boxFlushers = new Set<() => boolean>();
+export function registerBoxFlush(fn: () => boolean): () => void { boxFlushers.add(fn); return () => { boxFlushers.delete(fn); }; }
+export const flushBoxDrafts = (): boolean => [...boxFlushers].map((f) => f()).some(Boolean);
+export interface CommandState { enabled?: boolean; active?: boolean; tip?: string /* shown on the button while it is disabled: why */; box?: BoxState }
 const states = new Map<string, Partial<Record<CommandId, CommandState>>[]>();
 export function registerCommandStates(tabId: string, s: Partial<Record<CommandId, CommandState>>): () => void {
   const own = { ...s };
@@ -462,10 +476,17 @@ export interface RibbonCommand {
   enabled(ctx: RibbonContext): boolean; active?(ctx: RibbonContext): boolean;
   visible?(ctx: RibbonContext): boolean;   // shown only in these contexts (a view the active object has, as Access's View menu)
   planned?: PlannedIn;
+  /** Drawn as a box (Format tab): 'select' shows the value and opens its menu; 'combo' is edited in place (its value and what applies it
+   *  come from the view's commandState `box`). Elsewhere (Quick Access Toolbar, a custom group) the command is a plain button with its menu. */
+  box?: 'select' | 'combo';
   popup?: true | 'dialog';   // opens a menu, or a dialog (a field, colour choices) (aria-haspopup; aria-expanded while it is open, see setOpenPopup)
 }
 /** split: its views show as Affichage (Access's split button) when two or more are shown, see viewPair. */
-export interface RibbonGroup { id: string; labelKey: string; label?: string; commands: RibbonCommand[]; visible?(ctx: RibbonContext): boolean; split?: true }
+export interface RibbonGroup {
+  id: string; labelKey: string; label?: string; commands: RibbonCommand[]; visible?(ctx: RibbonContext): boolean; split?: true;
+  /** Two-row groups (Format): the ids of `commands` in each row, '|' a thin separator. Absent: the buttons flow by size. */
+  rows?: (CommandId | '|')[][];
+}
 export type RibbonTabId =
   | 'home'
   | 'create'
@@ -541,6 +562,7 @@ const dataMacroDesign = (id: CommandId, icon: LucideIcon): RibbonCommand =>
 const shellOnly = () => true;
 const webPage = (id: CommandId, icon: LucideIcon, size: RibbonCommand['size'] = 'sm'): RibbonCommand => ({ id, icon, labelKey: `ribbon.cmd.${id}`, size, enabled: shellOnly });
 const group = (id: string, ...commands: RibbonCommand[]): RibbonGroup => ({ id, labelKey: `ribbon.group.${id}`, commands });
+const rowsOf = (g: RibbonGroup, rows: NonNullable<RibbonGroup['rows']>): RibbonGroup => ({ ...g, rows });
 const viewGroup = (...commands: RibbonCommand[]): RibbonGroup => ({ ...group('view', ...commands), split: true });
 /** Affichage's main part (Access): switches between the object's data view and its layout or design view; its menu lists every view. */
 export const viewPair = (kind: RibbonContext['kind']): [CommandId, CommandId] =>
@@ -587,7 +609,7 @@ const viewSql: RibbonCommand = { id: 'viewSql', icon: Code, labelKey: 'ribbon.cm
 // Entries shown in several tabs (same id in one context = same entry).
 // the form and report designers register the handler and the armed state (useFormatPainter); the selection decides when it is enabled
 const formatPainter: RibbonCommand = { id: 'formatPainter', icon: Paintbrush, labelKey: 'ribbon.cmd.formatPainter', size: 'sm', enabled: (c) => formOrReportDesign(c) && !c.readOnly, active: off };
-const alternateRowColor = plan('later', 'alternateRowColor', Rows3, 'xs');
+const alternateRowColor: RibbonCommand = { ...plan('later', 'alternateRowColor', Rows3, 'xs'), popup: 'dialog' };   // a colour palette
 // Quadrillage: the datasheet's view state (DatasheetView toggles both lines); active is read from it, this fallback is never on
 /** Home › Text Formatting on a datasheet: the view's font and the alignment of its columns (the datasheet registers them). */
 const sheetText = (id: CommandId, icon: LucideIcon, size: RibbonCommand['size'] = 'xs'): RibbonCommand => ({ id, icon, labelKey: `ribbon.cmd.${id}`, size, enabled: sheet });
@@ -632,7 +654,7 @@ const pageLayoutGroup = group('pageLayout', { id: 'portrait', icon: RectangleVer
 /** Entries a batch delivers in its own tab, in place of a shared gallery's placeholders (C11). */
 type Delivered = Partial<Record<CommandId, RibbonCommand>>;
 /** The controls gallery: delivered with the form designer (A4) and the report designer (A5); a report has no Navigation Control. */
-const controls = (owner: PlannedIn, report: boolean, done: Delivered = {}) => group('controls', ...[
+const controls = (owner: PlannedIn, report: boolean, done: Delivered = {}) => group('controls', ...<RibbonCommand[]>[
   plan(owner, 'select', MousePointer2, 'xs'), plan(owner, 'textBox', TextCursorInput, 'xs'), plan(owner, 'label', LetterText, 'xs'),
   plan(owner, 'button', RectangleHorizontal, 'xs'), plan(owner, 'tabControl', PanelTop, 'xs'), plan(owner, 'hyperlink', Link, 'xs'),
   ...(report ? [] : [plan(owner, 'navigationControl', Navigation, 'xs')]),
@@ -641,7 +663,7 @@ const controls = (owner: PlannedIn, report: boolean, done: Delivered = {}) => gr
   plan(owner, 'rectangle', Square, 'xs'), plan(owner, 'checkBox', SquareCheck, 'xs'), plan('later', 'unboundObjectFrame', Frame, 'xs'),
   plan('later', 'attachment', Paperclip, 'xs'), plan(owner, 'optionButton', CircleDot, 'xs'), plan(owner, 'subform', AppWindow, 'xs'),
   plan('later', 'boundObjectFrame', Box, 'xs'), plan(owner, 'image', Image, 'xs'), plan('later', 'webBrowser', Globe, 'xs'),
-  plan('later', 'chart', ChartColumn, 'xs'), plan('later', 'insertImage', ImagePlus), plan('later', 'insertModernChart', ChartBar),
+  plan('later', 'chart', ChartColumn, 'xs'), { ...plan('later', 'insertImage', ImagePlus), popup: true }, { ...plan('later', 'insertModernChart', ChartBar), popup: true },
 ].map((c) => done[c.id] ?? c));
 const headerFooter = (owner: PlannedIn, done: Delivered = {}) =>
   [plan(owner, 'logo', Image), plan(owner, 'title', Heading1), plan(owner, 'dateTime', CalendarClock)].map((c) => done[c.id] ?? c);
@@ -699,6 +721,8 @@ const arrangeCmd = (id: CommandId, icon: LucideIcon, popup?: true): RibbonComman
  *  forms (A4) and reports (A5, docKind 'report': the report's defaults) register them. */
 const formatCmd = (id: CommandId, icon: LucideIcon, size: RibbonCommand['size'] = 'sm', popup?: RibbonCommand['popup'], enabled = designerWritable): RibbonCommand =>
   ({ id, icon, labelKey: `ribbon.cmd.${id}`, size, enabled, ...(popup ? { popup } : {}) });
+/** Format's toggles (Bold, Italic, Underline, the alignments): pressed when the selection has it (the view's registerCommandStates, FormatBoxes). */
+const pressable = (id: CommandId, icon: LucideIcon): RibbonCommand => ({ ...formatCmd(id, icon, 'xs'), active: off });
 const formEditorWritable = (c: RibbonContext) => formEditor(c) && !c.readOnly;   // dont la galerie : Création et Page (L2b)
 /** A gallery's own placeholders, delivered in place (same id, icon and size): `planned` removed, the real enable rule. */
 const delivered = (placeholders: RibbonCommand[], ids: CommandId[], enabled: RibbonCommand['enabled']): Delivered =>
@@ -717,12 +741,12 @@ export const RIBBON: RibbonTab[] = [
         { id: 'showClipboard', icon: ClipboardList, labelKey: 'ribbon.cmd.showClipboard', size: 'sm', enabled: shellOnly }),
       group('sort',
         // filter = criterion for the column (Access's Filter); filterSelection and filterAdvanced open their menu.
-        { id: 'filter', icon: Funnel, labelKey: 'ribbon.cmd.filter', size: 'lg', enabled: records },
+        { id: 'filter', icon: Funnel, labelKey: 'ribbon.cmd.filter', size: 'lg', enabled: records, popup: true },
         { id: 'sortAsc', icon: ArrowUpAZ, labelKey: 'ribbon.cmd.sortAsc', size: 'sm', enabled: records },
         { id: 'sortDesc', icon: ArrowDownZA, labelKey: 'ribbon.cmd.sortDesc', size: 'sm', enabled: records },
         { id: 'sortClear', icon: Eraser, labelKey: 'ribbon.cmd.sortClear', size: 'sm', enabled: records },
-        { id: 'filterSelection', icon: ListFilter, labelKey: 'ribbon.cmd.filterSelection', size: 'sm', enabled: records },
-        { id: 'filterAdvanced', icon: SlidersHorizontal, labelKey: 'ribbon.cmd.filterAdvanced', size: 'sm', enabled: records },
+        { id: 'filterSelection', icon: ListFilter, labelKey: 'ribbon.cmd.filterSelection', size: 'sm', enabled: records, popup: true },
+        { id: 'filterAdvanced', icon: SlidersHorizontal, labelKey: 'ribbon.cmd.filterAdvanced', size: 'sm', enabled: records, popup: true },
         { id: 'filterToggle', icon: FunnelX, labelKey: 'ribbon.cmd.filterToggle', size: 'sm', enabled: records }),
       group('records',
         refresh,
@@ -941,16 +965,19 @@ export const RIBBON: RibbonTab[] = [
   },
   {
     id: 'format', labelKey: 'ribbon.tab.format', contextual: true, visible: formOrReportDesign, groups: [
-      // selecting works read-only
-      group('selection', formatCmd('objectList', ListTree, 'sm', true, formOrReportDesign), formatCmd('selectAll', SquareDashed, 'sm', undefined, formOrReportDesign)),
-      group('font', formatCmd('font', Type, 'sm', 'dialog'), formatCmd('fontSize', ALargeSmall, 'sm', true), formatPainter,
-        formatCmd('bold', Bold, 'xs'), formatCmd('italic', Italic, 'xs'), formatCmd('underline', Underline, 'xs'), formatCmd('fontColor', Baseline, 'xs', 'dialog'),
-        formatCmd('backColor', PaintBucket, 'xs', 'dialog'), formatCmd('alignLeft', AlignLeft, 'xs'), formatCmd('alignCenter', AlignCenter, 'xs'),
-        formatCmd('alignRight', AlignRight, 'xs')),
-      group('number', formatCmd('format', Brush, 'sm', true), formatCmd('currencyFormat', Euro, 'xs'), formatCmd('percentFormat', Percent, 'xs'),
+      // selecting works read-only. Two rows per group, as Access's: boxes (Ribbon.tsx RibbonBox) above, buttons below
+      rowsOf(group('selection', { ...formatCmd('objectList', ListTree, 'sm', true, formOrReportDesign), box: 'select' }, formatCmd('selectAll', SquareDashed, 'sm', undefined, formOrReportDesign)),
+        [['objectList'], ['selectAll']]),
+      rowsOf(group('font', { ...formatCmd('font', Type, 'sm', 'dialog'), box: 'combo' }, { ...formatCmd('fontSize', ALargeSmall, 'sm', true), box: 'combo' }, resized(formatPainter, 'xs'),
+        pressable('bold', Bold), pressable('italic', Italic), pressable('underline', Underline), formatCmd('fontColor', Baseline, 'xs', 'dialog'),
+        formatCmd('backColor', PaintBucket, 'xs', 'dialog'), pressable('alignLeft', AlignLeft), pressable('alignCenter', AlignCenter), pressable('alignRight', AlignRight)),
+        [['font', 'fontSize', 'formatPainter'], ['bold', 'italic', 'underline', '|', 'fontColor', 'backColor', '|', 'alignLeft', 'alignCenter', 'alignRight']]),
+      // the existing Access order: Increase Decimals, then Decrease
+      rowsOf(group('number', { ...formatCmd('format', Brush, 'sm', true), box: 'select' }, formatCmd('currencyFormat', Euro, 'xs'), formatCmd('percentFormat', Percent, 'xs'),
         formatCmd('commaFormat', Hash, 'xs'), formatCmd('increaseDecimals', DecimalsArrowRight, 'xs'), formatCmd('decreaseDecimals', DecimalsArrowLeft, 'xs')),
+        [['format'], ['currencyFormat', 'percentFormat', 'commaFormat', '|', 'increaseDecimals', 'decreaseDecimals']]),
       group('background', { id: 'backgroundImage', icon: Wallpaper, labelKey: 'ribbon.cmd.backgroundImage', size: 'lg', popup: true, enabled: formOrReportDesign }, resized(alternateRowColor, 'lg')),
-      group('controlFormatting', formatCmd('conditionalFormatting', Blend), formatCmd('shapeFill', PaintBucket, 'sm', 'dialog'), formatCmd('shapeOutline', Square, 'sm', 'dialog')),
+      group('controlFormatting', formatCmd('conditionalFormatting', Blend, 'lg'), formatCmd('shapeFill', PaintBucket, 'sm', 'dialog'), formatCmd('shapeOutline', Square, 'sm', 'dialog')),
     ],
   },
   {
@@ -1024,7 +1051,7 @@ export function setRibbonCustom(c: RibbonCustom): void { if (c !== custom) { cus
 
 /** The delivered command with this id that a custom group may hold (the one quickAccessChoices lists), as a small button. */
 function customCommand(id: string): RibbonCommand | undefined {
-  for (const t of RIBBON) for (const g of t.groups) for (const c of g.commands) if (c.id === id && !c.planned) return { ...c, size: 'sm' };
+  for (const t of RIBBON) for (const g of t.groups) for (const c of g.commands) if (c.id === id && !c.planned) return { ...c, size: 'sm', box: undefined };
   return undefined;
 }
 /** The main tabs of Customize Ribbon: the built-in ones that can be hidden, renamed, moved, and the custom tabs. Contextual tabs stay as delivered. */

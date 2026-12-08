@@ -44,6 +44,7 @@ export interface TableSummary { name: string; description?: string; created?: st
 export type LinkState = 'ok' | 'readOnly' | 'missingFile' | 'missingTable' | 'needsMigration' | 'newerMajor' | 'cannotOpen' | 'unsupportedKind' | 'needsPassword'
   | 'syncedFolder' | 'unsupportedClient' // C3 R6: a data file refused shared mode, read-only
   | 'needsLogin' | 'cannotConnect' | 'certificate' | 'serverVersion' // C4 R17: a server source
+  | 'contentDisabled' // a file on another computer, not opened until the database's content is enabled
   | 'passwordExpired'; // C5: a SQL Server login whose password expired or must be changed (18487, 18488)
 /** A link in the Linked Table Manager (C1 R9): its source's path (resolved, R5; a server's label, C4 R17), kind and state; holder and stale for readOnly;
  *  shared: a data file written in shared mode (C3 R3). risk: a file's location (a server has none). params: a server's, as its connector reads
@@ -96,8 +97,10 @@ export interface FieldFilter { field: string; criteria: string /* canonique, mod
 export const MAX_FILTERS = 20;
 /** One criterion's length (ipc-validate refuses a longer one): the Where Condition's. */
 export const MAX_CRITERIA_CHARS = 65_536;
+/** A Where Condition's length (ipc-validate refuses a longer one; the web server refuses it before reading it). */
+export const MAX_WHERE_CHARS = 65_536;
 /** filter: one criterion per field, combined with And (at most MAX_FILTERS). */
-export interface PageRequest { offset: number; limit: number; sort?: { field: string; dir: 'asc' | 'desc' }; filter?: FieldFilter[] }
+export interface PageRequest { offset: number; limit: number; sort?: { field: string; dir: 'asc' | 'desc' }; filter?: FieldFilter[]; /** the web server's cap on the bytes of the page (read-cap.ts): over it, bc:tooLarge */ maxBytes?: number }
 /** A row's reference (C4 R4): a local rowid, or an opaque token of a server connector (never read outside it). NaN: none. */
 export type RowRef = number | string;
 export interface RowPage { rows: { rowid: RowRef; values: SqlValue[] }[] }

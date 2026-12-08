@@ -20,6 +20,11 @@ describe('server config', () => {
     expect(p(['--config', 'c.json', '--port', '1234', '--token', 'cli-token-0123456789'], { BASECRAFT_WEB_TOKEN: 'env-token-0123456789' }, files)).toMatchObject({ port: 1234, token: 'cli-token-0123456789' });
   });
 it('a config file may hold booleans and a list of host names (the JSON a person writes)', () => {    const files = { 'c.json': JSON.stringify({ base: 'f.basecraftr', trustProxy: true, chromiumNoSandbox: true, exportFormulaGuard: false, publicHost: ['A.example.com', 'b.example.com'], chromiumUrl: 'ws://chromium:9222' }) };    expect(p(['--config', 'c.json'], {}, files)).toMatchObject({ trustProxy: true, chromiumNoSandbox: true, exportFormulaGuard: false, publicHost: ['a.example.com', 'b.example.com'], chromiumUrl: 'ws://chromium:9222' });  });
+  it('rotates the audit log at 10 MB and keeps 5 files unless told otherwise', () => {
+    expect(p(['--base', 'd.basecraftr'])).toMatchObject({ auditMaxMb: 10, auditFiles: 5 });
+    expect(p(['--base', 'd.basecraftr', '--auditMaxMb', '50', '--auditFiles', '12'])).toMatchObject({ auditMaxMb: 50, auditFiles: 12 });
+    expect(() => p(['--base', 'd.basecraftr', '--auditFiles', '0'])).toThrow('auditFiles');
+  });
   it('reads the proxy hops and the public host names', () => {
     expect(p(['--base', 'd.basecraftr'])).toMatchObject({ trustProxyHops: 1, publicHost: [] });
     expect(p(['--base', 'd.basecraftr', '--trustProxyHops', '2', '--publicHost', 'Shop.Example.com, www.example.com'])).toMatchObject({ trustProxyHops: 2, publicHost: ['shop.example.com', 'www.example.com'] });

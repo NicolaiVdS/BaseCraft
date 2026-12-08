@@ -33,7 +33,7 @@ function DependenciesView({ target, deps, onPick }: { target: { kind: string; na
             </li>
           ))}
         </ul>
-      ) : <p className="muted" data-testid={id}>{t('dbtools.depsNone')}</p>}
+      ) : <p className="dialog-empty" data-testid={id}>{t('dbtools.depsNone')}</p>}
     </section>
   );
   return (

@@ -1,6 +1,6 @@
 // Import de fichiers texte : types partagés (API), validation d'une spécification, noms de champs et de tables.
 // Module pur : utilisé par le processus principal (analyse, import) et par le rendu (assistant).
-import { defaultProps, isReservedName, isValidObjectName, sameName, type DesignError, type FieldProps } from './field-types';
+import { defaultProps, foldName, isReservedName, isValidObjectName, sameName, type DesignError, type FieldProps } from './field-types';
 import { parseDecimal, type LocaleInfo } from './locale-format';
 
 export const IMPORT_TYPES = ['shortText', 'longText', 'longInteger', 'double', 'currency', 'dateTime', 'yesNo'] as const;
@@ -238,9 +238,14 @@ export function suffixedName(base: string, suffix: string, taken: readonly strin
 /** Noms de champs : en-tête nettoyé, sinon `Champ<n>` ; doublons renumérotés. */
 export function fieldNames(header: readonly string[] | null, columns: number, prefix: string): string[] {
   const out: string[] = [];
+  const seen = new Set<string>(); // folded names: a sheet may be 16,384 columns wide, a scan of `out` for each would be quadratic
   for (let i = 0; i < columns; i++) {
     const fallback = prefix + (i + 1);
-    out.push(uniqueName(header ? sanitizeName(header[i] ?? '', fallback) : fallback, out));
+    const base = header ? sanitizeName(header[i] ?? '', fallback) : fallback;
+    let name = base;
+    for (let k = 1; seen.has(foldName(name)); k++) name = cut(base, 64 - String(k).length) + k;
+    seen.add(foldName(name));
+    out.push(name);
   }
   return out;
 }

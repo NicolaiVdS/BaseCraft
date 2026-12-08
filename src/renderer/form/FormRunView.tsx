@@ -5,6 +5,7 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { RowRef } from '../../shared/api';
 import type { CellInput, SqlValue } from '../../shared/coerce';
 import { shortcutFor } from '../../shared/design/access-keys';
 import { flattenControls, type ControlDef, type DesignDoc } from '../../shared/design/model';
@@ -1830,7 +1831,16 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     notInBefore();
     must(await settle(), 'actionCancelled');
     const t = replaceTargets(o).find((x) => x.c.name === foundIn.current);
-    if (t && !records.snapshot.isNew && replaceIn(t.c, t.f, o, replaceWith, false)) setCalcTick((n) => n + 1);
+    if (t && !records.snapshot.isNew && replaceIn(t.c, t.f, o, replaceWith, false)) {
+      setCalcTick((n) => n + 1);
+      // the record saved can move (a sorted form, a query's criterion): the one now at its place is searched too, not skipped
+      const at = records.snapshot.index, id = records.snapshot.rowid;
+      const orders = !!doc.props.OrderBy || doc.recordSource?.kind === 'query' || hasFilter;   // otherwise a save moves nothing: the record stays pending, as typed
+      if (orders && !(await attempt(() => records.save()))) throw new Error('bc:saveRefused');   // its message is shown
+      if (orders && (await records.find((_r, rid) => Object.is(rid, id), { from: at - 1, dir: 'down' })) !== at) {
+        if (at > 0) { try { await hub.goToRecord('goTo', at); } catch (e) { if (bcErrorCode(e) !== 'cantGoToRecord') throw e; await showRefusal(); throw new Error('bc:saveRefused'); } } else return findHere({ ...o, search: 'all' });
+      }
+    }
     return findHere(o);
   };
   /** Replace All: every match of every record in the form's order, record by record; each is saved before the next (a refused
@@ -1840,20 +1850,24 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     must(await settle(), 'actionCancelled');
     const targets = replaceTargets(o);
     let count = 0, from = -1;
+    const done = new Set<string>();   // the records written, by reference: a save can move one (a sorted form, a query's criterion), so the index is not the identity
     for (;;) {
-      const i = await records.find((row) => targets.some(({ f, k }) => { const x = textOfStored(f, row[k]); return x !== null && matchText(x, o.what, o.match, o.matchCase, region); }), { from, dir: 'down' });
+      let want: RowRef = NaN;
+      const i = await records.find((row, id) => { const hit = !done.has(String(id)) && targets.some(({ f, k }) => { const x = textOfStored(f, row[k]); return x !== null && matchText(x, o.what, o.match, o.matchCase, region); }); if (hit) want = id; return hit; }, { from, dir: 'down' });
       if (i === null) break;
       const s = records.snapshot;
-      if (i !== (s.isNew ? s.total : s.index)) {
+      if (i !== (s.isNew ? s.total : s.index) || !Object.is(s.rowid, want)) {   // the record shown can be another one than the index says (a saved one that moved)
         try { await hub.goToRecord('goTo', i + 1); } catch (e) {
           if (bcErrorCode(e) !== 'cantGoToRecord') throw e;
           await showRefusal();
           throw new Error('bc:saveRefused');
         }
       }
+      const id = records.snapshot.rowid;
       for (const { c, f } of targets) if (replaceIn(c, f, o, replaceWith, true)) count++;
       if (!(await attempt(() => records.save()))) throw new Error('bc:saveRefused');   // its message is shown
-      from = i;
+      done.add(String(id));
+      from = (await records.find((_r, rid) => Object.is(rid, id), { from: i - 1, dir: 'down' })) === i ? i : -1;   // moved by its save: the walk starts again, the records done are skipped
     }
     setCalcTick((n) => n + 1);
     return count;

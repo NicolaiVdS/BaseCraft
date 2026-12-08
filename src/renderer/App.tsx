@@ -66,7 +66,7 @@ import { dialogInFront, inertRef, setShellDispatch, useModalTab } from './shell/
 import { Ribbon } from './shell/Ribbon';
 import { RunningNotice } from './shell/RunningNotice';
 import {
-  SHELL_SCOPE, modeGuard, registerCommands, runCommand, setActiveCommandTab, setCommandContext, setCommandErrorHandler, type RibbonContext,
+  SHELL_SCOPE, modeGuard, registerCommands, runCommand, flushBoxDrafts, setActiveCommandTab, setCommandContext, setCommandErrorHandler, type RibbonContext,
 } from './shell/ribbon-model';
 import { StatusBar } from './shell/StatusBar';
 import { pickSource, setSourceHint } from './shell/SourcePicker';
@@ -560,6 +560,9 @@ function Shell() {
         return;
       }
       if (dialogInFront()) return; // a dialog or the backstage is in front (a Query Builder's tab is served)
+      // in a Format box (Access's combo box) F4 opens its list; the shortcuts below would act under the typed text
+      const box = (e.target as HTMLElement | null)?.closest?.('.rbox-combo');
+      if (box && e.key === 'F4' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { e.preventDefault(); box.querySelector<HTMLElement>('.cbx-toggle')?.click(); return; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         runCommand('save');
@@ -578,7 +581,8 @@ function Shell() {
         // Ctrl+F4: closes the active object, as its tab's or window's close button does (a form in Form view with Close Button No stays)
         e.preventDefault();
         const { state: st } = live.current, tab = st.tabs.find((x) => x.id === st.activeId);
-        if (tab && !(tab.win && !editsDesign(tab.mode) && !chrome(tab.win).close)) void shellRef.current.closeTab(tab);
+        const close = () => { if (tab && !(tab.win && !editsDesign(tab.mode) && !chrome(tab.win).close)) void shellRef.current.closeTab(tab); };
+        if (flushBoxDrafts()) setTimeout(close, 0); else close();   // a Format box's typed text is applied first, then the usual question
       } else if (e.key === 'F4' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         if (runCommand('propertySheet')) e.preventDefault(); // Property Sheet, where a view delivers it (form designer)
       }

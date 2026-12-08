@@ -2,8 +2,8 @@
 // src/renderer/design/entry.ts; electron.vite.config.ts checks the bundle.
 const R = 'src/renderer/';
 export const DESIGNER_MODULES: readonly string[] = [
-  ...['Designer', 'DesignCanvas', 'PropertySheet', 'Toolbox', 'FieldList'].map((m) => `${R}designer/${m}.tsx`),
-  ...['designer-commands', 'designer-clipboard', 'format-commands', 'format-painter', 'layout-commands', 'pointer'].map((m) => `${R}designer/${m}.ts`),
+  ...['Designer', 'DesignCanvas', 'PropertySheet', 'Toolbox', 'FieldList', 'FormatBoxes'].map((m) => `${R}designer/${m}.tsx`),
+  ...['designer-commands', 'designer-clipboard', 'format-commands', 'format-boxes', 'format-painter', 'layout-commands', 'pointer'].map((m) => `${R}designer/${m}.ts`),
   ...['FormDesignView', 'TabOrderDialog', 'form-host', 'layout-host', 'LayoutRecordBar'].map((m) => `${R}form/${m}.tsx`),
   `${R}form/form-ribbon.ts`,
   ...['ReportDesignView', 'GroupingPane', 'PageNumbersDialog', 'report-host'].map((m) => `${R}report/design/${m}.tsx`),

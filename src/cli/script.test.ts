@@ -35,6 +35,41 @@ describe('applyScript', () => {
     expect(fs.readFileSync(p).equals(before)).toBe(true);
     expect(fs.existsSync(`${p}.cli-tmp`)).toBe(false);
   });
+  /** `file` as a program stopped in the middle of a transaction leaves it: pages of the change in the file, the old ones in its journal. */
+  const interrupted = (file: string): void => {
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA journal_mode=DELETE; PRAGMA cache_size=2; CREATE TABLE IF NOT EXISTS t (v TEXT); BEGIN');
+    const ins = db.prepare('INSERT INTO t VALUES (?)');
+    for (let i = 0; i < 400; i++) ins.run('lost'.repeat(200));
+    const [data, journal] = [fs.readFileSync(file), fs.readFileSync(`${file}-journal`)];
+    db.exec('ROLLBACK'); db.close();
+    fs.writeFileSync(file, data); fs.writeFileSync(`${file}-journal`, journal);
+  };
+  const health = (p: string) => { const db = new DatabaseSync(p); try { return [db.prepare('PRAGMA integrity_check').get(), db.prepare('SELECT count(*) AS n FROM keep').get()]; } finally { db.close(); } };
+  const seeded = () => {
+    const p = tmp(); newBase(p, '0.3.1');
+    const db = new DatabaseSync(p); db.exec('CREATE TABLE keep (v TEXT)');
+    const ins = db.prepare('INSERT INTO keep VALUES (?)'); for (let i = 0; i < 300; i++) ins.run(`row ${i} `.repeat(60));
+    db.close(); return p;
+  };
+  const op = [{ op: 'table.create', name: 'A', fields: [id] }];
+  it('is not harmed by what a script stopped in the middle left behind', async () => {
+    const p = seeded();
+    fs.copyFileSync(p, `${p}.cli-tmp`); interrupted(`${p}.cli-tmp`);
+    const db = new DatabaseSync(p); db.exec('DELETE FROM keep WHERE rowid % 2; VACUUM'); db.close();   // the base lives on meanwhile
+    expect(await applyScript(p, op, CANON)).toMatchObject({ ok: true });
+    expect(health(p)).toEqual([{ integrity_check: 'ok' }, { n: 150 }]);
+    expect(names(p)).toContain('A');
+    expect(fs.existsSync(`${p}.cli-tmp-journal`)).toBe(false);
+  });
+  it('works on the base as SQLite recovers it when its last writer was stopped in the middle', async () => {
+    const p = seeded(); interrupted(p);
+    expect(await applyScript(p, op, CANON)).toMatchObject({ ok: true });
+    expect(health(p)).toEqual([{ integrity_check: 'ok' }, { n: 300 }]);
+    expect(names(p)).toContain('A');   // what the script did is still there once the base has been opened again
+    expect(fs.existsSync(`${p}-journal`)).toBe(false);
+    const db = new DatabaseSync(p); try { expect(db.prepare('SELECT count(*) AS n FROM t').get()).toEqual({ n: 0 }); } finally { db.close(); }
+  });
   it('stores an NFD table name in NFC', async () => {
     const p = tmp(); newBase(p, '0.3.1');
     await applyScript(p, [{ op: 'table.create', name: 'E\u0301te\u0301', fields: [id] }], CANON);

@@ -281,12 +281,15 @@ export class FormRecords {
       return (await this.api.page(ref, { offset: 0, limit: 0, filter: [...link, { field: info.fields[k]!.name, criteria: `<${newId}` }], ...(this.params && { params: this.params }) })).total;
     } catch { return null; }
   }
-  last(): Promise<boolean> { return this.goTo(this.total - 1); }
+  async last(): Promise<boolean> {
+    if (this.reloading) await this.reloaded();
+    return !!this.info && (this.total > 0 || (this.isNew && this.dirty)) && this.userMove('last');
+  }
 
   async newRecord(): Promise<boolean> {
     if (this.reloading) await this.reloaded();   // no extra turn without one: type-ahead takes the keys at once
     if (!this.canAdd) return false;
-    return this.userMove(this.total);
+    return this.userMove('new');
   }
 
   /** Type-ahead (Access): while a move the user asked for (navigation, new record) is under way, the keys typed are kept here
@@ -309,13 +312,16 @@ export class FormRecords {
   endExpected(): void { if (this.ahead && !this.ahead.claimed) this.cancelTypeAhead(); }
   setTypeAheadHandler(cb: ((r: { text: string; applied: boolean }) => void) | null): void { this.aheadDone = cb; }
 
-  private async userMove(i: number): Promise<boolean> {
+  /** `want`: the index; 'new' and 'last' are counted once the record being left is saved (a new one adds one to the records). */
+  private async userMove(want: number | 'new' | 'last'): Promise<boolean> {
+    const at = (): number => (want === 'new' ? this.total : want === 'last' ? this.total - 1 : want);
+    let i = at();
     if (this.ahead?.claimed) this.cancelTypeAhead();   // an earlier move overtaken: its keys are dropped
     const ahead = (this.ahead ??= { keys: '', claimed: true });
     ahead.claimed = true;
     let placed: { ok: boolean; tok: number } | null = null;
     try {
-      if (await this.leave()) placed = await this.placeAt(i);
+      if (await this.leave()) { i = at(); placed = await this.placeAt(i); }
       return placed?.ok ?? false;
     } finally {
       if (this.ahead === ahead) {

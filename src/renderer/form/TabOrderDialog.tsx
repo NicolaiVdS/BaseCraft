@@ -107,7 +107,7 @@ export function TabOrderDialog(p: { groups: TabGroup[]; readOnly: boolean; close
                     {n}
                   </li>
                 ))}
-                {!names.length && <li className="muted" aria-disabled>{t('form.tabOrder.empty')}</li>}
+                {!names.length && <li className="dialog-empty" aria-disabled>{t('form.tabOrder.empty')}</li>}
               </ul>
             </section>
           );

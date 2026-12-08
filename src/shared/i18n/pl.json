@@ -801,6 +801,7 @@
       "invalidQuery_crosstabHeadingTotal": "„Nagłówek kolumny” kwerendy krzyżowej musi mieć wartość „Grupuj według” w wierszu Suma.",
       "invalidQuery_crosstabNone": "Kolumna „(nie pokazano)” kwerendy krzyżowej musi mieć wartość „Gdzie” w wierszu Suma; wybierz jej rolę w wierszu Krzyżowa.",
       "linkUnavailable_needsPassword": "Ta baza danych Access jest chroniona hasłem: {{detail}}",
+      "linkUnavailable_contentDisabled": "Połączony plik {{detail}} znajduje się na innym komputerze. Kliknij „Włącz zawartość” na pasku zabezpieczeń, aby go otworzyć.",
       "linkUnavailable_needsLogin": "Logowanie anulowane: tabele połączone z {{detail}} są niedostępne.",
       "linkUnavailable_cannotConnect": "Nie można połączyć się z serwerem {{detail}}. Sprawdź nazwę serwera, port i sieć.",
       "odbc_failed": "Źródło ODBC zgłosiło błąd: {{detail}}",
@@ -975,7 +976,12 @@
       "font": "Czcionka",
       "fontSize": "Rozmiar czcionki",
       "colors": "Kolory",
-      "format": "Format"
+      "format": "Format",
+      "lineWeight": "Grubość linii",
+      "lineType": "Typ linii",
+      "hairline": "Linia włosowa",
+"sizeLimits": "Wprowadź liczbę całkowitą od {{min}} do {{max}}.",
+"fontLength": "Nazwa czcionki ma co najwyżej {{max}} znaków."
     },
     "cond": {
       "empty": "Brak reguł. Dodaj regułę, aby formatować ten formant według jego wartości.",
@@ -985,6 +991,7 @@
       "add": "Nowa reguła",
       "invalid": "Reguła {{n}}: nie można odczytać wyrażenia.",
       "noColor": "Brak koloru",
+"needOne": "Zaznacz dokładnie jedno pole tekstowe lub pole kombi, aby ustawić formatowanie warunkowe.",
       "op": {
         "between": "Wartość pola jest z zakresu",
         "equal": "Wartość pola jest równa",
@@ -3936,6 +3943,7 @@
       "cannotOpen": "Nie można odczytać pliku",
       "unsupportedKind": "Źródło nieobsługiwane",
       "needsPassword": "Wymagane hasło",
+      "contentDisabled": "Włącz zawartość, aby otworzyć ten plik",
       "syncedFolder": "Folder synchronizowany: tylko do odczytu",
       "needsLogin": "Wymagane logowanie",
       "cannotConnect": "Serwer nieosiągalny",
@@ -4196,6 +4204,9 @@
       "macroReport": "Makro „{{name}}” otwiera raport „{{detail}}”, który nie jest opublikowany.",
       "pythonFiles": "Moduł „{{name}}” wydaje się używać plików, czego sieć web nie potrafi.",
       "systemTable": "Kwerenda „{{name}}” odczytuje tabelę systemową ({{detail}}), która zawiera projekt wszystkich obiektów i parametry serwera: sieć tego odmawia.",
+      "fileLink": "„{{name}}” odczytuje {{detail}}, tabelę połączoną z plikiem: serwer WWW nie odczytuje połączonych plików. Najpierw przekonwertuj ją na tabelę lokalną (Konwertuj na tabelę lokalną).",
+      "dataFileOutside": "„{{name}}” odczytuje {{detail}}, tabelę połączoną z plikiem danych BaseCraft, który nie leży obok bazy: serwer WWW odczytuje plik danych tylko w folderze udostępnianej bazy lub pod nim. Umieść plik danych obok bazy.",
+      "dataFile": "„{{name}}” odczytuje {{detail}}, tabelę połączoną z plikiem danych BaseCraft: na serwerze WWW plik danych musi leżeć w folderze opublikowanej bazy lub pod nim. Umieść go obok bazy.",
       "actionRoles": "Zapytanie funkcjonalne „{{name}}” mogą uruchamiać role, które nie mogą bezpośrednio zapisywać „{{detail}}”: jego role są uprawnieniem.",
       "actionPassThrough": "Zapytanie funkcjonalne „{{name}}” jest zapytaniem przekazującym: wykonuje natywny SQL bez zmian, więc jego role są uprawnieniem.",
       "pythonSql": "Moduł „{{name}}” wydaje się wykonywać tekst SQL, który sieć web odrzuca."

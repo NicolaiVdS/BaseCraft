@@ -175,6 +175,7 @@ test('one instance: a form and a datasheet on the same record get the Write Conf
 
 // R10: both workstations refresh every second (settings.json seeded): the other one's writes show with no action
 test('the refresh interval: a datasheet and a form show the other workstation’s writes, never over a record being edited; a new interval applies at once', async () => {
+  test.setTimeout(120_000); // two applications and several refresh intervals: about 30 s on a loaded PC
   const { data, a: feA, b: feB } = layout();
   const userData = () => { const d = mkdtempSync(join(tmpdir(), 'basecraft-')); writeFileSync(join(d, 'settings.json'), JSON.stringify({ refreshInterval: 1 })); return d; };
   const dirA = userData();

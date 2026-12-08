@@ -1,6 +1,7 @@
 // Format › Conditional Formatting: the rules of the one selected text box or combo box (Access's Rules Manager, kept small): each is
 // "Field value is between / equal to / greater than…" or "Expression is…" with a format (bold, italic, underline, colours).
 // The first rule that holds applies at run time (forms: calc.ts, reports: band.ts). Rules are stored as JSON in FormatConditions.
+import { Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COND_OPS, readConditions, writeConditions, type CondOp, type FormatCondition } from '../../shared/design/format-conditions';
@@ -39,36 +40,38 @@ function ConditionsDialog(p: { rules: FormatCondition[]; display: DisplayContext
     }
     p.close(out);
   };
-  const row = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' as const };
   const colour = (i: number, key: 'fore' | 'back', label: string) => (
-    <label style={row}>{label}
+    <label className="cond-colour">{label}
       <input type="color" data-testid={`cond-${key}-${i}`} value={rows[i]![key] ?? '#000000'} onChange={(e) => set(i, { [key]: e.target.value as FormatCondition['fore'] })} />
-      {rows[i]![key] && <button type="button" className="btn" aria-label={t('designer.cond.noColor')} onClick={() => clear(i, key)}>×</button>}
+      {rows[i]![key] && <button type="button" className="cond-clear" aria-label={t('designer.cond.noColor')} title={t('designer.cond.noColor')} onClick={() => clear(i, key)}><X size={14} aria-hidden /></button>}
     </label>
   );
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 460 }} data-testid="cond-dialog">
-      {!rows.length && <p className="muted">{t('designer.cond.empty')}</p>}
-      {rows.map((r, i) => (
-        <fieldset key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid={`cond-rule-${i}`}>
-          <div style={row}>
-            <select aria-label={t('designer.cond.rule', { n: i + 1 })} data-testid={`cond-op-${i}`} value={r.op} onChange={(e) => set(i, { op: e.target.value as CondOp })}>
-              {COND_OPS.map((o) => <option key={o} value={o}>{t(`designer.cond.op.${o}`)}</option>)}
-            </select>
-            <input type="text" data-testid={`cond-a-${i}`} aria-label={t('designer.cond.rule', { n: i + 1 })} value={r.a} onChange={(e) => set(i, { a: e.target.value })} />
-            {r.op === 'between' && <>{t('designer.cond.and')}<input type="text" data-testid={`cond-b-${i}`} aria-label={t('designer.cond.and')} value={r.b ?? ''} onChange={(e) => set(i, { b: e.target.value })} /></>}
-            <button type="button" className="btn" data-testid={`cond-remove-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('designer.cond.remove')}</button>
+    <div className="cond-dialog" data-testid="cond-dialog">
+      <div className="cond-rules dialog-list">
+        {!rows.length && <p className="dialog-empty">{t('designer.cond.empty')}</p>}
+        {rows.map((r, i) => (
+          <div key={i} className="cond-rule" role="group" aria-label={t('designer.cond.rule', { n: i + 1 })} data-testid={`cond-rule-${i}`}>
+            <div className="cond-line">
+              <select aria-label={t('designer.cond.rule', { n: i + 1 })} data-testid={`cond-op-${i}`} value={r.op} onChange={(e) => set(i, { op: e.target.value as CondOp })}>
+                {COND_OPS.map((o) => <option key={o} value={o}>{t(`designer.cond.op.${o}`)}</option>)}
+              </select>
+              <input type="text" className="cond-value" data-testid={`cond-a-${i}`} aria-label={t('designer.cond.rule', { n: i + 1 })} value={r.a} onChange={(e) => set(i, { a: e.target.value })} />
+              {r.op === 'between' && <>{t('designer.cond.and')}<input type="text" className="cond-value" data-testid={`cond-b-${i}`} aria-label={t('designer.cond.and')} value={r.b ?? ''} onChange={(e) => set(i, { b: e.target.value })} /></>}
+            </div>
+            <div className="cond-format">
+              {(['bold', 'italic', 'underline'] as const).map((k) => (
+                <label key={k}><input type="checkbox" data-testid={`cond-${k}-${i}`} checked={r[k] === true} onChange={(e) => set(i, { [k]: e.target.checked })} /> {t(`ribbon.cmd.${k}`)}</label>
+              ))}
+              {colour(i, 'fore', t('prop.ForeColor'))}
+              {colour(i, 'back', t('prop.BackColor'))}
+              <button type="button" className="cond-clear cond-remove" data-testid={`cond-remove-${i}`} aria-label={t('designer.cond.remove')} title={t('designer.cond.remove')}
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden /></button>
+            </div>
+            {bad === i && <div role="alert" className="modal-error" data-testid="cond-error">{t('designer.cond.invalid', { n: i + 1 })}</div>}
           </div>
-          <div style={row}>
-            {(['bold', 'italic', 'underline'] as const).map((k) => (
-              <label key={k}><input type="checkbox" data-testid={`cond-${k}-${i}`} checked={r[k] === true} onChange={(e) => set(i, { [k]: e.target.checked })} /> {t(`ribbon.cmd.${k}`)}</label>
-            ))}
-            {colour(i, 'fore', t('prop.ForeColor'))}
-            {colour(i, 'back', t('prop.BackColor'))}
-          </div>
-          {bad === i && <div role="alert" className="muted" data-testid="cond-error">{t('designer.cond.invalid', { n: i + 1 })}</div>}
-        </fieldset>
-      ))}
+        ))}
+      </div>
       <div className="modal-buttons">
         <button type="button" className="btn" data-testid="cond-add" onClick={() => setRows([...rows, { op: 'between', a: '', b: '', bold: true }])}>{t('designer.cond.add')}</button>
         <button type="button" className="btn btn-primary" data-testid="cond-ok" onClick={ok}>{t('dialog.button.ok')}</button>

@@ -7,6 +7,14 @@ import { publishedBase } from './fixture';
 import { boundForms, checkWhitelist, readyOfFile } from './closure-check';
 import { UNRESOLVED } from './authorize';
 import { emptyWebApp } from '../shared/web-app';
+import { join } from 'node:path';
+import { addFileLinks, addLinks } from '../main/links/store';
+import { createBaseFile } from '../main/db/file-format';
+import { createTable } from '../main/db/schema';
+import { f, t } from '../shared/test-fixtures';
+import os from 'node:os';
+import { defaultSpec } from '../shared/import-text';
+import { localeInfo } from '../shared/locale-format';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const dirs: string[] = [];
@@ -93,5 +101,39 @@ describe('serverLinkedNames', () => {
     const { publishedBase } = await import('./fixture');
     const { dir, base } = publishedBase();
     try { expect(serverLinkedNames(base)).toEqual(['Clients']); } finally { (await import('node:fs')).rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('a published table linked to a file (the separate server reads no file)', () => {
+  it('stops the start with an error that names the table and says what to do; Serve on the network accepts it', () => {
+    const { dir, base } = publishedBase(); dirs.push(dir);
+    const csv = join(dir, 'liste.csv');
+    fs.writeFileSync(csv, 'id;nom\r\n1;A');
+    const db = openBaseFile(base, 'write', '0.0.0').db;
+    addFileLinks(db, base, 'text', csv, [{ name: 'Liste', remote: 'liste', props: { spec: { ...defaultSpec(localeInfo('en-US')), delimiter: ';', hasHeader: true, fields: [{ name: 'id', type: 'longInteger', indexed: 'no', skip: false }] }, columns: ['id'] } }]);
+    saveObject(db, 'query', 'QListe', { formatVersion: '1.0', sql: 'SELECT * FROM Liste' } as never, null);
+    db.close();
+    const app = { ...emptyWebApp(), tables: [{ name: 'Clients', read: ['*'], insert: [], update: [], delete: [] }, { name: 'Liste', read: ['*'], insert: [], update: [], delete: [] }], queries: [{ name: 'QListe', roles: ['*'], kind: 'select' as const }] };
+    const r = checkWhitelist(base, app);
+    expect(r.errors).toEqual([expect.stringMatching(/^table Liste: fileLink \(Liste\) - .*convert the table to a local table/), expect.stringMatching(/^query QListe: fileLink \(Liste\)/)]);
+    expect(checkWhitelist(base, app, true).errors).toEqual([]);
+    expect(checkWhitelist(base, { ...app, tables: app.tables.slice(0, 1), queries: [] }).errors).toEqual([]); // not published: the server never reaches it
+  });
+});
+
+describe('a published table linked to a BaseCraft data file', () => {
+  it('is served when the file is beside the base or below it, refused at the start with the way out when it is anywhere else', () => {
+    const { dir, base } = publishedBase(); dirs.push(dir);
+    const out = fs.mkdtempSync(join(os.tmpdir(), 'bcdata-')); dirs.push(out);
+    const make = (file: string, table: string) => { createBaseFile(file, '0.0.0'); const d = openBaseFile(file, 'write', '0.0.0').db; createTable(d, t(table, [f('Nom', 'shortText')])); d.close(); };
+    fs.mkdirSync(join(dir, 'data'));
+    make(join(dir, 'data', 'in.basecraft'), 'Inner'); make(join(out, 'out.basecraft'), 'Outer');
+    const db = openBaseFile(base, 'write', '0.0.0').db;
+    addLinks(db, base, 'basecraft', join(dir, 'data', 'in.basecraft'), ['Inner']); addLinks(db, base, 'basecraft', join(out, 'out.basecraft'), ['Outer']);
+    db.close();
+    const pub = (n: string) => ({ name: n, read: ['*'], insert: [], update: [], delete: [] });
+    expect(checkWhitelist(base, { ...emptyWebApp(), tables: [pub('Inner')] }).errors).toEqual([]);
+    expect(checkWhitelist(base, { ...emptyWebApp(), tables: [pub('Outer')] }).errors).toEqual([expect.stringMatching(/^table Outer: dataFileOutside \(Outer\) - put the data file beside the base/)]);
+    expect(checkWhitelist(base, { ...emptyWebApp(), tables: [pub('Outer')] }, true).errors).toEqual([]);
   });
 });

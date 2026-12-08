@@ -18,7 +18,7 @@ export function SavedImportsDialog({ onClose }: { onClose(v: string | null): voi
   const names = Object.keys(list ?? {});
   return (
     <div>
-      {list !== null && names.length === 0 && <p className="modal-message" data-testid="saved-import-empty">{t('exchange.savedImportEmpty')}</p>}
+      {list !== null && names.length === 0 && <p className="dialog-empty" data-testid="saved-import-empty">{t('exchange.savedImportEmpty')}</p>}
       <ul className="modal-list" data-testid="saved-import-list">
         {names.map((n) => (
           <li key={n} className="modal-row" data-testid={`saved-import-${n}`}>

@@ -751,6 +751,7 @@
       "linkUnavailable_readOnly": "The linked file {{detail}} is open by another user or another BaseCraft window: its linked tables stay read-only.",
       "linkUnavailable_self": "{{detail}} is the open database: a database cannot be linked to itself.",
       "linkUnavailable_needsPassword": "This Access database is password-protected: {{detail}}",
+      "linkUnavailable_contentDisabled": "The linked file {{detail}} is on another computer. Click \"Enable Content\" in the security bar to open it.",
       "linkUnavailable_needsLogin": "Login cancelled: the tables linked from {{detail}} are not available.",
       "linkUnavailable_cannotConnect": "Cannot reach the server {{detail}}. Check the server name, the port and the network.",
       "odbc_failed": "The ODBC source reported an error: {{detail}}",
@@ -955,7 +956,12 @@
       "font": "Font",
       "fontSize": "Font size",
       "colors": "Colors",
-      "format": "Format"
+      "format": "Format",
+      "lineWeight": "Line Thickness",
+      "lineType": "Line Type",
+      "hairline": "Hairline",
+"sizeLimits": "Enter a whole number from {{min}} to {{max}}.",
+"fontLength": "A font name has at most {{max}} characters."
     },
     "cond": {
       "empty": "No rules. Add one to format this control by its value.",
@@ -965,6 +971,7 @@
       "add": "New Rule",
       "invalid": "Rule {{n}}: the expression cannot be read.",
       "noColor": "No colour",
+"needOne": "Select exactly one text box or combo box to set its conditional formatting.",
       "op": {
         "between": "Field value is between",
         "equal": "Field value is equal to",
@@ -3764,6 +3771,7 @@
       "cannotOpen": "File cannot be read",
       "unsupportedKind": "Source not supported",
       "needsPassword": "Password required",
+      "contentDisabled": "Enable Content to open this file",
       "syncedFolder": "Synchronized folder: read-only",
       "needsLogin": "Login required",
       "cannotConnect": "Server unreachable",
@@ -4021,6 +4029,9 @@
       "macroReport": "Macro “{{name}}” opens the report “{{detail}}”, which is not published.",
       "pythonFiles": "Module “{{name}}” seems to use files, which the web cannot do.",
       "systemTable": "Query “{{name}}” reads a system table ({{detail}}), which holds every object's design and the server parameters: the web refuses it.",
+      "fileLink": "“{{name}}” reads {{detail}}, a table linked to a file: the web server does not read linked files. Convert it to a local table first (Convert to Local Table).",
+      "dataFileOutside": "“{{name}}” reads {{detail}}, a table linked to a BaseCraft data file that is not beside the base: the web server reads a data file only in the folder of the served base or below it. Put the data file beside the base.",
+      "dataFile": "“{{name}}” reads {{detail}}, a table linked to a BaseCraft data file: on the web server the data file must be in the folder of the published base or below it. Put it beside the base.",
       "actionRoles": "Action query “{{name}}” can be run by roles that may not write “{{detail}}” directly: its roles are the privilege.",
       "actionPassThrough": "Action query “{{name}}” is a pass-through query: it runs native SQL as written, so its roles are the privilege.",
       "pythonSql": "Module “{{name}}” seems to run SQL text, which the web refuses."

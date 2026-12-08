@@ -72,7 +72,7 @@ function PublishWebView({ world: first, baseStart, initial, onDone, serve }: { w
   const [startForm, setStartForm] = useState(initial.startForm ?? '');
   const set = (k: Kind, name: string, patch: Partial<Entry>) => setEntries((x) => ({ ...x, [key(k, name)]: { ...x[key(k, name)]!, ...patch } }));
   const app = useMemo(() => toApp(world, entries, title, startForm), [world, entries, title, startForm]);
-  const issues = useMemo(() => readiness(world, app), [world, app]);
+  const issues = useMemo(() => readiness(world, app, serve), [world, app, serve]);
   const ownStart = app.forms.find((f) => sameName(f.name, baseStart)); // what the browsers open when none is chosen here
   const blocked = issues.some((i) => i.level === 'error');
   const addRequired = () => {

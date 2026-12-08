@@ -58,7 +58,7 @@ export function ImageGallery(p: { mode: 'insert' | 'background'; readOnly: boole
     <>
       <div className="tg">
         <h3 className="tg-title">{t('imageGallery.title')}</h3>
-        {items?.length === 0 && <p className="ig-empty" data-testid="image-gallery-empty">{t('imageGallery.empty')}</p>}
+        {items?.length === 0 && <p className="ig-empty dialog-empty" data-testid="image-gallery-empty">{t('imageGallery.empty')}</p>}
         {mode === 'background' && (
           <button type="button" className="tg-item ig-none" data-testid="image-none" aria-disabled={readOnly ? 'true' : undefined}
             onClick={() => { if (!readOnly) p.onNone?.(); }}>{t('imageGallery.none')}</button>

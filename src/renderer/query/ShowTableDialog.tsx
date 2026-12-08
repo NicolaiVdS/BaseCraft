@@ -52,7 +52,7 @@ export function ShowTableDialog({ tables, links, queries, onAdd, onClose }: { ta
             </label>
           ))}
         </div>
-      ) : <p className="modal-message muted qd-side-list" role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`}>{t('query.showTable.none')}</p>}
+      ) : <p className="dialog-empty qd-side-list" role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`}>{t('query.showTable.none')}</p>}
       <button className="btn" data-testid="show-table-add" disabled={!chosen.length} onClick={() => add(chosen)}>{t('query.showTable.add')}</button>
     </aside>
   );

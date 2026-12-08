@@ -1,11 +1,11 @@
 // Vérification des arguments venus du rendu (entrée non fiable) et traduction des erreurs en codes `bc:`.
 // Module pur, sans Electron : testé sous Node.
-import { statSync } from 'node:fs';
-import { isAbsolute, posix, win32 } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
+import { dirname, extname, isAbsolute, join, posix, resolve, win32 } from 'node:path';
 import { isLocalAbsolute } from './trust';
 import type { ContentState, LinkPick } from '../shared/api';
 import {
-  MAX_CRITERIA_CHARS, MAX_FILTERS, MAX_PRINT_HTML_CHARS, type FieldFilter, type NameChange, type ObjectKind, type PropertyItem, type PageRequest, type PrintRequest, type RowRef, type RecordSourceRef, type Relation, type RelationsLayout, type SaveTableRequest,
+  MAX_CRITERIA_CHARS, MAX_FILTERS, MAX_PRINT_HTML_CHARS, MAX_WHERE_CHARS, type FieldFilter, type NameChange, type ObjectKind, type PropertyItem, type PageRequest, type PrintRequest, type RowRef, type RecordSourceRef, type Relation, type RelationsLayout, type SaveTableRequest,
   type SourcePageRequest, type SourceSaveRequest, type QueryRef, type RunActionOptions, SETTING_KEYS, type AppSettings, type SettingKey, type LinkFileInfo,
 } from '../shared/api';
 import { AGGS, CHART_MAX_AXIS, CHART_MAX_VALUES, CHART_TYPES, DATE_GROUPS, type ChartSpec } from '../shared/chart/spec';
@@ -162,7 +162,7 @@ export const MAX_KEY_ROWS = 250_000;
 const MAX_SQL_CHARS = 1_048_576; // a query definition's SQL (definition.ts); Access stops at 64 000 characters
 export const MAX_SORT_KEYS = 8;
 const MAX_PARAMS = 100;
-export const MAX_WHERE_CHARS = 65_536;
+export { MAX_WHERE_CHARS };
 
 /** A page of a record source: at most MAX_PAGE_ROWS rows, MAX_SORT_KEYS sort keys, MAX_FILTERS filters, MAX_PARAMS parameter
  *  values and a Where Condition of at most MAX_WHERE_CHARS characters. */
@@ -576,27 +576,45 @@ export function exportSource(v: unknown): ExportSource {
   const { sort, filter, params, where } = sourcePageRequest({ offset: 0, limit: 0, sort: v.sort, filter: v.filter, params: v.params, where: v.where });
   return { ref: sourceRef(v.ref), ...(params ? { params } : {}), ...(sort ? { sort } : {}), ...(filter ? { filter } : {}), ...(where !== undefined ? { where } : {}) };
 }
+/** `name` as a file directly in `dir`: a name with a folder part, a drive or a stream is refused (what a file written for a stored name must satisfy). */
+export function fileIn(dir: string, name: string): string {
+  const p = join(dir, name);
+  if (name === '' || name.includes(':') || dirname(resolve(p)) !== resolve(dir)) bad();
+  return p;
+}
+/** `name` in `dir`, or "name (2).ext"... when the file exists (Save All and the command line never overwrite). */
+export function freeName(dir: string, name: string): string {
+  const ext = extname(name), stem = name.slice(0, name.length - ext.length);
+  for (let i = 2, p = fileIn(dir, name); ; p = fileIn(dir, `${stem} (${i++})${ext}`)) if (!existsSync(p)) return p;
+}
+/** A file name with an extension (what a script may write: Attachment.save_to). */
+export const NAMED_FILE = /[^\\/]\.[^.\\/ ]+$/;
 /** E6b: the path an Excel export is written to with no dialog (ExportWithFormatting): a string, absolute, ending in .xlsx (any case). The folder's
  *  existence and "not the open base" are the handler's (they need the disk and the open base). */
 export function excelOutputPath(v: unknown): string {
   if (typeof v !== 'string' || v.length > 1024 || v.includes('\0') || !isAbsolute(v) || !/[^\\/]\.xlsx$/i.test(v)) bad();
   return v;
 }
-/** E6b (macro ExportWithFormatting), the main-side guard rails on the path written, in this order: content enabled; a local absolute path (no device
- *  path), at most 1024 characters, ending in .xlsx; on Windows a file name with no `:` (stream), no device name (con, nul, com1...), no trailing dot or
+/** The main-side guard rails on a path a macro or a script writes to with no dialog (the Excel export, an attachment saved by Python), in this
+ *  order: content enabled; a local absolute path (no device path), at most 1024 characters, a path `ext` accepts; on Windows a file name with no `:` (stream), no device name (con, nul, com1...), no trailing dot or
  *  space; a network path is allowed (the content being enabled is the owner's decision); not a protected file (the open base). Returns the
  *  normalised path. The folder's existence is the caller's (it needs the disk). */
-export function checkExcelTarget(path: string, o: { content: ContentState | undefined; protectedPaths: (string | undefined)[]; platform: NodeJS.Platform }): string {
+export function checkWriteTarget(path: string, o: { content: ContentState | undefined; protectedPaths: (string | undefined)[]; platform: NodeJS.Platform; protectedFolders?: (string | undefined)[] }, ext: RegExp): string {
   if (o.content !== 'enabled') throw new Error('bc:contentDisabled');
   const win = o.platform === 'win32', pp = win ? win32 : posix;
-  if (typeof path !== 'string' || path.length > 1024 || !isLocalAbsolute(path, o.platform) || (win && /^[\\/](?![\\/])/.test(path)) || !/[^\\/]\.xlsx$/i.test(path)) throw new Error('bc:invalidArgument');
+  if (typeof path !== 'string' || path.length > 1024 || !isLocalAbsolute(path, o.platform) || (win && /^[\\/](?![\\/])/.test(path)) || !ext.test(path)) throw new Error('bc:invalidArgument');
   const name = pp.basename(path);
   if (win && (name.includes(':') || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)$/i.test(name.split('.')[0].trim()) || /[. ]$/.test(name))) throw new Error('bc:invalidArgument');
   const out = pp.normalize(path), key = (p: string) => (win || o.platform === 'darwin' ? pp.resolve(p).toLowerCase() : pp.resolve(p));
   if (win && /^[\\/](?![\\/])/.test(out)) throw new Error('bc:invalidArgument');   // three backslashes normalise to a root-relative path
   if (o.protectedPaths.some((p) => p && key(p) === key(out))) throw new Error('bc:invalidArgument');
+  // not where a program is started from: the Startup folders of Windows (the user's and everyone's), nor the application's own settings
+  const under = (f: string) => key(out).startsWith(`${key(f)}${pp.sep}`);
+  if ((win && /[\\/]start menu[\\/]programs[\\/]startup[\\/]/i.test(out)) || (o.protectedFolders ?? []).some((f) => f && under(f))) throw new Error('bc:invalidArgument');
   return out;
 }
+/** E6b (macro ExportWithFormatting): the same rules, the file ends in .xlsx (any case). */
+export const checkExcelTarget = (path: string, o: Parameters<typeof checkWriteTarget>[1]): string => checkWriteTarget(path, o, /[^\\/]\.xlsx$/i);
 export const exportSpec = (v: unknown): ExportTextSpec => validExportSpec(v) ?? bad();
 export const markupFormat = (v: unknown): 'xml' | 'html' => (v === 'xml' || v === 'html' ? v : bad());
 export const savedExport = (v: unknown): SavedExport => validSavedExport(v) ?? bad();

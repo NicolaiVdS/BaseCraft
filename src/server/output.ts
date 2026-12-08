@@ -39,6 +39,24 @@ export const contentDisposition = (name: string): string => {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${star}`;
 };
 
+/** Every `url( ... )` of the document whose address leaves it becomes `url()`. Found one by one, the end of a stretch with no `)` or quote is looked for once for all the
+ *  `url(` inside it (a regular expression would read to the end for each, and the time would grow with the square of the length). */
+function cssUrls(h: string, external: (u: string) => boolean): string {
+  const open = /url\(\s*(["']?)/gi, run = /[^)"']*/y, close = /\s*\)/y;
+  let out = '', from = 0, runFrom = 0, runTo = -1;
+  for (let m = open.exec(h); m; m = open.exec(h)) {
+    const k = open.lastIndex;
+    if (k < runFrom || k > runTo) { run.lastIndex = k; run.exec(h); runFrom = k; runTo = run.lastIndex; }
+    const q = m[1]!;
+    let end = -1;
+    if (q === '') { if (h[runTo] === ')') end = runTo + 1; } else if (h[runTo] === q) { close.lastIndex = runTo + 1; if (close.test(h)) end = close.lastIndex; }
+    if (end < 0) continue;
+    if (external(h.slice(k, runTo))) { out += `${h.slice(from, m.index)}url()`; from = end; }
+    open.lastIndex = end;
+  }
+  return out + h.slice(from);
+}
+
 /** The document a browser sent for a PDF, cleaned before Chromium sees it (defense in depth: the page already has a virtual origin, no script, `default-src 'none'`):
  *  no script, frame, object, embed, link, base or meta refresh; no `on*` attribute; no URL that leaves the document (`http:`, `//`, `file:`, `javascript:`, in an attribute or in
  *  CSS `url()` / `@import`). `data:` pictures and fragments stay; so does the print origin's own font. ponytail: regular expressions, not an HTML parser: a markup trick that
@@ -51,11 +69,11 @@ export function sanitizeReportHtml(html: string, keepOrigin = 'http://bc-print.i
     h = h.replace(/<!--[\s\S]*?(?:-->|$)/g, '')
       .replace(/<(script|iframe|frameset|object|applet|noscript|template|math|foreignObject)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, '')
       .replace(/<\/?(?:script|iframe|frame|frameset|object|embed|applet|link|base|use|set|animate|animateTransform|form|input|button|textarea|select|portal)\b[^>]*>?/gi, '')
-      .replace(/<meta\b[^>]*\bhttp-equiv\b[^>]*>?/gi, '')
-      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')
-      .replace(/\s+(?:src|href|xlink:href|srcset|action|formaction|poster|background|data|ping|codebase)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/gi, (m, a, b, c) => (external(String(a ?? b ?? c ?? '')) ? '' : m))
-      .replace(/@import\b[^;{]*;?/gi, '')
-      .replace(/url\(\s*(["']?)([^)"']*)\1\s*\)/gi, (m, _q, u) => (external(String(u)) ? 'url()' : m))
+      .replace(/<meta\b[^>]*>?/gi, (m) => (/\bhttp-equiv\b/i.test(m) ? '' : m))
+      .replace(/(?<!\s)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')
+      .replace(/(?<!\s)\s+(?:src|href|xlink:href|srcset|action|formaction|poster|background|data|ping|codebase)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/gi, (m, a, b, c) => (external(String(a ?? b ?? c ?? '')) ? '' : m))
+      .replace(/@import\b[^;{]*;?/gi, '');
+    h = cssUrls(h, external)
       .replace(/expression\s*\(|javascript\s*:|vbscript\s*:|-moz-binding|behavior\s*:/gi, '');
     if (h === before) break;
   }

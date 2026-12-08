@@ -26,6 +26,12 @@ export function cellText(v: XValue | undefined): string {
   return String(v);
 }
 
+/** A workbook that cannot be read: too large (once inflated, or as a table) says so, anything else is « not a workbook ». */
+const unreadable = (e: unknown) => new Error(e instanceof Error && e.message === 'bc:fileTooLarge' ? e.message : 'bc:excelUnsupported');
+/** The most cells (rows x columns of the used area) a sheet may fill when read as a table: a sheet of rows with one cell in the last column is
+ *  not read as a million wide rows. 1,048,575 rows of 47 columns, more than a workbook of real data reaches. */
+const MAX_TABLE_CELLS = 50_000_000;
+
 // ponytail: whole-workbook read (100 MiB cap), one workbook kept; a streaming reader if larger files become common.
 let loaded: { key: string; sheets: XSheet[] } | null = null;
 async function load(path: string): Promise<XSheet[]> {
@@ -35,7 +41,7 @@ async function load(path: string): Promise<XSheet[]> {
   const key = `${path}|${st.size}|${st.mtimeMs}`;
   if (loaded?.key === key) return loaded.sheets;
   let sheets: XSheet[];
-  try { sheets = await openXlsx(path); } catch { throw new Error('bc:excelUnsupported'); } // not a zip, damaged
+  try { sheets = await openXlsx(path); } catch (e) { throw unreadable(e); } // not a zip, damaged, or too large once inflated
   loaded = { key, sheets };
   return sheets;
 }
@@ -52,7 +58,8 @@ export async function readSheet(path: string, sheet: string | null): Promise<{ s
   if (!ws) throw new Error(sheet === null ? 'bc:excelUnsupported' : 'bc:invalidArgument');
   const rows: { line: number; cells: string[] }[] = [];
   let width = 0;
-  for (const { line, cells: raw } of await ws.rows().catch(() => { throw new Error('bc:excelUnsupported'); })) {
+  for (const { line, cells: raw } of await ws.rows().catch((e) => { throw unreadable(e); })) {
+    if ((rows.length + 1) * Math.max(width, raw.length) > MAX_TABLE_CELLS) throw new Error('bc:fileTooLarge'); // before any row is widened
     const cells: string[] = [];
     for (let i = 0; i < raw.length; i++) cells[i] = cellText(raw[i]);
     if (cells.every((x) => x === '')) continue; // fully empty row

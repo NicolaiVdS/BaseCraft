@@ -6,7 +6,7 @@
 //   node smb-spike.mjs run   <file> --label <machine> [--workers 4] [--seconds 600] [--no-presence]
 //   node smb-spike.mjs check <file>                                after every machine's run has ended
 //   node smb-spike.mjs smoke <dir> [--workers 3] [--seconds 5]     init + run + check in <dir>, on one machine
-// ponytail: no dependency, no TypeScript: it runs from a USB stick with Node 24 alone (or ELECTRON_RUN_AS_NODE=1 BaseCraft).
+// ponytail: no dependency, no TypeScript: it runs from a USB stick with Node 24 alone.
 import { fork } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';

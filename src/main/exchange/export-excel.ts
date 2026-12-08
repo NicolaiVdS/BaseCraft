@@ -123,7 +123,7 @@ export async function writeExcelExport(x: ExcelExport): Promise<ExportResult> {
             xml += `<row r="${line}">` + c.map((k, i) => { if (k.cut) truncated++; return cellXml(`${colName(i)}${line}`, k); }).join('') + '</row>';
           });
           rows += page.rows.length;
-          yield Buffer.from(xml);
+          if (xml) yield Buffer.from(xml); // an empty chunk ends the entry's stream: the last page of exactly N pages has no row
           if (page.rows.length) await x.tick?.(rows, Math.max(total, rows));
           if (page.rows.length < EXPORT_PAGE) break;
         }

@@ -37,7 +37,7 @@ function SourceList({ options, first, onClose }: { options: NamedSource[]; first
   if (!options.length) {
     return (
       <>
-        <p className="modal-message" data-testid="source-picker-empty">{t('sourcePicker.empty')}</p>
+        <p className="dialog-empty" data-testid="source-picker-empty">{t('sourcePicker.empty')}</p>
         <div className="modal-buttons"><button className="btn btn-primary" data-testid="source-picker-cancel" onClick={() => onClose(null)}>{t('dialog.button.ok')}</button></div>
       </>
     );

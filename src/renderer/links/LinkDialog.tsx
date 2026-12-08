@@ -113,7 +113,7 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
   return (
     <form ref={ref} data-testid="link-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); void link(); }}>
       {header}
-      {tables.length === 0 ? <p className="muted">{t(server ? 'link.server.noTables' : 'link.noTables')}</p> : (
+      {tables.length === 0 ? <p className="dialog-empty">{t(server ? 'link.server.noTables' : 'link.noTables')}</p> : (
         <fieldset className="modal-field">
           <legend>{t('link.tables')}</legend>
           <div className="link-list" data-testid="link-list">

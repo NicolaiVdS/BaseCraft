@@ -25,6 +25,7 @@ import { useDocPicture } from '../design/resources';
 import { armedTool, readPictureFile, sectionBackground } from '../designer/image-gallery-model';
 import { FieldList } from '../designer/FieldList';
 import { useChartPane } from '../designer/chart-pane';
+import { FormatBoxes } from '../designer/FormatBoxes';
 import { formatCommands, type FormatPopupId } from '../designer/format-commands';
 import { layoutCommands, layoutKey, type LayoutPopup } from '../designer/layout-commands';
 import { deleteKeyAllowed } from '../designer/delete-guard';
@@ -365,7 +366,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const hasSub = subObjectOf(state) !== null;
   const hasCondTarget = conditionTarget(state) !== null;
   const canUndo = state.past.length > 0, canRedo = state.future.length > 0;   // Quick Access Toolbar Undo / Redo
-  useEffect(() => (behind ? undefined : registerCommandStates(tab.id, { paste: { enabled: pasteable }, viewLayout: { enabled: layoutOk }, viewForm: { enabled: formOk }, viewDatasheet: { enabled: sheetOk }, subformInNewWindow: { enabled: hasSub }, conditionalFormatting: { enabled: hasCondTarget }, formatPainter: painter.cmdState, ...historyStates(live.current.state) })),
+  useEffect(() => (behind ? undefined : registerCommandStates(tab.id, { paste: { enabled: pasteable }, viewLayout: { enabled: layoutOk }, viewForm: { enabled: formOk }, viewDatasheet: { enabled: sheetOk }, subformInNewWindow: { enabled: hasSub }, conditionalFormatting: { enabled: hasCondTarget, tip: hasCondTarget ? undefined : t('designer.cond.needOne') }, formatPainter: painter.cmdState, ...historyStates(live.current.state) })),
     [tab.id, behind, pasteable, layoutOk, formOk, sheetOk, hasSub, hasCondTarget, painter.cmdState.enabled, painter.cmdState.active, canUndo, canRedo]);
 
   // F5 (Access, C7) : du mode Création au mode Formulaire, tant que cet onglet est actif
@@ -504,6 +505,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
       {layout && <LayoutRecordBar row={row} count={liveData?.rows.length ?? 0} onGo={setRow} />}
       {menu && <ArrangePopup menu={menu} state={state} dispatch={send} onClose={closeMenu} readOnly={readOnly} />}
       {layoutMenu && <LayoutPopupMenu key={layoutMenu} id={layoutMenu} state={state} dispatch={send} onClose={closeLayoutMenu} readOnly={readOnly} />}
+      <FormatBoxes tabId={tab.id} behind={behind} state={state} dispatch={send} sectionLabel={host.sectionLabel} />
       {formatMenu && <FormatPopup id={formatMenu} state={state} dispatch={send} docKind="form" sectionLabel={host.sectionLabel} onClose={closeFormatMenu} readOnly={readOnly} />}
       {imagesOpen && <ImageGallery mode="insert" readOnly={readOnly} onPick={pickImage} onClose={closeImages} />}
       {chartPane.popup}

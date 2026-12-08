@@ -85,8 +85,29 @@ button:disabled { opacity: .45; }
 .rbtn-xs { width: 24px; height: 22px; display: grid; place-items: center; border-radius: var(--bc-radius); }
 .rbtn-sm .ic, .rbtn-xs .ic { color: var(--bc-text-muted); }
 .rbtn-lg:hover:not(:disabled, .is-planned), .rbtn-sm:hover:not(:disabled, .is-planned), .rbtn-xs:hover:not(:disabled, .is-planned) { background: var(--hover); }
-.rbtn-lg.is-on, .rbtn-sm.is-on { background: var(--accent-soft); color: var(--bc-accent); }
-.rbtn-sm.is-on .ic { color: var(--bc-accent); }
+.rbtn-lg.is-on, .rbtn-sm.is-on, .rbtn-xs.is-on { background: var(--accent-soft); color: var(--bc-accent); }
+.rbtn-sm.is-on .ic, .rbtn-xs.is-on .ic { color: var(--bc-accent); }
+/* Two-row groups (Format): boxes above, buttons below, a thin separator where Access has one */
+.rrows { display: flex; flex-direction: column; justify-content: space-between; height: 62px; }
+.rrow { display: flex; align-items: center; gap: 2px; height: 28px; }
+.rsep { width: 1px; height: 18px; margin: 0 3px; background: var(--grid-line); flex: none; }
+.rrow .rbtn-xs, .rrow .rbtn-sm { height: 26px; }
+.rbox { height: 26px; min-width: 0; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); color: var(--bc-text); font-size: 12px; }
+.rbox:hover:not(:has(:disabled), :disabled) { border-color: var(--bc-text-muted); }
+.rbox:has(:disabled), .rbox:disabled { opacity: .55; }
+.rbox-select { display: flex; align-items: center; gap: 4px; width: 150px; padding: 0 6px; text-align: start; }
+.rbox-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbox-combo { display: flex; align-items: stretch; }
+.rbox-combo:focus-within { border-color: var(--bc-accent); outline: 1px solid var(--bc-accent); }
+.rbox-combo .cbx { height: 100%; }
+.rbox-combo input { flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: transparent; color: inherit; font: inherit; outline: 0; }
+.rbox-combo .cbx-toggle { width: 20px; height: 100%; }
+.rbox-combo[data-cmd="font"] { width: 150px; }
+.rbox-combo[data-cmd="fontSize"] { width: 62px; }
+.rbox-note { position: fixed; z-index: 60; max-width: 260px; padding: 4px 8px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); color: var(--bc-text-muted); font-size: 12px; box-shadow: var(--shadow-pop); }
+/* narrow windows: the boxes get narrower, nothing overlaps */
+@media (max-width: 1100px) { .rbox-select { width: 104px; } .rbox-combo[data-cmd="font"] { width: 108px; } .rbox-combo[data-cmd="fontSize"] { width: 52px; } }
+
 /* Affichage (Access's split button): the main part switches view, the caret at its bottom right lists the views */
 .rsplit { position: relative; display: flex; }
 .rsplit-menu { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 14px; display: grid; place-items: center; border-radius: var(--bc-radius); color: var(--bc-text-muted); }
@@ -365,6 +386,10 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 .modal-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px var(--bc-space-4); }
 .modal-row { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--bc-space-4); }
 .modal-error { color: var(--bc-danger); font-size: 12px; }
+/* A dialog whose list can be empty: the list area keeps about 180 px (less in a small window) whether it holds items or the « nothing yet » text, so the
+   dialog neither collapses to a strip nor jumps when the first item arrives. Plain questions and messages keep their size. */
+.dialog-list, .dialog-empty { min-height: min(180px, 30vh); }
+.dialog-empty { display: grid; place-items: center; margin: 0; padding: var(--bc-space-3); text-align: center; color: var(--bc-text-muted); }
 .modal-buttons { display: flex; justify-content: flex-end; gap: var(--bc-space-2); }
 
 /* Navigation Options (Access layout): two list boxes side by side, then Display options and Open objects with side by side */
@@ -388,8 +413,9 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 
 /* Fenêtres étroites (900 px) : petites commandes du ruban sans libellé, onglets resserrés */
 @media (max-width: 1100px) {
-  .rbtn-sm span, .rbtn-sm .rcaret { display: none; }
+  .rbtn-sm span { display: none; }
   .rbtn-sm { width: 26px; justify-content: center; padding: 0; }
+  .rbtn-sm:has(.rcaret) { width: auto; gap: 1px; padding: 0 4px; }
   .rtab { padding: 0 6px; }
   .rtab.is-active::after { left: 6px; right: 6px; }
   .rtab-file { margin-right: 2px; padding: 0 8px; }
@@ -427,11 +453,13 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 /* PythonVeil: a Python call runs; the window stands back (inert), modals (z-index 50) stay usable above it */
 .python-veil { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; cursor: progress; }
 .python-veil-box { display: flex; align-items: center; gap: var(--bc-space-3); padding: var(--bc-space-2) var(--bc-space-3); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); box-shadow: var(--shadow-pop); }
-.rbtn-lg .rcaret, .rbtn-sm .rcaret { width: 10px; height: 10px; flex: none; color: var(--bc-text-muted); }
-/* a large button has no height left under a two-line label: its arrow sits in the bottom right corner */
-.rbtn-lg:has(.rcaret) { position: relative; }
-.rbtn-lg .rcaret { position: absolute; right: 3px; bottom: 3px; }
-.rbtn-xs .rcaret { display: none; } /* an icon-only button has no room for it; its menu still opens */
+.rcaret { width: 10px; height: 10px; flex: none; color: var(--bc-text-muted); }
+/* the arrow follows the large button's last word, kept with it; icon-only buttons carry it beside their icon */
+.rlast { white-space: nowrap; }
+.rbtn-lg:has(.rlast) { min-width: min-content; }   /* a long last word (and its arrow) widens the button rather than sticking out */
+.rbtn-lg:has(.rlast) > span { min-width: 44px; }
+.rbtn-lg .rcaret { display: inline-block; margin-inline-start: 2px; vertical-align: middle; }
+.rbtn-xs:has(.rcaret) { display: flex; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 24px; padding: 0 2px; }
 
 /* Fenêtres superposées (C6) */
 .owin-area { position: relative; }

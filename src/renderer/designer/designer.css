@@ -120,6 +120,8 @@
 .dz-colors > button[aria-pressed="true"] { color: var(--bc-accent); font-weight: 600; }
 .dz-color-custom:focus-within { box-shadow: inset 0 0 0 2px var(--bc-accent); }
 .dz-color-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dz-cp-more { margin-inline-start: auto; color: var(--bc-text-muted); }   /* Outline: the chevron of its Line Thickness and Line Type */
+.dz-line-sample { display: inline-block; flex: none; width: 44px; height: 0; margin-inline-end: 6px; color: var(--bc-text); }
 .dz-cp-title { padding: 4px 4px 2px; font-size: 11px; color: var(--bc-text-muted); }
 .dz-cp-grid { display: grid; grid-template-columns: repeat(10, 18px); gap: 3px; padding: 2px 4px; }
 .dz-colors > .dz-cp-grid > button.dz-cp-sw, .dz-cp-sw { width: 18px; height: 18px; padding: 0; border: 1px solid var(--bc-border); border-radius: 3px; cursor: pointer; }
@@ -193,3 +195,23 @@
 /* the background menu's Ruler and Grid toggles: hidden, not removed (the surface keeps its layout) */
 .dz-noruler .dz-ruler { visibility: hidden; }
 .dz-nogrid .dz-body { background-image: none; }
+
+/* Conditional Formatting: its own width; each rule's condition on one line (wrapping when there is no room), its formats on the next;
+   a long list scrolls while the buttons stay in view */
+.modal:has(.cond-dialog) { display: flex; flex-direction: column; width: min(760px, 100%); }
+.cond-dialog { min-height: 0; display: flex; flex-direction: column; gap: var(--bc-space-3); }
+.cond-rules { overflow-y: auto; display: flex; flex-direction: column; gap: var(--bc-space-2); padding: 2px; }
+.cond-rule { display: flex; flex-direction: column; gap: var(--bc-space-2); padding: var(--bc-space-2) var(--bc-space-3); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); }
+.cond-line, .cond-format { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-2); }
+.cond-line { flex-wrap: nowrap; }   /* every rule is the same two lines */
+.cond-line select { flex: 0 1 auto; min-width: 0; max-width: 100%; }   /* its whole text: the widest option's */
+.cond-value { flex: 1 1 60px; min-width: 0; }
+.cond-remove { margin-inline-start: auto; }
+.cond-format { gap: var(--bc-space-2) var(--bc-space-4); }
+.cond-format label, .cond-colour { display: inline-flex; align-items: center; gap: 6px; }
+.cond-dialog input:not([type="checkbox"], [type="color"]) { height: 32px; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); outline: 0; }
+.cond-dialog input:not([type="checkbox"], [type="color"]):focus { border-color: var(--bc-accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cond-dialog input[type="checkbox"] { margin: 0; accent-color: var(--bc-accent); }
+.cond-dialog input[type="color"] { width: 32px; height: 28px; padding: 2px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); cursor: pointer; }
+.cond-clear { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--bc-radius); color: var(--bc-text-muted); }
+.cond-clear:hover { background: var(--hover); color: var(--bc-text); }

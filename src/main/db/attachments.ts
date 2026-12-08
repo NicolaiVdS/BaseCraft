@@ -6,12 +6,15 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_PREVIEW_MAX_BYTES, attachmentName, attachmentType, type AttachmentFace, type AttachmentInfo } from '../../shared/attachments';
 import { sameName, type FieldDef, type TableDesign } from '../../shared/field-types';
 import { pictureDataUrl, sniffPicture } from '../../shared/pictures';
+import { RowCap } from './read-cap';
 import { quoteIdent, tableDesign } from './schema';
 import { inTransaction } from './tx';
 
 export type { AttachmentInfo };
 
 const hasTable = (db: DatabaseSync): boolean => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bc_attachments'").get();
+/** The name of a stored file as every reader gets it: a plain file name (a base made elsewhere may hold anything). */
+const plain = (raw: string): string => attachmentName(raw) ?? 'attachment';
 export const attachmentFields = (design: TableDesign): FieldDef[] => design.fields.filter((f) => f.props.type === 'attachment');
 
 /** SQL of what a datasheet shows for an Attachment column: the number of files (the stored value is the set id). */
@@ -33,7 +36,7 @@ export function listAttachments(db: DatabaseSync, table: string, field: string, 
   const design = tableDesign(db, table);
   const set = setOf(db, design, fieldOf(design, field), rowid);
   if (set === null || !hasTable(db)) return [];
-  return db.prepare('SELECT id, name, type, length(data) AS bytes FROM bc_attachments WHERE set_id = ? ORDER BY id').all(set).map((r) => ({ ...r, id: Number(r.id), bytes: Number(r.bytes) })) as unknown as AttachmentInfo[];
+  return db.prepare('SELECT id, name, type, length(data) AS bytes FROM bc_attachments WHERE set_id = ? ORDER BY id').all(set).map((r) => ({ ...r, id: Number(r.id), name: plain(String(r.name)), type: attachmentType(plain(String(r.name))), bytes: Number(r.bytes) })) as unknown as AttachmentInfo[];
 }
 
 /** The files `files` (name + bytes) added to the row's cell. A name already in the set becomes "name (2).ext". Over 25 MB or an
@@ -76,23 +79,27 @@ function member(db: DatabaseSync, table: string, field: string, rowid: number, i
   return { design, fd, set: set!, row };
 }
 
-/** The first file of each row's cell: a picture as a data URL (PNG, JPEG, GIF, WebP of at most 8 MB, by signature), else its name and type. */
-export function facesOf(db: DatabaseSync, table: string, field: string, rowids: number[]): (AttachmentFace | null)[] {
+/** The first file of each row's cell: a picture as a data URL (PNG, JPEG, GIF, WebP of at most 8 MB, by signature), else its name and type.
+ *  maxBytes (the web): more than one record that weigh more together is bc:tooLarge, counted as they are read. */
+export function facesOf(db: DatabaseSync, table: string, field: string, rowids: number[], maxBytes?: number): (AttachmentFace | null)[] {
   const design = tableDesign(db, table);
   const fd = fieldOf(design, field);
   if (!hasTable(db)) return rowids.map(() => null);
   const q = db.prepare(`SELECT name, type, data FROM bc_attachments WHERE set_id = (SELECT ${quoteIdent(fd.name)} FROM ${quoteIdent(design.name)} WHERE rowid = ?) ORDER BY id LIMIT 1`);
+  const cap = maxBytes === undefined ? undefined : new RowCap(maxBytes);
   return rowids.map((id) => {
     const r = q.get(id) as { name: string; type: string; data: Uint8Array } | undefined;
-    if (!r) return null;
+    if (!r) { cap?.add(null); return null; }
     const kind = r.data.length <= ATTACHMENT_PREVIEW_MAX_BYTES ? sniffPicture(r.data) : null;
-    return { name: r.name, type: r.type, src: kind ? pictureDataUrl(kind, r.data) : null };
+    const face = { name: plain(r.name), type: attachmentType(plain(r.name)), src: kind ? pictureDataUrl(kind, r.data) : null };
+    cap?.add(face);
+    return face;
   });
 }
 
 export function getAttachment(db: DatabaseSync, table: string, field: string, rowid: number, id: number): { name: string; data: Uint8Array } {
   const { row } = member(db, table, field, rowid, id);
-  return { name: row.name, data: row.data };
+  return { name: plain(row.name), data: row.data };
 }
 
 /** A data URL of the file when it is a PNG, JPEG, GIF or WebP of at most 8 MB (by signature, not name), else null. */
@@ -147,6 +154,6 @@ export function copySets(db: DatabaseSync, from: TableDesign, to: string): void 
 /** What an export writes for an Attachment cell: the names of the row's files, « ; » between them (Null without any). */
 export function attachmentNames(db: DatabaseSync, design: TableDesign, fd: FieldDef, rowid: number): string | null {
   if (!hasTable(db)) return null;
-  const r = db.prepare(`SELECT group_concat(name, '; ') AS n FROM (SELECT name FROM bc_attachments WHERE set_id = (SELECT ${quoteIdent(fd.name)} FROM ${quoteIdent(design.name)} WHERE rowid = ?) ORDER BY id)`).get(rowid) as { n: string | null };
-  return r.n;
+  const r = db.prepare(`SELECT name FROM bc_attachments WHERE set_id = (SELECT ${quoteIdent(fd.name)} FROM ${quoteIdent(design.name)} WHERE rowid = ?) ORDER BY id`).all(rowid) as { name: string }[];
+  return r.length ? r.map((x) => plain(x.name)).join('; ') : null;
 }

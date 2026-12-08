@@ -64,11 +64,12 @@ test('colour picker: theme slots with tints and shades, Automatic, Transparent, 
     expect((await nomProps(page)).ForeColor).toBe('theme:accent1@-25');
     // Format tab font box: the theme font reads « Inter (Détail) », picking a family writes the family
     await expect(page.getByTestId('prop-FontName')).toHaveValue('Inter (Détail)');
-    await page.getByTestId('cmd-font').click();
-    await expect(page.getByTestId('format-popup-font-name')).toHaveValue('Inter (Détail)');
-    await expect(page.getByTestId('format-popup-font-name-note')).toHaveCount(0);
-    await page.getByTestId('format-popup-font-name').fill('Carlito');
-    await page.getByTestId('format-popup-font-name').press('Enter');
+    await expect(page.getByTestId('cmd-font')).toHaveValue('Inter (Détail)');
+    await page.getByTestId('cmd-font').fill('Comic Sans MS');
+    await expect(page.getByTestId('cmd-font-note')).toBeVisible();   // not embedded: the note stays reachable
+    await page.getByTestId('cmd-font').fill('Carlito');
+    await expect(page.getByTestId('cmd-font-note')).toHaveCount(0);
+    await page.getByTestId('cmd-font').press('Enter');
     await expect(page.getByTestId('prop-FontName')).toHaveValue('Carlito');
     await save(page);
     expect((await nomProps(page)).FontName).toBe('Carlito');

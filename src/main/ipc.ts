@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'nod
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
-import { ATTACHMENT_MAX_BYTES, isRunnable } from '../shared/attachments';
+import { ATTACHMENT_MAX_BYTES, diskName, isRunnable } from '../shared/attachments';
 import { CH, type AppInfo, type ContentState, type LicenseEntry, type LinkResult, type OpResult, type RelationResult, type SaveTableResult, type SessionState, type SettingsView } from '../shared/api';
 import type { AccessImportResult } from '../shared/access-import';
 import { logLabels } from '../shared/autocorrect/labels';
@@ -37,7 +37,7 @@ import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickEx
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  basePath, excelOutputPath, checkExcelTarget, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
+  basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, fileIn, freeName, NAMED_FILE, bad, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
   relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
@@ -333,13 +333,13 @@ async function contentRefused<T>(fn: () => Promise<T>): Promise<T> {
  *  stays disabled. One at a time, so that one write's "before" is never another's "after". ponytail: a write by another
  *  connection between the "before" read and this write is approved with it; closing that needs both in one data-process call. */
 let objectWrites: Promise<unknown> = Promise.resolve();
-function objectWrite(fn: () => Promise<TableOpResult>): Promise<TableOpResult> {
+function objectWrite<T extends { ok: boolean }>(fn: () => Promise<T>): Promise<T> {
   const run = async () => {
     const h = host;
     const enabled = h ? enabledFor.get(h) ?? null : null;
     let before: string | null = null;
     if (h && enabled !== null) try { before = (await h.session.activeContent()).fingerprint; } catch { /* decided below: disabled */ }
-    const r = await tableOp(fn);
+    const r = await tableOp(fn as () => Promise<TableOpResult>) as T | TableOpResult as T;
     if (!r.ok || !h || host !== h || enabled === null) return r;
     try {
       const a = await h.session.activeContent();
@@ -502,11 +502,6 @@ async function cancelCall(): Promise<void> {
 
 /** Temp copies of opened attachments, removed when the app quits. */
 const tempDirs = new Set<string>();
-/** `name` in `dir`, or "name (2).ext"... when the file exists (Save All never overwrites). */
-function freeName(dir: string, name: string): string {
-  const ext = extname(name), stem = name.slice(0, name.length - ext.length);
-  for (let i = 2, p = join(dir, name); ; p = join(dir, `${stem} (${i++})${ext}`)) if (!existsSync(p)) return p;
-}
 
 function need(): AsyncSession {
   if (!host) throw new Error('bc:noBase');
@@ -572,7 +567,7 @@ async function runExport(src: ReturnType<typeof exportSource>, spec: ReturnType<
 async function runExportTo(src: ReturnType<typeof exportSource>, path: string): Promise<unknown> {
   const h = host;
   if (!h) throw new Error('bc:contentDisabled');
-  path = checkExcelTarget(path, { content: h.state.content, protectedPaths: [h.opened.path, h.state.path], platform: process.platform });
+  path = checkExcelTarget(path, { content: h.state.content, protectedPaths: [h.opened.path, h.state.path], protectedFolders: [dir], platform: process.platform });
   const folder = dirname(path);
   if (!(await stat(folder).then((s) => s.isDirectory(), () => false))) throw new Error('bc:folderMissing');
   if (importing) throw new Error('bc:invalidArgument');
@@ -829,7 +824,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.baseSplit, async (p) => {
     const path = splitPath(p, chosenSplit);
     await whenIdle();
-    return need().splitDatabase(path);
+    return objectWrite(async () => need().splitDatabase(path)); // the user's own link to the data file: the content enabled stays enabled
   });
   // Reopening in write mode, unlinking the lock (bcError in the data process); the content is decided again (a crashed base
   // could not be read before).
@@ -885,10 +880,15 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.attPreview, (t, f, r, id) => need().attachmentPreview(...att(t, f, r), uint(id)));
   handle(CH.attRead, (t, f, r, id) => need().attachmentGet(...att(t, f, r), uint(id)));
   handle(CH.attSaveTo, async (t, f, r, id, p) => {
-    // a script's path (Python): absolute, not a program or script file, never over a file that exists
-    if (typeof p !== 'string' || p.length > 1024 || p.includes('\0') || !isAbsolute(p) || isRunnable(p)) throw new TypeError('bc:invalidArgument');
+    // a script's path (Python): the macro exports' rules (content enabled, local or network absolute path, a plain file name, not the open base),
+    // not a program or script file, an existing folder, never over a file that exists
+    const h = host;
+    if (!h) throw new Error('bc:contentDisabled');
+    const to = checkWriteTarget(typeof p === 'string' ? p : bad(), { content: h.state.content, protectedPaths: [h.opened.path, h.state.path], protectedFolders: [dir], platform: process.platform }, NAMED_FILE); // a name with an extension
+    if (isRunnable(basename(to))) throw new TypeError('bc:invalidArgument');
+    if (!(await stat(dirname(to)).then((d) => d.isDirectory(), () => false))) throw new Error('bc:folderMissing');
     const file = await need().attachmentGet(...att(t, f, r), uint(id));
-    await writeFile(p, file.data, { flag: 'wx' });
+    await writeFile(to, file.data, { flag: 'wx' });
   });
   handle(CH.attFaces, (t, f, ids) => need().attachmentFaces(lookupName(t), lookupName(f), rowRefs(ids)));
   handle(CH.attSave, async (t, f, r, id) => {
@@ -904,7 +904,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (dir === null) return false;
     for (const info of await need().attachmentList(...a)) {
       const file = await need().attachmentGet(...a, info.id);
-      await writeFile(freeName(dir, file.name), file.data, { flag: 'wx' });
+      await writeFile(freeName(dir, diskName(file.name)), file.data, { flag: 'wx' });
     }
     return true;
   });
@@ -913,8 +913,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const file = await need().attachmentGet(...att(t, f, r), uint(id));
     const dir = mkdtempSync(join(tmpdir(), 'basecraft-attachment-'));
     tempDirs.add(dir);
-    const to = join(dir, file.name);
-    await writeFile(to, file.data);
+    const to = fileIn(dir, diskName(file.name));
+    await writeFile(to, file.data, { flag: 'wx' }); // the folder is new: nothing to overwrite
     if (!e2e()) { const err = await shell.openPath(to); if (err) throw new Error('bc:attachmentOpen'); }
     else process.env.BASECRAFT_E2E_ATTACH_OPENED = to; // e2e seam: nothing is launched, the test reads the temp copy's path
   });
@@ -985,12 +985,12 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.importRun, (p, plan) => { const path = importPath(p, chosenImports); const pl = importPlan(plan); return runImport(() => need().importRun(path, pl, importTexts())); });
   handle(CH.linkText, (p, spec, n, c) => {
     const path = linkPath(p, chosenImports); const sp = importSpec(spec); const name = nameArg(n); const cols = linkColumns(c, sp.fields);
-    return tableOp(() => need().linkTextFile(path, sp, name, cols));
+    return objectWrite(() => need().linkTextFile(path, sp, name, cols));
   });
   handle(CH.linkExcel, (p, sheet, header, f, n, c) => {
     const path = linkPath(p, chosenImports); const sh = sheetOrNull(sheet); const hh = boolOrNull(header); const fields = linkFields(f); const name = nameArg(n); const cols = linkColumns(c, fields);
     if (sh === null || hh === null) throw new Error('bc:invalidArgument');
-    return tableOp(() => need().linkExcelSheet(path, sh, hh, fields, name, cols));
+    return objectWrite(() => need().linkExcelSheet(path, sh, hh, fields, name, cols));
   });
   handle(CH.importExcelPick, async (kind) => {
     const p = kind === 'xml' ? await pickExcelPath(catalog().exchange.xmlFilter, 'xml') : await pickExcelPath(catalog().exchange.excelFilter);
@@ -1015,11 +1015,11 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return p;
   });
   handle(CH.linksInspect, (p) => need().inspectLinkFile(linkPath(p, chosenLinks)));
-  handle(CH.linksCreate, (p, n) => { const path = linkPath(p, chosenLinks); const picks = linkPicks(n); return tableOp(() => need().createLinks(path, picks)); });
+  handle(CH.linksCreate, (p, n) => { const path = linkPath(p, chosenLinks); const picks = linkPicks(n); return objectWrite(() => need().createLinks(path, picks)); });
   handle(CH.linksList, () => need().listLinks());
   handle(CH.linksRefresh, (n) => need().refreshLinks(nameList(n)));
-  handle(CH.linksRelink, (n, p) => { const names = nameList(n); const path = linkPath(p, chosenLinks); return tableOp(() => need().relink(names, path)); });
-  handle(CH.linksConvert, (n) => tableOp(() => need().convertLink(lookupName(n))));
+  handle(CH.linksRelink, (n, p) => { const names = nameList(n); const path = linkPath(p, chosenLinks); return objectWrite(() => need().relink(names, path)); });
+  handle(CH.linksConvert, (n) => objectWrite(() => need().convertLink(lookupName(n))));
   // C2 R7: data (a runtime base unlocks too); the session accepts a source of the front-end or the picked file only.
   handle(CH.linksUnlock, (p, pw) => { const path = unlockPath(p); return need().unlockAccess(path, accessPassword(pw), chosenLinks.has(path) || chosenBackEnds.has(path)); });
   // C4 R10: data too (a runtime base logs in). The password goes to the data process and the store, never back to the renderer.

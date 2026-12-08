@@ -4,6 +4,7 @@
   "host": "127.0.0.1",
   "port": 8080,
   "publicHost": ["bases.example.com"],
-  "trustProxy": true,
+  "_trustProxy": "false until a reverse proxy (Caddy, nginx) is in front and passes X-Forwarded-For and X-Forwarded-Proto: set it to true then, never before (a client could forge them)",
+  "trustProxy": false,
   "chromium": "/usr/bin/chromium"
 }

@@ -1,5 +1,6 @@
 // Comptage et lecture paginée, triée et filtrée (utilisée par la feuille de données) ; listes des champs Liste de choix.
 import type { DatabaseSync } from 'node:sqlite';
+import { RowCap, readAll } from './read-cap';
 import { listItemText, listItemValue, type SqlValue } from '../../shared/coerce';
 import { fromStored } from '../../shared/expr/evaluate';
 import { toText } from '../../shared/expr/library';
@@ -113,17 +114,18 @@ export function readRows(
   if (seq === undefined || !isText(design, sorts)) {
     const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} ${from}${w.sql} ORDER BY ${orderBy(design, sorts)} LIMIT ? OFFSET ?`);
     stmt.setReturnArrays(true); // positionnel : un champ peut porter n'importe quel nom
-    const rows = stmt.all(...w.params, req.limit, req.offset) as unknown as SqlValue[][];
+    const rows = readAll(stmt, [...w.params, req.limit, req.offset], req.maxBytes === undefined ? undefined : new RowCap(req.maxBytes)) as unknown as SqlValue[][];
     return { rows: rows.map(([rowid, ...values]) => ({ rowid: Number(rowid), values })) };
   }
   const ids = snapshotIds(db, design, req, locale, sorts, seq, w, from);
   const page = ids.subarray(req.offset, req.offset + req.limit);
   const byId = new Map<number, SqlValue[]>();
+  const cap = req.maxBytes === undefined ? undefined : new RowCap(req.maxBytes);
   for (let i = 0; i < page.length; i += 500) { // within SQLite's bound-parameter limit
     const chunk = Array.from(page.subarray(i, i + 500));
     const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} ${from} WHERE rowid IN (${chunk.map(() => '?').join(', ')})`);
     stmt.setReturnArrays(true);
-    for (const [rowid, ...values] of stmt.all(...chunk) as unknown as SqlValue[][]) byId.set(Number(rowid), values);
+    for (const [rowid, ...values] of readAll(stmt, chunk, cap) as unknown as SqlValue[][]) byId.set(Number(rowid), values);
   }
   return { rows: Array.from(page, (rowid) => ({ rowid, values: byId.get(rowid)! })) };
 }

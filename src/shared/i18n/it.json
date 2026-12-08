@@ -801,6 +801,7 @@
       "invalidQuery_crosstabHeadingTotal": "L'“Intestazione di colonna” di una query a campi incrociati deve avere “Raggruppamento” nella riga Formula.",
       "invalidQuery_crosstabNone": "Una colonna “(non visualizzato)” di una query a campi incrociati deve avere “Dove” nella riga Formula; scegli il suo ruolo nella riga Campi incrociati.",
       "linkUnavailable_needsPassword": "Questo database Access è protetto da password: {{detail}}",
+      "linkUnavailable_contentDisabled": "Il file collegato {{detail}} si trova su un altro computer. Fai clic su «Abilita contenuto» nella barra di sicurezza per aprirlo.",
       "linkUnavailable_needsLogin": "Accesso annullato: le tabelle collegate da {{detail}} non sono disponibili.",
       "linkUnavailable_cannotConnect": "Impossibile raggiungere il server {{detail}}. Verifica il nome del server, la porta e la rete.",
       "odbc_failed": "L'origine ODBC ha segnalato un errore: {{detail}}",
@@ -960,7 +961,12 @@
       "font": "Tipo di carattere",
       "fontSize": "Dimensioni del carattere",
       "colors": "Colori",
-      "format": "Formato"
+      "format": "Formato",
+      "lineWeight": "Spessore linea",
+      "lineType": "Tipo di linea",
+      "hairline": "Linea sottilissima",
+"sizeLimits": "Immettere un numero intero da {{min}} a {{max}}.",
+"fontLength": "Il nome di un tipo di carattere può avere al massimo {{max}} caratteri."
     },
     "cond": {
       "empty": "Nessuna regola. Aggiungine una per formattare questo controllo in base al suo valore.",
@@ -970,6 +976,7 @@
       "add": "Nuova regola",
       "invalid": "Regola {{n}}: impossibile leggere l'espressione.",
       "noColor": "Nessun colore",
+"needOne": "Selezionare una sola casella di testo o casella combinata per impostarne la formattazione condizionale.",
       "op": {
         "between": "Il valore del campo è compreso tra",
         "equal": "Il valore del campo è uguale a",
@@ -3913,6 +3920,7 @@
       "cannotOpen": "Impossibile leggere il file",
       "unsupportedKind": "Origine non supportata",
       "needsPassword": "Password richiesta",
+      "contentDisabled": "Abilita il contenuto per aprire questo file",
       "syncedFolder": "Cartella sincronizzata: sola lettura",
       "needsLogin": "Accesso richiesto",
       "cannotConnect": "Server non raggiungibile",
@@ -4173,6 +4181,9 @@
       "macroReport": "La macro «{{name}}» apre il report «{{detail}}», che non è pubblicato.",
       "pythonFiles": "Il modulo «{{name}}» sembra usare file, cosa che il web non può fare.",
       "systemTable": "La query «{{name}}» legge una tabella di sistema ({{detail}}), che contiene la struttura di tutti gli oggetti e i parametri del server: il web la rifiuta.",
+      "fileLink": "«{{name}}» legge {{detail}}, una tabella collegata a un file: il server web non legge i file collegati. Convertila prima in tabella locale (Converti in tabella locale).",
+      "dataFileOutside": "«{{name}}» legge {{detail}}, una tabella collegata a un file dati BaseCraft che non è accanto al database: il server web legge un file dati solo nella cartella del database servito o sotto di essa. Metti il file dati accanto al database.",
+      "dataFile": "«{{name}}» legge {{detail}}, una tabella collegata a un file dati BaseCraft: sul server web il file dati deve trovarsi nella cartella del database pubblicato o sotto di essa. Mettilo accanto al database.",
       "actionRoles": "La query di comando «{{name}}» può essere eseguita da ruoli che non possono scrivere «{{detail}}» direttamente: i suoi ruoli sono il privilegio.",
       "actionPassThrough": "La query di comando «{{name}}» è una query pass-through: esegue SQL nativo così com'è, quindi i suoi ruoli sono il privilegio.",
       "pythonSql": "Il modulo «{{name}}» sembra eseguire testo SQL, che il web rifiuta."

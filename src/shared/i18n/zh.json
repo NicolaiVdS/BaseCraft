@@ -801,6 +801,7 @@
       "invalidQuery_crosstabHeadingTotal": "交叉表查询的“列标题”在“总计”行中必须为“分组”。",
       "invalidQuery_crosstabNone": "交叉表查询中“（不显示）”的列在“总计”行中必须为“Where”；请在“交叉表”行中选择其作用。",
       "linkUnavailable_needsPassword": "此 Access 数据库受密码保护：{{detail}}",
+      "linkUnavailable_contentDisabled": "链接的文件 {{detail}} 位于另一台计算机上。请单击安全栏中的“启用内容”以打开它。",
       "linkUnavailable_needsLogin": "登录已取消：来自 {{detail}} 的链接表不可用。",
       "linkUnavailable_cannotConnect": "无法访问服务器 {{detail}}。请检查服务器名称、端口和网络。",
       "odbc_failed": "ODBC 数据源报告了错误: {{detail}}",
@@ -957,7 +958,12 @@
       "font": "字体",
       "fontSize": "字号",
       "colors": "颜色",
-      "format": "格式"
+      "format": "格式",
+      "lineWeight": "线条粗细",
+      "lineType": "线型",
+      "hairline": "细线",
+"sizeLimits": "请输入 {{min}} 到 {{max}} 之间的整数。",
+"fontLength": "字体名称最多 {{max}} 个字符。"
     },
     "cond": {
       "empty": "没有规则。添加规则即可根据值设置此控件的格式。",
@@ -967,6 +973,7 @@
       "add": "新建规则",
       "invalid": "规则 {{n}}: 无法读取表达式。",
       "noColor": "无颜色",
+"needOne": "请仅选择一个文本框或组合框以设置条件格式。",
       "op": {
         "between": "字段值介于",
         "equal": "字段值等于",
@@ -3867,6 +3874,7 @@
       "cannotOpen": "无法读取文件",
       "unsupportedKind": "不支持的数据源",
       "needsPassword": "要求输入密码",
+      "contentDisabled": "启用内容以打开此文件",
       "syncedFolder": "同步文件夹：只读",
       "needsLogin": "需要登录",
       "cannotConnect": "无法访问服务器",
@@ -4127,6 +4135,9 @@
       "macroReport": "宏“{{name}}”打开了尚未发布的报表“{{detail}}”。",
       "pythonFiles": "模块“{{name}}”似乎使用了文件，网页无法做到。",
       "systemTable": "查询“{{name}}”读取了系统表 ({{detail}})，其中包含所有对象的设计和服务器参数：Web 端拒绝此操作。",
+      "fileLink": "“{{name}}”读取了链接到文件的表 {{detail}}：Web 服务器不读取链接文件。请先将其转换为本地表（转换为本地表）。",
+      "dataFileOutside": "“{{name}}”读取了链接到 BaseCraft 数据文件的表 {{detail}}，该文件不在数据库旁边：Web 服务器只读取所服务数据库所在文件夹或其子文件夹中的数据文件。请将数据文件放在数据库旁边。",
+      "dataFile": "“{{name}}”读取了链接到 BaseCraft 数据文件的表 {{detail}}：在 Web 服务器上，数据文件必须位于所发布数据库所在的文件夹或其子文件夹中。请将其放在数据库旁边。",
       "actionRoles": "操作查询“{{name}}”可由无权直接写入“{{detail}}”的角色运行：其角色即是权限。",
       "actionPassThrough": "操作查询“{{name}}”是传递查询：它按原样运行原生 SQL，因此其角色即是权限。",
       "pythonSql": "模块“{{name}}”似乎执行了 SQL 文本，网页会拒绝。"

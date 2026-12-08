@@ -4,6 +4,31 @@ import { CH } from '../shared/api';
 import type { Transport } from './shim';
 import { hideStopping, showStopping } from './session-bar';
 
+const isTooLarge = (e: unknown): boolean => e instanceof Error && e.message === 'bc:tooLarge';
+/** The list in the arguments of a call that answers for each of its items: the first files of records, the pictures of a form. */
+const LIST_AT: Record<string, number> = { attFaces: 2, resourcesGet: 0 };
+/** A page the server refused for its size (bc:tooLarge) is asked again in two halves, each in halves again if need be, down to one row; the halves are joined: the rows, their keys, and the rest of the first. Lists of pictures too. */
+export async function inHalves(send: (ch: string, args: unknown[]) => Promise<unknown>, ch: string, args: unknown[]): Promise<unknown> {
+  try { return await send(ch, args); } catch (e) {
+    const at = LIST_AT[ch], list = at === undefined ? undefined : args[at];
+    if (isTooLarge(e) && at !== undefined && Array.isArray(list) && list.length > 1) {
+      const half = (l: unknown[]) => inHalves(send, ch, args.map((x, i) => (i === at ? l : x)));
+      const a = await half(list.slice(0, list.length >> 1)), b = await half(list.slice(list.length >> 1));
+      return Array.isArray(a) ? [...a, ...(b as unknown[])] : { ...(a as object), ...(b as object) };
+    }
+    const r = args[1] as { offset?: number; limit?: number; rowids?: unknown[] } | null | undefined;
+    if (!isTooLarge(e) || (ch !== 'rowsPage' && ch !== 'sourcesPage') || !r || typeof r !== 'object') throw e;
+    const by = (rest: Record<string, unknown>) => [args[0], { ...r, ...rest }, ...args.slice(2)];
+    let a: unknown[], b: unknown[];
+    if (Array.isArray(r.rowids) && r.rowids.length > 1) { const h = r.rowids.length >> 1; a = by({ rowids: r.rowids.slice(0, h) }); b = by({ rowids: r.rowids.slice(h) }); }
+    else if (typeof r.offset === 'number' && typeof r.limit === 'number' && r.limit > 1) { const h = r.limit >> 1; a = by({ limit: h }); b = by({ offset: r.offset + h, limit: r.limit - h }); }
+    else throw e;
+    const first = (await inHalves(send, ch, a)) as { rows: unknown[]; rowids?: unknown[] };
+    const second = (await inHalves(send, ch, b)) as { rows: unknown[]; rowids?: unknown[] };
+    return { ...first, rows: [...first.rows, ...second.rows], ...(first.rowids ? { rowids: [...first.rowids, ...(second.rowids ?? [])] } : {}) };
+  }
+}
+
 export function wsTransport(url: string, makeSocket: (u: string) => WebSocket = (u) => new WebSocket(u)): Transport {
   let ws: WebSocket;
   let seq = 0, retry = 0;
@@ -32,13 +57,14 @@ export function wsTransport(url: string, makeSocket: (u: string) => WebSocket = 
     };
   };
   connect();
+  const send = (ch: string, args: unknown[]) => new Promise<unknown>((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    const m = JSON.stringify({ id, ch, args });
+    if (ws.readyState === 1) ws.send(m); else queue.push(m);
+  });
   return {
-    call: (ch, args) => new Promise((resolve, reject) => {
-      const id = ++seq;
-      pending.set(id, { resolve, reject });
-      const m = JSON.stringify({ id, ch, args });
-      if (ws.readyState === 1) ws.send(m); else queue.push(m);
-    }),
+    call: (ch, args) => inHalves(send, ch, args),
     on: (ch, cb) => { let s = subs.get(ch); if (!s) subs.set(ch, (s = new Set())); s.add(cb); return () => { s!.delete(cb); }; },
   };
 }

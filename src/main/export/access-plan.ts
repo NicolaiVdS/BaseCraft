@@ -10,6 +10,7 @@ import {
 import type {
   AccType, BuildPlan, ExportReportLine, PlanAttachment, PlanConnection, PlanField, PlanIndex, PlanLink, PlanLookup, PlanQuery, PlanRelation, PlanTable,
 } from '../../shared/access-write/model';
+import { attachmentName, diskName } from '../../shared/attachments';
 import { printAccessSql } from '../../shared/query/print';
 import { parseSql } from '../../shared/query/sql-parser';
 import { listRelations, listTables, tableDesign } from '../db/schema';
@@ -136,8 +137,9 @@ function writeRows(db: DatabaseSync, d: TableDesign, fields: PlanField[], key: s
             const files = (setFiles.all(v) as { id: number; name: string; data: Uint8Array }[]).map((a) => {
               const rel = join(attDir, String(nextFile.n++));
               fs.mkdirSync(join(dir, '..', rel), { recursive: true });
-              fs.writeFileSync(join(dir, '..', rel, a.name.replace(/[\\/:*?"<>|]/g, '_')), a.data);
-              return { name: a.name, file: `${rel.replace(/\\/g, '/')}/${a.name.replace(/[\\/:*?"<>|]/g, '_')}` };
+              const name = diskName(attachmentName(a.name) ?? 'attachment'); // a plain file name, whatever the base holds
+              fs.writeFileSync(join(dir, '..', rel, name), a.data);
+              return { name, file: `${rel.replace(/\\/g, '/')}/${name}` };
             });
             const k = r[key];
             if (files.length && (typeof k === 'string' || typeof k === 'number')) attachments.push({ field: f.name, key: k, files });

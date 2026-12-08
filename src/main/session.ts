@@ -1,6 +1,7 @@
 // Une base ouverte = fichier + verrou d'écriture + mode lecture seule.
 // Elle vit dans le processus de données (db-host/host.ts, un utilityProcess) : le processus principal l'appelle par
 // db-host/client.ts, une file par session, chaque méthode devenant asynchrone.
+import { webDataFile } from './db/web-data-file';
 import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -31,6 +32,7 @@ import { clearThemeOverrides, copyObject, deleteObject, getObject, listObjects, 
 import { acquireLock, peekLock, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo } from './db/lock';
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from './db/location-risk';
 import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceEntry, sharedRefusal, type ExclusiveResult, type PresenceDeps } from './db/presence';
+import { capped } from './db/read-cap';
 import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
@@ -491,9 +493,15 @@ export class Session {
 
   /** A link's source, opened on first use (R3), writable when the front-end is (PF5); linkedLocks follows. */
   private source(sourceId: string): SourceConn {
+    // the separate web server reads no file of its own disk but a BaseCraft data file in the folder of the served base (web-data-file.ts): any other linked file is refused whatever it holds, without a look at it
+    if (this.web && this.isFileSource(sourceId)) return { db: null, writable: false, state: 'unsupportedKind', path: '', risk: 'local' };
     const c = this.links.open(sourceId, !this._state.readOnly);
     if (this.syncLinkedLocks()) this.deps.onStateChanged?.(this._state);
     return c;
+  }
+  private isFileSource(sourceId: string): boolean {
+    const row = sourceRows(this.conn()).find((x) => x.id === sourceId);
+    return row !== undefined && row.kind !== ODBC && !isServerKind(row.kind) && !webDataFile(row, this.frontEndPath); // a data file beside the served base is read as it always was
   }
   /** A local table or query of a link's name wins (an older BaseCraft may have made one): that link is unusable until the local
    *  object is renamed. */
@@ -953,6 +961,7 @@ export class Session {
   }
   /** Refresh Link (R4): each distinct source of `names` closed and reopened once; a stale lock is taken over. */
   async refreshLinks(names: string[]): Promise<LinkInfo[]> {
+    if (this.web) throw new Error('bc:webRefused|later');
     const links = this.linksNamed(names);
     const conns = new Map<string, SourceConn>();
     const refresh = (id: string) => {
@@ -1185,7 +1194,7 @@ export class Session {
   async freshenFileLinks(): Promise<void> {
     await this.freshenOdbc().catch((e) => console.error(e));
     try {
-      for (const x of this.links.staleExcel()) {
+      for (const x of this.web ? [] : this.links.staleExcel()) {
         try {
           const { db } = await buildExcelCache(x.path, x.links, this.info);
           this.links.setFileCache(x.sourceId, db, x.stamp);
@@ -1425,13 +1434,13 @@ export class Session {
     if (this.remoteOf(table)) {
       const { offset, limit, filter, sort } = req;
       const p = await this.remoteTablePage(table, { offset, limit, ...(filter ? { filter } : {}), sort: sort ? [sort] : [] }, false); // the datasheet counts with count()
-      return { rows: p.rows.map((values, i) => ({ rowid: p.rowids[i] ?? NaN, values })) }; // NaN: read-only (R4)
+      return capped(req.maxBytes, { rows: p.rows.map((values, i) => ({ rowid: p.rowids[i] ?? NaN, values })) }); // NaN: read-only (R4)
     }
     const q = this.noRowidLink(table);
     if (q) {
       const { offset, limit, filter, sort } = req;
       const p = await this.pageSource(q, { offset, limit, ...(filter ? { filter } : {}), ...(sort ? { sort: [sort] } : {}) });
-      return { rows: p.rows.map((values) => ({ rowid: NaN, values })) }; // no rowid: nothing to write back (R7)
+      return capped(req.maxBytes, { rows: p.rows.map((values) => ({ rowid: NaN, values })) }); // no rowid: nothing to write back (R7)
     }
     const { db, table: t } = this.where(table);
     return readRows(db, dataDesign(db, t), req, this.info.locale, undefined, this.writeSeq());
@@ -1473,9 +1482,9 @@ export class Session {
     const { db, table: t } = this.where(table);
     return getAttachment(db, t, field, localRowid(rowid), id);
   }
-  attachmentFaces(table: string, field: string, rowids: RowRef[]): (AttachmentFace | null)[] {
+  attachmentFaces(table: string, field: string, rowids: RowRef[], maxBytes?: number): (AttachmentFace | null)[] {
     const { db, table: t } = this.where(table);
-    return facesOf(db, t, field, rowids.map(localRowid));
+    return facesOf(db, t, field, rowids.map(localRowid), maxBytes);
   }
   attachmentPreview(table: string, field: string, rowid: RowRef, id: number): string | null {
     const { db, table: t } = this.where(table);
@@ -1672,7 +1681,11 @@ export class Session {
   /** Filtered as rows.page filters (compileFilter), and by `req.where`; `total` counts the kept rows. Contract 1.2: a sort or filter field the
    *  table lacks rejects bc:notFound, a criterion compileFilter refuses rejects bc:invalidArgument (rows.page keeps
    *  bc:invalidArgument for an unknown sort field and bc:invalidFilter). A table has no params. */
+  /** A page of a source; for the web (`req.maxBytes`) one that weighs more than the cap is `bc:tooLarge` (a table is counted as its rows are read, the rest here). */
   async pageSource(ref: RecordSourceRef, req: SourcePageRequest): Promise<SourcePage> {
+    return capped(req.maxBytes, await this.readSource(ref, req));
+  }
+  private async readSource(ref: RecordSourceRef, req: SourcePageRequest): Promise<SourcePage> {
     if (req.keysOnly && ref.kind !== 'table') { if (req.limit > MAX_PAGE_ROWS) throw new Error('bc:invalidArgument'); const { keysOnly: _only, ...rest } = req; return { ...(await this.pageSource(ref, rest)), rows: [] }; }   // a query runs as it does, no larger than any page of it: only its values are not sent
     const pt = this.passThrough(ref);
     if (pt) { // C6 R1: sorted, filtered and counted on the snapshot; a pass-through takes no parameters
@@ -1707,7 +1720,7 @@ export class Session {
     try {
       const { where } = req;
       if (req.keysOnly) { const ids = readRowIds(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq()); return { rows: [], rowids: ids, total: -1 }; }
-      const { rows } = readRows(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq());
+      const { rows } = readRows(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}), ...(req.maxBytes !== undefined ? { maxBytes: req.maxBytes } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq());
       const aggregates = req.aggregates && aggregateRows(db, d, req.aggregates, filter, this.info.locale, where);
       return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: countRows(db, d.name, filter, this.info.locale, where), ...(aggregates ? { aggregates } : {}) };
     } catch (e) {
@@ -1860,15 +1873,15 @@ export class Session {
     const db = this.writeDb();
     return inTransaction(db, () => { saveBaseTheme(db, t); return { cleared: clearThemeOverrides(db, kind, skip) }; });
   }
-  activeContent(): ActiveContent { return activeContent(this.conn()); }
+  activeContent(): ActiveContent { return activeContent(this.conn(), { path: this.frontEndPath, platform: this.deps.probe.platform }); }
   dbUuid(): string {
     return (this.conn().prepare(`SELECT value FROM bc_meta WHERE key = 'db_uuid'`).get() as { value: string } | undefined)?.value ?? '';
   }
-  setContentEnabled(fingerprint: string | null, trusted = false): void { this.enabledContent = fingerprint; this.trusted = trusted; }
+  setContentEnabled(fingerprint: string | null, trusted = false): void { this.enabledContent = fingerprint; this.trusted = trusted; this.links.allowForeign(fingerprint !== null); }
   /** Read again at every call: content changed by another connection since it was enabled (an action query or a macro added
    *  or edited elsewhere) is not the content enabled, and is refused until approved. */
   private needContent(): void {
-    if (this.enabledContent === null || activeContent(this.conn()).fingerprint !== this.enabledContent) throw new Error('bc:contentDisabled');
+    if (this.enabledContent === null || this.activeContent().fingerprint !== this.enabledContent) throw new Error('bc:contentDisabled');
   }
 
   /** A3 action queries (src/main/query/action.ts; on a server source C7 R14, src/main/connectors/remote-action.ts), refused

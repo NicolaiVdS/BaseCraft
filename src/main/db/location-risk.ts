@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { LocationRisk } from '../../shared/api';
+import { uncPath } from '../links/network';
 export type { LocationRisk };
 
 export interface RiskProbe {
@@ -31,9 +32,9 @@ export function detectLocationRisk(filePath: string, probe: RiskProbe): Location
 
   let raw = filePath;
   if (win) {
-    if (/^\\\\\?\\UNC\\/i.test(raw)) return 'network';
+    const unc = uncPath(raw); // a server in any writing Windows accepts (\\s\x, //s/x, \\?\UNC\s\x...), read from the text alone
+    if (unc !== null && !unc.startsWith('\\\\?\\')) return 'network';
     if (/^\\\\[?.]\\/.test(raw)) raw = raw.slice(4); // chemins de périphérique : locaux
-    else if (raw.startsWith('\\\\')) return 'network';
   }
   const n = norm(raw);
 

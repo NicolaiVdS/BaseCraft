@@ -5,7 +5,9 @@ import { checkBaseFile, registerFunctions } from '../main/db/file-format';
 import { getObject, listObjects } from '../main/db/objects';
 import { listResources } from '../main/db/resources';
 import { listTables, tableDesign } from '../main/db/schema';
-import { linkRows } from '../main/links/store';
+import { linkRows, ODBC, sourceRows } from '../main/links/store';
+import { isServerKind } from '../main/connectors/connector';
+import { webDataFile } from '../main/db/web-data-file';
 import { refsOf } from '../renderer/database-tools/dependencies';
 import { readiness, type WebWorld } from '../renderer/database-tools/web-publish';
 import { itemText, webReport, type ReadyItem, type ReadyWorld } from '../renderer/database-tools/web-ready';
@@ -15,6 +17,8 @@ import { foldName } from '../shared/field-types';
 import type { ExportFormat, WebApp } from '../shared/web-app';
 import { boundKey, UNRESOLVED, type Bound, type Exports } from './authorize';
 
+const ADVICE: Record<string, string> = { fileLink: 'the web server reads no linked file: convert the table to a local table (Convert to Local Table) or serve from the desktop with Serve on the network',
+  dataFileOutside: 'put the data file beside the base (in its folder or below it): the web server reads no other BaseCraft file' };
 export interface WhitelistReport { errors: string[]; warnings: string[]; items: ReadyItem[]; resources: Set<string>; bound: Bound; exports: Exports }
 
 /** The published forms by record source (a table or a saved query; SQL text is refused by the readiness check): their rights bound the writes (authorize.ts). */
@@ -49,7 +53,7 @@ export function reportExports(objects: DepObject[], app: WebApp): Exports {
 }
 
 /** The base's objects, modules, tables and what only its table designs and links tell (server tables, attachment columns), read from the file. */
-export function readWorld(db: DatabaseSync): ReadyWorld {
+export function readWorld(db: DatabaseSync, basePath?: string): ReadyWorld {
   const objects: DepObject[] = [];
   const modules: WebWorld['modules'] = [];
   for (const o of listObjects(db)) {
@@ -58,6 +62,11 @@ export function readWorld(db: DatabaseSync): ReadyWorld {
     else objects.push({ kind: o.kind, name: o.name, definition: def });
   }
   const links = linkRows(db);
+  const kinds = new Map(sourceRows(db).map((s) => [s.id, s.kind]));
+  const isFile = (sourceId: string) => { const k = kinds.get(sourceId); return k !== undefined && k !== ODBC && !isServerKind(k) && k !== 'basecraft'; };
+  const rows = new Map(sourceRows(db).map((s) => [s.id, s]));
+  const isData = (sourceId: string) => kinds.get(sourceId) === 'basecraft';
+  const outside = (sourceId: string) => basePath !== undefined && !webDataFile(rows.get(sourceId)!, basePath);
   const local = listTables(db).map((t) => t.name);
   const attachments: NonNullable<ReadyWorld['attachments']> = [];
   const columns: Record<string, string[]> = {};
@@ -65,7 +74,7 @@ export function readWorld(db: DatabaseSync): ReadyWorld {
   for (const t of local) {
     try { const fs = tableDesign(db, t).fields; columns[t] = fs.map((x) => x.name); for (const f of fs) if (f.props.type === 'attachment') attachments.push({ table: t, field: f.name }); } catch { /* a table that cannot be read has none to report */ }
   }
-  return { tables: [...new Set([...local, ...links.map((l) => l.name)])], objects, modules, serverTables: links.filter((l) => l.server).map((l) => l.name), odbcTables: links.filter((l) => l.odbc).map((l) => l.name), attachments, columns };
+  return { tables: [...new Set([...local, ...links.map((l) => l.name)])], objects, modules, serverTables: links.filter((l) => l.server).map((l) => l.name), fileTables: links.filter((l) => isFile(l.sourceId)).map((l) => l.name), dataFileTables: links.filter((l) => isData(l.sourceId)).map((l) => l.name), ...(basePath !== undefined ? { outsideDataTables: links.filter((l) => isData(l.sourceId) && outside(l.sourceId)).map((l) => l.name) } : {}), odbcTables: links.filter((l) => l.odbc).map((l) => l.name), attachments, columns };
 }
 
 /** The web-readiness report of a base file (no whitelist needed): what the web refuses in its code and objects. */
@@ -83,17 +92,18 @@ export function readyOfFile(path: string, app?: WebApp): { items: ReadyItem[]; t
   try { const items = webReport(readWorld(db), app); return { items, text: items.map(itemText) }; } finally { db.close(); }
 }
 
-export function checkWhitelist(path: string, app: WebApp): WhitelistReport {
+/** `serve`: for the desktop's Serve on the network, where linked files are read as on the desktop; the separate server refuses them (web-publish.ts readiness). */
+export function checkWhitelist(path: string, app: WebApp, serve = false): WhitelistReport {
   checkBaseFile(path);
   const db = new DatabaseSync(path, { readOnly: true });
   registerFunctions(db);
   try {
-    const world = readWorld(db);
+    const world = readWorld(db, path);
     const { objects } = world;
-    const issues = readiness(world, app);
+    const issues = readiness(world, app, serve);
     const items = webReport(world, app);
     const bound = boundForms(world, app), unresolved = [...(bound.get(UNRESOLVED) ?? [])].map((f) => `form ${f}: its record source query names no table the server can resolve (Query Design 2.x?): writes to tables no other form governs are refused for accounts it restricts`);
-    const text = (i: (typeof issues)[number]) => `${i.object.kind} ${i.object.name}: ${i.code}${i.detail ? ` (${i.detail})` : ''}`;
+    const text = (i: (typeof issues)[number]) => `${i.object.kind} ${i.object.name}: ${i.code}${i.detail ? ` (${i.detail})` : ''}${ADVICE[i.code] ? ` - ${ADVICE[i.code]}` : ''}`;
     // pictures: the resources a published form or report names in any text of its definition
     const published = new Set([...app.forms.map((f) => `form:${foldName(f.name)}`), ...app.reports.map((r) => `report:${foldName(r.name)}`)]);
     const words: string[] = [];

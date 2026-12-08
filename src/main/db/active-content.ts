@@ -7,10 +7,14 @@ import { foldName } from '../../shared/field-types';
 import { isSelectBody } from '../../shared/query/ast';
 import { passThroughOf } from '../../shared/query/definition';
 import { parseSql } from '../../shared/query/sql-parser';
+import { serverOf } from '../links/network';
+import { sourceRows } from '../links/store';
 
 /** `present`: content that shows the security bar. `fingerprint`: sha256 hex of it and of every pass-through definition (C6 Task 8);
  *  '' when there is none of either. */
-export interface ActiveContent { present: boolean; fingerprint: string }
+export interface ActiveContent { present: boolean; fingerprint: string;
+  /** Present when the base links files on another computer (a share) than its own: their paths, and whether that is all the content there is. */
+  links?: { paths: string[]; only: boolean } }
 
 const EVENT_PROPS = PROPERTY_CATALOG.filter((d) => d.tab === 'event').map((d) => d.name);
 
@@ -50,7 +54,9 @@ function isActionQuery(def: unknown): boolean {
   try { return !isSelectBody(parseSql(sql)); } catch { return false; } // an unparsable query cannot run
 }
 
-export function activeContent(db: DatabaseSync): ActiveContent {
+/** `own`: where the base itself lives (its original place for a local copy of a shared front-end): the links to files on another computer than
+ *  that one are content too (opening them contacts that computer as the user), tied to the approval by the computers' names alone. */
+export function activeContent(db: DatabaseSync, own?: { path: string; platform: NodeJS.Platform }): ActiveContent {
   const rows = db.prepare('SELECT kind, name, definition FROM bc_objects').all() as { kind: string; name: string; definition: string }[];
   const entries: [string, string, unknown][] = [];
   let present = false;
@@ -75,6 +81,13 @@ export function activeContent(db: DatabaseSync): ActiveContent {
     }
     if (entries.length > n) present = true;
   }
+  const other = present;
+  const foreign = own ? sourceRows(db).filter((s) => ['basecraft', 'sqlite', 'access', 'text', 'excel'].includes(s.kind)).map((s) => s.path)
+    .filter((p) => { const k = serverOf(p, own.platform); return k !== null && k !== serverOf(own.path, own.platform); }) : [];
+  if (foreign.length) {
+    entries.push(['links', 'computers', [...new Set(foreign.map((p) => serverOf(p, own!.platform)))].sort()]);
+    present = true;
+  }
   if (!entries.length) return { present: false, fingerprint: '' };
   const key = ([k, n]: [string, string, unknown]) => [k, foldName(n), n];
   entries.sort((a, b) => {
@@ -82,5 +95,5 @@ export function activeContent(db: DatabaseSync): ActiveContent {
     for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
     return 0;
   });
-  return { present, fingerprint: createHash('sha256').update(JSON.stringify(stable(entries))).digest('hex') };
+  return { present, fingerprint: createHash('sha256').update(JSON.stringify(stable(entries))).digest('hex'), ...(foreign.length ? { links: { paths: foreign, only: !other } } : {}) };
 }

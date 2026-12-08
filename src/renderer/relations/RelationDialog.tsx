@@ -170,7 +170,7 @@ export function AddTablesDialog({ tables, onAdd, onClose }: { tables: string[]; 
   return (
     <Frame titleKey="relations.add.title" testId="addtables-dialog" onCancel={onClose}>
       {tables.length ? (
-        <div className="rel-add-list">
+        <div className="rel-add-list dialog-list">
           {tables.map((n) => (
             <label key={n} className="rel-dialog-check">
               <input type="checkbox" data-testid={`addtables-item-${n}`} checked={picked.includes(n)} onChange={(e) => toggle(n, e.target.checked)} />
@@ -178,7 +178,7 @@ export function AddTablesDialog({ tables, onAdd, onClose }: { tables: string[]; 
             </label>
           ))}
         </div>
-      ) : <p className="modal-message muted">{t('relations.add.none')}</p>}
+      ) : <p className="dialog-empty">{t('relations.add.none')}</p>}
       <div className="modal-buttons">
         <button className="btn btn-primary" data-testid="addtables-add" disabled={!picked.length} onClick={() => onAdd(tables.filter((n) => picked.includes(n)))}>
           {t('relations.add.ok')}

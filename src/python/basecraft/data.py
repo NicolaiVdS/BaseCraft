@@ -28,7 +28,7 @@ class Attachment:
         return self._data
 
     def save_to(self, path):
-        """Writes the file to `path` (absolute; a program or script file, or a file that exists, is refused)."""
+        """Writes the file to `path` (a full path, content enabled; a program, script or shortcut file, a file that exists or a missing folder is refused)."""
         self._live()
         call('db.attachmentSave', [*self._where, self._id, str(path)])
 
