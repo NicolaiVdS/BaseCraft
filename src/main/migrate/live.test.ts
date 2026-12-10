@@ -522,7 +522,7 @@ describe.skipIf(!liveUrl)('import from PostgreSQL (live)', () => {
       const info = await s.inspectServer('postgresql', params, login.user, login.password);
       const name = info.tables.find((x) => x.schema === schema && x.remote === 'Imp')!.name;
       const r = await s.importServerTables('postgresql', params, [name]);
-      expect(r).toEqual({ ok: true, tables: [{ name, remote: 'Imp', rows: 3, skipped: ['other'] }] });
+      expect(r).toEqual({ ok: true, tables: [{ name, remote: 'Imp', rows: 3, read: 3, refused: 0, changed: 2, errors: 2, errorTable: `${name}_ImportErrors`, skipped: ['other'] }] });
       expect(s.listTables().find((x) => x.name === name)!.link).toBeUndefined();
       expect(s.tableDesign(name).fields.map((x) => [x.name, x.props.type, x.props.primaryKey])).toEqual([['id', 'autoNumber', true], ['t', 'shortText', false], ['lt', 'longText', false],
         ['n', 'number', false], ['c', 'number', false], ['ts', 'dateTime', false], ['d', 'dateTime', false], ['u', 'shortText', false], ['b', 'yesNo', false], ['i2', 'number', false],
@@ -569,7 +569,7 @@ describe.skipIf(!mssqlUrl)('import from SQL Server (live)', () => {
       const { params, login } = live(database);
       const s = session('sqlserver', params, login);
       const r = await s.importServerTables('sqlserver', params, ['Imp']);
-      expect(r).toEqual({ ok: true, tables: [{ name: 'Imp', remote: 'Imp', rows: 3, skipped: [] }] });
+      expect(r).toEqual({ ok: true, tables: [{ name: 'Imp', remote: 'Imp', rows: 3, read: 3, refused: 0, changed: 1, errors: 1, errorTable: 'Imp_ImportErrors', skipped: [] }] });
       expect(s.listTables().find((x) => x.name === 'Imp')!.link).toBeUndefined();
       expect(s.tableDesign('Imp').fields.map((x) => [x.name, x.props.type])).toEqual([['id', 'autoNumber'], ['t', 'shortText'], ['lt', 'longText'], ['n', 'number'], ['m', 'currency'],
         ['dt', 'dateTime'], ['d', 'dateTime'], ['b', 'yesNo'], ['ti', 'number'], ['si', 'number'], ['i', 'number'], ['bi', 'number'], ['f', 'number'], ['fl', 'number'], ['u', 'shortText']]);

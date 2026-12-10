@@ -50,7 +50,7 @@ describe.skipIf(!liveUrl)('export to PostgreSQL (live)', () => {
       const { params, login } = liveParams();
       const s = session('postgresql', params, login);
       const req = (table: string, replace?: boolean): ServerExportRequest => ({ kind: 'postgresql', params, schema, table, ...(replace ? { replace } : {}) });
-      expect(await s.exportToServer({ ref: { kind: 'table', name: 'Clients' } }, req('Copie'), noop)).toMatchObject({ ok: true, rows: 3 });
+      expect(await s.exportToServer({ ref: { kind: 'table', name: 'Clients' } }, req('Copie'), noop)).toMatchObject({ ok: true, rows: 4 });
       expect(await s.exportToServer({ ref: { kind: 'table', name: 'Clients' } }, req('Copie'), noop)).toEqual({ ok: false, reason: 'nameExists', name: 'Copie' });
       expect(await s.exportToServer({ ref: { kind: 'table', name: 'Commandes' } }, req('Copie', true), noop)).toMatchObject({ ok: true, rows: 5 });
       const c = await openPg(params, login);
@@ -77,7 +77,7 @@ describe.skipIf(!mssqlUrl)('export to SQL Server (live)', () => {
       const params = { ...mssqlLive().params, database }, login = mssqlLive().login;
       const s = session('sqlserver', params, login);
       const req = (replace?: boolean): ServerExportRequest => ({ kind: 'sqlserver', params, schema: 'dbo', table: 'Copie', ...(replace ? { replace } : {}) });
-      expect(await s.exportToServer({ ref: { kind: 'table', name: 'Clients' } }, req(), noop)).toMatchObject({ ok: true, rows: 3 });
+      expect(await s.exportToServer({ ref: { kind: 'table', name: 'Clients' } }, req(), noop)).toMatchObject({ ok: true, rows: 4 });
       expect(await s.exportToServer({ ref: { kind: 'table', name: 'Clients' } }, req(), noop)).toEqual({ ok: false, reason: 'nameExists', name: 'Copie' });
       expect(await s.exportToServer({ ref: { kind: 'table', name: 'Commandes' } }, req(true), noop)).toMatchObject({ ok: true, rows: 5 });
       const c = await openMs(params, login);

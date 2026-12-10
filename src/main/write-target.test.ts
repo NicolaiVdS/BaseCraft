@@ -108,7 +108,7 @@ describe('revealable', () => {
   });
 });
 
-describe('checkWriteTarget with a name of this computer or a network path', () => {
+describe.runIf(process.platform === 'win32')('checkWriteTarget with a name of this computer or a network path', () => {   // UNC shares and drive letters: Windows only
   const fs = require('node:fs') as typeof import('node:fs');
   const real = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), 'bcwu-')));
   const settings = join(real, 'AppData', 'BaseCraft'), startup = join(real, 'Start Menu', 'Programs', 'Startup'), docs = join(real, 'docs');
@@ -152,7 +152,7 @@ describe('checkWriteTarget with a name of this computer or a network path', () =
   });
 });
 
-describe('checkWriteTarget: mapped drives, aliases of this computer, accented share names (no real drive is touched)', () => {
+describe.runIf(process.platform === 'win32')('checkWriteTarget: mapped drives, aliases of this computer, accented share names (no real drive is touched)', () => {
   const fs = require('node:fs') as typeof import('node:fs');
   const real = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), 'bcwm-')));
   const pro = join(real, 'Pro'), prot = join(pro, 'prot'), openBase = join(pro, 'open.basecraft'), accent = join(real, 'Données');

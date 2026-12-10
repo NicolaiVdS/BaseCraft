@@ -169,12 +169,14 @@ it('another connection\'s commit is seen by the next call that asks fresh', () =
   seedT();
   const file = (session as unknown as { file?: string }).file ?? path.join(os.tmpdir(), 'unused');
   void file;
-  expect(call('DMax', 'V', 'T', 'N>0')).toEqual(n(7));
+  // `call` is domainValue (not fresh: another connection's commit is looked for at most every 5 ms, so a fast machine answers from the kept value); this test asks fresh, as a form or a macro does.
+  const fresh = (e: string, c: string | null) => domainAnswer(db, { fn: 'DMax', expr: e, domain: 'T', criteria: c, locale: 'fr-FR' }).value;
+  expect(fresh('V', 'N>0')).toEqual(n(7));
   const other = new DatabaseSync((db.prepare('PRAGMA database_list').get() as { file: string }).file);
   for (let i = 0; i < 30; i++) {
     other.exec(`INSERT INTO "T" ("V") VALUES (${1000 + i})`);
-    expect(call('DMax', 'V', 'T', 'N>0')).toEqual(n(1000 + i));
-    expect(call('DMax', 'V', 'T')).toEqual(n(1000 + i));
+    expect(fresh('V', 'N>0')).toEqual(n(1000 + i));
+    expect(fresh('V', null)).toEqual(n(1000 + i));
   }
   other.close();
 });

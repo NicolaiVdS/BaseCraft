@@ -76,7 +76,7 @@ describe.skipIf(!mssqlUrl)('reads and writes on the server (live)', () => {
       expect(t.design.fields.filter((f) => f.props.msComputed).map((f) => f.name)).toEqual(['id', 'dbl']);
       const a = await c.insert(t, { n: '1.5', ok: 1, At: '1899-12-30 08:30:00', d: '2026-10-30 00:00:00', big: '123456789012345678.1234567', m: 1234567.8912,
         o: '2026-10-30 12:34:56.1234567 +02:00' });
-      expect(a).toMatchObject({ ok: true, values: [1, '1.50', 1, '3.00', '1899-12-30 08:30:00', '2026-10-30 00:00:00', '123456789012345678.123457', 1234567.8912,
+      expect(a).toMatchObject({ ok: true, values: [1, '1.50', 1, '3.00', '1899-12-30 08:30:00', '2026-10-30 00:00:00', '123456789012345678.1234567000', 1234567.8912,
         '2026-10-30 12:34:56.1234567 +02:00'] });
       const ref = refOf(a);
       expect(JSON.parse(ref)).toEqual([['id'], ['1'], expect.stringMatching(/^0x[0-9A-F]{16}$/)]);
@@ -87,7 +87,7 @@ describe.skipIf(!mssqlUrl)('reads and writes on the server (live)', () => {
       expect(await c.insert(t, { n: '2', dbl: null })).toMatchObject({ ok: true, values: [2, '2.00', null, '4.00', null, null, null, null, null] });
       expect(await c.insert(t, {})).toMatchObject({ ok: true, values: [3, null, null, null, null, null, null, null, null] }); // DEFAULT VALUES
       const u = await c.update(t, ref, { ok: 0, n: '4' });
-      expect(u).toMatchObject({ ok: true, values: [1, '4.00', 0, '8.00', '1899-12-30 08:30:00', '2026-10-30 00:00:00', '123456789012345678.123457', 1234567.8912,
+      expect(u).toMatchObject({ ok: true, values: [1, '4.00', 0, '8.00', '1899-12-30 08:30:00', '2026-10-30 00:00:00', '123456789012345678.1234567000', 1234567.8912,
         '2026-10-30 12:34:56.1234567 +02:00'] });
       expect(refOf(u)).not.toBe(ref); // a new rowversion
       expect(await c.update(t, ref, { n: '5' })).toMatchObject({ ok: false, conflict: 'changed', current: (u as { values: unknown[] }).values, ref: refOf(u) });
