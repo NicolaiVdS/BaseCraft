@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette of batch E2 with Microsoft Access (skipped where Access is not installed): Ventes-complet.accdb is imported with "Read the exact
 // structure with Access" and shows the same Table Design values as recette-e2.spec.ts; "Keep the export folder" leaves a folder that a
 // second import reads through "Use an export folder…" with the same report; a hostile base (code that runs on open and writes a sentinel
@@ -28,7 +29,7 @@ test('recette E2 + Access: the exact structure read by Access, kept, then read a
     try {
       // the Keep check box belongs to the Access choice only
       await first.page.getByTestId('ribbon-tab-externalData').click();
-      await first.page.getByTestId('cmd-importAccess').click();
+      await clickDataSource(first.page, 'cmd-importAccess');
       await first.page.getByTestId('import-structure-file').check();
       await expect(first.page.getByTestId('import-keep-export')).toBeDisabled();
       await first.page.getByTestId('import-structure-access').check();

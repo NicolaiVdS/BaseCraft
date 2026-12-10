@@ -7,6 +7,7 @@ import type { Expr } from '../../shared/expr/ast';
 import { parseCanonical } from '../../shared/expr/parser';
 import { sameName, type FieldDef, type TableDesign } from '../../shared/field-types';
 import type { LocaleInfo } from '../../shared/locale-format';
+import { MacroRunaway } from '../../shared/macro/data-macro';
 import { quoteIdent } from './schema';
 
 /** The default value of `field` could not be computed (expressionError on that field). */
@@ -26,7 +27,8 @@ export async function applyDefaults(design: TableDesign, values: Record<string, 
     if (!fd.props.defaultValue || fd.props.type === 'autoNumber' || Object.hasOwn(values, fd.name)) continue;
     try {
       added.push([fd.name, await defaultInput(fd, info, now)]);
-    } catch {
+    } catch (e) {
+      if (e instanceof MacroRunaway) throw e;
       throw new DefaultValueError(fd.name);
     }
   }
@@ -47,7 +49,8 @@ async function ruleFailure(fd: FieldDef, rule: Expr | null, v: SqlValue, now: ()
       field: (n) => (sameName(n, fd.name) ? subject : fail('unknownField')), subject, now, locale: info.locale,
     });
     return truthy(r, info) === false ? 'validation' : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof MacroRunaway) throw e;
     return 'expressionError';
   }
 }
@@ -72,7 +75,8 @@ async function recordFailure(design: TableDesign, rule: Expr | null, row: Record
       return fd ? fromStored(fd, Object.hasOwn(row, fd.name) ? row[fd.name]! : null) : fail('unknownField');
     };
     return truthy(await evaluate(rule, { field, now, locale: info.locale }), info) === false ? 'validation' : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof MacroRunaway) throw e;
     return 'expressionError';
   }
 }

@@ -27,6 +27,9 @@
       "dark": "어둡게"
     },
     "showList": "목록 표시",
+    "fontsTheme": "테마 글꼴",
+    "fontsBundled": "모든 컴퓨터에서 동일하게 표시",
+    "fontsSystem": "이 컴퓨터의 글꼴",
     "showCalendar": "달력 표시"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "텍스트 파일",
       "refresh": "새로 고침",
       "paste": "붙여넣기",
+      "pasteAppend": "추가하여 붙여넣기",
       "cut": "잘라내기",
       "copy": "복사",
       "formatPainter": "서식 복사",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "XML 파일",
       "importAccess": "Access",
+      "importBaseCraft": "BaseCraft 개체",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "ODBC 데이터베이스",
+      "newDataSource": "새 데이터 원본",
+      "importModeImport": "가져오기",
+      "importModeLink": "연결",
+      "importFromFile": "파일에서",
+      "importFromDatabase": "데이터베이스에서",
+      "importFromOnline": "온라인 서비스에서",
+      "importFromOther": "기타 원본에서",
+      "importHtml": "HTML 문서",
+      "importHtmlWhy": "아직 사용할 수 없습니다. BaseCraft는 HTML 문서의 표를 읽을 수 없습니다.",
+      "exportMerge": "Word 편지 병합",
       "savedImports": "저장된 데이터 가져오기",
       "linkedTableManager": "연결 테이블 관리자",
       "savedExports": "저장된 데이터 내보내기",
@@ -372,6 +387,10 @@
       "singleStep": "한 단계씩 실행",
       "convertMacros": "매크로를 Python으로 변환",
       "convertVba": "VBA를 Python으로 변환",
+      "moduleRun": "실행",
+      "moduleStop": "중지",
+      "moduleCompile": "컴파일",
+      "moduleFind": "모든 모듈에서 찾기",
       "expandActions": "동작 확장",
       "collapseActions": "작업 축소",
       "expandAll": "모두 확장",
@@ -415,7 +434,6 @@
     "new": "새로 만들기",
     "open": "열기",
     "saveAs": "다른 이름으로 저장",
-    "saveRuntime": "런타임용으로 저장 (.basecraftr)",
     "saveRuntimeDone": "런타임용으로 저장했습니다: {{path}}. 이 파일을 사용자에게 전달하세요. 사용자는 BaseCraft에서 런타임 모드(디자인 없음)로 엽니다. 현재 데이터베이스는 열린 상태로 유지됩니다.",
     "saveAsPage": {
       "fileTypes": "파일 형식",
@@ -446,8 +464,36 @@
     "options": "옵션",
     "recent": "최근 항목",
     "noRecent": "최근 파일이 없습니다. 데이터베이스를 만들거나 여십시오.",
+    "removeRecent": "목록에서 제거",
+    "removeRecentOf": "{{name}}을(를) 목록에서 제거",
     "optionsTitle": "옵션",
-    "about": "정보"
+    "about": "정보",
+    "info": "정보",
+    "infoPage": {
+      "title": "정보",
+      "copyPath": "경로 복사",
+      "copyFolder": "폴더 경로 복사",
+      "copyNetwork": "네트워크 경로 복사",
+      "showInFolder": "파일 위치 열기",
+      "copied": "경로를 클립보드에 복사했습니다.",
+      "security": "보안 정보",
+      "secNone": "이 데이터베이스에는 활성 콘텐츠(매크로, 실행 쿼리, 코드)가 없습니다. 차단할 항목이 없습니다.",
+      "secTrusted": "이 데이터베이스의 활성 콘텐츠를 실행할 수 있습니다. 파일이 신뢰할 수 있는 폴더에 있습니다.",
+      "secApproved": "이 데이터베이스의 활성 콘텐츠를 실행할 수 있습니다. 사용자가 승인했습니다. 활성 콘텐츠에는 악성 소프트웨어 등 보안 위험이 포함될 수 있습니다.",
+      "secBlocked": "이 데이터베이스의 활성 콘텐츠가 차단되었습니다. 사용하도록 설정할 때까지 매크로, 실행 쿼리 및 코드가 실행되지 않습니다.",
+      "trustSettings": "보안 센터 설정",
+      "compactButton": "데이터베이스 압축 및 복구",
+      "compactDesc": "압축 및 복구를 사용하여 데이터베이스 파일 문제를 줄이고 해결합니다.",
+      "compactReadOnly": "사용할 수 없음: 이 데이터베이스는 읽기 전용으로 열려 있습니다.",
+      "facts": "파일 속성",
+      "size": "크기",
+      "created": "만든 날짜",
+      "modified": "마지막 수정 날짜",
+      "readOnly": "읽기 전용",
+      "yes": "예",
+      "no": "아니요"
+    },
+    "viewLog": "응용 프로그램 로그 테이블 보기"
   },
   "nav": {
     "options": {
@@ -520,7 +566,6 @@
       "custom1": "사용자 지정 그룹 1"
     },
     "title": "탐색 창",
-    "allObjects": "모든 개체",
     "search": "검색…",
     "hide": "탐색 창 숨기기 (F11)",
     "show": "탐색 창 표시 (F11)",
@@ -528,6 +573,7 @@
     "noMatch": "일치하는 개체가 없습니다.",
     "openHint": "탐색 창에서 개체를 두 번 클릭하면 열립니다.",
     "menu": {
+      "oneOnly": "개체를 하나만 선택해야 합니다",
       "open": "열기(&O)",
       "run": "실행(&R)",
       "design": "디자인 보기(&D)",
@@ -538,6 +584,19 @@
       "importText": "텍스트 파일(&T)",
       "exportText": "텍스트 파일(&T)",
       "exportExcel": "Excel(&E)",
+      "exportBaseCraft": "BaseCraft 데이터베이스(&B)",
+      "exportDataverse": "Dataverse(&V)",
+      "exportSharePoint": "SharePoint 목록(&S)",
+      "exportRtf": "Word RTF 파일(&W)",
+      "exportAccess": "Access(&A)",
+      "exportXml": "XML 파일(&X)",
+      "exportOdbc": "ODBC 데이터베이스(&O)",
+      "exportHtml": "HTML 문서(&H)",
+      "exportDbf": "dBASE 파일(&D)",
+      "exportMerge": "Word 편지 병합(&M)",
+      "exportOnline": "BaseCraft는 Microsoft 온라인 서비스(Dataverse, SharePoint)를 사용하지 않습니다.",
+      "exportNotYet": "이 내보내기는 BaseCraft에서 아직 사용할 수 없습니다.",
+      "exportTableOnly": "Access에서 이 내보내기는 테이블과 쿼리에만 제공됩니다.",
       "importExcel": "Excel(&E)",
       "export": "내보내기(&X)",
       "hide": "이 그룹에서 숨기기(&H)",
@@ -570,6 +629,8 @@
     "macros": "매크로",
     "modules": "모듈",
     "renameObjectTitle": "개체 이름 바꾸기",
+    "renameOpen": "데이터베이스 개체 \"{{name}}\"이(가) 열려 있는 동안에는 이름을 바꿀 수 없습니다. 닫은 다음 이름을 바꾸세요.",
+    "deleteOpen": "데이터베이스 개체 \"{{name}}\"이(가) 열려 있는 동안에는 삭제할 수 없습니다. 닫은 다음 삭제하세요.",
     "deleteObjectTitle": "개체 삭제",
     "deleteObjectMessage": "“{{name}}”을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
     "paste": {
@@ -587,6 +648,19 @@
         "append": "기존 테이블에 데이터 추가(A)"
       }
     },
+    "multi": {
+      "selected_other": "{{count}}개 개체 선택됨",
+      "deleteTitle": "개체 삭제",
+      "deleteMessage_other": "이 {{count}}개 개체를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.\n\n{{list}}{{notes}}",
+      "andOthers_other": "외 {{count}}개",
+      "leftOpen": "열려 있어 제외됨: {{list}}.",
+      "usedBy": "다른 개체에서 사용 중: {{list}}. 이 개체들은 더 이상 작동하지 않습니다.",
+      "deleteReport": "삭제됨: {{total}}개 중 {{done}}개\n\n삭제되지 않음:\n{{list}}",
+      "openTitle": "개체 열기",
+      "openMessage_other": "이 {{count}}개 개체를 여시겠습니까?",
+      "pasteMessage_other": "이 {{count}}개 개체를 다음 이름으로 붙여넣습니다:",
+      "pasteReport": "붙여넣음: {{total}}개 중 {{done}}개\n\n붙여넣지 않음:\n{{list}}"
+    },
     "copyTitle": "개체 복사",
     "copyLabel": "복사본 이름",
     "copyDefault": "{{name}}의 복사본"
@@ -596,10 +670,8 @@
     "maximize": "최대화",
     "restore": "복원",
     "switch": "창 전환",
-    "sizeToFit": "양식 크기에 맞춤",
     "cascade": "계단식 배열",
-    "tile": "바둑판 배열",
-    "none": "열려 있는 창 없음"
+    "tile": "바둑판 배열"
   },
   "tabs": {
     "close": "“{{name}}”({{kind}}) 닫기",
@@ -627,6 +699,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "스크립트가 변경 내용을 저장하고 있습니다. 이 변경 내용은 스크립트가 끝날 때까지 대기합니다.",
     "ready": "준비",
     "views": "보기",
     "mode": {
@@ -638,6 +711,27 @@
 
       "state": "보고서 보기",
       "sql": "SQL 보기"
+    }
+  },
+  "update": {
+    "question": "BaseCraft 새 버전이 나오면 알려 드릴까요?",
+    "explain": "BaseCraft는 GitHub에 공개된 버전 목록을 하루에 최대 한 번 확인합니다. 사용자나 데이터베이스에 관한 정보는 전송되지 않으며, 다른 웹 페이지와 마찬가지로 GitHub에는 IP 주소가 보입니다.",
+    "yes": "예",
+    "no": "아니요",
+    "available": "BaseCraft {{version}}을(를) 사용할 수 있습니다.",
+    "importantWhy": "이 버전에는 중요한 수정(데이터 또는 보안)이 포함되어 있습니다.",
+    "whatsNew": "새로운 기능",
+    "later": "나중에",
+    "skip": "이 버전 건너뛰기",
+    "options": {
+      "title": "새 버전",
+      "on": "BaseCraft 새 버전이 나오면 알림",
+      "last": "마지막 확인: {{date}}",
+      "never": "없음",
+      "checkNow": "지금 확인",
+      "checking": "확인하는 중…",
+      "failed": "확인하지 못했습니다(연결이 없거나 GitHub가 응답하지 않음).",
+      "upToDate": "BaseCraft가 최신 버전입니다."
     }
   },
   "banner": {
@@ -679,11 +773,18 @@
       "ignore": "건너뛰기(I)"
     },
     "error": {
+      "repairInUse": "이 데이터베이스는 다른 창이나 다른 사용자({{name}})가 열고 있습니다. 거기서 닫은 후 복구하십시오.",
+      "notDatabase": "이 파일은 데이터베이스가 아닙니다. 복구할 것이 없습니다.",
       "badLanguageFile_name": "언어 파일의 이름은 언어 코드여야 합니다. 예를 들어 우즈베크어는 uz.json입니다.",
       "badLanguageFile_builtIn": "BaseCraft에 이미 있는 언어입니다.",
       "badLanguageFile_content": "이 파일은 손상되었거나 BaseCraft에서 사용할 수 있는 번역이 없습니다. 아무것도 추가되지 않았습니다.",
       "busy": "다른 컴퓨터에서 데이터 파일을 사용 중입니다. 잠시 후 다시 시도하세요.",
-      "fileDamaged": "데이터 파일을 올바르게 읽을 수 없습니다. 다시 시도하세요. 문제가 계속되면 공유 설정(OpLock 해제)을 점검받거나, 이 파일을 단독으로 연 컴퓨터에서 압축 및 복구를 실행하세요.",
+      "diskFull": "디스크가 가득 찼습니다. 변경 내용이 저장되지 않았습니다. 공간을 확보한 뒤 다시 시도하세요.",
+      "fileDamaged": "데이터베이스 파일이 손상되었습니다. 읽을 수 없는 페이지가 있습니다. 데이터베이스 백업 복사본을 복원하세요. 파일이 네트워크 공유에 있으면 공유도 점검하게 하세요(기회주의적 잠금 해제).",
+      "repairNoSpace": "이 데이터베이스를 복구할 여유 공간이 부족합니다. 약 {{name}}MB가 필요하지만 {{detail}}MB만 남아 있습니다. 공간을 확보한 후 다시 시도하십시오.",
+      "repairFailed": "데이터베이스를 복구하지 못했습니다. 내용을 안정적으로 다시 읽을 수 없었습니다. 손상된 파일은 변경되지 않았습니다.",
+      "runtimeSource": "런타임 데이터베이스(.basecraftr)입니다. 디자인이 닫혀 있어 개체를 복사할 수 없습니다.",
+      "sameBase": "현재 열려 있는 데이터베이스 자체입니다. 다른 데이터베이스를 선택하십시오.",
       "dataFileInUse": "구조를 변경할 수 없습니다: 데이터 파일을 {{detail}}에서 사용 중입니다. 파일을 닫아 달라고 요청한 후 다시 시도하세요.",
       "notBasecraft": "이 파일은 BaseCraft 데이터베이스가 아닙니다.",
       "newerMajor": "이 데이터베이스는 더 최신 버전의 BaseCraft에서 만들어졌습니다. 열려면 BaseCraft를 업데이트하십시오.",
@@ -697,6 +798,11 @@
       "webRefused_sql": "웹 버전은 SQL 텍스트를 실행하지 않습니다. 저장된 쿼리를 사용하세요.",
       "webRefused_tooMany": "한 번의 호출에 행이 너무 많습니다 (최대 1000).",
       "cannotOpen": "이 파일을 열 수 없습니다.",
+      "fileMissing": "“{{name}}” 파일을 찾을 수 없습니다. 이동, 이름 변경 또는 삭제되었을 수 있습니다. 열기로 찾거나 최근 파일 목록에서 제거하세요(옆의 ✕ 단추).",
+      "fileInUse": "“{{name}}” 파일을 지금은 읽을 수 없습니다. 다른 창이나 프로그램에서 사용 중입니다. 해당 창을 닫은 후 다시 시도하세요.",
+      "pathTooLong": "이 파일의 경로가 Windows에서 사용하기에 너무 깁니다(최대 260자이며, SQLite가 자체 파일을 위해 몇 자를 더합니다). 파일을 드라이브 루트에 더 가까운 짧은 경로로 옮긴 후 다시 여세요.",
+      "fileDenied": "“{{name}}” 파일에 대한 액세스가 거부되었습니다. 읽을 권한이 없습니다. 사용 권한을 확인하거나 관리자에게 문의하세요.",
+      "damaged": "“{{name}}” 파일이 손상되었거나 불완전합니다(예: 중간에 끊긴 복사본). BaseCraft에서 읽을 수 없습니다. 백업 복사본을 복원하거나 이전 데이터베이스 복사본을 여세요.",
       "exists": "같은 이름의 파일이 이미 있습니다.",
       "invalidArgument": "요청이 올바르지 않습니다.",
       "readOnly": "데이터베이스가 읽기 전용으로 열려 있습니다.",
@@ -728,6 +834,37 @@
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "인수 “{{name}}”은(는) 필수입니다.",
+      "recordDeleted": "레코드가 삭제되었습니다.",
+      "updateWithoutEdit": "AddNew나 Edit 없이 Update 또는 CancelUpdate를 호출했습니다. 먼저 edit() 또는 add_new()를 호출하십시오.",
+      "editOpen": "편집이 열려 있습니다. 먼저 update() 또는 cancel_update()로 끝내십시오.",
+      "badBookmark": "책갈피가 올바르지 않습니다. 레코드가 없어졌습니다.",
+      "recordsetClosed": "레코드 집합이 닫혀 있습니다.",
+      "readOnlyType": "{{detail}} 레코드 집합은 변경할 수 없습니다. 다이너셋이나 테이블로 여십시오.",
+      "forwardOnly": "정방향 전용 레코드 집합은 앞으로만 이동합니다.",
+      "tableNeedsTable": "테이블 형식 레코드 집합은 쿼리가 아니라 테이블을 엽니다.",
+      "noSource": "이 레코드 집합은 테이블이나 쿼리에서 열리지 않아 필터링, 정렬, 복제할 원본이 없습니다.",
+      "noIndex": "“{{detail}}”은(는) 이 테이블의 인덱스가 아닙니다.",
+      "seekNeedsIndex": "Seek에는 인덱스가 설정된 테이블 형식 레코드 집합이 필요합니다.",
+      "seekArgs": "Seek에는 오름차순 인덱스의 첫 필드마다 값이 하나씩 필요합니다.",
+      "badParameters": "매개 변수는 이름: 값의 dict입니다.",
+      "unsupportedStatement": "이 문은 여기에서 실행할 수 없습니다: {{detail}}.",
+      "transactionLost": "트랜잭션이 롤백되었습니다(시간 초과 또는 작업 취소). 스크립트가 rollback()을 호출하거나 끝날 때까지 아무것도 기록되지 않습니다.",
+      "linkedNoTransaction": "이 테이블은 연결된 파일이나 서버에 있어 트랜잭션으로 쓰기를 취소할 수 없습니다.",
+      "transactionDepth": "트랜잭션은 최대 {{detail}}단계까지 중첩할 수 있습니다.",
+      "transactionOpen": "스크립트가 끝날 때 트랜잭션이 열려 있어 롤백했습니다.",
+      "readOnly_control": "“{{detail}}”은(는) 계산 컨트롤(값이 식에서 나옴) 또는 레이블이므로 값을 쓸 수 없습니다.",
+      "readOnly_calculated": "“{{detail}}”은(는) 계산 필드이므로 값이 식에서 나오며 쓸 수 없습니다.",
+      "readOnly_readOnly": "“{{detail}}”에 쓸 수 없습니다. 양식의 레코드가 읽기 전용입니다(편집 불가, 업데이트할 수 없는 쿼리 또는 읽기 전용으로 연 데이터베이스).",
+      "readOnly_autoNumber": "“{{detail}}”은(는) 일련 번호 필드이므로 값은 데이터베이스가 지정합니다.",
+      "readOnly_busy": "지금은 “{{detail}}”에 쓸 수 없습니다. 양식이 다른 레코드로 이동하는 중입니다. 다시 시도하십시오.",
+      "badArgument_choice": "잘못된 인수입니다({{first}}). 사용할 수 있는 값: {{list}}.",
+      "noTransaction": "시작된 트랜잭션이 없는데 커밋 또는 롤백했습니다(먼저 begin_trans를 호출하십시오).",
+      "transactionTooLong": "트랜잭션을 롤백했습니다. {{detail}}초 넘게 열려 있었으며, 그동안 데이터베이스 파일은 다른 사용자에게 잠깁니다.",
+      "transactionWait": "스크립트의 트랜잭션이 아직 열려 있습니다. 변경 내용이 {{detail}}초 넘게 기다렸지만 적용되지 않았습니다. 스크립트가 끝난 후 다시 시도하세요.",
+      "pythonRestarted": "Python이 다시 시작되어 스크립트가 중지되었습니다.",
+      "noRecords": "여기에는 읽을 레코드가 없습니다.",
+      "tooManyRows": "이 작업에 행이 너무 많습니다(한도 {{detail}}).",
+      "multiNoKey": "이 레코드에는 따라갈 키가 없습니다. 먼저 저장하십시오.",
       "noSuchDocmd": "docmd.{{name}}이(가) 없습니다.",
       "refusedDocmd": "docmd.{{name}}은(는) Python에서 사용할 수 없습니다. {{detail}}을(를) 사용하세요.",
       "corruptObject": "이 개체의 정의를 읽을 수 없습니다.",
@@ -746,7 +883,13 @@
       "newOverOpen": "새 데이터베이스가 열려 있는 데이터베이스를 대체할 수 없습니다. 다른 이름이나 폴더를 선택하십시오.",
       "copyCorrupt": "데이터베이스 복사본이 무결성 검사에 실패하여 삭제되었습니다. 원본 파일은 변경되지 않았습니다.",
       "copyFailed": "데이터베이스 복사에 실패했습니다. 원본 파일은 변경되지 않았습니다. ({{detail}})",
+      "copyFailed_ENOENT": "폴더가 없습니다. 폴더를 만들거나 다른 폴더를 선택하세요. 원본 파일은 변경되지 않았습니다.",
+      "copyFailed_ENAMETOOLONG": "경로가 너무 깁니다(Windows에서는 최대 260자). 더 짧은 폴더 이름이나 파일 이름을 선택하세요. 원본 파일은 변경되지 않았습니다.",
+      "copyFailed_EBUSY": "다른 창이나 프로그램에서 파일을 사용 중이거나 변경할 권한이 없습니다. 이 데이터베이스가 열려 있는 다른 창을 닫고 다시 시도하세요. 원본 파일은 변경되지 않았습니다.",
+      "copyFailed_ENOSPC": "디스크가 가득 찼습니다. 공간을 확보하거나 다른 디스크를 선택하세요. 원본 파일은 변경되지 않았습니다.",
+      "copyFailed_CORRUPT": "데이터베이스 파일이 손상되었습니다. 읽을 수 없는 페이지가 있습니다. 데이터베이스 백업 복사본을 복원하세요. 원본 파일은 변경되지 않았습니다.",
       "targetInUse": "이 파일은 다른 사용자 또는 다른 BaseCraft 창에서 열려 있어 대체할 수 없습니다. 다른 이름을 선택하십시오.",
+      "targetInUse_copy": "이 데이터베이스는 다른 창이나 다른 사용자가 열고 있습니다. 거기서 닫은 후 다시 시도하십시오.",
       "reopenFailed": "데이터베이스를 압축했지만 다시 열 수 없어 닫았습니다. 다시 여십시오(압축 전에 백업이 만들어졌습니다). ({{detail}})",
       "linkedTable": "연결된 테이블의 구조는 변경할 수 없습니다. 변경하려면 해당 테이블이 있는 데이터베이스를 여십시오.",
       "linkUnavailable_missingFile": "연결된 테이블의 파일을 찾을 수 없습니다: {{detail}}. 연결된 테이블 관리자에서 새 위치를 지정하십시오.",
@@ -754,13 +897,27 @@
       "linkUnavailable_needsMigration": "연결된 파일 {{detail}}은(는) 이전 버전의 BaseCraft에서 저장되었습니다. 업그레이드하려면 BaseCraft에서 한 번 여십시오.",
       "linkUnavailable_newerMajor": "연결된 파일 {{detail}}은(는) 더 최신 버전의 BaseCraft에서 만들어졌습니다.",
       "linkUnavailable_cannotOpen": "연결된 파일 {{detail}}을(를) 열 수 없습니다.",
+      "linkUnavailable_fileEmpty": "파일 {{detail}}이(가) 비어 있습니다(0바이트). 저장이 완료되지 않았을 수 있습니다. 사본에서 복원하세요.",
+      "linkUnavailable_fileNotAccess": "파일 {{detail}}은(는) Microsoft Access 데이터베이스가 아닙니다.",
+      "linkUnavailable_fileNewer": "파일 {{detail}}은(는) 이 BaseCraft 버전이 읽을 수 있는 것보다 새로운 Access 형식으로 저장되었습니다.",
+      "linkUnavailable_fileTruncated": "파일 {{detail}}이(가) 불완전합니다. 포함된 데이터베이스보다 짧습니다(복사 또는 다운로드 중단). 다시 복사하세요.",
+      "linkUnavailable_fileDamaged": "파일 {{detail}}이(가) 손상되어 일부 페이지를 읽을 수 없습니다. Access에서 복구(압축 및 복구)하거나 사본에서 복원하세요.",
+      "linkUnavailable_fileProtectionHeavy": "파일 {{detail}}은(는) 암호를 확인하기 전에 비정상적으로 긴 계산을 요구하며, BaseCraft는 이를 실행하지 않습니다. Access로 열거나 보낸 사람에게 사본을 요청하십시오.",
+      "linkUnavailable_fileInUse": "파일 {{detail}}이(가) 사용 중입니다. Microsoft Access 또는 다른 프로그램이 단독 모드로 열어 두고 있습니다. 그쪽에서 닫은 후 다시 시도하세요.",
+      "linkUnavailable_fileDenied": "파일 {{detail}}을(를) 읽을 권한이 없습니다.",
       "linkUnavailable_unsupportedKind": "이 버전의 BaseCraft에서는 이 원본을 열 수 없습니다: {{detail}}.",
       "linkUnavailable_readOnly": "연결된 파일 {{detail}}이(가) 다른 사용자 또는 다른 BaseCraft 창에서 열려 있어 연결된 테이블이 읽기 전용으로 유지됩니다.",
+      "linkUnavailable_structureChanged": "연결된 테이블 “{{detail}}”의 구조가 해당 파일에서 변경되었습니다. 연결된 테이블 관리자에서 연결을 새로 고치십시오.",
       "linkUnavailable_self": "{{detail}}은(는) 열려 있는 데이터베이스입니다. 데이터베이스는 자기 자신에 연결할 수 없습니다.",
+      "invalidQuery_unknownFunction": "이 쿼리는 올바르지 않습니다. {{name}} 함수가 없습니다.",
       "invalidQuery_subqueryRows": "하위 쿼리가 단일 값이 필요한 곳에서 두 개 이상의 레코드를 반환합니다.",
       "invalidQuery_tooComplex": "이 쿼리는 너무 복잡합니다(테이블, 열 또는 중첩 수준이 너무 많음).",
       "invalidQuery_storedQuery": "쿼리 \"{{detail}}\"을(를) 읽을 수 없습니다. SQL이 올바르지 않습니다.",
       "invalidQuery_badCrosstab": "올바르지 않은 크로스탭 쿼리입니다. TRANSFORM, GROUP BY가 있는 일반 SELECT, PIVOT 순서여야 합니다.",
+      "queryBind_orderPosition": "데이터베이스 엔진이 \"{{detail}}\"을(를) 올바른 필드 이름이나 식으로 인식하지 못합니다.",
+      "queryBind_deleteTable": "삭제할 레코드가 있는 테이블을 지정하십시오. DELETE 뒤에 테이블.* 를 쓰십시오.",
+      "queryBind_notUpdatableQuery": "작업은 업데이트할 수 있는 쿼리를 사용해야 합니다. \"{{detail}}\"은(는) 집계, DISTINCT 또는 UNION 쿼리입니다.",
+      "queryBind_joinExpression": "이 UPDATE는 엔진이 지원하지 않는 방식으로 테이블을 조인합니다. 중첩 조인을 (A INNER JOIN B) LEFT JOIN C 형태로 쓰거나 순서를 바꾸십시오.",
       "queryBind_unknownSource": "테이블 또는 쿼리 \"{{detail}}\"이(가) 없습니다. 이름이 바뀌었거나 삭제되었을 수 있습니다.",
       "queryBind_ambiguousField": "\"{{detail}}\" 이름이 둘 이상의 필드 또는 원본을 가리킬 수 있습니다. [Table].[Field]와 같이 테이블 이름을 지정하십시오.",
       "queryBind_circular": "이 쿼리들이 서로를 순환 호출합니다: {{detail}}.",
@@ -781,11 +938,27 @@
       "queryBind_tooManyColumns": "이 크로스탭 쿼리는 열이 {{detail}}개가 됩니다. 최대 255개이며 그중 254개가 열 머리글입니다. 데이터를 제한하거나 열 머리글(IN)을 수정하십시오.",
       "queryBind_crosstabAsSource": "크로스탭 쿼리 \"{{detail}}\"은(는) 다른 쿼리나 조회 목록의 원본이 될 수 없습니다.",
       "queryBind_passThroughAsSource": "패스스루 쿼리 \"{{detail}}\"은(는) 다른 쿼리나 목록의 원본이 될 수 없습니다. 필터나 그룹화는 해당 SQL 텍스트에 넣으십시오.",
-      "queryBind_mixedSources": "쿼리는 하나의 데이터 원본만 사용할 수 있습니다. “{{detail}}”은(는) 쿼리의 다른 테이블과 원본이 다릅니다.",
+      "queryBind_mixedSources": "이 종류의 쿼리는 서버 테이블 “{{detail}}”을(를) 다른 데이터 원본과 결합할 수 없습니다. 선택 쿼리나 추가 쿼리를 사용하거나 데이터를 하나의 원본에 두십시오.",
+      "queryBind_serverTooLarge": "데이터 원본을 결합하는 쿼리에서 서버 테이블 {{detail}}의 행을 너무 많이 읽게 됩니다. 더 적은 행을 보내는 조건을 추가하십시오.",
+      "queryBind_tooManySources": "쿼리는 이 데이터베이스 외에 연결된 데이터 원본을 최대 {{detail}}개까지 읽을 수 있습니다.",
+      "queryBind_multiWhere": "다중값 필드 “{{detail}}”은(는) WHERE 또는 HAVING에서 사용할 수 없습니다. 값을 비교하려면 {{detail}}.Value를 쓰십시오.",
+      "queryBind_multiOrder": "다중값 필드 “{{detail}}”은(는) 정렬할 수 없습니다. {{detail}}.Value도 선택하고 {{detail}}.Value로 정렬하십시오.",
+      "queryBind_multiGroup": "다중값 필드 “{{detail}}”은(는) 그룹화하거나 합계에 사용할 수 없습니다. {{detail}}.Value로 그룹화하십시오.",
+      "queryBind_multiDistinct": "다중값 필드 “{{detail}}”에는 DISTINCT를 사용할 수 없습니다. 대신 {{detail}}.Value를 선택하십시오.",
+      "queryBind_multiUnion": "다중값 필드 “{{detail}}”은(는) UNION 쿼리에서 사용할 수 없습니다. 대신 {{detail}}.Value를 선택하십시오.",
+      "queryBind_multiInto": "다중값 필드 “{{detail}}”은(는) SELECT INTO 또는 INSERT INTO … SELECT에서 사용할 수 없습니다. 대신 {{detail}}.Value를 선택하십시오.",
+      "queryBind_multiExpression": "다중값 필드 “{{detail}}”은(는) 식에서 사용할 수 없습니다. 값 중 하나를 쓰려면 {{detail}}.Value를 쓰십시오.",
+      "queryBind_multiAction": "UPDATE, DELETE 또는 INSERT 쿼리에서는 다중값 필드 {{detail}}을(를) 지정할 수 없습니다. 이 필드의 값은 괄호 안 테이블의 행이며, 쿼리는 이를 다른 테이블처럼 변경합니다.",
+      "queryBind_multiStar": "원본 테이블에 다중값 필드 “{{detail}}”이(가) 있으면 INSERT INTO … SELECT *를 사용할 수 없습니다. 대신 열 이름을 지정하십시오.",
       "fontMissing": "포함된 글꼴을 불러오지 못했습니다. 보고서가 인쇄되거나 내보내지지 않았습니다.",
       "printFailed": "인쇄에 실패했습니다.",
       "writeFailed": "이 위치에 파일을 저장할 수 없습니다.",
       "invalidFilter": "이 필터 조건을 적용할 수 없습니다. 올바르지 않거나 알 수 없는 필드를 지정했습니다.",
+      "invalidFileName": "이 파일 이름은 사용할 수 없습니다. Windows에서 이름에 허용하지 않는 문자(: < > \" | ? *)가 있거나, 마침표 또는 공백으로 끝나거나, Windows에서 예약한 이름(CON, PRN, AUX, NUL, COM1, LPT1 등)입니다.",
+      "writeShare": "대화 상자 없이 관리 공유(C$ 등)나 이 컴퓨터의 공유를 통해 파일을 쓸 수 없습니다. 폴더의 로컬 경로 또는 다른 컴퓨터의 공유를 사용하세요.",
+      "dbtExists": "메모 파일 “{{detail}}”이(가) 이 파일 옆에 이미 있으며 바꾸려는 dBASE 파일의 일부가 아닙니다. 다른 파일 이름을 선택하거나 먼저 해당 파일을 이동하거나 이름을 바꾸십시오.",
+      "tooManyColumns": "이 시트에는 열이 {{detail}}개 있지만 테이블에는 필드를 최대 {{name}}개까지 넣을 수 있습니다. 원본에서 열을 삭제한 다음 다시 가져오십시오.",
+      "tooManyFileColumns": "이 파일 또는 테이블에는 열이 {{detail}}개 있지만, 가져오기나 연결은 필드를 최대 {{name}}개까지 받습니다. 원본에서 열을 삭제한 다음 다시 시도하십시오.",
       "tooManyFilters": "필터는 최대 20개 필드에 적용할 수 있습니다.",
       "unsupportedValue": "이 값으로는 필터링할 수 없습니다. 다른 도구에서 저장한 이진 데이터입니다.",
       "notFound_unknownSource": "테이블 또는 쿼리 '{{detail}}'이(가) 없습니다. 이름이 바뀌었거나 삭제되었을 수 있습니다.",
@@ -815,6 +988,9 @@
       "serverNotSupported_makeTable": "테이블 만들기 쿼리는 {{detail}} 원본에서 실행되지 않습니다. 서버에 테이블을 만든 다음 추가 쿼리로 채우십시오.",
       "serverNotSupported_appendAutoNumber": "추가 쿼리는 서버({{detail}})에 있는 테이블의 일련 번호 필드 값을 지정할 수 없습니다. 쿼리에서 이 필드를 제거하십시오. 새 레코드는 서버가 번호를 매깁니다.",
       "serverNotSupported_joinSave": "여러 테이블 쿼리를 통한 데이터 입력은 아직 {{detail}} 원본에서 사용할 수 없습니다.",
+      "serverNotSupported_updateJoin": "같은 {{detail}} 테이블 레코드에 서로 다른 값으로 도달하는 조인 업데이트는 아직 서버에서 실행되지 않습니다. 잘못된 합계가 기록될 수 있습니다.",
+      "serverNotSupported_updateTwoFiles": "이 쿼리는 서로 다른 두 데이터베이스 파일의 테이블을 동시에 변경합니다. 파일마다 쿼리를 따로 실행하세요.",
+      "serverNotSupported_noKey": "서버 테이블 {{detail}}에 기본 키가 없어 다른 원본에서 해당 행을 업데이트하거나 삭제할 수 없습니다.",
       "serverNotSupported_crosstab": "크로스탭 쿼리는 아직 {{detail}} 원본에서 실행되지 않습니다.",
       "serverNotSupported_passThrough": "패스스루 쿼리는 {{detail}} 원본에서 사용할 수 없습니다.",
       "serverNotSupported_topPercent": "TOP … PERCENT는 아직 {{detail}} 원본에서 지원되지 않습니다.",
@@ -842,6 +1018,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "“{{name}}”을(를) 찾을 수 없습니다. 이 이름의 양식, 보고서, 테이블, 쿼리가 없습니다.", "recursive": "“{{name}}”에 이 개체가 들어 있어 다시 그리지 않습니다.", "unreadable": "“{{name}}”을(를) 읽을 수 없습니다." },
     "newTableName": "테이블{{n}}",
     "defaultIdName": "ID",
     "grid": "테이블 필드",
@@ -866,6 +1043,30 @@
     "mustSaveFirst": "먼저 테이블 “{{name}}”을(를) 저장해야 합니다. 지금 저장하시겠습니까?",
     "lossyTitle": "데이터 손실",
     "lossy": "이 디자인 변경으로 {{count}}개 행의 값이 손실되거나 변경됩니다. 계속하시겠습니까?",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "예:",
+    "lossyItem": "{{field}}, 레코드 {{row}}: “{{from}}” → {{to}}",
+    "lossyEmpty": "(비어 있음)",
+    "convertErrorsDone": "손실되거나 변경된 값: {{count}}개. 테이블 “{{table}}”에 나열되어 있습니다.",
+    "textKeyTitle": "텍스트 키",
+    "textKeyCollisions": "이 값들은 Access에서 같은 키입니다(대소문자, É와 é 같은 악센트, 끝 공백, ß와 ss는 구분되지 않음):\n{{list}}\n수정하기 전까지 이 키는 텍스트를 정확히 비교합니다. 수정하면 다음 디자인 저장 또는 압축 및 복구 때 규칙이 자동으로 돌아옵니다.",
+    "keyCollision": "키를 만들 수 없습니다. 이 값들은 Access에서 같은 키입니다(대소문자, É와 é 같은 악센트, 끝 공백, ß와 ss는 구분되지 않음):\n{{list}}\n먼저 수정하세요.",
+    "convert": {
+      "table": "변환 오류",
+      "error": "오류",
+      "field": "필드",
+      "row": "레코드",
+      "value": "값",
+      "why": {
+        "unreadable": "형식 변환 실패",
+        "range": "값이 범위를 벗어남",
+        "rounded": "값이 반올림됨",
+        "cut": "값이 잘림",
+        "yesNo": "값이 예 또는 아니요로 변경됨",
+        "zeroLength": "빈 문자열은 허용되지 않음",
+        "format": "서식 손실"
+      }
+    },
     "lossy_other": "이 디자인 변경으로 {{count}}개 행의 값이 손실되거나 변경됩니다. 계속하시겠습니까?",
     "required": "{{count}}개 행에 “{{field}}”의 올바른 값이 없습니다.",
     "required_other": "{{count}}개 행에 “{{field}}”의 올바른 값이 없습니다.",
@@ -895,6 +1096,10 @@
     "tableErrors": "테이블 속성: {{message}}",
     "tableProperties": "테이블 속성",
     "tableDescription": "설명",
+    "tableOrderBy": "정렬 기준",
+    "tableFilter": "필터",
+    "tableOrderByOnLoad": "로드 시 정렬",
+    "tableFilterOnLoad": "로드 시 필터",
     "section": {
       "formHeader": "양식 머리글",
       "detail": "본문",
@@ -975,16 +1180,31 @@
       "remove": "삭제",
       "add": "새 규칙",
       "invalid": "규칙 {{n}}: 식을 읽을 수 없습니다.",
+      "incomplete": "규칙 {{n}}: 값을 입력하십시오.",
+      "bar": {
+        "shortest": "가장 짧은 막대",
+        "longest": "가장 긴 막대",
+        "only": "막대만 표시",
+        "color": "막대 색",
+        "limit": { "auto": "자동", "number": "숫자", "percent": "백분율" }
+      },
       "noColor": "색 없음",
-"needOne": "조건부 서식을 설정하려면 텍스트 상자 또는 콤보 상자를 하나만 선택하십시오.",
+      "enabled": "사용",
+      "moveUp": "위로 이동",
+      "moveDown": "아래로 이동",
+      "multiple": "컨트롤이 여러 개 선택되었습니다. 표시된 규칙은 {{name}}의 규칙이며, 확인을 누르면 모두의 규칙이 바뀝니다.",
+      "needOne": "조건부 서식을 설정할 텍스트 상자 또는 콤보 상자를 선택하십시오.",
       "op": {
         "between": "필드 값이 다음 사이",
+        "notBetween": "필드 값이 다음 사이에 없음",
         "equal": "필드 값이 다음과 같음",
         "notEqual": "필드 값이 다음과 같지 않음",
         "greater": "필드 값이 다음보다 큼",
         "less": "필드 값이 다음보다 작음",
         "greaterEqual": "필드 값이 다음보다 크거나 같음",
         "lessEqual": "필드 값이 다음보다 작거나 같음",
+        "hasFocus": "필드에 포커스 있음",
+        "dataBar": "다른 레코드와 비교",
         "expression": "식이 다음과 같음"
       }
     }
@@ -1098,11 +1318,14 @@
     "nameDuplicate": "다른 필드가 이미 이 이름을 사용하고 있습니다.",
     "noFields": "테이블에는 필드가 하나 이상 있어야 합니다.",
     "autoNumberMultiple": "테이블에는 일련 번호 필드를 하나만 둘 수 있습니다.",
+    "tooManyFields": "테이블에는 필드를 최대 1,999개까지 둘 수 있습니다.",
+    "tableDamaged": "정의를 읽을 수 없습니다. 파일이 손상된 것으로 보입니다",
     "autoNumberNotPrimaryKey": "일련 번호 필드는 테이블의 유일한 기본 키여야 합니다.",
     "shortTextSize": "짧은 텍스트 필드의 크기는 1에서 255 사이의 정수여야 합니다.",
     "decimalPrecision": "10진수의 전체 자릿수는 1에서 28 사이의 정수이고, 소수 자릿수는 0에서 전체 자릿수 사이의 정수여야 합니다.",
     "reservedFieldName": "필드 이름 rowid, oid, _rowid_는 예약되어 있습니다.",
     "invalidExpression": "{{prop}} 식이 올바르지 않거나 다른 필드를 참조합니다.",
+    "domainFunction": "유효성 검사 식, 기본값 또는 계산 필드에 정의되지 않은 함수 “{{name}}”입니다.",
     "invalidMask": "입력 마스크가 올바르지 않습니다.",
     "nameTooLong": "이름은 64자 이하여야 합니다.",
     "validationTextSize": "유효성 검사 텍스트는 255자 이하여야 합니다.",
@@ -1110,6 +1333,7 @@
   },
   "fieldError": {
     "invalidNumber": "올바른 숫자가 아닙니다.",
+    "invalidYesNo": "올바른 예/아니요 값이 아닙니다.",
     "outOfRange": "이 필드에 허용되는 범위를 벗어난 값입니다.",
     "invalidDate": "올바른 날짜가 아닙니다.",
     "tooLong": "텍스트가 이 필드에 비해 너무 깁니다.",
@@ -1126,7 +1350,9 @@
     "related_unnamed": "이 레코드에는 관련 레코드가 있으므로 키를 변경할 수 없습니다.",
     "tableRuleError": "테이블 “{{table}}”의 유효성 검사 규칙을 계산할 수 없습니다.",
     "tableRule": "하나 이상의 값이 “{{table}}”에 설정된 유효성 검사 규칙 “{{rule}}”에 의해 금지됩니다.",
-    "tableRule_short": "하나 이상의 값이 “{{table}}”에 설정된 유효성 검사 규칙에 의해 금지됩니다."
+    "tableRule_short": "하나 이상의 값이 “{{table}}”에 설정된 유효성 검사 규칙에 의해 금지됩니다.",
+    "macroRunaway": "테이블 “{{table}}”의 데이터 매크로가 너무 오래 실행되어 중지되었습니다. 아무것도 기록되지 않았습니다.",
+    "macroFail": {"limit":"데이터 매크로의 리소스 제한에 도달했습니다. 데이터 매크로가 자신을 재귀적으로 호출하는 것이 원인일 수 있습니다. Updated(<필드>)로 레코드에서 변경된 필드를 확인하여 재귀 호출을 피하십시오.","notInEvent":"이 이벤트에서는 이 작업을 실행할 수 없습니다.","queryNotFound":"이름을 찾을 수 없어 데이터 매크로가 쿼리를 실행하지 못했습니다.","cannotModify":"데이터 매크로가 지금은 이 레코드를 변경할 수 없습니다."}
   },
   "datasheet": {
     "more": { "rowHeight": "행 높이…", "columnWidth": "필드 너비…", "rowHeightLabel": "행 높이(포인트):", "columnWidthLabel": "열 너비:", "standardHeight": "표준 높이(S)", "standardWidth": "표준 너비(S)", "bestFit": "자동 맞춤(B)", "hide": "필드 숨기기", "unhide": "필드 숨기기 취소…", "freeze": "필드 고정", "unfreeze": "모든 필드 고정 취소", "unhideTitle": "열 숨기기 취소" },
@@ -1160,8 +1386,63 @@
     "spellDone": "맞춤법 검사가 완료되었습니다.",
     "spellUnavailable": "인터페이스 언어에 사용할 수 있는 맞춤법 사전이 없습니다. 처음 한 번 다운로드하므로 인터넷 연결이 필요합니다.",
     "pasteOneRow": "붙여넣기는 한 번에 한 행으로 제한됩니다.",
+    "paste": {
+      "about_other": "{{count}}개 레코드를 붙여넣으려고 합니다.",
+      "summary": "붙여넣은 레코드: {{count}}. 거부된 레코드: {{failed}}. 아래 행은 붙여넣을 수 없었습니다.",
+      "errorsTitle": "붙여넣기 오류",
+      "colRow": "행",
+      "colField": "필드",
+      "colReason": "이유",
+      "nothing": "붙여넣은 값 중 이 필드에 쓸 수 있는 값이 없습니다.",
+      "noRecord": "이 레코드는 여기서 변경할 수 없습니다(키 레코드가 없음).",
+      "deleted": "다른 사용자가 레코드를 삭제했습니다.",
+      "changed": "다른 사용자가 레코드를 변경했습니다.",
+      "progress": "붙여넣는 중… {{done}} / {{total}}",
+      "webLimit": "브라우저에서는 한 번에 {{count}}개 레코드까지만 붙여넣을 수 있습니다(레코드마다 서버에 요청함). 아무것도 붙여넣지 않았습니다.",
+      "undoTitle": "붙여넣기 실행 취소",
+      "undoSummary": "되돌린 레코드: {{count}}. 그대로 둔 레코드: {{failed}}. 붙여넣은 뒤에 변경되거나 삭제되었습니다(첫 열은 레코드 참조):",
+      "undoRefused": "레코드가 이전 값을 거부합니다.",
+      "undoGone": "붙여넣은 뒤에 삭제되었습니다.",
+      "undoEdited": "붙여넣은 뒤에 변경되었습니다.",
+      "ignored": "이 열에는 쓸 수 없습니다(일련 번호, 계산, 첨부 파일, 다중값): 붙여넣은 값은 사용되지 않았습니다."
+    },
     "discardTitle": "레코드를 저장할 수 없음",
     "saveTableLayout": "테이블 '{{name}}'의 레이아웃 변경 내용을 저장하시겠습니까?",
+    "clickToAdd": "추가하려면 클릭",
+    "clickToAddLookup": "조회 및 관계",
+    "clickToAddValue": "새 필드의 값을 입력하세요(형식은 값에서 추정됩니다)",
+    "clickToAddPaste": "필드로 붙여넣기",
+    "filterForm": {
+      "title": "양식 필터",
+      "advancedTitle": "고급 필터/정렬",
+      "lookFor": "찾을 내용",
+      "or": "또는",
+      "apply": "필터 적용",
+      "clearGrid": "눈금 지우기",
+      "deleteTab": "탭 삭제",
+      "subTooMany": "하위 양식 “{{name}}”의 레코드 {{count}}개 이상이 일치합니다. 조건을 좁히세요.",
+      "tabName": "{{source}}: 필터{{n}}",
+      "subLink": "하위 양식 “{{name}}”은(는) 여러 필드로 연결되어 있어 해당 조건으로 이 양식을 필터링할 수 없습니다.",
+      "loadFromQuery": "쿼리에서 로드",
+      "closeView": "닫기",
+      "loadRefused": "쿼리 “{{name}}”에는 이 눈금이 받아들일 수 있는 필터가 없습니다(요약, 조인 또는 다른 원본).",
+      "badGrid": "눈금의 조건을 읽을 수 없습니다. 먼저 수정하세요.",
+      "noQueries": "이 원본에서 로드할 수 있는 쿼리가 없습니다.",
+      "saveAsQuery": "쿼리로 저장",
+      "field": "필드",
+      "sort": "정렬",
+      "sortAsc": "오름차순",
+      "sortDesc": "내림차순",
+      "criteria": "조건",
+      "badCriterion": "“{{field}}”의 조건을 읽을 수 없습니다: {{message}}",
+      "noSource": "이 원본에는 쿼리를 만들 이름이 없습니다.",
+      "menu": {
+        "byForm": "양식 필터",
+        "applyFilter": "필터/정렬 적용",
+        "advanced": "고급 필터/정렬...",
+        "saveAsQuery": "쿼리로 저장..."
+      }
+    },
     "saveQueryLayout": "쿼리 '{{name}}'의 레이아웃 변경 내용을 저장하시겠습니까?",
     "discard": "“{{name}}”에서 편집 중인 레코드를 저장할 수 없습니다. 변경 내용을 취소하시겠습니까?",
     "shapeChanged": "“{{name}}”의 구조가 변경되어 편집 중인 레코드를 저장할 수 없으며 취소되었습니다.",
@@ -1176,6 +1457,7 @@
       "next": "다음 레코드",
       "last": "마지막 레코드",
       "new": "새 레코드",
+      "newHint": "새 레코드",
       "current": "현재 레코드 번호",
       "of": "/",
       "position": "레코드 {{current}} / {{count}}",
@@ -1312,7 +1594,9 @@
       "date": "날짜 및 시간",
       "logic": "논리",
       "conversion": "변환",
-      "aggregate": "집계"
+      "finance": "재무",
+      "aggregate": "집계",
+      "domain": "도메인 집계"
     },
     "error": {
       "unexpectedToken": "식에 예기치 않은 항목이 있습니다.",
@@ -1322,6 +1606,7 @@
       "badDate": "# 기호 사이의 날짜가 올바르지 않습니다.",
       "badNumber": "숫자가 올바르지 않습니다.",
       "unknownFunction": "알 수 없는 함수입니다.",
+      "unknownFunctionNamed": "알 수 없는 함수: {{name}}",
       "pythonNotAllowed": "Python 함수 {{name}}은(는) 여기서 사용할 수 없습니다. 쿼리, 필터, 테이블 규칙은 데이터 엔진이 계산합니다.",
       "contentDisabled": "콘텐츠를 사용하도록 설정할 때까지 Python 코드가 차단됩니다.",
       "pythonError": "Python 오류: {{detail}}",
@@ -1407,7 +1692,70 @@
       "StDev": "그룹에 있는 값의 표준 편차를 반환합니다(표본).",
       "StDevP": "그룹에 있는 값의 표준 편차를 반환합니다(모집단).",
       "Var": "그룹에 있는 값의 분산을 반환합니다(표본).",
-      "VarP": "그룹에 있는 값의 분산을 반환합니다(모집단)."
+      "VarP": "그룹에 있는 값의 분산을 반환합니다(모집단).",
+      "DLookup": "조건을 만족하는 테이블 또는 쿼리의 첫 번째 레코드에서 필드 값을 반환합니다.",
+      "DCount": "조건을 만족하는 테이블 또는 쿼리의 레코드 수를 셉니다.",
+      "DSum": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 합계를 반환합니다.",
+      "DAvg": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 평균을 반환합니다.",
+      "DMin": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드의 최솟값을 반환합니다.",
+      "DMax": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드의 최댓값을 반환합니다.",
+      "DFirst": "조건을 만족하는 테이블 또는 쿼리의 첫 번째 레코드에서 필드 값을 반환합니다.",
+      "DLast": "조건을 만족하는 테이블 또는 쿼리의 마지막 레코드에서 필드 값을 반환합니다.",
+      "DStDev": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 표준 편차(표본)를 반환합니다.",
+      "DStDevP": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 표준 편차(모집단)를 반환합니다.",
+      "DVar": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 분산(표본)을 반환합니다.",
+      "DVarP": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 분산(모집단)을 반환합니다.",
+      "IsEmpty": "값이 Empty(값 없음)인지 여부를 반환합니다.",
+      "IsError": "값이 오류 값인지 여부를 반환합니다.",
+      "IsMissing": "선택적 인수가 생략되었는지 여부를 반환합니다.",
+      "IsObject": "값이 개체인지 여부를 반환합니다.",
+      "Switch": "처음으로 참인 조건에 해당하는 값을 반환하고, 참인 조건이 없으면 Null을 반환합니다.",
+      "Choose": "선택 목록에서 지정한 위치의 항목을 반환하고, 없으면 Null을 반환합니다.",
+      "InStrRev": "한 텍스트가 다른 텍스트 안에 있는 위치를 끝에서부터 검색하여 반환합니다.",
+      "StrReverse": "텍스트의 문자 순서를 뒤집습니다.",
+      "StrConv": "텍스트를 대문자, 소문자 또는 각 단어의 첫 글자를 대문자로 변환합니다.",
+      "Chr": "코드(0~255)에 해당하는 문자를 반환합니다.",
+      "ChrW": "코드에 해당하는 유니코드 문자를 반환합니다.",
+      "Asc": "텍스트의 첫 문자의 코드를 반환합니다.",
+      "AscB": "텍스트의 첫 바이트를 반환합니다.",
+      "AscW": "텍스트의 첫 문자의 유니코드 값을 반환합니다.",
+      "Hex": "숫자를 16진수로 반환합니다.",
+      "Oct": "숫자를 8진수로 반환합니다.",
+      "LenB": "텍스트가 차지하는 바이트 수를 반환합니다.",
+      "Partition": "숫자가 계열의 어느 범위에 속하는지 \" 10: 19\"와 같은 텍스트로 반환합니다.",
+      "FormatNumber": "숫자를 고정된 소수 자릿수로 서식 지정합니다.",
+      "FormatCurrency": "숫자를 금액으로 서식 지정합니다.",
+      "FormatPercent": "숫자를 백분율(100을 곱하고 % 기호 포함)로 서식 지정합니다.",
+      "FormatDateTime": "날짜나 시간을 지역의 표준 형식(일반, 자세한 날짜, 간단한 날짜, 자세한 시간, 간단한 시간) 중 하나로 서식 지정합니다.",
+      "Exp": "e를 거듭제곱한 값을 반환합니다.",
+      "Log": "숫자의 자연 로그를 반환합니다.",
+      "Sin": "라디안 각도의 사인을 반환합니다.",
+      "Cos": "라디안 각도의 코사인을 반환합니다.",
+      "Tan": "라디안 각도의 탄젠트를 반환합니다.",
+      "Atn": "숫자의 아크탄젠트를 라디안 각도로 반환합니다.",
+      "Rnd": "0과 1 사이의 난수를 반환합니다.",
+      "CSng": "값을 단정밀도 숫자로 변환합니다.",
+      "CByte": "값을 바이트(0~255)로 변환합니다.",
+      "CVar": "값을 Variant로 변환합니다.",
+      "TypeName": "값의 형식 이름(Long, Double, String, Date, Null 등)을 반환합니다.",
+      "RGB": "빨강, 초록, 파랑 값(0~255)으로 색 번호를 반환합니다.",
+      "QBColor": "16가지 QuickBasic 색(0~15) 중 하나의 색 번호를 반환합니다.",
+      "VarType": "값의 형식을 나타내는 숫자(3 Long, 5 Double, 8 String, 7 Date, 1 Null 등)를 반환합니다.",
+      "DateValue": "날짜를 나타내는 텍스트의 날짜 부분을 반환합니다.",
+      "TimeValue": "시간을 나타내는 텍스트의 시간 부분을 반환합니다.",
+      "Timer": "자정 이후 경과한 초 수를 반환합니다.",
+      "MonthName": "월(1~12)의 이름을 전체 또는 약어로 반환합니다.",
+      "WeekdayName": "요일의 이름을 전체 또는 약어로 반환합니다.",
+      "Pmt": "일정한 이율로 대출이나 연금의 지급액을 반환합니다.",
+      "IPmt": "대출이나 연금 지급액 중 이자 부분을 반환합니다.",
+      "PPmt": "대출이나 연금 지급액 중 원금 부분을 반환합니다.",
+      "NPer": "대출이나 연금의 기간 수를 반환합니다.",
+      "Rate": "대출이나 연금의 기간당 이율을 반환합니다.",
+      "FV": "일정한 이율의 연금의 미래 가치를 반환합니다.",
+      "PV": "일정한 이율의 연금의 현재 가치를 반환합니다.",
+      "SLN": "자산의 한 기간 동안의 정액법 감가상각비를 반환합니다.",
+      "SYD": "자산의 지정한 기간에 대한 연수합계법 감가상각비를 반환합니다.",
+      "DDB": "자산의 지정한 기간에 대한 이중 체감법 감가상각비를 반환합니다."
     },
     "args": {
       "IIf": [
@@ -1463,11 +1811,17 @@
         "시작",
         "문자열1",
         "문자열2"
+,
+        "비교"
       ],
       "Replace": [
         "식",
         "찾을값",
         "바꿀값"
+,
+        "시작",
+        "횟수",
+        "비교"
       ],
       "Space": [
         "숫자"
@@ -1484,6 +1838,9 @@
       "Format": [
         "식",
         "형식"
+,
+        "주첫요일",
+        "연첫주"
       ],
       "Round": [
         "숫자",
@@ -1565,10 +1922,16 @@
         "간격",
         "날짜1",
         "날짜2"
+,
+        "주첫요일",
+        "연첫주"
       ],
       "DatePart": [
         "간격",
         "날짜"
+,
+        "주첫요일",
+        "연첫주"
       ],
       "DateSerial": [
         "연",
@@ -1612,6 +1975,288 @@
       ],
       "VarP": [
         "식"
+      ],
+      "DLookup": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DCount": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DSum": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DAvg": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DMin": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DMax": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DFirst": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DLast": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DStDev": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DStDevP": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DVar": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "DVarP": [
+        "식",
+        "도메인",
+        "조건"
+      ],
+      "IsEmpty": [
+        "값"
+      ],
+      "IsError": [
+        "값"
+      ],
+      "IsMissing": [
+        "인수"
+      ],
+      "IsObject": [
+        "값"
+      ],
+      "Switch": [
+        "조건",
+        "값",
+        "조건",
+        "값"
+      ],
+      "Choose": [
+        "인덱스",
+        "선택",
+        "선택"
+      ],
+      "InStrRev": [
+        "문자열",
+        "찾을값",
+        "시작",
+        "비교"
+      ],
+      "StrReverse": [
+        "문자열"
+      ],
+      "StrConv": [
+        "문자열",
+        "변환",
+        "로캘"
+      ],
+      "Chr": [
+        "코드"
+      ],
+      "ChrW": [
+        "코드"
+      ],
+      "Asc": [
+        "문자열"
+      ],
+      "AscB": [
+        "문자열"
+      ],
+      "AscW": [
+        "문자열"
+      ],
+      "Hex": [
+        "숫자"
+      ],
+      "Oct": [
+        "숫자"
+      ],
+      "LenB": [
+        "문자열"
+      ],
+      "Partition": [
+        "숫자",
+        "시작",
+        "끝",
+        "간격"
+      ],
+      "FormatNumber": [
+        "식",
+        "소수자릿수",
+        "앞자리0",
+        "괄호",
+        "그룹"
+      ],
+      "FormatCurrency": [
+        "식",
+        "소수자릿수",
+        "앞자리0",
+        "괄호",
+        "그룹"
+      ],
+      "FormatPercent": [
+        "식",
+        "소수자릿수",
+        "앞자리0",
+        "괄호",
+        "그룹"
+      ],
+      "FormatDateTime": [
+        "날짜",
+        "형식"
+      ],
+      "Exp": [
+        "숫자"
+      ],
+      "Log": [
+        "숫자"
+      ],
+      "Sin": [
+        "숫자"
+      ],
+      "Cos": [
+        "숫자"
+      ],
+      "Tan": [
+        "숫자"
+      ],
+      "Atn": [
+        "숫자"
+      ],
+      "Rnd": [
+        "숫자"
+      ],
+      "CSng": [
+        "식"
+      ],
+      "CByte": [
+        "식"
+      ],
+      "CVar": [
+        "식"
+      ],
+      "TypeName": [
+        "값"
+      ],
+      "RGB": [
+        "빨강",
+        "초록",
+        "파랑"
+      ],
+      "QBColor": [
+        "색"
+      ],
+      "VarType": [
+        "값"
+      ],
+      "DateValue": [
+        "날짜"
+      ],
+      "TimeValue": [
+        "시간"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "월",
+        "약어"
+      ],
+      "WeekdayName": [
+        "요일",
+        "약어",
+        "주첫요일"
+      ],
+      "Pmt": [
+        "이율",
+        "기간수",
+        "현재가치",
+        "미래가치",
+        "유형"
+      ],
+      "IPmt": [
+        "이율",
+        "기간",
+        "기간수",
+        "현재가치",
+        "미래가치",
+        "유형"
+      ],
+      "PPmt": [
+        "이율",
+        "기간",
+        "기간수",
+        "현재가치",
+        "미래가치",
+        "유형"
+      ],
+      "NPer": [
+        "이율",
+        "지급액",
+        "현재가치",
+        "미래가치",
+        "유형"
+      ],
+      "Rate": [
+        "기간수",
+        "지급액",
+        "현재가치",
+        "미래가치",
+        "유형",
+        "추정값"
+      ],
+      "FV": [
+        "이율",
+        "기간수",
+        "지급액",
+        "현재가치",
+        "유형"
+      ],
+      "PV": [
+        "이율",
+        "기간수",
+        "지급액",
+        "미래가치",
+        "유형"
+      ],
+      "SLN": [
+        "취득가",
+        "잔존가",
+        "내용연수"
+      ],
+      "SYD": [
+        "취득가",
+        "잔존가",
+        "내용연수",
+        "기간"
+      ],
+      "DDB": [
+        "취득가",
+        "잔존가",
+        "내용연수",
+        "기간",
+        "비율"
       ]
     }
   },
@@ -1645,8 +2290,8 @@
       "intro": "마법사가 데이터를 {{format}} 형식으로 인식했습니다. 그렇지 않으면 데이터를 가장 잘 설명하는 형식을 선택하십시오.",
       "delimited": "구분됨: 쉼표나 탭과 같은 문자로 필드를 구분합니다",
       "fixed": "고정 너비: 필드가 공백으로 구분되어 열 단위로 정렬됩니다",
-      "nameDelimited": "구분(D)",
-      "nameFixed": "고정 너비(X)",
+      "nameDelimited": "구분",
+      "nameFixed": "고정 너비",
       "encoding": "읽은 인코딩: {{encoding}}"
     },
     "sheet": {
@@ -1717,6 +2362,8 @@
       "errors": "오류 {{count}}개: 자세한 내용은 테이블 {{table}}에 있습니다.",
       "errors_other": "오류 {{count}}개: 자세한 내용은 테이블 {{table}}에 있습니다.",
       "noErrors": "오류가 없습니다.",
+      "changed": "비워 두거나 잘라 낸 값: {{count}}.",
+      "read": "읽은 행: {{read}}, 거부됨: {{refused}}.",
       "linked": "연결된 테이블 {{name}}을(를) 만들었습니다."
     },
     "button": {
@@ -1735,7 +2382,8 @@
         "auto": "자동 감지",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252(서유럽어)",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "날짜, 시간 및 숫자",
       "dateOrder": "날짜 순서(O)",
@@ -1759,14 +2407,14 @@
       "delete": "삭제",
       "noSpecs": "이 데이터베이스에 저장된 사양이 없습니다.",
       "specList": "저장된 사양",
-      "saved": "사양 \"{{name}}\"을(를) 저장했습니다.",
       "thousandsSep": "천 단위 구분 기호"
     },
     "error": {
       "excelUnsupported": "이 파일은 읽을 수 있는 Excel 통합 문서(.xlsx 또는 .xlsm)가 아닙니다.",
       "xmlUnsupported": "이 파일은 BaseCraft가 읽을 수 있는 XML 데이터 파일이 아닙니다(반복되는 레코드 요소를 담은 루트 요소이며, 각 레코드는 단순 필드 요소를 가짐. 최대 100MB, DTD 없음).",
+      "excelBeyondLimits": "이 통합 문서에는 Excel 자체가 허용하는 것보다 많은 데이터가 있습니다(32,767자를 훨씬 넘는 셀, 1,048,576행 또는 16,384열을 훨씬 넘는 범위). 가져올 수 없습니다.",
       "fileTooLarge": "이 통합 문서는 100MB보다 큽니다.",
-      "linkTooLarge": "이 파일은 100 MB보다 커서 연결할 수 없습니다.",
+      "linkTooLarge": "이 파일은 100 MB보다 커서 연결할 수 없습니다. 대신 테이블로 가져올 수 있습니다.",
       "noFile": "가져올 파일을 지정하십시오.",
       "fileNotFound": "파일을 찾거나 읽을 수 없습니다.",
       "noTable": "레코드를 받을 테이블을 선택하십시오.",
@@ -1792,6 +2440,8 @@
     "filterAll": "모든 파일",
     "log": {
       "unclosed": "텍스트 한정자가 닫히지 않음: 행을 한정자를 텍스트로 처리하여 읽었습니다",
+      "emptied": "값을 비워 두었습니다.",
+      "nullToNo": "빈 값을 '아니요'로 저장했습니다(예/아니요 필드는 Null을 가질 수 없음): {{count}}.",
       "truncated": "필드 잘림"
     }
   },
@@ -1858,6 +2508,15 @@
     "CanShrink": "축소 가능",
     "KeepTogether": "같은 페이지에 표시",
     "RepeatSection": "구역 반복",
+    "RunningSum": "누적 합계",
+    "HideDuplicates": "중복 내용 숨기기",
+    "PageHeader": "페이지 머리글",
+    "PageFooter": "페이지 바닥글",
+    "NewRowOrCol": "새 행 또는 열",
+    "GrpKeepTogether": "그룹 함께 유지",
+    "Filter": "필터",
+    "FilterOnLoad": "로드 시 필터링",
+    "OrderByOnLoad": "로드 시 정렬",
     "ForceNewPage": "페이지 강제 나누기",
     "RecordSource": "레코드 원본",
     "AllowAdditions": "추가 가능",
@@ -1875,6 +2534,7 @@
     "ControlSource": "컨트롤 원본",
     "RowSourceType": "행 원본 유형",
     "RowSource": "행 원본",
+    "InheritValueList": "값 목록 상속",
     "BoundColumn": "바운드 열",
     "LimitToList": "목록 값만 허용",
     "DefaultValue": "기본값",
@@ -1913,7 +2573,9 @@
     "NavigationTargets": "탐색 대상",
     "Pages": "인쇄할 페이지(G)",
     "Name": "이름",
+    "PageIndex": "페이지 인덱스",
     "Tag": "태그",
+    "LabelName": "레이블 이름",
     "TabStop": "탭 정지",
     "TabIndex": "탭 인덱스",
     "ControlTipText": "컨트롤 팁 텍스트",
@@ -1939,9 +2601,45 @@
     "AfterDelConfirm": "After Del Confirm",
     "OnNotInList": "On Not in List",
     "OnKeyDown": "On Key Down",
+    "MultiSelect": "다중 선택",
+    "HyperlinkSubAddress": "하이퍼링크 하위 주소",
+    "Moveable": "이동 가능",
+    "FitToScreen": "화면에 맞춤",
+    "NavigationCaption": "탐색 캡션",
+    "DividingLines": "구분선",
+    "SeparatorCharacters": "구분 문자",
+    "TripleState": "3 상태",
+    "OnFilter": "On Filter",
+    "Style": "스타일",
+    "MultiRow": "여러 줄",
+    "TabFixedWidth": "탭 고정 너비",
+    "TabFixedHeight": "탭 고정 높이",
+    "RecordsetType": "레코드 집합 형식",
+    "KeyPreview": "키 미리 보기",
+    "TimerInterval": "타이머 간격",
+    "OnTimer": "On Timer",
+    "OnResize": "On Resize",
+    "OnUnload": "On Unload",
+    "OnActivate": "On Activate",
+    "OnDeactivate": "On Deactivate",
+    "OnApplyFilter": "On Apply Filter",
+    "OnKeyUp": "On Key Up",
+    "OnKeyPress": "On Key Press",
+    "OnMouseDown": "On Mouse Down",
+    "OnMouseUp": "On Mouse Up",
+    "OnMouseMove": "On Mouse Move",
+    "OnMouseWheel": "On Mouse Wheel",
+    "OnUndo": "On Undo",
+    "ListRows": "목록 행 수",
+    "ListWidth": "목록 너비",
+    "AutoExpand": "자동 확장",
+    "AutoTab": "자동 탭",
     "OnNoData": "On No Data",
     "OnFormat": "서식 지정 시",
     "OnPrint": "인쇄 시",
+    "OnPage": "페이지 시",
+    "OnRetreat": "되돌릴 때",
+    "OnError": "오류 시",
     "HasTitle": "제목 있음",
     "ChartTitle": "차트 제목",
     "HasLegend": "범례 있음",
@@ -1952,6 +2650,7 @@
     "AxisSecTitle": "보조 값 축 제목",
     "ChartType": "차트 종류",
     "ChartSource": "데이터 원본",
+    "MultiValues": "다중 값 (테이블)",
     "ChartAxis": "축 (항목)",
     "ChartDateGroup": "날짜 그룹화",
     "ChartLegend": "범례 (계열)",
@@ -1987,6 +2686,13 @@
     "AxisSecFontColor": "보조 값 축 글꼴 색",
     "AxisFontSize": "값 축 글꼴 크기",
     "AxisSecFontSize": "보조 값 축 글꼴 크기",
+    "ChartGridlines": "눈금선",
+    "ChartSort": "범주 정렬",
+    "ChartTop": "처음 범주만 (0 = 모두)",
+    "LegendFontName": "범례 글꼴 이름",
+    "AxisXFontName": "가로 축 글꼴 이름",
+    "AxisFontName": "값 축 글꼴 이름",
+    "AxisSecFontName": "보조 값 축 글꼴 이름",
     "DoughnutHoleSize": "도넛 구멍 크기(%)",
     "BubbleMaxSize": "가장 큰 거품 크기(px)",
     "WaterfallIncreaseColor": "폭포 증가 색",
@@ -2005,9 +2711,13 @@
     "MinMaxButtons": {"none": "표시 안 함", "min": "최소화 단추만", "max": "최대화 단추만", "both": "둘 다 표시"},
     "ScrollBars": {"neither": "표시 안 함", "horizontal": "가로만", "vertical": "세로만", "both": "모두"},
     "Cycle": {"allRecords": "모든 레코드", "currentRecord": "현재 레코드", "currentPage": "현재 페이지"},
+    "MultiSelect": {"none": "없음", "simple": "단순", "extended": "확장"},
+    "Style": {"tabs": "탭", "buttons": "단추", "none": "없음"},
+    "RecordsetType": {"dynaset": "다이너셋", "dynasetInconsistent": "다이너셋(불일치 업데이트)", "snapshot": "스냅숏"},
     "LegendPosition": {"top": "위쪽", "bottom": "아래쪽", "left": "왼쪽", "right": "오른쪽"},
     "ChartType": {"columnClustered": "묶은 세로 막대형", "columnStacked": "누적 세로 막대형", "columnStacked100": "100% 누적 세로 막대형", "barClustered": "묶은 가로 막대형", "barStacked": "누적 가로 막대형", "barStacked100": "100% 누적 가로 막대형", "line": "꺾은선형", "lineStacked": "누적 꺾은선형", "lineStacked100": "100% 누적 꺾은선형", "area": "묶은 영역형", "areaStacked": "누적 영역형", "areaStacked100": "100% 누적 영역형", "pie": "원형", "radar": "방사형", "radarFilled": "채워진 방사형", "combo": "콤보", "doughnut": "도넛", "arc": "호", "scatter": "분산형", "bubble": "거품형", "boxWhisker": "상자 수염", "funnel": "깔때기", "pareto": "파레토", "waterfall": "폭포", "wordCloud": "단어 구름"},
     "ChartDateGroup": {"none": "없음", "year": "년", "quarter": "분기", "month": "월", "day": "일"},
+    "ChartSort": {"none": "원본 순서", "valueDesc": "값 (큰 순)", "valueAsc": "값 (작은 순)", "nameAsc": "이름 (오름차순)", "nameDesc": "이름 (내림차순)"},
     "ChartBackStyle": {"normal": "표준", "transparent": "투명"},
     "ChartBorderStyle": {"transparent": "투명", "solid": "실선", "dashed": "파선", "dotted": "점선"},
     "AxisRange": {"auto": "자동", "manual": "수동"},
@@ -2062,6 +2772,33 @@
       "before": "구역 앞",
       "after": "구역 뒤",
       "beforeAndAfter": "앞뒤 모두"
+    },
+    "NewRowOrCol": {
+      "none": "없음",
+      "before": "구역 앞",
+      "after": "구역 뒤",
+      "beforeAndAfter": "앞뒤 모두"
+    },
+    "RunningSum": {
+      "no": "아니요",
+      "overGroup": "그룹 전체",
+      "overAll": "전체"
+    },
+    "PageHeader": {
+      "allPages": "모든 페이지",
+      "notWithReportHeader": "보고서 머리글 제외",
+      "notWithReportFooter": "보고서 바닥글 제외",
+      "notWithBoth": "보고서 머리글/바닥글 제외"
+    },
+    "PageFooter": {
+      "allPages": "모든 페이지",
+      "notWithReportHeader": "보고서 머리글 제외",
+      "notWithReportFooter": "보고서 바닥글 제외",
+      "notWithBoth": "보고서 머리글/바닥글 제외"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "열마다",
+      "perPage": "페이지마다"
     },
     "RowSourceType": {
       "tableQuery": "테이블/쿼리",
@@ -2164,7 +2901,7 @@
       "groupingInvalid": "\"{{detail}}\"에 대한 그룹화가 올바르지 않습니다.",
       "widthExceedsPage": "보고서가 페이지의 인쇄 가능 영역보다 넓습니다.",
       "glyphMissing": "문자 \"{{detail}}\"이(가) 글꼴에 없습니다.",
-      "fontNotPortable": "글꼴 \"{{detail}}\"이(가) 포함되어 있지 않아 텍스트를 Liberation Sans로 측정하고 인쇄합니다.",
+      "fontNotPortable": "글꼴 \"{{detail}}\"은(는) BaseCraft에 포함되어 있지 않습니다. 설치된 컴퓨터에서는 그대로 사용되고, 다른 컴퓨터에서는 비슷한 내장 글꼴로 대체됩니다.",
       "unsupportedControl": "이 종류의 컨트롤은 인쇄되지 않습니다.",
       "pictureMissing": "공유 이미지 \"{{detail}}\"이(가) 갤러리에 없습니다. 이미지가 표시되거나 인쇄되지 않습니다.",
       "subreportMissing": "하위 보고서 \"{{detail}}\"을(를) 찾을 수 없거나 읽을 수 없습니다.",
@@ -2178,6 +2915,9 @@
     "error": "#오류",
     "name": "#이름?",
     "invalidDefinition": "이 보고서의 정의가 올바르지 않습니다:",
+    "unknownWhereField": "조건 “{{where}}”이(가) 이 보고서에 없는 필드를 지정합니다: {{field}}.",
+    "badWhere": "조건 “{{where}}”을(를) 읽을 수 없습니다.",
+    "failedWith": "{{message}}",
     "pdfSaved": "PDF 파일을 저장했습니다.",
     "pdfFilter": "PDF 파일",
     "paper": {
@@ -2401,7 +3141,7 @@
       "readOnly": "데이터베이스가 읽기 전용으로 열려 있습니다.",
       "nameExists": "같은 이름의 관계가 이미 있습니다.",
       "nameInvalid": "이 관계 이름은 올바르지 않습니다.",
-      "sameTable": "관계는 서로 다른 두 테이블을 조인합니다.",
+      "rewrite": "다시 쓸 값: “{{child}}”의 텍스트 {{count}}개는 “{{parent}}”의 키를 다르게 쓴 것입니다(대소문자, 악센트, 끝 공백). “{{parent}}”와 같게 다시 씁니다. 확인하려면 저장을 다시 클릭하세요.",
       "external": "테이블 “{{table}}”이(가) BaseCraft 외부에서 변경되었습니다. 여기서는 관계를 변경할 수 없습니다.",
       "violations_other": "참조 무결성을 유지할 수 없습니다. “{{child}}”의 레코드 {{count}}개가 “{{parent}}”에 일치하는 레코드가 없습니다.",
       "duplicate": "관계 “{{relation}}”이(가) 이미 이 테이블들의 이 필드를 조인하고 있습니다."
@@ -2446,6 +3186,7 @@
     "multiple": "여러 개 선택",
     "section": "구역",
     "kind": {
+      "page": "페이지",
       "label": "레이블",
       "textBox": "텍스트 상자",
       "checkBox": "확인란",
@@ -2513,7 +3254,7 @@
     "saveFirstTitle": "양식 저장",
     "saveFirst": "양식 “{{name}}”의 변경 내용을 저장하시겠습니까?",
     "saveLayout": "양식 '{{name}}'의 레이아웃 변경 내용을 저장하시겠습니까?",
-    "mustSaveFirst": "먼저 양식 “{{name}}”을(를) 저장해야 합니다. 지금 저장하시겠습니까?",
+    "saveViewDesign": "양식 '{{name}}'의 디자인 변경 내용을 저장하시겠습니까?",
     "sourceError": "레코드 원본 “{{name}}”: {{message}}",
     "tabOrder": {
       "up": "위로 이동",
@@ -2527,6 +3268,7 @@
       "pageMenu": "탭 페이지"
     },
     "headerFooterConfirm": "양식 머리글과 바닥글을 삭제하시겠습니까? 포함된 컨트롤도 삭제됩니다.",
+    "pageEdit": {"insert": "페이지 삽입", "delete": "페이지 삭제", "moveLeft": "페이지를 왼쪽으로 이동", "moveRight": "페이지를 오른쪽으로 이동", "rename": "페이지 이름 바꾸기", "renameLabel": "페이지 캡션:", "deleteConfirm": "이 페이지와 페이지의 컨트롤을 삭제하시겠습니까?"},
     "calc": {
       "error": "#오류",
       "name": "#이름?"
@@ -2535,11 +3277,15 @@
     "message": "양식 메시지",
     "controlValidation": "값이 이 컨트롤의 유효성 검사 규칙을 충족하지 않습니다.",
     "invalidDefinition": "이 양식의 정의를 읽을 수 없어 양식을 열 수 없습니다.",
+    "sourceMissing": "이 양식에 지정된 레코드 원본 “{{name}}”이(가) 없습니다. 테이블이나 쿼리가 삭제되었거나 이름이 바뀌었습니다. 양식을 디자인 보기에서 열고 다른 레코드 원본을 선택하세요.",
     "closeDiscard": "“{{name}}”의 현재 레코드를 저장할 수 없습니다. 그래도 닫으시겠습니까? 입력한 내용이 손실됩니다.",
     "closeUnsaved": "지금은 이 레코드를 저장할 수 없습니다. 그래도 닫으시겠습니까(변경 내용이 손실됩니다)?",
     "list": {
       "truncated": "목록이 처음 {{count}}개 행으로 제한됩니다.",
       "sourceError": "목록의 행 원본을 읽을 수 없습니다: {{message}}"
+    },
+    "multi": {
+      "left": "이 값은 더 이상 목록에 없습니다. 선택을 해제할 때까지 레코드에 남습니다."
     },
     "subform": {
       "missing": "하위 양식 “{{name}}”을(를) 찾거나 읽을 수 없습니다.",
@@ -2551,6 +3297,7 @@
     },
     "autoFormSource": "양식: 테이블 또는 쿼리 선택",
     "readOnlySource": "이 레코드 집합은 업데이트할 수 없습니다.",
+    "savingWait": "레코드를 저장하는 중입니다. 입력한 내용은 저장이 끝날 때까지 대기합니다.",
     "typeAheadDropped": "레코드가 변경되는 동안 입력한 문자는 무시되었습니다."
   },
   "query": {
@@ -2718,6 +3465,7 @@
       "badTop": "\"모두\", 양의 정수 또는 1~100 사이의 백분율을 입력하십시오(예: 25 또는 5%).",
       "outputAll": "모든 필드 출력",
       "distinct": "고유 값",
+      "distinctRow": "고유 레코드",
       "columnHeadings": "열 머리글",
       "badHeadings": "각 머리글은 값(숫자, 따옴표로 묶은 텍스트, 날짜)이어야 합니다."
     },
@@ -2740,13 +3488,71 @@
       "fields_other": "필드 {{count}}개를 Null로 설정",
       "inUse": "다른 사용자나 프로세스가 사용 중이어서 데이터베이스 엔진이 테이블 \"{{table}}\"을(를) 잠글 수 없습니다. 해당 테이블에서 편집 중인 레코드를 저장하거나 취소하거나 디자인을 저장한 다음 쿼리를 다시 실행하십시오.",
       "contentDisabled": "이 동작 쿼리가 차단되었습니다. 데이터베이스의 콘텐츠가 사용 설정되지 않았습니다. 보안 표시줄에서 \"콘텐츠 사용\"을 클릭하십시오."
-    },
-    "run": {
-      "running": "실행 중…",
-      "stop": "중지"
     }
   },
   "exchange": {
+    "serverIntro": "결과는 PostgreSQL 또는 SQL Server 서버에 새 테이블로 하나의 트랜잭션에 기록됩니다. 실패하면 서버에 아무것도 남지 않습니다.",
+    "serverTable": "서버의 테이블 이름",
+    "serverStart": "내보내기",
+    "serverExists": "테이블 {{name}}이(가) 서버의 {{schema}}에 이미 있습니다. 바꾸시겠습니까? 데이터와 이 테이블을 참조하는 외래 키가 사라집니다.",
+    "serverDone": "{{formatted}}개 레코드를 {{server}}의 {{schema}}.{{table}}에 기록했습니다.",
+    "serverSkipped": "서버 열에 저장할 수 없어 제외됨: {{names}}.",
+    "serverNoSchema": "스키마 {{schema}}이(가) 서버에 없습니다.",
+    "serverNameTooLong": "서버가 이 이름들을 처리할 수 없습니다(너무 깁니다): {{names}}.",
+    "serverNoColumns": "기록할 내용이 없습니다. 모든 열이 첨부 파일 또는 다중값 필드입니다.",
+    "rtfFilter": "Word RTF 파일",
+    "dbfFilter": "dBASE 파일",
+    "mergeFilter": "Word 편지 병합 데이터 파일 (텍스트)",
+    "pdfTooManyRows": "이 원본의 PDF는 {{limit}}개가 넘는 레코드를 담게 됩니다. 먼저 필터링하거나 Excel 또는 텍스트 파일로 내보내십시오.",
+    "mergeHowTo": "Word에서 [편지] > [수신자 선택] > [기존 목록 사용]을 열고 이 파일을 선택합니다. 첫 줄에 필드 이름이 들어 있습니다.",
+    "dbfNote": "dBASE 제한: 필드 이름은 10자(A-Z, 0-9, _)로, 텍스트는 254자로 잘리며 날짜에는 시간이 없습니다. 긴 텍스트는 .dbf 옆의 .dbt 파일에 저장됩니다.",
+    "accessExists": "파일이(가) 이미 있습니다. 아무것도 내보내지 않았습니다. 기존 Access 파일은 변경되지 않습니다. 새 파일 이름을 선택하세요.",
+    "reportRecordsOnly": "레코드만 내보내며 보고서의 레이아웃은 내보내지 않습니다.",
+    "fmtRtf": "Word RTF 파일",
+    "fmtPdf": "PDF 문서",
+    "fmtDbf": "dBASE 파일",
+    "fmtMerge": "Word 편지 병합",
+    "running": "{{object}}을(를) {{file}}(으)로 내보내는 중",
+    "cancel": "취소",
+    "stopped": "내보내기가 취소되었습니다. 불완전한 파일은 남지 않았으며, 기존 파일이 있으면 유지됩니다.",
+    "stopExportsAsk": "내보내기가 아직 실행 중입니다. 지금 닫으면 취소되며, 불완전한 파일은 남지 않고 기존 파일은 유지됩니다.",
+    "stopExportsStop": "내보내기를 취소하고 닫기",
+    "stopExportsKeep": "계속 내보내기",
+    "progressOf": "레코드 {{total}}개 중 {{done}}개",
+    "progressDone": "레코드 {{done}}개",
+    "cancelling": "취소하는 중…",
+    "jobs": {
+      "of": "{{done}} / {{total}}",
+      "elapsed": "경과 시간: {{time}}",
+      "started": "{{label}}: 시작됨",
+      "percent": "{{label}}: {{percent}}%",
+      "ended": "{{label}}: 완료됨",
+      "accdb": "Access로 내보내는 중: {{object}}",
+      "import": "가져오는 중: {{object}}",
+      "migrate": "서버로 마이그레이션하는 중",
+      "split": "데이터베이스를 {{object}}(으)로 분할하는 중",
+      "compact": "{{object}}을(를) 압축 및 복구하는 중",
+      "repair": "{{object}}을(를) 복구하는 중",
+      "backup": "데이터베이스를 {{object}}에 백업하는 중",
+      "saveAs": "복사본을 {{object}}(으)로 저장하는 중",
+      "copyObjects": "개체를 복사하는 중: {{object}}",
+      "actionQuery": "실행 쿼리를 실행하는 중: {{object}}",
+      "structure": "테이블 {{object}}의 구조를 변경하는 중",
+      "open": "{{object}}을(를) 여는 중",
+      "refreshLinks": "연결된 테이블을 새로 고치는 중: {{object}}",
+      "serve": "네트워크 제공을 준비하는 중",
+      "print": "보고서 {{object}}을(를) 준비하는 중",
+      "query": "쿼리를 실행하는 중: {{object}}",
+      "read": "테이블 {{object}}을(를) 읽는 중",
+      "write": "{{object}}에 레코드를 저장하는 중"
+    },
+    "keptNote": "불완전한 파일은 남지 않았으며, 기존 파일이 있으면 유지됩니다.",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "폴더에서 보기",
+    "doneFile": "파일: {{file}}",
+    "alreadyRunning": "이 개체는 이미 이 파일로 내보내는 중이거나 다른 내보내기가 이 파일에 쓰고 있습니다.",
+    "changedByOthers": "내보내는 동안 다른 사용자가 데이터베이스를 변경했습니다. 파일에 변경 전과 변경 후의 레코드가 섞여 있을 수 있습니다.",
+    "exportAgain": "다시 내보내기",
     "message": "{{text}}",
     "saveImportSteps": "가져오기 단계 저장",
     "savedImportDefault": "가져오기 - {{name}}",
@@ -2763,6 +3569,11 @@
     "savedEmpty": "저장된 내보내기가 없습니다.",
     "savedRun": "실행",
     "savedDelete": "삭제",
+    "savedExists": "같은 이름의 저장된 작업이 이미 있습니다.",
+    "savedSave": "저장",
+    "savedDescription": "설명",
+    "savedName": "이름",
+    "savedEdit": "편집",
     "fmtText": "텍스트 파일",
     "fmtExcel": "Excel 통합 문서",
     "fmtXml": "XML 파일",
@@ -2773,8 +3584,12 @@
     "noSource": "이 보고서에는 레코드 원본이 없어 내보낼 항목이 없습니다.",
     "selectObject": "먼저 탐색 창에서 테이블 또는 쿼리를 선택하십시오.",
     "summary": "{{text}}",
-    "done_other": "레코드 {{count}}개를 내보냈습니다.",
+    "done_other": "레코드 {{formatted}}개를 내보냈습니다.",
     "warnUnmappable_other": "선택한 인코딩에 없는 문자 {{count}}개를 “?”로 바꿨습니다.",
+    "warnRemoved_other": "XML이 담을 수 없는 제어 문자 {{count}}개를 제외했습니다.",
+    "warnRenamed": "형식에 맞게 변경된 필드 이름: {{count}}개.",
+    "warnTimes": "삭제된 시간 (dBASE 날짜에는 시간이 없습니다): {{count}}개.",
+    "warnRounded": "반올림되었거나 비워진 숫자 (필드에 비해 너무 김): {{count}}개.",
     "warnAmbiguous_other": "텍스트 한정자 없이 구분 기호나 줄 바꿈이 포함된 값이 {{count}}개 있어 파일을 다시 읽을 때 잘못 읽힐 수 있습니다.",
     "truncated_other": "텍스트 {{count}}개가 32,767자(Excel 셀의 제한)보다 길어 잘렸습니다.",
     "tooManyRows": "Excel에는 데이터 행을 최대 {{limit}}개까지 넣을 수 있지만 이 원본에는 더 많습니다. 텍스트 파일로 내보내거나 먼저 필터링하십시오.",
@@ -2785,6 +3600,8 @@
       "semicolon": "세미콜론(S)",
       "tab": "탭(T)",
       "pipe": "세로 막대",
+      "protectFormulas": "스프레드시트가 수식으로 실행할 수 있는 텍스트를 보호합니다(앞에 작은따옴표를 붙입니다)",
+      "protectFormulasHint": "다른 사람이 Excel에서 파일을 열 경우 선택합니다.",
       "qualifier": "텍스트 묶음 기호(Q)",
       "qualifierNone": "(없음)",
       "header": "첫 행에 필드 이름 포함(R)",
@@ -2820,11 +3637,13 @@
   "tableFields": {
     "calculatedLabel": "\"{{field}}\"의 식 (계산 필드, 비어 있으면 저장 필드)",
     "newField": "필드",
+    "renameFieldTitle": "필드 이름 바꾸기",
+    "renameFieldLabel": "필드 이름:",
+    "renameFieldEmpty": "필드에는 이름이 필요합니다.",
     "newTable": "테이블",
     "designOpen": "테이블 \"{{name}}\"이(가) 디자인 보기에서 열려 있습니다. 여기서 필드를 변경하기 전에 닫거나 저장하십시오.",
     "confirmDeleteTitle": "필드 삭제",
     "confirmDelete": "필드 \"{{name}}\"과(와) 모든 데이터를 영구적으로 삭제하시겠습니까?",
-    "moreFields": "추가 필드",
     "nameCaptionTitle": "필드 속성 입력",
     "name": "이름",
     "caption": "캡션(N)",
@@ -2852,8 +3671,130 @@
     "title": "압축 및 복구",
     "done": "데이터베이스를 압축했습니다: {{before}} → {{after}}. 백업: {{backup}}",
     "repaired": "데이터베이스를 압축했습니다: {{before}} → {{after}}. 백업: {{backup}}\n무결성 검사에서 발견된 문제 {{count}}개를 복구했습니다:\n{{problems}}",
-    "corrupt": "데이터베이스가 손상되어 복구할 수 없습니다. 원본 파일은 변경되지 않았습니다.\n발견된 문제:\n{{problems}}\n백업: {{backup}}",
+    "corrupt": "데이터베이스가 손상되어 압축할 수 없습니다. 원본 파일은 변경되지 않았습니다.\n발견된 문제:\n{{problems}}\n백업: {{backup}}\nBaseCraft는 읽을 수 있는 것을 새 데이터베이스에 저장하고 손실된 것을 알려 줄 수 있습니다. 지금 실행하시겠습니까?",
     "more": "… 외 {{count}}개"
+  },
+  "repair": {
+    "doneRebuilt": "손실된 데이터는 없지만 파일의 일부를 다시 만들었습니다(아래 목록). 새 데이터베이스: {{target}}",
+    "title": "데이터베이스 복구",
+    "offer": "데이터베이스 \"{{name}}\"이(가) 손상되었습니다. BaseCraft는 읽을 수 있는 모든 것을 새 데이터베이스에 저장하고 무엇이 손실되었는지 정확히 알려 줍니다. 손상된 파일은 변경되지 않습니다. 읽을 수 있는 것을 저장하시겠습니까?",
+    "working": "읽을 수 있는 것을 저장하는 중…",
+    "errorsTable": "복구 오류",
+    "reportTitle": "복구 보고서",
+    "doneComplete": "모두 읽을 수 있었습니다. 새 데이터베이스는 완전한 복사본입니다: {{target}}",
+    "doneLost": "데이터베이스를 완전히 복구하지 못했습니다. 일부 데이터가 손실되었습니다(아래 목록). 손상된 파일은 변경되지 않았습니다. 새 데이터베이스: {{target}}",
+    "colTable": "테이블",
+    "colSaved": "저장된 행",
+    "colLost": "손실된 행",
+    "lostUnknown": "알 수 없음(행 번호 {{where}})",
+    "objects": "저장된 개체: {{objects}}. 저장된 그림: {{pictures}}.",
+    "problems": "손실되었거나 변경된 항목",
+    "openNow": "새 데이터베이스를 지금 열까요?",
+    "entry": {
+      "sourceCheck": "손상된 파일의 무결성 검사에서 문제가 발견되었습니다. 인덱스로 확인할 수 없는 경우 손상된 영역에서 읽은 행은 테이블 본래의 행과 구별할 수 없습니다.",
+      "typesMayChange": "일부 테이블의 디자인이 손실되어 열 형식을 데이터에서 추측했습니다. 형식이 바뀌었을 수 있습니다.",
+      "walRecovered": "파일 옆에서 선행 기록 로그가 발견되어 복사본에 적용했습니다.",
+      "journalIgnored": "파일 옆에서 \"{{detail}}\"이(가) 발견되었지만 이 파일의 것이 아니거나 손상되어 무시했습니다. 일부 값이 마지막으로 확정된 값이 아닐 수 있습니다.",
+      "journalRolledBack": "파일 옆에서 완료되지 않은 변경의 저널이 발견되었습니다. 데이터베이스를 열 때처럼 복사본에서 해당 변경을 취소했습니다.",
+      "rowRejected": "테이블 \"{{name}}\": {{n}}번 행은 테이블에 맞지 않아({{why}}) 저장하지 않았습니다. 내용: {{detail}}",
+      "tableUnreadable": "테이블 \"{{name}}\": 읽을 수 없어 행이 하나도 저장되지 않았습니다.",
+      "rowsLost": "테이블 \"{{name}}\": {{count}}개 행이 손실되었습니다(행 번호 {{where}}). {{saved}}개 행을 저장했습니다.",
+      "rowsLostRange": "테이블 \"{{name}}\": 일부 행이 손실되었으며 개수는 알 수 없습니다(행 번호 {{where}}). {{saved}}개 행을 저장했습니다.",
+      "rowsRefused": "테이블 \"{{name}}\": {{count}}개 행을 읽었지만 테이블 규칙에 의해 거부되었습니다.",
+      "rowsSuspect": "테이블 \"{{name}}\": {{count}}개 행이 손상된 것으로 보이는 값과 함께 저장되었습니다(행 번호 {{where}}).",
+      "objectLost": "{{kind}} \"{{name}}\"을(를) 읽을 수 없어 저장하지 못했습니다.",
+      "objectsLost": "\"{{kind}}\" 종류의 일부 개체를 읽을 수 없으며 이름도 손실되었습니다.",
+      "headerRebuilt": "파일 헤더가 손상되어 다시 만들었습니다.",
+      "schemaScanned": "테이블 목록을 읽을 수 없어 파일을 검색하여 다시 만들었습니다.",
+      "tableFromDesign": "테이블 \"{{name}}\": 정의가 손실되어 BaseCraft가 보관한 디자인으로 다시 만들었습니다.",
+      "tableNotLocated": "테이블 \"{{name}}\": 파일에서 행을 찾을 수 없어 손실되었습니다.",
+      "indexNotRebuilt": "테이블 \"{{name}}\": 인덱스를 다시 만들 수 없었습니다({{detail}}).",
+      "orphans": "테이블 \"{{name}}\": {{n}}개 행이 손실된 \"{{detail}}\"의 행을 참조합니다. 행은 유지되었습니다.",
+      "attachmentsEmptied": "테이블 \"{{name}}\": {{n}}개 첨부 파일 셀이 손실된 파일을 가리켜 비웠습니다.",
+      "metaLost": "데이터베이스 속성이 손실되어 기본값으로 돌아갔습니다.",
+      "designRebuilt": "필드 설명 {{n}}개가 손실되어 테이블에서 다시 만들었습니다.",
+      "relationDowngraded": "관계의 참조 무결성이 손실되었습니다: {{detail}}"
+    },
+    "kind": {
+      "query": "쿼리",
+      "form": "양식",
+      "report": "보고서",
+      "macro": "매크로",
+      "module": "모듈",
+      "picture": "그림",
+      "attachment": "첨부 파일",
+      "table": "테이블",
+      "relation": "관계",
+      "link": "연결",
+      "source": "원본"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}} \"{{name}}\"",
+    "importTitle": "개체 가져오기",
+    "exportTitle": "개체 내보내기",
+    "source": "원본: {{file}}",
+    "target": "대상: {{file}}",
+    "tab": {
+      "tables": "테이블",
+      "queries": "쿼리",
+      "forms": "양식",
+      "reports": "보고서",
+      "macros": "매크로",
+      "modules": "모듈"
+    },
+    "selectAll": "모두 선택",
+    "deselectAll": "모두 선택 취소",
+    "options": "옵션",
+    "optRelations": "관계",
+    "optTables": "테이블",
+    "optDefData": "정의 및 데이터",
+    "optDefOnly": "정의만",
+    "optQueries": "쿼리",
+    "optAsQueries": "쿼리로",
+    "optAsTables": "테이블로",
+    "optGroups": "탐색 창 그룹",
+    "empty": "이 탭에는 아무것도 없습니다.",
+    "linked": "연결된 테이블 \"{{name}}\"은(는) 표시되지 않습니다. 이 데이터베이스의 데이터가 아니라 파일을 가리킵니다.",
+    "unsupported": "테이블 \"{{name}}\"은(는) BaseCraft에서 복사할 수 없습니다.",
+    "upgraded": "이 데이터베이스는 이전 형식입니다. 업그레이드된 복사본을 통해 읽으며 파일 자체는 변경되지 않습니다.",
+    "needsTitle": "필요한 개체",
+    "needsQuestion": "선택한 개체는 대상 데이터베이스에는 없고 원본에는 있는 다른 개체를 사용합니다: {{list}}. 이것들도 복사하시겠습니까?",
+    "resultTitle": "복사된 개체",
+    "resultSummary": "복사된 개체: {{count}}.",
+    "busy": "복사하는 중…",
+    "line": {
+      "renamed": "{{kind}} \"{{name}}\"을(를) \"{{as}}\"(으)로 복사했습니다. 이름이 이미 사용 중이었습니다.",
+      "tableUnsupported": "테이블 \"{{name}}\"은(는) 복사할 수 없습니다.",
+      "nameInvalid": "{{kind}} \"{{name}}\"의 이름을 BaseCraft에서 사용할 수 없어 복사하지 않았습니다.",
+      "objectInvalid": "{{kind}} \"{{name}}\"을(를) 읽을 수 없어 복사하지 않았습니다.",
+      "rowsRefused": "테이블 \"{{name}}\": {{n}}개 행이 테이블 규칙에 의해 거부되어 복사되지 않았습니다.",
+      "relationCopied": "관계 \"{{name}}\"을(를) 복사했습니다.",
+      "relationSkipped": "관계 \"{{name}}\"을(를) 복사하지 않았습니다({{detail}}).",
+      "needsMissing": "{{kind}} \"{{name}}\"은(는) 대상 데이터베이스에 없는 {{what}}을(를) 사용합니다.",
+      "pictureCopied": "갤러리의 그림 \"{{name}}\"을(를) 복사했습니다.",
+      "pictureRenamed": "갤러리의 그림 \"{{name}}\"을(를) \"{{as}}\"(으)로 복사했습니다. 대상에 같은 이름의 다른 그림이 있습니다.",
+      "pictureMissing": "{{kind}} \"{{name}}\"은(는) 원본에 없는 그림 \"{{detail}}\"을(를) 사용합니다.",
+      "themeCarried": "{{kind}} \"{{name}}\"은(는) 자기 데이터베이스의 테마 \"{{detail}}\"을(를) 유지합니다.",
+      "groupCopied": "탐색 창 그룹 \"{{name}}\"을(를) 복사했습니다.",
+      "notFound": "{{kind}} \"{{name}}\"은(는) 더 이상 원본에 없습니다.",
+      "companion": "테이블 \"{{name}}\"은(는) 다중값 필드의 값을 담고 있어 상위 테이블과 함께 복사했습니다."
+    },
+    "kind": {
+      "table": "테이블",
+      "query": "쿼리",
+      "form": "양식",
+      "report": "보고서",
+      "macro": "매크로",
+      "module": "모듈",
+      "picture": "그림"
+    },
+    "queryNotRun": {
+      "tooLarge": "쿼리 \"{{name}}\"은(는) 복사에서 처리할 수 있는 행 수(100만)를 넘어 테이블로 일부만 유지했습니다.",
+      "parameters": "쿼리 \"{{name}}\"은(는) 매개 변수를 요구하므로 테이블로 유지하지 않았습니다.",
+      "passThrough": "쿼리 \"{{name}}\"은(는) 통과 쿼리이므로 테이블로 유지하지 않았습니다(여기서는 실행하지 않음).",
+      "invalid": "쿼리 \"{{name}}\"은(는) 실행할 수 없어 테이블로 유지하지 않았습니다."
+    }
   },
   "split": {
     "title": "데이터베이스 분할",
@@ -2898,6 +3839,7 @@
       "frontEndOnly": "응용 프로그램만 적용(서버는 적용하지 않음)",
       "rule": "{{name}}: {{what}}",
       "approximated": "서버에 다른 형식으로 저장됨",
+      "textKey": "Access와 같은 텍스트 키(대소문자, 악센트, 끝 공백, ß/ss는 같은 키): BaseCraft만 검사하며 서버는 자체 방식으로 비교합니다",
       "approx": "{{name}}: {{type}}",
       "queries": "서버가 거부하는 쿼리",
       "query": "{{name}}: {{error}}",
@@ -2936,6 +3878,33 @@
     "badName": "모듈 이름은 Python 이름이어야 합니다. 문자, 숫자, _ 만 사용할 수 있고 숫자로 시작할 수 없으며 Python 예약어도 안 됩니다.",
     "syntaxError": "구문 오류, {{line}}번째 줄: {{message}}",
     "exportsUnavailable": "모듈은 저장되었지만 함수를 읽을 수 없습니다: Python이 시작되지 않았습니다.",
+    "findMatchCase": "대/소문자 구분",
+    "findWholeWord": "전체 단어",
+    "findConfirm": "모듈 {{modules}}개의 {{count}}개 항목을 바꾸시겠습니까? 한꺼번에 실행 취소할 수 있습니다.",
+    "findUndo": "모두 바꾸기 실행 취소",
+    "findUndone": "실행 취소됨: 모듈 {{modules}}개를 복원했습니다.",
+    "findFailed": "저장하지 못함: {{names}}.",
+    "procedures": "프로시저",
+    "declarations": "(선언)",
+    "runTitle": "프로시저 실행",
+    "runPick": "실행할 프로시저:",
+    "runNone": "이 모듈에는 인수 없이 실행할 수 있는 프로시저가 없습니다. 추가하거나 직접 실행 창에서 함수를 호출하십시오.",
+    "runEnded": "{{name}}이(가) 끝났습니다.",
+    "runReturned": "{{name}}이(가) {{value}}을(를) 반환했습니다.",
+    "variables": "변수: {{vars}}",
+    "compileTitle": "컴파일",
+    "compileOk": "확인한 모듈: {{count}}개. 오류가 없습니다.",
+    "compileErrors": "확인한 모듈: {{count}}개. 발견된 오류:",
+    "compileGo": "첫 번째 오류로 이동",
+    "findTitle": "모든 모듈에서 찾기",
+    "findWhat": "찾을 내용",
+    "findWith": "바꿀 내용",
+    "findGo": "찾기",
+    "findReplaceAll": "모두 바꾸기",
+    "findNone": "일치하는 항목이 없습니다.",
+    "findCount": "일치 항목: {{count}}개. 모듈: {{modules}}개.",
+    "findReplaced": "바꾼 항목: {{count}}개. 변경한 모듈: {{modules}}개.",
+    "findSkipped": "변경하지 않음(편집기에서 열려 있음): {{names}}. 저장하고 닫은 다음 다시 바꾸십시오.",
     "convertVba": { "title": "VBA를 Python으로 변환", "confirm": "주석 처리된 VBA가 Python으로 바뀝니다. 편집기에서 Ctrl+Z로 실행 취소할 수 있습니다.", "confirmSaved": "주석 처리된 VBA가 Python으로 바뀝니다.", "notCommented": "이 모듈은 편집되었습니다. 수정하지 않은 가져온 VBA 모듈만 변환할 수 있습니다.", "changed": "변환 중에 모듈이 변경되어 아무것도 바뀌지 않았습니다. 명령을 다시 실행하세요." },
     "saveFirstTitle": "모듈 저장",
     "saveFirst": "모듈 '{{name}}'의 변경 내용을 저장하시겠습니까?"
@@ -2955,7 +3924,14 @@
     "nameLabel": "매크로 이름",
     "nameExists": "이 이름의 명명된 매크로가 이미 있습니다.",
     "deleteAsk": "'{{table}}'의 데이터 매크로 '{{name}}'을(를) 삭제하시겠습니까?",
-    "saveFailed": "데이터 매크로를 저장할 수 없습니다:\n{{detail}}"
+    "saveFailed": "데이터 매크로를 저장할 수 없습니다:\n{{detail}}",
+    "params": "매개 변수…",
+    "paramsTitle": "“{{name}}”의 매개 변수",
+    "noParams": "매개 변수가 없습니다.",
+    "paramName": "매개 변수 이름",
+    "paramDescription": "설명",
+    "paramAdd": "매개 변수 추가",
+    "paramRemove": "제거"
   },
   "macro": {
     "convert": {
@@ -3007,6 +3983,7 @@
       "EMailDatabaseObject": "데이터베이스개체메일보내기",
       "FindRecord": "레코드찾기",
       "GoToControl": "컨트롤로이동",
+      "GoToPage": "페이지로 이동",
       "GoToRecord": "레코드로이동",
       "RefreshRecord": "레코드새로고침",
       "Requery": "다시쿼리",
@@ -3015,7 +3992,41 @@
       "SetProperty": "속성설정",
       "SetValue": "값설정",
       "ShowAllRecords": "모든레코드표시",
-      "UndoRecord": "레코드실행취소"
+      "UndoRecord": "레코드실행취소",
+      "CopyObject": "개체복사",
+      "DeleteObject": "개체삭제",
+      "DisplayHourglassPointer": "모래시계포인터표시",
+      "Echo": "에코",
+      "FindNextRecord": "다음레코드찾기",
+      "ImportExportSpreadsheet": "스프레드시트가져오기내보내기",
+      "LockNavigationPane": "탐색창잠금",
+      "MaximizeWindow": "창최대화",
+      "MinimizeWindow": "창최소화",
+      "MoveAndSizeWindow": "창이동및크기조정",
+      "NavigateTo": "탐색이동",
+      "OpenModule": "모듈열기",
+      "PrintObject": "개체인쇄",
+      "PrintOut": "인쇄",
+      "PrintPreview": "인쇄미리보기",
+      "RemoveFilterSort": "필터정렬제거",
+      "RenameObject": "개체이름바꾸기",
+      "RepaintObject": "개체다시그리기",
+      "RestoreWindow": "창복원",
+      "SaveObject": "개체저장",
+      "SelectObject": "개체선택",
+      "SetFilter": "필터설정",
+      "SetOrderBy": "정렬기준설정",
+      "SingleStep": "단계실행",
+      "ImportExportText": "텍스트가져오기내보내기",
+      "RunSavedImportExport": "저장된가져오기내보내기실행",
+      "SetDisplayedCategories": "표시범주설정",
+      "CancelRecordChange": "레코드 변경 취소",
+      "EditRecord": "레코드 편집",
+      "ExitForEachRecord": "ForEachRecord 종료",
+      "ForEachRecord": "각 레코드",
+      "LogEvent": "이벤트 로그 기록",
+      "LookUpRecord": "레코드 조회",
+      "SetReturnVar": "반환 값 설정"
     },
     "arg": {
       "Values": "값 (필드 = 식, 한 줄에 하나)",
@@ -3051,6 +4062,7 @@
       "OnlyCurrentField": "현재 필드만 검색",
       "FindFirst": "처음부터 찾기",
       "ControlName": "컨트롤 이름",
+      "PageNumber": "페이지 번호",
       "Command": "명령(C)",
       "OutputFormat": "출력 형식",
       "OutputFile": "출력 파일",
@@ -3064,7 +4076,42 @@
       "Property": "속성",
       "Value": "값",
       "Item": "항목",
-      "WindowMode": "창 모드"
+      "WindowMode": "창 모드",
+      "HourglassOn": "모래시계 켜기",
+      "EchoOn": "에코 켜기",
+      "StatusBarText": "상태 표시줄 텍스트",
+      "Right": "오른쪽",
+      "Down": "아래",
+      "Width": "너비",
+      "Height": "높이",
+      "OrderBy": "정렬 기준",
+      "InDatabaseWindow": "탐색 창에서",
+      "SourceObjectType": "원본 개체 형식",
+      "SourceObjectName": "원본 개체 이름",
+      "DestinationDatabase": "대상 데이터베이스",
+      "NewName": "새 이름",
+      "OldName": "이전 이름",
+      "ModuleName": "모듈 이름",
+      "ProcedureName": "프로시저 이름",
+      "TransferType": "전송 형식",
+      "SpreadsheetType": "스프레드시트 형식",
+      "FileName": "파일 이름",
+      "HasFieldNames": "필드 이름 포함",
+      "PrintRange": "인쇄 범위",
+      "PageFrom": "시작 페이지",
+      "PageTo": "끝 페이지",
+      "PrintQuality": "인쇄 품질",
+      "Copies": "매수",
+      "CollateCopies": "한 부씩 인쇄",
+      "Category": "범주",
+      "Group": "그룹",
+      "Lock": "잠금",
+      "SpecificationName": "사양 이름",
+      "SavedImportExportName": "저장된 가져오기/내보내기 이름",
+      "Show": "표시",
+      "Alias": "별칭",
+      "Parameters": "매개 변수 (이름 = 식, 한 줄에 하나)",
+      "Description": "설명"
     },
     "argValue": {
       "View": {
@@ -3114,7 +4161,17 @@
         "copy": "복사",
         "paste": "붙여넣기",
         "print": "인쇄",
-        "printSelection": "선택 영역 인쇄"
+        "printSelection": "선택 영역 인쇄",
+        "undo": "실행 취소",
+        "saveRecord": "레코드 저장",
+        "deleteRecord": "레코드 삭제",
+        "removeFilterSort": "필터/정렬 제거",
+        "findNext": "다음 찾기",
+        "goToFirst": "첫째 레코드로 이동",
+        "goToLast": "마지막 레코드로 이동",
+        "goToNext": "다음 레코드로 이동",
+        "goToPrevious": "이전 레코드로 이동",
+        "goToNew": "새 레코드로 이동"
       },
       "Record": {
         "previous": "이전",
@@ -3162,7 +4219,19 @@
       "WindowMode": {
         "normal": "보통",
         "dialog": "대화 상자"
-      }
+      },
+      "HourglassOn": {"yes": "예", "no": "아니요"},
+      "EchoOn": {"yes": "예", "no": "아니요"},
+      "InDatabaseWindow": {"yes": "예", "no": "아니요"},
+      "HasFieldNames": {"yes": "예", "no": "아니요"},
+      "CollateCopies": {"yes": "예", "no": "아니요"},
+      "Lock": {"yes": "예", "no": "아니요"},
+      "TransferType": {"export": "내보내기", "import": "가져오기"},
+      "SpreadsheetType": {"excel": "Excel 통합 문서 (*.xlsx)"},
+      "PrintRange": {"all": "모두", "selection": "선택 영역", "pages": "페이지"},
+      "PrintQuality": {"high": "높음", "medium": "중간", "low": "낮음", "draft": "초안"},
+      "SourceObjectType": {"empty": "(활성 창)", "table": "테이블", "query": "쿼리", "form": "양식", "report": "보고서", "macro": "매크로"},
+      "Show": {"yes": "예", "no": "아니요"}
     },
     "category": {
       "dataMacro": "데이터 매크로 작업",
@@ -3219,7 +4288,20 @@
       "folderMissing": "출력 파일의 폴더가 없습니다.",
       "writeFailed": "출력 파일을 쓸 수 없습니다. 다른 프로그램에서 열려 있을 수 있습니다.",
       "mailUnavailable": "메일 프로그램을 열 수 없습니다. PDF는 표시된 폴더에 있습니다.",
-      "readOnly": "양식 또는 레코드가 읽기 전용입니다."
+      "readOnly": "양식 또는 레코드가 읽기 전용입니다.",
+      "notFoundForm": "양식 이름 \"{{name}}\"의 철자가 틀렸거나 존재하지 않는 양식을 참조합니다.",
+      "notFoundReport": "속성 시트 또는 매크로에 입력한 보고서 이름 \"{{name}}\"의 철자가 틀렸거나 존재하지 않는 보고서를 참조합니다.",
+      "notAvailable": "명령 또는 동작 \"{{action}}\"은(는) 지금 사용할 수 없습니다.",
+      "noRecordForm": "디자인 보기에서는 GoToRecord 또는 SearchForRecord 동작을 사용할 수 없습니다.",
+      "repeatCount": "반복 횟수 인수의 값은 0보다 커야 합니다.",
+      "unknownFilterField": "데이터베이스 엔진이 \"{{name}}\"을(를) 올바른 필드 이름이나 식으로 인식하지 못합니다.",
+      "expr": {"divByZero": "0으로 나누기", "overflow": "오버플로", "typeMismatch": "형식이 일치하지 않습니다", "badArgument": "프로시저 호출 또는 인수가 잘못되었습니다", "unknownField": "식이 존재하지 않는 필드, 컨트롤 또는 함수를 참조합니다.", "unknownFunction": "식이 존재하지 않는 필드, 컨트롤 또는 함수를 참조합니다."},
+      "objectNotOpen": "개체 \"{{name}}\"이(가) 열려 있지 않습니다.",
+      "objectInUseDelete": "데이터베이스 개체 \"{{name}}\"이(가) 열려 있는 동안에는 삭제할 수 없습니다.",
+      "objectInUseRename": "데이터베이스 개체 \"{{name}}\"이(가) 열려 있는 동안에는 이름을 바꿀 수 없습니다.",
+      "fileNotFound": "파일 \"{{name}}\"을(를) 찾을 수 없습니다.",
+      "busy": "다른 가져오기 또는 내보내기가 실행 중입니다. 끝난 후 다시 시도하십시오.",
+      "atLeastOneValue": "인수 하나 이상에 값을 입력해야 합니다."
     },
     "findRecord": {
       "notFound": "검색 항목을 찾을 수 없습니다."
@@ -3238,6 +4320,7 @@
     "saveFirstTitle": "매크로 저장",
     "saveFirst": "매크로 '{{name}}'의 변경 내용을 저장하시겠습니까?",
     "issues": "매크로를 저장할 수 없습니다:\n{{list}}",
+    "dataProblem": {"shape":"정의가 올바르지 않습니다","unknownAction":"이 동작은 여기서 사용할 수 없습니다","badExpression":"식을 읽을 수 없습니다","badCondition":"조건을 읽을 수 없습니다","setFieldPlace":"SetField는 CreateRecord 또는 EditRecord 안에서만(또는 변경 전의 최상위에서) 동작합니다","needsRecord":"LookUpRecord 또는 ForEachRecord 안에 있어야 합니다","needsForEach":"ForEachRecord 안에 있어야 합니다","needsWriter":"CreateRecord 또는 EditRecord 안에서만 동작합니다","createInForEach":"CreateRecord는 ForEachRecord 안에서 사용할 수 없습니다","noStatements":"이 동작에는 문을 넣을 수 없습니다","noGroup":"데이터 매크로에는 그룹이 없습니다","sameParam":"두 매개 변수의 이름이 같습니다","at":"{{what}} (위치 {{place}}): {{reason}}","ifBlock":"If"},
     "issue": {
       "shape": "{{path}}: 정의가 올바르지 않습니다",
       "tooMany": "{{path}}: 항목이 너무 많습니다(최대 10,000개)",
@@ -3268,7 +4351,9 @@
       "title": "함수 카탈로그",
       "search": "검색",
       "flow": "프로그램 흐름"
-    }
+    },
+    "duplicate": "복제",
+    "paste": {"tooMany": "텍스트에 {{max}}개가 넘는 블록이 있어 붙여넣지 않았습니다.", "badReference": "텍스트에 문자가 아닌 문자 참조가 있어 붙여넣지 않았습니다."}
   },
   "options": {
     "qat": {
@@ -3279,12 +4364,12 @@
       "up": "위로 이동",
       "down": "아래로 이동",
       "reset": "원래대로",
+      "full": "빠른 실행 도구 모음에는 명령을 최대 30개까지 넣을 수 있습니다. 다른 명령을 추가하려면 하나를 제거하세요.",
       "current": "도구 모음의 명령"
     },
     "trust": {
       "header": "보안 센터: 이 컴퓨터가 데이터베이스의 활성 콘텐츠를 신뢰하는 위치입니다.",
       "locations": "신뢰할 수 있는 위치",
-      "locationsNote": "관리자가 시스템 파일에서 설정하며 BaseCraft는 읽기만 합니다.",
       "none": "신뢰할 수 있는 위치가 없습니다.",
       "subfolders": "하위 폴더 포함",
       "approvalsTitle": "승인",
@@ -3479,6 +4564,13 @@
       "header": "{{product}}에서 데이터시트의 모양을 사용자 지정합니다.",
       "gridSection": "눈금선 및 셀 효과",
       "defaultCellEffect": "기본 셀 효과",
+      "defaultFontName": "글꼴:",
+      "autoColor": "자동",
+      "colorsSection": "기본 색",
+      "defFontColor": "글꼴 색:",
+      "defBackColor": "배경색:",
+      "defAltBackColor": "대체 배경색:",
+      "defGridColor": "눈금선 색:",
       "gridlines": "기본 눈금선 표시",
       "horizontal": "가로",
       "vertical": "세로",
@@ -3499,7 +4591,13 @@
         "800": "매우 굵게",
         "900": "가장 굵게"
       }
-    }
+    },
+    "refusedRange": "{{min}}에서 {{max}} 사이의 값을 입력하세요.",
+    "refusedNumber": "숫자를 입력하세요.",
+    "refusedFolder": "드라이브 문자(C:\\…) 또는 네트워크 이름(\\\\서버\\…)으로 시작하는 폴더의 전체 경로를 입력하세요. 상대 경로는 사용할 수 없습니다.",
+    "refusedFontName": "글꼴 이름은 1~64자이며 다음 문자를 포함할 수 없습니다: \" \\ ; { } < >.",
+    "refusedText": "이 텍스트가 너무 길거나(최대 255자) 제어 문자를 포함하고 있습니다.",
+    "refusedTemplate": "서식 파일 이름은 64자 이내이며 제어 문자를 포함할 수 없습니다."
   },
   "startup": {
     "formNotFound": "표시 양식 “{{name}}”을(를) 찾을 수 없습니다."
@@ -3553,14 +4651,18 @@
         "codeNotLoaded": "“{{object}}”: Access가 VBA 코드를 받아들이지 않았습니다({{reason}}).",
         "designPropertyNotCarried": "“{{object}}”: {{part}} 속성을 옮기지 못했습니다({{reason}}).",
         "embeddedActionNotCarried": "“{{object}}”, {{event}}: {{part}} 동작에 해당하는 Access 동작이 없어 주석으로 남겼습니다.",
+        "multiValuesNotCarried": "“{{object}}”: 컨트롤 “{{part}}”에는 테이블 “{{reason}}”에 보관된 여러 값이 있습니다. 값 없이 바인딩되지 않은 콤보 상자로 내보냅니다.",
         "eventMacroMissing": "“{{object}}”, {{part}}: 이벤트가 가리키는 매크로를 내보내지 못했습니다. 그대로 기록했습니다.",
-        "expressionRisky": "“{{object}}”: 식이 {{part}}을(를) 호출합니다. 파일을 신뢰하기 전에 검토하십시오. Access는 신뢰할 수 있는 위치에서만 실행합니다."
+        "expressionRisky": "“{{object}}”: 식이 {{part}}을(를) 호출합니다. 파일을 신뢰하기 전에 검토하십시오. Access는 신뢰할 수 있는 위치에서만 실행합니다.",
+        "dataMacrosExported": "테이블 “{{object}}”의 데이터 매크로를 내보냈습니다.",
+        "dataMacrosNotExported": "테이블 “{{object}}”의 데이터 매크로: {{part}}을(를) 내보내지 않았습니다({{reason}})."
       },
       "reason": {
         "refused": "Access가 거부했습니다",
         "name": "Access에서 허용되지 않는 이름입니다",
         "unreadable": "읽을 수 없습니다",
         "noCredentials": "서버의 암호가 저장되어 있지 않습니다",
+        "contentDisabled": "다른 컴퓨터에 있는 파일이며 데이터베이스의 콘텐츠가 사용하도록 설정되어 있지 않습니다",
         "basecraft": "Access가 읽을 수 없는 BaseCraft 파일에 연결되어 있습니다",
         "sqlite": "Access가 읽을 수 없는 SQLite 파일에 연결되어 있습니다",
         "textSpec": "텍스트 파일의 가져오기 사양은 옮기지 않습니다",
@@ -3594,6 +4696,7 @@
       "ok": "가져오기",
       "done": "가져온 테이블: {{names}}.",
       "skippedInline": "가져오지 않는 열: {{names}}",
+      "counts": "{{table}}: 읽은 행 {{read}}, 쓴 행 {{rows}}, 거부된 행 {{refused}}, 비워 두거나 잘라 낸 값 {{changed}}.",
 
       "skipped": "가져오지 않은 열({{table}}): {{names}}."
     },
@@ -3602,6 +4705,7 @@
     "access": {
       "title": "Access에서 가져오기",
       "fileOnly": "모든 것을 파일 자체에서 읽습니다: 테이블과 해당 데이터, 키, 인덱스, 필드 규칙, 양식, 보고서, 매크로, 모듈. Access 97 형식으로 저장된 파일은 이 방법으로는 키, 인덱스, 필드 규칙을 얻을 수 없습니다. 이 경우에는 Microsoft Access(Access가 설치된 Windows) 또는 그런 PC에서 가져올 때 유지한(“내보내기 폴더 유지”) 내보내기 폴더를 사용하세요.",
+      "noTables": "이 Access 파일에는 가져올 테이블이 없습니다.",
       "linked": "이 파일의 연결된 테이블은 제공되지 않습니다: {{names}}.",
       "warnSize": "이 파일이 커서 가져오는 데 시간이 걸릴 수 있습니다.",
       "missingTables": "파일에 더 이상 다음이 없습니다: {{names}}. 변경된 내용이 없습니다.",
@@ -3628,6 +4732,7 @@
       "backEndRow": "백엔드 “{{name}}” (연결된 테이블 {{n}}개):",
       "backEndFound": "찾음",
       "backEndMissing": "찾을 수 없음",
+      "backEndRemote": "다른 컴퓨터에 있음(검색하지 않음)",
       "backEndLocate": "위치 지정…",
       "backEndLarge": "백엔드 “{{name}}”이(가) 1 GB를 넘습니다. 전체를 읽으므로 가져오기에 시간이 걸릴 수 있습니다.",
       "keepExport": "내보내기 폴더 유지",
@@ -3652,6 +4757,9 @@
       },
       "reason": {
         "tableNotImported": "이 관계의 테이블 하나를 가져오지 않았습니다.",
+        "required": "필드는 필수이지만 이 레코드에는 값이 없습니다.",
+        "allowZeroLength": "필드는 빈 문자열을 허용하지 않지만 이 레코드에는 빈 문자열이 있습니다.",
+        "unique": "필드는 중복 불가 인덱스가 설정되어 있지만 이 값이 여러 레코드에 있습니다.",
         "violations": "일부 레코드에 주 테이블의 대응하는 레코드가 없습니다.",
         "defaultValue": "BaseCraft는 이 기본값을 유지할 수 없습니다.",
         "validationRule": "BaseCraft는 이 유효성 검사 규칙을 유지할 수 없습니다.",
@@ -3680,9 +4788,21 @@
         "keyAssumed": "테이블 “{{object}}”: 일련 번호 필드 “{{part}}”을(를) 기본 키로 사용합니다.",
         "keyNotRead": "테이블 “{{object}}”: 일련 번호 필드가 없어 기본 키 없이 가져왔습니다.",
         "relationNotEnforced": "관계 “{{object}}”을(를) 참조 무결성 없이 만들었습니다. {{reason}}",
+        "valuesRewritten": "관계 “{{object}}”: 값 {{n}}개를 부모 테이블과 같게 다시 썼습니다(같은 키, 대소문자·악센트·끝 공백 차이).",
         "structureNotRead": "인덱스, 필드 규칙, 기본값, 캡션, 조회 목록은 읽지 않습니다.",
         "fieldSkipped": "테이블 “{{object}}”: 열 “{{part}}”을(를) 가져오지 않았습니다(BaseCraft가 읽지 않는 형식).",
         "valuesLost": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개가 맞지 않아 비워졌습니다.",
+        "fractionsDropped": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개의 초 미만 소수가 버려졌습니다(BaseCraft는 초 단위로 저장합니다).",
+        "filesImported": "테이블 “{{object}}”, 필드 “{{part}}”: 파일 {{n}}개를 첨부 파일로 가져왔습니다.",
+        "fieldToAttachment": "테이블 “{{object}}”, 필드 “{{part}}”: OLE 개체 필드를 첨부 파일 필드로 가져왔습니다(파일 {{n}}개).",
+        "oleKept": "테이블 “{{object}}”, 필드 “{{part}}”: OLE 개체 {{n}}개를 파일로 변환할 수 없어 .ole 파일로 그대로 보관했습니다.",
+        "fileTooLarge": "테이블 “{{object}}”, 파일 “{{part}}”을(를) 가져오지 않았습니다: {{n}}MB로, 파일당 25MB 한도를 넘습니다.",
+        "fileDamaged": "테이블 “{{object}}”, 필드 “{{part}}”: 파일 {{n}}개를 읽을 수 없어 제외했습니다.",
+        "fieldToTable": "테이블 “{{object}}”, 필드 “{{part}}”: 다중 값 필드를 테이블 “{{reason}}”(으)로 가져왔습니다. 값마다 한 행이며 관계로 “{{object}}”에 연결됩니다.",
+        "keyAdded": "테이블 “{{object}}”에 기본 키가 없어, 다중 값 필드의 값을 구분할 수 있도록 일련 번호 필드 “{{part}}”을(를) 추가했습니다.",
+        "valuesWithoutKey": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개가 키가 비어 있는 레코드에 속해 있어 레코드에 연결할 수 없으므로 가져오지 않았습니다.",
+        "valuesLeftOut": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개가 해당 테이블에 포함되지 않았습니다(필드에 맞지 않거나 같은 레코드에 이미 있습니다).",
+        "valuesUnattached": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개를 어떤 레코드에도 연결할 수 없어(사용하는 레코드가 없거나 두 레코드가 같은 값을 요구합니다) 제외했습니다.",
         "tableUnsupported": "테이블 “{{object}}”을(를) 가져오지 않았습니다. {{reason}}",
         "tableLinked": "테이블 “{{object}}”은(는) Access 파일의 연결된 테이블이므로 가져오지 않습니다.",
         "tableRelinked": "테이블 “{{object}}”을(를) {{part}}에 연결했습니다.",
@@ -3702,6 +4822,7 @@
         "queryImportedAs": "쿼리 “{{part}}”을(를) “{{object}}”(으)로 가져왔습니다.",
         "queryKeptAsText": "쿼리 “{{object}}”: SQL 텍스트로 보관했으며 실행되지 않습니다: {{reason}}.",
         "querySourceMissing": "쿼리 “{{object}}”: 원본 “{{part}}”이(가) 함께 가져오기되지 않았습니다. 읽는 대상을 확인하세요.",
+        "queryUsesMulti": "쿼리 “{{object}}”이(가) 다중 값 필드 “{{part}}”을(를) 사용하는데, 이 필드는 이제 테이블 “{{reason}}”입니다. 값을 읽으려면 해당 테이블을 조인하세요. 쿼리는 작성된 그대로 유지됩니다.",
         "queryPassThrough": "쿼리 “{{object}}”은(는) 서버({{part}})에서 실행됩니다. SQL 텍스트로 보관했으며 원본을 다시 선택해야 합니다.",
         "queryPassThroughPlain": "쿼리 “{{object}}”은(는) 서버에서 실행됩니다. SQL 텍스트로 보관했으며 원본을 다시 선택해야 합니다.",
         "querySkipped": "쿼리 “{{object}}”을(를) 가져오지 않았습니다: {{reason}}.",
@@ -3713,7 +4834,10 @@
         "designSkipped": "양식 또는 보고서 “{{object}}”을(를) 가져오지 않았습니다: {{reason}}.",
         "designPropertiesIgnored": "“{{object}}”: 옮기지 못한 속성 값 ({{n}}): {{part}}.",
         "designControlReplaced": "“{{object}}”: 컨트롤 “{{part}}”({{reason}})에 해당하는 항목이 없어 레이블로 대신합니다.",
+        "designMultiValues": "“{{object}}”: 컨트롤 “{{part}}”은(는) 이제 테이블 “{{reason}}”에 저장된 값을 확인란이 있는 콤보 상자로 표시합니다.",
+        "designMultiNoKey": "“{{object}}”: 컨트롤 “{{part}}”이(가) 다중 값 필드를 가리키지만 “{{object}}”의 원본에 레코드의 키가 없어 컨트롤을 그대로 두었습니다.",
         "designPivotChart": "“{{object}}”: 피벗 차트 보기가 차트 컨트롤({{part}})로 바뀌었습니다. 옮겨지지 않은 항목: {{reason}}.",
+        "designModernChart": "“{{object}}”: 최신 차트가 차트 컨트롤({{part}})로 바뀌었습니다. 옮겨지지 않은 항목: {{reason}}.",
         "designPivotChartNotRead": "“{{object}}”: 피벗 차트 보기를 읽을 수 없어 차트를 가져오지 않았습니다.",
         "pivotLost_otherType": "차트 종류 {{a}} (묶은 세로 막대형 차트로 대체)",
         "pivotLost_combined": "콤보 차트의 다른 차트 종류",
@@ -3724,6 +4848,9 @@
         "pivotLost_filters": "필터 필드(차트는 모든 레코드를 표시)",
         "pivotLost_yearsAdded": "모든 연도의 월과 분기를 합산(차트는 연도와 월로 그룹화)",
         "pivotLost_style": "차트의 색, 글꼴, 축 서식, 제목",
+        "pivotLost_seriesFormat": "계열의 색, 데이터 레이블, 추세선",
+        "pivotLost_distinct": "고유 개수 (대신 합계)",
+        "pivotLost_units": "축의 표시 단위({{a}})",
         "pivotLost_total": "{{a}} 요약(합계로 대체)",
         "pivotLost_dataNoField": "원본 필드가 없는 데이터 필드",
         "pivotLost_rawPoints": "요약값(점은 레코드 자체)",
@@ -3772,7 +4899,17 @@
         "propertyDroppedTable": "테이블 “{{object}}”: 테이블 속성 하나를 가져오지 않았습니다. {{reason}}",
         "indexDropped": "테이블 “{{object}}”: 인덱스 “{{part}}”을(를) 가져오지 않았습니다(가져오지 않은 열에 걸려 있거나 BaseCraft가 거부합니다).",
         "indexDroppedTable": "테이블 “{{object}}”: 다른 인덱스를 가져오지 않았습니다(BaseCraft는 그 이상 허용하지 않습니다).",
-        "structureNotReadTable": "테이블 “{{object}}”: 구조를 적용할 수 없었습니다. 인덱스, 필드 규칙, 기본값, 캡션, 조회 목록은 읽지 않습니다."
+        "structureNotReadTable": "테이블 “{{object}}”: 구조를 적용할 수 없었습니다. 인덱스, 필드 규칙, 기본값, 캡션, 조회 목록은 읽지 않습니다.",
+        "dataMacrosImported": "테이블 “{{object}}”: 데이터 매크로를 가져왔습니다({{n}}).",
+        "dataMacrosNotImported": "테이블 “{{object}}”: 데이터 매크로 {{part}}을(를) 가져오지 않았습니다({{reason}}).",
+        "dataMacroActionLeft": "테이블 “{{object}}”: {{part}} 동작은 여기에 없어 주석으로 남겼습니다.",
+        "propertyRelaxed": "테이블 “{{object}}”, 필드 “{{part}}”: 파일의 레코드 {{n}}이(가) 필드의 속성과 맞지 않습니다. {{reason}} 테이블이 기본 키, 인덱스, 규칙, 캡션을 유지하도록 이 속성은 완화되었습니다. 레코드를 수정한 다음 속성을 다시 설정하세요.",
+        "currencyRounded": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개의 마지막 소수 자릿수가 사라졌습니다. 통화 필드는 유효 숫자 약 15자리를 유지하는 숫자로 저장됩니다.",
+        "hyperlinkKept": "테이블 “{{object}}”, 필드 “{{part}}”: 하이퍼링크 필드를 긴 텍스트로 가져왔으며 주소는 그대로 유지됩니다 (텍스트#주소#하위 주소#설명). 링크 기능은 이후 버전에서 제공됩니다.",
+        "relationsUnread": "파일의 관계를 읽을 수 없어 만들어지지 않았습니다. 파일이 손상된 것으로 보입니다.",
+        "fieldUnread": "테이블 “{{object}}”: 필드 “{{part}}”의 값을 읽을 수 없었습니다. 파일이 손상된 것으로 보입니다.",
+        "rowsUnread": "테이블 “{{object}}”: 일부 레코드를 읽을 수 없었습니다({{n}}개를 읽음). 파일이 손상된 것으로 보이며 나머지 레코드는 복사본에 없습니다. 백업을 복원하거나 Access로 파일을 복구(압축 및 복구)한 다음 다시 가져오십시오.",
+        "systemUnread": "파일이 손상되었습니다. 시스템 테이블 {{object}}을(를) 끝까지 읽지 못해 쿼리, 폼, 보고서, 매크로, 코드, 테마 또는 링크 일부가 사본에 없을 수 있습니다."
       }
     }
   },
@@ -3812,7 +4949,7 @@
     "designWarning": "“{{name}}”은(는) 연결된 테이블입니다. 구조는 원본 파일에 속하므로 여기에서 수정할 수 없습니다. 읽기 전용으로 그래도 여시겠습니까?",
     "designBanner": "연결된 테이블, 읽기 전용: 구조는 {{path}}에 속합니다.",
     "designBannerServer": "서버에 연결된 테이블: 구조는 {{path}}에 속합니다. 변경한 BaseCraft 속성은 이 데이터베이스에 저장됩니다.",
-    "skippedNote": "BaseCraft에서 읽지 않는 형식(첨부 파일, OLE 개체, 다중값 필드, 이진, 확장 날짜/시간)이어서 연결되지 않은 열.",
+    "skippedNote": "BaseCraft에서 읽지 않는 형식(첨부 파일, OLE 개체, 다중값 필드, 이진)이어서 연결되지 않은 열.",
     "unsupported": "지원되지 않는 테이블: {{reason}}",
     "password": {
       "title": "데이터베이스 암호",
@@ -3856,6 +4993,7 @@
   },
   "ltm": {
     "title": "연결 테이블 관리자",
+  "unreadable": "값 {{count}}개를 읽을 수 없습니다",
     "col": {
       "name": "테이블",
       "kind": "형식",
@@ -3925,7 +5063,7 @@
     "replace": "바꾸기",
     "replaceAll": "모두 바꾸기(A)",
     "replaceAllWarning": "이 ‘모두 바꾸기’ 작업은 실행 취소할 수 없습니다. 계속하시겠습니까?",
-    "replacedCount": "{{count}}개를 바꿨습니다.",
+    "replacedCount_other": "{{count}}개를 바꿨습니다.",
     "what": "찾을 내용(N):",
     "lookIn": "찾는 위치(L):",
     "lookInField": "현재 필드",
@@ -4106,13 +5244,50 @@
     "roles": "역할",
     "rolesHint": "쉼표로 구분한 역할 이름. 비어 있음: 아무도 없음. *: 로그인한 모든 계정.",
     "actionNote": "실행 쿼리는 Access와 같이 설계자의 권한으로 실행됩니다. 해당 역할이 대상을 변경할 권한이 됩니다.",
+    "actionBeyond": "실행 쿼리(또는 데이터 매크로)는 추가 / 변경 / 삭제 확인란과 열 목록에 관계없이 대상을 변경합니다. 제한은 쿼리 자신의 역할뿐입니다.",
     "formats": "내보내기",
     "addRequired": "필요한 항목 추가",
+    "rights": {
+      "read": "읽기",
+      "add": "추가",
+      "change": "변경",
+      "delete": "삭제",
+      "columns": "쓰기 가능한 열",
+      "allColumns": "모든 열",
+      "forms": "권한",
+      "readOnly": "읽기 전용",
+      "asForms": "양식이 허용하는 대로...",
+      "proposalForm": "양식 “{{name}}”: {{rights}}.",
+      "proposalTable": "테이블 “{{name}}”: 추가 {{add}}, 변경 {{change}}, 삭제 {{delete}}.",
+      "proposalPublish": "테이블이 아직 게시되지 않았습니다. 게시되며 {{roles}}이(가) 읽을 수 있습니다.",
+      "accept": "수락",
+      "dismiss": "무시",
+      "whereServer": "이 웹 서버에서는 브라우저가 PostgreSQL 또는 SQL Server에 연결된 테이블(및 데이터베이스 옆의 BaseCraft 데이터 파일)에만 쓸 수 있습니다. 로컬 테이블은 읽기 전용입니다. 쓰려면 네트워크에서 제공을 사용하세요. 추가, 변경, 삭제를 선택하기 전까지 모든 테이블은 읽기 전용입니다.",
+      "whereServe": "네트워크에서 제공은 열려 있는 데이터베이스의 테이블(로컬 테이블 포함)에 사용자의 창과 같은 방식으로 씁니다. 추가, 변경, 삭제를 선택하기 전까지 모든 테이블은 읽기 전용입니다.",
+      "someColumns_other": "{{total}}개 중 {{count}}개 열",
+      "everyone": "로그인한 모든 계정",
+      "nobody": "아무도 없음",
+      "noColumn": "열 없음",
+      "proposalTitle": "게시된 양식이 사용하는 내용입니다. 수락하면 양식의 추가 / 변경 / 삭제 확인란과 여기에 나열된 테이블의 역할 및 열이 설정됩니다. 그 밖의 테이블과 읽을 수 있는 대상은 그대로 둡니다.",
+      "proposalColumnsAdd": "새 레코드의 열: {{columns}}.",
+      "proposalColumnsChange": "변경의 열: {{columns}}.",
+      "proposalKept": "넓히지 않았습니다. 양식은 {{columns}}도 쓰지만 이 테이블의 열 목록이 거부합니다. 필요하면 직접 선택하세요.",
+      "skippedQuery": "양식 “{{name}}”: 쿼리를 통해 쓸 수 없거나 여기서 알 수 없어 권한을 주지 않습니다.",
+      "skippedReadOnly": "양식 “{{name}}”: 매크로가 항상 읽기 전용으로 열므로 권한을 주지 않습니다.",
+      "unusedTitle": "다음 테이블에는 게시된 어떤 양식도 사용하지 않는 쓰기 권한이 있습니다. 수락해도 그대로 둡니다:",
+      "unusedRemove": "이 권한도 제거",
+      "noReader": "“{{name}}”에 권한을 주지 않았습니다. 아직 아무도 읽을 수 없습니다. 읽을 수 있는 역할을 지정한 다음 다시 선택하세요.",
+      "localNote": "쓰기 권한이 있는 로컬 테이블: {{tables}}. 로컬 테이블은 별도 웹 서버에서 읽기 전용입니다. PostgreSQL 또는 SQL Server에 연결하거나 네트워크에서 제공을 사용하세요.",
+      "columnsSame": "추가와 변경에 같은 열",
+      "columnsSplit": "변경에 다른 열",
+      "widerTitle": "일부 테이블은 필요로 하는 개체보다 더 많은 역할이 읽을 수 있습니다:",
+      "widerLine": "“{{name}}”: 읽기 {{roles}}, 필요한 역할 {{needed}}.",
+      "narrow": "필요한 범위로 좁히기"
+    },
     "checks": "검사",
     "noIssues": "보고할 항목이 없습니다.",
     "publish": "게시",
     "cancel": "취소",
-    "done": "웹용으로 게시됨: {{path}}. 내 데이터베이스는 열린 채로 유지되며 이 목록을 보관합니다.",
     "kind": {
       "form": "양식",
       "report": "보고서",
@@ -4139,8 +5314,14 @@
       "dataFileOutside": "“{{name}}”이(가) 데이터베이스 옆에 있지 않은 BaseCraft 데이터 파일에 연결된 테이블 {{detail}}을(를) 읽습니다. 웹 서버는 제공하는 데이터베이스의 폴더 또는 그 아래에 있는 데이터 파일만 읽습니다. 데이터 파일을 데이터베이스 옆에 두세요.",
       "dataFile": "“{{name}}”이(가) BaseCraft 데이터 파일에 연결된 테이블 {{detail}}을(를) 읽습니다. 웹 서버에서는 데이터 파일이 게시된 데이터베이스의 폴더 또는 그 아래에 있어야 합니다. 데이터베이스 옆에 두세요.",
       "actionRoles": "실행 쿼리 \"{{name}}\"은(는) \"{{detail}}\"에 직접 쓸 수 없는 역할도 실행할 수 있습니다. 해당 역할이 권한이 됩니다.",
+      "actionColumns": "실행 쿼리 “{{name}}”은(는) 해당 테이블의 열 목록과 관계없이 “{{detail}}”을(를) 변경합니다. 쿼리는 열 목록의 제한을 받지 않습니다.",
       "actionPassThrough": "실행 쿼리 \"{{name}}\"은(는) 패스스루 쿼리입니다. 네이티브 SQL을 그대로 실행하므로 해당 역할이 권한이 됩니다.",
-      "pythonSql": "모듈 “{{name}}”은(는) 웹이 거부하는 SQL 텍스트를 실행하는 것 같습니다."
+      "pythonSql": "모듈 “{{name}}”은(는) 웹이 거부하는 SQL 텍스트를 실행하는 것 같습니다.",
+      "formNeedsAdd": "양식 “{{name}}”은(는) 레코드 추가를 허용하지만 테이블 “{{detail}}”은(는) 양식의 역할에 추가를 허용하지 않습니다. 브라우저에는 단추가 표시되고 서버는 거부합니다.",
+      "formNeedsEdit": "양식 “{{name}}”은(는) 레코드 변경을 허용하지만 테이블 “{{detail}}”은(는) 양식의 역할에 변경을 허용하지 않습니다. 브라우저에는 필드가 표시되고 서버는 거부합니다.",
+      "formNeedsDelete": "양식 “{{name}}”은(는) 레코드 삭제를 허용하지만 테이블 “{{detail}}”은(는) 양식의 역할에 삭제를 허용하지 않습니다. 브라우저에는 단추가 표시되고 서버는 거부합니다.",
+      "writeBeyondRead": "“{{name}}”에 쓸 수 있는 일부 역할은 읽을 수 없습니다. 해당 역할은 거부됩니다.",
+      "columnNotWritable": "양식 “{{name}}”에 브라우저가 쓸 수 없는 열({{detail}})에 바인딩된 컨트롤이 있습니다. 서버가 거부합니다."
     }
   },
   "dbtools": {
@@ -4218,12 +5399,12 @@
     "name": "이름:",
     "save": "저장"
   },
-  "themes": {
-    "browseLater": "곧 제공됩니다."
-  },
   "chart": {
     "noSource": "데이터 원본이 정의되지 않았습니다",
     "noData": "표시할 데이터가 없습니다",
+    "sourceMissing": "이 차트의 원본 또는 해당 필드를 찾을 수 없습니다. 삭제되었거나 이름이 바뀌었을 수 있습니다.",
+    "readError": "이 차트의 데이터를 읽을 수 없습니다.",
+    "negativeOnly": "이 차트 유형은 양수 값만 표시합니다. 여기서는 모든 값이 0이거나 음수입니다.",
     "waterfall": {"total": "합계", "increase": "증가", "decrease": "감소"},
     "pareto": {"cumulative": "누적 %"},
     "badLink": "기본/하위 연결 필드가 일치하지 않습니다",
@@ -4236,6 +5417,9 @@
       "title": "차트 설정",
       "tabData": "데이터",
       "tabFormat": "서식",
+      "sortSection": "정렬 및 제한",
+      "sortBy": "범주 정렬 기준",
+      "top": "처음 N개 범주만 (0 = 모두)",
       "noChart": "설정을 편집하려면 차트를 선택하세요.",
       "source": "데이터 원본",
       "sourceTables": "테이블",
@@ -4258,7 +5442,7 @@
       "collapse": "섹션 접기",
       "expand": "섹션 펼치기",
       "close": "닫기",
-      "format": {"series": "데이터 계열", "heading": "데이터 계열 서식: {{name}}", "fullName": "전체 이름", "seriesType": "계열 종류", "seriesTypes": {"column": "세로 막대", "line": "꺾은선", "area": "영역"}, "plotOn": "계열 표시 축", "primary": "주 축", "secondary": "보조 축", "fill": "계열 채우기 색", "border": "계열 테두리 색", "labels": "데이터 레이블 표시", "trend": "추세선 옵션", "trendName": "추세선 이름", "noValues": "먼저 데이터 탭에서 값을 선택하십시오.", "legendHint": "범례 필드가 있으면 서식이 모든 계열에 함께 적용됩니다. 사용할 수 없습니다.", "roundHint": "이 차트 종류(원형, 방사형)에는 적용되지 않습니다.", "axisHint": "가로 막대형 또는 누적형 차트에는 보조 축이 없습니다.", "trendHint": "가로 막대형 또는 누적형 차트에는 추세선이 없습니다.", "noEffect": "이 차트 종류에서는 적용되지 않습니다.", "noTrend": "이 차트 종류에서는 추세선을 사용할 수 없습니다.", "noAxis": "이 차트 종류에서는 보조 축을 사용할 수 없습니다.", "waterfallColors": "폭포 색", "lineOptions": "선 옵션", "lineWidth": "선 두께", "dash": "선 스타일", "marker": "표식 표시", "gap": "빈 값", "trendKinds": {"none": "없음", "linear": "선형", "exponential": "지수", "logarithmic": "로그", "polynomial": "다항식", "power": "거듭제곱", "movingAverage": "이동 평균"}, "dashes": {"solid": "실선", "dashed": "파선", "dotted": "점선"}, "gaps": {"gap": "간격으로 두기", "zero": "0으로 표시", "connect": "데이터 요소 연결"}}
+      "format": {"gridlines": "눈금선 표시", "series": "데이터 계열", "heading": "데이터 계열 서식: {{name}}", "fullName": "전체 이름", "seriesType": "계열 종류", "seriesTypes": {"column": "세로 막대", "line": "꺾은선", "area": "영역"}, "plotOn": "계열 표시 축", "primary": "주 축", "secondary": "보조 축", "fill": "계열 채우기 색", "border": "계열 테두리 색", "labels": "데이터 레이블 표시", "trend": "추세선 옵션", "trendName": "추세선 이름", "noValues": "먼저 데이터 탭에서 값을 선택하십시오.", "legendHint": "범례 필드가 있으면 서식이 모든 계열에 함께 적용됩니다. 사용할 수 없습니다.", "roundHint": "이 차트 종류(원형, 방사형)에는 적용되지 않습니다.", "axisHint": "가로 막대형 또는 누적형 차트에는 보조 축이 없습니다.", "trendHint": "가로 막대형 또는 누적형 차트에는 추세선이 없습니다.", "noEffect": "이 차트 종류에서는 적용되지 않습니다.", "noTrend": "이 차트 종류에서는 추세선을 사용할 수 없습니다.", "noAxis": "이 차트 종류에서는 보조 축을 사용할 수 없습니다.", "waterfallColors": "폭포 색", "lineOptions": "선 옵션", "lineWidth": "선 두께", "dash": "선 스타일", "marker": "표식 표시", "gap": "빈 값", "trendKinds": {"none": "없음", "linear": "선형", "exponential": "지수", "logarithmic": "로그", "polynomial": "다항식", "power": "거듭제곱", "movingAverage": "이동 평균"}, "dashes": {"solid": "실선", "dashed": "파선", "dotted": "점선"}, "gaps": {"gap": "간격으로 두기", "zero": "0으로 표시", "connect": "데이터 요소 연결"}}
     }
   },
   "customize": {
@@ -4358,7 +5542,8 @@
       "export": "내보내기 파일 쓰기",
       "odbc": "다른 데이터베이스에 직접 연결",
       "menu": "메뉴 명령 사용",
-      "localWrite": "로컬 테이블은 웹에서 읽기 전용",
+      "dataMacro": "테이블의 데이터 매크로를 실행함",
+      "localWrite": "로컬 테이블은 별도 웹 서버에서 읽기 전용입니다",
       "attachUpload": "첨부 파일: 업로드 불가",
       "notPublished": "게시되지 않은 개체 사용",
       "exportColumns": "내보내기에서 빠지는 열:"
@@ -4374,7 +5559,8 @@
       "export": "대신 내보내기 형식으로 보고서를 게시하세요.",
       "odbc": "대신 서버 링크로 테이블을 연결하세요.",
       "menu": "웹이 실행하는 코드에서 제거하세요.",
-      "localWrite": "쓰려면 테이블을 PostgreSQL 또는 SQL Server에 연결하거나 읽기 전용으로 게시하세요.",
+      "dataMacro": "제거하세요. 데이터 매크로는 데스크톱의 데이터 엔진에서만 실행됩니다.",
+      "localWrite": "쓰려면 테이블을 PostgreSQL 또는 SQL Server에 연결하거나, 데이터베이스 옆의 데이터 파일(데이터베이스 분할)에 두거나, 읽기 전용으로 게시하거나, 네트워크에서 제공을 사용하세요.",
       "attachUpload": "데스크톱 응용 프로그램에서 파일을 추가하세요.",
       "notPublished": "해당 개체를 게시하거나 호출을 제거하세요.",
       "exportColumns": "참고용: 내보내기에 필요하면 열을 보고서에 추가하세요."
@@ -4427,6 +5613,8 @@
     "formProps": "양식 속성(&F)",
     "reportProps": "보고서 속성(&R)",
     "props": "속성(&P)",
+    "subformNewWindow": "새 창에서 하위 양식 보기(&W)",
+    "subreportNewWindow": "새 창에서 하위 보고서 보기(&W)",
     "altBack": "대체 배경/채우기 색(&A)",
     "ruler": "눈금자(&U)",
     "grid": "눈금(&G)",
@@ -4487,7 +5675,6 @@
     "audit": "감사 로그(마지막 줄)",
     "auditNone": "아직 기록된 내용이 없습니다.",
     "refresh": "새로 고침",
-    "close": "닫기",
     "networkChanged": "서비스를 시작한 이후 이 PC의 네트워크 주소가 바뀌었습니다. 새 주소를 사용하려면 서비스를 중지했다가 다시 시작하세요.",
     "stopNote": "이 PC에서 실행 중인 쿼리를 중지(Stop)하면 데이터 엔진이 다시 시작되고 서비스도 중지됩니다. 브라우저 연결이 끊어집니다.",
     "serverTables": "브라우저 사용자는 이 PC의 연결과 서버에서의 사용자 권한으로 이 테이블에 접근합니다. 서버의 사용자별 제한은 적용되지 않습니다: {{tables}}. 모든 계정이 볼 수 있는 것만 게시하거나, 데이터베이스 계정을 쓰는 별도의 웹 서버를 사용하세요.",

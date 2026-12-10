@@ -278,15 +278,14 @@ describe('readRows: sorted-order snapshot (with a write sequence)', () => {
     expect(all).not.toContain(1);
     spy.mockRestore();
   });
-  it('a different sort or filter builds its own snapshot; unsorted and non-text sorts never build one', () => {
+  it('a different sort or filter builds its own snapshot; an unsorted read never builds one', () => {
     const spy = builds();
     pages(1, sorts[0]); pages(1, sorts[1]); pages(1, sorts[0], filters[1]);
     expect(orderByCalls(spy)).toBe(3);
     readRows(db, people, { offset: 5, limit: 5 }, 'fr-FR', [], 1);
-    readRows(db, people, { offset: 5, limit: 5 }, 'fr-FR', [{ field: 'N', dir: 'asc' }], 1);
-    readRows(db, people, { offset: 5, limit: 5 }, 'fr-FR', [{ field: 'N', dir: 'asc' }], 1);
-    expect(orderByCalls(spy)).toBe(6); // three direct LIMIT/OFFSET reads
-    expect(spy.mock.calls.slice(-3).every(([sql]) => /ORDER BY .* LIMIT/.test(sql))).toBe(true);
+    readRows(db, people, { offset: 5, limit: 5 }, 'fr-FR', [], 1);
+    expect(orderByCalls(spy)).toBe(5); // two direct LIMIT/OFFSET reads
+    expect(spy.mock.calls.slice(-2).every(([sql]) => /ORDER BY .* LIMIT/.test(sql))).toBe(true);
     spy.mockRestore();
   });
   it('keeps the last 4 keys (LRU)', () => {
@@ -299,5 +298,52 @@ describe('readRows: sorted-order snapshot (with a write sequence)', () => {
     pages(1, sorts[1]);
     expect(orderByCalls(spy)).toBe(1);
     spy.mockRestore();
+  });
+});
+
+describe('readRows: snapshot of a sort on a number, date, currency or Yes/No', () => {
+  const tbl = t('Mixte', [f('Id', 'autoNumber'), f('Qte', 'number'), f('Idx', 'number', { indexed: 'yesDuplicates' }), f('Le', 'dateTime'), f('Px', 'currency'), f('Ok', 'yesNo'),
+    f('Dec', 'number', { numberSize: 'decimal', precision: 8, scale: 2 })]);
+  beforeEach(() => {
+    createTable(db, tbl);
+    db.exec('BEGIN');
+    const ins = db.prepare('INSERT INTO "Mixte" ("Qte", "Idx", "Le", "Px", "Ok", "Dec") VALUES (?, ?, ?, ?, ?, ?)');
+    for (let i = 0; i < 80; i++) ins.run(i % 9 === 0 ? null : i % 7, i % 5 === 0 ? null : i % 11, i % 8 === 0 ? null : `2024-0${1 + (i % 9)}-1${i % 10} 00:00:00`, i % 6 === 0 ? null : (i % 13) / 4, i % 2, i % 10 === 0 ? null : `${i % 17}.5`);
+    db.exec('COMMIT');
+  });
+  const one = (field: string, dir: 'asc' | 'desc') => [{ field, dir }] as const;
+  const pg = (seq: number | undefined, s: readonly { field: string; dir: 'asc' | 'desc' }[], filter?: { field: string; criteria: string }[]) =>
+    [0, 9, 33, 70, 79, 95].map((offset) => readRows(db, tbl, { offset, limit: 11, ...(filter ? { filter } : {}) }, 'fr-FR', [...s], seq));
+  const orderByCalls = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([sql]) => /ORDER BY/.test(String(sql))).length;
+
+  it('gives the same rows in the same order as the direct read, nulls and ties included', () => {
+    for (const field of ['Qte', 'Idx', 'Le', 'Px', 'Ok', 'Dec', 'Id'])
+      for (const dir of ['asc', 'desc'] as const) {
+        expect(pg(1, one(field, dir))).toEqual(pg(undefined, one(field, dir)));
+        expect(pg(1, one(field, dir), [{ field: 'Qte', criteria: '>2' }])).toEqual(pg(undefined, one(field, dir), [{ field: 'Qte', criteria: '>2' }]));
+      }
+    const two = [{ field: 'Ok', dir: 'desc' }, { field: 'Px', dir: 'asc' }] as const;
+    expect(pg(1, two)).toEqual(pg(undefined, two));
+  });
+  it('builds one snapshot for a sort no index serves, none for one the key or an index serves (first page straight from it)', () => {
+    const spy = vi.spyOn(db, 'prepare');
+    pg(1, one('Qte', 'asc'));
+    expect(orderByCalls(spy)).toBe(1);
+    pg(1, one('Qte', 'asc'));
+    expect(orderByCalls(spy)).toBe(1);
+    const n = orderByCalls(spy);
+    pg(1, one('Idx', 'asc')); pg(1, one('Id', 'desc'));
+    expect(orderByCalls(spy) - n).toBe(12); // twelve direct reads, no snapshot
+    spy.mockRestore();
+  });
+  it('a write moves the sequence and the snapshot is read again; so does a change of filter', () => {
+    const before = pg(1, one('Px', 'asc'));
+    db.prepare('UPDATE "Mixte" SET "Px" = -5 WHERE rowid = 4').run();
+    const after = pg(2, one('Px', 'asc'));
+    expect(after).toEqual(pg(undefined, one('Px', 'asc')));
+    expect(after).not.toEqual(before);
+    const f1 = pg(2, one('Px', 'asc'), [{ field: 'Ok', criteria: 'True' }]);
+    expect(f1).toEqual(pg(undefined, one('Px', 'asc'), [{ field: 'Ok', criteria: 'True' }]));
+    expect(f1).not.toEqual(after);
   });
 });

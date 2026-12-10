@@ -3,16 +3,19 @@
 import type { SortOrderId } from './sort-orders';
 import type { CellInput, FieldErrorCode, SqlValue } from './coerce';
 import type { DesignError, TableDesign } from './field-types';
-import type { ExcelPreview, ExportResult, ExportSource, ExportTextSpec, SavedExport, SavedImport } from './exchange';
+import type { Why as ConvertWhy } from './convert-value';
+import type { ExcelPreview, ExportJob, LostExportResult, ExportResult, ExportSource, ExportTextSpec, MarkupFormat, ServerExportRequest, ServerExportResult, SavedExport, SavedImport } from './exchange';
 import type { ImportField, ImportPlan, ImportProgress, ImportResult, ImportSpec, TextPreview } from './import-text';
 import type { OdbcRequest } from './odbc';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource, BackEndPlan } from './access-import';
-import type { MigrateRequest, MigrateResult, ServerImportResult } from './migrate';
+import type { ImportedTable, MigrateRequest, MigrateResult, ServerImportResult } from './migrate';
 import type { LanguagePack } from './i18n';
 import type { AccessExportReport } from './access-write/model';
 import type { FieldType, NumberSize } from './field-types';
 import type { RecordSourceRef, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from './record-source';
 import type { ChartData, ChartDataRequest } from './chart/query';
+import type { DomainAnswer, DomainRequest } from './expr/domain';
+import type { Value } from './expr/ast';
 import type { RibbonCustom } from './ribbon-custom';
 import type { StartupOptions } from './startup';
 import type { WebApp } from './web-app';
@@ -49,7 +52,7 @@ export type LinkState = 'ok' | 'readOnly' | 'missingFile' | 'missingTable' | 'ne
 /** A link in the Linked Table Manager (C1 R9): its source's path (resolved, R5; a server's label, C4 R17), kind and state; holder and stale for readOnly;
  *  shared: a data file written in shared mode (C3 R3). risk: a file's location (a server has none). params: a server's, as its connector reads
  *  them (C4 R6: never a password), the server link dialog's prefill when it is relinked. */
-export interface LinkInfo { name: string; sourceId: string; kind: string; path: string; state: LinkState; holder?: LockInfo; stale?: boolean; risk?: LocationRisk; shared?: true;
+export interface LinkInfo { /** A server source: values its last read could not carry (a date before the year 100…), empty without a word otherwise */ unreadable?: number; name: string; sourceId: string; kind: string; path: string; state: LinkState; holder?: LockInfo; stale?: boolean; risk?: LocationRisk; shared?: true;
   params?: Record<string, unknown>;
   /** The table's name in its file or on its server, when it differs from the link's (a server link always: G6, its schema too, for the constraint script). */
   remote?: string; schema?: string;
@@ -69,7 +72,8 @@ export interface ServerLinkInfo { key: string; label: string;
   tables: { name: string; remote: string; schema?: string; taken: boolean; readOnly: boolean; skipped?: string[]; unsupported?: string }[] }
 /** nameExists (R2) and missingTables (R9) list the names; self: the file is the front-end itself; unsupportedKind (C4 relink):
  *  tables the server holds that BaseCraft cannot link. */
-export type LinkResult = { ok: true } | { ok: false; reason: 'nameExists' | 'nameInvalid' | 'missingTables' | 'self' | 'readOnly' | 'unsupportedKind'; names: string[] };
+/** `notes`: tables read when linked whose values could not all be kept (`changed` left empty): the dialog says so. */
+export type LinkResult = { ok: true; notes?: ImportedTable[] } | { ok: false; reason: 'nameExists' | 'nameInvalid' | 'missingTables' | 'self' | 'readOnly' | 'unsupportedKind'; names: string[] };
 export interface ReconcileReport {
   addedTables: string[];
   removedTables: string[];
@@ -80,10 +84,14 @@ export interface ReconcileReport {
   updatedRelations: string[]; // changed outside BaseCraft (a table or field renamed, its FOREIGN KEY's actions): followed
 }
 export interface FieldMapping { name: string; sourceName: string | null } // null = nouveau champ
+/** A value a change of type loses or alters: row = the record's number (rowid), `from` its text before, `to` its text after (null: emptied). */
+export interface ConvertIssue { row: number; field: string; from: string; to: string | null; why: ConvertWhy }
+/** The Convert Errors table's texts, in the language of the interface. */
+export interface ConvertTexts { table: string; error: string; field: string; row: string; value: string; why: Record<ConvertWhy, string> }
 export type AlterResult =
-  | { ok: true }
+  | { ok: true; convertErrors?: { table: string; rows: number }; textKeyCollisions?: { field: string; values: string[] }[] } // textKeyCollisions: values that are one key as Access, so the table keeps its old key rule; convertErrors: the table written for the values the change lost or altered
   | { ok: false; reason: 'design'; errors: DesignError[] }
-  | { ok: false; reason: 'lossy'; lossyRows: number }
+  | { ok: false; reason: 'lossy'; lossyRows: number; samples: ConvertIssue[] }
   | { ok: false; reason: 'required'; field: string; rows: number }
   | { ok: false; reason: 'duplicate'; field: string }
   | { ok: false; reason: 'external' }
@@ -91,7 +99,8 @@ export type AlterResult =
   // `relation` '' : a FOREIGN KEY of another tool, no relation; `table`: the other table.
   | { ok: false; reason: 'relationField'; field: string; relation: string; table: string }
   | { ok: false; reason: 'viewBroken'; view: string } // a view or trigger of the base would no longer parse (or already does not)
-  | { ok: false; reason: 'danglingKey'; table: string }; // `table` has a FOREIGN KEY to a dropped table of the new name
+  | { ok: false; reason: 'danglingKey'; table: string } // `table` has a FOREIGN KEY to a dropped table of the new name
+  | { ok: false; reason: 'keyCollision'; collisions: { field: string; values: string[] }[] }; // a key asked over values that are one key in Access: refused, the values named
 // Same declaration as lot A2 (datasheet filters): on merge, keep a single copy.
 export interface FieldFilter { field: string; criteria: string /* canonique, mode critère */ }
 export const MAX_FILTERS = 20;
@@ -109,10 +118,19 @@ export interface LookupRow { value: SqlValue; display: string[] }
 /** A Lookup field's list as the datasheet shows it: its visible columns' texts (the first one is the text shown), their widths
  *  in twips, and their heads with Column Heads. */
 export interface LookupData { rows: LookupRow[]; widths: number[]; heads?: string[] }
+/** One record of `rows.insertMany`: its reference, or the fields it was refused for. */
+export type InsertManyResult = { ok: true; rowid: RowRef; gone?: true /* a data macro deleted the record it followed */ } | { ok: false; errors: Extract<RowWriteResult, { errors: unknown }>['errors'] };
+/** One record of `rows.updateMany`: what `rows.update` answers, without the record read back. */
+export type UpdateManyResult = { ok: true; rowid: RowRef } | Exclude<RowWriteResult, { ok: true }>;
+/** The answer of `rows.updateMany`: the records done, in order, up to the first refused one (its answer is the last) or the time of one group; `error`: a failure that stopped it (what is before it is written). */
+export interface UpdateManyAnswer { results: UpdateManyResult[]; error?: string }
 export type RowWriteResult =
   | { ok: true; rowid: RowRef; values: SqlValue[]; nulled?: { field: string; code: FieldErrorCode }[] /* WriteOptions.nullOnConversion (A3) */;
-    renumbered?: Renumbered[] /* children renumbered by a cascade (their key is their foreign key) */ }
-  | { ok: false; errors: { field: string; code: FieldErrorCode; message?: string /* validationText */; table?: string }[] }
+    renumbered?: Renumbered[] /* children renumbered by a cascade (their key is their foreign key) */;
+    keyNotices?: { table: string; field: string; values: string[] }[] /* another program wrote values that are one key in Access: the table left the key rule (told once) */
+    gone?: true /* an After Insert data macro deleted the record it follows: the write succeeded, nothing is left to show (Access does the same) */;
+    macroLimit?: 'origin' | 'chain' /* batch 17: the data macros of this write were nested too deeply (the write stays, the macro that wrote fails): 'origin' where the limit was met, 'chain' above it */ }
+  | { ok: false; errors: { field: string; code: FieldErrorCode; message?: string /* validationText */; table?: string; number?: number /* a data macro's RaiseError number */ }[] }
   | WriteConflict<SqlValue[]>;
 /** An update whose record changed since editing began (C3 R8): `current` as `values` would be; deleted: the row is gone. */
 export type WriteConflict<V> = { ok: false; conflict: 'changed'; current: V; rowid?: RowRef /* the current row's reference (R8) */ } | { ok: false; conflict: 'deleted' };
@@ -150,6 +168,8 @@ export interface AppSettings {
   gridlinesHorizontal: boolean; gridlinesVertical: boolean;
   columnWidth: number;
   datasheetFontSize: number; datasheetFontWeight: number; datasheetFontUnderline: boolean; datasheetFontItalic: boolean;
+  /** Default font name and colours of datasheets whose layout has none ('' : the theme's own; a colour is #rrggbb). */
+  datasheetFontName: string; datasheetFontColor: string; datasheetBackColor: string; datasheetAltBackColor: string; datasheetGridColor: string;
   /** Default cell effect of a datasheet whose table's SheetLayout has none. */
   datasheetCellEffect: 'flat' | 'raised' | 'sunken';
   /** O3 Object Designers: property sheet font (points), new-field defaults (text size 1..255), AutoIndex list (null: the UI language's default, '' none). */
@@ -182,28 +202,36 @@ export interface AppSettings {
   trustedLocations: TrustedLocation[]; trustNetwork: boolean;
 }
 export interface TrustedLocation { path: string; subfolders: boolean; description: string }
+/** File › Info: the open base's file (null: the file could not be read). trusted: it lies in a trusted folder. */
+export interface BaseFileInfo { path: string; name: string; dir: string; networkPath: string | null; size: number | null; created: number | null; modified: number | null; fileReadOnly: boolean; trusted: boolean }
+/** A newer version found. `important`: its release notes carry the marker for data loss or security; the notes are never shown. */
+export interface UpdateNotice { version: string; important: boolean }
+/** The update notice (batch 30). `available` false: nothing to show (the administrator turned it off, or this run makes no request).
+ *  `ask`: the question is due. `newer`: only when the user said yes. */
+export interface UpdateState { available: boolean; choice: 'unset' | 'yes' | 'no'; ask: boolean; lastCheck: number | null; newer: UpdateNotice | null }
 export interface TrustInfo { folders: { path: string; subfolders: boolean }[]; approvals: number }
-/** The workstation settings the renderer may write through app.setSetting (language and theme have their own channels, the recent list is the app's). */
+/** The workstation settings the renderer may write through app.setSetting (language and theme have their own channels). `recentFiles` only loses entries (Remove from list): the app adds them itself. */
 export const SETTING_KEYS = ['defaultFolder', 'newSortOrder', 'recentCount', 'openLast', 'confirmRecordChanges', 'confirmDocumentDeletions', 'confirmActionQueries', 'openMode', 'recordLocking', 'refreshInterval', 'updateRetries', 'updateRetryMs',
   'moveAfterEnter', 'enterFieldBehavior', 'arrowKeyBehavior', 'continuousArrowKeys', 'cursorStopsAtEnds', 'findReplaceDefault', 'fourDigitYearAll',
   'gridlinesHorizontal', 'gridlinesVertical', 'columnWidth', 'datasheetFontSize', 'datasheetFontWeight', 'datasheetFontUnderline', 'datasheetFontItalic', 'datasheetCellEffect',
+  'datasheetFontName', 'datasheetFontColor', 'datasheetBackColor', 'datasheetAltBackColor', 'datasheetGridColor',
   'propertySheetFontSize', 'defaultFieldType', 'defaultTextSize', 'defaultNumberSize', 'autoIndex', 'propertyUpdateOptions', 'showTableNames', 'outputAllFields', 'autoJoin', 'queryFontName', 'queryFontSize',
   'selectionBehavior', 'printMarginLeft', 'printMarginRight', 'printMarginTop', 'printMarginBottom', 'screenTips', 'screenTipShortcuts', 'quickAccess',
-  'ribbonCustom', 'formTemplate', 'reportTemplate', 'errorChecking', 'errorUnassociated', 'errorNewLabels', 'errorProperties', 'errorReport', 'errorShortcut', 'errorColor', 'interfaceZoom', 'previewZoom', 'trustedLocations', 'trustNetwork'] as const;
+  'ribbonCustom', 'formTemplate', 'reportTemplate', 'errorChecking', 'errorUnassociated', 'errorNewLabels', 'errorProperties', 'errorReport', 'errorShortcut', 'errorColor', 'interfaceZoom', 'previewZoom', 'trustedLocations', 'trustNetwork', 'recentFiles'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 /** What getSettings returns and settingsChanged carries: the settings and the language and region they resolve to. */
 export type SettingsView = AppSettings & { uiLanguage: string; region: string };
 
 /** Compact and Repair (A6): sizes in bytes; `repaired`: the problems PRAGMA integrity_check found that the copy no longer has.
  *  `corrupt`: the base could not be copied, the original is untouched (its backup made first). */
-export type CompactResult = { ok: true; backupPath: string; sizeBefore: number; sizeAfter: number; repaired: string[] }
+export type CompactResult = { ok: true; backupPath: string; sizeBefore: number; sizeAfter: number; repaired: string[]; textKeyCollisions?: { field: string; values: string[] }[] }
   | { ok: false; reason: 'corrupt'; problems: string[]; backupPath: string };
 /** Split Database (C3 R12): the tables moved to `dataFile`, the original's backup. `noTables`: no local table to move; `self`: the
  *  data file chosen is the open base. */
 export type SplitResult = { ok: true; tables: string[]; dataFile: string; backupPath: string } | { ok: false; reason: 'noTables' | 'readOnly' | 'self' };
 
 /** The outcome of Save As > Access Database (.accdb). */
-export type ExportAccdbResult = { ok: true; kind: 'accdb' | 'folder'; path: string; report: AccessExportReport } | { ok: false; reason: 'noAccess' | 'timeout' | 'failed' };
+export type ExportAccdbResult = { ok: true; kind: 'accdb' | 'folder'; path: string; report: AccessExportReport } | { ok: false; reason: 'noAccess' | 'timeout' | 'failed' | 'exists' };
 export interface SessionState {
   path: string;
   /** basename(origin ?? path). */
@@ -238,7 +266,7 @@ export interface SaveTableRequest { originalName: string | null; design: TableDe
 export interface PropertyTarget { kind: 'form' | 'report'; name: string; control: string; current: string }
 export interface PropertyUpdate { table: string; field: string; prop: 'Format' | 'DecimalPlaces'; value: string; targets: PropertyTarget[] }
 export type PropertyItem = { kind: 'form' | 'report'; name: string; control: string; prop: PropertyUpdate['prop']; value: string };
-export type SaveTableResult = { ok: true; autoCorrect?: AutoCorrectReport; propertyUpdates?: PropertyUpdate[] } | Exclude<AlterResult, { ok: true }> | { ok: false; reason: 'nameExists' | 'readOnly' };
+export type SaveTableResult = { ok: true; autoCorrect?: AutoCorrectReport; propertyUpdates?: PropertyUpdate[]; convertErrors?: { table: string; rows: number }; textKeyCollisions?: { field: string; values: string[] }[] } | Exclude<AlterResult, { ok: true }> | { ok: false; reason: 'nameExists' | 'readOnly' };
 export type OpResult = { ok: true } | { ok: false; reason: 'nameExists' | 'nameInvalid' | 'readOnly' | 'notFound' | 'hasRelations' | 'badModuleName' | 'moduleNameClash' }
   | { ok: false; reason: 'external'; table: string } // a table changed outside BaseCraft: it is never rebuilt
   | { ok: false; reason: 'referenced'; table: string } // `table` has a FOREIGN KEY (not a relation) to this table
@@ -246,7 +274,7 @@ export type OpResult = { ok: true } | { ok: false; reason: 'nameExists' | 'nameI
   | { ok: false; reason: 'viewBroken'; view: string }; // SQLite refuses the rename: this view or trigger no longer parses
 // `table` left out when the refusing table cannot be found from the data (never a table without related records).
 // `dataMacro`: a Before Delete data macro raised `message` (T2); nothing was deleted.
-export type DeleteResult = { ok: true; count: number } | { ok: false; reason: 'related'; table?: string } | { ok: false; reason: 'dataMacro'; message: string; table?: undefined };
+export type DeleteResult = { ok: true; count: number; macroLimit?: 'origin' | 'chain' } | { ok: false; reason: 'related'; table?: string } | { ok: false; reason: 'dataMacro'; message: string; number?: number /* the error's number: the engine's own texts are shown in the user's language */; table?: undefined } | { ok: false; reason: 'macroRunaway'; table: string /* a macro ran out of time: nothing was written */ };
 
 /** Objects stored in bc_objects (format 1.2). Tables and queries share one namespace; every other kind has its own. */
 export type ObjectKind = 'query' | 'form' | 'report' | 'macro' | 'module';
@@ -288,14 +316,17 @@ export interface Relation {
   enforce: boolean; cascadeUpdate: boolean; cascadeDelete: boolean; joinType: 1 | 2 | 3;
   linked?: true; // C1 R11: read from a linked file, between two of its linked tables; never saved
 }
-export type RelationResult = { ok: true; relation: Relation }
-  | { ok: false; reason: 'fieldsMismatch' | 'typesMismatch' | 'parentNotUnique' | 'readOnly' | 'nameExists' | 'nameInvalid' | 'sameTable' }
+export type RelationResult = { ok: true; relation: Relation; rewritten?: number } // rewritten: child texts written as in the parent (same key, other spelling)
+  | { ok: false; reason: 'fieldsMismatch' | 'typesMismatch' | 'parentNotUnique' | 'readOnly' | 'nameExists' | 'nameInvalid' }
   | { ok: false; reason: 'external'; table: string }
   | { ok: false; reason: 'duplicate'; relation: string } // `relation` already joins the same fields of the same tables
-  | { ok: false; reason: 'violations'; rows: number };
+  | { ok: false; reason: 'violations'; rows: number }
+  | { ok: false; reason: 'rewrite'; rows: number }; // child texts that are the parent's key written otherwise: asked before they are rewritten as in the parent
 /** A table that a delete of parent rows changes through its real FOREIGN KEY: CASCADE deletes, SET NULL / SET DEFAULT modify. */
 export interface CascadeChild { table: string; effect: 'deleted' | 'modified' }
-export interface RelationsLayout { tables: Record<string, { x: number; y: number }> }
+/** `tables`: the boxes of the window by id; a box is a table's own (id = table name) or a further copy of it (Access: Employees_1), whose id is
+ *  mapped to its table in `copies`. */
+export interface RelationsLayout { tables: Record<string, { x: number; y: number }>; copies?: Record<string, string> }
 
 // Errors cross IPC as rejections whose message contains `bc:<code>`:
 // bc:exists, bc:notBasecraft, bc:newerMajor, bc:needsMigration, bc:needsDesigner (a runtime base never migrates), bc:needsDesignerRuntime (the same for a .basecraftr base), bc:runtimeBase (a design call on a runtime base), bc:cannotOpen (base.create/open),
@@ -304,6 +335,18 @@ export interface RelationsLayout { tables: Record<string, { x: number; y: number
 // readable connection), bc:noBase, bc:invalidArgument, bc:badIcon (app.setWindowIcon; also thrown by the renderer's iconPng), bc:fontMissing / bc:writeFailed / bc:printFailed (reports.*).
 // A3 (`bc:<code>|<sub-code>|<detail>`): bc:invalidQuery, bc:queryBind, bc:notSelectQuery, bc:missingParameter, bc:invalidParameter
 // (sources.* of kind query or sql, objects.save of a query), bc:cancelled, bc:hostCrashed.
+/** DAO's nesting limit, measured (Access 365, ACE): 7 levels. */
+export const MAX_SCRIPT_TRANSACTION_DEPTH = 7;
+/** How long a script's transaction may stay open (it holds the file's write lock). */
+export const SCRIPT_TRANSACTION_LIMIT_MS = 60_000;
+/** Replace All writes in groups (rows.updateMany): one group holds the write lock for about this long, and the caller waits as long again before the next, so that
+ *  another user's write finds the lock free (SQLite's waiters poll at growing intervals up to 100 ms: a gap shorter than that is missed). */
+export const UPDATE_MANY_MS = 100;
+export const UPDATE_MANY_PAUSE_MS = 100;
+
+import type { RepairResult } from './repair';
+import type { CopyKind, CopyListing, CopyNeed, CopyOptions, CopyResult, CopySelection } from './copy-objects';
+export type { RepairResult };
 export const CH = {
   getSettings: 'bc:app:getSettings',
   setZoomOverride: 'bc:app:setZoomOverride',
@@ -317,6 +360,12 @@ export const CH = {
   pickFolder: 'bc:app:pickFolder', // a folder chosen in the system dialog (null: cancelled)
   settingsChanged: 'bc:app:settingsChanged', // main → renderer: every settings write, with the SettingsView
   appInfo: 'bc:app:info',
+  updateState: 'bc:update:state', // the notice of a newer version (batch 30): what is shown and asked
+  updateAnswer: 'bc:update:answer', // the question: shown, yes, no, closed
+  updateCheckNow: 'bc:update:checkNow', // Options: the one request the user asks for (only after a yes)
+  updateSkip: 'bc:update:skip', // Skip this version (refused for an important one)
+  updateWhatsNew: 'bc:update:whatsNew', // opens the release page of the version in the notice; the address is built by the main process
+  updateChanged: 'bc:update:changed', // main -> renderer: the state changed
   appLicenses: 'bc:app:licenses',
   appSetIcon: 'bc:app:setIcon', // the window icon: a small PNG the renderer re-encoded, or null for BaseCraft's (bc:badIcon)
   openExternal: 'bc:app:openExternal', // only one of AppInfo.links, never a URL made up by the renderer
@@ -329,6 +378,8 @@ export const CH = {
   spellPrepare: 'bc:app:spellPrepare', // Home › Spelling: the spell checker takes the interface language's dictionary (false: none exists)
   closeRequested: 'bc:app:closeRequested', // main → renderer: the window is asked to close
   closeAllowed: 'bc:app:closeAllowed', // renderer → main: every document agreed, close for real
+  scriptRun: 'bc:script:run', // renderer → main: a handler of the running script begins (true) or ends (false): its writes belong to the script's transaction
+  scriptWaiting: 'bc:script:waiting', // main → renderer: a write waits for a script's transaction for over a second (true), or none waits any more (false)
   closeAck: 'bc:app:closeAck', // renderer → main: the close request arrived (the renderer is not hung)
   baseCreate: 'bc:base:create',
   baseOpen: 'bc:base:open',
@@ -349,12 +400,16 @@ export const CH = {
   tablesTestRules: 'bc:tables:testRules',
   tablesDataMacros: 'bc:tables:dataMacros',
   tablesSaveDataMacros: 'bc:tables:saveDataMacros',
+  tablesRunDataMacro: 'bc:tables:runDataMacro',
   rowsCount: 'bc:rows:count',
   rowsPage: 'bc:rows:page',
   rowsInsert: 'bc:rows:insert',
+  rowsInsertMany: 'bc:rows:insertMany',
   rowsUpdate: 'bc:rows:update',
+  rowsUpdateMany: 'bc:rows:updateMany',
   rowsDelete: 'bc:rows:delete',
   rowsLookup: 'bc:rows:lookup',
+  rowsTransaction: 'bc:rows:transaction',
   attList: 'bc:attachments:list', // C5: the files of an Attachment cell (table, field, row)
   attAdd: 'bc:attachments:add', // main asks for the files (system dialog), reads them (25 MB each) and stores them
   attRemove: 'bc:attachments:remove',
@@ -372,6 +427,7 @@ export const CH = {
   relationsSaveLayout: 'bc:relations:saveLayout',
   relationsCascadeChildren: 'bc:relations:cascadeChildren',
   importPick: 'bc:importText:pick',
+  importMacroPath: 'bc:importText:macroPath', // macros-01: a file a macro names becomes one the import channels read (content enabled, a local or network file, read only)
   importPreview: 'bc:importText:preview',
   importRun: 'bc:importText:run',
   importProgress: 'bc:importText:progress', // main → renderer, during run
@@ -397,6 +453,7 @@ export const CH = {
   sourcesPage: 'bc:sources:page',
   sourcesSave: 'bc:sources:save',
   sourcesAutoLookup: 'bc:sources:autoLookup',
+  domainRun: 'bc:domain:run', // a domain function (DLookup, DCount…) of an expression: read only
   chartsData: 'bc:charts:data', // F4: aggregated rows of a chart (read only: a data channel, Runtime keeps it)
   objectsSetDescription: 'bc:objects:setDescription',
   queriesActionCount: 'bc:queries:actionCount',
@@ -409,7 +466,14 @@ export const CH = {
   exchangeExportText: 'bc:exchange:exportText', // progress: importProgress
   exchangeExportExcel: 'bc:exchange:exportExcel',
   exchangeExportExcelTo: 'bc:exchange:exportExcelTo',
+  exchangeExportTextTo: 'bc:exchange:exportTextTo', // macros-01: ImportExportText, a text export to a path a macro names (guarded as exportExcelTo)
   exchangeExportMarkup: 'bc:exchange:exportMarkup',
+  exchangeExportServer: 'bc:exchange:exportServer',
+  exchangeExportCancel: 'bc:exchange:exportCancel', // the running exports' Cancel button
+  exchangeReveal: 'bc:exchange:reveal', // shows a file this session exported, in its folder
+  exportJobs: 'bc:exchange:jobs', // main → renderer: the running exports (ExportJob[]), on each change
+  exchangeJobsBoot: 'bc:exchange:jobsBoot', // a page that loads (or reloads) reads the jobs now running; the ones that began before it are no longer waited for by their page
+  exchangeLostResult: 'bc:exchange:lostResult', // main → renderer: the end of an export whose page was reloaded meanwhile
   exchangeSavedList: 'bc:exchange:savedList',
   exchangeSavedSave: 'bc:exchange:savedSave',
   exchangeSavedDelete: 'bc:exchange:savedDelete',
@@ -418,12 +482,23 @@ export const CH = {
   exchangeSavedImportDelete: 'bc:exchange:savedImportDelete',
   baseSaveAs: 'bc:base:saveAs',
   baseCompact: 'bc:base:compact',
+  objectsCopyListing: 'bc:objectsCopy:listing', // External Data › Import › BaseCraft Database, Export › BaseCraft Database, Paste between windows
+  objectsCopyNeeds: 'bc:objectsCopy:needs',
+  objectsCopyFrom: 'bc:objectsCopy:from',
+  objectsCopyTo: 'bc:objectsCopy:to',
+  objectsClipSet: 'bc:objectsCopy:clipSet',
+  objectsClipGet: 'bc:objectsCopy:clipGet',
+  baseRepair: 'bc:base:repair',
+  baseRepairCancel: 'bc:base:repairCancel', // a damaged base: what can be read goes to a new file
   baseSaveRuntime: 'bc:base:saveRuntime',
   baseBackup: 'bc:base:backup',
   baseExportAccdb: 'bc:base:exportAccdb',
+  objectsExportAccdb: 'bc:objects:exportAccdb',
   baseSplitPick: 'bc:base:splitPick',
   baseSplit: 'bc:base:split',
   baseEnableContent: 'bc:base:enableContent',
+  baseFileInfo: 'bc:base:fileInfo', // File > Info: the open base's file facts
+  baseShowInFolder: 'bc:base:showInFolder', // File > Info > Open file location: no argument, the open base's own file
   baseStartup: 'bc:base:startup',
   baseSaveStartup: 'bc:base:saveStartup',
   webAppGet: 'bc:webApp:get',
@@ -440,6 +515,7 @@ export const CH = {
   baseSortOrder: 'bc:base:sortOrder',
   baseSetSortOrder: 'bc:base:setSortOrder',
   baseNavOptions: 'bc:base:navOptions',
+  baseDataSequence: 'bc:base:dataSequence',
   baseSaveNavOptions: 'bc:base:saveNavOptions',
   baseTheme: 'bc:base:theme',
   baseSaveTheme: 'bc:base:saveTheme',
@@ -523,6 +599,10 @@ export interface BasecraftApi {
   e2e: boolean;
   app: {
     getSettings(): Promise<SettingsView>;
+    /** A handler of the running script begins or ends (only while its transaction is open): what the main process runs meanwhile is the script's own. */
+    scriptRun(on: boolean): void;
+    /** A write waits (true) or no write waits any more (false) for a script's transaction: the status bar says why. Returns the unsubscribe. */
+    onScriptWaiting(cb: (waiting: boolean) => void): () => void;
     /** The open base's own zoom (percent) or null: shown instead of the interface zoom setting, which it never changes. */
     setZoomOverride(percent: number | null): Promise<void>;
     setLocale(l: AppSettings['locale']): Promise<void>;
@@ -544,6 +624,14 @@ export interface BasecraftApi {
     /** The third-party licence inventory shipped with the app (read by the main process, never a renderer path). */
     licenses(): Promise<LicenseEntry[]>;
     openExternal(url: string): Promise<void>;
+    /** The notice of a newer version. No request leaves the computer until updateAnswer('yes'); the web client has none (available false). */
+    updateState(): Promise<UpdateState>;
+    updateAnswer(a: 'shown' | 'yes' | 'no' | 'closed'): Promise<UpdateState>;
+    /** ok false: the request failed (offline, refused...), or the choice is not yes (then nothing was sent). */
+    updateCheckNow(): Promise<{ ok: boolean; state: UpdateState }>;
+    updateSkip(): Promise<UpdateState>;
+    updateWhatsNew(): Promise<void>;
+    onUpdateChanged(cb: (s: UpdateState) => void): () => void;
     /** Opens a link typed by the base author in the system browser or mail client; rejects bc:invalidArgument unless it is an http:, https: or mailto: URL. */
     openHyperlink(url: string): Promise<void>;
     /** The window's icon (Windows, Linux; macOS: nothing): a PNG of at most 256 x 256 px and 1 MiB that the renderer decoded and
@@ -599,8 +687,17 @@ export interface BasecraftApi {
     /** Save As > Access Database (.accdb): a checked copy is read and built into an .accdb with Access (hidden); with no Access, the export
      *  folder `<name> (export)` beside the chosen file instead (kind 'folder'). null: cancelled. The base stays open. Allowed read-only; refused on a runtime base. */
     exportAccdb(): Promise<ExportAccdbResult | null>;
+    /** Export > Access for one table, query, form or report (with what it needs and its rows) into a NEW .accdb; an existing file is never touched (reason 'exists'). null: cancelled. */
+    exportObjectAccdb(kind: 'table' | 'query' | 'form' | 'report', name: string): Promise<ExportAccdbResult | null>;
     /** Compact and Repair (A6): the renderer has closed every document first. Rejects bc:readOnly, bc:copyFailed, bc:reopenFailed (the base is then closed). */
     compact(): Promise<CompactResult>;
+    /** Repair a damaged base (Access's Compact and Repair on a file it cannot open): what can be read is saved into a new file beside it, the damaged
+     *  file is never changed. `path` omitted: the open base (closed first). Rejects bc:repairNoSpace|<MB needed>|<MB free>, bc:repairFailed, bc:newerMajor. */
+    repair(path?: string): Promise<RepairResult>;
+    /** Stops a repair that runs: it leaves nothing (the new file is put in place only at the end). */
+    repairCancel(): Promise<void>;
+    /** Where a repair is (the importProgress event of the window): its step and the table it is on. */
+    onRepairProgress(cb: (p: ImportProgress) => void): () => void;
     /** Split Database (C3 R13): the data file's path, chosen in the save dialog (the base's folder, `<name>_donnees.basecraft`
      *  proposed); null: cancelled. */
     splitPick(): Promise<string | null>;
@@ -610,6 +707,10 @@ export interface BasecraftApi {
     /** « Activer le contenu »: approves the base's current active content (remembered for this file and content), enables it,
      *  broadcasts the state. Allowed read-only (the approval is local). */
     enableContent(): Promise<SessionState>;
+    /** File > Info: the facts of the open base's file. */
+    fileInfo(): Promise<BaseFileInfo>;
+    /** File > Info: shows the open base's file in the system's file manager. */
+    showInFolder(): Promise<void>;
     /** The base's startup options (B3), read tolerantly: a wrong or newer value reads as the default. Allowed read-only; refused on a runtime base. */
     startup(): Promise<StartupOptions>;
     /** Saves the six options (the other keys of the stored section are kept). Rejects bc:readOnly. */
@@ -624,6 +725,8 @@ export interface BasecraftApi {
     setSortOrder(id: SortOrderId): Promise<void>;
     /** The base's Navigation Pane options, read tolerantly (a wrong value reads as the default). Allowed read-only; refused on a runtime base. */
     navOptions(): Promise<NavOptions>;
+    /** Moves on every write of records (this window's, another connection's, a link's), not on a layout: an open view compares it to know whether its rows may be old. */
+    dataSequence(): Promise<string>;
     /** Saves the pane options (unknown stored keys are kept). Rejects bc:readOnly. */
     saveNavOptions(o: NavOptions): Promise<void>;
   };
@@ -642,6 +745,8 @@ export interface BasecraftApi {
   /** F4 modern charts. data: the chart's grouped rows, at most CHART_MAX_POINTS (`truncated` when more). Reads only, works on a read-only base.
    *  Rejects bc:invalidArgument (bad request, source not a select, unknown aggregate), bc:notFound (table, query or field), bc:missingParameter||<name>. */
   charts: { data(req: ChartDataRequest): Promise<ChartData> };
+  /** DLookup, DCount, DSum… of an expression: the value over a table or saved query, read by the data engine. */
+  domain: { run(req: DomainRequest): Promise<DomainAnswer> };
   /** The base's shared image gallery (F3, bc_resources). list and get work read-only; add, replace and remove are design operations. */
   resources: {
     list(): Promise<ResourceInfo[]>;
@@ -690,18 +795,29 @@ export interface BasecraftApi {
     dataMacros(name: string): Promise<DataMacros>;
     /** Replaces them; bc:readOnly, bc:linkedTable, bc:notFound, bc:invalidDefinition (an action or expression a data macro may not have). */
     saveDataMacros(name: string, macros: DataMacros): Promise<void>;
+    /** Runs the named data macro `Table.Macro` (a user macro's RunDataMacro) with its parameters, in one transaction; what it returned (SetReturnVar), or the number and message of its failure. bc:notFound for an unknown table or macro. */
+    runDataMacro(macro: string, params: Record<string, CellInput>): Promise<{ ok: true; returnVars: Record<string, CellInput> } | { ok: false; number: number; message: string }>;
   };
   rows: {
     /** The rows `filter` keeps (all without one); a criterion that cannot be compiled rejects with bc:invalidFilter. */
     count(table: string, filter?: FieldFilter[]): Promise<number>;
     page(table: string, req: PageRequest): Promise<RowPage>;
-    insert(table: string, values: Record<string, CellInput>): Promise<RowWriteResult>;
+    /** exact: a text is stored as given (spaces kept, `''` the empty text), as Python and the command line write; without it, as typed in a datasheet. */
+    insert(table: string, values: Record<string, CellInput>, exact?: boolean): Promise<RowWriteResult>;
+    /** At most 5,000 records in one transaction (a paste): each as `insert` writes it (defaults, rules, keys, data macros), a refused one answered at its place, the others kept. The answers carry no values. Not served to a browser. */
+    insertMany(table: string, rows: Record<string, CellInput>[]): Promise<InsertManyResult[]>;
     /** expected: the record as read when editing began, by field name (C3 R8); a change since is a conflict, nothing written. */
-    update(table: string, rowid: RowRef, changes: Record<string, CellInput>, expected?: Record<string, SqlValue>): Promise<RowWriteResult>;
+    update(table: string, rowid: RowRef, changes: Record<string, CellInput>, expected?: Record<string, SqlValue>, exact?: boolean): Promise<RowWriteResult>;
+    /** Replace All: the records of `items` in order, each as `update` writes it (rules, relationships, data macros, calculated fields, conflict check), in one transaction for about 100 ms of work: the answer holds the records done, up to the first refused one (nothing of it is written, nor after it). Call again with the rest. */
+    updateMany(table: string, items: { rowid: RowRef; changes: Record<string, CellInput>; expected?: Record<string, SqlValue> }[], exact?: boolean): Promise<UpdateManyAnswer>;
     delete(table: string, rowids: RowRef[]): Promise<DeleteResult>;
     /** The list of a Lookup field: at most 5000 rows of a table source, sorted on the first visible column; of a SQL or saved
      *  query Row Source (A3), in the query's order; a value list in its order. No rows when the field has no lookup, its source
      *  is gone, or its query does not run (missing table, parameters…). */
+    /** A script's transaction (Python's begin_trans / commit_trans / rollback), one for the whole session, as DAO's default workspace: the writes of every window between
+     *  `begin` and `commit` are kept or undone together; levels nest (SAVEPOINT) up to MAX_SCRIPT_TRANSACTION_DEPTH; one left open longer than SCRIPT_TRANSACTION_LIMIT_MS is rolled back
+     *  (the file is locked for the other users meanwhile). Rejects bc:noTransaction, bc:transactionTooLong, bc:transactionDepth. Not served to a browser. */
+    transaction(op: 'begin' | 'commit' | 'rollback' | 'end'): Promise<{ depth: number; lost?: boolean }>;
     lookup(table: string, field: string): Promise<LookupData>;
   };
   /** Attachment fields (C5): `rowid` is the row's reference as the datasheet read it. Reads work read-only; add and remove reject
@@ -729,7 +845,7 @@ export interface BasecraftApi {
   relations: {
     /** localOnly (C1 R11, the Relationships window): the front-end's relations only, no linked file opened or locked. */
     list(opts?: { localOnly?: boolean }): Promise<Relation[]>;
-    save(rel: Relation, originalName: string | null): Promise<RelationResult>;
+    save(rel: Relation, originalName: string | null, rewrite?: boolean): Promise<RelationResult>;
     delete(name: string): Promise<OpResult>;
     layout(): Promise<RelationsLayout>;
     saveLayout(l: RelationsLayout): Promise<void>;
@@ -739,6 +855,8 @@ export interface BasecraftApi {
   /** Import d'un fichier texte : le fichier est lu par le processus principal, jamais par le rendu. Écritures : bc:readOnly. */
   importText: {
     pickFile(): Promise<string | null>;
+    /** macros-01 (ImportExportText / ImportExportSpreadsheet): a file a macro names, which preview and run then accept as if the dialog had picked it. Only while the content is enabled; an absolute local or network path of a .csv, .txt, .tsv, .tab, .xlsx or .xlsm file that exists, at most the size an import reads: else bc:contentDisabled, bc:invalidArgument, bc:fileTooLarge. Returns the path. */
+    allowPath(path: string): Promise<string>;
     /** spec null : tout est détecté. */
     preview(path: string, spec: ImportSpec | null): Promise<TextPreview>;
     run(path: string, plan: ImportPlan): Promise<ImportResult>;
@@ -760,6 +878,21 @@ export interface BasecraftApi {
   };
   /** Queries, forms, reports, macros, modules. Names: sameName; a query and a table cannot share a name. Writes on a
    *  read-only base resolve { ok: false, reason: 'readOnly' }. */
+  /** Copying objects between BaseCraft databases (copy-objects.ts). `path`: a file links.pick('basecraft') returned. */
+  objectsCopy: {
+    /** The lists of the base at `path`, of this base without it. Rejects bc:runtimeSource, bc:newerMajor, bc:notBasecraft, bc:damaged… */
+    listing(path?: string): Promise<CopyListing>;
+    /** What the selection names that the target lacks: `from` (default) the selection of the file at `path` against this base, `to` this base's against the file. */
+    needs(path: string, selection: CopySelection, direction?: 'from' | 'to'): Promise<CopyNeed[]>;
+    /** Copies the selection of the base at `path` into this base: everything is added, nothing changed. Rejects bc:sameBase. */
+    from(path: string, selection: CopySelection, options: CopyOptions): Promise<CopyResult>;
+    /** Copies this base's objects into the base at `path` (under its lock): rejects bc:targetInUse, bc:runtimeSource. */
+    to(path: string, selection: CopySelection, options: CopyOptions): Promise<CopyResult>;
+    /** Copy on the Navigation Pane: remembered for another window (another base) to paste. */
+    clipSet(kind: CopyKind, name: string): Promise<void>;
+    /** What another window copied: its base's path (already a chosen file) and the object; null: nothing, or it is this base's own. */
+    clipGet(): Promise<{ path: string; kind: CopyKind; name: string } | null>;
+  };
   objects: {
     list(kind?: ObjectKind): Promise<ObjectSummary[]>;
     /** The stored name and definition; an unknown object rejects bc:notFound. */
@@ -827,8 +960,21 @@ export interface BasecraftApi {
      *  ending in .xlsx, in an existing folder (never created), not the open base: else bc:invalidArgument, bc:folderMissing. Only while the
      *  base's content is enabled (bc:contentDisabled). bc:writeFailed keeps the file already there. */
     exportExcelTo(src: ExportSource, path: string): Promise<ExportResult>;
+    /** macros-01, for the macro action ImportExportText: as exportText at `path`, with no dialog; the path is guarded as exportExcelTo's (content enabled, absolute, in an existing folder, a .csv, .txt, .tsv or .tab file, not the open base): else bc:invalidArgument, bc:folderMissing, bc:contentDisabled. */
+    exportTextTo(src: ExportSource, spec: ExportTextSpec, path: string): Promise<ExportResult>;
     /** As exportText, to an XML file in Access's data format or an HTML table (F1, F5); `defaultName` is the table or query name. */
-    exportMarkup(src: ExportSource, format: 'xml' | 'html', defaultName: string): Promise<ExportResult>;
+    exportMarkup(src: ExportSource, format: MarkupFormat, defaultName: string): Promise<ExportResult>;
+    /** Export › ODBC Database: the source as a new table on a PostgreSQL or SQL Server server (the login was made by the connection dialog); progress and Cancel as the file exports. */
+    exportServer(src: ExportSource, req: ServerExportRequest, defaultName: string): Promise<ServerExportResult>;
+    /** The exports that run (status bar), pushed on each change, and the Cancel of one: nothing is left and the file already there is kept. */
+    onJobs(cb: (jobs: ExportJob[]) => void): () => void;
+    /** The jobs running now, read when a page loads (a reloaded page gets its veil and line back); the export jobs among them are now this page's to tell the end of (onLostResult). */
+    jobsBoot(): Promise<ExportJob[]>;
+    /** The end of an export that began before this page was loaded: its own page is gone and cannot show it. */
+    onLostResult(cb: (r: LostExportResult) => void): () => void;
+    cancelExport(id: string): Promise<void>;
+    /** Shows a file this session just exported, in its folder (any other path: bc:invalidArgument). */
+    reveal(path: string): Promise<void>;
     /** F4: the saved exports of the base by name; save and delete write the base's options (read-only: bc:readOnly). */
     savedList(): Promise<Record<string, SavedExport>>;
     saveSaved(name: string, e: SavedExport): Promise<void>;

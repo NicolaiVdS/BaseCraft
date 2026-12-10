@@ -74,6 +74,28 @@ describe('row source', () => {
   it('more than 5000 rows is cut and says so', async () =>
     expect((await loadRowSource(combo({ RowSourceType: 'tableQuery', RowSource: 'Gros' }), null, fakeApi, ctx)).truncated).toBe(true));
 
+  it('a long list reads its next rows (more) and the row of a value beyond the rows read (byValue); a whole list has neither', async () => {
+    const big = { ...fakeApi, async page(ref: RecordSourceRef, req: SourcePageRequest): Promise<SourcePage> {
+      if (req.filter?.length) return { rows: [[5500, 'Cinq mille cinq cents']], rowids: [5500], total: 1 };
+      return req.offset === 0 ? { rows: [[1, 'Un']], rowids: [1], total: 6000 } : { rows: [[2, 'Deux']], rowids: [2], total: 2 };
+    } };
+    const cut = await loadRowSource(combo({ RowSourceType: 'tableQuery', RowSource: 'Gros', ColumnCount: 2, BoundColumn: 1, ColumnWidths: '0;1440' }), null, big, ctx);
+    const next = await cut.more!();
+    expect(next.rows).toEqual([{ value: 2, display: ['Deux'] }]);
+    expect(next.done).toBe(true);
+    expect((await cut.byValue!(5500)).rows).toEqual([{ value: 5500, display: ['Cinq mille cinq cents'] }]);
+    const whole = await loadRowSource(combo({ RowSource: 'Clients', ColumnCount: 2 }), null, fakeApi, ctx);
+    expect([whole.more, whole.byValue]).toEqual([undefined, undefined]);
+  });
+
+  it('a list cut at 5000 rows checks a typed text against the source itself (forms-run-V02), a whole one does not need to', async () => {
+    const cut = await loadRowSource(combo({ RowSourceType: 'tableQuery', RowSource: 'Gros', ColumnCount: 2, BoundColumn: 1, ColumnWidths: '0;1440' }), null, fakeApi, ctx);
+    expect(cut.check).toBeTypeOf('function');
+    expect(await cut.check!('Un')).toEqual({ value: 1 });   // the source has a row of that name beyond the rows read
+    expect(fakeApi.lastPage).toMatchObject({ offset: 0, limit: 1, filter: [{ field: 'Nom' }] });
+    expect((await loadRowSource(combo({ RowSourceType: 'tableQuery', RowSource: 'Clients' }), null, fakeApi, ctx)).check).toBeUndefined();
+  });
+
   it('prefix match is case/accent aware like Access', () => {
     const o = listOptions(dataOf(['Élise', 'Emma']));
     expect(prefixMatch(o, 'em')).toBe(1);

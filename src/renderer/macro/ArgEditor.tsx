@@ -17,7 +17,11 @@ import type { ItemPath, MacroEditAction } from './macro-edit';
 import { pathKey } from './macro-edit';
 
 export type ObjectLists = Record<'table' | 'query' | 'form' | 'report' | 'macro', string[]>;   // macro: with its M.Sub names
-export interface MacroViewCtx { display: DisplayContext; readOnly: boolean; send: Dispatch<MacroEditAction>; lists: ObjectLists; data?: boolean /* a data macro (T2): [Old].[Field], no Python */ }
+export interface MacroViewCtx { display: DisplayContext; readOnly: boolean; send: Dispatch<MacroEditAction>; lists: ObjectLists; data?: boolean /* a data macro (T2): [Old].[Field], no Python */;
+  /** A data macro's names in reach at an item (`[Table].[Field]`, `[Old].[Field]`, the aliases of the blocks around it, the fields of its own record bare): `own` is the item's own arguments (a block's Where Condition reads the fields of its table bare). */
+  fieldsAt?(path: ItemPath, own?: boolean): string[];
+  /** The named macros of the table (RunDataMacro's list), with their parameters: picking one fills the Parameters argument. */
+  namedMacros?: { name: string; params: string[] }[] }
 
 /** An expression (canonical stored, display form shown), its error shown under it until a readable text is committed. */
 export function ExprInput({ id, testId, value, fields = [], ctx, label, onCommit, userFunctions = true }: {
@@ -75,6 +79,15 @@ export function ArgEditor({ path, action, def, args, ctx }: { path: ItemPath; ac
   const set = (v: string | undefined) => { if (v !== value) ctx.send({ type: 'setArg', path, name: def.name, value: v === '' ? undefined : v }); };
   const [draft, setDraft] = useState<string | null>(null);   // a text / number argument being typed
 
+  if (ctx.data && action === 'RunDataMacro' && def.name === 'MacroName') {
+    const list = ctx.namedMacros ?? [];
+    return <ComboBox id={id} testId={id} label={t('macro.arg.MacroName')} value={value ?? ''} disabled={ctx.readOnly} options={list.map((n) => ({ id: n.name, label: n.name }))}
+      onChange={(v) => {
+        set(v);
+        const m = list.find((n) => n.name === v);
+        if (m && !args.Parameters && m.params.length) ctx.send({ type: 'setArg', path, name: 'Parameters', value: m.params.map((p) => `${p} = `).join('\n') });   // one line per parameter, to fill in
+      }} />;
+  }
   switch (def.type) {
     case 'enum': case 'objectType':
       return (
@@ -83,14 +96,15 @@ export function ArgEditor({ path, action, def, args, ctx }: { path: ItemPath; ac
         </select>
       );
     case 'formName': case 'reportName': case 'queryName': case 'tableName': case 'macroName': case 'objectName': {
-      const kind = def.type === 'objectName' ? args.ObjectType as keyof ObjectLists | undefined : def.type.replace('Name', '') as keyof ObjectLists;
+      const kind = def.type === 'objectName' ? (args.ObjectType ?? args.SourceObjectType) as keyof ObjectLists | undefined : def.type.replace('Name', '') as keyof ObjectLists;
       const names = (kind && ctx.lists[kind]) || [];
       return <ComboBox id={id} testId={id} label={t(`macro.arg.${def.name}`)} value={value ?? ''} disabled={ctx.readOnly}
         options={names.map((n) => ({ id: n, label: n }))} onChange={set} />;
     }
     case 'expression': case 'reference':   // a reference is an expression naming a control or field
-      return <ExprInput id={id} testId={id} value={value} ctx={ctx} onCommit={set} />;
+      return <ExprInput id={id} testId={id} value={value} ctx={ctx} onCommit={set} fields={ctx.fieldsAt?.(path)} />;
     case 'where':
+      if (ctx.data) return <ExprInput id={id} testId={id} value={value} ctx={ctx} onCommit={set} userFunctions={false} fields={ctx.fieldsAt?.(path, true)} />;
       return <WhereField id={id} testId={id} value={value} action={action} args={args} ctx={ctx} onCommit={set} />;
     case 'sql':
       return <textarea id={id} data-testid={id} disabled={ctx.readOnly} spellCheck={false} rows={3} value={value ?? ''} onChange={(e) => set(e.target.value)} />;

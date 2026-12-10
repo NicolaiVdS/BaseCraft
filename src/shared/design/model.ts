@@ -12,6 +12,11 @@ export interface ControlDef { kind: ControlKind; name: string; left: number; top
 export interface SectionDef { kind: SectionKind; height: number; props: Record<string, unknown>; controls: ControlDef[]; groupLevel?: number }
 export interface DesignDoc { formatVersion: '1.0'; recordSource: RecordSourceRef | null; props: Record<string, unknown>; sections: SectionDef[] }
 
+/** The keys of a design document, a section and a control (typed Records: a new key does not compile until listed; the command line refuses any other). */
+export const DESIGN_DOC_KEYS: Record<keyof DesignDoc, true> = { formatVersion: true, recordSource: true, props: true, sections: true };
+export const SECTION_KEYS: Record<keyof SectionDef, true> = { kind: true, height: true, props: true, controls: true, groupLevel: true };
+export const CONTROL_KEYS: Record<keyof ControlDef, true> = { kind: true, name: true, left: true, top: true, width: true, height: true, props: true, children: true };
+
 export const SECTION_KINDS: readonly SectionKind[] = ['formHeader', 'detail', 'formFooter', 'reportHeader', 'pageHeader', 'groupHeader', 'groupFooter',
   'pageFooter', 'reportFooter'];
 export const CONTROL_KINDS: readonly ControlKind[] = ['label', 'textBox', 'checkBox', 'optionGroup', 'optionButton', 'comboBox', 'listBox',

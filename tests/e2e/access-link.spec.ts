@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,8 +39,7 @@ test('C2: link an Access file (read-only), a protected one asks its password, re
   try {
     // 1. External Data > Link Access Database: the file's tables, Photo (attachment) named as not linked; Clients and Commandes linked
     await page.getByTestId('ribbon-tab-externalData').click();
-    await expect(page.getByTestId('cmd-linkAccess')).toHaveText(fr.ribbon.cmd.linkAccess);
-    await page.getByTestId('cmd-linkAccess').click();
+    await clickDataSource(page, 'cmd-linkAccess');
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     await expect(page.getByTestId('link-kind')).toHaveText(fr.link.kind.access);
     for (const n of ['Clients', 'Commandes', 'Divers']) await expect(page.getByTestId(`link-table-${n}`)).toBeVisible();
@@ -85,7 +85,7 @@ test('C2: link an Access file (read-only), a protected one asks its password, re
 
     // 3. the protected copy: the password prompt (hidden field), a wrong one refused, the right one lists the tables
     await app.evaluate((_e, p) => { process.env.BASECRAFT_E2E_LINK_PATH = p; }, locked);
-    await page.getByTestId('cmd-linkAccess').click();
+    await clickDataSource(page, 'cmd-linkAccess');
     await expect(page.getByTestId('modal')).toContainText(fr.link.password.label.replace('{{path}}', locked));
     await typePassword(page, 'faux');
     await expect(page.getByTestId('modal-error')).toHaveText(fr.link.password.wrong);
@@ -107,7 +107,7 @@ test('C2: link an Access file (read-only), a protected one asks its password, re
     await expect(page.getByTestId('modal-input')).toHaveAttribute('type', 'password');
     await expect(page.getByTestId('modal-input')).toHaveCount(1);
     await page.getByTestId('modal-btn-cancel').click();
-    await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.linkUnavailable_needsPassword.split(' : ')[0]);
+    await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.linkUnavailable_needsPassword.split(/\s: /)[0]);
     await page.getByTestId('modal-btn-ok').click();
     await page.getByTestId('doc-tab-close-Divers').click(); // the refused tab stays empty: open the table again, in Design view
     await page.getByTestId('nav-item-Divers').click({ button: 'right' });
@@ -144,7 +144,7 @@ test('0.9.1: a table whose name is taken is linked under another name, proposed 
   const { app, page } = await launchApp({ args: [front], env: { ...FR, BASECRAFT_E2E_LINK_PATH: plain } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-linkAccess').click();
+    await clickDataSource(page, 'cmd-linkAccess');
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     await expect(page.getByTestId('link-table-Clients')).toBeEnabled();
     await page.getByTestId('link-table-Clients').check();
@@ -175,7 +175,7 @@ test('0.9.1: a table whose name is taken is linked under another name, proposed 
     await expect(page.getByTestId('ltm-remote-ClientsAccess')).toContainText('Clients');
     await expect(page.getByTestId('ltm-remote-Commandes')).toHaveCount(0);
     await page.getByTestId('ltm-close').click();
-    await page.getByTestId('cmd-linkAccess').click();
+    await clickDataSource(page, 'cmd-linkAccess');
     await page.getByTestId('link-select-all').click();
     await expect(page.getByTestId('link-table-Clients')).toBeChecked();
     await expect(page.getByTestId('link-name-Clients')).toHaveValue('Clients1');

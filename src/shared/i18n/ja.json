@@ -27,6 +27,9 @@
       "dark": "ダーク"
     },
     "showList": "一覧を表示",
+    "fontsTheme": "テーマのフォント",
+    "fontsBundled": "どのコンピューターでも同じ表示",
+    "fontsSystem": "このコンピューターのフォント",
     "showCalendar": "カレンダーを表示"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "テキスト ファイル",
       "refresh": "最新の情報に更新",
       "paste": "貼り付け",
+      "pasteAppend": "追加貼り付け",
       "cut": "切り取り",
       "copy": "コピー",
       "formatPainter": "書式のコピー/貼り付け",
@@ -170,7 +174,7 @@
       "createTable": "テーブル",
       "queryWizard": "クエリウィザード",
       "createQueryDesign": "クエリ デザイン",
-      "createSqlQuery": "SQL クエリ\\Q",
+      "createSqlQuery": "SQL クエリ",
       "createForm": "フォーム",
       "createFormDesign": "フォーム デザイン",
       "createBlankForm": "空白のフォーム",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "XML ファイル",
       "importAccess": "Access",
+      "importBaseCraft": "BaseCraft のオブジェクト",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "ODBC データベース",
+      "newDataSource": "新しいデータソース",
+      "importModeImport": "インポート",
+      "importModeLink": "リンク",
+      "importFromFile": "ファイルから",
+      "importFromDatabase": "データベースから",
+      "importFromOnline": "オンライン サービスから",
+      "importFromOther": "その他のソースから",
+      "importHtml": "HTML ドキュメント",
+      "importHtmlWhy": "まだ利用できません。BaseCraft は HTML ドキュメントの表を読み取れません。",
+      "exportMerge": "Word 差し込み",
       "savedImports": "保存済みのインポート操作",
       "linkedTableManager": "リンク テーブル マネージャー",
       "savedExports": "保存済みのエクスポート操作",
@@ -372,6 +387,10 @@
       "singleStep": "ステップ イン",
       "convertMacros": "マクロを Python に変換",
       "convertVba": "VBA を Python に変換",
+      "moduleRun": "実行",
+      "moduleStop": "停止",
+      "moduleCompile": "コンパイル",
+      "moduleFind": "すべてのモジュールを検索",
       "expandActions": "アクションの展開",
       "collapseActions": "アクションの折りたたみ",
       "expandAll": "すべて展開",
@@ -415,7 +434,6 @@
     "new": "新規",
     "open": "開く",
     "saveAs": "名前を付けて保存",
-    "saveRuntime": "ランタイム用に保存 (.basecraftr)",
     "saveRuntimeDone": "ランタイム用に保存しました: {{path}}。このファイルをユーザーに渡してください。ユーザーは BaseCraft でランタイムモード(デザインなし)で開きます。お使いのデータベースは開いたままです。",
     "saveAsPage": {
       "fileTypes": "ファイルの種類",
@@ -446,8 +464,36 @@
     "options": "オプション",
     "recent": "最近使ったファイル",
     "noRecent": "最近使ったファイルはありません。データベースを作成するか、開いてください。",
+    "removeRecent": "一覧から削除",
+    "removeRecentOf": "{{name}} を一覧から削除",
     "optionsTitle": "オプション",
-    "about": "バージョン情報"
+    "about": "バージョン情報",
+    "info": "情報",
+    "infoPage": {
+      "title": "情報",
+      "copyPath": "パスのコピー",
+      "copyFolder": "フォルダー パスのコピー",
+      "copyNetwork": "ネットワーク パスのコピー",
+      "showInFolder": "ファイルの場所を開く",
+      "copied": "パスをクリップボードにコピーしました。",
+      "security": "セキュリティ情報",
+      "secNone": "このデータベースにはアクティブ コンテンツ (マクロ、アクション クエリ、コード) がありません。ブロックするものはありません。",
+      "secTrusted": "このデータベースのアクティブ コンテンツは実行できます。ファイルは信頼できるフォルダーにあります。",
+      "secApproved": "このデータベースのアクティブ コンテンツは実行できます。承認済みです。アクティブ コンテンツには、マルウェアなどのセキュリティ上の危険が含まれる場合があります。",
+      "secBlocked": "このデータベースのアクティブ コンテンツはブロックされています。有効にするまで、マクロ、アクション クエリ、コードは実行されません。",
+      "trustSettings": "トラスト センターの設定",
+      "compactButton": "データベースの最適化/修復",
+      "compactDesc": "最適化/修復を使用して、データベース ファイルの問題を軽減および修正します。",
+      "compactReadOnly": "使用できません: このデータベースは読み取り専用で開いています。",
+      "facts": "ファイルのプロパティ",
+      "size": "サイズ",
+      "created": "作成日時",
+      "modified": "最終更新日時",
+      "readOnly": "読み取り専用",
+      "yes": "はい",
+      "no": "いいえ"
+    },
+    "viewLog": "アプリケーション ログ テーブルの表示"
   },
   "nav": {
     "options": {
@@ -520,7 +566,6 @@
       "custom1": "ユーザー設定グループ 1"
     },
     "title": "ナビゲーション ウィンドウ",
-    "allObjects": "すべてのオブジェクト",
     "search": "検索…",
     "hide": "ナビゲーション ウィンドウを非表示 (F11)",
     "show": "ナビゲーション ウィンドウを表示 (F11)",
@@ -528,6 +573,7 @@
     "noMatch": "一致するオブジェクトはありません。",
     "openHint": "ナビゲーション ウィンドウでオブジェクトをダブルクリックすると開きます。",
     "menu": {
+      "oneOnly": "オブジェクトを 1 つだけ選択してください",
       "open": "開く(&O)",
       "run": "実行(&R)",
       "design": "デザイン ビュー(&D)",
@@ -538,6 +584,19 @@
       "importText": "テキスト ファイル(&T)",
       "exportText": "テキスト ファイル(&T)",
       "exportExcel": "Excel(&E)",
+      "exportBaseCraft": "BaseCraft データベース(&B)",
+      "exportDataverse": "Dataverse(&V)",
+      "exportSharePoint": "SharePoint リスト(&S)",
+      "exportRtf": "Word RTF ファイル(&W)",
+      "exportAccess": "Access(&A)",
+      "exportXml": "XML ファイル(&X)",
+      "exportOdbc": "ODBC データベース(&O)",
+      "exportHtml": "HTML ドキュメント(&H)",
+      "exportDbf": "dBASE ファイル(&D)",
+      "exportMerge": "Word 差し込み印刷(&M)",
+      "exportOnline": "BaseCraft は Microsoft のオンライン サービス (Dataverse、SharePoint) を使用しません。",
+      "exportNotYet": "このエクスポートは BaseCraft ではまだ利用できません。",
+      "exportTableOnly": "Access では、このエクスポートはテーブルとクエリでのみ利用できます。",
       "importExcel": "Excel(&E)",
       "export": "エクスポート(&X)",
       "hide": "このグループに表示しない(&H)",
@@ -570,6 +629,8 @@
     "macros": "マクロ",
     "modules": "モジュール",
     "renameObjectTitle": "オブジェクト名の変更",
+    "renameOpen": "データベース オブジェクト「{{name}}」は開いている間は名前を変更できません。閉じてから名前を変更してください。",
+    "deleteOpen": "データベース オブジェクト「{{name}}」は開いている間は削除できません。閉じてから削除してください。",
     "deleteObjectTitle": "オブジェクトの削除",
     "deleteObjectMessage": "「{{name}}」を削除しますか? この操作は元に戻せません。",
     "paste": {
@@ -587,6 +648,19 @@
         "append": "既存のテーブルにデータを追加(A)"
       }
     },
+    "multi": {
+      "selected_other": "{{count}} 個のオブジェクトを選択中",
+      "deleteTitle": "オブジェクトの削除",
+      "deleteMessage_other": "これらの {{count}} 個のオブジェクトを削除しますか? この操作は元に戻せません。\n\n{{list}}{{notes}}",
+      "andOthers_other": "ほか {{count}} 個",
+      "leftOpen": "開いているため対象外: {{list}}。",
+      "usedBy": "ほかのオブジェクトが使用しています: {{list}}。これらのオブジェクトは動作しなくなります。",
+      "deleteReport": "削除済み: {{total}} 個中 {{done}} 個\n\n削除されなかったオブジェクト:\n{{list}}",
+      "openTitle": "オブジェクトを開く",
+      "openMessage_other": "これらの {{count}} 個のオブジェクトを開きますか?",
+      "pasteMessage_other": "これらの {{count}} 個のオブジェクトを次の名前で貼り付けます:",
+      "pasteReport": "貼り付け済み: {{total}} 個中 {{done}} 個\n\n貼り付けられなかったオブジェクト:\n{{list}}"
+    },
     "copyTitle": "オブジェクトのコピー",
     "copyLabel": "コピーの名前",
     "copyDefault": "{{name}} のコピー"
@@ -596,10 +670,8 @@
     "maximize": "最大化",
     "restore": "元に戻す",
     "switch": "ウィンドウの切り替え",
-    "sizeToFit": "フォームのサイズに合わせる",
     "cascade": "重ねて表示",
-    "tile": "並べて表示",
-    "none": "開いているウィンドウはありません"
+    "tile": "並べて表示"
   },
   "tabs": {
     "close": "「{{name}}」({{kind}}) を閉じる",
@@ -627,6 +699,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "スクリプトが変更を保存しています。この変更はスクリプトの終了まで待機します。",
     "ready": "準備完了",
     "views": "表示",
     "mode": {
@@ -638,6 +711,27 @@
 
       "state": "レポート ビュー",
       "sql": "SQL ビュー"
+    }
+  },
+  "update": {
+    "question": "BaseCraft の新しいバージョンが公開されたら通知しますか？",
+    "explain": "BaseCraft は GitHub で公開されているバージョン一覧を、1 日に最大 1 回確認します。あなたやデータベースに関する情報は送信されません。一般の Web ページと同様、GitHub には IP アドレスが見えます。",
+    "yes": "はい",
+    "no": "いいえ",
+    "available": "BaseCraft {{version}} が利用可能です。",
+    "importantWhy": "このバージョンには重要な修正（データまたはセキュリティ）が含まれています。",
+    "whatsNew": "新機能",
+    "later": "後で",
+    "skip": "このバージョンをスキップ",
+    "options": {
+      "title": "新しいバージョン",
+      "on": "BaseCraft の新しいバージョンが公開されたら通知する",
+      "last": "最終確認: {{date}}",
+      "never": "なし",
+      "checkNow": "今すぐ確認",
+      "checking": "確認中…",
+      "failed": "確認に失敗しました（接続がないか、GitHub から応答がありませんでした）。",
+      "upToDate": "BaseCraft は最新です。"
     }
   },
   "banner": {
@@ -679,11 +773,18 @@
       "ignore": "無視(I)"
     },
     "error": {
+      "repairInUse": "このデータベースは別のウィンドウまたは別のユーザー ({{name}}) で開かれています。そちらで閉じてから修復してください。",
+      "notDatabase": "このファイルはデータベースではありません。修復するものがありません。",
       "badLanguageFile_name": "言語ファイルの名前は言語コードにしてください。たとえば、ウズベク語は uz.json です。",
       "badLanguageFile_builtIn": "この言語は BaseCraft に既に含まれています。",
       "badLanguageFile_content": "このファイルは破損しているか、BaseCraft で使用できる翻訳が含まれていません。何も追加されませんでした。",
       "busy": "データ ファイルは別のコンピューターで使用中です。しばらくしてからもう一度お試しください。",
-      "fileDamaged": "データ ファイルを正しく読み取れませんでした。もう一度お試しください。再発する場合は、共有の設定 (OpLock 無効) を確認してもらうか、このファイルを単独で開いているコンピューターから最適化/修復を実行してください。",
+      "diskFull": "ディスクの空き容量がありません。変更は保存されませんでした。空き容量を確保してからやり直してください。",
+      "fileDamaged": "データベース ファイルが破損しています。読み取れないページがあります。データベースのバックアップのコピーを復元してください。ファイルがネットワーク共有上にある場合は、共有も確認してもらってください（オポチュニスティック ロックを無効にします）。",
+      "repairNoSpace": "このデータベースを修復するための空き容量が足りません。約 {{name}} MB が必要ですが、空きは {{detail}} MB です。空き容量を確保してからもう一度お試しください。",
+      "repairFailed": "データベースを修復できませんでした。内容を確実に読み戻せませんでした。破損したファイルは変更されていません。",
+      "runtimeSource": "これはランタイム データベース (.basecraftr) です。デザインは閉じられており、オブジェクトはコピーできません。",
+      "sameBase": "開いているデータベース自身です。別のデータベースを選んでください。",
       "dataFileInUse": "構造を変更できません: データ ファイルは {{detail}} が使用中です。ファイルを閉じてもらってから、もう一度お試しください。",
       "notBasecraft": "このファイルは BaseCraft データベースではありません。",
       "newerMajor": "このデータベースは、より新しいバージョンの BaseCraft で作成されています。開くには BaseCraft を更新してください。",
@@ -697,6 +798,11 @@
       "webRefused_sql": "Web 版では SQL 文を実行できません。保存済みクエリを使用してください。",
       "webRefused_tooMany": "1 回の呼び出しの行数が多すぎます (最大 1000)。",
       "cannotOpen": "このファイルを開けません。",
+      "fileMissing": "ファイル「{{name}}」が見つかりません。移動、名前の変更、または削除された可能性があります。［開く］で探すか、最近使ったファイルの一覧から削除してください（横の ✕ ボタン）。",
+      "fileInUse": "ファイル「{{name}}」を今は読み取れません。別のウィンドウまたはプログラムが使用中です。そちらで閉じてから、もう一度お試しください。",
+      "pathTooLong": "このファイルのパスは Windows には長すぎます (最大 260 文字で、SQLite が自身のファイル用にさらに数文字を加えます)。ファイルをドライブのルートに近い短いパスへ移動してから、もう一度開いてください。",
+      "fileDenied": "ファイル「{{name}}」へのアクセスが拒否されました。読み取る権限がありません。アクセス許可を確認するか、管理者に相談してください。",
+      "damaged": "ファイル「{{name}}」が破損しているか不完全です（コピーが途中で切れた場合など）。BaseCraft では読み取れません。バックアップのコピーを復元するか、以前のコピーのデータベースを開いてください。",
       "exists": "この名前のファイルは既に存在します。",
       "invalidArgument": "要求が正しくありません。",
       "readOnly": "データベースは読み取り専用で開かれています。",
@@ -728,6 +834,37 @@
       "saveRefused": "「{{name}}」: {{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "引数「{{name}}」は必須です。",
+      "recordDeleted": "レコードは削除されました。",
+      "updateWithoutEdit": "AddNew または Edit を呼び出さずに Update または CancelUpdate を実行しました。先に edit() か add_new() を呼び出してください。",
+      "editOpen": "編集が開いたままです。先に update() か cancel_update() で終了してください。",
+      "badBookmark": "ブックマークが無効です。レコードは存在しません。",
+      "recordsetClosed": "レコードセットは閉じられています。",
+      "readOnlyType": "{{detail}} のレコードセットは変更できません。ダイナセットまたはテーブルとして開いてください。",
+      "forwardOnly": "前方専用のレコードセットは前にしか移動できません。",
+      "tableNeedsTable": "テーブル型のレコードセットはクエリではなくテーブルを開きます。",
+      "noSource": "このレコードセットはテーブルやクエリから開かれていないため、フィルター、並べ替え、複製できません。",
+      "noIndex": "「{{detail}}」はこのテーブルのインデックスではありません。",
+      "seekNeedsIndex": "Seek にはインデックスを設定したテーブル型のレコードセットが必要です。",
+      "seekArgs": "Seek には、昇順インデックスの先頭のフィールドごとに 1 つの値が必要です。",
+      "badParameters": "パラメーターは 名前: 値 の dict です。",
+      "unsupportedStatement": "このステートメントはここでは実行できません: {{detail}}。",
+      "transactionLost": "トランザクションはロールバックされました(時間切れ、または作業の取り消し)。スクリプトが rollback() を呼び出すか終了するまで、何も書き込まれません。",
+      "linkedNoTransaction": "このテーブルはリンクされたファイルまたはサーバーにあります。トランザクションではそこへの書き込みを元に戻せません。",
+      "transactionDepth": "トランザクションは最大 {{detail}} 段階まで入れ子にできます。",
+      "transactionOpen": "スクリプトの終了時にトランザクションが開いたままでした。ロールバックしました。",
+      "readOnly_control": "「{{detail}}」は集計コントロール(値が式から得られる)またはラベルです。値を書き込めません。",
+      "readOnly_calculated": "「{{detail}}」は集計フィールドです。値は式から得られるため、書き込めません。",
+      "readOnly_readOnly": "「{{detail}}」を書き込めません。フォームのレコードは読み取り専用です(編集不可、更新できないクエリ、または読み取り専用で開いたデータベース)。",
+      "readOnly_autoNumber": "「{{detail}}」はオートナンバー フィールドです。値はデータベースが設定します。",
+      "readOnly_busy": "「{{detail}}」は今は書き込めません。フォームが別のレコードに移動中です。もう一度実行してください。",
+      "badArgument_choice": "引数が正しくありません({{first}})。使用できる値: {{list}}。",
+      "noTransaction": "トランザクションが開始されていないのにコミットまたはロールバックしようとしました(先に begin_trans を呼び出します)。",
+      "transactionTooLong": "トランザクションをロールバックしました。{{detail}} 秒を超えて開いたままで、その間は他のユーザーに対してデータベース ファイルがロックされます。",
+      "transactionWait": "スクリプトのトランザクションがまだ開いています。変更は {{detail}} 秒以上待機しましたが、実行されませんでした。スクリプトの終了後にもう一度お試しください。",
+      "pythonRestarted": "Python を再起動しました。スクリプトは停止しました。",
+      "noRecords": "ここには読み取れるレコードがありません。",
+      "tooManyRows": "この操作には行数が多すぎます(上限は {{detail}} 行)。",
+      "multiNoKey": "このレコードには追跡するキーがありません。先に保存してください。",
       "noSuchDocmd": "docmd.{{name}} は存在しません。",
       "refusedDocmd": "docmd.{{name}} は Python では使えません。{{detail}} を使ってください。",
       "corruptObject": "このオブジェクトの定義を読み取れません。",
@@ -746,7 +883,13 @@
       "newOverOpen": "新しいデータベースで開いているデータベースを置き換えることはできません。別の名前またはフォルダーを選択してください。",
       "copyCorrupt": "データベースのコピーが整合性チェックに失敗したため、削除しました。元のファイルは変更されていません。",
       "copyFailed": "データベースのコピーに失敗しました。元のファイルは変更されていません。({{detail}})",
+      "copyFailed_ENOENT": "フォルダーが存在しません。フォルダーを作成するか、別のフォルダーを選んでください。元のファイルは変更されていません。",
+      "copyFailed_ENAMETOOLONG": "パスが長すぎます（Windows では 260 文字まで）。フォルダー名またはファイル名を短くしてください。元のファイルは変更されていません。",
+      "copyFailed_EBUSY": "ファイルが別のウィンドウまたはプログラムで使用中か、変更する権限がありません。このデータベースを開いている他のウィンドウを閉じてから、もう一度お試しください。元のファイルは変更されていません。",
+      "copyFailed_ENOSPC": "ディスクがいっぱいです。空き領域を確保するか、別のディスクを選んでください。元のファイルは変更されていません。",
+      "copyFailed_CORRUPT": "データベース ファイルが破損しています。読み取れないページがあります。データベースのバックアップのコピーを復元してください。元のファイルは変更されていません。",
       "targetInUse": "このファイルは他のユーザーまたは別の BaseCraft ウィンドウで開かれているため、置き換えることはできません。別の名前を選択してください。",
+      "targetInUse_copy": "このデータベースは別のウィンドウまたは別のユーザーで開かれています。そちらで閉じてから、もう一度お試しください。",
       "reopenFailed": "データベースは最適化されましたが、再度開けなかったため閉じました。もう一度開いてください (最適化の前にバックアップが作成されています)。({{detail}})",
       "linkedTable": "リンク テーブルの構造は変更できません。変更するには、そのテーブルを保持しているデータベースを開いてください。",
       "linkUnavailable_missingFile": "リンク テーブルのファイルが見つかりません: {{detail}}。リンク テーブル マネージャーで新しい場所を指定してください。",
@@ -754,13 +897,27 @@
       "linkUnavailable_needsMigration": "リンク先のファイル {{detail}} は以前のバージョンの BaseCraft で保存されています。アップグレードするには、BaseCraft で一度開いてください。",
       "linkUnavailable_newerMajor": "リンク先のファイル {{detail}} は、より新しいバージョンの BaseCraft で作成されています。",
       "linkUnavailable_cannotOpen": "リンク先のファイル {{detail}} を開けません。",
+      "linkUnavailable_fileEmpty": "ファイル {{detail}} は空です (0 バイト)。保存が完了しなかった可能性があります。コピーから復元してください。",
+      "linkUnavailable_fileNotAccess": "ファイル {{detail}} は Microsoft Access データベースではありません。",
+      "linkUnavailable_fileNewer": "ファイル {{detail}} は、このバージョンの BaseCraft が読み取れるより新しい Access 形式で保存されています。",
+      "linkUnavailable_fileTruncated": "ファイル {{detail}} は不完全です。含まれるデータベースより短くなっています (コピーまたはダウンロードの中断)。もう一度コピーしてください。",
+      "linkUnavailable_fileDamaged": "ファイル {{detail}} は破損しており、一部のページを読み取れません。Access で修復 (最適化/修復) するか、コピーから復元してください。",
+      "linkUnavailable_fileProtectionHeavy": "ファイル {{detail}} は、パスワードを確認する前に異常に長い計算を要求しており、BaseCraft はこれを実行しません。Access で開くか、送信元にコピーを依頼してください。",
+      "linkUnavailable_fileInUse": "ファイル {{detail}} は使用中です。Microsoft Access または別のプログラムが排他モードで開いています。そちらで閉じてから、もう一度お試しください。",
+      "linkUnavailable_fileDenied": "ファイル {{detail}} を読み取る権限がありません。",
       "linkUnavailable_unsupportedKind": "このバージョンの BaseCraft では、このソースを開けません: {{detail}}。",
       "linkUnavailable_readOnly": "リンク先のファイル {{detail}} は他のユーザーまたは別の BaseCraft ウィンドウで開かれているため、リンク テーブルは読み取り専用のままです。",
+      "linkUnavailable_structureChanged": "リンク テーブル「{{detail}}」の構造がファイル内で変更されました。リンク テーブル マネージャーでリンクを更新してください。",
       "linkUnavailable_self": "{{detail}} は現在開いているデータベースです。データベースを自分自身にリンクすることはできません。",
+      "invalidQuery_unknownFunction": "このクエリは無効です。関数 {{name}} は存在しません。",
       "invalidQuery_subqueryRows": "単一の値が必要な場所で、サブクエリが複数のレコードを返しています。",
       "invalidQuery_tooComplex": "このクエリは複雑すぎます (テーブル、列、入れ子のレベルが多すぎます)。",
       "invalidQuery_storedQuery": "クエリ「{{detail}}」を読み取れません。SQL が正しくありません。",
       "invalidQuery_badCrosstab": "クロス集計クエリが正しくありません。TRANSFORM、GROUP BY を含む単純な SELECT、PIVOT の順に記述してください。",
+      "queryBind_orderPosition": "データベース エンジンは「{{detail}}」を有効なフィールド名または式として認識できません。",
+      "queryBind_deleteTable": "削除するレコードを含むテーブルを指定してください。DELETE の後に テーブル.* と書きます。",
+      "queryBind_notUpdatableQuery": "操作には更新可能なクエリを使用する必要があります。「{{detail}}」は集計、DISTINCT、または UNION クエリです。",
+      "queryBind_joinExpression": "この UPDATE はエンジンが対応していない方法でテーブルを結合しています。入れ子の結合を (A INNER JOIN B) LEFT JOIN C の形で書くか、順序を変えてください。",
       "queryBind_unknownSource": "テーブルまたはクエリ「{{detail}}」は存在しません。名前が変更されたか、削除された可能性があります。",
       "queryBind_ambiguousField": "名前「{{detail}}」は複数のフィールドまたはソースを指す可能性があります。テーブル名を指定してください (例: [Table].[Field])。",
       "queryBind_circular": "これらのクエリは互いに循環して呼び出されています: {{detail}}。",
@@ -781,11 +938,27 @@
       "queryBind_tooManyColumns": "このクロス集計クエリは {{detail}} 列になります。最大 255 列で、そのうち列見出しは 254 列までです。データを絞り込むか、列見出し (IN) を修正してください。",
       "queryBind_crosstabAsSource": "クロス集計クエリ「{{detail}}」を、別のクエリまたはルックアップ リストのソースにすることはできません。",
       "queryBind_passThroughAsSource": "パススルー クエリ「{{detail}}」を、別のクエリまたはリストのソースにすることはできません。フィルターやグループ化は、その SQL テキストに記述してください。",
-      "queryBind_mixedSources": "クエリで扱えるデータ ソースは 1 つだけです。「{{detail}}」は、クエリの他のテーブルと同じソースのものではありません。",
+      "queryBind_mixedSources": "この種類のクエリでは、サーバー テーブル「{{detail}}」を他のデータ ソースと組み合わせることはできません。選択クエリまたは追加クエリを使うか、データを 1 つのソースにまとめてください。",
+      "queryBind_serverTooLarge": "データ ソースを組み合わせるクエリで、サーバー テーブル {{detail}} から読み取る行が多すぎます。送信される行が少なくなる抽出条件を追加してください。",
+      "queryBind_tooManySources": "1 つのクエリで、このデータベースのほかに読み取れるリンク データ ソースは最大 {{detail}} 個です。",
+      "queryBind_multiWhere": "複数値フィールド「{{detail}}」は WHERE や HAVING では使えません。値を比較するには {{detail}}.Value と書いてください。",
+      "queryBind_multiOrder": "複数値フィールド「{{detail}}」は並べ替えできません。{{detail}}.Value も選択し、{{detail}}.Value で並べ替えてください。",
+      "queryBind_multiGroup": "複数値フィールド「{{detail}}」はグループ化や集計に使えません。{{detail}}.Value でグループ化してください。",
+      "queryBind_multiDistinct": "複数値フィールド「{{detail}}」と DISTINCT は併用できません。代わりに {{detail}}.Value を選択してください。",
+      "queryBind_multiUnion": "複数値フィールド「{{detail}}」は UNION クエリでは使えません。代わりに {{detail}}.Value を選択してください。",
+      "queryBind_multiInto": "複数値フィールド「{{detail}}」は SELECT INTO や INSERT INTO … SELECT では使えません。代わりに {{detail}}.Value を選択してください。",
+      "queryBind_multiExpression": "複数値フィールド「{{detail}}」は式の中では使えません。値の 1 つを指すには {{detail}}.Value と書いてください。",
+      "queryBind_multiAction": "UPDATE、DELETE、INSERT クエリでは複数値フィールド {{detail}} を指定できません。その値は括弧内のテーブルの行で、ほかのテーブルと同じようにクエリで変更できます。",
+      "queryBind_multiStar": "元のテーブルに複数値フィールド「{{detail}}」がある場合、INSERT INTO … SELECT * は使えません。列名を指定してください。",
       "fontMissing": "埋め込みフォントを読み込めませんでした。レポートは印刷もエクスポートもされていません。",
       "printFailed": "印刷に失敗しました。",
       "writeFailed": "ファイルをこの場所に保存できませんでした。",
       "invalidFilter": "このフィルター条件は適用できません。正しくないか、不明なフィールドが指定されています。",
+      "invalidFileName": "このファイル名は使用できません。Windows でファイル名に使えない文字 (: < > \" | ? *) が含まれているか、末尾がピリオドまたは空白であるか、Windows が予約している名前 (CON、PRN、AUX、NUL、COM1、LPT1 など) です。",
+      "writeShare": "ダイアログを使わずに、管理共有（C$ など）またはこのコンピューターの共有経由でファイルを書き込むことはできません。フォルダーのローカル パス、または別のコンピューターの共有を使用してください。",
+      "dbtExists": "メモファイル「{{detail}}」はこのファイルと同じ場所に既にあり、置き換え中の dBASE ファイルの一部ではありません。別のファイル名を選ぶか、先にそのファイルを移動または名前変更してください。",
+      "tooManyColumns": "このシートには {{detail}} 列ありますが、テーブルに含められるフィールドは最大 {{name}} 個です。元のデータの列を削除してから、もう一度インポートしてください。",
+      "tooManyFileColumns": "このファイルまたはテーブルには {{detail}} 列ありますが、インポートまたはリンクで扱えるフィールドは、最大 {{name}} 個です。元のデータの列を削除してから、もう一度お試しください。",
       "tooManyFilters": "1 つのフィルターで指定できるフィールドは最大 20 個です。",
       "unsupportedValue": "この値ではフィルターできません。他のツールで保存されたバイナリ データです。",
       "notFound_unknownSource": "テーブルまたはクエリ「{{detail}}」は存在しません。名前が変更されたか、削除された可能性があります。",
@@ -815,6 +988,9 @@
       "serverNotSupported_makeTable": "テーブル作成クエリは {{detail}} のソースでは実行できません。サーバーにテーブルを作成してから、追加クエリでデータを入れてください。",
       "serverNotSupported_appendAutoNumber": "追加クエリでは、サーバー上のテーブルのオートナンバー フィールドの値を指定できません ({{detail}})。クエリからこのフィールドを削除してください。新しいレコードはサーバーが採番します。",
       "serverNotSupported_joinSave": "複数テーブルのクエリを使ったデータ入力は、{{detail}} のソースではまだできません。",
+      "serverNotSupported_updateJoin": "同じ {{detail}} テーブルのレコードに異なる値で到達する結合経由の更新は、サーバー上ではまだ実行されません。誤った合計が書き込まれてしまいます。",
+      "serverNotSupported_updateTwoFiles": "このクエリは 2 つの異なるデータベース ファイルのテーブルを同時に変更します。ファイルごとに別のクエリを実行してください。",
+      "serverNotSupported_noKey": "サーバーのテーブル {{detail}} には主キーがないため、別のソースからその行を更新または削除することはできません。",
       "serverNotSupported_crosstab": "クロス集計クエリは、{{detail}} のソースではまだ実行できません。",
       "serverNotSupported_passThrough": "パススルー クエリは {{detail}} のソースでは使用できません。",
       "serverNotSupported_topPercent": "TOP … PERCENT は、{{detail}} のソースではまだサポートされていません。",
@@ -842,6 +1018,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "「{{name}}」が見つかりません。この名前のフォーム、レポート、テーブル、クエリはありません。", "recursive": "「{{name}}」はこのオブジェクトを含んでいます。再描画しません。", "unreadable": "「{{name}}」を読み取れません。" },
     "newTableName": "テーブル{{n}}",
     "defaultIdName": "ID",
     "grid": "テーブルのフィールド",
@@ -866,6 +1043,30 @@
     "mustSaveFirst": "先にテーブル「{{name}}」を保存する必要があります。今すぐ保存しますか?",
     "lossyTitle": "データの損失",
     "lossy": "{{count}} 行に、このデザイン変更で失われる、または変更される値があります。続行しますか?",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "例:",
+    "lossyItem": "{{field}}、レコード {{row}}:「{{from}}」→ {{to}}",
+    "lossyEmpty": "(空)",
+    "convertErrorsDone": "失われた値または変更された値: {{count}}。テーブル「{{table}}」に一覧があります。",
+    "textKeyTitle": "テキストキー",
+    "textKeyCollisions": "これらの値は Access では同じキーです (大文字小文字、É と é のようなアクセント、末尾の空白、ß と ss は区別されません):\n{{list}}\n修正されるまで、このキーはテキストを厳密に比較します。修正後は、次のデザインの保存または「最適化/修復」で規則が自動的に戻ります。",
+    "keyCollision": "キーを作成できません。これらの値は Access では同じキーです (大文字小文字、É と é のようなアクセント、末尾の空白、ß と ss は区別されません):\n{{list}}\n先に修正してください。",
+    "convert": {
+      "table": "変換エラー",
+      "error": "エラー",
+      "field": "フィールド",
+      "row": "レコード",
+      "value": "値",
+      "why": {
+        "unreadable": "型変換エラー",
+        "range": "値が範囲外です",
+        "rounded": "値が丸められました",
+        "cut": "値が切り捨てられました",
+        "yesNo": "値が Yes または No に変更されました",
+        "zeroLength": "空の文字列は許可されていません",
+        "format": "書式が失われました"
+      }
+    },
     "required": "{{count}} 行に、「{{field}}」の有効な値がありません。",
     "duplicate": "フィールド「{{field}}」に重複する値が含まれています。重複なしのインデックスにしたり、主キーにしたりすることはできません。",
     "external": "このテーブルは BaseCraft の外部で作成または変更されたため、ここではデザインを変更できません。",
@@ -892,6 +1093,10 @@
     "tableErrors": "テーブルのプロパティ: {{message}}",
     "tableProperties": "テーブルのプロパティ",
     "tableDescription": "説明",
+    "tableOrderBy": "並べ替え",
+    "tableFilter": "フィルター",
+    "tableOrderByOnLoad": "読み込み時に並べ替え",
+    "tableFilterOnLoad": "読み込み時にフィルター",
     "section": {
       "formHeader": "フォーム ヘッダー",
       "detail": "詳細",
@@ -972,16 +1177,31 @@
       "remove": "削除",
       "add": "新しいルール",
       "invalid": "ルール {{n}}: 式を読み取れません。",
+      "incomplete": "規則 {{n}}: 値を入力してください。",
+      "bar": {
+        "shortest": "最短のバー",
+        "longest": "最長のバー",
+        "only": "バーのみ表示",
+        "color": "バーの色",
+        "limit": { "auto": "自動", "number": "数値", "percent": "パーセント" }
+      },
       "noColor": "色なし",
-"needOne": "条件付き書式を設定するには、テキスト ボックスまたはコンボ ボックスを 1 つだけ選択してください。",
+      "enabled": "有効",
+      "moveUp": "上へ",
+      "moveDown": "下へ",
+      "multiple": "複数のコントロールが選択されています。表示されている規則は {{name}} のものです。OK を押すとすべてのコントロールの規則が置き換えられます。",
+      "needOne": "条件付き書式を設定するテキスト ボックスまたはコンボ ボックスを選択してください。",
       "op": {
         "between": "フィールドの値が次の値の間",
+        "notBetween": "フィールドの値が次の値の間にない",
         "equal": "フィールドの値が次の値に等しい",
         "notEqual": "フィールドの値が次の値に等しくない",
         "greater": "フィールドの値が次の値より大きい",
         "less": "フィールドの値が次の値より小さい",
         "greaterEqual": "フィールドの値が次の値以上",
         "lessEqual": "フィールドの値が次の値以下",
+        "hasFocus": "フィールドにフォーカスがある",
+        "dataBar": "他のレコードと比較",
         "expression": "式が次のとき"
       }
     },
@@ -1098,11 +1318,14 @@
     "nameDuplicate": "この名前のフィールドは既に存在します。",
     "noFields": "テーブルには少なくとも 1 つのフィールドが必要です。",
     "autoNumberMultiple": "オートナンバー型のフィールドは、テーブルに 1 つだけ設定できます。",
+    "tooManyFields": "テーブルのフィールドは最大 1,999 個です。",
+    "tableDamaged": "定義を読み取れません。ファイルが破損している可能性があります",
     "autoNumberNotPrimaryKey": "オートナンバー型のフィールドは、テーブルの唯一の主キーである必要があります。",
     "shortTextSize": "短いテキストのサイズは 1 ～ 255 の整数で指定します。",
     "decimalPrecision": "十進型の有効桁数は 1 ～ 28 の整数、小数点以下桁数は 0 ～ 有効桁数の整数で指定します。",
     "reservedFieldName": "フィールド名 rowid、oid、_rowid_ は予約されています。",
     "invalidExpression": "{{prop}}の式が正しくないか、別のフィールドを参照しています。",
+    "domainFunction": "入力規則、既定値、または集計フィールドの式で、関数「{{name}}」は定義されていません。",
     "invalidMask": "定型入力が正しくありません。",
     "nameTooLong": "名前は 64 文字以内で指定します。",
     "validationTextSize": "エラーメッセージは 255 文字以内で指定します。",
@@ -1110,6 +1333,7 @@
   },
   "fieldError": {
     "invalidNumber": "有効な数値ではありません。",
+    "invalidYesNo": "有効な Yes/No 値ではありません。",
     "outOfRange": "値がこのフィールドの範囲外です。",
     "invalidDate": "有効な日付ではありません。",
     "tooLong": "テキストがこのフィールドには長すぎます。",
@@ -1126,7 +1350,9 @@
     "related_unnamed": "このレコードには関連レコードがあります。キーは変更できません。",
     "tableRuleError": "テーブル「{{table}}」の入力規則を計算できませんでした。",
     "tableRule": "「{{table}}」に設定された入力規則「{{rule}}」により、1 つ以上の値が禁止されています。",
-    "tableRule_short": "「{{table}}」に設定された入力規則により、1 つ以上の値が禁止されています。"
+    "tableRule_short": "「{{table}}」に設定された入力規則により、1 つ以上の値が禁止されています。",
+    "macroRunaway": "テーブル「{{table}}」のデータ マクロの実行時間が長すぎるため、中止されました。何も書き込まれていません。",
+    "macroFail": {"limit":"データ マクロのリソース制限に達しました。データ マクロが自分自身を再帰的に呼び出していることが原因の可能性があります。Updated(<フィールド>) でレコードのどのフィールドが変更されたかを調べ、再帰呼び出しを避けてください。","notInEvent":"このイベントではこのアクションを実行できません。","queryNotFound":"名前が見つからないため、データ マクロはクエリを実行できませんでした。","cannotModify":"データ マクロは今このレコードを変更できません。"}
   },
   "datasheet": {
     "more": { "rowHeight": "行の高さ…", "columnWidth": "フィールド幅…", "rowHeightLabel": "行の高さ (ポイント):", "columnWidthLabel": "列の幅:", "standardHeight": "標準の高さ(S)", "standardWidth": "標準の幅(S)", "bestFit": "自動調整(B)", "hide": "フィールドの非表示", "unhide": "フィールドの再表示…", "freeze": "フィールドの固定", "unfreeze": "すべてのフィールドの固定解除", "unhideTitle": "列の再表示" },
@@ -1160,8 +1386,63 @@
     "spellDone": "スペル チェックが完了しました。",
     "spellUnavailable": "インターフェイスの言語に使用できるスペル辞書がありません。辞書は初回にダウンロードされるため、インターネット接続が必要です。",
     "pasteOneRow": "貼り付けできるのは一度に 1 行までです。",
+    "paste": {
+      "about_other": "{{count}} 件のレコードを貼り付けようとしています。",
+      "summary": "貼り付けたレコード: {{count}}。拒否されたレコード: {{failed}}。次の行は貼り付けできませんでした。",
+      "errorsTitle": "貼り付けエラー",
+      "colRow": "行",
+      "colField": "フィールド",
+      "colReason": "理由",
+      "nothing": "貼り付けた値は、ここのどのフィールドにも書き込めません。",
+      "noRecord": "このレコードはここでは変更できません (キーのレコードがありません)。",
+      "deleted": "レコードは他のユーザーによって削除されました。",
+      "changed": "レコードは他のユーザーによって変更されました。",
+      "progress": "貼り付け中… {{done}} / {{total}}",
+      "webLimit": "ブラウザーでは、一度に貼り付けできるのは {{count}} 件までです (レコードごとにサーバーへ問い合わせます)。何も貼り付けられませんでした。",
+      "undoTitle": "貼り付けを元に戻す",
+      "undoSummary": "元に戻したレコード: {{count}}。そのままにしたレコード: {{failed}}。貼り付け後に変更または削除されました (最初の列はレコードの参照):",
+      "undoRefused": "レコードが以前の値を受け付けません。",
+      "undoGone": "貼り付け後に削除されました。",
+      "undoEdited": "貼り付け後に変更されました。",
+      "ignored": "この列には書き込めません (オートナンバー、集計、添付ファイル、複数値): 貼り付けた値は使われませんでした。"
+    },
     "discardTitle": "レコードを保存できません",
     "saveTableLayout": "テーブル '{{name}}' のレイアウトの変更を保存しますか?",
+    "clickToAdd": "クリックして追加",
+    "clickToAddLookup": "ルックアップとリレーションシップ",
+    "clickToAddValue": "新しいフィールドの値を入力してください（型は値から判定されます）",
+    "clickToAddPaste": "フィールドとして貼り付け",
+    "filterForm": {
+      "title": "フォームフィルター",
+      "advancedTitle": "フィルター/並べ替えの詳細設定",
+      "lookFor": "検索条件",
+      "or": "または",
+      "apply": "フィルターの実行",
+      "clearGrid": "グリッドのクリア",
+      "deleteTab": "タブの削除",
+      "subTooMany": "サブフォーム「{{name}}」の {{count}} 件を超えるレコードが一致します。抽出条件を絞り込んでください。",
+      "tabName": "{{source}}: フィルター{{n}}",
+      "subLink": "サブフォーム「{{name}}」は複数のフィールドでリンクされているため、その抽出条件でこのフォームをフィルターできません。",
+      "loadFromQuery": "クエリから読み込み",
+      "closeView": "閉じる",
+      "loadRefused": "クエリ「{{name}}」には、このグリッドで扱えるフィルターがありません（集計、結合、または別のデータソース）。",
+      "badGrid": "グリッドの抽出条件を解釈できません。先に修正してください。",
+      "noQueries": "このデータソースの読み込めるクエリはありません。",
+      "saveAsQuery": "クエリとして保存",
+      "field": "フィールド",
+      "sort": "並べ替え",
+      "sortAsc": "昇順",
+      "sortDesc": "降順",
+      "criteria": "抽出条件",
+      "badCriterion": "「{{field}}」の抽出条件を解釈できません: {{message}}",
+      "noSource": "このデータソースにはクエリの基になる名前がありません。",
+      "menu": {
+        "byForm": "フォームフィルター",
+        "applyFilter": "フィルター/並べ替えの実行",
+        "advanced": "フィルター/並べ替えの詳細設定...",
+        "saveAsQuery": "クエリとして保存..."
+      }
+    },
     "saveQueryLayout": "クエリ '{{name}}' のレイアウトの変更を保存しますか?",
     "discard": "「{{name}}」で編集中のレコードを保存できません。変更を破棄しますか?",
     "shapeChanged": "「{{name}}」の構造が変更されました。編集中のレコードは保存できないため、破棄されます。",
@@ -1175,6 +1456,7 @@
       "next": "次のレコード",
       "last": "最終レコード",
       "new": "新しいレコード",
+      "newHint": "新規",
       "current": "現在のレコード番号",
       "of": "/",
       "position": "レコード {{current}} / {{count}}",
@@ -1312,7 +1594,9 @@
       "date": "日付と時刻",
       "logic": "論理",
       "conversion": "変換",
-      "aggregate": "集計"
+      "finance": "財務",
+      "aggregate": "集計",
+      "domain": "ドメイン集計"
     },
     "error": {
       "unexpectedToken": "式に予期しない項目があります。",
@@ -1322,6 +1606,7 @@
       "badDate": "# 記号で囲まれた日付が正しくありません。",
       "badNumber": "数値が正しくありません。",
       "unknownFunction": "不明な関数です。",
+      "unknownFunctionNamed": "不明な関数: {{name}}",
       "pythonNotAllowed": "Python 関数 {{name}} はここでは使用できません。クエリ、フィルター、テーブルの規則はデータエンジンが計算します。",
       "contentDisabled": "コンテンツが有効になるまで、Python コードはブロックされます。",
       "pythonError": "Python エラー: {{detail}}",
@@ -1407,7 +1692,70 @@
       "StDev": "グループ内の値の標準偏差を返します (標本)。",
       "StDevP": "グループ内の値の標準偏差を返します (母集団)。",
       "Var": "グループ内の値の分散を返します (標本)。",
-      "VarP": "グループ内の値の分散を返します (母集団)。"
+      "VarP": "グループ内の値の分散を返します (母集団)。",
+      "DLookup": "条件を満たすテーブルまたはクエリの最初のレコードから、フィールドの値を返します。",
+      "DCount": "条件を満たすテーブルまたはクエリのレコード数を返します。",
+      "DSum": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の合計を返します。",
+      "DAvg": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の平均を返します。",
+      "DMin": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの最小値を返します。",
+      "DMax": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの最大値を返します。",
+      "DFirst": "条件を満たすテーブルまたはクエリの最初のレコードから、フィールドの値を返します。",
+      "DLast": "条件を満たすテーブルまたはクエリの最後のレコードから、フィールドの値を返します。",
+      "DStDev": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の標準偏差（標本）を返します。",
+      "DStDevP": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の標準偏差（母集団）を返します。",
+      "DVar": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の分散（標本）を返します。",
+      "DVarP": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の分散（母集団）を返します。",
+      "IsEmpty": "値が Empty (値なし) かどうかを返します。",
+      "IsError": "値がエラー値かどうかを返します。",
+      "IsMissing": "省略可能な引数が省略されたかどうかを返します。",
+      "IsObject": "値がオブジェクトかどうかを返します。",
+      "Switch": "最初に真となる条件に対応する値を返します。どれも真でない場合は Null を返します。",
+      "Choose": "選択肢の一覧から指定した位置の項目を返します。ない場合は Null を返します。",
+      "InStrRev": "あるテキストが別のテキストの中にある位置を、末尾から検索して返します。",
+      "StrReverse": "テキストの文字の順序を逆にします。",
+      "StrConv": "テキストを大文字、小文字、または各単語の先頭を大文字にした形式に変換します。",
+      "Chr": "コード (0～255) に対応する文字を返します。",
+      "ChrW": "コードに対応する Unicode 文字を返します。",
+      "Asc": "テキストの先頭文字のコードを返します。",
+      "AscB": "テキストの先頭バイトを返します。",
+      "AscW": "テキストの先頭文字の Unicode コードを返します。",
+      "Hex": "数値を 16 進数で返します。",
+      "Oct": "数値を 8 進数で返します。",
+      "LenB": "テキストが占めるバイト数を返します。",
+      "Partition": "数値が系列のどの範囲に入るかを、\" 10: 19\" のようなテキストで返します。",
+      "FormatNumber": "数値を固定の小数点以下桁数で書式設定します。",
+      "FormatCurrency": "数値を金額として書式設定します。",
+      "FormatPercent": "数値をパーセント (100 倍して % 記号付き) として書式設定します。",
+      "FormatDateTime": "日付または時刻を、地域の標準形式 (標準、長い形式の日付、短い形式の日付、長い形式の時刻、短い形式の時刻) で書式設定します。",
+      "Exp": "e を指定した数でべき乗した値を返します。",
+      "Log": "数値の自然対数を返します。",
+      "Sin": "ラジアンで指定した角度の正弦を返します。",
+      "Cos": "ラジアンで指定した角度の余弦を返します。",
+      "Tan": "ラジアンで指定した角度の正接を返します。",
+      "Atn": "数値の逆正接をラジアンで返します。",
+      "Rnd": "0 以上 1 未満の乱数を返します。",
+      "CSng": "値を単精度浮動小数点数に変換します。",
+      "CByte": "値をバイト型 (0～255) に変換します。",
+      "CVar": "値をバリアント型に変換します。",
+      "TypeName": "値の型の名前 (Long、Double、String、Date、Null など) を返します。",
+      "RGB": "赤、緑、青の値 (0～255) から色の番号を返します。",
+      "QBColor": "16 種類の QuickBasic カラー (0～15) のいずれかの色の番号を返します。",
+      "VarType": "値の型を表す数値 (3 Long、5 Double、8 String、7 Date、1 Null など) を返します。",
+      "DateValue": "日付を表すテキストの日付部分を返します。",
+      "TimeValue": "時刻を表すテキストの時刻部分を返します。",
+      "Timer": "午前 0 時からの経過秒数を返します。",
+      "MonthName": "月 (1～12) の名前を、完全形または省略形で返します。",
+      "WeekdayName": "曜日の名前を、完全形または省略形で返します。",
+      "Pmt": "定額で定率の貸付金または年金の定期支払額を返します。",
+      "IPmt": "貸付金または年金の定期支払額のうち利息部分を返します。",
+      "PPmt": "貸付金または年金の定期支払額のうち元金部分を返します。",
+      "NPer": "貸付金または年金の期間数を返します。",
+      "Rate": "貸付金または年金の 1 期あたりの利率を返します。",
+      "FV": "定額で定率の年金の将来価値を返します。",
+      "PV": "定額で定率の年金の現在価値を返します。",
+      "SLN": "資産の 1 期あたりの定額法による減価償却費を返します。",
+      "SYD": "資産の指定した期の算術級数法による減価償却費を返します。",
+      "DDB": "資産の指定した期の倍率法による減価償却費を返します。"
     },
     "args": {
       "IIf": [
@@ -1463,11 +1811,17 @@
         "開始位置",
         "文字列1",
         "文字列2"
+,
+        "比較"
       ],
       "Replace": [
         "式",
         "検索文字列",
         "置換文字列"
+,
+        "開始位置",
+        "回数",
+        "比較"
       ],
       "Space": [
         "数"
@@ -1484,6 +1838,9 @@
       "Format": [
         "式",
         "書式"
+,
+        "週の開始曜日",
+        "年の第1週"
       ],
       "Round": [
         "数値",
@@ -1565,10 +1922,16 @@
         "間隔",
         "日付1",
         "日付2"
+,
+        "週の開始曜日",
+        "年の第1週"
       ],
       "DatePart": [
         "間隔",
         "日付"
+,
+        "週の開始曜日",
+        "年の第1週"
       ],
       "DateSerial": [
         "年",
@@ -1612,6 +1975,288 @@
       ],
       "VarP": [
         "式"
+      ],
+      "DLookup": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DCount": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DSum": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DAvg": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DMin": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DMax": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DFirst": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DLast": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DStDev": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DStDevP": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DVar": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "DVarP": [
+        "式",
+        "ドメイン",
+        "条件"
+      ],
+      "IsEmpty": [
+        "値"
+      ],
+      "IsError": [
+        "値"
+      ],
+      "IsMissing": [
+        "引数"
+      ],
+      "IsObject": [
+        "値"
+      ],
+      "Switch": [
+        "条件",
+        "値",
+        "条件",
+        "値"
+      ],
+      "Choose": [
+        "インデックス",
+        "選択肢",
+        "選択肢"
+      ],
+      "InStrRev": [
+        "文字列",
+        "検索文字列",
+        "開始位置",
+        "比較"
+      ],
+      "StrReverse": [
+        "文字列"
+      ],
+      "StrConv": [
+        "文字列",
+        "変換",
+        "ロケール"
+      ],
+      "Chr": [
+        "コード"
+      ],
+      "ChrW": [
+        "コード"
+      ],
+      "Asc": [
+        "文字列"
+      ],
+      "AscB": [
+        "文字列"
+      ],
+      "AscW": [
+        "文字列"
+      ],
+      "Hex": [
+        "数値"
+      ],
+      "Oct": [
+        "数値"
+      ],
+      "LenB": [
+        "文字列"
+      ],
+      "Partition": [
+        "数値",
+        "開始位置",
+        "終了",
+        "間隔"
+      ],
+      "FormatNumber": [
+        "式",
+        "小数点以下桁数",
+        "先頭ゼロ",
+        "括弧",
+        "桁区切り"
+      ],
+      "FormatCurrency": [
+        "式",
+        "小数点以下桁数",
+        "先頭ゼロ",
+        "括弧",
+        "桁区切り"
+      ],
+      "FormatPercent": [
+        "式",
+        "小数点以下桁数",
+        "先頭ゼロ",
+        "括弧",
+        "桁区切り"
+      ],
+      "FormatDateTime": [
+        "日付",
+        "書式"
+      ],
+      "Exp": [
+        "数値"
+      ],
+      "Log": [
+        "数値"
+      ],
+      "Sin": [
+        "数値"
+      ],
+      "Cos": [
+        "数値"
+      ],
+      "Tan": [
+        "数値"
+      ],
+      "Atn": [
+        "数値"
+      ],
+      "Rnd": [
+        "数値"
+      ],
+      "CSng": [
+        "式"
+      ],
+      "CByte": [
+        "式"
+      ],
+      "CVar": [
+        "式"
+      ],
+      "TypeName": [
+        "値"
+      ],
+      "RGB": [
+        "赤",
+        "緑",
+        "青"
+      ],
+      "QBColor": [
+        "色"
+      ],
+      "VarType": [
+        "値"
+      ],
+      "DateValue": [
+        "日付"
+      ],
+      "TimeValue": [
+        "時刻"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "月",
+        "省略形"
+      ],
+      "WeekdayName": [
+        "曜日",
+        "省略形",
+        "週の開始曜日"
+      ],
+      "Pmt": [
+        "利率",
+        "期間",
+        "現在価値",
+        "将来価値",
+        "支払期日"
+      ],
+      "IPmt": [
+        "利率",
+        "期",
+        "期間",
+        "現在価値",
+        "将来価値",
+        "支払期日"
+      ],
+      "PPmt": [
+        "利率",
+        "期",
+        "期間",
+        "現在価値",
+        "将来価値",
+        "支払期日"
+      ],
+      "NPer": [
+        "利率",
+        "定期支払額",
+        "現在価値",
+        "将来価値",
+        "支払期日"
+      ],
+      "Rate": [
+        "期間",
+        "定期支払額",
+        "現在価値",
+        "将来価値",
+        "支払期日",
+        "推定値"
+      ],
+      "FV": [
+        "利率",
+        "期間",
+        "定期支払額",
+        "現在価値",
+        "支払期日"
+      ],
+      "PV": [
+        "利率",
+        "期間",
+        "定期支払額",
+        "将来価値",
+        "支払期日"
+      ],
+      "SLN": [
+        "取得価額",
+        "残存価額",
+        "耐用年数"
+      ],
+      "SYD": [
+        "取得価額",
+        "残存価額",
+        "耐用年数",
+        "期間"
+      ],
+      "DDB": [
+        "取得価額",
+        "残存価額",
+        "耐用年数",
+        "期間",
+        "率"
       ]
     }
   },
@@ -1645,8 +2290,8 @@
       "intro": "ウィザードは、データが{{format}}形式であると判断しました。そうでない場合は、データを最もよく表す形式を選択してください。",
       "delimited": "区切り記号付き: コンマやタブなどの文字でフィールドを区切る",
       "fixed": "固定長: フィールドが列にそろえて配置され、間にスペースがある",
-      "nameDelimited": "区切り記号付き(D)",
-      "nameFixed": "固定長(X)",
+      "nameDelimited": "区切り記号付き",
+      "nameFixed": "固定長",
       "encoding": "読み取ったエンコード: {{encoding}}"
     },
     "sheet": {
@@ -1715,6 +2360,8 @@
       "imported": "{{count}} 件のレコードをテーブル {{table}} にインポートしました。",
       "errors": "エラー {{count}} 件: 詳細はテーブル {{table}} にあります。",
       "noErrors": "エラーはありません。",
+      "changed": "空のままにした値または切り詰めた値: {{count}}。",
+      "read": "読み取った行: {{read}}、拒否: {{refused}}。",
       "linked": "リンクテーブル {{name}} を作成しました。",
       "imported_other": "{{count}} 件のレコードをテーブル {{table}} にインポートしました。",
       "errors_other": "エラー {{count}} 件: 詳細はテーブル {{table}} にあります。"
@@ -1735,7 +2382,8 @@
         "auto": "自動検出",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252 (西ヨーロッパ言語)",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "日付、時刻、数値",
       "dateOrder": "日付順(O)",
@@ -1759,14 +2407,14 @@
       "delete": "削除",
       "noSpecs": "このデータベースに保存された定義はありません。",
       "specList": "保存済みの定義",
-      "saved": "定義「{{name}}」を保存しました。",
       "thousandsSep": "桁区切り記号"
     },
     "error": {
       "excelUnsupported": "このファイルは読み取り可能な Excel ブック (.xlsx または .xlsm) ではありません。",
       "xmlUnsupported": "このファイルは BaseCraft で読み取れる XML データ ファイルではありません (繰り返されるレコード要素を含むルート要素で、各レコードは単純なフィールド要素を持つ。100 MB まで。DTD は不可)。",
+      "excelBeyondLimits": "このブックには Excel 自体が許容する量を超えるデータがあります (32,767 文字を大きく超えるセル、1,048,576 行または 16,384 列を大きく超える範囲)。インポートできません。",
       "fileTooLarge": "このブックは 100 MB を超えています。",
-      "linkTooLarge": "このファイルは 100 MB を超えているため、リンクできません。",
+      "linkTooLarge": "このファイルは 100 MB を超えているため、リンクできません。代わりにテーブルにインポートできます。",
       "noFile": "インポートするファイルを指定してください。",
       "fileNotFound": "ファイルが見つからないか、読み取れません。",
       "noTable": "レコードを受け取るテーブルを選択してください。",
@@ -1792,6 +2440,8 @@
     "filterAll": "すべてのファイル",
     "log": {
       "unclosed": "テキスト区切り記号が閉じられていません。区切り記号をテキストとして行を読み取りました",
+      "emptied": "値は空のままにしました。",
+      "nullToNo": "空の値を「いいえ」として保存しました（Yes/No フィールドは Null を保持できません）: {{count}}。",
       "truncated": "フィールドの切り捨て"
     }
   },
@@ -1858,6 +2508,15 @@
     "CanShrink": "印刷時縮小",
     "KeepTogether": "同じページに印刷",
     "RepeatSection": "セクションの繰り返し",
+    "RunningSum": "集計実行",
+    "HideDuplicates": "重複データ非表示",
+    "PageHeader": "ページ ヘッダー",
+    "PageFooter": "ページ フッター",
+    "NewRowOrCol": "新しい行または列",
+    "GrpKeepTogether": "グループを同一ページに保持",
+    "Filter": "フィルター",
+    "FilterOnLoad": "読み込み時にフィルターを適用",
+    "OrderByOnLoad": "読み込み時に並べ替え",
     "ForceNewPage": "改ページ",
     "RecordSource": "レコードソース",
     "AllowAdditions": "追加の許可",
@@ -1875,6 +2534,7 @@
     "ControlSource": "コントロールソース",
     "RowSourceType": "値集合タイプ",
     "RowSource": "値集合ソース",
+    "InheritValueList": "値集合リストを継承",
     "BoundColumn": "連結列",
     "LimitToList": "入力チェック",
     "DefaultValue": "既定値",
@@ -1913,7 +2573,9 @@
     "NavigationTargets": "ナビゲーション先",
     "Pages": "ページ指定(G)",
     "Name": "名前",
+    "PageIndex": "ページ インデックス",
     "Tag": "タグ",
+    "LabelName": "ラベル名",
     "TabStop": "タブストップ",
     "TabIndex": "タブ移動順",
     "ControlTipText": "ヒントテキスト",
@@ -1939,9 +2601,45 @@
     "AfterDelConfirm": "削除後確認",
     "OnNotInList": "リスト外入力時",
     "OnKeyDown": "キークリック時",
+    "MultiSelect": "複数選択",
+    "HyperlinkSubAddress": "ハイパーリンクのサブアドレス",
+    "Moveable": "移動可能",
+    "FitToScreen": "画面に合わせる",
+    "NavigationCaption": "移動ボタンのキャプション",
+    "DividingLines": "区分線",
+    "SeparatorCharacters": "区切り文字",
+    "TripleState": "3 状態",
+    "OnFilter": "フィルター時",
+    "Style": "スタイル",
+    "MultiRow": "複数行",
+    "TabFixedWidth": "タブの固定幅",
+    "TabFixedHeight": "タブの固定高さ",
+    "RecordsetType": "レコードセットの種類",
+    "KeyPreview": "キー プレビュー",
+    "TimerInterval": "タイマー間隔",
+    "OnTimer": "タイマー時",
+    "OnResize": "サイズ変更時",
+    "OnUnload": "アンロード時",
+    "OnActivate": "アクティブ時",
+    "OnDeactivate": "非アクティブ時",
+    "OnApplyFilter": "フィルター適用時",
+    "OnKeyUp": "キーを離した時",
+    "OnKeyPress": "キー入力時",
+    "OnMouseDown": "マウス押下時",
+    "OnMouseUp": "マウス解放時",
+    "OnMouseMove": "マウス移動時",
+    "OnMouseWheel": "マウス ホイール時",
+    "OnUndo": "元に戻す時",
+    "ListRows": "リスト行数",
+    "ListWidth": "リストの幅",
+    "AutoExpand": "自動拡張",
+    "AutoTab": "自動タブ",
     "OnNoData": "空データ時",
     "OnFormat": "書式設定時",
     "OnPrint": "印刷時",
+    "OnPage": "ページ時",
+    "OnRetreat": "戻る時",
+    "OnError": "エラー時",
     "HasTitle": "タイトルあり",
     "ChartTitle": "グラフタイトル",
     "HasLegend": "凡例あり",
@@ -1952,6 +2650,7 @@
     "AxisSecTitle": "第2値軸のタイトル",
     "ChartType": "グラフの種類",
     "ChartSource": "データ ソース",
+    "MultiValues": "複数値 (テーブル)",
     "ChartAxis": "軸 (項目)",
     "ChartDateGroup": "日付グループ化",
     "ChartLegend": "凡例 (系列)",
@@ -1987,6 +2686,13 @@
     "AxisSecFontColor": "第2値軸のフォントの色",
     "AxisFontSize": "値軸のフォントサイズ",
     "AxisSecFontSize": "第2値軸のフォントサイズ",
+    "ChartGridlines": "目盛線",
+    "ChartSort": "カテゴリの並べ替え",
+    "ChartTop": "先頭のカテゴリのみ (0 = すべて)",
+    "LegendFontName": "凡例のフォント名",
+    "AxisXFontName": "横軸のフォント名",
+    "AxisFontName": "値軸のフォント名",
+    "AxisSecFontName": "第2値軸のフォント名",
     "DoughnutHoleSize": "ドーナツの穴のサイズ (%)",
     "BubbleMaxSize": "最大バブルのサイズ (px)",
     "WaterfallIncreaseColor": "ウォーターフォールの増加の色",
@@ -2005,9 +2711,13 @@
     "MinMaxButtons": {"none": "なし", "min": "最小化ボタンのみ", "max": "最大化ボタンのみ", "both": "最小化/最大化ボタン"},
     "ScrollBars": {"neither": "なし", "horizontal": "水平のみ", "vertical": "垂直のみ", "both": "水平/垂直"},
     "Cycle": {"allRecords": "すべてのレコード", "currentRecord": "カレント レコード", "currentPage": "カレント ページ"},
+    "MultiSelect": {"none": "なし", "simple": "標準", "extended": "拡張"},
+    "Style": {"tabs": "タブ", "buttons": "ボタン", "none": "なし"},
+    "RecordsetType": {"dynaset": "ダイナセット", "dynasetInconsistent": "ダイナセット (矛盾を許す)", "snapshot": "スナップショット"},
     "LegendPosition": {"top": "上", "bottom": "下", "left": "左", "right": "右"},
     "ChartType": {"columnClustered": "集合縦棒", "columnStacked": "積み上げ縦棒", "columnStacked100": "100% 積み上げ縦棒", "barClustered": "集合横棒", "barStacked": "積み上げ横棒", "barStacked100": "100% 積み上げ横棒", "line": "折れ線", "lineStacked": "積み上げ折れ線", "lineStacked100": "100% 積み上げ折れ線", "area": "集合面", "areaStacked": "積み上げ面", "areaStacked100": "100% 積み上げ面", "pie": "円", "radar": "レーダー", "radarFilled": "塗りつぶしレーダー", "combo": "複合グラフ", "doughnut": "ドーナツ", "arc": "円弧", "scatter": "散布図", "bubble": "バブル", "boxWhisker": "箱ひげ図", "funnel": "じょうご", "pareto": "パレート図", "waterfall": "ウォーターフォール", "wordCloud": "ワードクラウド"},
     "ChartDateGroup": {"none": "なし", "year": "年", "quarter": "四半期", "month": "月", "day": "日"},
+    "ChartSort": {"none": "ソースの順", "valueDesc": "値 (大きい順)", "valueAsc": "値 (小さい順)", "nameAsc": "名前 (昇順)", "nameDesc": "名前 (降順)"},
     "ChartBackStyle": {"normal": "標準", "transparent": "透明"},
     "ChartBorderStyle": {"transparent": "透明", "solid": "実線", "dashed": "破線", "dotted": "点線"},
     "AxisRange": {"auto": "自動", "manual": "手動"},
@@ -2062,6 +2772,33 @@
       "before": "セクションの前",
       "after": "セクションの後",
       "beforeAndAfter": "セクションの前後"
+    },
+    "NewRowOrCol": {
+      "none": "なし",
+      "before": "セクションの前",
+      "after": "セクションの後",
+      "beforeAndAfter": "セクションの前後"
+    },
+    "RunningSum": {
+      "no": "いいえ",
+      "overGroup": "グループ全体",
+      "overAll": "すべて"
+    },
+    "PageHeader": {
+      "allPages": "すべてのページ",
+      "notWithReportHeader": "レポート ヘッダーを除く",
+      "notWithReportFooter": "レポート フッターを除く",
+      "notWithBoth": "レポート ヘッダー/フッターを除く"
+    },
+    "PageFooter": {
+      "allPages": "すべてのページ",
+      "notWithReportHeader": "レポート ヘッダーを除く",
+      "notWithReportFooter": "レポート フッターを除く",
+      "notWithBoth": "レポート ヘッダー/フッターを除く"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "列ごと",
+      "perPage": "ページごと"
     },
     "RowSourceType": {
       "tableQuery": "テーブル/クエリ",
@@ -2164,7 +2901,7 @@
       "groupingInvalid": "「{{detail}}」によるグループ化が正しくありません。",
       "widthExceedsPage": "レポートの幅が、ページの印刷可能領域を超えています。",
       "glyphMissing": "文字「{{detail}}」がフォントにありません。",
-      "fontNotPortable": "フォント「{{detail}}」は埋め込まれていません。テキストは Liberation Sans で計測および印刷されます。",
+      "fontNotPortable": "フォント「{{detail}}」は BaseCraft に含まれていません。インストールされているコンピューターではそのまま使用され、他のコンピューターでは近い付属フォントで代替されます。",
       "unsupportedControl": "この種類のコントロールは印刷されません。",
       "pictureMissing": "共有画像「{{detail}}」はギャラリーにありません。画像は表示も印刷もされません。",
       "subreportMissing": "サブレポート \"{{detail}}\" が見つからないか、読み取れません。",
@@ -2178,6 +2915,9 @@
     "error": "#Error",
     "name": "#Name?",
     "invalidDefinition": "このレポートの定義が正しくありません:",
+    "unknownWhereField": "条件「{{where}}」は、このレポートにないフィールドを指定しています: {{field}}。",
+    "badWhere": "条件「{{where}}」を読み取れません。",
+    "failedWith": "{{message}}",
     "pdfSaved": "PDF ファイルを保存しました。",
     "pdfFilter": "PDF ファイル",
     "paper": {
@@ -2401,7 +3141,7 @@
       "readOnly": "データベースは読み取り専用で開かれています。",
       "nameExists": "この名前のリレーションシップは既に存在します。",
       "nameInvalid": "このリレーションシップ名は正しくありません。",
-      "sameTable": "リレーションシップは 2 つの異なるテーブルを結合します。",
+      "rewrite": "書き換える値: 「{{child}}」の {{count}} 件のテキストは「{{parent}}」のキーを別の書き方にしたものです(大文字小文字、アクセント、末尾の空白)。「{{parent}}」と同じ表記に書き換えます。確認するにはもう一度「保存」をクリックしてください。",
       "external": "テーブル「{{table}}」は BaseCraft の外部で変更されたため、ここではリレーションシップを変更できません。",
       "violations_other": "参照整合性を設定できません。「{{child}}」の {{count}} 件のレコードに、「{{parent}}」に一致するレコードがありません。",
       "duplicate": "リレーションシップ「{{relation}}」は、これらのテーブルのこれらのフィールドを既に結合しています。"
@@ -2446,6 +3186,7 @@
     "multiple": "複数選択",
     "section": "セクション",
     "kind": {
+      "page": "ページ",
       "label": "ラベル",
       "textBox": "テキスト ボックス",
       "checkBox": "チェック ボックス",
@@ -2512,7 +3253,7 @@
     "saveFirstTitle": "フォームの保存",
     "saveFirst": "フォーム「{{name}}」への変更を保存しますか?",
     "saveLayout": "フォーム '{{name}}' のレイアウトの変更を保存しますか?",
-    "mustSaveFirst": "先にフォーム「{{name}}」を保存する必要があります。今すぐ保存しますか?",
+    "saveViewDesign": "フォーム '{{name}}' のデザインの変更を保存しますか?",
     "sourceError": "レコード ソース「{{name}}」: {{message}}",
     "tabOrder": {
       "up": "上へ移動",
@@ -2526,6 +3267,7 @@
       "pageMenu": "タブページ"
     },
     "headerFooterConfirm": "フォーム ヘッダーとフッターを削除しますか? 含まれているコントロールも削除されます。",
+    "pageEdit": {"insert": "ページの挿入", "delete": "ページの削除", "moveLeft": "ページを左へ移動", "moveRight": "ページを右へ移動", "rename": "ページの名前の変更", "renameLabel": "ページのキャプション:", "deleteConfirm": "このページとその上のコントロールを削除しますか?"},
     "calc": {
       "error": "#Error",
       "name": "#Name?"
@@ -2534,11 +3276,15 @@
     "message": "フォームのメッセージ",
     "controlValidation": "値がこのコントロールの入力規則を満たしていません。",
     "invalidDefinition": "このフォームの定義を読み取れないため、フォームを開けません。",
+    "sourceMissing": "このフォームに指定されているレコード ソース「{{name}}」は存在しません。テーブルまたはクエリが削除されたか、名前が変更されています。フォームをデザイン ビューで開き、別のレコード ソースを選んでください。",
     "closeDiscard": "「{{name}}」の現在のレコードを保存できません。このまま閉じますか? 入力した内容は失われます。",
     "closeUnsaved": "現在、このレコードを保存できません。このまま閉じますか (変更内容は失われます)?",
     "list": {
       "truncated": "リストは最初の {{count}} 行に制限されています。",
       "sourceError": "リストの値集合ソースを読み取れません: {{message}}"
+    },
+    "multi": {
+      "left": "この値は一覧にありません。チェックを外すまでレコードに残ります。"
     },
     "subform": {
       "missing": "サブフォーム「{{name}}」が見つからないか、読み取れません。",
@@ -2550,6 +3296,7 @@
     },
     "autoFormSource": "フォーム: テーブルまたはクエリを選択してください",
     "readOnlySource": "このレコードセットは更新できません。",
+    "savingWait": "レコードを保存中です。入力は保存の完了を待ちます。",
     "typeAheadDropped": "レコードの切り替え中に入力された文字は破棄されました。",
     "dropped_other": "読み取れないコントロール {{count}} 個を無視しました。保存すると削除されます。"
   },
@@ -2718,6 +3465,7 @@
       "badTop": "「すべて」、正の整数、または 1 ～ 100 のパーセント値 (例: 25 または 5%) を入力してください。",
       "outputAll": "すべてのフィールドを表示する",
       "distinct": "固有の値",
+      "distinctRow": "固有のレコード",
       "columnHeadings": "列見出し",
       "badHeadings": "各見出しは値 (数値、引用符付きテキスト、日付) である必要があります。"
     },
@@ -2740,13 +3488,71 @@
       "fields_other": "Null に設定されるフィールド: {{count}} 件",
       "inUse": "テーブル「{{table}}」は他のユーザーまたはプロセスで使用中のため、データベース エンジンがロックできませんでした。そのテーブルで編集中のレコードを保存するか取り消すか、デザインを保存してから、もう一度クエリを実行してください。",
       "contentDisabled": "このアクション クエリはブロックされています。データベースのコンテンツが有効になっていません。セキュリティ バーの「コンテンツの有効化」をクリックしてください。"
-    },
-    "run": {
-      "running": "実行中…",
-      "stop": "停止"
     }
   },
   "exchange": {
+    "serverIntro": "結果は PostgreSQL または SQL Server のサーバーに新しいテーブルとして 1 つのトランザクションで書き込まれます。失敗した場合、サーバーには何も残りません。",
+    "serverTable": "サーバー上のテーブル名",
+    "serverStart": "エクスポート",
+    "serverExists": "テーブル {{name}} はサーバーの {{schema}} に既にあります。置き換えますか? データと、このテーブルを参照する外部キーは失われます。",
+    "serverDone": "{{formatted}} 件のレコードを {{server}} の {{schema}}.{{table}} に書き込みました。",
+    "serverSkipped": "サーバーの列に格納できないため除外しました: {{names}}。",
+    "serverNoSchema": "スキーマ {{schema}} はサーバーに存在しません。",
+    "serverNameTooLong": "サーバーはこれらの名前を扱えません (長すぎます): {{names}}。",
+    "serverNoColumns": "書き込むものがありません。すべての列が添付ファイルまたは複数値フィールドです。",
+    "rtfFilter": "Word RTF ファイル",
+    "dbfFilter": "dBASE ファイル",
+    "mergeFilter": "Word 差し込み印刷のデータ ファイル (テキスト)",
+    "pdfTooManyRows": "このデータの PDF は {{limit}} レコードを超えます。先にフィルターするか、Excel またはテキスト ファイルにエクスポートしてください。",
+    "mergeHowTo": "Word で [差し込み文書] > [宛先の選択] > [既存のリストを使用] を開き、このファイルを選びます。1 行目にフィールド名が入っています。",
+    "dbfNote": "dBASE の制限: フィールド名は 10 文字 (A-Z、0-9、_) に、テキストは 254 文字に切り詰められ、日付に時刻は含まれません。長いテキストは .dbf の隣の .dbt ファイルに保存されます。",
+    "accessExists": "ファイルは既に存在します。何もエクスポートされませんでした。既存の Access ファイルは変更されません。新しいファイル名を選んでください。",
+    "reportRecordsOnly": "レコードのみがエクスポートされ、レポートのレイアウトはエクスポートされません。",
+    "fmtRtf": "Word RTF ファイル",
+    "fmtPdf": "PDF ドキュメント",
+    "fmtDbf": "dBASE ファイル",
+    "fmtMerge": "Word 差し込み印刷",
+    "running": "{{object}} を {{file}} にエクスポート中",
+    "cancel": "キャンセル",
+    "stopped": "エクスポートを取り消しました。不完全なファイルは残っておらず、既存のファイルがあれば保持されています。",
+    "stopExportsAsk": "エクスポートがまだ実行中です。今閉じると取り消され、不完全なファイルは残らず、元のファイルは保持されます。",
+    "stopExportsStop": "エクスポートを取り消して閉じる",
+    "stopExportsKeep": "エクスポートを続ける",
+    "progressOf": "{{total}} レコード中 {{done}}",
+    "progressDone": "{{done}} レコード",
+    "cancelling": "キャンセルしています…",
+    "jobs": {
+      "of": "{{done}} / {{total}}",
+      "elapsed": "経過時間: {{time}}",
+      "started": "{{label}}：開始",
+      "percent": "{{label}}：{{percent}}%",
+      "ended": "{{label}}：完了",
+      "accdb": "Access へエクスポート中: {{object}}",
+      "import": "インポート中: {{object}}",
+      "migrate": "サーバーへ移行中",
+      "split": "データベースを {{object}} に分割中",
+      "compact": "{{object}} を最適化と修復中",
+      "repair": "{{object}} を修復中",
+      "backup": "データベースを {{object}} にバックアップ中",
+      "saveAs": "コピーを {{object}} として保存中",
+      "copyObjects": "オブジェクトをコピー中: {{object}}",
+      "actionQuery": "アクション クエリを実行中: {{object}}",
+      "structure": "テーブル {{object}} の構造を変更中",
+      "open": "{{object}} を開いています",
+      "refreshLinks": "リンク テーブルを更新中: {{object}}",
+      "serve": "ネットワーク公開を準備中",
+      "print": "レポート {{object}} を準備中",
+      "query": "クエリを実行中: {{object}}",
+      "read": "テーブル {{object}} を読み取り中",
+      "write": "{{object}} にレコードを保存中"
+    },
+    "keptNote": "不完全なファイルは残っておらず、既存のファイルがあれば保持されています。",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "フォルダーで表示",
+    "doneFile": "ファイル: {{file}}",
+    "alreadyRunning": "このオブジェクトは既にこのファイルにエクスポート中か、別のエクスポートがこのファイルに書き込んでいます。",
+    "changedByOthers": "エクスポート中に別のユーザーがデータベースを変更しました。ファイルには、変更前と変更後のレコードが混在している可能性があります。",
+    "exportAgain": "もう一度エクスポート",
     "message": "{{text}}",
     "saveImportSteps": "インポート操作の保存",
     "savedImportDefault": "インポート - {{name}}",
@@ -2763,6 +3569,11 @@
     "savedEmpty": "保存されたエクスポートはありません。",
     "savedRun": "実行",
     "savedDelete": "削除",
+    "savedExists": "この名前の保存済みタスクは既にあります。",
+    "savedSave": "保存",
+    "savedDescription": "説明",
+    "savedName": "名前",
+    "savedEdit": "編集",
     "fmtText": "テキスト ファイル",
     "fmtExcel": "Excel ブック",
     "fmtXml": "XML ファイル",
@@ -2773,8 +3584,12 @@
     "noSource": "このレポートにはレコード ソースがないため、エクスポートするものがありません。",
     "selectObject": "先にナビゲーション ウィンドウでテーブルまたはクエリを選択してください。",
     "summary": "{{text}}",
-    "done_other": "{{count}} 件のレコードをエクスポートしました。",
+    "done_other": "{{formatted}} 件のレコードをエクスポートしました。",
     "warnUnmappable_other": "選択したエンコードに存在しない文字 {{count}} 個を「?」に置き換えました。",
+    "warnRemoved_other": "XML では扱えない制御文字 {{count}} 個を除外しました。",
+    "warnRenamed": "形式に合わせて変更したフィールド名: {{count}} 件。",
+    "warnTimes": "削除された時刻 (dBASE の日付には時刻がありません): {{count}} 件。",
+    "warnRounded": "丸められた、または空のままにした数値 (フィールドに収まらない): {{count}} 件。",
     "warnAmbiguous_other": "テキスト区切り記号なしで区切り文字または改行を含む値が {{count}} 個あります。ファイルを再読み込みしたときに正しく読み取れない可能性があります。",
     "truncated_other": "{{count}} 個のテキストが 32,767 文字 (Excel のセルの上限) を超えていたため、切り捨てられました。",
     "tooManyRows": "Excel に保存できるデータ行は最大 {{limit}} 行ですが、このソースはそれを超えています。テキスト ファイルにエクスポートするか、先にフィルターしてください。",
@@ -2785,6 +3600,8 @@
       "semicolon": "セミコロン(S)",
       "tab": "タブ(T)",
       "pipe": "縦棒",
+      "protectFormulas": "表計算ソフトが数式として実行するテキストを保護する（先頭にアポストロフィを付けます）",
+      "protectFormulasHint": "ファイルを他の人が Excel で開く場合にオンにします。",
       "qualifier": "テキスト区切り記号",
       "qualifierNone": "(なし)",
       "header": "先頭行をフィールド名として使う(R)",
@@ -2820,11 +3637,13 @@
   "tableFields": {
     "calculatedLabel": "「{{field}}」の演算式 (集計フィールド。空: 通常のフィールド)",
     "newField": "フィールド",
+    "renameFieldTitle": "フィールド名の変更",
+    "renameFieldLabel": "フィールド名:",
+    "renameFieldEmpty": "フィールドには名前が必要です。",
     "newTable": "テーブル",
     "designOpen": "テーブル「{{name}}」はデザイン ビューで開かれています。ここでフィールドを変更する前に、閉じるか保存してください。",
     "confirmDeleteTitle": "フィールドの削除",
     "confirmDelete": "フィールド「{{name}}」とそのすべてのデータを完全に削除しますか?",
-    "moreFields": "その他のフィールド",
     "nameCaptionTitle": "フィールド プロパティの入力",
     "name": "名前",
     "caption": "名前(N)",
@@ -2852,8 +3671,130 @@
     "title": "最適化/修復",
     "done": "データベースを最適化しました: {{before}} → {{after}}。バックアップ: {{backup}}",
     "repaired": "データベースを最適化しました: {{before}} → {{after}}。バックアップ: {{backup}}\n整合性チェックで見つかった {{count}} 件の問題を修復しました:\n{{problems}}",
-    "corrupt": "データベースが破損しており、修復できませんでした。元のファイルは変更されていません。\n見つかった問題:\n{{problems}}\nバックアップ: {{backup}}",
+    "corrupt": "データベースが破損しており、最適化できませんでした。元のファイルは変更されていません。\n見つかった問題:\n{{problems}}\nバックアップ: {{backup}}\nBaseCraft は、読み取れるものを新しいデータベースに保存し、失われたものをお知らせできます。今すぐ実行しますか?",
     "more": "… ほか {{count}} 件"
+  },
+  "repair": {
+    "doneRebuilt": "失われたデータはありませんが、ファイルの一部を再構築しました (下の一覧)。新しいデータベース: {{target}}",
+    "title": "データベースの修復",
+    "offer": "データベース「{{name}}」が破損しています。BaseCraft は、読み取れるものをすべて新しいデータベースに保存し、失われたものを正確にお知らせします。破損したファイルは変更されません。読み取れるものを保存しますか?",
+    "working": "読み取れるものを保存しています…",
+    "errorsTable": "回復エラー",
+    "reportTitle": "回復レポート",
+    "doneComplete": "すべて読み取れました。新しいデータベースは完全なコピーです: {{target}}",
+    "doneLost": "データベースを完全には修復できませんでした。一部のデータが失われています (下の一覧)。破損したファイルは変更されていません。新しいデータベース: {{target}}",
+    "colTable": "テーブル",
+    "colSaved": "保存した行",
+    "colLost": "失われた行",
+    "lostUnknown": "不明 (行番号 {{where}})",
+    "objects": "保存したオブジェクト: {{objects}}。保存した画像: {{pictures}}。",
+    "problems": "失われた、または変更されたもの",
+    "openNow": "新しいデータベースを今すぐ開きますか?",
+    "entry": {
+      "sourceCheck": "破損したファイルの整合性チェックで問題が見つかりました。インデックスで確認できない場合、破損した領域から読み取った行はテーブル本来の行と区別できません。",
+      "typesMayChange": "一部のテーブルの設計が失われたため、列の型をデータから推測しました。型が変わっている可能性があります。",
+      "walRecovered": "ファイルの隣に先行書き込みログがあり、コピーに適用しました。",
+      "journalIgnored": "ファイルの隣に「{{detail}}」がありましたが、そのファイルのものではないか破損しているため無視しました。一部の値は最後に確定したものではない可能性があります。",
+      "journalRolledBack": "ファイルの隣に未完了の変更のジャーナルがありました。データベースを開くときと同じように、コピー上でそれらの変更を取り消しました。",
+      "rowRejected": "テーブル「{{name}}」: 行 {{n}} はテーブルに合わない ({{why}}) ため保存しませんでした。内容: {{detail}}",
+      "tableUnreadable": "テーブル「{{name}}」: 読み取れず、行は 1 つも保存されませんでした。",
+      "rowsLost": "テーブル「{{name}}」: {{count}} 行が失われました (行番号 {{where}})。{{saved}} 行を保存しました。",
+      "rowsLostRange": "テーブル「{{name}}」: 一部の行が失われました。件数は不明です (行番号 {{where}})。{{saved}} 行を保存しました。",
+      "rowsRefused": "テーブル「{{name}}」: {{count}} 行は読み取れましたが、テーブルの規則により拒否されました。",
+      "rowsSuspect": "テーブル「{{name}}」: {{count}} 行は破損していると思われる値のまま保存されました (行番号 {{where}})。",
+      "objectLost": "{{kind}}「{{name}}」は読み取れず、保存されませんでした。",
+      "objectsLost": "種類「{{kind}}」の一部のオブジェクトが読み取れず、名前も失われました。",
+      "headerRebuilt": "ファイルのヘッダーが破損していたため、再構築しました。",
+      "schemaScanned": "テーブルの一覧を読み取れなかったため、ファイルを走査して再構築しました。",
+      "tableFromDesign": "テーブル「{{name}}」: 定義が失われたため、BaseCraft が保持していた設計から作り直しました。",
+      "tableNotLocated": "テーブル「{{name}}」: 行がファイル内で見つからず、失われました。",
+      "indexNotRebuilt": "テーブル「{{name}}」: インデックスを作り直せませんでした ({{detail}})。",
+      "orphans": "テーブル「{{name}}」: {{n}} 行が、失われた「{{detail}}」の行を参照しています。行は保持されました。",
+      "attachmentsEmptied": "テーブル「{{name}}」: {{n}} 個の添付ファイルのセルが失われたファイルを指していたため、空にしました。",
+      "metaLost": "データベースのプロパティが失われ、既定値に戻りました。",
+      "designRebuilt": "{{n}} 個のフィールドの説明が失われたため、テーブルから作り直しました。",
+      "relationDowngraded": "リレーションシップが参照整合性を失いました: {{detail}}"
+    },
+    "kind": {
+      "query": "クエリ",
+      "form": "フォーム",
+      "report": "レポート",
+      "macro": "マクロ",
+      "module": "モジュール",
+      "picture": "画像",
+      "attachment": "添付ファイル",
+      "table": "テーブル",
+      "relation": "リレーションシップ",
+      "link": "リンク",
+      "source": "ソース"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}}「{{name}}」",
+    "importTitle": "オブジェクトのインポート",
+    "exportTitle": "オブジェクトのエクスポート",
+    "source": "インポート元: {{file}}",
+    "target": "エクスポート先: {{file}}",
+    "tab": {
+      "tables": "テーブル",
+      "queries": "クエリ",
+      "forms": "フォーム",
+      "reports": "レポート",
+      "macros": "マクロ",
+      "modules": "モジュール"
+    },
+    "selectAll": "すべて選択",
+    "deselectAll": "すべて選択解除",
+    "options": "オプション",
+    "optRelations": "リレーションシップ",
+    "optTables": "テーブル",
+    "optDefData": "定義とデータ",
+    "optDefOnly": "定義のみ",
+    "optQueries": "クエリ",
+    "optAsQueries": "クエリとして",
+    "optAsTables": "テーブルとして",
+    "optGroups": "ナビゲーション ウィンドウのグループ",
+    "empty": "このタブには何もありません。",
+    "linked": "リンク テーブル「{{name}}」は表示されません: このデータベースのデータではなくファイルを指しています。",
+    "unsupported": "テーブル「{{name}}」は BaseCraft ではコピーできません。",
+    "upgraded": "このデータベースは古い形式です: アップグレードしたコピーを通して読み取ります。ファイル自体は変更されません。",
+    "needsTitle": "必要なオブジェクト",
+    "needsQuestion": "選択したオブジェクトは、コピー先にはなく、コピー元にある他のオブジェクトを使っています: {{list}}。これらもコピーしますか?",
+    "resultTitle": "コピーしたオブジェクト",
+    "resultSummary": "コピーしたオブジェクト: {{count}}。",
+    "busy": "コピーしています…",
+    "line": {
+      "renamed": "{{kind}}「{{name}}」を「{{as}}」としてコピーしました: 名前が使われていました。",
+      "tableUnsupported": "テーブル「{{name}}」はコピーできません。",
+      "nameInvalid": "{{kind}}「{{name}}」の名前は BaseCraft では使えないため、コピーしませんでした。",
+      "objectInvalid": "{{kind}}「{{name}}」を読み取れなかったため、コピーしませんでした。",
+      "rowsRefused": "テーブル「{{name}}」: {{n}} 行がテーブルの規則により拒否され、コピーされませんでした。",
+      "relationCopied": "リレーションシップ「{{name}}」をコピーしました。",
+      "relationSkipped": "リレーションシップ「{{name}}」はコピーしませんでした ({{detail}})。",
+      "needsMissing": "{{kind}}「{{name}}」は {{what}} を使っていますが、コピー先にはありません。",
+      "pictureCopied": "ギャラリーの画像「{{name}}」をコピーしました。",
+      "pictureRenamed": "ギャラリーの画像「{{name}}」を「{{as}}」としてコピーしました: コピー先に同じ名前の別の画像があります。",
+      "pictureMissing": "{{kind}}「{{name}}」は画像「{{detail}}」を使っていますが、コピー元にありません。",
+      "themeCarried": "{{kind}}「{{name}}」は、そのデータベースのテーマ「{{detail}}」を保持します。",
+      "groupCopied": "ナビゲーション ウィンドウのグループ「{{name}}」をコピーしました。",
+      "notFound": "{{kind}}「{{name}}」はコピー元にもうありません。",
+      "companion": "テーブル「{{name}}」は複数値フィールドの値を保持しており、親のテーブルと一緒にコピーしました。"
+    },
+    "kind": {
+      "table": "テーブル",
+      "query": "クエリ",
+      "form": "フォーム",
+      "report": "レポート",
+      "macro": "マクロ",
+      "module": "モジュール",
+      "picture": "画像"
+    },
+    "queryNotRun": {
+      "tooLarge": "クエリ「{{name}}」は、コピーで扱える行数 (100 万行) を超えるため、テーブルとして一部だけ保持しました。",
+      "parameters": "クエリ「{{name}}」はパラメーターを要求するため、テーブルとして保持しませんでした。",
+      "passThrough": "クエリ「{{name}}」はパススルー クエリのため、テーブルとして保持しませんでした (ここからは実行しません)。",
+      "invalid": "クエリ「{{name}}」は実行できないため、テーブルとして保持しませんでした。"
+    }
   },
   "split": {
     "title": "データベース分割ツール",
@@ -2898,6 +3839,7 @@
       "frontEndOnly": "アプリケーションだけが適用 (サーバーは適用しない)",
       "rule": "{{name}}: {{what}}",
       "approximated": "サーバーで別の型として格納",
+      "textKey": "Access と同じテキストキー (大文字小文字、アクセント、末尾の空白、ß/ss は同じキー): BaseCraft のみが検査します。サーバーは独自の方法で比較します",
       "approx": "{{name}}: {{type}}",
       "queries": "サーバーが拒否するクエリ",
       "query": "{{name}}: {{error}}",
@@ -2936,6 +3878,33 @@
     "badName": "モジュール名は Python の名前である必要があります。英数字と _ を使用し、先頭に数字は使えず、Python の予約語も使えません。",
     "syntaxError": "構文エラー、{{line}} 行目: {{message}}",
     "exportsUnavailable": "モジュールは保存されましたが、関数を読み取れませんでした: Python が起動しませんでした。",
+    "findMatchCase": "大文字と小文字を区別する",
+    "findWholeWord": "単語単位で検索する",
+    "findConfirm": "{{modules}} 個のモジュールの {{count}} 件を置換しますか? すべてまとめて元に戻せます。",
+    "findUndo": "すべて置換を元に戻す",
+    "findUndone": "元に戻しました: {{modules}} 個のモジュールを復元しました。",
+    "findFailed": "保存できませんでした: {{names}}。",
+    "procedures": "プロシージャ",
+    "declarations": "(宣言)",
+    "runTitle": "プロシージャの実行",
+    "runPick": "実行するプロシージャ:",
+    "runNone": "このモジュールには引数なしで実行できるプロシージャがありません。追加するか、イミディエイト ウィンドウから関数を呼び出してください。",
+    "runEnded": "{{name}} が終了しました。",
+    "runReturned": "{{name}} は {{value}} を返しました。",
+    "variables": "変数: {{vars}}",
+    "compileTitle": "コンパイル",
+    "compileOk": "確認したモジュール: {{count}}。エラーは見つかりませんでした。",
+    "compileErrors": "確認したモジュール: {{count}}。見つかったエラー:",
+    "compileGo": "最初のエラーへ",
+    "findTitle": "すべてのモジュールを検索",
+    "findWhat": "検索する文字列",
+    "findWith": "置換後の文字列",
+    "findGo": "検索",
+    "findReplaceAll": "すべて置換",
+    "findNone": "一致するものがありません。",
+    "findCount": "一致: {{count}} 件。モジュール: {{modules}}。",
+    "findReplaced": "置換: {{count}} 件。変更したモジュール: {{modules}}。",
+    "findSkipped": "変更していません(エディターで開いています): {{names}}。保存して閉じてから、もう一度置換してください。",
     "convertVba": { "title": "VBA を Python に変換", "confirm": "コメントになっている VBA が Python に置き換えられます。エディターで Ctrl+Z を押すと元に戻せます。", "confirmSaved": "コメントになっている VBA が Python に置き換えられます。", "notCommented": "このモジュールは編集されています。変更されていないインポート済みの VBA モジュールのみ変換できます。", "changed": "変換中にモジュールが変更されたため、何も置き換えられませんでした。コマンドをもう一度実行してください。" },
     "saveFirstTitle": "モジュールを保存",
     "saveFirst": "モジュール「{{name}}」の変更を保存しますか?"
@@ -2955,7 +3924,14 @@
     "nameLabel": "マクロ名",
     "nameExists": "この名前の名前付きマクロは既に存在します。",
     "deleteAsk": "「{{table}}」のデータマクロ「{{name}}」を削除しますか?",
-    "saveFailed": "データマクロを保存できませんでした:\n{{detail}}"
+    "saveFailed": "データマクロを保存できませんでした:\n{{detail}}",
+    "params": "パラメーター…",
+    "paramsTitle": "パラメーター：「{{name}}」",
+    "noParams": "パラメーターはありません。",
+    "paramName": "パラメーター名",
+    "paramDescription": "説明",
+    "paramAdd": "パラメーターを追加",
+    "paramRemove": "削除"
   },
   "macro": {
     "convert": {
@@ -3007,6 +3983,7 @@
       "EMailDatabaseObject": "データベースオブジェクトのメール送信",
       "FindRecord": "レコードの検索",
       "GoToControl": "コントロールの移動",
+      "GoToPage": "ページの移動",
       "GoToRecord": "レコードの移動",
       "RefreshRecord": "レコードの更新",
       "Requery": "再クエリ",
@@ -3015,7 +3992,41 @@
       "SetProperty": "プロパティの設定",
       "SetValue": "値の代入",
       "ShowAllRecords": "すべてのレコードを表示",
-      "UndoRecord": "レコードを元に戻す"
+      "UndoRecord": "レコードを元に戻す",
+      "CopyObject": "オブジェクトのコピー",
+      "DeleteObject": "オブジェクトの削除",
+      "DisplayHourglassPointer": "砂時計ポインターの表示",
+      "Echo": "エコー",
+      "FindNextRecord": "次のレコードを検索",
+      "ImportExportSpreadsheet": "スプレッドシートのインポート/エクスポート",
+      "LockNavigationPane": "ナビゲーション ウィンドウのロック",
+      "MaximizeWindow": "ウィンドウの最大化",
+      "MinimizeWindow": "ウィンドウの最小化",
+      "MoveAndSizeWindow": "ウィンドウの移動とサイズ変更",
+      "NavigateTo": "ナビゲート",
+      "OpenModule": "モジュールを開く",
+      "PrintObject": "オブジェクトの印刷",
+      "PrintOut": "印刷",
+      "PrintPreview": "印刷プレビュー",
+      "RemoveFilterSort": "フィルター/並べ替えの解除",
+      "RenameObject": "オブジェクト名の変更",
+      "RepaintObject": "オブジェクトの再描画",
+      "RestoreWindow": "ウィンドウを元のサイズに戻す",
+      "SaveObject": "オブジェクトの保存",
+      "SelectObject": "オブジェクトの選択",
+      "SetFilter": "フィルターの設定",
+      "SetOrderBy": "並べ替えの設定",
+      "SingleStep": "ステップ実行",
+      "ImportExportText": "テキストのインポート/エクスポート",
+      "RunSavedImportExport": "保存済みのインポート/エクスポートの実行",
+      "SetDisplayedCategories": "表示するカテゴリの設定",
+      "CancelRecordChange": "レコード変更の取り消し",
+      "EditRecord": "レコードの編集",
+      "ExitForEachRecord": "ForEachRecord の終了",
+      "ForEachRecord": "レコードごと",
+      "LogEvent": "イベントのログ記録",
+      "LookUpRecord": "レコードの検索",
+      "SetReturnVar": "戻り値の設定"
     },
     "arg": {
       "Values": "値 (フィールド = 式、1 行に 1 つ)",
@@ -3051,6 +4062,7 @@
       "OnlyCurrentField": "現在のフィールドのみ検索",
       "FindFirst": "最初から検索",
       "ControlName": "コントロール名",
+      "PageNumber": "ページ番号",
       "Command": "コマンド(C)",
       "OutputFormat": "出力形式",
       "OutputFile": "出力ファイル",
@@ -3064,7 +4076,42 @@
       "Property": "プロパティ",
       "Value": "値",
       "Item": "項目",
-      "WindowMode": "ウィンドウ モード"
+      "WindowMode": "ウィンドウ モード",
+      "HourglassOn": "砂時計の表示",
+      "EchoOn": "エコー",
+      "StatusBarText": "ステータス バー テキスト",
+      "Right": "右",
+      "Down": "下",
+      "Width": "幅",
+      "Height": "高さ",
+      "OrderBy": "並べ替え",
+      "InDatabaseWindow": "ナビゲーション ウィンドウ内",
+      "SourceObjectType": "コピー元オブジェクトの種類",
+      "SourceObjectName": "コピー元オブジェクト名",
+      "DestinationDatabase": "コピー先データベース",
+      "NewName": "新しい名前",
+      "OldName": "元の名前",
+      "ModuleName": "モジュール名",
+      "ProcedureName": "プロシージャ名",
+      "TransferType": "転送の種類",
+      "SpreadsheetType": "スプレッドシートの種類",
+      "FileName": "ファイル名",
+      "HasFieldNames": "フィールド名の有無",
+      "PrintRange": "印刷範囲",
+      "PageFrom": "開始ページ",
+      "PageTo": "終了ページ",
+      "PrintQuality": "印刷品質",
+      "Copies": "部数",
+      "CollateCopies": "部単位で印刷",
+      "Category": "カテゴリ",
+      "Group": "グループ",
+      "Lock": "ロック",
+      "SpecificationName": "仕様名",
+      "SavedImportExportName": "保存済みインポート/エクスポート名",
+      "Show": "表示",
+      "Alias": "エイリアス",
+      "Parameters": "パラメーター (名前 = 式、1 行に 1 つ)",
+      "Description": "説明"
     },
     "argValue": {
       "View": {
@@ -3114,7 +4161,17 @@
         "copy": "コピー",
         "paste": "貼り付け",
         "print": "印刷",
-        "printSelection": "選択範囲を印刷"
+        "printSelection": "選択範囲を印刷",
+        "undo": "元に戻す",
+        "saveRecord": "レコードの保存",
+        "deleteRecord": "レコードの削除",
+        "removeFilterSort": "フィルター/並べ替えの解除",
+        "findNext": "次を検索",
+        "goToFirst": "最初のレコードへ移動",
+        "goToLast": "最後のレコードへ移動",
+        "goToNext": "次のレコードへ移動",
+        "goToPrevious": "前のレコードへ移動",
+        "goToNew": "新規レコードへ移動"
       },
       "Record": {
         "previous": "前へ",
@@ -3162,7 +4219,19 @@
       "WindowMode": {
         "normal": "標準",
         "dialog": "ダイアログ"
-      }
+      },
+      "HourglassOn": {"yes": "はい", "no": "いいえ"},
+      "EchoOn": {"yes": "はい", "no": "いいえ"},
+      "InDatabaseWindow": {"yes": "はい", "no": "いいえ"},
+      "HasFieldNames": {"yes": "はい", "no": "いいえ"},
+      "CollateCopies": {"yes": "はい", "no": "いいえ"},
+      "Lock": {"yes": "はい", "no": "いいえ"},
+      "TransferType": {"export": "エクスポート", "import": "インポート"},
+      "SpreadsheetType": {"excel": "Excel ブック (*.xlsx)"},
+      "PrintRange": {"all": "すべて", "selection": "選択範囲", "pages": "ページ指定"},
+      "PrintQuality": {"high": "高", "medium": "中", "low": "低", "draft": "下書き"},
+      "SourceObjectType": {"empty": "(アクティブなウィンドウ)", "table": "テーブル", "query": "クエリ", "form": "フォーム", "report": "レポート", "macro": "マクロ"},
+      "Show": {"yes": "はい", "no": "いいえ"}
     },
     "category": {
       "dataMacro": "データマクロのアクション",
@@ -3219,7 +4288,20 @@
       "folderMissing": "出力ファイルのフォルダーが存在しません。",
       "writeFailed": "出力ファイルを書き込めませんでした。別のプログラムで開かれている可能性があります。",
       "mailUnavailable": "メール プログラムを開けませんでした。PDF は表示されたフォルダーにあります。",
-      "readOnly": "フォームまたはレコードは読み取り専用です。"
+      "readOnly": "フォームまたはレコードは読み取り専用です。",
+      "notFoundForm": "フォーム名「{{name}}」のつづりが正しくないか、存在しないフォームを参照しています。",
+      "notFoundReport": "プロパティ シートまたはマクロに入力したレポート名「{{name}}」のつづりが正しくないか、存在しないレポートを参照しています。",
+      "notAvailable": "コマンドまたはアクション「{{action}}」は現在使用できません。",
+      "noRecordForm": "デザイン ビューでは GoToRecord アクションまたは SearchForRecord アクションを使用できません。",
+      "repeatCount": "繰り返し回数引数の値は 0 より大きくなければなりません。",
+      "unknownFilterField": "データベース エンジンは「{{name}}」を有効なフィールド名または式として認識できません。",
+      "expr": {"divByZero": "0 で除算しました", "overflow": "オーバーフローしました", "typeMismatch": "型が一致しません", "badArgument": "プロシージャの呼び出し、または引数が正しくありません", "unknownField": "式が存在しないフィールド、コントロール、または関数を参照しています。", "unknownFunction": "式が存在しないフィールド、コントロール、または関数を参照しています。"},
+      "objectNotOpen": "オブジェクト「{{name}}」は開いていません。",
+      "objectInUseDelete": "データベース オブジェクト「{{name}}」は開いている間は削除できません。",
+      "objectInUseRename": "データベース オブジェクト「{{name}}」は開いている間は名前を変更できません。",
+      "fileNotFound": "ファイル「{{name}}」が見つかりません。",
+      "busy": "別のインポートまたはエクスポートが実行中です。終了してからやり直してください。",
+      "atLeastOneValue": "少なくとも 1 つの引数に値を入力する必要があります。"
     },
     "findRecord": {
       "notFound": "検索対象が見つかりませんでした。"
@@ -3238,6 +4320,7 @@
     "saveFirstTitle": "マクロの保存",
     "saveFirst": "マクロ「{{name}}」への変更を保存しますか?",
     "issues": "マクロを保存できません:\n{{list}}",
+    "dataProblem": {"shape":"定義が正しくありません","unknownAction":"このアクションはここでは使えません","badExpression":"式を読み取れません","badCondition":"条件を読み取れません","setFieldPlace":"SetField は CreateRecord または EditRecord の中（または「変更前」の最上位）でのみ使えます","needsRecord":"LookUpRecord または ForEachRecord の中に置く必要があります","needsForEach":"ForEachRecord の中に置く必要があります","needsWriter":"CreateRecord または EditRecord の中でのみ使えます","createInForEach":"CreateRecord は ForEachRecord の中では使えません","noStatements":"このアクションには命令を入れられません","noGroup":"データマクロにグループはありません","sameParam":"2 つのパラメーターが同じ名前です","at":"{{what}}（位置 {{place}}）: {{reason}}","ifBlock":"If"},
     "issue": {
       "shape": "{{path}}: 定義が正しくありません",
       "tooMany": "{{path}}: 項目が多すぎます (最大 10,000)",
@@ -3268,7 +4351,9 @@
       "title": "アクション カタログ",
       "search": "検索",
       "flow": "プログラム フロー"
-    }
+    },
+    "duplicate": "複製",
+    "paste": {"tooMany": "テキストに {{max}} を超えるブロックが含まれているため、貼り付けませんでした。", "badReference": "テキストに文字ではない文字参照が含まれているため、貼り付けませんでした。"}
   },
   "options": {
     "qat": {
@@ -3279,12 +4364,12 @@
       "up": "上へ",
       "down": "下へ",
       "reset": "リセット",
+      "full": "クイック アクセス ツール バーには最大 30 個のコマンドを登録できます。別のコマンドを追加するには、1 つ削除してください。",
       "current": "ツール バーのコマンド"
     },
     "trust": {
       "header": "トラスト センター: このコンピューターがデータベースのアクティブ コンテンツを信頼する場所。",
       "locations": "信頼できる場所",
-      "locationsNote": "管理者がシステム ファイルで設定します。BaseCraft は読み取るだけです。",
       "none": "信頼できる場所はありません。",
       "subfolders": "サブフォルダーを含む",
       "approvalsTitle": "承認",
@@ -3479,6 +4564,13 @@
       "header": "{{product}} のデータシートの外観をカスタマイズします。",
       "gridSection": "枠線とセルの表示",
       "defaultCellEffect": "セルの立体表示",
+      "defaultFontName": "フォント:",
+      "autoColor": "自動",
+      "colorsSection": "既定の色",
+      "defFontColor": "フォントの色:",
+      "defBackColor": "背景色:",
+      "defAltBackColor": "代替の背景色:",
+      "defGridColor": "枠線の色:",
       "gridlines": "枠線の表示",
       "horizontal": "水平",
       "vertical": "垂直",
@@ -3499,7 +4591,13 @@
         "800": "特太",
         "900": "極太"
       }
-    }
+    },
+    "refusedRange": "{{min}} から {{max}} までの値を入力してください。",
+    "refusedNumber": "数値を入力してください。",
+    "refusedFolder": "ドライブ文字（C:\\…）またはネットワーク名（\\\\サーバー\\…）で始まるフォルダーの完全なパスを入力してください。相対パスは使用できません。",
+    "refusedFontName": "フォント名は 1 ～ 64 文字で、次の文字を含められません: \" \\ ; { } < >。",
+    "refusedText": "このテキストは長すぎる（255 文字まで）か、制御文字を含んでいます。",
+    "refusedTemplate": "テンプレート名は 64 文字以内で、制御文字を含められません。"
   },
   "startup": {
     "formNotFound": "表示フォーム「{{name}}」が見つかりません。"
@@ -3553,14 +4651,18 @@
         "codeNotLoaded": "「{{object}}」: Access は VBA コードを受け付けませんでした({{reason}})。",
         "designPropertyNotCarried": "「{{object}}」: プロパティ {{part}} は引き継がれませんでした({{reason}})。",
         "embeddedActionNotCarried": "「{{object}}」、{{event}}: アクション {{part}} に相当する Access のアクションはないため、コメントとして残しました。",
+        "multiValuesNotCarried": "「{{object}}」: コントロール「{{part}}」はテーブル「{{reason}}」に保持された複数の値を持ちます。値を含まない非連結コンボボックスとしてエクスポートされます。",
         "eventMacroMissing": "「{{object}}」、{{part}}: イベントが指すマクロはエクスポートされませんでした。そのまま書き出しています。",
-        "expressionRisky": "「{{object}}」: 式が {{part}} を呼び出しています。ファイルを信頼する前に確認してください。Access は信頼できる場所にあるファイルでのみ実行します。"
+        "expressionRisky": "「{{object}}」: 式が {{part}} を呼び出しています。ファイルを信頼する前に確認してください。Access は信頼できる場所にあるファイルでのみ実行します。",
+        "dataMacrosExported": "テーブル「{{object}}」のデータ マクロをエクスポートしました。",
+        "dataMacrosNotExported": "テーブル「{{object}}」のデータ マクロ: {{part}} はエクスポートされませんでした ({{reason}})。"
       },
       "reason": {
         "refused": "Access に拒否されました",
         "name": "その名前は Access で使用できません",
         "unreadable": "読み取れませんでした",
         "noCredentials": "サーバーのパスワードが保存されていません",
+        "contentDisabled": "別のコンピューターにあるファイルで、データベースのコンテンツが有効になっていません",
         "basecraft": "Access が読み取れない BaseCraft ファイルへのリンクです",
         "sqlite": "Access が読み取れない SQLite ファイルへのリンクです",
         "textSpec": "テキスト ファイルのインポート定義は引き継がれません",
@@ -3594,6 +4696,7 @@
       "ok": "インポート",
       "done": "インポートしたテーブル：{{names}}。",
       "skippedInline": "インポートされない列: {{names}}",
+      "counts": "{{table}}: 読み取り {{read}} 行、書き込み {{rows}} 行、拒否 {{refused}} 行、空のままにした値または切り詰めた値 {{changed}}。",
 
       "skipped": "インポートされなかった列（{{table}}）：{{names}}。"
     },
@@ -3602,6 +4705,7 @@
     "access": {
       "title": "Access からインポート",
       "fileOnly": "すべてファイル自体から読み取ります。テーブルとそのデータ、キー、インデックス、フィールドの規則、フォーム、レポート、マクロ、モジュールです。Access 97 形式で保存されたファイルでは、この方法ではキー、インデックス、フィールドの規則が得られません。その場合は Microsoft Access（Access がインストールされた Windows）、またはそのような PC でのインポート時に残した（「エクスポートフォルダーを残す」）エクスポートフォルダーを使用してください。",
+      "noTables": "この Access ファイルには、インポートするテーブルがありません。",
       "linked": "このファイルのリンク テーブルは対象外です：{{names}}。",
       "warnSize": "このファイルは大きいため、インポートに時間がかかることがあります。",
       "missingTables": "ファイルに次のテーブルが含まれなくなりました: {{names}}。何も変更されていません。",
@@ -3628,6 +4732,7 @@
       "backEndRow": "バックエンド「{{name}}」(リンクテーブル {{n}} 個):",
       "backEndFound": "見つかりました",
       "backEndMissing": "見つかりません",
+      "backEndRemote": "別のコンピューター上 (検索していません)",
       "backEndLocate": "場所を指定…",
       "backEndLarge": "バックエンド「{{name}}」は 1 GB を超えています。全体を読み込むため、インポートに時間がかかることがあります。",
       "keepExport": "エクスポートフォルダーを残す",
@@ -3652,6 +4757,9 @@
       },
       "reason": {
         "tableNotImported": "このリレーションシップのテーブルの 1 つがインポートされませんでした。",
+        "required": "フィールドは入力必須ですが、このレコードには値がありません。",
+        "allowZeroLength": "フィールドは空文字列を許可しませんが、このレコードには空文字列があります。",
+        "unique": "フィールドは重複なしでインデックスされていますが、この値が複数のレコードにあります。",
         "violations": "一部のレコードに、主テーブルの対応するレコードがありません。",
         "defaultValue": "BaseCraft ではこの既定値を保持できません。",
         "validationRule": "BaseCraft ではこの入力規則を保持できません。",
@@ -3680,9 +4788,21 @@
         "keyAssumed": "テーブル「{{object}}」：オートナンバー型のフィールド「{{part}}」を主キーとして扱います。",
         "keyNotRead": "テーブル「{{object}}」：オートナンバー型のフィールドがないため、主キーなしでインポートしました。",
         "relationNotEnforced": "リレーションシップ「{{object}}」は参照整合性なしで作成しました。{{reason}}",
+        "valuesRewritten": "リレーションシップ「{{object}}」: {{n}} 個の値を親テーブルと同じ表記に書き換えました(同じキー、大文字小文字・アクセント・末尾の空白の違い)。",
         "structureNotRead": "インデックス、フィールドの規則、既定値、標題、ルックアップリストは読み込まれません。",
         "fieldSkipped": "テーブル「{{object}}」：列「{{part}}」はインポートされません（BaseCraft が読み込めない型）。",
         "valuesLost": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個の値が収まらず、空になりました。",
+        "fractionsDropped": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個の値の秒未満の端数が切り捨てられました（BaseCraft は秒単位で保持します）。",
+        "filesImported": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個のファイルを添付ファイルとしてインポートしました。",
+        "fieldToAttachment": "テーブル「{{object}}」、フィールド「{{part}}」：OLE オブジェクト フィールドを添付ファイル フィールドとしてインポートしました（{{n}} 個のファイル）。",
+        "oleKept": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個の OLE オブジェクトはファイルに変換できなかったため、そのまま .ole ファイルとして保持しました。",
+        "fileTooLarge": "テーブル「{{object}}」、ファイル「{{part}}」はインポートされませんでした：{{n}} MB で、1 ファイル 25 MB の上限を超えています。",
+        "fileDamaged": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個のファイルを読み取れず、除外しました。",
+        "fieldToTable": "テーブル「{{object}}」、フィールド「{{part}}」：複数値フィールドをテーブル「{{reason}}」としてインポートしました（値ごとに 1 行、リレーションシップで「{{object}}」に結合）。",
+        "keyAdded": "テーブル「{{object}}」には主キーがなかったため、複数値フィールドの値を区別できるようにオートナンバー フィールド「{{part}}」を追加しました。",
+        "valuesWithoutKey": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個の値はキーが空のレコードに属しており、レコードに関連付けられないためインポートしませんでした。",
+        "valuesLeftOut": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個の値はそのテーブルに取り込まれませんでした（フィールドに収まらない、または同じレコードに既に含まれています）。",
+        "valuesUnattached": "テーブル「{{object}}」、フィールド「{{part}}」：{{n}} 個の値をどのレコードにも関連付けられず（使用するレコードがない、または 2 つのレコードが同じ値を要求しています）、除外しました。",
         "tableUnsupported": "テーブル「{{object}}」はインポートされません。{{reason}}",
         "tableLinked": "テーブル「{{object}}」は Access ファイルのリンク テーブルのため、インポートされません。",
         "tableRelinked": "テーブル「{{object}}」を {{part}} にリンクしました。",
@@ -3702,6 +4822,7 @@
         "queryImportedAs": "クエリ「{{part}}」を「{{object}}」としてインポートしました。",
         "queryKeptAsText": "クエリ「{{object}}」：SQL テキストとして保持しました。実行できません：{{reason}}。",
         "querySourceMissing": "クエリ「{{object}}」: 参照元「{{part}}」は一緒にインポートされませんでした。読み取り内容を確認してください。",
+        "queryUsesMulti": "クエリ「{{object}}」は複数値フィールド「{{part}}」を参照していますが、このフィールドは現在テーブル「{{reason}}」になっています。値を読み取るにはそのテーブルを結合してください。クエリは書かれたまま保持されます。",
         "queryPassThrough": "クエリ「{{object}}」はサーバー（{{part}}）で実行されます。SQL テキストとして保持しました。参照元を選び直してください。",
         "queryPassThroughPlain": "クエリ「{{object}}」はサーバーで実行されます。SQL テキストとして保持しました。参照元を選び直してください。",
         "querySkipped": "クエリ「{{object}}」はインポートされませんでした：{{reason}}。",
@@ -3713,7 +4834,10 @@
         "designSkipped": "フォームまたはレポート「{{object}}」はインポートされませんでした：{{reason}}。",
         "designPropertiesIgnored": "「{{object}}」：引き継がれなかったプロパティ値（{{n}}）：{{part}}。",
         "designControlReplaced": "「{{object}}」：コントロール「{{part}}」({{reason}}) に相当するものがないため、ラベルで代用します。",
+        "designMultiValues": "「{{object}}」：コントロール「{{part}}」は、テーブル「{{reason}}」に保存された値をチェック ボックス付きのコンボ ボックスで表示します。",
+        "designMultiNoKey": "「{{object}}」：コントロール「{{part}}」は複数値フィールドを指していますが、「{{object}}」のレコード ソースにレコードのキーがないため、コントロールはそのままにしました。",
         "designPivotChart": "「{{object}}」: ピボットグラフ ビューをグラフ コントロール ({{part}}) に変換しました。引き継がれないもの: {{reason}}。",
+        "designModernChart": "「{{object}}」: モダン グラフをグラフ コントロール ({{part}}) に変換しました。引き継がれないもの: {{reason}}。",
         "designPivotChartNotRead": "「{{object}}」: ピボットグラフ ビューを読み取れませんでした。グラフはインポートされません。",
         "pivotLost_otherType": "グラフの種類 {{a}} (集合縦棒グラフで代用)",
         "pivotLost_combined": "複合グラフのその他のグラフ種類",
@@ -3724,6 +4848,9 @@
         "pivotLost_filters": "フィルター フィールド (グラフはすべてのレコードを表示)",
         "pivotLost_yearsAdded": "全年の月と四半期の合算 (グラフは年と月でグループ化)",
         "pivotLost_style": "グラフの色、フォント、軸の書式、タイトル",
+        "pivotLost_seriesFormat": "系列の色、データ ラベル、近似曲線",
+        "pivotLost_distinct": "個別カウント (代わりに合計)",
+        "pivotLost_units": "軸の表示単位 ({{a}})",
         "pivotLost_total": "集計 {{a}} (合計で代用)",
         "pivotLost_dataNoField": "元のフィールドがないデータ フィールド",
         "pivotLost_rawPoints": "集計値 (点はレコードそのもの)",
@@ -3772,7 +4899,17 @@
         "propertyDroppedTable": "テーブル「{{object}}」：テーブルのプロパティを 1 つインポートしませんでした。{{reason}}",
         "indexDropped": "テーブル「{{object}}」：インデックス「{{part}}」はインポートしませんでした（インポートしなかった列に関係するか、BaseCraft が受け付けません）。",
         "indexDroppedTable": "テーブル「{{object}}」：ほかのインデックスはインポートしませんでした（BaseCraft はこれ以上受け付けません）。",
-        "structureNotReadTable": "テーブル「{{object}}」：構造を適用できませんでした。インデックス、フィールドの規則、既定値、標題、ルックアップリストは読み込まれません。"
+        "structureNotReadTable": "テーブル「{{object}}」：構造を適用できませんでした。インデックス、フィールドの規則、既定値、標題、ルックアップリストは読み込まれません。",
+        "dataMacrosImported": "テーブル「{{object}}」：データ マクロをインポートしました ({{n}})。",
+        "dataMacrosNotImported": "テーブル「{{object}}」：データ マクロ {{part}} はインポートされませんでした ({{reason}})。",
+        "dataMacroActionLeft": "テーブル「{{object}}」：アクション {{part}} はここにはありません。コメントとして残しました。",
+        "propertyRelaxed": "テーブル「{{object}}」のフィールド「{{part}}」: ファイルのレコード {{n}} がフィールドのプロパティに反しています。{{reason}} テーブルが主キー、インデックス、規則、標題を保てるよう、このプロパティは緩めてあります。レコードを修正してから、プロパティを設定し直してください。",
+        "currencyRounded": "テーブル「{{object}}」のフィールド「{{part}}」: {{n}} 個の値の小数点以下の末尾の桁が失われました。通貨型フィールドは約 15 桁の有効数字を保つ数値として保存されます。",
+        "hyperlinkKept": "テーブル「{{object}}」のフィールド「{{part}}」: ハイパーリンク型フィールドは長いテキストとして取り込まれ、アドレスは保持されています (表示文字列#アドレス#サブアドレス#ヒント)。リンクとしての表示は今後のバージョンで対応します。",
+        "relationsUnread": "ファイルのリレーションシップを読み取れなかったため、作成されませんでした。ファイルが破損している可能性があります。",
+        "fieldUnread": "テーブル「{{object}}」: フィールド「{{part}}」の値を読み取れませんでした。ファイルが破損している可能性があります。",
+        "rowsUnread": "テーブル「{{object}}」: 一部のレコードを読み取れませんでした（読み取れたのは {{n}} 件）。ファイルが破損している可能性があり、残りのレコードはコピーに含まれていません。バックアップを復元するか、Access でファイルを修復（最適化/修復）してから、もう一度インポートしてください。",
+        "systemUnread": "ファイルが破損しています。システムテーブル {{object}} を最後まで読み取れなかったため、クエリ、フォーム、レポート、マクロ、コード、テーマ、リンクの一部がコピーに含まれていない可能性があります。"
       }
     }
   },
@@ -3812,7 +4949,7 @@
     "designWarning": "「{{name}}」はリンク テーブルです。構造はソース ファイルに属しており、ここでは変更できません。読み取り専用で開きますか?",
     "designBanner": "リンク テーブル (読み取り専用): 構造は {{path}} に属しています。",
     "designBannerServer": "サーバーにリンクされたテーブル: 構造は {{path}} に属しています。変更した BaseCraft のプロパティはこのデータベースに保存されます。",
-    "skippedNote": "リンクされていない列 (BaseCraft が読み取れない型: 添付ファイル、OLE オブジェクト、複数値フィールド、バイナリ、拡張日付/時刻)。",
+    "skippedNote": "リンクされていない列 (BaseCraft が読み取れない型: 添付ファイル、OLE オブジェクト、複数値フィールド、バイナリ)。",
     "unsupported": "サポートされていないテーブル: {{reason}}",
     "password": {
       "title": "データベースのパスワード",
@@ -3856,6 +4993,7 @@
   },
   "ltm": {
     "title": "リンク テーブル マネージャー",
+  "unreadable": "{{count}} 個の値を読み取れませんでした",
     "col": {
       "name": "テーブル",
       "kind": "種類",
@@ -3925,7 +5063,7 @@
     "replace": "置換",
     "replaceAll": "すべて置換(A)",
     "replaceAllWarning": "この「すべて置換」操作は元に戻せません。続行しますか?",
-    "replacedCount": "{{count}} 件を置換しました。",
+    "replacedCount_other": "{{count}} 件を置換しました。",
     "what": "検索する文字列(N):",
     "lookIn": "探す場所(L):",
     "lookInField": "現在のフィールド",
@@ -4106,13 +5244,50 @@
     "roles": "ロール",
     "rolesHint": "ロール名をコンマで区切ります。空: 誰も使えません。*: サインインしている任意のアカウント。",
     "actionNote": "アクションクエリは Access と同様、設計者の権限で実行されます。そのロールが、対象を変更する権限になります。",
+    "actionBeyond": "アクション クエリ (またはデータ マクロ) は、追加 / 変更 / 削除のチェックや列の一覧に関係なく、対象を変更します。制限になるのはそのクエリ自身のロールだけです。",
     "formats": "エクスポート",
     "addRequired": "必要なものを追加",
+    "rights": {
+      "read": "読み取り",
+      "add": "追加",
+      "change": "変更",
+      "delete": "削除",
+      "columns": "書き込み可能な列",
+      "allColumns": "すべての列",
+      "forms": "権限",
+      "readOnly": "読み取り専用",
+      "asForms": "フォームの許可に合わせる...",
+      "proposalForm": "フォーム「{{name}}」: {{rights}}。",
+      "proposalTable": "テーブル「{{name}}」: 追加は {{add}}、変更は {{change}}、削除は {{delete}}。",
+      "proposalPublish": "テーブルはまだ公開されていません。公開され、{{roles}} が読み取れます。",
+      "accept": "承認",
+      "dismiss": "破棄",
+      "whereServer": "この Web サーバーでは、ブラウザーは PostgreSQL または SQL Server にリンクしたテーブル（およびデータベースの隣にある BaseCraft データ ファイル）にのみ書き込めます。ローカル テーブルは読み取り専用です。書き込むにはネットワーク経由で提供を使ってください。追加、変更、削除をオンにするまで、すべてのテーブルは読み取り専用です。",
+      "whereServe": "ネットワーク経由で提供は、開いているデータベースのテーブル（ローカル テーブルを含む）に、ご自身のウィンドウと同じように書き込みます。追加、変更、削除をオンにするまで、すべてのテーブルは読み取り専用です。",
+      "someColumns_other": "{{total}} 列中 {{count}} 列",
+      "everyone": "サインインしているすべてのアカウント",
+      "nobody": "だれも不可",
+      "noColumn": "列なし",
+      "proposalTitle": "公開されているフォームが使っている内容です。承認すると、フォームの追加 / 変更 / 削除のチェックと、ここに挙げたテーブルのロールと列が設定されます。それ以外のテーブルと読み取りできる人は、そのまま残ります。",
+      "proposalColumnsAdd": "新しいレコードの列: {{columns}}。",
+      "proposalColumnsChange": "変更の列: {{columns}}。",
+      "proposalKept": "広げていません: フォームは {{columns}} も書き込みますが、このテーブルの列の一覧が拒否します。必要なら自分でオンにしてください。",
+      "skippedQuery": "フォーム「{{name}}」: そのクエリには書き込めないか、ここでは不明なため、権限は与えられません。",
+      "skippedReadOnly": "フォーム「{{name}}」: マクロは毎回読み取り専用で開くため、権限は与えられません。",
+      "unusedTitle": "次のテーブルには、公開されたどのフォームも使っていない書き込み権限があります。承認してもそのまま残ります:",
+      "unusedRemove": "これらの権限も削除する",
+      "noReader": "「{{name}}」には権限を与えていません: まだだれも読み取れません。読み取りできるロールを指定してから、もう一度オンにしてください。",
+      "localNote": "書き込み権限のあるローカル テーブル: {{tables}}。ローカル テーブルは別の Web サーバーでは読み取り専用です。PostgreSQL または SQL Server にリンクするか、ネットワーク経由で提供を使ってください。",
+      "columnsSame": "追加と変更で同じ列",
+      "columnsSplit": "変更用に別の列",
+      "widerTitle": "一部のテーブルは、それを必要とするオブジェクトより多くのロールが読み取れます:",
+      "widerLine": "「{{name}}」: 読み取り {{roles}}、必要なのは {{needed}}。",
+      "narrow": "必要な範囲に絞る"
+    },
     "checks": "チェック",
     "noIssues": "報告する項目はありません。",
     "publish": "公開",
     "cancel": "キャンセル",
-    "done": "Web 用に公開しました: {{path}}。お使いのデータベースは開いたままで、この一覧が保持されます。",
     "kind": {
       "form": "フォーム",
       "report": "レポート",
@@ -4139,8 +5314,14 @@
       "dataFileOutside": "「{{name}}」は、データベースの隣にない BaseCraft データ ファイルにリンクされたテーブル {{detail}} を読み取ります。Web サーバーが読み取るデータ ファイルは、公開するデータベースのフォルダー内かその下にあるものだけです。データ ファイルをデータベースの隣に置いてください。",
       "dataFile": "「{{name}}」は BaseCraft データ ファイルにリンクされたテーブル {{detail}} を読み取ります。Web サーバーでは、データ ファイルは公開するデータベースのフォルダー内かその下に置く必要があります。データベースの隣に置いてください。",
       "actionRoles": "アクションクエリ「{{name}}」は、「{{detail}}」を直接書き込めないロールでも実行できます。そのロールが権限になります。",
+      "actionColumns": "アクション クエリ「{{name}}」は、そのテーブルの列の一覧に関係なく「{{detail}}」を変更します。クエリは列の一覧による制限を受けません。",
       "actionPassThrough": "アクションクエリ「{{name}}」はパススルークエリです。ネイティブ SQL をそのまま実行するため、そのロールが権限になります。",
-      "pythonSql": "モジュール「{{name}}」は SQL テキストを実行しているようですが、Web では拒否されます。"
+      "pythonSql": "モジュール「{{name}}」は SQL テキストを実行しているようですが、Web では拒否されます。",
+      "formNeedsAdd": "フォーム「{{name}}」はレコードの追加を許可していますが、テーブル「{{detail}}」はフォームのロールに追加を許可していません。ブラウザーにはボタンが表示され、サーバーは拒否します。",
+      "formNeedsEdit": "フォーム「{{name}}」はレコードの変更を許可していますが、テーブル「{{detail}}」はフォームのロールに変更を許可していません。ブラウザーにはフィールドが表示され、サーバーは拒否します。",
+      "formNeedsDelete": "フォーム「{{name}}」はレコードの削除を許可していますが、テーブル「{{detail}}」はフォームのロールに削除を許可していません。ブラウザーにはボタンが表示され、サーバーは拒否します。",
+      "writeBeyondRead": "「{{name}}」に書き込めるロールの一部は、読み取れません。それらは拒否されます。",
+      "columnNotWritable": "フォーム「{{name}}」には、ブラウザーが書き込めない列にバインドされたコントロールがあります（{{detail}}）。サーバーは拒否します。"
     }
   },
   "dbtools": {
@@ -4218,12 +5399,12 @@
     "name": "名前:",
     "save": "保存"
   },
-  "themes": {
-    "browseLater": "近日公開。"
-  },
   "chart": {
     "noSource": "データ ソースが定義されていません",
     "noData": "表示するデータがありません",
+    "sourceMissing": "このグラフのソース、またはそのフィールドが見つかりません。削除または名前変更された可能性があります。",
+    "readError": "このグラフのデータを読み取れませんでした。",
+    "negativeOnly": "この種類のグラフは正の値のみを表示します。ここではすべての値が 0 または負です。",
     "waterfall": {"total": "合計", "increase": "増加", "decrease": "減少"},
     "pareto": {"cumulative": "累積 %"},
     "badLink": "リンク親フィールドとリンク子フィールドの数が一致しません",
@@ -4236,6 +5417,9 @@
       "title": "グラフの設定",
       "tabData": "データ",
       "tabFormat": "書式",
+      "sortSection": "並べ替えと制限",
+      "sortBy": "カテゴリの並べ替え",
+      "top": "先頭 N 件のカテゴリのみ (0 = すべて)",
       "noChart": "設定を編集するにはグラフを選択してください。",
       "source": "データ ソース",
       "sourceTables": "テーブル",
@@ -4258,7 +5442,7 @@
       "collapse": "セクションを折りたたむ",
       "expand": "セクションを展開",
       "close": "閉じる",
-      "format": {"series": "データ系列", "heading": "データ系列の書式: {{name}}", "fullName": "フルネーム", "seriesType": "系列の種類", "seriesTypes": {"column": "縦棒", "line": "折れ線", "area": "面"}, "plotOn": "系列のプロット先", "primary": "第 1 軸", "secondary": "第 2 軸", "fill": "系列の塗りつぶしの色", "border": "系列の枠線の色", "labels": "データ ラベルを表示", "trend": "近似曲線のオプション", "trendName": "近似曲線の名前", "noValues": "最初に [データ] タブで値を選択してください。", "legendHint": "凡例フィールドがある場合、書式はすべての系列に共通で適用されます。無効です。", "roundHint": "このグラフの種類(円、レーダー)では無効です。", "axisHint": "横棒グラフまたは積み上げグラフでは第2軸は使用できません。", "trendHint": "横棒グラフまたは積み上げグラフでは近似曲線は使用できません。", "noEffect": "このグラフの種類では無効です。", "noTrend": "このグラフの種類では近似曲線は使えません。", "noAxis": "このグラフの種類では第 2 軸は使えません。", "waterfallColors": "ウォーターフォールの色", "lineOptions": "線のオプション", "lineWidth": "線の太さ", "dash": "線の種類", "marker": "マーカーを表示", "gap": "欠損値", "trendKinds": {"none": "なし", "linear": "線形", "exponential": "指数", "logarithmic": "対数", "polynomial": "多項式", "power": "累乗", "movingAverage": "移動平均"}, "dashes": {"solid": "実線", "dashed": "破線", "dotted": "点線"}, "gaps": {"gap": "途切れさせる", "zero": "ゼロとして表示", "connect": "データ ポイントを結ぶ"}}
+      "format": {"gridlines": "目盛線を表示", "series": "データ系列", "heading": "データ系列の書式: {{name}}", "fullName": "フルネーム", "seriesType": "系列の種類", "seriesTypes": {"column": "縦棒", "line": "折れ線", "area": "面"}, "plotOn": "系列のプロット先", "primary": "第 1 軸", "secondary": "第 2 軸", "fill": "系列の塗りつぶしの色", "border": "系列の枠線の色", "labels": "データ ラベルを表示", "trend": "近似曲線のオプション", "trendName": "近似曲線の名前", "noValues": "最初に [データ] タブで値を選択してください。", "legendHint": "凡例フィールドがある場合、書式はすべての系列に共通で適用されます。無効です。", "roundHint": "このグラフの種類(円、レーダー)では無効です。", "axisHint": "横棒グラフまたは積み上げグラフでは第2軸は使用できません。", "trendHint": "横棒グラフまたは積み上げグラフでは近似曲線は使用できません。", "noEffect": "このグラフの種類では無効です。", "noTrend": "このグラフの種類では近似曲線は使えません。", "noAxis": "このグラフの種類では第 2 軸は使えません。", "waterfallColors": "ウォーターフォールの色", "lineOptions": "線のオプション", "lineWidth": "線の太さ", "dash": "線の種類", "marker": "マーカーを表示", "gap": "欠損値", "trendKinds": {"none": "なし", "linear": "線形", "exponential": "指数", "logarithmic": "対数", "polynomial": "多項式", "power": "累乗", "movingAverage": "移動平均"}, "dashes": {"solid": "実線", "dashed": "破線", "dotted": "点線"}, "gaps": {"gap": "途切れさせる", "zero": "ゼロとして表示", "connect": "データ ポイントを結ぶ"}}
     }
   },
   "customize": {
@@ -4358,7 +5542,8 @@
       "export": "エクスポートファイルを書き込み",
       "odbc": "別のデータベースに直接接続",
       "menu": "メニューコマンドを使用",
-      "localWrite": "ローカルテーブルは Web では読み取り専用",
+      "dataMacro": "テーブルのデータ マクロを実行する",
+      "localWrite": "ローカル テーブルは別の Web サーバーでは読み取り専用です",
       "attachUpload": "添付ファイル: アップロード不可",
       "notPublished": "未公開のオブジェクトを使用",
       "exportColumns": "エクスポートで省かれる列:"
@@ -4374,7 +5559,8 @@
       "export": "代わりにエクスポート形式でレポートを公開してください。",
       "odbc": "代わりにサーバーリンクでテーブルをリンクしてください。",
       "menu": "Web が実行するコードから削除してください。",
-      "localWrite": "書き込むにはテーブルを PostgreSQL または SQL Server にリンクするか、読み取り専用で公開してください。",
+      "dataMacro": "削除してください。データ マクロはデスクトップのデータ エンジン内でのみ実行されます。",
+      "localWrite": "書き込むにはテーブルを PostgreSQL または SQL Server にリンクするか、データベースの隣のデータ ファイル（データベースの分割）に置くか、読み取り専用で公開するか、ネットワーク経由で提供を使ってください。",
       "attachUpload": "デスクトップアプリケーションでファイルを追加してください。",
       "notPublished": "そのオブジェクトを公開するか、呼び出しを削除してください。",
       "exportColumns": "参考情報: エクスポートに必要な場合は、列をレポートに追加してください。"
@@ -4427,6 +5613,8 @@
     "formProps": "フォームのプロパティ(&F)",
     "reportProps": "レポートのプロパティ(&R)",
     "props": "プロパティ(&P)",
+    "subformNewWindow": "新しいウィンドウでサブフォームを開く(&W)",
+    "subreportNewWindow": "新しいウィンドウでサブレポートを開く(&W)",
     "altBack": "背景/塗りつぶしの代替色(&A)",
     "ruler": "ルーラー(&U)",
     "grid": "グリッド(&G)",
@@ -4487,7 +5675,6 @@
     "audit": "監査ログ (最新の行)",
     "auditNone": "まだ何も記録されていません。",
     "refresh": "最新の情報に更新",
-    "close": "閉じる",
     "networkChanged": "公開開始後にこの PC のネットワークアドレスが変わりました。公開を停止してからもう一度開始すると、新しいアドレスが使われます。",
     "stopNote": "この PC で実行中のクエリを停止（Stop）すると、データエンジンが再起動し、公開も停止します。ブラウザーは切断されます。",
     "serverTables": "ブラウザーのユーザーは、この PC の接続とあなたのサーバー上の権限でこれらのテーブルにアクセスします。サーバー側のユーザーごとの制限は適用されません：{{tables}}。すべてのアカウントが見てよいものだけを公開するか、データベースアカウントを使う別の Web サーバーを使用してください。",

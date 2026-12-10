@@ -7,19 +7,35 @@ import { ExprRuntimeError, ExprSyntaxError, type Value } from '../expr/ast';
 import { evaluate } from '../expr/evaluate';
 import { formatValue } from '../expr/format';
 import { maskedDisplay } from '../expr/input-mask';
-import { infoOf, num, truthy } from '../expr/library';
+import { fail, infoOf, num, truthy } from '../expr/library';
+import { memberRoot } from '../expr/members';
 import { resolveColor } from '../design/colors';
-import { firstMatch } from '../design/format-conditions';
+import { barFraction, firstMatch } from '../design/format-conditions';
 import { sameName } from '../field-types';
 import type { ControlSource, ControlSpec, ReportIssue, SectionSpec } from './model';
 import { richToPlain, showsRich } from '../rich-text';
-import { lineHeight, measure, wrap } from './text';
+import { lineHeight, measure, wrap, wrapInset } from './text';
 import { computeAggregate, rowField, type AggSpec } from './totals';
 import type { Border, LaidOutItem, LayoutEnv, ReportData, SectionEvent, SubLayout } from './types';
 
 export interface BandContext { row: number | null; scope: number[]; page: number; pages: number | null; formatCount: number;
   /** A subreport's content for the band's row (layoutReport's); absent or null: an empty frame. */
-  sub?(c: ControlSpec, row: number | null): Promise<SubLayout | null> }
+  sub?(c: ControlSpec, row: number | null): Promise<SubLayout | null>;
+  /** A control of the report named by an expression (any section, as Access): the control and the band context it is read in
+   *  (its section's row and group), 'page' for one of the page header or footer, undefined when `name` is no control. */
+  refs?(name: string, from: BandContext): { c: ControlSpec; ctx: BandContext } | 'page' | undefined;
+  /** The value of a Running Sum control at this band (layout.ts prepares them in print order), undefined when it has none. */
+  running?(c: ControlSpec, at: BandContext): Value | undefined;
+  /** Hide Duplicates: this control's value equals that of its previous instance. */
+  duplicate?(c: ControlSpec, at: BandContext): boolean;
+  /** `[Sub]![x]`: control x of the subreport held by control Sub, for this band's record. */
+  subValue?(sub: string, name: string, row: number | null): Promise<Value | undefined>;
+  /** The band is formatted again after a first time (not a repeated header): On Retreat. */
+  retreat?: boolean }
+
+/** A control that cannot be read: its text (#Type! for a circular reference, as Access) is the reader's. */
+export class RefError extends Error { constructor(readonly text: string) { super(text); } }
+export const TYPE_ERROR = '#Type!';
 export interface FormattedBand { height: number; items: LaidOutItem[]; cuts: number[] /* y où l'on peut couper, croissants */; breaks: number[] /* y des sauts de page */;
   event: SectionEvent; issues: ReportIssue[] }
 
@@ -43,23 +59,56 @@ function total(a: AggSpec, data: ReportData, ctx: BandContext, env: LayoutEnv): 
  * failure. An expression reads, in this order: its totals (computed over `ctx.scope`), Page and Pages when the source has
  * no such field (only here, never inside a total), then the row's fields; with no current row a field is Null.
  */
-async function valueOf(src: Exclude<ControlSource, { kind: 'none' }>, data: ReportData, ctx: BandContext, env: LayoutEnv): Promise<Value | string> {
+export async function valueOf(src: Exclude<ControlSource, { kind: 'none' }>, data: ReportData, ctx: BandContext, env: LayoutEnv, chain: ControlSpec[] = []): Promise<Value | string> {
   const column = (name: string) => data.fields.findIndex((f) => sameName(f.name, name));
   const field = rowField(data.fields, ctx.row === null ? null : data.rows[ctx.row]!);
   try {
     if (src.kind === 'error') return env.errorText.error;
     if (src.kind === 'field') return field(src.name);
-    const base = { now: () => env.now(), locale: env.locale, lang: env.lang, ...(env.member ? { member: env.member } : {}), ...(env.callUser ? { callUser: env.callUser } : {}) };
+    /** A control of the report read by name: its own value in its own section's context; a circle is #Type! (Access). */
+    const read = async (r: NonNullable<ReturnType<NonNullable<BandContext['refs']>>>): Promise<Value> => {
+      if (r === 'page') throw new RefError(env.errorText.error);   // Access hangs on a page header or footer control read from elsewhere
+      if (chain.includes(r.c)) throw new RefError(TYPE_ERROR);
+      const v = await controlValue(r.c, data, r.ctx, env, [...chain, r.c]);
+      if (typeof v === 'string') throw new RefError(v);
+      return v;
+    };
+    const member = (path: string[]): Value | Promise<Value> => {   // [Reports]![this report]![control]
+      if (path.length === 2 && !memberRoot(path[0]!)) {   // [Parent]![x] from a subreport, [Sub]![x] from its holder
+        if (sameName(path[0]!, 'Parent') && env.parent) return env.parent(path[1]!);
+        if (ctx.subValue) return ctx.subValue(path[0]!, path[1]!, ctx.row).then((v) => v === undefined ? fail('unknownField') : v);
+      }
+      const own = ctx.refs && path[0] === 'Reports' && path.length === 3 && env.subPath && sameName(path[1]!, env.subPath.at(-1)!) ? ctx.refs(path[2]!, ctx) : undefined;
+      return own ? read(own) : env.member ? env.member(path) : fail('unknownField');
+    };
+    const base = { now: () => env.now(), locale: env.locale, lang: env.lang, ...(env.member || ctx.refs || ctx.subValue || env.parent ? { member } : {}), ...(env.callUser ? { callUser: env.callUser } : {}) };
     const totals = new Map<string, Value>();
     for (const a of src.aggs) totals.set(a.id, await total(a, data, ctx, env));
     const page = (name: string, p: string) => sameName(name, p) && column(name) < 0;
-    return await evaluate(src.expr, { ...base, field: (name) => totals.has(name) ? totals.get(name)!
-      : page(name, 'Page') ? num(ctx.page) : page(name, 'Pages') ? num(ctx.pages ?? 0) : field(name) });
+    return await evaluate(src.expr, { ...base, field: (name) => { if (totals.has(name)) return totals.get(name)!;
+      const r = ctx.refs?.(name, ctx);   // a control wins over a field of the same name (measured in Access)
+      return r ? read(r) : page(name, 'Page') ? num(ctx.page) : page(name, 'Pages') ? num(ctx.pages ?? 0) : field(name); } });
   } catch (e) {
+    if (e instanceof RefError) return e.text;
     if (e instanceof ExprRuntimeError) return e.code === 'unknownField' || e.code === 'unknownFunction' || e.code === 'contentDisabled' ? env.errorText.name : env.errorText.error;
     if (e instanceof ExprSyntaxError) return env.errorText.error;
     throw e;
   }
+}
+
+/** A control of this report read by name in `ctx` (a subreport reads its holder's with [Parent]![x]); rejects as an unknown field when there is none. */
+export async function readNamed(name: string, data: ReportData, ctx: BandContext, env: LayoutEnv): Promise<Value> {
+  const r = ctx.refs?.(name, ctx);
+  if (!r || r === 'page') return fail('unknownField');
+  const v = await controlValue(r.c, data, r.ctx, env, [r.c]);
+  if (typeof v === 'string') return fail('badArgument');
+  return v;
+}
+
+/** A control's value as printed: its Running Sum when it has one, else its source read in `ctx`; `chain` holds the controls being read. */
+async function controlValue(c: ControlSpec, data: ReportData, ctx: BandContext, env: LayoutEnv, chain: ControlSpec[]): Promise<Value | string> {
+  if (c.runningSum) { const r = ctx.running?.(c, ctx); if (r !== undefined) return r; }
+  return c.source.kind === 'none' ? null : valueOf(c.source, data, ctx, env, chain);
 }
 
 /** Format of a text box without one: a bare field's own, else currency for a Currency field or a Currency total. */
@@ -79,7 +128,7 @@ function textItem(c: ControlSpec, text: string, numeric: boolean, issues: Report
   const bw = c.border?.width ?? 0, lh = lineHeight(c.font);
   const { top: mt, bottom: mb, left: ml, right: mr } = c.margin;
   const inner = Math.max(0, c.width - 2 * bw - ml - mr);   // the margins inset the text inside the border
-  let { lines, missing } = wrap(text, c.font, inner);   // measure only lines: never raw text with line breaks
+  let { lines, missing } = wrap(text, c.font, Math.max(0, inner - wrapInset(c.font)));   // measure only lines: never raw text with line breaks
   // a number or a date that does not fit on one line shows as many # as fit, as Access does
   if (numeric && (lines.length > 1 || measure(lines[0] ?? '', c.font).width > inner)) {
     lines = ['#'.repeat(Math.max(1, Math.floor(inner / measure('#', c.font).width)))];
@@ -104,7 +153,20 @@ function tag(c: ControlSpec, text: string, left: number, back: string, border: B
     text, false, issues);
 }
 
-interface Box { c: ControlSpec; item?: LaidOutItem; grow: number; shrunk: boolean; more?: LaidOutItem[] /* a subreport's content, in band coordinates */ }
+const extents = new WeakMap<ReportData, Map<string, { lo: number; hi: number } | null>>();
+/** The lowest and the highest number of a field over the report's rows (once per report data). */
+function extentOf(data: ReportData, field: string): { lo: number; hi: number } | null {
+  let m = extents.get(data);
+  if (!m) extents.set(data, m = new Map());
+  if (m.has(field)) return m.get(field)!;
+  const at = data.fields.findIndex((f) => sameName(f.name, field));
+  let lo = Infinity, hi = -Infinity;
+  if (at >= 0) for (const r of data.rows) { const v = r[at]; if (typeof v === 'number') { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  const e = lo <= hi ? { lo, hi } : null;
+  m.set(field, e);
+  return e;
+}
+interface Box { c: ControlSpec; item?: LaidOutItem; bar?: LaidOutItem /* a data bar, drawn behind the item */; grow: number; shrunk: boolean; more?: LaidOutItem[] /* a subreport's content, in band coordinates */ }
 
 const moved = (i: LaidOutItem, dx: number, dy: number): LaidOutItem =>
   i.kind === 'line' ? { ...i, x1: i.x1 + dx, x2: i.x2 + dx, y1: i.y1 + dy, y2: i.y2 + dy } : { ...i, left: i.left + dx, top: i.top + dy };
@@ -123,10 +185,11 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
   env.hooks?.onBand?.(event);   // [Reports]! in the values below reads this band: its controls read so far, else its row
   for (const c of s.controls) {
     if (c.source.kind === 'none') continue;
-    const v = await valueOf(c.source, data, ctx, env);
+    const v = await controlValue(c, data, ctx, env, [c]);
     if (typeof v === 'string') failed.set(c.name, v);
     else values[c.name] = v;
   }
+  if (ctx.retreat) await env.hooks?.onRetreat?.(event);
   await env.hooks?.onFormat?.(event);
   if (event.cancel || !event.sectionVisible) return null;
 
@@ -155,6 +218,18 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
           ...(env.member ? { member: env.member } : {}), ...(env.callUser ? { callUser: env.callUser } : {}) }) : null;
         const look = !fmt ? c : { ...c, font: { ...c.font, bold: c.font.bold || !!fmt.bold, italic: c.font.italic || !!fmt.italic, underline: c.font.underline || !!fmt.underline },
           color: fmt.fore ? resolveColor(fmt.fore, 'light') : c.color, back: fmt.back ? resolveColor(fmt.back, 'light') : c.back };
+        // a data bar: as long as the value is among the report's rows (the lowest and the highest of the field)
+        const bar = c.dataBars?.[0];
+        if (bar && v?.t === 'num' && c.source.kind === 'field') {
+          const e = extentOf(data, c.source.name);
+          const lim = (t: string) => { const n = t.trim() === '' ? NaN : Number(t); return Number.isFinite(n) ? n : null; };
+          if (e) {
+            const f = barFraction(v.v, bar, lim(bar.a), lim(bar.b ?? ''), e.lo, e.hi);
+            box.bar = { kind: 'rect', name: '', left: c.left, top: c.top, width: Math.max(1, Math.round(c.width * f)), height: c.height, border: null, back: bar.fore ? resolveColor(bar.fore, 'light') : '#638ec6' };
+            if (bar.bar?.only) text = '';
+          }
+        }
+        if (c.hideDuplicates && has && ctx.duplicate?.(c, ctx)) text = '';   // as the previous instance (Hide Duplicates)
         const html = text;
         if (rich) text = richToPlain(html);
         const item = textItem(look, text, c.kind !== 'label' && has && (v?.t === 'num' || v?.t === 'date'), issues);
@@ -247,6 +322,7 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
     const { c, item } = box;
     if (!item) continue;
     const d = push.get(box)! - freedAbove(c.top), frame = span(moved(item, 0, d));
+    if (box.bar) items.push(moved(box.bar, 0, d));   // behind the text
     items.push(moved(item, 0, d)); spans.push(frame);
     // a subreport's frame can be cut wherever its content can: between its bands
     for (const m of box.more ?? []) {

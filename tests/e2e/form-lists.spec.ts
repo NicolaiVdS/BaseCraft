@@ -184,6 +184,7 @@ test('combo box on a table, AutoExpand, Limit To List bound and unbound, list bo
     await expect(page.getByTestId('form-error-Ville')).toHaveCount(0);
     await page.keyboard.type('par');
     await expect(ctl('Ville')).toHaveValue('Paris');
+    await page.waitForFunction(() => !(window as unknown as { __bcBusy(): boolean }).__bcBusy());   // « Paris » shows after « p »: the keys typed after it are played (the typing gate holds them in order) before fill() moves the focus, which is not a user gesture
 
     // a Row Source naming no table: no rows, the reason under the control, the control still takes an entry
     await expect(page.getByTestId('form-list-note-Perdue')).toContainText(fr.form.list.sourceError.split('{{')[0]!);

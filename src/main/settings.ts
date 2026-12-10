@@ -3,6 +3,7 @@ import { isAbsolute, join } from 'node:path';
 
 import type { AppSettings } from '../shared/api';
 import { isLanguageCode } from '../shared/i18n';
+import { isFontName } from '../shared/fonts';
 import { isSortOrder } from '../shared/sort-orders';
 import { isRibbonCustom } from '../shared/ribbon-custom';
 import { DEFAULT_SETTINGS } from '../shared/settings-defaults';
@@ -16,6 +17,7 @@ export const MAX_RECENT = 50;
 export { DEFAULT_SETTINGS };
 
 const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+const sheetColor = (v: unknown): v is string => v === '' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v));
 const oneOf = <T extends string>(...ok: T[]) => (v: unknown): v is T => ok.includes(v as T);
 const intIn = (lo: number, hi: number) => (v: unknown): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 // eslint-disable-next-line no-control-regex
@@ -39,6 +41,8 @@ export const SETTING_CHECKS: { [K in keyof AppSettings]: (v: unknown) => v is Ap
   findReplaceDefault: oneOf('fast', 'general', 'startOfField'),
   cursorStopsAtEnds: bool, fourDigitYearAll: bool, gridlinesHorizontal: bool, gridlinesVertical: bool, datasheetFontUnderline: bool, datasheetFontItalic: bool,
   columnWidth: intIn(300, 31680), datasheetFontSize: intIn(1, 127), datasheetCellEffect: oneOf('flat', 'raised', 'sunken'),
+  datasheetFontName: (v): v is string => v === '' || isFontName(v),
+  datasheetFontColor: sheetColor, datasheetBackColor: sheetColor, datasheetAltBackColor: sheetColor, datasheetGridColor: sheetColor,
   propertySheetFontSize: (v): v is AppSettings['propertySheetFontSize'] => [8, 9, 10, 11, 12, 14].includes(v as number),
   defaultFieldType: oneOf('shortText', 'longText', 'number', 'currency', 'dateTime', 'yesNo', 'hyperlink'),
   defaultTextSize: intIn(1, 255), defaultNumberSize: oneOf('byte', 'integer', 'longInteger', 'single', 'double', 'decimal'),

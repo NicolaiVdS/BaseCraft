@@ -30,8 +30,19 @@ export function failureMessage(f: MacroFailure): string {
   switch (f.code) {
     case 'actionFailed':
       if (f.cause instanceof PythonError) return pythonErrorText(f.cause.info);
-      if (code === 'notFound') return t('macro.error.notFound', { name });
-      if (code === 'runSqlSelect') return t('macro.error.runSqlSelect');
+      // macros-06: Access's own sentences for the failures it numbers (the number is in accessNumber)
+      if (code === 'notFound') return t(f.action === 'OpenForm' ? 'macro.error.notFoundForm' : f.action === 'OpenReport' ? 'macro.error.notFoundReport' : 'macro.error.notFound', { name });
+      if (code === 'runSqlSelect' || code === 'repeatCount') return t(`macro.error.${code}`);
+      if (code === 'objectInUse') return t(f.action === 'RenameObject' ? 'macro.error.objectInUseRename' : 'macro.error.objectInUseDelete', { name });
+      if (code === 'fileNotFound') return t('macro.error.fileNotFound', { name });
+      if (code === 'busy') return t('macro.error.busy');
+      if (code === 'atLeastOneValue') return t('macro.error.atLeastOneValue');
+      if (code === 'objectNotOpen') return t('macro.error.objectNotOpen', { name });
+      if (code === 'opRefused') return i18n.exists(`dialog.op.${name}`) ? t(`dialog.op.${name}`, { name: f.raw.NewName ?? f.raw.ObjectName ?? '', table: '', view: '' }) : t('macro.error.actionFailed', { action, detail: name });
+      if (code === 'unknownFilterField') return t('macro.error.unknownFilterField', { name });
+      if (code === 'noActiveForm' && (f.action === 'GoToRecord' || f.action === 'SearchForRecord')) return t('macro.error.noRecordForm');
+      if (code === 'noActiveForm' || code === 'commandUnavailable' || code === 'notOpen') return t('macro.error.notAvailable', { action });
+      if (code === 'cantGoToRecord' || code === 'cantFocus') return t(`macro.error.${code}`);
       if (code === 'tooManyRows') return t('macro.error.actionFailed', { action, detail: t('exchange.tooManyRows', { limit: Number(name).toLocaleString(i18n.language) }) });
       if (code === 'actionCancelled' || code === 'actionNotRun') return t(`macro.error.${code}`, { action });
       if (code && FORM_REFUSALS.has(code)) return t('macro.error.actionFailed', { action, detail: t(`macro.error.${code}`, { name }) });
@@ -43,6 +54,7 @@ export function failureMessage(f: MacroFailure): string {
       if (refused) return t('macro.error.expression', { action, detail: t('expr.error.pythonNotAllowed', { name: refused }) });
       // notOpen: the object's name; pythonError: the error's message
       const d = f.cause instanceof ExprRuntimeError ? f.cause.detail ?? '' : '';
+      if (i18n.exists(`macro.error.expr.${detail}`)) return t(`macro.error.expr.${detail}`);   // Access's own sentence of the error (Division by zero…)
       return t('macro.error.expression', { action, detail: i18n.exists(`expr.error.${detail}`)
         ? t(`expr.error.${detail}`, { name: d, detail: d }) : detail });
     }
@@ -57,9 +69,12 @@ export function failureMessage(f: MacroFailure): string {
 
 /** An argument as stored, shown as the designer shows it: an enum's label, an expression in its display form. */
 export function argText(action: string, arg: string, value: string, ctx: DisplayContext): string {
-  const type = actionDef(action)?.args.find((a) => a.name === arg)?.type;
+  const def = actionDef(action)?.args.find((a) => a.name === arg), type = def?.type;
   try {
-    if (type === 'enum') return t(`macro.argValue.${arg}.${value || 'empty'}`);
+    if (type === 'enum' || type === 'objectType') {   // macros-05: an argument left unset shows its default, as the designer's list does; a value with no label, as stored
+      const shown = value || def?.default || '', key = `macro.argValue.${arg}.${shown || 'empty'}`;
+      return i18n.exists(key) ? t(key) : shown;
+    }
     if (type === 'where') return value && toDisplay(value, ctx);   // reaches SQL: no Python names
     if (type === 'expression' || type === 'reference') return value && toDisplay(value, ctx, { functions: withUserFunctions() });
     if ((type === 'text' || type === 'number') && value.startsWith('=')) return `=${toDisplay(value.slice(1), ctx, { functions: withUserFunctions() })}`;

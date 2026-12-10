@@ -14,7 +14,7 @@ const FR = { BASECRAFT_REGION: 'fr-FR' };
 type Win = { basecraft: BasecraftApi };
 
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');
-const headers = (page: Page) => doc(page).getByTestId('datasheet').locator('th[role=columnheader]');
+const headers = (page: Page) => doc(page).getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ });
 const sqlOf = (page: Page, name: string) => page.evaluate((n) => (window as unknown as Win).basecraft.objects.get('query', n)
   .then((g) => (g.definition as { sql: string }).sql), name);
 async function type(page: Page, id: string, text: string) {

@@ -11,11 +11,12 @@ import { i18n } from '../i18n';
 import type { DocKind } from '../state/app-state';
 import { afterRename, guardRename } from './autocorrect';
 import { addGroup, nameTaken } from './navigation-options-model';
-import { addTargets, addToGroup, customOf, hideInGroup, inCustomGroup, isHiddenHere, removeFromGroup, unhideInGroup } from './nav-group-items';
+import { addManyTargets, addManyToGroup, customOf, hideInGroup, inCustomGroup, isHiddenHere, removeFromGroup, unhideInGroup } from './nav-group-items';
 import { nameErrorKey } from './name-error';
 import { hasDocumentView } from './document-views';
 import { designNotLink, registerNavMenuItems, type NavMenuContext, type NavMenuItem } from './nav-menu';
 import { showObjectProperties } from './ObjectProperties';
+import { macroSession } from '../macro/temp-vars';
 
 export { nameErrorKey };
 
@@ -39,13 +40,23 @@ async function op(c: NavMenuContext, fn: () => Promise<OpResult>, done: () => vo
 const writable = (c: NavMenuContext) => !c.readOnly;
 const design = (c: NavMenuContext) => !c.runtime;
 
+/** An open object keeps its name, and Access says why; the pane edits the name in place. */
 async function rename(c: NavMenuContext) {
-  const to = await askName(c, c.kind === 'table' ? 'nav.renameTitle' : 'nav.renameObjectTitle', 'nav.renameLabel', c.name);
-  if (to === null || to === c.name) return;
+  const titleKey = c.kind === 'table' ? 'nav.renameTitle' : 'nav.renameObjectTitle';
+  if (c.openTab) { await c.modal.confirm({ titleKey, messageKey: 'nav.renameOpen', params: { name: c.name }, buttons: ['ok'] }); return; }
+  if (c.startRename) { c.startRename(); return; }
+  const to = await askName(c, titleKey, 'nav.renameLabel', c.name);
+  if (to !== null) await renameTo(c, to);
+}
+
+/** Answers the name the object has afterwards: `to`, or its own when it was refused. */
+export async function renameTo(c: NavMenuContext, to: string): Promise<string> {
+  if (to === c.name) return to;
+  let now = c.name;
   const params = { name: c.name, newName: to };
-  if (!(await guardRename(c.modal, c.tabs ?? [], [{ k: 'object', kind: c.kind as ObjectKind | 'table', from: c.name, to }]))) return;
+  if (!(await guardRename(c.modal, c.tabs ?? [], [{ k: 'object', kind: c.kind as ObjectKind | 'table', from: c.name, to }]))) return now;
   let report: AutoCorrectReport | undefined;
-  const keep = (r: RenameResult) => { if (r.ok) report = r.autoCorrect; return r; };
+  const keep = (r: RenameResult) => { if (r.ok) { report = r.autoCorrect; now = to; } return r; };
   if (c.kind === 'table') await op(c, async () => keep(await api.tables.rename(c.name, to)), () => { c.dispatch({ type: 'tableRenamed', from: c.name, to }); c.reselect(to); }, params);
   else {
     const kind = c.kind as ObjectKind;
@@ -56,11 +67,21 @@ async function rename(c: NavMenuContext) {
     }, params);
   }
   await afterRename(c.modal, c.dispatch, report);
+  return now;
+}
+
+/** What Delete does before any question, for every kind: true when there is nothing more to do. A shortcut in a custom group: only it goes, no question
+ *  (Access); an open object is not deleted, and Access says why. */
+export async function deleteHandled(c: NavMenuContext): Promise<boolean> {
+  const n = c.nav, x = { kind: c.kind, name: c.name };
+  if (n && inCustomGroup(n, x)) { const p = removeFromGroup(n, x); if (p) n.set(p); return true; }
+  if (!c.openTab) return false;
+  await c.modal.confirm({ titleKey: c.kind === 'table' ? 'nav.deleteTitle' : 'nav.deleteObjectTitle', messageKey: 'nav.deleteOpen', params: { name: c.name }, buttons: ['ok'] });
+  return true;
 }
 
 async function remove(c: NavMenuContext) {
-  const n = c.nav, x = { kind: c.kind, name: c.name };
-  if (n && inCustomGroup(n, x)) { const p = removeFromGroup(n, x); if (p) n.set(p); return; } // a shortcut in a custom group: only it goes, no question (Access)
+  if (await deleteHandled(c)) return;
   const table = c.kind === 'table';
   // « Suppressions de documents » off (read now): no question; a refusal (relations…) is still explained by `op`
   if ((await api.app.getSettings()).confirmDocumentDeletions) {
@@ -95,10 +116,10 @@ export async function copy(c: NavMenuContext) {
 
 /** Add to group: the custom category's other groups, then New Group (named by a prompt, a taken name refused). */
 const groupsMenu = (c: NavMenuContext): NavMenuItem[] => {
-  const n = c.nav!, x = { kind: c.kind, name: c.name };
+  const n = c.nav!, xs = c.multi?.items ?? [{ kind: c.kind, name: c.name }];   // a multiple selection adds every selected object
   const label = (g: { id: string; name: string }) => g.name === '' ? i18n.t(`nav.group.${g.id}`) : g.name;
   return [
-    ...addTargets(n, x).map((g): NavMenuItem => ({ id: `group-${g.id}`, group: 'object', order: 0, labelKey: label(g), literal: true, run: () => { const p = addToGroup(n, x, g.id); if (p) n.set(p); } })),
+    ...addManyTargets(n, xs).map((g): NavMenuItem => ({ id: `group-${g.id}`, group: 'object', order: 0, labelKey: label(g), literal: true, run: () => { const p = addManyToGroup(n, xs, g.id); if (p) n.set(p); } })),
     { id: 'newGroup', group: 'object', order: 0, labelKey: 'nav.menu.newGroup', sepBefore: true, run: async () => {
       const cat = customOf(n)!;
       const name = await c.modal.prompt({ titleKey: 'nav.options.addGroupTitle', labelKey: 'nav.menu.newGroupLabel', initial: '', validate: (v) => (!v.trim() ? i18n.t('designError.nameEmpty') : nameTaken(cat.groups.map(label), v) ? i18n.t('nav.options.duplicate') : null) });
@@ -106,7 +127,7 @@ const groupsMenu = (c: NavMenuContext): NavMenuItem[] => {
       const id = crypto.randomUUID();
       const o = addGroup(n.opts, n.category, id, name);
       if (o === n.opts) return;
-      n.set({ categories: addToGroup({ ...n, opts: o }, x, id)?.categories ?? o.categories });
+      n.set({ categories: addManyToGroup({ ...n, opts: o }, xs, id)?.categories ?? o.categories });
     } },
   ];
 };
@@ -124,15 +145,15 @@ const view = (mode: 'run' | 'design') => ({
 /** The open, object, clipboard and properties groups every listed kind shares. */
 const common = (propertiesLabel: string, exportPlanned: NavMenuItem['planned'] | null): NavMenuItem[] => [
   { id: 'open', group: 'open', order: 10, labelKey: 'nav.menu.open', icon: Sheet, ...view('run') },
-  { id: 'design', group: 'open', order: 20, labelKey: 'nav.menu.design', icon: PencilRuler, visible: design, ...view('design') }, // a link: read-only, after a warning (App, C1 R8)
+  { id: 'design', group: 'open', order: 20, labelKey: 'nav.menu.design', icon: PencilRuler, visible: (c) => design(c) && !c.system, ...view('design') }, // a link: read-only, after a warning (App, C1 R8)
   ...(exportPlanned ? [{ id: 'export', group: 'transfer', order: 20, labelKey: 'nav.menu.export', icon: FolderOutput, planned: exportPlanned } as NavMenuItem] : []),
-  { id: 'rename', group: 'object', order: 10, labelKey: 'nav.menu.rename', icon: Pencil, visible: designNotLink, enabled: (c) => writable(c) && !c.openTab, run: rename }, // an open object keeps its name (Access)
+  { id: 'rename', group: 'object', order: 10, labelKey: 'nav.menu.rename', icon: Pencil, visible: designNotLink, enabled: writable, run: rename },
   { id: 'addToGroup', group: 'object', order: 15, labelKey: 'nav.menu.addToGroup', icon: FolderPlus, visible: (c) => design(c) && !!c.nav && !!customOf(c.nav), enabled: writable, children: groupsMenu },
   { id: 'hide', group: 'object', order: 20, labelKey: 'nav.menu.hide', icon: EyeOff, visible: (c) => design(c) && !(c.nav && isHiddenHere(c.nav, c)), enabled: (c) => writable(c) && !!c.nav, run: (c) => { const p = hideInGroup(c.nav!, c); if (p) c.nav!.set(p); } },
   { id: 'unhide', group: 'object', order: 20, labelKey: 'nav.menu.unhide', icon: Eye, visible: (c) => design(c) && !!c.nav && isHiddenHere(c.nav, c), enabled: writable, run: (c) => { const p = unhideInGroup(c.nav!, c); if (p) c.nav!.set(p); } },
-  { id: 'delete', group: 'object', order: 30, labelKey: 'nav.menu.delete', icon: Trash2, visible: design, enabled: writable, run: remove },
-  { id: 'copy', group: 'clipboard', order: 20, labelKey: 'nav.menu.copy', icon: Copy, enabled: writable, run: copy },
-  { id: 'properties', group: 'properties', order: 10, labelKey: propertiesLabel, icon: Settings, run: properties },
+  { id: 'delete', group: 'object', order: 30, labelKey: 'nav.menu.delete', icon: Trash2, visible: design, enabled: (c) => writable(c) && !macroSession.navLocked, run: remove }, // an open object is not deleted (Access refuses; shell-06), as it keeps its name
+  { id: 'copy', group: 'clipboard', order: 20, labelKey: 'nav.menu.copy', icon: Copy, enabled: (c) => writable(c) && !c.runtime, run: copy },
+  { id: 'properties', group: 'properties', order: 10, labelKey: propertiesLabel, icon: Settings, visible: (c) => !c.system, run: properties },
 ];
 
 const MENUS: [DocKind, NavMenuItem[]][] = [

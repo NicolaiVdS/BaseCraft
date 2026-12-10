@@ -15,6 +15,7 @@ import { printAccessSql } from '../../shared/query/print';
 import { parseSql } from '../../shared/query/sql-parser';
 import { listRelations, listTables, tableDesign } from '../db/schema';
 import { parseObject } from '../db/props';
+import { serverOf } from '../links/network';
 import { startupOptions } from '../db/startup';
 import { baseTheme } from '../db/theme';
 import { writeDocuments } from './access-objects';
@@ -39,6 +40,9 @@ export interface Credential { user: string; password: string }
 export interface PlanOptions {
   /** The stored credential of a server source (kind, params as stored); null: none. Never written to a file. */
   credentialFor?: (kind: string, params: Record<string, unknown>) => Credential | null;
+  /** Where the base lives and whether its content is enabled: a file link to another computer (Access opens it while it builds) is carried only
+   *  when it is; without this, none is (as BaseCraft itself does not open such a file before Enable Content). */
+  files?: { own: string; platform: NodeJS.Platform; allowForeign: boolean };
 }
 export interface PlanResult { plan: BuildPlan; report: ExportReportLine[]; /** credential key -> password, for the script's stdin only */ secrets: Record<string, string> }
 
@@ -84,7 +88,7 @@ function fieldPlan(f: FieldDef, csv: number | undefined): PlanField {
   if (csv !== undefined) out.csv = csv;
   if (type === 'text') out.size = Math.max(1, Math.min(255, Number.isInteger(p.size) ? p.size! : 255));
   if (type === 'decimal') { out.precision = Math.min(28, p.precision ?? 18); out.scale = Math.min(out.precision, p.scale ?? 0); }
-  if (p.type === 'hyperlink') out.hyperlink = true;
+  if (p.type === 'hyperlink' || (p.type === 'longText' && p.accessHyperlink === true)) out.hyperlink = true; // a marked Long Text already holds Access's string (text#address#...): written as it is
   if (p.type === 'longText' && p.textFormat === 'rich') out.richText = true;
   if (p.defaultValue) out.defaultValue = p.defaultValue;
   if (p.validationRule) out.validationRule = p.validationRule;
@@ -294,6 +298,10 @@ export function buildExportPlan(db: DatabaseSync, dir: string, source: string, o
     const lp = parseObject(l.props);
     if (!s || !accessName(l.name)) { report.push({ code: 'linkNotExported', object: l.name, reason: 'unreadable' }); continue; }
     const path = typeof s.props.path === 'string' ? s.props.path : '';
+    if (['excel', 'text', 'access'].includes(s.kind)) {
+      const platform = opts.files?.platform ?? process.platform, server = serverOf(path, platform);
+      if (server !== null && !opts.files?.allowForeign && server !== (opts.files ? serverOf(opts.files.own, platform) : null)) { report.push({ code: 'linkNotExported', object: l.name, reason: 'contentDisabled' }); continue; }
+    }
     if (s.kind === 'postgresql' || s.kind === 'sqlserver' || s.kind === 'odbc') {
       const c = connectionOf(s, opts, secrets);
       if (!c) { report.push({ code: 'linkNotExported', object: l.name, reason: 'unreadable' }); continue; }

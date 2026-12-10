@@ -75,9 +75,10 @@ test('colour picker: theme slots with tints and shades, Automatic, Transparent, 
     expect((await nomProps(page)).FontName).toBe('Carlito');
     // the property sheet lists the two theme fonts first: picking « Inter (En-têtes) » stores the reference
     await page.getByTestId('prop-FontName-toggle').click();
-    await expect(page.getByTestId('prop-FontName-option-o0')).toHaveText('Inter (En-têtes)');
-    await expect(page.getByTestId('prop-FontName-option-o1')).toHaveText('Inter (Détail)');
-    await page.getByTestId('prop-FontName-option-o0').click();
+    const options = page.locator('[data-testid^="prop-FontName-option-"]');
+    await expect(options.nth(0)).toHaveText('Inter (En-têtes)');
+    await expect(options.nth(1)).toHaveText('Inter (Détail)');
+    await options.nth(0).click();
     await save(page);
     expect((await nomProps(page)).FontName).toBe('(Headings)');
   } finally { await app.close(); }

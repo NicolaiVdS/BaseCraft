@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Fenêtre Relations : création par glisser-déposer, lignes 1–∞, disposition enregistrée, onglet Création de relation, lecture seule.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -92,7 +93,7 @@ test('drag a field onto another table: relation with integrity, line 1–∞, la
 
     // orphan rows: integrity refused, with their number
     await page.getByTestId('cmd-addTables').click();
-    await expect(page.getByTestId('addtables-item-Clients')).toHaveCount(0); // only the tables not shown
+    await expect(page.getByTestId('addtables-item-Clients')).toHaveCount(1); // every table, shown or not: a shown one is added again (Access)
     await page.getByTestId('addtables-item-Lignes').check();
     await page.getByTestId('addtables-add').click();
     await drag(page, field(page, 'Commandes', 'N°'), field(page, 'Lignes', 'Commande'));
@@ -204,8 +205,8 @@ test('relations without a layout: the window opens empty, what it shows is saved
     await expect.poll(async () => Object.keys((await layoutOf(page)).tables).sort()).toEqual(['Clients', 'Commandes']);
     await page.getByTestId('nav-item-Autre').click({ button: 'right' });
     await page.getByTestId('nav-menu-rename').click();
-    await page.getByTestId('modal-input').fill('Divers');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('nav-rename').fill('Divers');
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('nav-item-Divers')).toBeVisible();
     await page.getByTestId('doc-tab-window-relations').click();
     await expect(page.locator('.rel-box')).toHaveCount(2);
@@ -234,7 +235,7 @@ test('a table imported while the window is open is offered by Add Tables (the wi
     await openRelations(page);
     await page.getByTestId('addtables-close').click();
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importText').click();
+    await clickDataSource(page, 'cmd-importText');
     await page.getByTestId('import-browse').click();
     await page.getByTestId('import-btn-next').click();
     await page.getByTestId('import-btn-finish').click();
@@ -283,5 +284,61 @@ test('read-only base: the layout moves but is not saved; dragging a field create
   } finally {
     await b.app.close();
     await a.app.close();
+  }
+});
+
+test('a table related to itself: Show Table adds it again (Employes_1), the relation is drawn between the two, kept, edited, deleted', async () => {
+  const employes = t('Employes', [f('N°', 'autoNumber'), f('Nom', 'shortText', { size: 30 }), f('Chef', 'number', { numberSize: 'longInteger' })]);
+  const base = await seedBase('relations-self', async (db) => { createTable(db, employes); });
+  let { app, page } = await launchApp({ args: [base], env: FR });
+  try {
+    await openRelations(page);
+    await page.getByTestId('addtables-item-Employes').check();
+    await page.getByTestId('addtables-add').click();
+    await expect(page.getByTestId('rel-table-Employes')).toBeVisible();
+    await page.getByTestId('cmd-addTables').click();   // Show Table on a table already shown: a second box
+    await page.getByTestId('addtables-item-Employes').check();
+    await page.getByTestId('addtables-add').click();
+    await expect(page.getByTestId('rel-table-Employes_1')).toBeVisible();
+    await expect(page.getByTestId('rel-table-Employes_1')).toContainText('Employes_1');
+    await expect.poll(async () => (await layoutOf(page) as any).copies).toEqual({ Employes_1: 'Employes' });
+
+    await drag(page, field(page, 'Employes', 'N°'), field(page, 'Employes_1', 'Chef'));
+    await expect(page.getByTestId('relation-parent')).toHaveValue('Employes');
+    await expect(page.getByTestId('relation-child')).toHaveValue('Employes');
+    await expect(page.getByTestId('relation-cf-0')).toHaveValue('Chef');
+    await page.getByTestId('relation-enforce').check();
+    await page.getByTestId('relation-ok').click();
+    await expect(page.getByTestId('relation-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('rel-line-EmployesEmployes-one')).toHaveText('1');
+    await expect(page.getByTestId('rel-line-EmployesEmployes-many')).toHaveText('∞');
+
+    await app.close();
+    ({ app, page } = await launchApp({ args: [base], env: FR }));
+    await openRelations(page);
+    await expect(page.getByTestId('rel-table-Employes_1')).toBeVisible();
+    await expect(page.getByTestId('rel-line-EmployesEmployes')).toBeVisible();
+
+    await page.getByTestId('rel-line-EmployesEmployes').dblclick();   // edited
+    await page.getByTestId('relation-cascadeDelete').check();
+    await page.getByTestId('relation-ok').click();
+    await expect(page.getByTestId('relation-dialog')).toHaveCount(0);
+    expect(((await relationsOf(page)) as any[]).map((r) => [r.name, r.cascadeDelete])).toEqual([['EmployesEmployes', true]]);
+
+    await page.getByTestId('rel-table-Employes_1').locator('.rel-box-head').click();   // hiding the copy: no line, the relation stays
+    await page.getByTestId('cmd-hideTable').click();
+    await expect(page.getByTestId('rel-table-Employes_1')).toHaveCount(0);
+    await expect(page.getByTestId('rel-line-EmployesEmployes')).toHaveCount(0);
+    expect((await relationsOf(page)).length).toBe(1);
+    await page.getByTestId('cmd-allRelationships').click();   // All Relationships brings the second box back
+    await expect(page.getByTestId('rel-line-EmployesEmployes')).toBeVisible();
+
+    await page.getByTestId('rel-line-EmployesEmployes').click();
+    await page.keyboard.press('Delete');
+    await page.getByTestId('modal-btn-yes').click();
+    await expect(page.getByTestId('rel-line-EmployesEmployes')).toHaveCount(0);
+    expect(await relationsOf(page)).toEqual([]);
+  } finally {
+    await app.close();
   }
 });

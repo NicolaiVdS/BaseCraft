@@ -13,8 +13,6 @@ import type { LinkMeta } from './meta';
 import type { ImportField, ImportSpec } from '../../shared/import-text';
 
 export type SourceKind = 'basecraft' | 'sqlite' | 'access' | 'text' | 'excel';
-/** Kinds of linked files read into a cache (text, Excel). */
-export const FILE_CACHE_KINDS = ['text', 'excel'] as const;
 /** A text link's import spec, and the column names cached at the last read. */
 export interface TextLinkProps { spec: ImportSpec; columns?: string[] }
 /** An Excel sheet link's header flag, fields and cached column names. */

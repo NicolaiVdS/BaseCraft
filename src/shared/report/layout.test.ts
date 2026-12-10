@@ -39,7 +39,7 @@ const withControl = (d: DesignDoc, kind: SectionKind, ctl: ControlDef) => edit(d
 /** Patches a grouping level; an expression key is also shown in the level's header, as a designer would. */
 const withGrouping = (d: DesignDoc, level: number, patch: Partial<GroupLevel>) => edit(d, (c) => {
   Object.assign((c.props.grouping as GroupLevel[])[level]!, patch);
-  if (patch.expression !== undefined) c.sections.find((s) => s.kind === 'groupHeader' && s.groupLevel === level)!.controls[0]!.props.ControlSource = patch.expression;
+  if (patch.expression !== undefined) { const key = c.sections.find((s) => s.kind === 'groupHeader' && s.groupLevel === level)!.controls[0]!; key.props.ControlSource = patch.expression; key.name = 'Key'; }   // not named like a field it reads: a control reading its own name is circular (#Type!, as Access)
 });
 const withoutPagesFooter = (d: DesignDoc) => edit(d, (c) => { sectionOf(c, 'pageFooter').controls[0]!.props.ControlSource = '="Page " & [Page]'; });
 /** A Detail that grows: a Can Grow box below the row, `lines` words narrow enough to take one line each. */
@@ -371,11 +371,11 @@ describe('layoutReport: paged output guard (L3)', () => {
   const digest = async (r: Promise<LaidOutReport>) => createHash('sha256').update(JSON.stringify(await r)).digest('hex');
   const pb = (top: number): ControlDef => ({ kind: 'pageBreak', name: 'Saut', left: 0, top, width: 0, height: 0, props: {} });
   it('the paged layouts are byte-identical to the recorded ones', async () => {
-    expect(await digest(run())).toMatchInlineSnapshot(`"ceca21f8fa8779806d2a7eabea2636b6ba6f4f61b8e9acf01064568cc94cd4fd"`);
-    expect(await digest(run(withSection(FACTURES_REPORT, 'groupHeader', { ForceNewPage: 'before' })))).toMatchInlineSnapshot(`"ff9cca6719927888844a76e2701cf5fb41599864f9bbde8027f82f6da9238ab8"`);
-    expect(await digest(run(withControl(FACTURES_REPORT, 'groupFooter', pb(454))))).toMatchInlineSnapshot(`"9aa469a62a265b89dc596aedf66c72b845250f50e5f6fe936075d4d3c9f08d5d"`);
-    expect(await digest(run(withGrouping(FACTURES_REPORT, 0, { keepTogether: 'wholeGroup' })))).toMatchInlineSnapshot(`"16554a057a065c073ce46a4ab131d395c453ad96c2aab408e1259fa6ce8bd3f2"`);
-    expect(await digest(run(withMemo(FACTURES_REPORT, 200), FACTURES_ROWS.slice(0, 1)))).toMatchInlineSnapshot(`"f15455e5bfd99620ebb6f8df5f5495b46ba6c0bfb4a03ce35029259ed8932a38"`);
+    expect(await digest(run())).toMatchInlineSnapshot(`"d084181b1b14387e6eb10a054ddb64c4e86b42375fc442de1ab77e5da918e165"`);
+    expect(await digest(run(withSection(FACTURES_REPORT, 'groupHeader', { ForceNewPage: 'before' })))).toMatchInlineSnapshot(`"148e8e5b9d006fff019ba22b23710d9cde911ca8ec06c40d848accce2b1859b8"`);
+    expect(await digest(run(withControl(FACTURES_REPORT, 'groupFooter', pb(454))))).toMatchInlineSnapshot(`"190d50fd9962b59c1969a4380816b8e20bf4a9a8f736ad13cfdb37d27b282fe6"`);
+    expect(await digest(run(withGrouping(FACTURES_REPORT, 0, { keepTogether: 'wholeGroup' })))).toMatchInlineSnapshot(`"e5e0ad992971a96f95403334eeb795a11eb7678e385004b826caaa18a56ce814"`);
+    expect(await digest(run(withMemo(FACTURES_REPORT, 200), FACTURES_ROWS.slice(0, 1)))).toMatchInlineSnapshot(`"6f72330a6ec8e11e3f6522355f2f77d5e2e152e8fa7bdbec54c65511a9e83c33"`);
   });
 });
 

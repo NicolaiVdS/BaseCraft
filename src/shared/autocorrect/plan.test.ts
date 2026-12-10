@@ -222,3 +222,29 @@ describe('propertyTargets (R12)', () => {
     expect(propertyTargets(w, 'Commandes', 'Montant', 'DecimalPlaces', '3')).toEqual([]);
   });
 });
+
+describe('a table with a multivalued field (Field and Field.Value)', () => {
+  const multi = (n: string) => (sameName(n, 'Clients') ? [{ field: 'Couleurs', after: 'Nom', values: { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' }, props: f('Couleurs', 'shortText').props }] : []);
+  const objs: Obj[] = [q('QM', 'SELECT [Clients].[Nom], [Clients].[Couleurs], [Clients].[Couleurs].[Value] FROM [Clients];'), q('QA', 'SELECT C.Couleurs.Value FROM Clients AS C WHERE C.Couleurs.Value = "a";'),
+    q('QS', 'SELECT Nom FROM [Clients] WHERE [N°] IN (SELECT [N°] FROM Clients AS K WHERE K.Couleurs.Value = "a");'), q('QPlain', 'SELECT * FROM Commandes;')];
+  const w = worldOf(objs, { catalog: { ...worldOf(objs).catalog, multi } });
+  it('renaming the parent table corrects the qualifier of the field and of its value, aliases and nested queries too; nothing fails', () => {
+    const p = planAutoCorrect(w, [T('Clients', 'Clientèle')]);
+    expect(p.failed).toEqual([]);
+    expect((def(p, 'QM') as { sql: string }).sql).toBe('SELECT [Clientèle].[Nom], [Clientèle].[Couleurs], [Clientèle].[Couleurs].[Value]\nFROM [Clientèle];');
+    expect((def(p, 'QA') as { sql: string }).sql).toContain('FROM [Clientèle] AS [C]');
+    expect((def(p, 'QS') as { sql: string }).sql).toContain('FROM [Clientèle] AS [K]');
+    expect(p.corrected.map((c) => c.name).sort()).toEqual(['QA', 'QM', 'QS']);
+  });
+  it('renaming the table of values fails no query, a self-join reading the field twice included', () => {
+    const o2 = [...objs, q('QSelf', 'SELECT A.Nom, A.Couleurs, B.Couleurs AS S2 FROM Clients AS A INNER JOIN Clients AS B ON A.[N°] = B.[N°];')];
+    const w2 = worldOf(o2, { catalog: { ...worldOf(o2).catalog, multi } });
+    const p = planAutoCorrect(w2, [T('Clients_Couleurs', 'CC')]);
+    expect(p.failed).toEqual([]);
+  });
+  it('renaming a field of the parent (the key) follows in the table of values', () => {
+    const p = planAutoCorrect(w, [F('Clients', ['Nom', 'NomClient'])]);
+    expect(p.failed).toEqual([]);
+    expect((def(p, 'QM') as { sql: string }).sql).toContain('[Clients].[NomClient]');
+  });
+});

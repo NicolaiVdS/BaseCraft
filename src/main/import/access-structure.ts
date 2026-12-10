@@ -21,7 +21,7 @@ function twips(x: string): number | undefined {
 }
 
 /** The lookup of an exported field (list box or combo box only), or 'dropped' when BaseCraft cannot carry it. */
-function lookupOf(f: ExportField, type: FieldProps['type']): LookupProps | 'dropped' | undefined {
+export function lookupOf(f: ExportField, type: FieldProps['type']): LookupProps | 'dropped' | undefined {
   const p = f.props;
   const control = num(p.DisplayControl);
   if (control !== 110 && control !== 111) return undefined;
@@ -36,7 +36,7 @@ function lookupOf(f: ExportField, type: FieldProps['type']): LookupProps | 'drop
   const widths = text(p.ColumnWidths)?.replace(/;\s*$/, '').split(';').map(twips);
   if (widths?.every((w) => w !== undefined)) rest.columnWidths = widths;
   switch (kind.toLowerCase()) {
-    case 'value list': return { ...rest, kind: 'values', values: splitValueList(source).map((v) => v.replace(/^"(.*)"$/, '$1')) } as LookupProps;
+    case 'value list': return { ...rest, kind: 'values', values: splitValueList(source) } as LookupProps;
     case 'table/query': return { ...rest, kind: 'table', table: source } as LookupProps;
     case 'field list': return { ...rest, kind: 'fieldList', table: source } as LookupProps;
     default: return 'dropped';
@@ -110,7 +110,8 @@ export function withStructure(design: TableDesign, t: ExportTable): { design: Ta
     if (full()) { lines.push({ code: 'indexDropped', object }); break; }
     const ns = names(ix);
     if (!ix.fields.length || ns.some((n) => n === undefined)) lines.push({ code: 'indexDropped', object, part: ix.name });
-    else if (ns.length === 1) indexOn(ns[0]!, ix.unique);
+    else if (ns.length === 1 && !ix.fields[0]!.desc) indexOn(ns[0]!, ix.unique);
+    else if (ns.length === 1) addIndex({ name: ix.name, unique: ix.unique, fields: [{ name: ns[0]!, desc: true }] }); // a descending index of one field keeps its direction: an index of its own, not the field's Indexed property
     else addIndex({ name: ix.name, unique: ix.unique, fields: ix.fields.map((x, i) => ({ name: ns[i]!, desc: x.desc })) });
   }
 

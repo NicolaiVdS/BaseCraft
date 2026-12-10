@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette of batch E1 (Access import, tables and data): each of the four fixtures is imported into a front-end; the datasheets of the
 // local tables show what Access shows (tests/fixtures/access/expected.ts, as recette-c2 reads the linked ones), a row is edited and
 // saved (the tables are local), the report says Photo is ignored (Ventes.accdb: the other fixtures hold no Photo column) and keys and indexes were not read. On Ventes.accdb:
@@ -22,7 +23,7 @@ const CLIENTS = ACCESS_EXPECTED.clients, ORDERS = ACCESS_EXPECTED.commandes;
 const closeTab = (page: Page, name: string) => page.getByTestId(`doc-tab-close-${name}`).click();
 const openImport = async (page: Page) => {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importAccess').click();
+  await clickDataSource(page, 'cmd-importAccess');
 };
 /** E1 is the file-only import: this PC may have Access, which would be the default choice (batch E2). */
 const fileOnly = (page: Page) => page.getByTestId('import-structure-file').check();
@@ -47,8 +48,8 @@ for (const file of ['Ventes.accdb', 'Ventes.mdb', 'Ventes-mdp.accdb', 'Ventes-md
       await page.getByTestId('link-ok').click();
       const report = page.getByTestId('import-report');
       await expect(report).toContainText(fr.import.server.done.replace('{{names}}', 'Clients, Commandes, Divers'));
-      if (photo) await expect(page.getByTestId('report-ignored').getByTestId('report-line-fieldSkipped')).toContainText('Photo');
-      else await expect(page.getByTestId('report-line-fieldSkipped')).toHaveCount(0);
+      await expect(page.getByTestId('report-line-fieldSkipped')).toHaveCount(0);
+      if (photo) await expect(page.getByTestId('report-carried').getByTestId('report-line-filesImported')).toContainText('Photo');
       // keys, indexes and rules read from the file itself, an .accdb under a password too (its pages decrypted)
       await expect(page.getByTestId('report-carried').getByTestId('report-line-structureExact')).toHaveCount(3);
       await page.getByTestId('import-close').click();

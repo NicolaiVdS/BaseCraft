@@ -56,8 +56,8 @@ test('navigation pane: query, form and report categories; a saved form opens its
     await expect(copy).toBeVisible();
     await copy.click({ button: 'right' });
     await page.getByTestId('nav-menu-rename').click();
-    await page.getByTestId('modal-input').fill('Saisie 2');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('nav-rename').fill('Saisie 2');
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('nav-item-form-Saisie 2')).toBeVisible();
     await page.getByTestId('nav-item-form-Saisie 2').click({ button: 'right' });
     await page.getByTestId('nav-menu-delete').click();

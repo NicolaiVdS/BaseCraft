@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Test scenario 2 (docs/superpowers/plans/test-set.md): a large CSV (generated once, kept in DATA) imported through the Import
 // Text wizard into a new base, analytical SELECT queries in SQL view, then their export to Excel files (External Data › Excel,
 // A6). Previous run's files (OUT) are deleted first.
@@ -14,7 +15,7 @@ const ROWS = 200_000;
 const OUT = join(tmpdir(), 'basecraft-scenarios', 'test2');
 /** The edit texts of a query datasheet's rows (Glide's accessible copy). */
 async function shown(page: Page, rows: number): Promise<string[][]> {
-  const cols = await doc(page).getByTestId('datasheet').locator('th[role=columnheader]').count();
+  const cols = await doc(page).getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ }).count();
   const out: string[][] = [];
   for (let r = 0; r < rows; r++) {
     const row: string[] = [];
@@ -78,7 +79,7 @@ test('scenario 2: large CSV import, analytical queries, export to Excel', async 
 
     // 1. Import Text wizard, defaults (comma, headers, inferred types, AutoNumber key), table Sales
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importText').click();
+    await clickDataSource(page, 'cmd-importText');
     await page.getByTestId('import-browse').click();
     await expect(page.getByTestId('import-path')).toHaveValue(CSV);
     await page.getByTestId('import-btn-next').click();

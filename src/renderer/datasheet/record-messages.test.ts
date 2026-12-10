@@ -5,7 +5,7 @@ import fr from '../../shared/i18n/fr.json';
 import { defaultProps, type FieldDef, type FieldProps } from '../../shared/field-types';
 import { localeInfo } from '../../shared/locale-format';
 import type { ModalApi, ConfirmOptions } from '../shell/Modal';
-import { confirmDelete, deleteMessageKey, fieldErrorParams } from './record-messages';
+import { confirmDelete, deleteMessageKey, fieldErrorParams, macroFailText } from './record-messages';
 
 const i18n = i18next.createInstance();
 void i18n.init({ resources: { fr: { translation: fr }, en: { translation: en } }, lng: 'fr', interpolation: { escapeValue: false }, initAsync: false });
@@ -19,6 +19,14 @@ describe('record messages', () => {
     expect(deleteMessageKey(['deleted'])).toBe('datasheet.deleteCascade');
     expect(deleteMessageKey(['modified'])).toBe('datasheet.deleteModifies');
     expect(deleteMessageKey(['modified', 'deleted'])).toBe('datasheet.deleteCascadeModifies');
+  });
+
+  it('the engine failure of a Before macro is in the language of the user, a RaiseError text as it came', () => {
+    const e = { field: '', code: 'validation' as const, table: 'T', message: 'A resource limit was reached' };
+    expect(fieldErrorParams({ ...e, number: -20341 }, undefined, fr_, t).message).toBe(t('fieldError.macroFail.limit'));
+    expect(t('fieldError.macroFail.limit')).toContain('limite de ressources');
+    expect(fieldErrorParams({ ...e, number: 1002, message: 'Stock trop bas' }, undefined, fr_, t).message).toBe('Stock trop bas');
+    expect(macroFailText(undefined, 'x', t)).toBe('x');
   });
 
   it('field error words', () => {

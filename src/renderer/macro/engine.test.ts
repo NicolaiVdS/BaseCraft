@@ -47,7 +47,7 @@ describe('runMacro', () => {
     const h = host({ M: m([act('Beep'), { k: 'submacro', name: 'S', items: [act('CloseDatabase')] }]) });
     await runMacro('M', h); expect(names(h)).toEqual(['Beep']);
     await runMacro('M.S', h); expect(names(h)).toEqual(['Beep', 'CloseDatabase']);
-    expect(await runMacro('M.Absent', h)).toMatchObject({ ok: false, failure: { code: 'notFound', number: 2002 } });
+    expect(await runMacro('M.Absent', h)).toMatchObject({ ok: false, failure: { code: 'notFound', number: 2485 } });
     expect(await runMacro('Absent', h)).toMatchObject({ ok: false, failure: { code: 'notFound' } });
   });
 
@@ -90,7 +90,7 @@ describe('runMacro', () => {
 
   it('an expression error fails the action with expression', async () => {
     expect(await runMacro('M', host({ M: m([act('MessageBox', { Message: '=1/0' })]) })))
-      .toMatchObject({ ok: false, failure: { code: 'expression', number: 2005, detail: 'divByZero' } });
+      .toMatchObject({ ok: false, failure: { code: 'expression', number: 11, detail: 'divByZero' } });
   });
 
   it('OnError Next records MacroError and goes on', async () => {
@@ -116,9 +116,18 @@ describe('runMacro', () => {
     const h = host({ M: m([act('OnError', { GoTo: 'next' }), act('RunMacro', { MacroName: 'N' }), act('MessageBox', { Message: '=[MacroError]![Number]' })]),
       N: m([act('OpenForm', { FormName: 'A' }), act('Beep')]) }, { failOn: 'OpenForm' });
     expect(await runMacro('M', h)).toEqual({ ok: true });
-    expect(names(h)).toEqual(['MessageBox']);   // N starts in fail mode: its Beep does not run
+    expect(names(h)).toEqual(['Beep', 'MessageBox']);   // OnError is one mode for the whole run (measured in Access, parity case 26): N goes on under its caller's Next
     expect(await runMacro('M', host({ M: m([act('RunMacro', { MacroName: 'Absent' })]) })))
       .toMatchObject({ ok: false, failure: { code: 'notFound', action: 'RunMacro', macro: 'M' } });
+  });
+
+  it('an OnError Fail inside a called macro is not caught by the Next of its caller (Access, parity case 40); OnError Next set in a called macro stays', async () => {
+    const h = host({ M: m([act('OnError', { GoTo: 'next' }), act('RunMacro', { MacroName: 'N' }), act('Beep')]), N: m([act('OnError', { GoTo: 'fail' }), act('OpenForm', { FormName: 'A' }), act('Beep')]) }, { failOn: 'OpenForm' });
+    expect(await runMacro('M', h)).toMatchObject({ ok: false, failure: { action: 'OpenForm' } });
+    expect(names(h)).toEqual([]);
+    const k = host({ M: m([act('RunMacro', { MacroName: 'N' }), act('OpenForm', { FormName: 'A' }), act('Beep')]), N: m([act('OnError', { GoTo: 'next' })]) }, { failOn: 'OpenForm' });
+    expect(await runMacro('M', k)).toEqual({ ok: true });   // the mode N set is still the run's
+    expect(names(k)).toEqual(['Beep']);
   });
 
   it('unsafe action blocked while disabled, whatever OnError says', async () => {   // Review Focus 2
@@ -143,11 +152,15 @@ describe('runMacro', () => {
   it('RepeatCount', async () => {
     const h = host({ M: m([act('RunMacro', { MacroName: 'N', RepeatCount: '3' })]), N: m([act('Beep')]) });
     await runMacro('M', h); expect(h.calls).toHaveLength(3);
-    for (const bad of ['1.5', '0x10', '-1', '1e1', 'x']) {
-      const b = host({ M: m([act('RunMacro', { MacroName: 'N', RepeatCount: bad })]), N: m([act('Beep')]) });
-      expect(await runMacro('M', b)).toMatchObject({ ok: false, failure: { code: 'actionFailed' } });
-      expect(b.calls).toHaveLength(0);
+    // measured in Access (par-16 probe-rep): the leading whole part, cut; no number: no run, no error; below zero: 2500
+    for (const [text, n] of [['1.5', 1], ['2,5', 2], ['1e1', 1], ['x', 0], ['0.4', 0], ['0', 0]] as const) {
+      const b = host({ M: m([act('RunMacro', { MacroName: 'N', RepeatCount: text })]), N: m([act('Beep')]) });
+      expect(await runMacro('M', b), text).toEqual({ ok: true });
+      expect(b.calls, text).toHaveLength(n);
     }
+    const neg = host({ M: m([act('RunMacro', { MacroName: 'N', RepeatCount: '-1' })]), N: m([act('Beep')]) });
+    expect(await runMacro('M', neg)).toMatchObject({ ok: false, failure: { code: 'actionFailed', number: 2500 } });
+    expect(neg.calls).toHaveLength(0);
   });
 
   it('RepeatExpression is evaluated before each repeat', async () => {
@@ -168,7 +181,7 @@ describe('runMacro', () => {
       act('MessageBox', { Message: '=[LocalVars]![L]' }), act('RunMacro', { MacroName: 'N' })]),
       N: m([act('MessageBox', { Message: '=IsNull([LocalVars]![l]) & "/" & [TempVars]![t]' })]) });
     await runMacro('M', h);
-    expect(h.calls.map((c) => c.args.Message)).toEqual(['1', 'True/2']);
+    expect(h.calls.map((c) => c.args.Message)).toEqual(['1', '-1/2']);
     expect(h.tempVars.get('t')).toEqual({ t: 'num', v: 2 });
   });
 
@@ -189,6 +202,16 @@ describe('runMacro', () => {
   it('an invalid definition is badDefinition', async () => {
     expect(await runMacro('M', host({ M: m([act('Beep'), { k: 'if', branches: [{ cond: '', items: [] }] }]) })))
       .toMatchObject({ ok: false, failure: { code: 'badDefinition' } });
+  });
+
+  it('the SingleStep action turns single stepping on from the next action; MacroError has Arguments and Condition', async () => {
+    const h = host({ M: m([act('Beep'), act('SingleStep'), act('Beep'), act('Beep')]) }, { step: async () => 'step' });
+    expect(await runMacro('M', h)).toEqual({ ok: true });
+    expect(h.steps.map((x) => x.action)).toEqual(['Beep', 'Beep']);   // not the first Beep
+    const e = host({ M: m([act('OnError'), { k: 'if', branches: [{ cond: 'True', items: [act('OpenForm', { FormName: 'A' })] }] },
+      act('MessageBox', { Message: '=[MacroError]![Arguments] & "|" & [MacroError]![Condition]' })]) }, { failOn: 'OpenForm' });
+    await runMacro('M', e);
+    expect(e.calls.at(-1)?.args.Message).toBe('A; ; ; ; |True');   // the arguments in the action's order, as stored, the unset ones empty (Access: "NoSuchForm; ; ; ; ; ")
   });
 
   it('single step: stopAll ends the run', async () => {
@@ -319,5 +342,22 @@ describe('data macro actions (T2)', () => {
     for (const a of ['SetField', 'RaiseError', 'RunDataMacro', 'CreateRecord'])
       expect(await runMacroDef(m([act(a, { Name: 'x', Value: '1', MacroName: 'M', TableName: 'T' })]), 'M', h)).toMatchObject({ ok: false, failure: { code: 'unknownAction', action: a } });
     expect(h.calls).toEqual([]);
+  });
+});
+
+describe('RunDataMacro from a user macro (batch 17)', () => {
+  it('passes the evaluated parameters, then reads [ReturnVars]![x]; a failure of the data macro is the action\'s', async () => {
+    const h = host({});
+    const seen: { macro: string; params: Record<string, Value> }[] = [];
+    h.runDataMacro = async (macro, params) => { seen.push({ macro, params }); return macro === 'Lines.Bad' ? { ok: false, number: -8084, message: 'Division by zero' } : { ok: true, returnVars: { Total: num(42) } }; };
+    const ok = m([act('SetTempVar', { Name: 'q', Expression: '4' }), act('RunDataMacro', { MacroName: 'Lines.Sum', Parameters: 'n = [TempVars]![q] * 2\n[s] = "x"' }), act('SetTempVar', { Name: 'r', Expression: '[ReturnVars]![total] + 1' })]);
+    expect(await runMacroDef(ok, 'M', h)).toEqual({ ok: true });
+    expect(seen).toEqual([{ macro: 'Lines.Sum', params: { n: num(8), s: str('x') } }]);
+    expect(h.tempVars.get('r')).toEqual(num(43));
+    expect(await runMacroDef(m([act('RunDataMacro', { MacroName: 'Lines.Bad' })]), 'M', h)).toMatchObject({ ok: false, failure: { code: 'actionFailed', detail: 'Division by zero' } });
+    expect(await runMacroDef(m([act('SetTempVar', { Name: 'r', Expression: '[ReturnVars]![nope]' })]), 'M', h)).toMatchObject({ ok: false });   // none was returned yet
+  });
+  it('is unknownAction where the host cannot run data macros', async () => {
+    expect(await runMacroDef(m([act('RunDataMacro', { MacroName: 'T.M' })]), 'M', host({}))).toMatchObject({ ok: false, failure: { code: 'unknownAction' } });
   });
 });

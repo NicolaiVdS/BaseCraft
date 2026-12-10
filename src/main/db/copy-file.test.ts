@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { backupCopy, createBaseFile, openBaseFile } from './file-format';
-import { compactBase, vacuumInto, type CopyDeps } from './copy-file';
+import { compactBase, typed, vacuumInto, type CopyDeps } from './copy-file';
 import { createTable, reconcile } from './schema';
 import { addResource, getResources, listResources } from './resources';
 import { pictureDataUrl } from '../../shared/pictures';
@@ -109,6 +109,17 @@ describe('vacuumInto', () => {
     expect(readFileSync(target, 'utf8')).toBe('old');
     expect(leftovers()).toEqual([]);
     expect(() => vacuumInto(s.db(), path.join(dir, 'missing', 'x.basecraft'))).toThrow(/bc:copyFailed/);
+  });
+
+  // shell-07, db-tools-07, db-tools-01: the message names the cause, never SQLite's words nor the temporary file
+  it('the cause of a refused copy: a folder that does not exist, a path too long, a file in use', () => {
+    const s = seeded();
+    const cause = (fn: () => void) => { try { fn(); } catch (e) { return (e as Error).message.split('|')[1]; } };
+    expect(cause(() => vacuumInto(s.db(), path.join(dir, 'missing', 'x.basecraft')))).toBe('ENOENT');
+    if (process.platform === 'win32') expect(cause(() => vacuumInto(s.db(), path.join(dir, 'd'.repeat(255), 'x.basecraft')))).toBe('ENAMETOOLONG');
+    for (const code of ['EPERM', 'EACCES', 'EBUSY']) expect(cause(() => vacuumInto(s.db(), path.join(dir, 'a.basecraft'), { rename: () => { throw Object.assign(new Error('x'), { code }); } }))).toBe('EBUSY');
+    expect(typed(Object.assign(new Error('database disk image is malformed'), { errcode: 11 })).message).toMatch(/^bc:copyFailed\|CORRUPT\|/);
+    expect(typed(Object.assign(new Error('attempt to write a readonly database'), { errcode: 8 })).message).toMatch(/^bc:copyFailed\|EBUSY\|/); // a read-only target: our message, not SQLite's
   });
 });
 
@@ -275,7 +286,7 @@ describe('fix round 1', () => {
   });
 
   const writeLock = (base: string, heartbeatAt: string) =>
-    fs.writeFileSync(`${base}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: 1, sessionId: 'other', heartbeatAt }));
+    fs.writeFileSync(`${base}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: process.pid, sessionId: 'other', heartbeatAt }));
 
   it('Save As: a live lock appearing during the copy refuses the rename (target untouched, temp removed)', async () => {
     const s = Session.create(p, sessionDeps);

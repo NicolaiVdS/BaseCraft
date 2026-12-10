@@ -1,7 +1,8 @@
 // The bytes are those the Access database engine wrote (2026-12-07); the whole path on a real file: access-calculated.access.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { Column, Table } from 'mdb-reader';
-import { calculatedTable, calculatedValue } from './access-calculated';
+import { calculatedValue } from './access-calculated';
+import { calculatedTable } from './access-columns';
 import { accessDesign, stored } from './access';
 
 const raw = (len: string, data: string) => Buffer.from(`${'00'.repeat(16)}${len}${data}000000`.replace(/ /g, ''), 'hex');

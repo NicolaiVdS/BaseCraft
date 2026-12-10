@@ -46,7 +46,8 @@ const VERB: Record<string, string> = { insert: 'Append', update: 'Update', delet
 function queryNameFor(world: ReadyWorld, sql: string): string {
   const verb = VERB[/^\s*(\w+)/.exec(sql)?.[1]?.toLowerCase() ?? ''] ?? '';
   const table = new RegExp(String.raw`\b(?:from|into|update)\s+${NAME}`, 'iu').exec(sql);
-  const base = ident(`qry${verb}${table?.[1] ?? table?.[2] ?? ''}`).slice(0, 60);
+  const source = (table?.[1] ?? table?.[2] ?? '').replace(/^qry(?=.)/i, ''); // a source that is a query already carries the prefix
+  const base = ident(`qry${verb}${source}`).slice(0, 60);
   const used = (n: string) => world.tables.some((t) => sameName(t, n)) || world.objects.some((o) => o.kind === 'query' && sameName(o.name, n));
   let name = base, i = 2;
   while (used(name) || !isValidObjectName(name)) name = `${base}${i++}`;

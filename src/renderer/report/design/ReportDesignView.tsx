@@ -40,6 +40,7 @@ import { nameErrorKey } from '../../shell/nav-menu-items';
 import { useFormatPainter } from '../../designer/format-painter';
 import { convertObjectMacros } from '../../designer/convert-events-run';
 import { firstCode, viewCode } from '../../designer/view-code';
+import { discardCodeBehind, keepCodeBehind } from '../../designer/code-module';
 import { registerCommandStates, registerCommands, registerModeGuard, runCommand, type CommandHandlers, type CommandId } from '../../shell/ribbon-model';
 import { editsDesign, sameView, type DocMode } from '../../state/app-state';
 import { useBaseOptions } from '../../shell/startup';
@@ -61,6 +62,7 @@ import { insertHyperlink } from './picture-item';
 import { PageNumbersDialog, type PageNumberChoice } from './PageNumbersDialog';
 import { reportHost, reportRenderControl } from './report-host';
 import { printMargins } from '../../settings-store';
+import { useSaveGate } from '../../shell/save-gate';
 import { blankReport, detailHidden, removesControls, reportDesignStates } from './report-sections';
 import { layoutNoticeKey, reportView } from './report-view';
 import { useDocPicture, useResources } from '../../design/resources';
@@ -101,7 +103,9 @@ export async function leaveReportDesign(reason: 'mode' | 'close', target: DocMod
   if (d.dirty() || d.isNew) {
     const r = await d.confirm({ titleKey: 'report.saveFirstTitle', messageKey: 'report.saveFirst', params: { name: d.name }, buttons: ['yes', 'no', 'cancel'] });
     if (r === 'cancel' || (r === 'yes' && !(await d.save()))) return false;
-  }
+    if (r === 'no') await discardCodeBehind('report', d.name);
+    else await keepCodeBehind('report', d.name);
+  } else await keepCodeBehind('report', d.name);
   return true;
 }
 
@@ -142,7 +146,6 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
   const dataOnly = useMemo(() => readReport(state.doc, []).page.dataOnly === true, [state.doc]);
   const root = useRef<HTMLDivElement>(null);
   const loaded = useRef<{ name: string; token: number } | null>(null);
-  const busy = useRef<Promise<boolean> | null>(null);   // the save under way
   const savedDoc = useRef<DesignDoc | null>(null);   // the design last saved: still shown, nothing to save (before the render says so)
 
   useEffect(() => { void api.app.getSettings().then((s) => setRegion(s.region), () => setRegion('en-US')); }, []);
@@ -156,7 +159,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
     objects: (k) => (k === 'form' ? lists.forms : lists.reports), owner: { tabId: tab.id, name: tab.name, doc: () => live.current.state.doc } }),
     [display, fieldNames, lists, tab.id, tab.name]);
   const theme = effectiveTheme(state.doc.props, useBaseTheme());   // les états se dessinent toujours en mode clair
-  const renderControl = useMemo(() => reportRenderControl(display), [display]);
+  const renderControl = useMemo(() => reportRenderControl(display, tab.name), [display, tab.name]);
   const host = useMemo(() => {
     const g = pageGeometry(readReport(state.doc, []).page);
     return { ...reportHost({ doc: state.doc, sheet, t, renderControl }), pageGuide: showMargins ? { width: g.printableWidth, height: g.printableHeight } : undefined };
@@ -292,6 +295,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
         const r = await api.objects.save('report', name, def, doc.isNew ? null : doc.name);
         if (r.ok) {
           savedDoc.current = def;
+          await keepCodeBehind('report', doc.name, name);
           send({ type: 'saved', doc: def });
           loaded.current = { name, token: doc.reloadToken + 1 };   // objectSaved l'augmente : ce n'est pas une modification venue d'ailleurs
           dispatch(doc.isNew ? { type: 'objectSaved', kind: 'report', name, tabId: doc.id } : { type: 'objectSaved', kind: 'report', name });
@@ -307,11 +311,11 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
     }
   };
   /** One save at a time; leaving waits for the one under way (Access's save is over before the next action). */
-  const save = (): Promise<boolean> => busy.current ? Promise.resolve(false) : (busy.current = saveNow().finally(() => { busy.current = null; }));
+  const { busy, save, settled } = useSaveGate(saveNow, false);
 
   /** Vers l'aperçu, son « Fermer » ramènera ici. */
   const leave = async (reason: 'mode' | 'close', target?: DocMode): Promise<boolean> => {
-    while (busy.current) await busy.current;   // closed or switched while Ctrl+S is saving: once saved (Access)
+    await settled();   // closed or switched while Ctrl+S is saving: once saved (Access)
     const doc = live.current.tab;
     const clean = () => live.current.state.doc === savedDoc.current;
     const ok = await leaveReportDesign(reason, target, {
@@ -373,7 +377,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
   };
 
   const conditions = async () => {
-    const a = live.current.readOnly ? null : await editConditions(modal, live.current.state, display);
+    const a = live.current.readOnly ? null : await editConditions(modal, live.current.state, display, false);
     if (a && !live.current.readOnly) guarded(a);
   };
   const cmds = useRef({ save, leave, pageSetupDialog, columnsDialog, hideDetails, pageNumbers, headerItem, conditions });
@@ -482,6 +486,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
   const menuApi: DesignMenuApi = {
     eventCode: (at) => { const { state: s, readOnly: ro } = live.current; void openEventCode({ doc: s.doc, tabId: tab.id, getDoc: () => live.current.state.doc, objectKind: 'report', object: tab.name, at, readOnly: ro, send,
       open: (name, line) => { void dispatch({ type: 'open', kind: 'module', name, mode: 'design', args: { line } }); } }).catch(showError); },
+    subObject: () => { const n = subObjectOf(live.current.state); if (n) void dispatch({ type: 'open', kind: 'report', name: n, mode: 'design' }); },
     conditions: () => { void cmds.current.conditions(); },
     showSheet: () => setSheetVisible(true),
     report: {

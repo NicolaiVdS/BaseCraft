@@ -13,7 +13,7 @@ from _bc_bridge import call as _call
 from pyodide.ffi import JsException
 
 from ._markers import EMPTY, MISSING
-from .errors import BaseCraftError
+from .errors import BaseCraftError, make  # noqa: F401
 
 _FMT = '%Y-%m-%d %H:%M:%S'
 
@@ -67,14 +67,26 @@ def _decode(v):
     return v
 
 
+EPOCH = [0]   # moves at every call that may change data: a recordset's cached row is read again after it
+_WRITES = {'db.save', 'db.delete', 'db.execute', 'db.trans', 'form.set', 'form.do', 'form.prop.set', 'docmd.run', 'control.call', 'report.set', 'db.attachmentSave'}
+
+
 def call(method, args):
+    r = _call_raw(method, args)
+    if method in _WRITES:
+        EPOCH[0] += 1
+    return r
+
+
+def _call_raw(method, args):
     payload = js.JSON.parse(json.dumps(_clean(args), default=str))
     try:
         reply = _call(method, payload)
     except JsException as e:
         err = getattr(e, 'js_error', e)
         if getattr(err, 'name', None) == 'BridgeCallError':
-            raise BaseCraftError(str(err.message), str(err.code)) from None
+            num = getattr(err, 'number', None)
+            raise make(str(err.message), str(err.code), None if num is None else int(num)) from None
         raise
     if reply is None:
         return None

@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette of the split Access application import, with Microsoft Access (skipped where it is not installed; Access runs hidden):
 // a front-end linking Clients and Commandes (as Cdes) of a back-end is imported with "bring the back-end data into this base" (the default):
 // the tables come as local, editable tables with their rows and the back-end's relationship; a back-end that moved is located; the data can
@@ -31,7 +32,7 @@ function makeSplit(protectedBackEnd = false): { dir: string; backEnd: string; fr
 const launch = (path: string, env: Record<string, string> = {}) => launchApp({ args: [seedBase('Mine', () => {})], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: path, ...env } });
 const openWizard = async (page: Page) => {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importAccess').click();
+  await clickDataSource(page, 'cmd-importAccess');
   await expect(page.getByTestId('import-backend')).toBeVisible({ timeout: 60_000 });
 };
 const finish = async (page: Page) => {
@@ -113,7 +114,7 @@ test('split application: a password-protected back-end asks its password in the 
     app = l.app;
     const page = l.page;
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     const input = page.getByTestId('modal-input'); // the back-end's, asked while the wizard lists it (the front-end itself is not protected)
     await expect(input).toHaveAttribute('type', 'password', { timeout: 60_000 });
     await input.fill(ACCESS_PASSWORD);
@@ -143,7 +144,7 @@ test('split application: leaving the linked tables out imports nothing of the ba
     await openWizard(page);
     await page.getByTestId('import-structure-file').check();
     await page.getByTestId('import-backend-none').check();
-    await page.getByTestId('import-queries').check().catch(() => undefined); // an import needs something to bring: the saved queries
+    await page.getByTestId('import-queries').check({ timeout: 2000 }).catch(() => undefined); // an import needs something to bring: the saved queries
     await finish(page);
     await expect(page.getByTestId('report-line-backEndMigrated')).toHaveCount(0);
     await expect(page.getByTestId('report-line-tableRelinked')).toHaveCount(0);

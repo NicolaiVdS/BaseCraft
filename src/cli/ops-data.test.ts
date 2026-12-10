@@ -27,14 +27,14 @@ describe('rows.insert', () => {
   });
   it.each([
     [{ table: 'Nope', rows: [] }, 'table not found: Nope'],
-    [{ table: 'Clients', rows: {} }, '"rows" must be an array of objects'],
-    [{ table: 'Clients', rows: [{ Nom: 'A' }, 3] }, 'row #1: must be an object of field values'],
-    [{ table: 'Clients', rows: [{ Ville: 'X' }] }, 'row #0: field not found: Ville'],
-    [{ table: 'Clients', rows: [{ Nom: ['A'] }] }, 'row #0, field "Nom": value must be a string, number, boolean or null'],
-    [{ table: 'Clients', rows: [{ Le: '2026-01-01' }] }, 'row #0, field "Nom": required'],
-    [{ table: 'Clients', rows: [{ Nom: 'A', Le: 'demain' }] }, 'row #0, field "Le": invalidDate'],
-    [{ table: 'Commandes', rows: [{ Montant: -1 }] }, 'row #0, field "Montant": validation: Positif.'],
-    [{ table: 'Commandes', rows: [{ Client: 9 }] }, 'row #0, field "Client": noParent (Clients)'],
+    [{ table: 'Clients', rows: {} }, '"rows" must be an array of objects, not {}'],
+    [{ table: 'Clients', rows: [{ Nom: 'A' }, 3] }, 'rows[1]: it must be an object'],
+    [{ table: 'Clients', rows: [{ Ville: 'X' }] }, 'row #0: field "Ville" not found in table "Clients"'],
+    [{ table: 'Clients', rows: [{ Nom: ['A'] }] }, 'row #0, field "Nom": the value ["A"] must be a string, a number, a boolean or null'],
+    [{ table: 'Clients', rows: [{ Le: '2026-01-01' }] }, 'row #0, field "Nom": This field must contain a value.'],
+    [{ table: 'Clients', rows: [{ Nom: 'A', Le: 'demain' }] }, 'row #0, field "Le", value "demain": This is not a valid date. Expected a date as YYYY-MM-DD or YYYY-MM-DD hh:mm.'],
+    [{ table: 'Commandes', rows: [{ Montant: -1 }] }, "row #0, field \"Montant\", value -1: Positif. The value does not satisfy this field's validation rule: >=0"],
+    [{ table: 'Commandes', rows: [{ Client: 9 }] }, 'row #0, field "Client", value 9: No matching record exists in the related table “Clients”.'],
   ])('refuses %j with the row and field, leaving the file untouched', async (args, expected) => {
     const { p, before, r } = await base([{ op: 'rows.insert', ...args }]);
     expect(message(r as never)).toBe(expected);

@@ -5,6 +5,10 @@ import { EXPORT_LEVEL, exportReportText } from '../../shared/access-write/model'
 import { buildExportPlan } from './access-plan';
 import { exportFolderFor, exportToAccdb, mergeReports } from './access-build';
 import { addDocuments, makeFixture, type Fixture } from './fixture';
+import { createTable } from '../db/schema';
+import { saveRelation } from '../db/relations';
+import { localeInfo } from '../../shared/locale-format';
+import { f, t } from '../../shared/test-fixtures';
 
 let fx: Fixture;
 beforeAll(() => { fx = makeFixture(); });
@@ -32,6 +36,20 @@ describe('export plan', () => {
     expect(c.keyField).toBe('Id');
   });
 
+  it('a Long Text marked accessHyperlink (imported from Access) goes out as a Hyperlink field with its string unchanged', () => {
+    const row = fx.db.prepare("SELECT props FROM bc_fields WHERE table_name = 'Customers' AND field_name = 'Notes'").get() as { props: string };
+    fx.db.prepare("UPDATE bc_fields SET props = ? WHERE table_name = 'Customers' AND field_name = 'Notes'").run(JSON.stringify({ ...JSON.parse(row.props), accessHyperlink: true }));
+    try {
+      const dir = out();
+      const { plan } = buildExportPlan(fx.db, dir, 'x.basecraft');
+      expect(plan.tables[0]!.fields.find((x) => x.name === 'Notes')).toMatchObject({ type: 'memo', hyperlink: true });
+      const text = fs.readFileSync(join(dir, 'data', plan.tables[0]!.dataFile!), 'utf8');
+      expect(text).toContain('"line one\r\nline ""two""; with ; separators"'); // not written twice as text#text#
+    } finally {
+      fx.db.prepare("UPDATE bc_fields SET props = ? WHERE table_name = 'Customers' AND field_name = 'Notes'").run(row.props);
+    }
+  });
+
   it('writes the rows as typed CSV, empty strings as the sentinel, and the attachment files', () => {
     const dir = out();
     const { plan } = buildExportPlan(fx.db, dir, 'x.basecraft');
@@ -57,6 +75,17 @@ describe('export plan', () => {
     const f = buildExportPlan(fx.db, dir, 'x.basecraft').plan.tables[0]!.attachments[0]!.files[0]!;
     expect(f.name).toBe('attachment');
     expect(fs.readFileSync(join(dir, f.file), 'utf8')).toBe('hello attachment');
+  });
+
+  it('carries a relation of a table with itself: parent and child are the one table, reported as exported', () => {
+    const own = makeFixture();
+    try {
+      createTable(own.db, t('Staff', [f('Id', 'autoNumber'), f('Boss', 'number', { numberSize: 'longInteger' })]));
+      saveRelation(own.db, { name: 'StaffStaff', parentTable: 'Staff', parentFields: ['Id'], childTable: 'Staff', childFields: ['Boss'], enforce: true, cascadeUpdate: false, cascadeDelete: false, joinType: 1 }, null, localeInfo('en-US'));
+      const { plan, report } = buildExportPlan(own.db, fs.mkdtempSync(join(own.dir, 'out-')), 'x.basecraft');
+      expect(plan.relations.find((r) => r.name === 'StaffStaff')).toMatchObject({ parent: 'Staff', child: 'Staff', parentFields: ['Id'], childFields: ['Boss'], enforce: true });
+      expect(report.some((l) => l.code === 'relationNotExported')).toBe(false);
+    } finally { own.close(); }
   });
 
   it('carries the relation, orders queries by dependency and keeps pass-through apart', () => {
@@ -87,7 +116,7 @@ describe('export plan', () => {
     const txt = exportReportText({ source: 's', target: 't', lines: [{ code: 'tableExported', object: 'A', n: 2 }, { code: 'queryNotExported', object: 'Q', reason: 'refused' }] }, t);
     expect(txt.split('\n').filter(Boolean)).toEqual([
       'export.report.title{"source":"s","target":"t"}', 'export.report.level.ignored', 'export.report.line.queryNotExported{"object":"Q","reason":"export.report.reason.refused"}',
-      'export.report.level.carried', 'export.report.line.tableExported{"object":"A","n":2}']);
+      'export.report.level.carried', 'export.report.line.tableExported{"object":"A","n":2,"count":2}']);
     expect(Object.keys(EXPORT_LEVEL).length).toBeGreaterThan(15);
   });
 
@@ -109,5 +138,33 @@ describe('export plan', () => {
     expect(t.emptyMarks).toEqual([{ field: 'S', mark: '¶' }]);
     expect(fs.readFileSync(join(dir, 'data', t.dataFile!), 'utf8')).toBe(['"¶"', '"§"', '"ab"', '', ''].join('\r\n'));
     fx.db.exec('DROP TABLE "Marks"');
+  });
+});
+
+describe('links to files on other computers', () => {
+  const linked = (paths: Record<string, string>) => {
+    const own = makeFixture();
+    for (const [name, p] of Object.entries(paths)) {
+      own.db.prepare(`INSERT INTO bc_sources (id, kind, props) VALUES (?, 'access', ?)`).run(`s-${name}`, JSON.stringify({ path: p }));
+      own.db.prepare(`INSERT INTO bc_links (name, source_id, remote_name, props) VALUES (?, ?, 'T', '{}')`).run(name, `s-${name}`);
+    }
+    return own;
+  };
+  const paths = { Local: 'C:\\data\\back.accdb', Remote: '\\\\evil\\share\\back.accdb', Slashes: '//evil/share/back.accdb', Dav: '\\\\evil@SSL\\x\\back.accdb', Mapped: 'Z:\\back.accdb', Beside: '\\\\own\\share\\back.accdb' };
+  it('are left out of the plan, and reported, until the content is enabled', () => {
+    const own = linked(paths);
+    try {
+      const { plan, report } = buildExportPlan(own.db, fs.mkdtempSync(join(own.dir, 'out-')), 'x.basecraft', { files: { own: '\\\\own\\share\\x.basecraft', platform: 'win32', allowForeign: false } });
+      expect(plan.links.map((l) => l.name).sort()).toEqual(['Beside', 'Local', 'Mapped']);
+      for (const n of ['Remote', 'Slashes', 'Dav']) expect(report).toContainEqual({ code: 'linkNotExported', object: n, reason: 'contentDisabled' });
+      expect(report).not.toContainEqual(expect.objectContaining({ object: 'Local', code: 'linkNotExported' }));
+    } finally { own.close(); }
+  });
+  it('are carried once the content is enabled', () => {
+    const own = linked(paths);
+    try {
+      const { plan } = buildExportPlan(own.db, fs.mkdtempSync(join(own.dir, 'out-')), 'x.basecraft', { files: { own: 'C:\\x.basecraft', platform: 'win32', allowForeign: true } });
+      expect(plan.links).toHaveLength(6);
+    } finally { own.close(); }
   });
 });

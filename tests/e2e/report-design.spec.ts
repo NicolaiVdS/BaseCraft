@@ -264,7 +264,7 @@ test('Print Preview: Landscape is saved and laid out again (4 pages), kept after
     await page.getByTestId('nav-group-report').getByTestId(`nav-item-report-${REPORT}`).dblclick();
     await expect(pageOf(page)).toHaveText('Page 1 sur 4');
     await page.getByTestId('cmd-morePages').click();
-    await expect(page.getByTestId('preview-pages-4')).toHaveText(fr.report.perView.replace('{{count}}', '4'));
+    await expect(page.getByTestId('preview-pages-4')).toHaveText(fr.report.perView_other.replace('{{count}}', '4'));
     await page.getByTestId('preview-pages-4').click();
     await expect(visiblePages(page)).toHaveCount(4);
     await page.getByTestId('cmd-onePage').click();

@@ -77,17 +77,19 @@ export const SERVER_PRODUCTS = new Map([['postgresql', 'PostgreSQL'], ['sqlserve
  * a server kind reads as its product's name) and `reason` (the sub-code's `expr.error.*` text when there is one: a parse
  * error's cause).
  */
-export function errorMessage(e: unknown): { key: string; params: { name: string; detail: string; reason: string } } {
+export function errorMessage(e: unknown): { key: string; params: { name: string; detail: string; reason: string; first?: string; list?: string } } {
   const msg = (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '');
   const code = bcErrorCode(e);
   const [, sub = '', ...rest] = msg.split('|');
   // R6: the data process names an unknown function (`bc:…|unknownFunction|…|<name>`); a Python one gets its clear refusal
   const fn = sub === 'unknownFunction' ? rest[rest.length - 1] : undefined;
   if (fn && userFunctionNames().has(fn.toLowerCase())) return { key: 'expr.error.pythonNotAllowed', params: { name: fn, detail: '', reason: '' } };
+  if (fn && code === 'invalidQuery') return { key: 'dialog.error.invalidQuery_unknownFunction', params: { name: fn, detail: fn, reason: '' } };
   const key = [code && sub && `dialog.error.${code}_${sub}`, code && `dialog.error.${code}`].find((k) => k && i18n.exists(k)) || 'dialog.error.unknown';
   const reason = sub && i18n.exists(`expr.error.${sub}`) ? i18n.t(`expr.error.${sub}`) : '';
   const detail = msg.includes('|') ? rest.join('|') : msg;
-  return { key, params: { name: sub, detail: SERVER_PRODUCTS.get(detail) ?? detail, reason } };
+  // `choice` (python's unknown word): the refused value and the known ones
+  return { key, params: { name: sub, detail: SERVER_PRODUCTS.get(detail) ?? detail, reason, ...(sub === 'choice' && { first: rest[0] ?? '', list: rest.slice(1).join('|') }) } };
 }
 
 /** One Stop ends the query and the calls queued behind it (a row save, a refresh): one « cancelled » message for all. */

@@ -35,12 +35,15 @@ describe('importQueries', () => {
     expect(r.lines.map((l) => l.code)).toEqual(['queryImported', 'queryImported']);
   });
   it('an unknown function: kept as text, named in the report', () => {
-    const sql = 'SELECT DLookup("Nom","Clients") AS X FROM Clients';
-    expect(importQueries(db, [q('QF', sql)], T).lines).toEqual([{ code: 'queryKeptAsText', object: 'QF', reason: 'unknownFunction', part: 'DLookup' }]);
+    const sql = 'SELECT MonOutil("Nom") AS X FROM Clients';
+    expect(importQueries(db, [q('QF', sql)], T).lines).toEqual([{ code: 'queryKeptAsText', object: 'QF', reason: 'unknownFunction', part: 'MonOutil' }]);
     expect(sqlOf(db, 'QF')).toBe(sql);
   });
+  it('a domain function is imported without a line: the query reads it', () => {
+    expect(importQueries(db, [q('QD', 'SELECT DLookup("Nom","Clients","[N°]=1") AS X, DCount("*","Clients") AS N FROM Clients')], T).lines).toEqual([{ code: 'queryImported', object: 'QD' }]);
+  });
   it('a data-definition query, an unread text, an ambiguous field', () => {
-    const r = importQueries(db, [q('QD', 'CREATE TABLE X (a INT)', 96), q('QU', 'UPDATE Clients, Commandes SET Clients.Ville = "x"', 48), q('QN', 'SELECT Nom FROM Clients AS A, Clients AS B')], T);
+    const r = importQueries(db, [q('QD', 'CREATE TABLE X (a INT)', 96), q('QU', 'UPDATE Clients SET Clients.Ville = ', 48), q('QN', 'SELECT Nom FROM Clients AS A, Clients AS B')], T);
     expect(r.lines.map((l) => [l.code, l.reason])).toEqual([['queryKeptAsText', 'dataDefinition'], ['queryKeptAsText', 'notRead'], ['queryKeptAsText', 'notBound']]);
     expect(r.queries.map((x) => x.name)).toEqual(['QD', 'QU', 'QN']);
   });

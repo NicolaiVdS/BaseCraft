@@ -1,6 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { purgeOrphanSets } from './attachments';
-import { inTransaction } from './tx';
+import { inTransaction, setAfterRollback } from './tx';
 import { parseObject } from './props';
 import { readOptions, updateOptions } from './file-format';
 import { navForget, navRename } from './navigation';
@@ -151,13 +151,72 @@ export function createTableStatements(design: TableDesign, fks: string[] = []): 
 // ---------- helpers ----------
 
 interface Column { cid: number; name: string; type: string; notnull: number; pk: number }
-function columns(db: DatabaseSync, table: string): Column[] {
-  return db.prepare(`PRAGMA table_info(${quoteIdent(table)})`).all() as unknown as Column[];
+
+/** What this module remembers of a connection: its prepared statements, and what only the schema decides (the table names, the columns, whether a table has a real rowid),
+ *  valid for one value of PRAGMA schema_version. Any DDL moves that value, this connection's (inside a transaction too) or another process's; a rolled back DDL
+ *  takes the value back to an older one that a later DDL may reach again, so every rollback forgets (setAfterRollback). What the bc_fields and bc_tables rows hold is NOT
+ *  remembered here: tableDesign reads it each time. */
+interface Kept { stmts: Map<string, StatementSync>; version: StatementSync; stamp: number | null; designStamp: string | null; designs: Map<string, TableDesign>; epochFailedAt: number | null; epoch: number; marks: StatementSync | null; live: readonly string[] | null; cols: Map<string, readonly Column[]>; noRowid: Map<string, boolean>; alias: Map<string, string | undefined> }
+const kept = new WeakMap<DatabaseSync, Kept>();
+const MAX_STMTS = 500;
+const MAX_MEMO = 2000;   // names kept per memo: a base of thousands of tables, or names that are not tables, never grow it without end
+/** What a connection keeps, counted (the tests of its bounds). */
+export const keptSizes = (db: DatabaseSync): { stmts: number; designs: number; cols: number; noRowid: number; alias: number } => { const k = keptOf(db); return { stmts: k.stmts.size, designs: k.designs.size, cols: k.cols.size, noRowid: k.noRowid.size, alias: k.alias.size }; };
+function keptOf(db: DatabaseSync): Kept {
+  let k = kept.get(db);
+  if (!k) { k = { stmts: new Map(), version: db.prepare('PRAGMA schema_version'), stamp: null, designStamp: null, designs: new Map(), epochFailedAt: null, epoch: 0, marks: null, live: null, cols: new Map(), noRowid: new Map(), alias: new Map() }; kept.set(db, k); }
+  const v = Number((k.version.get() as { schema_version: number | bigint }).schema_version);
+  if (v !== k.stamp) { k.stamp = v; k.live = null; k.cols.clear(); k.noRowid.clear(); k.alias.clear(); }
+  return k;
+}
+setAfterRollback((db) => { const k = kept.get(db); if (k) { k.stamp = null; k.designStamp = null; k.designs.clear(); } });
+
+/** The designs kept (tableDesign) are valid while nothing wrote bc_fields or bc_tables, nothing changed the schema and no other connection committed: a counter (in JS) that a TEMP trigger on each of the two tables moves at every insert, update or delete (whoever writes them, this module or another, a
+ *  transaction or not), PRAGMA data_version (another connection or process committed) and PRAGMA schema_version. A rolled back write leaves the counter where it was:
+ *  every rollback forgets (setAfterRollback above). The temp objects themselves go with a rollback of the transaction that made them: they are counted at each look. */
+const EPOCH_TABLES = ['bc_fields', 'bc_tables'] as const;
+const EPOCH_TRIGGERS = EPOCH_TABLES.length * 3;
+const MARKS_SQL = `SELECT (SELECT count(*) FROM temp.sqlite_master WHERE type = 'trigger' AND name LIKE 'bc_epoch_%') AS t, (SELECT data_version FROM pragma_data_version) AS d, (SELECT schema_version FROM pragma_schema_version) AS s`;
+function ensureEpoch(db: DatabaseSync, k: Kept): boolean {
+  try {
+    db.function('bc_epoch_bump', () => { k.epoch++; return 0; });   // a counter in JS: no temp table, and a rollback cannot take it back
+    for (const t of EPOCH_TABLES) for (const op of ['INSERT', 'UPDATE', 'DELETE']) db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS bc_epoch_${t}_${op.toLowerCase()} AFTER ${op} ON main.${t} BEGIN SELECT bc_epoch_bump(); END`);
+    return true;
+  } catch { return false; }   // no bc_fields (a file of another tool), a read-only or busy temp store: designs are read each time
+}
+function designMarks(db: DatabaseSync, k: Kept): string | null {
+  for (let i = 0; i < 2; i++) {
+    if (k.epochFailedAt === k.stamp) return null;
+    try {
+      k.marks ??= db.prepare(MARKS_SQL);
+      const r = k.marks.get() as { t: number | bigint; d: number | bigint; s: number | bigint };
+      if (Number(r.t) === EPOCH_TRIGGERS) return `${k.epoch}/${r.d}/${r.s}`;
+    } catch { k.marks = null; }   // the counter's table is gone (a rollback)
+    if (i === 0 && !ensureEpoch(db, k)) { k.epochFailedAt = k.stamp; return null; }
+  }
+  return null;
+}
+/** A statement of this connection, prepared once (a schema change makes SQLite prepare it again by itself). */
+export function stmt(db: DatabaseSync, sql: string): StatementSync {
+  const k = kept.get(db) ?? keptOf(db);
+  let st = k.stmts.get(sql);
+  if (!st) { if (k.stmts.size >= MAX_STMTS) k.stmts.clear(); st = db.prepare(sql); k.stmts.set(sql, st); }
+  return st;
+}
+function columns(db: DatabaseSync, table: string): readonly Column[] {
+  const k = keptOf(db);
+  let c = k.cols.get(table);
+  if (!c) { if (k.cols.size >= MAX_MEMO) k.cols.clear(); c = Object.freeze(stmt(db, `PRAGMA table_info(${quoteIdent(table)})`).all() as unknown as Column[]); k.cols.set(table, c); }
+  return c;
 }
 
-function liveTableNames(db: DatabaseSync): string[] {
-  const rows = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY bc_fold(name), name`).all() as { name: string }[];
-  return rows.map((r) => r.name).filter((n) => !isReservedName(n));
+function liveTableNames(db: DatabaseSync): readonly string[] {
+  const k = keptOf(db);
+  if (!k.live) {
+    const rows = stmt(db, `SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY bc_fold(name), name`).all() as { name: string }[];
+    k.live = Object.freeze(rows.map((r) => r.name).filter((n) => !isReservedName(n)));
+  }
+  return k.live;
 }
 
 /**
@@ -182,12 +241,14 @@ function metaName(metas: readonly string[], live: readonly string[], table: stri
 }
 
 /** `table`'s metadata names, for a live table (exact first, see metaName). */
+/** The names of the live tables (listTables without their descriptions: no row of bc_tables is read), as the connection's schema has them. */
+export const tableNames = (db: DatabaseSync): readonly string[] => liveTableNames(db);
 export const metadataNames = (db: DatabaseSync, table: string) => metaOf(db, liveTableNames(db), table);
 
 /** The names under which bc_tables and bc_fields hold `table`'s metadata (exact first, see metaName). */
 function metaOf(db: DatabaseSync, live: readonly string[], table: string): { table?: string; fields?: string } {
-  const tables = (db.prepare('SELECT name FROM bc_tables').all() as { name: string }[]).map((x) => x.name);
-  const fields = (db.prepare('SELECT DISTINCT table_name FROM bc_fields').all() as { table_name: string }[]).map((x) => x.table_name);
+  const tables = (stmt(db, 'SELECT name FROM bc_tables').all() as { name: string }[]).map((x) => x.name);
+  const fields = (stmt(db, 'SELECT DISTINCT table_name FROM bc_fields').all() as { table_name: string }[]).map((x) => x.table_name);
   return { table: metaName(tables, live, table), fields: metaName(fields, live, table) };
 }
 
@@ -197,7 +258,7 @@ export const isTableName = (db: DatabaseSync, name: string): boolean => findTabl
 /** Tables, queries and links share one namespace, as in Access (a link: isLinkName, links/store.ts). */
 export function isQueryName(db: DatabaseSync, name: string): boolean {
   // typeof: a BLOB name written by an external tool is skipped, as objects.ts does
-  return (db.prepare("SELECT name FROM bc_objects WHERE kind = 'query' AND typeof(name) = 'text'").all() as { name: string }[]).some((r) => sameName(r.name, name));
+  return (stmt(db, "SELECT name FROM bc_objects WHERE kind = 'query' AND typeof(name) = 'text'").all() as { name: string }[]).some((r) => sameName(r.name, name));
 }
 
 function inferProps(col: Column, pkCount: number): FieldProps {
@@ -267,7 +328,8 @@ function putField(db: DatabaseSync, table: string, name: string, position: numbe
   const old = db.prepare('SELECT props FROM bc_fields WHERE table_name = ? AND field_name = ?').get(table, name) as { props: string } | undefined;
   // Only unknown stored keys survive; known keys come from the incoming props.
   const kept = Object.fromEntries(Object.entries(old ? parseObject(old.props) : {}).filter(([k]) => !KNOWN_KEYS.includes(k)));
-  const merged = { ...kept, ...props };
+  const merged: Record<string, unknown> = { ...kept, ...props };
+  if (merged.type !== 'longText') delete merged.accessHyperlink; // the mark of an imported Hyperlink goes with the field's type
   db.prepare(
     `INSERT INTO bc_fields (table_name, field_name, position, props) VALUES (?, ?, ?, ?)
      ON CONFLICT (table_name, field_name) DO UPDATE SET table_name = excluded.table_name, field_name = excluded.field_name,
@@ -281,7 +343,7 @@ const TABLE_KEYS = ['description', 'validationRule', 'validationText', 'indexes'
 export function writeTableMetadata(db: DatabaseSync, design: TableDesign): void {
   inTransaction(db, () => {
     const old = db.prepare('SELECT props FROM bc_tables WHERE name = ?').get(design.name) as { props: string } | undefined;
-    const { sheetLayout: _layout, created: _c, modified: _m, ...extra } = design.extra ?? {}; // the datasheet's layout is saved by setSheetLayout alone: a stale copy in the design never overwrites it
+    const { sheetLayout: _layout, multiColumns: _mc, created: _c, modified: _m, ...extra } = design.extra ?? {}; // multiColumns: derived by the Session, never stored; the datasheet's layout is saved by setSheetLayout alone: a stale copy in the design never overwrites it
     const incoming: Record<string, unknown> = { ...extra };
     for (const k of TABLE_KEYS) if (design[k] !== undefined) incoming[k] = design[k];
     const { description: _gone, validationRule: _rule, validationText: _text, indexes: oldIndexes, ...kept } = old ? parseObject(old.props) : {};
@@ -422,7 +484,7 @@ export function foreignKeyClauses(db: DatabaseSync, childTable: string): string[
 }
 
 /** Rewrites the table names stored in bc_relations (unknown keys kept); `live`: the names before the rename. */
-function renameInRelations(db: DatabaseSync, live: string[], from: string, to: string): void {
+function renameInRelations(db: DatabaseSync, live: readonly string[], from: string, to: string): void {
   const upd = db.prepare('UPDATE bc_relations SET props = ? WHERE name = ?');
   for (const r of db.prepare('SELECT name, props FROM bc_relations').all() as { name: string; props: string }[]) {
     const p = parseObject(r.props);
@@ -433,7 +495,7 @@ function renameInRelations(db: DatabaseSync, live: string[], from: string, to: s
 }
 
 /** Table and field-list lookups whose Row Source resolves to table `from` now name `to` (Access's Name AutoCorrect). */
-function renameInLookups(db: DatabaseSync, live: string[], from: string, to: string): void {
+function renameInLookups(db: DatabaseSync, live: readonly string[], from: string, to: string): void {
   const upd = db.prepare('UPDATE bc_fields SET props = ? WHERE table_name = ? AND field_name = ?');
   for (const r of db.prepare(`SELECT table_name, field_name, props FROM bc_fields WHERE props LIKE '%"lookup"%'`).all() as { table_name: string; field_name: string; props: string }[]) {
     const p = parseObject(r.props);
@@ -441,6 +503,18 @@ function renameInLookups(db: DatabaseSync, live: string[], from: string, to: str
     if (l === null || typeof l !== 'object' || (l.kind !== 'table' && l.kind !== 'fieldList') || !isStr(l.table) || pickName(live, l.table) !== from) continue;
     l.table = to;
     upd.run(JSON.stringify(p), r.table_name, r.field_name);
+  }
+}
+
+/** The tables of values that say which table's datasheet draws their column (`accessMultivalue.table`) follow a renamed table. */
+function renameInMultivalues(db: DatabaseSync, live: readonly string[], from: string, to: string): void {
+  const upd = db.prepare('UPDATE bc_tables SET props = ? WHERE name = ?');
+  for (const r of db.prepare(`SELECT name, props FROM bc_tables WHERE props LIKE '%accessMultivalue%'`).all() as { name: string; props: string }[]) {
+    const p = parseObject(r.props);
+    const m = p.accessMultivalue as Record<string, unknown> | null;
+    if (m === null || typeof m !== 'object' || !isStr(m.table) || pickName(live, m.table) !== from) continue;
+    m.table = to;
+    upd.run(JSON.stringify(p), r.name);
   }
 }
 
@@ -516,7 +590,7 @@ const action = (cascade: boolean) => (cascade ? 'CASCADE' : 'NO ACTION');
  * A stored table name resolves to the live table of that exact name, else to the one owning that metadata name (a case-only
  * rename): never to a twin another tool made. Every change is reported, with or without integrity.
  */
-function reconcileRelations(db: DatabaseSync, live: string[], owner: Map<string, string | undefined>, report: ReconcileReport): void {
+function reconcileRelations(db: DatabaseSync, live: readonly string[], owner: Map<string, string | undefined>, report: ReconcileReport): void {
   const keys = foreignKeys(db);
   const claimed = new Set<ForeignKey>();
   const tableOf = (n: string) => (live.includes(n) ? n : live.find((t) => owner.get(t) === n));
@@ -722,6 +796,7 @@ export function renameTable(db: DatabaseSync, oldName: string, newName: string):
     if (meta.table !== undefined) db.prepare('UPDATE bc_tables SET name = ? WHERE name = ?').run(newName, meta.table);
     if (meta.fields !== undefined) db.prepare('UPDATE bc_fields SET table_name = ? WHERE table_name = ?').run(newName, meta.fields);
     renameInLookups(db, live, cur, newName);
+    renameInMultivalues(db, live, cur, newName);
     renameInRelations(db, live, cur, newName); // the REFERENCES clauses were rewritten by SQLite (legacy_alter_table OFF)
     moveInLayout(db, cur, newName);
     navRename(db, 'table', cur, newName);
@@ -734,13 +809,22 @@ export function renameTable(db: DatabaseSync, oldName: string, newName: string):
  * new table's. Entries are rebuilt, never assigned: a table may be named "__proto__".
  */
 function moveInLayout(db: DatabaseSync, from: string | undefined, to: string | undefined): void {
-  const layout = readOptions(db).relationsLayout as { tables?: unknown } | undefined;
+  const layout = readOptions(db).relationsLayout as { tables?: unknown; copies?: unknown } | undefined;
   const tables = layout?.tables;
   if (tables === null || typeof tables !== 'object' || Array.isArray(tables)) return;
   const entries = Object.entries(tables);
-  const next = entries.filter(([k]) => k === from || k !== to).flatMap(([k, v]) => (k !== from ? [[k, v]] : to === undefined ? [] : [[to, v]]));
-  if (next.length === entries.length && next.every(([k], i) => k === entries[i]![0])) return;
-  updateOptions(db, (o) => { o.relationsLayout = { ...layout, tables: Object.fromEntries(next) }; });
+  // the copies of a renamed table follow it; those of a dropped one go with their boxes
+  const cp = layout?.copies !== null && typeof layout?.copies === 'object' && !Array.isArray(layout?.copies) ? Object.entries(layout.copies as Record<string, unknown>) : [];
+  const gone = new Set(to === undefined ? cp.filter(([, t]) => t === from).map(([k]) => k) : []);
+  const next = entries.filter(([k]) => (k === from || k !== to) && !gone.has(k)).flatMap(([k, v]) => (k !== from ? [[k, v]] : to === undefined ? [] : [[to, v]]));
+  const keep = new Set(next.map(([k]) => k));
+  const copies = cp.flatMap(([k, t]) => (!keep.has(k) ? [] : t === from && to !== undefined ? [[k, to]] : [[k, t]]));
+  const sameCopies = copies.length === cp.length && copies.every(([k, t], i) => k === cp[i]![0] && t === cp[i]![1]);
+  if (next.length === entries.length && next.every(([k], i) => k === entries[i]![0]) && sameCopies) return;
+  updateOptions(db, (o) => {
+    const { copies: _old, ...rest } = layout ?? {};
+    o.relationsLayout = { ...rest, tables: Object.fromEntries(next), ...(copies.length ? { copies: Object.fromEntries(copies) } : {}) };
+  });
 }
 
 /**
@@ -804,16 +888,28 @@ export function systemTableDesign(db: DatabaseSync, name: string): TableDesign |
 }
 
 export function tableDesign(db: DatabaseSync, name: string): TableDesign {
+  const k = keptOf(db);
+  const marks = designMarks(db, k);
+  if (marks === null) return readTableDesign(db, name);
+  if (marks !== k.designStamp) { k.designStamp = marks; k.designs.clear(); }
+  const hit = k.designs.get(name);
+  if (hit) return structuredClone(hit);
+  const d = readTableDesign(db, name);   // a table that is not there throws: nothing kept
+  if (k.designs.size >= MAX_STMTS) k.designs.clear();
+  k.designs.set(name, structuredClone(d));
+  return d;
+}
+export function readTableDesign(db: DatabaseSync, name: string): TableDesign {
   const live = liveTableNames(db);
   const cur = pickName(live, name);
   if (!cur) throw new Error(`unknown table: ${name}`);
   const cols = columns(db, cur);
   const pkCount = cols.filter((c) => c.pk > 0).length;
-  const allRows = db.prepare('SELECT table_name, field_name, position, props FROM bc_fields ORDER BY position').all() as {
+  // This table's rows only (not the 15 fields of each of 200 tables): the names through the keys' indexes, then its own rows; the columns are COLLATE NOCASE, SQLite's own comparison of names
+  const fieldsMeta = metaName((stmt(db, 'SELECT DISTINCT table_name FROM bc_fields').all() as { table_name: string }[]).map((r) => r.table_name), live, cur);
+  const metaRows = fieldsMeta === undefined ? [] : (stmt(db, 'SELECT table_name, field_name, position, props FROM bc_fields WHERE table_name = ? ORDER BY position').all(fieldsMeta) as {
     table_name: string; field_name: string; position: number; props: string
-  }[];
-  const fieldsMeta = metaName([...new Set(allRows.map((r) => r.table_name))], live, cur);
-  const metaRows = allRows.filter((r) => fieldsMeta !== undefined && sqliteSameName(r.table_name, fieldsMeta));
+  }[]).filter((r) => sqliteSameName(r.table_name, fieldsMeta));
   const known: { pos: number; fd: FieldDef }[] = [];
   const unknown: FieldDef[] = [];
   for (const col of cols) {
@@ -824,12 +920,11 @@ export function tableDesign(db: DatabaseSync, name: string): TableDesign {
   }
   known.sort((a, b) => a.pos - b.pos);
   const design: TableDesign = { name: cur, fields: [...known.map((k) => k.fd), ...unknown] };
-  const tm = db.prepare('SELECT name, props FROM bc_tables').all() as { name: string; props: string }[];
-  const tableMeta = metaName(tm.map((r) => r.name), live, cur);
-  const row = tm.find((r) => r.name === tableMeta);
+  const tableMeta = metaName((stmt(db, 'SELECT name FROM bc_tables').all() as { name: string }[]).map((r) => r.name), live, cur);
+  const row = tableMeta === undefined ? undefined : (stmt(db, 'SELECT name, props FROM bc_tables WHERE name = ?').all(tableMeta) as { name: string; props: string }[]).find((r) => r.name === tableMeta);
   if (row) {
     // dataMacros (T2) is not part of the design: tableDesign / writeTableMetadata leave it to getDataMacros / setDataMacros
-    const { description, validationRule, validationText, indexes, dataMacros: _dm, created: _c, modified: _m, ...extra } = parseObject(row.props);
+    const { description, validationRule, validationText, indexes, dataMacros: _dm, created: _c, modified: _m, textKeys: _tk, textKeysDirty: _td, ...extra } = parseObject(row.props); // the text-key rule is the data process's own (text-keys.ts)
     if (typeof description === 'string') design.description = description;
     const ixs = storedIndexes(indexes);
     if (ixs.length) design.indexes = ixs;
@@ -848,7 +943,9 @@ function storedIndexes(v: unknown): IndexDef[] {
 const ROWID_NAMES = ['rowid', 'oid', '_rowid_'];
 /** Rowid-based access needs a real, unshadowed rowid: not a WITHOUT ROWID table, no field named rowid, oid or _rowid_. */
 export function hasRealRowid(db: DatabaseSync, d: TableDesign): boolean {
-  const noRowid = db.prepare(`SELECT 1 FROM pragma_table_list WHERE schema = 'main' AND name = ? AND wr = 1`).get(d.name);
+  const k = keptOf(db);
+  let noRowid = k.noRowid.get(d.name);
+  if (noRowid === undefined) { if (k.noRowid.size >= MAX_MEMO) k.noRowid.clear(); noRowid = !!stmt(db, `SELECT 1 FROM pragma_table_list WHERE schema = 'main' AND name = ? AND wr = 1`).get(d.name); k.noRowid.set(d.name, noRowid); }
   return !noRowid && !d.fields.some((x) => ROWID_NAMES.includes(x.name.toLowerCase()));
 }
 /**
@@ -858,10 +955,15 @@ export function hasRealRowid(db: DatabaseSync, d: TableDesign): boolean {
  */
 export function rowidAlias(db: DatabaseSync, d: TableDesign): string | undefined {
   if (!hasRealRowid(db, d)) return undefined;
-  const pk = (db.prepare(`SELECT name, type FROM pragma_table_info(?) WHERE pk > 0`).all(d.name) as { name: string; type: string }[]);
+  const k = keptOf(db);
+  if (k.alias.has(d.name)) return k.alias.get(d.name);
+  const pk = (stmt(db, `SELECT name, type FROM pragma_table_info(?) WHERE pk > 0`).all(d.name) as { name: string; type: string }[]);
   // `INTEGER PRIMARY KEY DESC` is not an alias: SQLite then keeps a separate index for the key (origin 'pk')
-  const indexed = db.prepare(`SELECT 1 FROM pragma_index_list(?) WHERE origin = 'pk'`).get(d.name);
-  return pk.length === 1 && pk[0]!.type.toUpperCase() === 'INTEGER' && !indexed ? pk[0]!.name : undefined;
+  const indexed = stmt(db, `SELECT 1 FROM pragma_index_list(?) WHERE origin = 'pk'`).get(d.name);
+  const alias = pk.length === 1 && pk[0]!.type.toUpperCase() === 'INTEGER' && !indexed ? pk[0]!.name : undefined;
+  if (k.alias.size >= MAX_MEMO) k.alias.clear();
+  k.alias.set(d.name, alias);
+  return alias;
 }
 /** The design of a table read and written by rowid (datasheet, action queries); bc:unsupportedTable without a real rowid. */
 export function dataDesign(db: DatabaseSync, table: string): TableDesign {

@@ -677,13 +677,27 @@ export function isValidPythonShape(lines: string[]): boolean {
     const l = code[i]
     const lead = /^[ \t]*/.exec(l)![0]
     if (lead.includes('\t') && lead.includes(' ')) return false
-    const noComment = l.replace(/\s+#.*$/, '').trimEnd()
+    const noComment = stripTrailingComment(l)
     if (/^\s*(def|if|elif|else|for|while|with|try|except|finally|class)\b.*:$/.test(noComment)) {
       const next = code[i + 1]
       if (next === undefined || /^[ \t]*/.exec(next)![0].length <= lead.length) return false
     }
   }
   return true
+}
+
+/** `line.replace(/\s+#.*$/, '').trimEnd()` in linear time (the regular expression is quadratic on a long run of spaces): cuts from the start of
+ *  the first whitespace run that is followed by a `#` with no line end after it. */
+export function stripTrailingComment(line: string): string {
+  let lastEnd = -1
+  for (let k = line.length - 1; k >= 0; k--) { const c = line.charCodeAt(k); if (c === 10 || c === 13 || c === 0x2028 || c === 0x2029) { lastEnd = k; break } }
+  let cut = -1
+  for (let p = line.indexOf('#', lastEnd + 1); p >= 0 && cut < 0; p = line.indexOf('#', p + 1)) {
+    let k = p
+    while (k > 0 && /\s/.test(line[k - 1]!)) k--
+    if (k < p) cut = k
+  }
+  return (cut < 0 ? line : line.slice(0, cut)).trimEnd()
 }
 
 // --- module ---

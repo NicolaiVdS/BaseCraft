@@ -1,17 +1,18 @@
 // Zone de texte : <input>, ou <textarea> au-delà de deux lignes, sur un champ Texte long ou quand Entrée y fait une nouvelle ligne (Enter Key Behavior). Liée : texte affiché, ou modifiable
 // pendant la saisie ; calculée : son résultat (#Erreur, #Nom?) ; liée à un champ inconnu : #Nom?.
 import { CalendarDays } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { entryCaret } from '../../datasheet/edit-keys';
 import { currentSettings } from '../../settings-store';
 import { typedValue } from '../calc';
-import { maskFills, renderMask } from '../../../shared/expr/input-mask';
+import { checkMasked, maskFills, renderMask } from '../../../shared/expr/input-mask';
 import { controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from '../control-values';
 import { isTimeFormat, pickedText, pickerDay, showsDatePicker } from '../date-picker';
 import { controlEnabled, prop } from '../run-model';
 import { RichTextCtl } from './RichTextCtl';
 import { ctlAttrs, fieldOf, unboundText, type CtlProps } from './run-ctx';
 import { useMaskedInput } from './use-masked-input';
+import { useDataBar } from '../data-bar';
 
 /** A box on a Rich Text field is the rich editor (the choice is the field's, so it never changes under a mounted box). */
 export function TextBoxCtl(p: CtlProps) {
@@ -19,7 +20,7 @@ export function TextBoxCtl(p: CtlProps) {
   return b && isRichBox(p.c, b.f) ? <RichTextCtl {...p} /> : <PlainTextBoxCtl {...p} />;
 }
 
-function PlainTextBoxCtl({ c, x, style }: CtlProps) {
+function PlainTextBoxCtl({ c, x, style: ownStyle }: CtlProps) {
   const src = prop(c, 'ControlSource');
   const b = fieldOf(c, x);
   const unbound = isUnbound(c);
@@ -49,6 +50,9 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
     clicked.current = false;
   }, [focused]);
   const { disabled, readOnly } = controlEnabled(c, x.snap, b?.f ?? null);
+  // data bars (Compare to other records): over the box's own look
+  const bar = useDataBar(c, x, !unbound && b ? b.f.name : null, !unbound && b && typeof b.stored === 'number' ? b.stored : null, focused);
+  const style: CSSProperties | undefined = bar ? { ...ownStyle, ...(ownStyle?.background !== undefined ? { background: undefined, backgroundColor: String(ownStyle.background) } : {}), ...bar.style, ...(bar.hideText ? { color: 'transparent' } : {}) } : ownStyle;
   // Input Mask: while the box is edited it shows the mask (literals, placeholders) and types slot by slot
   const maskText = prop(c, 'InputMask'), maskType = b?.f.type;
   const mask = useMemo(() => controlMask(c, b?.f ?? null), [maskText, maskType]);
@@ -63,7 +67,13 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
   }
   const masking = focused && !disabled && !readOnly && x.snap.status === 'ready' && !unfit.current ? mask : null;
   if (masking) value = renderMask(masking, maskFills(masking, start ?? value));
-  useMaskedInput(el, masking, value, (text) => { if (b) { x.edit(b.f, text); x.input(c); } });
+  /** Auto Tab: the focus goes on to the next control once the Input Mask is filled, or the field's size reached (Access). */
+  const autoTab = (text: string, full: boolean) => {
+    if (!full || prop(c, 'AutoTab') !== true || !el.current) return;
+    const key = { key: 'Tab', keyCode: 9, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, defaultPrevented: false, target: el.current, preventDefault: () => {}, nativeEvent: { isComposing: false } };
+    queueMicrotask(() => x.events(c).onKeyDown(key as never));
+  };
+  useMaskedInput(el, masking, value, (text) => { if (b) { x.edit(b.f, text); x.input(c); autoTab(text, !!masking && checkMasked(masking.storeLiterals ? masking : { ...masking, storeLiterals: true }, text).ok); } });
   const lines = (Number(prop(c, 'FontSize')) || 10) * 20 * 1.2;   // a line of text, in twips
   const attrs = ctlAttrs(c, x);
   const props = {
@@ -74,6 +84,7 @@ function PlainTextBoxCtl({ c, x, style }: CtlProps) {
       if (unbound) x.editUnbound(c, typedValue(e.target.value, x.display.locale), e.target.value);
       else if (b) x.edit(b.f, e.target.value);
       x.input(c);
+      autoTab(e.target.value, !!b && b.f.type === 'shortText' && [...e.target.value].length >= (b.f.props.size ?? 255));
     },
   };
   const calendar = !!b && !unbound && showsDatePicker({ format: (typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format, type: b.f.type, setting: prop(c, 'ShowDatePicker'), disabled: !!disabled, readOnly: !!readOnly, other: !!x.other, focused });

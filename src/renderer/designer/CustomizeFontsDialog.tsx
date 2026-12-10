@@ -1,7 +1,9 @@
-// Boîte Personnaliser les polices : police des titres et du corps, parmi les polices embarquées seulement. Elle modifie une copie ; OK l'applique à l'objet.
+// Boîte Personnaliser les polices : police des titres et du corps, parmi les polices embarquées et celles de cet ordinateur. Elle modifie une copie ; OK l'applique à l'objet.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EMBEDDED_FONTS } from '../../shared/fonts';
+import { ComboBox } from '../shell/ComboBox';
+import { fontChoices } from '../shell/font-options';
+import { useSystemFamilies } from '../system-fonts';
 import { trapFocus } from '../shell/Modal';
 import { isValidFontScheme, type FontScheme } from './scheme-gallery-model';
 
@@ -10,12 +12,13 @@ export function CustomizeFontsDialog(p: { base: FontScheme; readOnly?: boolean; 
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {   // le focus entre dans la boîte à l'ouverture et revient à l'élément précédent à la fermeture (comme Modal)
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('select')?.focus();
+    ref.current?.querySelector<HTMLElement>('input')?.focus();
     return () => before?.focus?.();
   }, []);
   const [major, setMajor] = useState(p.base.major);
   const [minor, setMinor] = useState(p.base.minor);
   const [name, setName] = useState(p.base.name);
+  const options = fontChoices([], useSystemFamilies(), t);
   const scheme: FontScheme = { name: name.trim(), major, minor };
   const valid = isValidFontScheme(scheme) && scheme.name.length <= 60;
   const keys = (e: KeyboardEvent) => {
@@ -26,10 +29,7 @@ export function CustomizeFontsDialog(p: { base: FontScheme; readOnly?: boolean; 
   const pick = (id: string, label: string, value: string, set: (v: string) => void) => (
     <label className="modal-field">
       <span>{label}</span>
-      <select data-testid={id} value={value} onChange={(e) => set(e.target.value)}>
-        {!EMBEDDED_FONTS.some((f) => f.family === value) && <option value={value}>{value}</option>}
-        {EMBEDDED_FONTS.map((f) => <option key={f.family} value={f.family}>{f.family}</option>)}
-      </select>
+      <ComboBox id={id} testId={id} label={label} value={value} options={options} onChange={set} />
     </label>
   );
   return (

@@ -2,26 +2,28 @@
 // property is read. Pure module.
 // An event property holds a macro name (`M` or `M.Sub`), an embedded macro (`{ embedded: MacroDef }`) or, from an import or a
 // later version, any other text that is kept and shown as is and does nothing (stage D). Names are invariant: stored as written.
-import { isValidObjectName, sameName } from '../field-types';
+import { isValidObjectName } from '../field-types';
 import type { Expr } from '../expr/ast';
 import { parsePythonCall } from '../python/call-text';
 import { EVENT_PROCEDURE } from '../python/code-behind';
 import { validateMacro, type MacroDef } from '../macro/model';
-import type { SectionDef, SectionKind } from './model';
+import type { SectionKind } from './model';
 
 export type EventName = 'OnOpen' | 'OnLoad' | 'OnCurrent' | 'OnClose' | 'BeforeInsert' | 'AfterInsert' | 'BeforeUpdate' | 'AfterUpdate' | 'OnDirty' | 'OnDelete'
   | 'BeforeDelConfirm' | 'AfterDelConfirm' | 'OnClick' | 'OnDblClick' | 'OnEnter' | 'OnExit' | 'OnGotFocus' | 'OnLostFocus' | 'OnChange' | 'OnNotInList' | 'OnKeyDown'
-  | 'OnNoData' | 'OnFormat' | 'OnPrint';
+  | 'OnNoData' | 'OnFormat' | 'OnPrint' | 'OnPage' | 'OnRetreat' | 'OnError'
+  | 'OnKeyUp' | 'OnKeyPress' | 'OnMouseDown' | 'OnMouseUp' | 'OnMouseMove' | 'OnMouseWheel' | 'OnTimer' | 'OnResize' | 'OnUnload' | 'OnActivate' | 'OnDeactivate' | 'OnApplyFilter' | 'OnUndo' | 'OnFilter';
 
 /** The closed list, in catalogue order. */
 export const EVENTS: readonly EventName[] = ['OnOpen', 'OnLoad', 'OnCurrent', 'OnClose', 'BeforeInsert', 'AfterInsert', 'BeforeUpdate', 'AfterUpdate', 'OnDirty',
   'OnDelete', 'BeforeDelConfirm', 'AfterDelConfirm', 'OnClick', 'OnDblClick', 'OnEnter', 'OnExit', 'OnGotFocus', 'OnLostFocus', 'OnChange', 'OnNotInList', 'OnKeyDown',
-  'OnNoData', 'OnFormat', 'OnPrint'];
+  'OnNoData', 'OnFormat', 'OnPrint', 'OnPage', 'OnRetreat', 'OnError',
+  'OnKeyUp', 'OnKeyPress', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove', 'OnMouseWheel', 'OnTimer', 'OnResize', 'OnUnload', 'OnActivate', 'OnDeactivate', 'OnApplyFilter', 'OnUndo', 'OnFilter'];
 
 /** Events whose macro can cancel what they guard (R3: OnDblClick cannot, a BaseCraft control has no default double-click action; OnKeyDown
  *  cannot either: the key has acted by the time its code runs). */
 export const CANCELLABLE: ReadonlySet<EventName> = new Set<EventName>(['OnOpen', 'BeforeInsert', 'BeforeUpdate', 'OnDirty', 'OnDelete', 'BeforeDelConfirm', 'OnExit', 'OnNoData',
-  'OnFormat', 'OnPrint']);
+  'OnFormat', 'OnPrint', 'OnUnload', 'OnApplyFilter', 'OnUndo', 'OnFilter']);
 
 /** What an event gives its code beside Cancel, as Access's event procedures get it (Python's `event`), and whether the code may change the
  *  value. `response`: 0 goes on without the message, 1 shows it (Access's acDataErrContinue / acDataErrDisplay), 2 says the text was added
@@ -29,7 +31,14 @@ export const CANCELLABLE: ReadonlySet<EventName> = new Set<EventName>(['OnOpen',
  *  `key_code`: the key as Windows numbers it; `shift`: 1 Shift + 2 Ctrl + 4 Alt. */
 export const EVENT_ARGS: Partial<Record<EventName, Readonly<Record<string, 'read' | 'write'>>>> = {
   OnNotInList: { new_data: 'read', response: 'write' }, BeforeDelConfirm: { response: 'write' }, AfterDelConfirm: { status: 'read' },
-  OnKeyDown: { key_code: 'read', shift: 'read' },
+  // KeyCode = 0 swallows the key (and its On Key Press), KeyAscii = 0 swallows the character, as Access's event procedures do
+  OnKeyDown: { key_code: 'write', shift: 'read' }, OnKeyUp: { key_code: 'write', shift: 'read' }, OnKeyPress: { key_ascii: 'write' },
+  // Button 1 left, 2 right, 4 middle; x and y in twips from the control's top left corner
+  OnMouseDown: { button: 'read', shift: 'read', x: 'read', y: 'read' }, OnMouseUp: { button: 'read', shift: 'read', x: 'read', y: 'read' }, OnMouseMove: { button: 'read', shift: 'read', x: 'read', y: 'read' },
+  OnMouseWheel: { page: 'read', count: 'read' },
+  OnApplyFilter: { apply_type: 'read' },
+  OnFilter: { filter_type: 'read' },   // 0 Filter By Form, 1 Advanced Filter/Sort (Access: acFilterByForm, acFilterAdvanced)
+  OnError: { data_err: 'read', response: 'write' },   // a report's: the error number, and whether the message shows (1) or not (0)
 };
 export type EventArgs = Record<string, string | number>;
 
@@ -71,6 +80,3 @@ export function sectionName(kind: SectionKind, groupLevel = 0): string {
   }
 }
 
-/** The index of the section called `name` (case-insensitive), -1 when there is none. */
-export const sectionByName = (sections: readonly SectionDef[], name: string): number =>
-  sections.findIndex((s) => sameName(sectionName(s.kind, s.groupLevel), name));

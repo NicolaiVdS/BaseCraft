@@ -34,8 +34,8 @@ describe('access-import report', () => {
     }
     expect(en.import.report.line.vbaSkipped).toContain('{{reason}}');
     // the rules that were there: a form, macro or module not understood, a table BaseCraft refuses, a relation
-    expect([reasonKey('moduleSkipped', 'notRead'), reasonKey('querySkipped', 'unreadable'), reasonKey('tableUnsupported', 'x'), reasonKey('relationIgnored', 'sameTable')])
-      .toEqual(['import.report.reason.design_notRead', 'import.report.reason.unreadable', 'designError.x', 'relations.error.sameTable']);
+    expect([reasonKey('moduleSkipped', 'notRead'), reasonKey('querySkipped', 'unreadable'), reasonKey('tableUnsupported', 'x'), reasonKey('relationIgnored', 'typesMismatch')])
+      .toEqual(['import.report.reason.design_notRead', 'import.report.reason.unreadable', 'designError.x', 'relations.error.typesMismatch']);
   });
   it('reportText: a structureNotRead line with an object has its own text, the one without keeps the general one', () => {
     const text = reportText({ source: 'Ventes.accdb', lines: [{ code: 'structureNotRead', object: 'Commandes' }, { code: 'structureNotRead' }] }, t);

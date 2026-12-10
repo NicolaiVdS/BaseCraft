@@ -92,7 +92,8 @@ test('F5a: five new chart types drawn on a form, two copied to a report, doughnu
       await expect(marks(page, `Graphique${i + 1}`).first()).toBeVisible();
     }
     const svg = (n: number) => cur(page).getByTestId(`ctl-Graphique${n}`).locator('svg').first();
-    for (const n of [1, 2]) for (const name of ['Dupont', 'Durand', 'Martin']) await expect(svg(n)).toContainText(name);   // une part par client
+    // a small ring writes its percents only (the names are in its legend when it fits, else in the tooltip): une part par client
+    for (const n of [1, 2]) await expect.poll(async () => ((await svg(n).textContent()) ?? '').match(/\d+%/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
     for (const name of ['Payée', 'Ouverte']) await expect(svg(3)).toContainText(name);   // un étage par statut
     await expect.poll(() => marks(page, 'Graphique4').count()).toBeGreaterThanOrEqual(4);   // un point par ligne (+ la pastille de légende)
     await expect.poll(() => marks(page, 'Graphique5').count()).toBeGreaterThanOrEqual(4);   // une bulle par ligne (+ la pastille de légende)
@@ -156,7 +157,7 @@ test('F5a: five new chart types drawn on a form, two copied to a report, doughnu
     await page.getByTestId('nav-item-form-Fiche').dblclick();
     await expect(page.getByTestId('form-run')).toBeVisible();
     const run = (n: string) => page.getByTestId(`form-ctl-${n}`).filter({ visible: true });
-    for (const name of ['Dupont', 'Durand', 'Martin']) await expect(run('Graphique1').locator('svg').first()).toContainText(name);
+    await expect.poll(async () => ((await run('Graphique1').locator('svg').first().textContent()) ?? '').match(/\d+%/g)?.length ?? 0).toBeGreaterThanOrEqual(3);   // a small ring: its percents
     await expect.poll(() => run('Graphique5').locator('svg path[fill^="#"]').count()).toBeGreaterThanOrEqual(4);
     const txt = run('Graphique4').getByTestId('chart-empty');
     await expect(txt).toBeVisible();

@@ -20,6 +20,7 @@ import type { ExportDesign, ExportQuery } from '../../shared/access-export';
 import type { BackEndPlan } from '../../shared/access-import';
 import { backEndPlan } from '../ipc-validate';
 import { backEndInfo, setBackEndPlan, takeBackEndPlan, withLocated } from './access-backend';
+import { resolveBackEnd } from './access-links';
 import { accessRelations, importAccess } from './access-import';
 
 const FIX = join(__dirname, '../../../tests/fixtures/access');
@@ -68,10 +69,28 @@ describe('backEndInfo (what the wizard lists)', () => {
   });
 });
 
+describe('a back-end the file stores on another computer', () => {
+  const unc = '\\\\198.51.100.7\\share\\back.accdb';
+  it.skipIf(process.platform !== 'win32')('is not looked up before the user locates it, and the wizard says so', () => {
+    const asked: string[] = [];
+    const exists = (p: string) => { asked.push(p); return false; };
+    const info = backEndInfo(frontReader([link('A', unc, 'Clients')]), importedFile, () => {}, exists);
+    expect(info).toEqual([{ stored: unc, name: 'back.accdb', tables: 1, remote: true }]);
+    expect(asked).toEqual([join(tmp, 'back.accdb')]); // only the place beside the picked file, never the share
+  });
+  it.skipIf(process.platform !== 'win32')('is looked up once the user located it (a path the dialog gave)', () => {
+    const asked: string[] = [];
+    const [t] = withLocated([{ name: 'A', kind: 'access', database: unc, foreign: 'Clients' }], { [unc]: unc });
+    expect(t).toMatchObject({ followed: true });
+    expect(resolveBackEnd(unc, importedFile, (p) => { asked.push(p); return true; }, true)).toBe(unc);
+    expect(asked).toEqual([unc]);
+  });
+});
+
 describe('withLocated', () => {
   it('replaces the stored path of the Access links the user located, nothing else', () => {
     const linked = [{ name: 'A', kind: 'access' as const, database: 'X:\\a.accdb', foreign: 'T' }, { name: 'B', kind: 'access' as const, database: 'X:\\b.accdb', foreign: 'T' }, { name: 'O', kind: 'other' as const }];
-    expect(withLocated(linked, { 'X:\\a.accdb': 'C:\\here\\a.accdb' })).toEqual([{ ...linked[0], database: 'C:\\here\\a.accdb' }, linked[1], linked[2]]);
+    expect(withLocated(linked, { 'X:\\a.accdb': 'C:\\here\\a.accdb' })).toEqual([{ ...linked[0], database: 'C:\\here\\a.accdb', followed: true }, linked[1], linked[2]]); // followed: the user chose that path
     expect(Object.hasOwn({}, 'toString')).toBe(false); // a stored path such as __proto__ or toString is never a located one
     expect(withLocated([{ name: 'A', kind: 'access' as const, database: 'toString', foreign: 'T' }], {})[0]).toMatchObject({ database: 'toString' });
   });

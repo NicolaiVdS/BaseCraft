@@ -96,6 +96,16 @@ export function datasheetColumns(doc: DesignDoc, info: SourceInfo): SheetColumn[
 }
 
 /** The definition with each named control's ColumnWidth set to its dragged width (px -> twips); the same doc when nothing changes. */
+/** The Datasheet-view columns in the order given: each named control gets Column Order 1, 2, … (as Access's object model counts them). */
+export function withColumnOrder(doc: DesignDoc, order: readonly string[]): DesignDoc {
+  const map = (cs: ControlDef[]): ControlDef[] => cs.map((c) => {
+    const at = order.indexOf(c.name);
+    const kids = c.children && map(c.children);
+    return at < 0 && !kids ? c : { ...c, props: at < 0 ? c.props : { ...c.props, ColumnOrder: at + 1 }, ...(kids ? { children: kids } : {}) };
+  });
+  return { ...doc, sections: doc.sections.map((s) => ({ ...s, controls: map(s.controls) })) };
+}
+
 export function withColumnWidths(doc: DesignDoc, widths: Record<string, number>): DesignDoc {
   let changed = false;
   const map = (cs: ControlDef[]): ControlDef[] => cs.map((c) => {

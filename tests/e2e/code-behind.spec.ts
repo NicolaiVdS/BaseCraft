@@ -80,7 +80,8 @@ const modules = (page: Page) => page.evaluate(() => (window as unknown as { base
 const nav = async (page: Page, item: string, cmd: string, name?: string) => {
   await page.getByTestId(item).click({ button: 'right' })
   await page.getByTestId(`nav-menu-${cmd}`).click()
-  if (name !== undefined) { await page.getByTestId('modal-input').fill(name); await page.getByTestId('modal-btn-ok').click() }
+  if (name === undefined) return
+  if (cmd === 'rename') { await page.getByTestId('nav-rename').fill(name); await page.keyboard.press('Enter') } else { await page.getByTestId('modal-input').fill(name); await page.getByTestId('modal-btn-ok').click() }
 }
 
 test('the module follows its form: rename, copy, delete; a name giving the same module is refused', async () => {

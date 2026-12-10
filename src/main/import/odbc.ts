@@ -10,14 +10,15 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { SqlValue } from '../../shared/coerce';
 import { defaultProps, type FieldProps } from '../../shared/field-types';
 import type { NativeResult } from '../connectors/connector';
-import { defaultSpec, sanitizeName, type ImportField, type ImportFieldType, type ImportPlan, type ImportResult } from '../../shared/import-text';
+import { defaultSpec, plainNumber, sanitizeName, type ImportField, type ImportFieldType, type ImportPlan, type ImportResult } from '../../shared/import-text';
 import type { LocaleInfo } from '../../shared/locale-format';
 import type { OdbcRequest } from '../../shared/odbc';
 import { powershellPath } from './access-export';
 import { runImport, type ImportSource, type ImportTexts } from './text-import';
 import type { Rec } from './text-parse';
 
-export type OdbcKind = 'int' | 'float' | 'bool' | 'date' | 'text' | 'longText' | 'other';
+export { plainNumber };
+export type OdbcKind = 'int' | 'float' | 'decimal' | 'bool' | 'date' | 'text' | 'longText' | 'other';
 export interface OdbcTable { name: string; schema: string }
 export interface OdbcColumn { name: string; kind: OdbcKind; size: number }
 export interface OdbcRunner {
@@ -38,6 +39,13 @@ const value = (v: string): string => (/[;{}=]|^\s|\s$/.test(v) ? `{${v.replace(/
 export function connectionString(r: OdbcRequest): string {
   const base = r.dsn !== '' ? `DSN=${value(r.dsn)}` : r.connection.replace(/[;\s]+$/, '');
   return [base, r.user && `UID=${value(r.user)}`, r.password && `PWD=${value(r.password)}`].filter(Boolean).join(';');
+}
+/** The connection a runner opens: a PostgreSQL driver gives a timestamptz in the session's zone (the server's by default), so the session is
+ *  set to the workstation's zone, as the native link does and as Access shows the hour. Never stored: the stored string stays as typed. */
+export function zoned(connection: string): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return /PostgreSQL/i.test(connection) && !/ConnSettings\s*=/i.test(connection) && /^[A-Za-z_+\-/0-9]+$/.test(zone)
+    ? `${connection.replace(/[;\s]+$/, '')};ConnSettings={SET TIME ZONE '${zone}'}` : connection;
 }
 /** What a source is called in messages: its DSN, or its string without any login. */
 export const odbcLabel = (r: OdbcRequest): string =>
@@ -108,7 +116,7 @@ function run(file: string, args: string[], input: string, connection: string, op
 /** Windows: resources/odbc.ps1 (`script`: its path). One JSON value per output line. */
 export function powershellRunner(script: string): OdbcRunner {
   const call = async (req: object, connection: string, opts?: OdbcExecOptions): Promise<unknown[]> =>
-    (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify(req)}\n`, connection, opts))
+    (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify(connection ? { ...req, connection: zoned(connection) } : req)}\n`, connection, opts))
       .split(/\r?\n/).filter((l) => l !== '').map((l) => JSON.parse(l) as unknown);
   return {
     dsns: async () => (await call({ op: 'dsns' }, ''))[0] as string[],
@@ -118,7 +126,7 @@ export function powershellRunner(script: string): OdbcRunner {
       return { columns: (head as { columns: OdbcColumn[] }).columns, rows: rows as (string | null)[][] };
     },
     exec: async (connection, sql, opts = {}) => {
-      const out = (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify({ op: 'exec', connection, sql })}\n`, connection, opts))
+      const out = (await run(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], `${JSON.stringify({ op: 'exec', connection: zoned(connection), sql })}\n`, connection, opts))
         .split(/\r?\n/).filter((l) => l !== '').map((l) => JSON.parse(l) as unknown);
       const tail = out.pop() as { affected: number };
       const [head, ...rows] = out;
@@ -132,7 +140,8 @@ const SEP = '\x1f';
 /** An ODBC SQL data type (sql.h, sqlext.h) as a kind. */
 export function kindOfSqlType(type: number, size: number): OdbcKind {
   if ([-6, 4, 5].includes(type)) return 'int';
-  if ([-5, 2, 3, 6, 7, 8].includes(type)) return 'float';
+  if ([2, 3].includes(type)) return 'decimal';
+  if ([-5, 6, 7, 8].includes(type)) return 'float';
   if (type === -7) return 'bool';
   if ([9, 10, 11, 91, 92, 93].includes(type)) return 'date';
   if ([1, 12, -8, -9, -11].includes(type)) return size > 0 && size <= 255 ? 'text' : 'longText';
@@ -188,23 +197,41 @@ export function isqlRunner(): OdbcRunner {
 export const defaultRunner = (script: string): OdbcRunner => (process.platform === 'win32' ? powershellRunner(script) : isqlRunner());
 
 // --- import ---
-const FIELD: Record<Exclude<OdbcKind, 'other'>, ImportFieldType> = { int: 'longInteger', float: 'double', bool: 'yesNo', date: 'dateTime', text: 'shortText', longText: 'longText' };
-/** A table's columns as import fields (BaseCraft names; a column of a kind BaseCraft cannot hold is skipped and named). */
-export function odbcFields(columns: OdbcColumn[]): { fields: ImportField[]; skipped: string[] } {
+const FIELD: Record<Exclude<OdbcKind, 'other'>, ImportFieldType> = { int: 'longInteger', float: 'double', decimal: 'double', bool: 'yesNo', date: 'dateTime', text: 'shortText', longText: 'longText' };
+/** A table's columns as import fields (BaseCraft names; a column of a kind BaseCraft cannot hold is skipped and named). With the
+ *  `rows` read, the type is the one that keeps every value: an integer beyond 32 bits is a Double, one beyond 15 digits (a double
+ *  would round it) and a text longer than its declared size are kept whole, never clipped. */
+export function odbcFields(columns: OdbcColumn[], rows: (string | null)[][] = []): { fields: ImportField[]; skipped: string[] } {
   const used: string[] = [];
   const fields = columns.map((c, i): ImportField => {
     const base = sanitizeName(c.name, `Field${i + 1}`);
     let name = base;
     for (let k = 2; used.some((u) => u.toLowerCase() === name.toLowerCase()); k++) name = `${base}_${k}`;
     used.push(name);
-    return c.kind === 'other' ? { name, type: 'shortText', indexed: 'no', skip: true }
-      : { name, type: FIELD[c.kind], indexed: 'no', skip: false, ...(c.kind === 'text' ? { size: Math.min(255, Math.max(1, c.size)) } : {}) };
+    if (c.kind === 'other') return { name, type: 'shortText', indexed: 'no', skip: true };
+    const f: ImportField = { name, type: FIELD[c.kind], indexed: 'no', skip: false, ...(c.kind === 'text' ? { size: Math.min(255, Math.max(1, c.size)) } : {}) };
+    let widest = 0; let big = false; let digits = 0;
+    for (const r of rows) {
+      const v = r[i];
+      if (v == null) continue;
+      widest = Math.max(widest, [...v].length);
+      if (c.kind === 'decimal' && v.replace(/^[-+]/, '').replace('.', '').replace(/^0+/, '').length > 15) digits = Math.max(digits, v.length); // a double keeps 15 digits: more is kept whole as text
+      if (c.kind === 'int' || c.kind === 'float') {
+        if (c.kind === 'int' && Math.abs(Number(v)) > 2147483647) big = true;
+        if (/^-?\d{16,}$/.test(v)) digits = Math.max(digits, v.length);
+      }
+    }
+    if (digits) return { ...f, type: 'shortText', size: Math.min(255, digits) };
+    if (big) return { ...f, type: 'double' };
+    if (c.kind === 'text' && widest > (f.size ?? 255)) return widest > 255 ? { name, type: 'longText', indexed: 'no', skip: false } : { ...f, size: widest };
+    return f;
   });
   return { fields, skipped: columns.filter((c) => c.kind === 'other').map((c) => c.name) };
 }
-const source = (rows: (string | null)[][]): ImportSource => ({
+const source = (rows: (string | null)[][], floats: boolean[]): ImportSource => ({
   size: rows.length,
-  records: function* (progress) { for (let i = 0; i < rows.length; i++) { progress?.(i + 1, rows.length); yield Object.assign(rows[i]!.map((v) => v ?? ''), { line: i + 1 }) as Rec; } },
+  exact: true, // the source is exact: its texts keep every space
+  records: function* (progress) { for (let i = 0; i < rows.length; i++) { progress?.(i + 1, rows.length); yield Object.assign(rows[i]!.map((v, k) => (v === null ? '' : floats[k] ? plainNumber(v) : v)), { line: i + 1 }) as Rec; } },
 });
 /** D1: texts of the in-memory copy of a link's tables: its error table is never shown. */
 export const CACHE_TEXTS: ImportTexts = { fieldPrefix: 'Field', idName: 'ID', errorSuffix: '_ImportErrors', errorFields: { error: 'Error', field: 'Field', line: 'Line' },
@@ -213,17 +240,17 @@ export const CACHE_TEXTS: ImportTexts = { fieldPrefix: 'Field', idName: 'ID', er
 export async function importOdbcTable(db: DatabaseSync, runner: OdbcRunner, connection: string, t: OdbcTable, name: string, info: LocaleInfo, texts: ImportTexts,
   tick: (done: number, total: number) => Promise<void>): Promise<{ result: ImportResult; rows: number; skipped: string[] }> {
   const { columns, rows } = await runner.read(connection, t);
-  const { fields, skipped } = odbcFields(columns);
+  const { fields, skipped } = odbcFields(columns, rows);
   const spec = { ...defaultSpec(info), hasHeader: false, dateOrder: 'YMD' as const, dateSep: '-', thousandsSep: '', fields };
   const plan: ImportPlan = { spec, target: { kind: 'new', table: name, primaryKey: { kind: 'none' } } };
-  return { result: await runImport(db, source(rows), plan, info, texts, tick), rows: rows.length, skipped };
+  return { result: await runImport(db, source(rows, columns.map((c) => c.kind === 'float' || c.kind === 'decimal')), plan, info, texts, tick), rows: rows.length, skipped };
 }
 
 // --- pass-through (an ODBC source's own SQL) ---
 const propsOf = (c: OdbcColumn): FieldProps => {
   switch (c.kind) {
     case 'int': return defaultProps('number');
-    case 'float': return { ...defaultProps('number'), numberSize: 'double' };
+    case 'float': case 'decimal': return { ...defaultProps('number'), numberSize: 'double' };
     case 'bool': return defaultProps('yesNo');
     case 'date': return defaultProps('dateTime');
     case 'text': return { ...defaultProps('shortText'), size: Math.min(255, Math.max(1, c.size)) };
@@ -232,7 +259,7 @@ const propsOf = (c: OdbcColumn): FieldProps => {
 };
 const valueOf = (c: OdbcColumn, v: string | null): SqlValue => {
   if (v === null || c.kind === 'other') return null;
-  if (c.kind === 'int' || c.kind === 'float') { const n = Number(v); return Number.isFinite(n) ? n : null; }
+  if (c.kind === 'int' || c.kind === 'float' || c.kind === 'decimal') { const n = Number(v); return Number.isFinite(n) ? n : null; }
   return c.kind === 'bool' ? (v === '1' ? 1 : 0) : v;
 };
 /** A pass-through's result as the server connectors give it (stored form), column types mapped as the ODBC import maps them. */

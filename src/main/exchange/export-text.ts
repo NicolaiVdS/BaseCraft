@@ -2,7 +2,7 @@
 // écrite dans `<fichier>.bc-tmp` puis renommée sur le fichier (un fichier existant n'est remplacé qu'une fois le nouveau complet).
 import { open, type FileHandle } from 'node:fs/promises';
 import type { ExportResult, ExportTextSpec } from '../../shared/exchange';
-import { csvRecord, encodeText, exportCell, isTextField, type CellTexts } from '../../shared/export-format';
+import { csvRecord, encodeText, exportCell, guardText, isTextField, type CellTexts } from '../../shared/export-format';
 import type { SourceField, SourcePage } from '../../shared/record-source';
 import { viaTemp, writeFailed } from './atomic-file';
 
@@ -35,7 +35,7 @@ export async function writeTextExport(x: TextExport): Promise<ExportResult> {
     try {
       try { handle = await open(tmp, 'w'); } catch (e) { throw writeFailed(e); }
       if (spec.hasHeader) {
-        const r = csvRecord(fields.map((f) => f.name), fields.map(() => true), spec);
+        const r = csvRecord(fields.map((f) => guardText(f.name, x.texts)), fields.map(() => true), spec, x.texts);
         if (r.ambiguous) ambiguous++;
         await put(r.line + '\r\n');
       } else await put('');
@@ -45,7 +45,7 @@ export async function writeTextExport(x: TextExport): Promise<ExportResult> {
         if (rows === 0) total = page.total;
         let text = '';
         for (const row of page.rows) {
-          const r = csvRecord(fields.map((f, i) => exportCell(row[i] ?? null, f, x.texts)), quoted, spec);
+          const r = csvRecord(fields.map((f, i) => exportCell(row[i] ?? null, f, x.texts)), quoted, spec, x.texts);
           if (r.ambiguous) ambiguous++;
           text += r.line + '\r\n';
         }

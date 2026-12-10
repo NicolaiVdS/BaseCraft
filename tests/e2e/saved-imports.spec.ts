@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ test('Saved Imports: the steps of a text import are kept, then run again on the 
   const { app, page } = await launchApp({ args: [seedBase('saved-imports')], env: { BASECRAFT_E2E_IMPORT_PATH: csv } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importText').click();
+    await clickDataSource(page, 'cmd-importText');
     await page.getByTestId('import-browse').click();
     await expect(page.getByTestId('import-path')).toHaveValue(csv);
     await page.getByTestId('import-btn-next').click();

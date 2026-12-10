@@ -6,7 +6,9 @@ import { nameErrorKey } from '../shell/name-error';
 import type { AppDispatch } from '../shell/nav-menu';
 import type { DocKind } from '../state/app-state';
 import { askPaste, type PasteMode } from './PasteDialog';
-import { getClip, setClip, type ObjectClip } from './object-clipboard';
+import { getClip, getForeign, setClip, type ObjectClip } from './object-clipboard';
+import { importObjects } from './CopyObjectsDialog';
+import { pasteMany } from './paste-many';
 
 export type { PasteMode };
 export interface PasteNames { tables: string[]; queries: string[]; forms: string[]; reports: string[]; macros: string[] }
@@ -68,8 +70,15 @@ export async function runPaste(env: { modal: ModalApi; dispatch: AppDispatch }, 
 
 /** Paste (menu, ribbon, Ctrl+V): asks for the name and mode, then pastes the clip, whatever object was right-clicked. */
 export async function pasteClip(env: { modal: ModalApi; dispatch: AppDispatch }): Promise<void> {
+  const other = getForeign();
+  // copied in another window (another base) after this window's own clip: the import window opens on that base with the object ticked
+  if (other && (other.kind === 'table' || other.kind === 'query' || other.kind === 'form' || other.kind === 'report' || other.kind === 'macro' || other.kind === 'module')) {
+    await importObjects(env, { path: other.path, pick: { kind: other.kind, name: other.name } });
+    return;
+  }
   const clip = getClip();
   if (!clip) return;
+  if (clip.items) return pasteMany(env, clip);
   const choice = await askPaste(env.modal, clip, await pasteNames());
   if (choice) await runPaste(env, clip, choice);
 }

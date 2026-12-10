@@ -10,7 +10,7 @@ import { makeA6Xlsx } from '../../../tests/e2e/fixtures/make-a6-xlsx';
 import { createBaseFile, openBaseFile } from '../db/file-format';
 import { tableDesign } from '../db/schema';
 import { runImport, type ImportTexts } from '../import/text-import';
-import { cellText, excelSource, previewExcel, readSheet } from './excel-read';
+import { cellText, checkSheetWidth, excelSource, previewExcel, readSheet } from './excel-read';
 
 const fr = localeInfo('fr-FR');
 const texts: ImportTexts = {
@@ -61,10 +61,10 @@ describe('excel import', () => {
 
   it('imports with types, error log and row numbers', async () => {
     const res = await importSheet('Clients');
-    expect(res).toMatchObject({ ok: true, imported: 4, errors: 1 });
+    expect(res).toMatchObject({ ok: true, imported: 5, errors: 1, read: 5, refused: 0, changed: 1 }) // the row of the bad Montant stays, empty;
     expect(design('Clients').fields.slice(1).map((f) => f.props.type)).toEqual(['shortText', 'shortText', 'number', 'dateTime', 'dateTime']);
     expect(rows('Clients')[0]).toEqual(['Dupont', '01000', 12.5, '2026-10-23 00:00:00', '2026-10-23 09:05:00']);
-    expect(rows('Clients').map((r) => r[2])).toEqual([12.5, 7, 25, 3]); // the formula gives its cached value
+    expect(rows('Clients').map((r) => r[2])).toEqual([12.5, 7, null, 25, 3]); // the formula gives its cached value; a Montant that is no number stays empty
     expect(Object.values(db.prepare('SELECT * FROM "Clients_ErreursImportation"').get()!)).toEqual([expect.any(String), 'Montant', 5]);
   });
 
@@ -86,5 +86,12 @@ describe('excel import', () => {
     const bad = path.join(dir, 'bad.xlsx');
     fs.writeFileSync(bad, 'not a zip');
     await expect(readSheet(bad, null)).rejects.toThrow('bc:excelUnsupported');
+  });
+});
+
+describe('sheet width', () => {
+  it('1,999 columns pass; one more is refused with our own code before anything starts', () => {
+    expect(() => checkSheetWidth([new Array(1999).fill('')])).not.toThrow();
+    expect(() => checkSheetWidth([['a'], new Array(2000).fill('')])).toThrow('bc:tooManyColumns|1999|2000');
   });
 });

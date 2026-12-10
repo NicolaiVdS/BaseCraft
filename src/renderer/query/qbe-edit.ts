@@ -20,7 +20,7 @@ export type QbeAction =
   | { type: 'moveColumn'; from: number; to: number } | { type: 'setTotals'; on: boolean } | { type: 'setKind'; kind: QbeKind; target?: string }
   // Task 9: Insert / Delete Rows (a criteria row, in every column); the query's properties (null: Top Values All)
   | { type: 'insertRow'; at: number } | { type: 'deleteRow'; at: number }
-  | { type: 'setProps'; top?: QbeDesign['top'] | null; distinct?: boolean; outputAll?: boolean; params?: ParamDecl[]; headings?: string[] /* [] : no IN */ };
+  | { type: 'setProps'; top?: QbeDesign['top'] | null; distinct?: boolean; distinctRow?: boolean; outputAll?: boolean; params?: ParamDecl[]; headings?: string[] /* [] : no IN */ };
 export type QbeRow = 'field' | 'table' | 'total' | 'sort' | 'show' | `criteria${number}` | 'appendTo' | 'updateTo' | 'deleteRole' | 'crosstab';
 
 /** A grid column; `uid` (given by the reducer) keeps a column's identity when columns move (React keys, cell errors). */
@@ -45,11 +45,16 @@ export function defaultJoins(tables: QbeDesign['tables'], added: string, relatio
   const kind = (r: Relation): JoinKind => (r.joinType === 2 ? 'left' : r.joinType === 3 ? 'right' : 'inner');
   const out: QbeJoin[] = [];
   for (const r of relations) {
+    let selfDone = false;
     for (const b of tables) {
       const other = aliasOf(b);
       if (sameName(other, alias)) continue;
       const pairs = r.parentFields.map((p, i) => [p, r.childFields[i]] as const);
-      if (sameName(r.parentTable, added) && sameName(r.childTable, b.name)) {
+      if (sameName(r.parentTable, r.childTable)) {   // a table related to itself: its first box is the parent, the copy added the child (the Relationships window's way); one join, not one per box
+        if (!sameName(r.parentTable, added) || !sameName(b.name, added) || selfDone) continue;
+        selfDone = true;
+        for (const [p, c] of pairs) out.push({ l: other, lField: p, r: alias, rField: c, kind: kind(r) });
+      } else if (sameName(r.parentTable, added) && sameName(r.childTable, b.name)) {
         for (const [p, c] of pairs) out.push({ l: alias, lField: p, r: other, rField: c, kind: kind(r) });
       } else if (sameName(r.childTable, added) && sameName(r.parentTable, b.name)) {
         for (const [p, c] of pairs) out.push({ l: other, lField: p, r: alias, rField: c, kind: kind(r) });
@@ -184,7 +189,7 @@ export function qbeReducer(d: QbeDesign, a: QbeAction): QbeDesign {
       const at = a.at ?? (cols.findIndex((c) => c.field.trim() === '') + 1 || cols.length + 1) - 1;
       const star = a.field === '*';
       const col: GridColumn = {
-        ...blank(d, nextUid(cols)), field: star ? '*' : bracket(a.field), table: a.table,
+        ...blank(d, nextUid(cols)), field: star ? '*' : valueOf(a.field) ?? bracket(a.field), table: a.table,
         ...(d.kind === 'delete' && { deleteRole: star ? 'from' as const : 'where' as const }),
       };
       const list = [...cols];
@@ -241,7 +246,9 @@ export function qbeReducer(d: QbeDesign, a: QbeAction): QbeDesign {
     case 'setProps': {
       const { top: _t, ...rest } = d;
       let out: QbeDesign = a.top === undefined ? d : a.top === null ? rest : { ...d, top: a.top };
-      if (a.distinct !== undefined) out = { ...out, distinct: a.distinct };
+      // Unique Values and Unique Records exclude each other (Access: setting one to Yes sets the other to No)
+      if (a.distinct !== undefined) { const { distinctRow: _r, ...no } = out; out = a.distinct ? { ...no, distinct: true } : { ...out, distinct: false }; }
+      if (a.distinctRow !== undefined) { const { distinctRow: _r, ...no } = out; out = a.distinctRow ? { ...no, distinct: false, distinctRow: true } : no; }
       if (a.params) out = { ...out, params: a.params };
       if (a.headings) { const { headings: _h, ...noIn } = out; out = a.headings.length ? { ...out, headings: a.headings } : noIn; }
       if (a.outputAll !== undefined && a.outputAll !== outputAll(out)) {
@@ -291,6 +298,8 @@ export const headingsText = (headings: string[], ctx: DisplayContext): string =>
 /** A Field cell's entry (canonical), as Access fills the Table row: a field qualified by a box, or `T.*`, goes to that box; a
  *  bare field to the column's box when it has it, else to the first box that has it; anything else (an expression, a
  *  parameter, an unknown box) stays as typed, without a table. */
+/** The field list's `Couleurs.Value` (one value of a multivalued field) as the grid's cell `[Couleurs].[Value]`; undefined for any other name. */
+const valueOf = (name: string): string | undefined => { const m = /^(.+)\.Value$/.exec(name); return m ? `${bracket(m[1]!)}.${bracket('Value')}` : undefined; };
 export function fieldEntry(canonical: string, boxes: { alias: string; fields: string[] }[], table?: string): { field: string; table?: string } {
   const { alias, expr } = splitAlias(canonical);
   const star = /^\s*(?:\[((?:[^\]]|\]\])*)\]\.)?\*\s*$/.exec(expr);
@@ -302,9 +311,16 @@ export function fieldEntry(canonical: string, boxes: { alias: string; fields: st
   try { e = parseCanonical(expr, QUERY_PARSE); } catch { return { field: canonical }; } // the cell's own check reports it
   if (e.k !== 'id') return { field: canonical };
   const has = (b: { alias: string; fields: string[] }) => b.fields.some((f) => sameName(f, e.name));
+  // `[Couleurs].[Value]` where no box is called Couleurs: one value of the multivalued field Couleurs of the column's box, else of the one box that has it
+  if (!e.value && e.table !== undefined && sameName(e.name, 'Value') && !boxes.some((b) => sameName(b.alias, e.table!))) {
+    const field = e.table;
+    const owner = (b: { alias: string; fields: string[] }) => b.fields.some((f) => sameName(f, field));
+    const vb = boxes.find((b) => table !== undefined && sameName(b.alias, table) && owner(b)) ?? boxes.find(owner);
+    if (vb) return { field: named(alias, `${bracket(field)}.${bracket('Value')}`), table: vb.alias };
+  }
   const box = e.table !== undefined ? boxes.find((b) => sameName(b.alias, e.table!))
     : boxes.find((b) => table !== undefined && sameName(b.alias, table) && has(b)) ?? boxes.find(has);
-  return box ? { field: named(alias, bracket(e.name)), table: box.alias } : { field: canonical };
+  return box ? { field: named(alias, `${bracket(e.name)}${e.value ? `.${bracket('Value')}` : ''}`), table: box.alias } : { field: canonical };
 }
 
 /** The grid's rows for a kind, as Access shows them: Field, Table, Total (Totals), then Sort and Show (Select, Make-Table),

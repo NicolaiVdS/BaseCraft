@@ -1,5 +1,6 @@
 // Server migration (C7): the front-end's local tables read into engine-neutral plan entries (R2, R3, R5, R6, R7, R8). Reads only;
 // each connector's ddl.ts writes its SQL from these entries.
+import { keySpecs } from '../db/text-keys';
 import type { DatabaseSync } from 'node:sqlite';
 import { CANON, coerce, toDecimal } from '../../shared/coerce';
 import type { Expr } from '../../shared/expr/ast';
@@ -58,6 +59,7 @@ export function migrationPlan(db: DatabaseSync, schema: string, limits: NameLimi
       return lit ? { name: fd.name, props: fd.props, default: lit } : { name: fd.name, props: fd.props };
     });
     if (d.validationRule) frontEndOnly.push({ table: d.name, what: 'tableRule' });
+    for (const k of keySpecs(d)) frontEndOnly.push({ table: d.name, field: k.fields.join(' + '), what: 'textKey' }); // the server compares texts its own way
     const soleKey = key.length === 1 ? key[0] : undefined;
     const indexes: ServerIndex[] = [
       ...d.fields.filter((x) => x.props.indexed !== 'no' && x.name !== soleKey).map((x) => ({

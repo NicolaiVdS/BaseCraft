@@ -15,12 +15,17 @@ import { isCommentedVba } from '../../shared/vba/commented';
 import { api } from '../bridge';
 import { parseFormDoc } from '../form/form-def';
 import type { DocViewProps } from '../shell/DocumentTabs';
+import { useSaveGate } from '../shell/save-gate';
 import { errorMessage, useErrorDialog, useModal } from '../shell/Modal';
 import { registerCommands, registerCommandStates, registerModeGuard } from '../shell/ribbon-model';
 import { convertCommentedModule } from './convert-vba-run';
 import { basecraftCompletions, typedWordOk, type CompletionCatalog } from './completions';
 import { functionClashes } from './function-index';
-import { pythonHost } from './python-host';
+import { ModuleFindBody } from './ModuleFindDialog';
+import { procedureAt, procedures, type Procedure } from './module-search';
+import { pythonErrorText, showPythonError } from './PythonErrorDialog';
+import { PythonError, pythonHost } from './python-host';
+import { moduleSavedByUser } from '../designer/code-module';
 import './module-editor.css';
 
 type SyntaxError = { line: number; col: number; message: string; text?: string };   // text: a runtime error, already worded (R10)
@@ -106,20 +111,22 @@ export function ModuleEditorView(p: DocViewProps) {
   return source === null ? <div className="module-editor" /> : <ModuleEditor {...p} initial={source.source} vba={source.vba} />;
 }
 
-function ModuleEditor({ tab, readOnly, dispatch, initial, vba }: DocViewProps & { initial: string; vba?: ModuleDef['vba'] }) {
+function ModuleEditor({ tab, tabs, readOnly, dispatch, initial, vba }: DocViewProps & { initial: string; vba?: ModuleDef['vba'] }) {
   const { t } = useTranslation();
   const modal = useModal();
   const showError = useErrorDialog();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const dirty = useRef(false);
-  const busy = useRef<Promise<unknown> | null>(null);   // the save under way
   const [error, setError] = useState<SyntaxError | null>(null);
   const vbaRef = useRef(vba);   // the original VBA kept in the module: Convert VBA to Python replaces it
   const [commented, setCommented] = useState(() => isCommentedVba(initial) !== null);   // the text is the untouched imported VBA
   const [warnings, setWarnings] = useState<string[]>([]);   // R12: after a save, exports named like another module's or a built-in's
-  const live = useRef({ tab, readOnly });
-  live.current = { tab, readOnly };
+  const live = useRef<{ tab: typeof tab; readOnly: boolean; run?: () => Promise<void> }>({ tab, readOnly });
+  live.current = { ...live.current, tab, readOnly };
+  const [running, setRunning] = useState(false);
+  const [procs, setProcs] = useState<Procedure[]>([]);
+  const [here, setHere] = useState('');
 
   const markDirty = (v: boolean) => { dirty.current = v; void dispatch({ type: 'setDirty', id: live.current.tab.id, dirty: v }); };
 
@@ -130,6 +137,7 @@ function ModuleEditor({ tab, readOnly, dispatch, initial, vba }: DocViewProps & 
       extensions: [// before basicSetup: same precedence, the first binding wins (Enter must see the list before it accepts)
       Prec.highest(keymap.of([
         { key: 'Tab', run: acceptCompletion },
+        { key: 'F5', run: () => { void live.current.run?.(); return true; } },   // Run, as the VBA editor's
         { key: 'Ctrl-Space', run: () => { listMode.explicit = true; return false; } },
         { key: 'ArrowDown', run: () => { listMode.moved = true; return false; } }, { key: 'ArrowUp', run: () => { listMode.moved = true; return false; } },
         // D2: a list opened by typing a word (not after a dot or a quote, not Ctrl+Space) leaves Enter to the new line until an arrow key moves into it
@@ -139,12 +147,20 @@ function ModuleEditor({ tab, readOnly, dispatch, initial, vba }: DocViewProps & 
           return false;
         } }])),
       basicSetup, py, py.language.data.of({ autocomplete: completionSource() }), indentUnit.of('    '), errorLine, EditorView.editable.of(!readOnly),
+        EditorView.updateListener.of((u) => {
+          if (u.docChanged || u.selectionSet || u.transactions.length === 0) {   // the list of procedures above the editor, and the one the caret is in
+            const text = u.state.doc.toString();
+            setProcs((old) => { const next = procedures(text); return JSON.stringify(next) === JSON.stringify(old) ? old : next; });
+            setHere(procedureAt(text, u.state.selection.main.head)?.name ?? '');
+          }
+        }),
         EditorView.updateListener.of((u) => { if (u.docChanged) { markDirty(true); setCommented(isCommentedVba(u.state.doc.toString()) !== null); } if (completionStatus(u.state) === null) listMode.explicit = listMode.moved = false; }),
         // CodeMirror closes the list on blur only once it is shown: a list still being computed (the catalog is read from the base)
         // opened afterwards, over a dialog (the save's name), and took its clicks. Out of focus, no list.
         EditorView.updateListener.of((u) => { if (!u.view.hasFocus && completionStatus(u.state) !== null) setTimeout(() => closeCompletion(u.view)); })],
     });
     view.current = ev;
+    setProcs(procedures(initial));
     return () => { ev.destroy(); void dispatch({ type: 'setDirty', id: live.current.tab.id, dirty: false }); };
   }, [tab.id]);   // eslint-disable-line react-hooks/exhaustive-deps -- one editor per tab
 
@@ -178,6 +194,7 @@ function ModuleEditor({ tab, readOnly, dispatch, initial, vba }: DocViewProps & 
       for (;;) {
         const r = await api.objects.save('module', name, moduleDefForSave({ vba: vbaRef.current }, source, parsed.exports), doc.isNew ? null : doc.name);
         if (r.ok) {
+          void moduleSavedByUser(name);
           if (!engineDown && pythonHost().state() !== 'off') await pythonHost().reset();   // R7: a saved module resets every user module
           setError(parsed.error);
           functionClashes(name, parsed.exports).then((c) => setWarnings(c.map((x) => (x.other === null ? t('module.functionBuiltin', { name: x.fn }) : t('module.functionClash', { name: x.fn, fn: x.fn, other: x.other })))),
@@ -199,11 +216,11 @@ function ModuleEditor({ tab, readOnly, dispatch, initial, vba }: DocViewProps & 
     }
   };
   /** One save at a time; leaving waits for the one under way (Access's save is over before the next action). */
-  const save = (exports?: ModuleExport[]): Promise<string | null> => busy.current ? Promise.resolve(null) : (busy.current = saveNow(exports).finally(() => { busy.current = null; }));
+  const { busy, save, settled } = useSaveGate(saveNow, null);
 
   /** Before the view goes: Yes saves, No drops the changes, Cancel keeps the module open. */
   const leave = async (): Promise<boolean> => {
-    while (busy.current) await busy.current;   // closed or switched while Ctrl+S is saving: once saved (Access)
+    await settled();   // closed or switched while Ctrl+S is saving: once saved (Access)
     if (!dirty.current) return true;
     const r = await modal.confirm({ titleKey: 'module.saveFirstTitle', messageKey: 'module.saveFirst', params: { name: live.current.tab.name }, buttons: ['yes', 'no', 'cancel'] });
     return r === 'no' || (r === 'yes' && (await save()) !== null);
@@ -225,17 +242,113 @@ function ModuleEditor({ tab, readOnly, dispatch, initial, vba }: DocViewProps & 
     } catch (e) { await showError(e); }
   };
 
-  const cmds = useRef({ save, leave, convert });
-  cmds.current = { save, leave, convert };
-  useEffect(() => registerCommandStates(tab.id, { convertVba: { enabled: commented, tip: commented ? undefined : t('module.convertVba.notCommented') } }), [tab.id, commented]);   // eslint-disable-line react-hooks/exhaustive-deps -- t: a language change shows at the next edit
+  const goTo = (line: number) => {
+    const ev = view.current;
+    if (!ev || line < 1 || line > ev.state.doc.lines) return;
+    const pos = ev.state.doc.line(line).from;
+    ev.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+    ev.focus();
+  };
+  const openAt = (module: string, line: number, message?: string) => { void dispatch({ type: 'open', kind: 'module', name: module, mode: 'design', args: { line, message } }); };
+  const where = (e: PythonError) => (e.info.module !== null && e.info.line !== null ? { module: e.info.module, line: e.info.line } : null);
+
+  /** An error of a run: in this module, at its line with the values of the simple variables; elsewhere, the usual box with Debug. */
+  const showRunError = async (e: unknown, name: string) => {
+    if (e instanceof PythonError) {
+      const at = where(e);
+      if (at && at.module === name) {
+        const vars = Object.entries(e.info.locals ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ');
+        const text = pythonErrorText(e.info) + (vars ? ` (${t('module.variables', { vars })})` : '');
+        setError({ line: at.line, col: 0, message: '', text });
+        view.current?.dispatch({ effects: setErrorLine.of(at.line) });
+        goTo(at.line);
+        return;
+      }
+      await showPythonError(modal, e, { debug: true, open: openAt });
+      return;
+    }
+    await showError(e);
+  };
+
+  /** Run (F5): the procedure the caret is in when it needs no argument, else the list of the module's procedures that need none (Access's list of macros). The module is saved first: what runs is what is saved. */
+  const run = async () => {
+    const ev = view.current;
+    if (!ev || running) return;
+    const name = await save();
+    if (name === null) return;
+    const source = ev.state.doc.toString();
+    const parsed = await pythonHost().exports(source).catch((e) => { void showError(e); return null; });
+    if (!parsed) return;
+    if (parsed.error) { setError(parsed.error); ev.dispatch({ effects: setErrorLine.of(parsed.error.line) }); goTo(parsed.error.line); return; }
+    const runnable = parsed.exports.filter((x) => (x.required ?? x.params.length) === 0);
+    const cur = procedureAt(source, ev.state.selection.main.head)?.name;
+    let fn = runnable.find((x) => x.name === cur)?.name;
+    if (!fn) {
+      if (!runnable.length) { await message('module.runNone'); return; }
+      fn = await modal.custom<string>((close) => (
+        <div data-testid="module-run-list">
+          <p>{t('module.runPick')}</p>
+          <ul>{runnable.map((x) => <li key={x.name}><button type="button" className="btn-link" data-testid={`module-run-${x.name}`} onClick={() => close(x.name)}>{x.name}</button></li>)}</ul>
+          <div className="modal-buttons"><button type="button" className="btn" onClick={() => close(null)}>{t('dialog.button.cancel')}</button></div>
+        </div>), { titleKey: 'module.runTitle' }) ?? undefined;
+      if (!fn) return;
+    }
+    setRunning(true);
+    ev.dispatch({ effects: setErrorLine.of(null) });
+    setError(null);
+    try {
+      const r = await pythonHost().call(name, fn, []);
+      pythonHost().note(r === null || r === undefined ? t('module.runEnded', { name: fn }) : t('module.runReturned', { name: fn, value: JSON.stringify(r) }));
+    } catch (e) { await showRunError(e, name); } finally { setRunning(false); }
+  };
+  live.current.run = run;
+  const stop = () => pythonHost().interrupt();
+
+  /** Compile (Debug > Compile): the syntax of every module, the open one as it is typed; the errors, each with its module and line. */
+  const compile = async () => {
+    try {
+      const names = (await api.objects.list('module')).map((o) => o.name);
+      const found: { module: string; line: number; message: string }[] = [];
+      for (const n of names) {
+        const source = n.toLowerCase() === live.current.tab.name.toLowerCase() && view.current ? view.current.state.doc.toString() : parseModuleDef((await api.objects.get('module', n)).definition).source;
+        const r = await pythonHost().exports(source);
+        if (r.error) found.push({ module: n, line: r.error.line, message: r.error.message });
+      }
+      if (!found.length) { await modal.confirm({ titleKey: 'module.compileTitle', messageKey: 'module.compileOk', params: { count: names.length }, buttons: ['ok'] }); return; }
+      const go = await modal.custom<true>((close) => (
+        <div data-testid="module-compile-errors">
+          <p>{t('module.compileErrors', { count: names.length })}</p>
+          <ul>{found.map((f) => <li key={`${f.module}:${f.line}`}>{t('python.error.where', { module: f.module, line: f.line })}: {t('module.syntaxError', { line: f.line, message: f.message })}</li>)}</ul>
+          <div className="modal-buttons">
+            <button type="button" className="btn btn-primary" data-testid="module-compile-go" onClick={() => close(true)}>{t('module.compileGo')}</button>
+            <button type="button" className="btn" onClick={() => close(null)}>{t('dialog.button.cancel')}</button>
+          </div>
+        </div>), { titleKey: 'module.compileTitle' });
+      if (go) openAt(found[0]!.module, found[0]!.line, t('module.syntaxError', { line: found[0]!.line, message: found[0]!.message }));
+    } catch (e) { await showError(e); }
+  };
+
+  const findAll = () => modal.custom<true>((close) => <ModuleFindBody close={() => close(null)} target={{ readOnly: live.current.readOnly, openTabs: () => tabs ?? [], open: (m, l) => openAt(m, l),
+      confirm: async (count, modules) => (await modal.confirm({ titleKey: 'module.findTitle', messageKey: 'module.findConfirm', params: { count, modules }, buttons: ['yes', 'no'] })) === 'yes' }} />, { titleKey: 'module.findTitle' });
+
+  const cmds = useRef({ save, leave, convert, run, stop, compile, findAll });
+  cmds.current = { save, leave, convert, run, stop, compile, findAll };
+  useEffect(() => registerCommandStates(tab.id, { convertVba: { enabled: commented, tip: commented ? undefined : t('module.convertVba.notCommented') }, moduleRun: { enabled: !running }, moduleStop: { enabled: running } }), [tab.id, commented, running]);   // eslint-disable-line react-hooks/exhaustive-deps -- t: a language change shows at the next edit
   useEffect(() => {
-    const off = registerCommands(tab.id, { save: async () => { await cmds.current.save(); }, convertVba: () => cmds.current.convert() });
+    const off = registerCommands(tab.id, { save: async () => { await cmds.current.save(); }, convertVba: () => cmds.current.convert(), moduleRun: () => cmds.current.run(), moduleStop: () => cmds.current.stop(), moduleCompile: () => cmds.current.compile(), moduleFind: () => { void cmds.current.findAll(); } });
     const offGuard = registerModeGuard(tab.id, () => cmds.current.leave());
     return () => { off(); offGuard(); };
   }, [tab.id]);
 
   return (
     <div className="module-editor-wrap">
+      <div className="module-procs">
+        <select aria-label={t('module.procedures')} data-testid="module-procs" value={here} onChange={(e) => { const p = procs.find((x) => x.name === e.target.value); if (p) goTo(p.line); }}>
+          <option value="">{t('module.declarations')}</option>
+          {procs.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+        </select>
+        {running && <span className="module-running" role="status" data-testid="module-running">&#9654;</span>}
+      </div>
       <div className="module-editor" ref={host} data-testid="module-editor" />
       {warnings.length > 0 && <div className="module-error" role="status" data-testid="module-warning">{warnings.map((w) => <div key={w}>{w}</div>)}</div>}
       {error && <div className="module-error" role="alert" data-testid="module-error">{error.text ?? t('module.syntaxError', { line: error.line, message: error.message })}</div>}

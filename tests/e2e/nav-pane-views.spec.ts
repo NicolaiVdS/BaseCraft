@@ -24,11 +24,11 @@ test('navigation pane views: category kept, filter, sort, View By, search bar, s
   let { app, page, userDataDir } = await launchApp({ args: [base], env: FR });
   try {
     // (a)
-    await expect(page.getByTestId('nav-head-menu')).toHaveText("Type d'objet");
+    await expect(page.getByTestId('nav-head-menu')).toHaveText("Type d’objet");
     await header(page, 'cat-created');
     await expect(page.getByTestId('nav-group-today')).toBeVisible();
     await expect(page.getByTestId('nav-count-today')).toHaveText('3');
-    await expect(page.getByTestId('nav-group-today')).toContainText("Aujourd'hui");
+    await expect(page.getByTestId('nav-group-today')).toContainText("Aujourd’hui");
     await app.close();
     ({ app, page } = await launchApp({ args: [base], env: FR, userDataDir }));
     await expect(page.getByTestId('nav-head-menu')).toHaveText('Date de création');
@@ -84,7 +84,7 @@ test('navigation pane views: a read-only base changes the category but forgets i
     await app.close();
     await a.app.close();
     const b = await launchApp({ args: [base], env: FR, userDataDir });
-    try { await expect(b.page.getByTestId('nav-head-menu')).toHaveText("Type d'objet"); } finally { await b.app.close(); }
+    try { await expect(b.page.getByTestId('nav-head-menu')).toHaveText("Type d’objet"); } finally { await b.app.close(); }
   } finally { await app.close().catch(() => undefined); await a.app.close().catch(() => undefined); }
 });
 
@@ -95,7 +95,8 @@ test('navigation options dialog: untick a group, single click opens, kept on reo
     await expect(page.getByTestId('nav-group-macro')).toBeVisible();
     await background(page, 'options');
     await expect(page.getByTestId('nav-options')).toBeVisible();
-    await expect(page.getByTestId('nav-options-show-system')).toBeDisabled();
+    await expect(page.getByTestId('nav-options-show-system')).toBeEnabled();   // delivered by night/40 (nav-system-objects.spec.ts)
+    await expect(page.getByTestId('nav-options-show-system')).not.toBeChecked();
     await expect(page.getByTestId('nav-options-add-group')).toBeDisabled();
     await page.getByTestId('nav-options-group-macro').uncheck();
     await page.getByTestId('nav-options-single').check();
@@ -221,7 +222,8 @@ test('add to group, hide in this group, hidden attribute, rename follows', async
     // renaming the object from the pane: its group entry follows
     await menuOn('nav-item-form-FClients');
     await page.getByTestId('nav-menu-rename').click();
-    await ask('FVentes');
+    await page.getByTestId('nav-rename').fill('FVentes');
+    await page.keyboard.press('Enter');
     await expect(page.locator('details.ngroup', { hasText: 'Fiches' }).getByTestId('nav-item-form-FVentes')).toBeVisible();
     // Delete in a custom group removes the shortcut only
     await page.locator('details.ngroup', { hasText: 'Fiches' }).getByTestId('nav-item-form-FVentes').click({ button: 'right' });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Value } from './ast';
 import { createAccumulator } from './aggregate';
 import { evaluate, type EvalEnv } from './evaluate';
-import { setTextOrder, textGroupKey } from './library';
+import { compareText, setTextOrder, textGroupKey, withTextOrder } from './library';
 import { parseCanonical } from './parser';
 import { sortKey } from '../sort-orders';
 import { localeInfo } from '../locale-format';
@@ -72,5 +72,33 @@ describe('contractions', () => {
     const g = sortKey('general');
     expect(g('chata') < g('cukor')).toBe(true);
     expect(sortKey('spanish')('llave') < sortKey('spanish')('lobo')).toBe(true);
+  });
+});
+
+// compareText remembers what it derives from each operand (the literal of a filter repeats on every row): the memo must follow the order and keepSpaces
+describe('compareText memo', () => {
+  const cmp = (a: string, b: string, ...r: [boolean?]) => compareText(a, b, ...r);
+  it('follows setTextOrder in both sequences', () => {
+    setTextOrder('general'); expect(cmp('åker', 'z')).toBe(-1);
+    setTextOrder('swedish'); expect(cmp('åker', 'z')).toBe(1);
+    setTextOrder('general'); expect(cmp('åker', 'z')).toBe(-1);
+  });
+  it('follows withTextOrder around an ambient order', () => {
+    setTextOrder('general');
+    expect(cmp('åker', 'z')).toBe(-1);
+    expect(withTextOrder('swedish', cmp)('åker', 'z')).toBe(1);
+    expect(cmp('åker', 'z')).toBe(-1);
+    setTextOrder('swedish');
+    expect(withTextOrder('general', cmp)('åker', 'z')).toBe(-1);
+    expect(cmp('åker', 'z')).toBe(1);
+  });
+  it('follows keepSpaces on the same two texts', () => {
+    expect(cmp('a', 'a  ')).toBe(0);
+    expect(cmp('a', 'a  ', true)).not.toBe(0);
+    expect(cmp('a', 'a  ')).toBe(0);
+  });
+  it('equal texts are equal and a changed literal is not served stale', () => {
+    expect(cmp('Straße ', 'STRASSE')).toBe(0);
+    expect(cmp('x', 'a')).toBe(1); expect(cmp('x', 'z')).toBe(-1); expect(cmp('y', 'z')).toBe(-1);
   });
 });

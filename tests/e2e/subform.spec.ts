@@ -99,7 +99,7 @@ test('Design view: a subform given its Source Object gets the link fields of the
     await expect(page.getByTestId('prop-LinkMasterFields')).toHaveValue('N°');
     await expect(page.getByTestId('prop-LinkChildFields')).toHaveValue('Client');
     await expect(page.getByTestId('form-subform-linked')).toHaveText(fill(fr.form.subform.linked, { master: 'N°', child: 'Client' }));
-    await expect(page.getByTestId('ctl-Enfant1')).toHaveText('Saisie des commandes');   // a frame with the object's name, no data
+    await expect(page.getByTestId('ctl-Enfant1')).toContainText('Montant');   // the drawing of the object (its controls), no data
     await page.getByTestId('prop-LinkChildFields').fill('N°');
     await page.getByTestId('prop-LinkChildFields').press('Enter');
     await expect(page.getByTestId('prop-LinkChildFields')).toHaveValue('N°');
@@ -187,9 +187,8 @@ test('Form view: the subform follows the master record, adds linked rows, keeps 
     await page.getByTestId('nav-item-query-QMontants').dblclick();
     await expect(page.getByTestId('modal')).toContainText(fill(fr.query.action.inUse, { table: 'Commandes' }));
     await page.getByTestId('modal-btn-ok').click();
-    // back on the form's tab: read again in place, its subform's row saved first (Task 12), refused the same way, kept
-    await expect(page.getByTestId('modal')).toContainText('Montant positif');
-    await page.getByTestId('modal-btn-ok').click();
+    // back on the form's tab: nothing was written meanwhile (the action query was refused), so the form is not read again (batch 35):
+    // its subform's row stays as typed, no message
     await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(s.cell(1, 1)).toBeFocused();
@@ -218,10 +217,10 @@ test('Form view: the subform follows the master record, adds linked rows, keeps 
     await s.at(1, 0);
     await expect(m.count).toHaveText('4');
     await expect.poll(async () => (await rows(page, 'Clients')).map((r) => r[1])).toEqual(['Dupont', 'Martin', 'Bernard', 'Durand']);
-    // its new record, ready: selected, the focus in its grid (the cell itself once Glide has drawn the row)
-    await expect(s.cell(0, 0)).toHaveAttribute('aria-selected', 'true');
+    // its new record, ready: the cell clicked stays the selected one (the focus planned for after the master's save never overrides the
+    // click), the focus in its grid; no second click needed
+    await expect(s.cell(1, 0)).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => focusIn(page, 'form-ctl-Commandes')).toBe(true);
-    await s.click(1, 0);
     await s.type('7');
     await nom.click();
     await expect.poll(async () => (await rows(page, 'Commandes')).at(-1)).toEqual([4, 4, 7]);

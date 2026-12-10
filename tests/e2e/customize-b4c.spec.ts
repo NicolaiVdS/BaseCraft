@@ -25,7 +25,7 @@ test('right-click: add a ribbon button to the Quick Access Toolbar, remove it fr
   try {
     await page.getByTestId('ribbon-tab-create').click();
     await page.getByTestId('cmd-createTable').click({ button: 'right' });
-    await expect(page.getByTestId('qat-menu-add')).toHaveText("Ajouter à la barre d'outils Accès rapide");
+    await expect(page.getByTestId('qat-menu-add')).toHaveText("Ajouter à la barre d’outils Accès rapide");
     await page.getByTestId('qat-menu-add').click();
     await expect.poll(() => settingsFile(userDataDir).quickAccess).toEqual(['save', 'undo', 'redo', 'createTable']);
     await expect(page.getByTestId('qat-createTable')).toBeVisible();
@@ -34,7 +34,7 @@ test('right-click: add a ribbon button to the Quick Access Toolbar, remove it fr
     await expect(page.getByTestId('qat-menu-remove')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByTestId('qat-createTable').click({ button: 'right' });
-    await expect(page.getByTestId('qat-menu-remove')).toHaveText("Supprimer de la barre d'outils Accès rapide");
+    await expect(page.getByTestId('qat-menu-remove')).toHaveText("Supprimer de la barre d’outils Accès rapide");
     await page.getByTestId('qat-menu-remove').click();
     await expect.poll(() => settingsFile(userDataDir).quickAccess).toEqual(['save', 'undo', 'redo']);
     await expect(page.getByTestId('qat-createTable')).toHaveCount(0);

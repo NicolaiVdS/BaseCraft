@@ -3,6 +3,7 @@
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DatasheetView } from '../datasheet/DatasheetView';
+import { isReadOnlySystemTable } from '../../shared/nav-view';
 import { FormRunView } from '../form/FormRunView';
 import { isPopup, type DocTab } from '../state/app-state';
 import { QueryRunView } from '../query/QueryRunView';
@@ -26,7 +27,12 @@ export function registerDocumentView(kind: DocTab['kind'], mode: ViewMode, view:
 /** A view is registered for `kind` in `mode` (the Navigation Pane's generic Open and Design View are enabled only then). */
 export function hasDocumentView(kind: DocTab['kind'], mode: ViewMode): boolean { return !!views?.has(`${kind}:${mode}`); }
 
-registerDocumentView('table', 'run', DatasheetView);
+/** A bc_ table (Show System Objects) opens read-only through a SELECT (the table engine does not know it); USys* tables open as any table. */
+function TableView(p: DocViewProps) {
+  if (!isReadOnlySystemTable(p.tab.name)) return <DatasheetView {...p} />;
+  return <DatasheetView {...p} readOnly source={{ kind: 'sql' as const, sql: `SELECT * FROM [${p.tab.name}]` }} />;
+}
+registerDocumentView('table', 'run', TableView);
 registerDocumentView('form', 'run', FormRunView);
 registerDocumentView('query', 'run', QueryRunView);
 
@@ -50,7 +56,7 @@ export function DocumentView(p: DocViewProps) {
     const id = p.tab.id;
     const keep = !!p.tab.isNew || unsavedRunSql.has(id) || unsavedRunDoc.has(id); // the run view clears the tab's dirty flag: the stash tells
     const back: AppDispatch = (a) => (a.type === 'close' && a.id === id ? p.dispatch({ type: 'setMode', id, mode: 'design' }) : p.dispatch(a));
-    const shown = p.active || !!p.tab.dialog || isPopup(p.tab); // a dialog form is shown by DialogHost even when another tab is active (a Python error opens its module)
+    const shown = p.active || !!p.drawn || !!p.tab.dialog || isPopup(p.tab); // a dialog form is shown by DialogHost even when another tab is active (a Python error opens its module)
     // inner sections hidden with their tab too: a background tab's design or run view is never a shown `.doc`
     return (
       <>

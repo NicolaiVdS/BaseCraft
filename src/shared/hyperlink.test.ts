@@ -14,3 +14,13 @@ describe('safeUrl', () => {
     for (const bad of [null, undefined, 3, {}, ['https://a.com']]) expect(safeUrl(bad)).toBeNull();
   });
 });
+
+describe('objectLink', () => {
+  it('an empty Address with « Form X » in the Sub Address names an object of the base', async () => {
+    const { objectLink } = await import('./hyperlink');
+    expect(objectLink('', 'Form Orders')).toEqual({ kind: 'form', name: 'Orders' });
+    expect(objectLink(undefined, ' query  Late orders ')).toEqual({ kind: 'query', name: 'Late orders' });
+    expect(objectLink('https://x.fr', 'Form Orders')).toBeNull();
+    expect(objectLink('', 'Macro Go')).toBeNull();
+  });
+});

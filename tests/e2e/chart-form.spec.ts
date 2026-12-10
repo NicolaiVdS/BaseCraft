@@ -78,14 +78,14 @@ test('the bars take the dark accent1 in dark mode and the text stays readable', 
   } finally { await app.close(); }
 });
 
-test('a continuous form draws its chart for the current record only', async () => {
+test('a continuous form draws a chart in every row shown (it drew the current one only)', async () => {
   const cont: DesignDoc = { ...doc, props: { Width: 5500, DefaultView: 'continuous' }, sections: [{ kind: 'detail', height: 2600, props: {}, controls: [doc.sections[0].controls[0]] }] };
   const { app, page } = await launchApp({ args: [await seed('chart-continuous', cont)], env: FR });
   try {
     await page.getByTestId('nav-item-form-FicheCmd').dblclick();
     await expect(page.getByTestId('form-run')).toBeVisible();
-    await expect(page.getByTestId('chart-svg')).toHaveCount(1);
-    await expect(page.getByTestId('form-ctl-Graph')).not.toHaveCount(1);
+    await expect.poll(async () => page.getByTestId('chart-svg').count()).toBeGreaterThan(1);   // one per row in view
+    expect(await page.getByTestId('form-ctl-Graph').count()).toBeGreaterThan(1);
   } finally { await app.close(); }
 });
 

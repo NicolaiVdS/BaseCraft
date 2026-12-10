@@ -4,7 +4,7 @@ import type { CellInput, SqlValue } from '../../shared/coerce';
 
 export type CommitOutcome =
   | { status: 'none' }
-  | { status: 'saved'; rowid: RowRef; values: SqlValue[] }
+  | { status: 'saved'; rowid: RowRef; values: SqlValue[]; gone?: true }
   | { status: 'failed'; errors: Extract<RowWriteResult, { errors: unknown }>['errors'] }
   | { status: 'conflict'; conflict: 'changed'; current: SqlValue[]; rowid?: RowRef /* the current row's reference (C4 R8) */ }
   | { status: 'conflict'; conflict: 'deleted' };   // C3 R8
@@ -88,19 +88,27 @@ export class RowBuffer {
           if (r.conflict === 'deleted') return { status: 'conflict', conflict: 'deleted' };
           return { status: 'conflict', conflict: 'changed', current: r.current, ...(r.rowid !== undefined && { rowid: r.rowid }) };
         }
-        if (this.row === row) {
+        if (this.row === row && r.gone) this.row = null;   // the record is gone (a data macro deleted it): nothing pending is left on it
+        else if (this.row === row) {
           // Changes typed during the save stay pending, against the row that now exists.
           for (const k of Object.keys(sent)) if (Object.is(row.changes[k], sent[k])) delete row.changes[k];
           row.rowid = r.rowid;
           row.original = r.values;
           if (!Object.keys(row.changes).length) this.row = null;
         }
-        return { status: 'saved', rowid: r.rowid, values: r.values };
+        return { status: 'saved', rowid: r.rowid, values: r.values, ...(r.gone && { gone: true as const }) };
       } finally {
         this.inflight = null;
       }
     })();
     return this.inflight;
+  }
+
+  /** Undo of one field of the record being edited (Ctrl+Z): its change goes; the record goes with its last one. */
+  undoField(field: string): void {
+    if (!this.row || this.inflight) return;
+    delete this.row.changes[field];
+    if (!Object.keys(this.row.changes).length) this.discard();
   }
 
   discard(): void {

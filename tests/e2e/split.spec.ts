@@ -28,7 +28,7 @@ test('C3: Database Tools › Split Database moves the tables to a shared data fi
     await page.getByTestId('split-ok').click();
 
     const done = page.getByTestId('modal');
-    await expect(done).toContainText(fr.split.done.split(' : {{path}}')[0]);
+    await expect(done).toContainText(fr.split.done.split(/\s: /)[0]);
     const backups = readdirSync(dirname(front)).filter((x) => x.startsWith('Ventes.backup-'));
     expect(backups).toHaveLength(1); // the backup beside the original
     const backup = join(dirname(front), backups[0]!);

@@ -12,6 +12,7 @@ import type { EventArgs, EventName } from '../../shared/design/events';
 import type { SectionEvent } from '../../shared/report/types';
 import { actionDef, type ActionDef, type ActionName } from '../../shared/macro/catalog';
 import { parsePythonCall } from '../../shared/python/call-text';
+import { accessNumber, FAILURE_NUMBERS, type FailureCode } from '../../shared/macro/access-errors';
 
 import { validateMacro, type MacroDef, type MacroItem } from '../../shared/macro/model';
 
@@ -41,19 +42,19 @@ export interface MacroHost {
   /** [MacroError]![Description] of an action's own refusal (`bc:<code>`, no parameter): its message in the user's language (absent or undefined: the detail). */
   describe?(f: MacroFailure): string | undefined;
   formMember?(path: string[], event?: EventContext): Value | Promise<Value>;   // [Form]! / [Screen]!: the form the run is for (absent: unknownField)
+  /** RunDataMacro: the named data macro `Table.Macro` with its parameters (absent: the action is unknownAction). */
+  runDataMacro?(macro: string, params: Record<string, Value>): Promise<{ ok: true; returnVars: Record<string, Value> } | { ok: false; number: number; message: string }>;
   callUser?(name: string, args: Value[]): Promise<Value>;   // D3: a Python function called from an expression (absent: badArgument)
   runCode?(name: string, args: Value[], event?: EventContext): Promise<void>;   // D2: calls a Python function (absent: RunCode is unknownAction)
   stopAll?(): void;                                 // StopAllMacros ends this run: the host ends the others too
+  finish?(): void;                                  // the top-level run is over: what it set (hourglass, echo text) goes back
 }
 export interface StepInfo { macro: string; condition: string | null; action: string; args: Record<string, string> }
-export type FailureCode = 'unknownAction' | 'notFound' | 'blocked' | 'actionFailed' | 'expression' | 'missingArgument' | 'tooDeep' | 'tooManySteps' | 'badDefinition';
-export interface MacroFailure { macro: string; action: string; raw: Record<string, string>; code: FailureCode; number: number; detail?: string; cause?: unknown }
+export type { FailureCode };
+export interface MacroFailure { macro: string; action: string; raw: Record<string, string>; code: FailureCode; number: number; detail?: string; cause?: unknown; condition?: string }
 export type RunOutcome = { ok: true } | { ok: false; failure: MacroFailure };
 
-export const FAILURE_NUMBERS: Record<FailureCode, number> = {
-  unknownAction: 2001, notFound: 2002, blocked: 2003, actionFailed: 2004, expression: 2005,
-  missingArgument: 2006, tooDeep: 2007, tooManySteps: 2008, badDefinition: 2009,
-};
+export { FAILURE_NUMBERS };
 export const MAX_RUN_DEPTH = 20;
 export const MAX_STEPS = 100_000;
 export const MAX_TEMP_VARS = 255;
@@ -66,10 +67,12 @@ class Halt { constructor(public failure?: MacroFailure) {} }
 class Unhandled { constructor(public failure: MacroFailure) {} }
 const FATAL = new Set<FailureCode>(['blocked', 'tooManySteps']);
 
-interface Run { host: MacroHost; steps: number; stepping: boolean; error: MacroFailure | null; event?: EventContext }
+interface Run { host: MacroHost; steps: number; stepping: boolean; error: MacroFailure | null; onError: ErrorMode; event?: EventContext; returnVars?: Record<string, Value> /* of the last RunDataMacro: [ReturnVars]![x] */ }
 type RunOpts = { singleStep?: boolean; event?: EventContext };
 interface Loaded { name: string; def: MacroDef; items: MacroItem[] }
-interface Frame { name: string; def: MacroDef; locals: Map<string, Value>; onError: { goTo: string; macroName: string }; depth: number }
+interface Frame { name: string; def: MacroDef; locals: Map<string, Value>; depth: number }
+/** OnError is one mode for the whole run, as in Access (measured: a called macro goes on after a failure when its caller said Next, and an OnError Fail inside it is not caught by the caller's Next). `owner`: the macro the OnError was in (its submacros are the handlers). */
+interface ErrorMode { goTo: string; macroName: string; owner: { def: MacroDef; name: string } | null }
 
 const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
 const macrotask = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -85,7 +88,7 @@ export async function runMacroDef(def: MacroDef, label: string, host: MacroHost,
 }
 
 async function start(name: string, host: MacroHost, opts: RunOpts, get: () => Promise<Loaded>): Promise<RunOutcome> {
-  const run: Run = { host, steps: 0, stepping: opts.singleStep === true, error: null, event: opts.event };
+  const run: Run = { host, steps: 0, stepping: opts.singleStep === true, error: null, onError: { goTo: 'fail', macroName: '', owner: null }, event: opts.event };
   let loaded: Loaded;
   try { loaded = await get(); } catch (e) {
     return { ok: false, failure: failureOf({ name }, '', {}, e) };
@@ -124,7 +127,7 @@ const submacro = (def: MacroDef, name: string): Extract<MacroItem, { k: 'submacr
 
 /** A run of a macro (a RunMacro starts in `fail` mode with its own LocalVars): its unhandled failure, or null. */
 async function callMacro(run: Run, m: Loaded, depth: number): Promise<MacroFailure | null> {
-  const frame: Frame = { name: m.name, def: m.def, locals: new Map(), onError: { goTo: 'fail', macroName: '' }, depth };
+  const frame: Frame = { name: m.name, def: m.def, locals: new Map(), depth };
   try { await runItems(run, frame, m.items, null); return null; } catch (e) {
     if (e instanceof Unhandled) return e.failure;
     throw e;
@@ -173,7 +176,7 @@ async function runAction(run: Run, frame: Frame, item: Extract<MacroItem, { k: '
     return await execute(run, frame, def.name, args, item.args);
   } catch (e) {
     if (e instanceof Halt) throw e;
-    const failure = e instanceof Unhandled ? e.failure : failureOf(frame, item.action, item.args, e);
+    const failure = e instanceof Unhandled ? e.failure : { ...failureOf(frame, item.action, item.args, e), ...(condition ? { condition } : {}) };
     if (!(e instanceof Unhandled) && FATAL.has(failure.code)) throw new Halt(failure);
     return handle(run, frame, failure);
   }
@@ -188,12 +191,14 @@ async function count(run: Run): Promise<void> {
 /** Applies the macro's OnError mode to a failure; true when the macro has ended. */
 async function handle(run: Run, frame: Frame, failure: MacroFailure): Promise<boolean> {
   run.error = failure;
-  if (frame.onError.goTo === 'next') return false;
-  const sub = frame.onError.goTo === 'macroName' ? submacro(frame.def, frame.onError.macroName) : undefined;
+  const mode = run.onError;
+  if (mode.goTo === 'next') return false;
+  const sub = mode.goTo === 'macroName' && mode.owner ? submacro(mode.owner.def, mode.macroName) : undefined;
   if (!sub) throw new Unhandled(failure);
   // The handler starts in `fail` mode: a failure inside it ends the macro instead of jumping back to it forever.
-  const base = frame.name.split('.')[0]!;
-  await runItems(run, { ...frame, name: `${base}.${sub.name}`, onError: { goTo: 'fail', macroName: '' } }, sub.items, null);
+  const base = mode.owner!.name.split('.')[0]!;
+  run.onError = { goTo: 'fail', macroName: '', owner: null };
+  await runItems(run, { ...frame, name: `${base}.${sub.name}`, def: mode.owner!.def }, sub.items, null);
   return true;
 }
 
@@ -203,7 +208,7 @@ function failureOf(frame: { name: string }, action: string, raw: Record<string, 
     : e instanceof ExprSyntaxError || e instanceof ExprRuntimeError ? ['expression', e.code, e]
     : e instanceof Error && e.message === 'bc:contentDisabled' ? ['blocked', undefined, e]   // the host found the content disabled (an action query)
     : ['actionFailed', e instanceof Error ? e.message : String(e), e];
-  return { macro: frame.name, action, raw, code, number: FAILURE_NUMBERS[code], detail, cause };
+  return { macro: frame.name, action, raw, code, number: accessNumber(code, action, detail), detail, cause };
 }
 
 function env(run: Run, frame: Frame): EvalEnv {
@@ -224,8 +229,14 @@ function member(run: Run, frame: Frame, path: string[]): Value | Promise<Value> 
       if (sameName(key, 'Description')) return str(e ? run.host.describe?.(e) ?? e.detail ?? e.code : '');
       if (sameName(key, 'ActionName')) return str(e?.action ?? '');
       if (sameName(key, 'MacroName')) return str(e?.macro ?? '');
+      if (sameName(key, 'Condition')) return str(e?.condition ?? '');
+      if (sameName(key, 'Arguments')) {   // every argument of the action in its order as stored, `; `-separated, the unset ones empty (Access)
+        const def = e ? actionDef(e.action) : undefined;
+        return str(e ? (def ? def.args.map((a) => e.raw[a.name] ?? '') : Object.values(e.raw)).join('; ') : '');
+      }
       return fail('unknownField');
     }
+    case 'ReturnVars': { const k = Object.keys(run.returnVars ?? {}).find((x) => sameName(x, key)); return k === undefined ? fail('unknownField') : run.returnVars![k]!; }
     case 'Forms': case 'Reports': return run.host.objectMember ? run.host.objectMember(path) : fail('unknownField');
     case 'Form': case 'Screen': return run.host.formMember ? run.host.formMember(path, run.event) : fail('unknownField');
     default: return fail('unknownField');
@@ -283,9 +294,11 @@ async function execute(run: Run, frame: Frame, action: ActionName, args: Resolve
     }
     case 'RunMacro': {
       if (frame.depth >= MAX_RUN_DEPTH) throw new Fail('tooDeep');
-      const countText = args.RepeatCount as string | undefined;   // a non-negative whole number in decimal digits (not 1.5, not 0x10)
-      if (countText !== undefined && !/^\s*\d+\s*$/.test(countText)) throw new Fail('actionFailed', 'RepeatCount');
-      const times = countText === undefined ? undefined : Number(countText);
+      // Access (measured): the leading whole part of the text, cut not rounded (1.5 -> 1, 2,5 -> 2); no number at all, or 0.4: no run, no error; below zero: error 2500
+      const countText = args.RepeatCount as string | undefined;
+      const lead = countText === undefined ? null : /^\s*([+-]?\d+)/.exec(countText);
+      const times = countText === undefined ? undefined : lead ? Number(lead[1]) : 0;
+      if (times !== undefined && times < 0) throw new Fail('actionFailed', 'bc:repeatCount');
       const repeat: Expr | undefined = isBlank(raw.RepeatExpression) ? undefined : parseCanonical(raw.RepeatExpression!, UF());
       const target = await load(host, nameArg(args, 'MacroName'));
       const once = times === undefined && !repeat;
@@ -308,10 +321,23 @@ async function execute(run: Run, frame: Frame, action: ActionName, args: Resolve
     case 'SetLocalVar': frame.locals.set(foldName(nameArg(args, 'Name')), args.Expression as Value); return false;
     case 'OnError': {
       const goTo = args.GoTo as string;
-      frame.onError = { goTo, macroName: goTo === 'macroName' ? nameArg(args, 'MacroName') : '' };
+      run.onError = { goTo, macroName: goTo === 'macroName' ? nameArg(args, 'MacroName') : '', owner: { def: frame.def, name: frame.name } };
       return false;
     }
     case 'ClearMacroError': run.error = null; return false;
+    case 'RunDataMacro': {   // a table's named data macro: its parameters evaluated here, what it returned read back as [ReturnVars]![x]
+      if (!host.runDataMacro) throw new Fail('unknownAction');
+      const params: Record<string, Value> = {};
+      for (const line of (raw.Parameters ?? '').split(/\r?\n/)) {
+        const i = line.indexOf('=');
+        if (i > 0 && line.trim() !== '') params[line.slice(0, i).trim().replace(/^\[(.*)\]$/, '$1')] = await evalText(run, frame, line.slice(i + 1));
+      }
+      const r = await host.runDataMacro(nameArg(args, 'MacroName'), params);
+      if (!r.ok) throw new Fail('actionFailed', r.message);
+      run.returnVars = r.returnVars;
+      return false;
+    }
+    case 'SingleStep': run.stepping = true; return false;   // the next actions ask before they run (the host's dialog)
     case 'CancelEvent': if (run.event?.cancellable) run.event.cancelled = true; return false;   // not cancellable: nothing (Access)
     default: if (await host.perform({ macro: frame.name, action, args, raw, event: run.event }) === 'stopAll') throw new Halt(); return false;
   }

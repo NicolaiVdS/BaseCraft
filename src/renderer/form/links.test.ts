@@ -59,6 +59,7 @@ describe('subform links', () => {
 
   it('propose from relation, then same-name key', () => {
     expect(proposeLinks(clientsInfo, tbl('Clients'), commandesInfo, tbl('Commandes'), [rel('Clients', ['N°'], 'Commandes', ['Client'])])).toEqual({ master: ['N°'], child: ['Client'] });
+    expect(proposeLinks(clientsInfo, tbl('Clients'), clientsInfo, tbl('Clients'), [rel('Clients', ['N°'], 'Clients', ['Nom'])])).toEqual({ master: ['N°'], child: ['Nom'] }); // a table related to itself: its subform lists the records that point to the master's
     expect(proposeLinks(clientsInfo, tbl('Clients'), contactsInfoWithNo, tbl('Contacts'), [])).toEqual({ master: ['N°'], child: ['N°'] });
     expect(proposeLinks(clientsInfo, tbl('Clients'), produitsInfo, tbl('Produits'), [])).toBeNull();
   });

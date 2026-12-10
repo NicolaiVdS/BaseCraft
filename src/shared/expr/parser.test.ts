@@ -42,7 +42,14 @@ describe('canonical parser', () => {
   ])('round trip %s', (src, out) => expect(serialize(parseCanonical(src))).toBe(out));
 
   it('precedence', () => {
-    expect(parseCanonical('-2^2')).toMatchObject({ k: 'un', op: '-', e: { k: 'bin', op: '^' } }); /* Access: -(2^2) = -4 */
+    // a minus written against a number is part of it (the engine: -2^2 = 4); a minus before a field, a bracket or a space is the operator
+    expect(parseCanonical('-2^2')).toMatchObject({ k: 'bin', op: '^', l: { k: 'num', v: '-2' } });
+    expect(parseCanonical('- 2^2')).toMatchObject({ k: 'un', op: '-', e: { k: 'bin', op: '^' } });
+    expect(parseCanonical('-A^2')).toMatchObject({ k: 'un', op: '-', e: { k: 'bin', op: '^' } });
+    expect(parseCanonical('-(2)^2')).toMatchObject({ k: 'un', op: '-' });
+    expect(parseCanonical('+1')).toEqual({ k: 'num', v: '1' });
+    expect(parseCanonical('True Imp False Eqv True')).toMatchObject({ op: 'Imp', r: { op: 'Eqv' } });
+    expect(parseCanonical('a Xor b Eqv c')).toMatchObject({ op: 'Eqv', l: { op: 'Xor' } });
   });
 
   it('criteria mode inserts the subject', () => {
@@ -116,8 +123,8 @@ describe('canonical parser', () => {
 
   it.each([
     ['', 'unexpectedEnd'], ['(1', 'unexpectedEnd'], ['1 2', 'unexpectedToken'], ['Forms!X', 'badMember'], ['TempVars!', 'unexpectedEnd'],
-    ['[A].[B]', 'unexpectedToken'], ['1..2', 'badNumber'], ['1.', 'badNumber'], ['12abc', 'badNumber'], ['#2026-10-21 25:00:00#', 'badDate'],
-    ['#21/10/2026#', 'badDate'], ['#2026-10-21', 'badDate'], ['a ; b', 'unexpectedToken'], ['[]', 'unexpectedToken'], ['x = Not y', 'unexpectedToken'],
+    ['[A].[B]', 'unexpectedToken'], ['1..2', 'badNumber'], ['1.5.2', 'badNumber'], ['1E3.5', 'badNumber'], ['12abc', 'badNumber'], ['#2026-10-21 25:00:00#', 'badDate'],
+    ['#13/13/2026#', 'badDate'], ['#31/31/2026#', 'badDate'], ['#2026-10-21', 'badDate'], ['a ; b', 'unexpectedToken'], ['[]', 'unexpectedToken'], ['x = Not y', 'unexpectedToken'],
     ['IIf(1, 2, 3, 4)', 'arity'], ['a And', 'unexpectedEnd'], ['x In ()', 'unexpectedToken'], ['x Is 5', 'unexpectedToken'],
   ])('error codes %s', (src, code) => expect(() => parseCanonical(src)).toThrow(expect.objectContaining({ code })));
 
@@ -137,6 +144,12 @@ describe('canonical parser', () => {
     expect(parseCanonical('.25')).toEqual({ k: 'num', v: '0.25' });
     expect(parseCanonical('12345678901234567890.123456789')).toEqual({ k: 'num', v: '12345678901234567890.123456789' });
     expect(parseCanonical('-3')).toEqual({ k: 'un', op: '-', e: { k: 'num', v: '3' } });
+    expect(parseCanonical('1E3')).toEqual({ k: 'num', v: '1000' });
+    expect(parseCanonical('1.5e-3')).toEqual({ k: 'num', v: '0.0015' });
+    expect(parseCanonical('5.')).toEqual({ k: 'num', v: '5' });
+    expect(parseCanonical('#15/3/2026#')).toEqual({ k: 'date', v: '2026-03-15 00:00:00' });
+    expect(parseCanonical('#15 Mar 2026#')).toEqual({ k: 'date', v: '2026-03-15 00:00:00' });
+    expect(parseCanonical('Left$("abc", 1)')).toMatchObject({ k: 'call', name: 'Left' });
     expect(parseCanonical('#2026-10-21#')).toEqual({ k: 'date', v: '2026-10-21 00:00:00' });
     expect(parseCanonical('#2024-02-29 08:00:01#')).toEqual({ k: 'date', v: '2024-02-29 08:00:01' });
     expect(parseCanonical('tRuE')).toEqual({ k: 'bool', v: true });
@@ -169,6 +182,7 @@ describe('canonical parser', () => {
     expect(parseCanonical('a Or b Xor c')).toMatchObject({ op: 'Xor', l: { op: 'Or' } });
     expect(parseCanonical('Not a = b')).toMatchObject({ k: 'un', op: 'Not', e: { op: '=' } });
     expect(parseCanonical('2 ^ -1')).toMatchObject({ op: '^', r: { k: 'un', op: '-' } });
+    expect(parseCanonical('2 ^ -A')).toMatchObject({ op: '^', r: { k: 'un', op: '-' } });
     expect(parseCanonical('-2 * 3')).toMatchObject({ op: '*', l: { k: 'un' } });
   });
 
@@ -177,7 +191,7 @@ describe('canonical parser', () => {
     ['1 - (2 - 3)', '1 - (2 - 3)'], ['(1 - 2) - 3', '1 - 2 - 3'], ['Not (a And b)', 'Not ([a] And [b])'],
     ['(a And b) And c', '[a] And [b] And [c]'], ['a And (b And c)', '[a] And ([b] And [c])'],
     ['a And (b Or c)', '[a] And ([b] Or [c])'], ['(a Or b) And c', '([a] Or [b]) And [c]'],
-    ['(-2) ^ 2', '(-2) ^ 2'], ['-(2 ^ 2)', '-2 ^ 2'], ['-(1 + 2)', '-(1 + 2)'], ['2 ^ -(3 ^ 2)', '2 ^ -(3 ^ 2)'],
+    ['(-2) ^ 2', '(-2) ^ 2'], ['-(2 ^ 2)', '- 2 ^ 2'], ['-([a] ^ 2)', '-[a] ^ 2'], ['-(1 + 2)', '-(1 + 2)'], ['2 ^ -(3 ^ 2)', '2 ^ -(3 ^ 2)'],
     ['2 * -3', '2 * -3'], ['(1 + 2) = 3', '1 + 2 = 3'], ['1 = (2 = 3)', '1 = (2 = 3)'], ['(a = b) = c', '[a] = [b] = [c]'],
     ['x = (y Like "a")', '[x] = ([y] Like "a")'], ['(a Or b) Between 1 And 2', '([a] Or [b]) Between 1 And 2'],
     ['x Between (1 = 1) And 2', '[x] Between (1 = 1) And 2'], ['(a = b) Like c', '[a] = [b] Like [c]'],

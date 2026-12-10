@@ -3,21 +3,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { defaultProps } from '../../shared/field-types';
+import { createTable } from './schema';
+import { inTransaction } from './tx';
 import {
   APPLICATION_ID,
   BaseFileError,
   createBaseFile,
   openBaseFile,
+  setTestSynchronous,
   type Migration,
 } from './file-format';
 
 let dir: string;
 let p: string;
 beforeEach(() => {
+  setTestSynchronous('FULL'); // this file is about what the application does: the vitest setup file's OFF is for the others
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcff-'));
   p = path.join(dir, 'test.basecraft');
 });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => { setTestSynchronous('OFF'); fs.rmSync(dir, { recursive: true, force: true }); });
 
 function expectCode(fn: () => unknown, code: string): void {
   try {
@@ -79,6 +84,19 @@ describe('file-format', () => {
     expect(fs.readFileSync(p)).toEqual(before);
     expect(fs.readdirSync(dir)).toEqual(files);
   });
+  it('a base whose first page is overwritten is told damaged (its other pages are there), a file that is no database is not', () => {
+    createBaseFile(p, '0.1.0');
+    const d = openBaseFile(p, 'write', '0.1.0').db;
+    createTable(d, { name: 'T', fields: [{ name: 'Id', props: defaultProps('autoNumber') }, { name: 'Note', props: defaultProps('longText') }] });
+    inTransaction(d, () => { for (let i = 0; i < 600; i++) d.prepare('INSERT INTO T (Note) VALUES (?)').run('x'.repeat(40 + i % 50)); });   // one write to the disk, not 600
+    d.close();
+    const fd = fs.openSync(p, 'r+');
+    fs.writeSync(fd, Buffer.alloc(4096), 0, 4096, 0);
+    fs.closeSync(fd);
+    expectCode(() => openBaseFile(p, 'write', '0.1.0'), 'damaged');
+    fs.writeFileSync(p, Buffer.from('not a database at all\n'.repeat(1000)));
+    expectCode(() => openBaseFile(p, 'write', '0.1.0'), 'notBasecraft');
+  });
   it('refuses newer major, untouched', () => {
     const before = editMeta("UPDATE bc_meta SET value='2' WHERE key='format_major'");
     expectCode(() => openBaseFile(p, 'write', '0.1.0'), 'newerMajor');
@@ -90,6 +108,20 @@ describe('file-format', () => {
     b.db.close();
     expect(metaValue(p, 'futureKey')).toBe('x');
     expect(b.meta.formatMinor).toBe(5);
+  });
+  // shell-05, db-tools-04: a missing file and a damaged one are not the same message
+  it('a file that is not there is fileMissing, with its path', () => {
+    const gone = path.join(dir, 'gone.basecraft');
+    expectCode(() => openBaseFile(gone, 'write', '0.1.0'), 'fileMissing');
+    try { openBaseFile(gone, 'write', '0.1.0'); } catch (e) { expect((e as { path?: string }).path).toBe(gone); }
+  });
+  it('a file cut short (its header is intact) is damaged, not cannotOpen', () => {
+    const db = new DatabaseSync(p);
+    db.exec(`PRAGMA application_id=${APPLICATION_ID}; CREATE TABLE bc_meta(key,value); CREATE TABLE t(x)`);
+    inTransaction(db, () => { for (let i = 0; i < 400; i++) db.prepare('INSERT INTO t VALUES (?)').run('x'.repeat(500)); });
+    db.close();
+    fs.truncateSync(p, Math.floor(fs.statSync(p).size * 0.6));
+    expectCode(() => openBaseFile(p, 'readOnly', '0.1.0'), 'damaged');
   });
   it('application_id without bc_meta is cannotOpen', () => {
     const db = new DatabaseSync(p);
@@ -120,6 +152,15 @@ describe('file-format', () => {
     expect(b.meta.appVersion).toBe('0.2.0');
     b.db.close();
     expect(metaValue(p, 'app_version')).toBe('0.2.0');
+  });
+  it('a write connection commits with synchronous=FULL; only the test switch lowers it, for the connections opened after', () => {
+    createBaseFile(p, '0.1.0');
+    const sync = (mode: 'write' | 'readOnly') => { const b = openBaseFile(p, mode, '0.1.0'); const v = (b.db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous; b.db.close(); return v; };
+    expect(sync('write')).toBe(2);   // FULL
+    setTestSynchronous('OFF');
+    expect(sync('write')).toBe(0);
+    setTestSynchronous('FULL');
+    expect(sync('write')).toBe(2);
   });
   it('recovers a crashed base (hot journal) in write mode; readOnly is cannotOpen', () => {
     createBaseFile(p, '0.1.0');
@@ -161,6 +202,20 @@ describe('file-format', () => {
     expect(b.backupPath).toMatch(/test\.backup-20261021-100000-1\.basecraft$/);
     expect(fs.readFileSync(path.join(dir, 'test.backup-20261021-100000.basecraft'), 'utf8')).toBe('previous attempt');
     b.db.close();
+  });
+  it('a file another process migrates while this one waits is not migrated twice, nor stamped back', () => {
+    for (const other of [{ major: 2, minor: 0 }, { major: 2, minor: 1 }]) {
+      const p = path.join(dir, `race-${other.minor}.basecraft`);
+      createBaseFile(p, '0.0.1');
+      let runs = 0;
+      const m: Migration[] = [{ toMajor: 2, toMinor: 0, up: (d) => { runs++; d.exec('CREATE TABLE once (x)'); } }, { toMajor: 2, toMinor: 1, up: (d) => d.exec('CREATE TABLE later (x)') }];
+      // the clock is read for the backup's name, after the list of migrations is made: the other opening comes in there
+      let inside = false;
+      const now = () => { if (!inside) { inside = true; openBaseFile(p, 'write', '0.2.0', { current: other, migrations: m }).db.close(); } return new Date('2026-10-21T10:00:00'); };
+      const b = openBaseFile(p, 'write', '0.1.0', { current: { major: 2, minor: 0 }, migrations: m, now });
+      expect([runs, b.meta.formatMajor, b.meta.formatMinor]).toEqual([1, 2, other.minor]);
+      b.db.close();
+    }
   });
   it('failing migration rolls back and keeps the backup', () => {
     createBaseFile(p, '0.1.0');

@@ -1,5 +1,6 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, truncateSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launchApp, seedBase } from './helpers';
@@ -17,9 +18,27 @@ const count = (page: Page, table: string) => page.evaluate((t) => (window as any
 const step = (page: Page) => page.getByTestId('import-step');
 async function openWizard(page: Page) {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importText').click();
+  await clickDataSource(page, 'cmd-importText');
   await expect(page.getByTestId('import-wizard')).toBeVisible();
 }
+
+test('a text file too large to be linked is told at the first step; the same file can be imported', async () => {
+  const csv = join(mkdtempSync(join(tmpdir(), 'basecraft-import-')), 'Grand.csv');
+  writeFileSync(csv, HEADER + CSV.slice(HEADER.length).repeat(40_000), 'utf8');   // the sample the wizard reads, then zeros up to the size
+  truncateSync(csv, 101 * 1024 * 1024);
+  const { app, page } = await launchApp({ args: [seedBase('import-grand')], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_IMPORT_PATH: csv } });
+  try {
+    await openWizard(page);
+    await page.getByTestId('import-browse').click();
+    await page.getByTestId('import-dest-link').check();
+    await page.getByTestId('import-btn-next').click();
+    await expect(page.getByTestId('import-wizard')).toContainText(fr.importText.error.linkTooLarge);
+    await expect(step(page)).toHaveAttribute('data-step', 'source');
+    await page.getByTestId('import-dest-new').check();
+    await page.getByTestId('import-btn-next').click();
+    await expect(step(page)).toHaveAttribute('data-step', 'format');
+  } finally { await app.close(); }
+});
 
 test('import a UTF-8 CSV into a new table, append it again, log a refused row', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'basecraft-import-'));
@@ -88,7 +107,7 @@ test('import a UTF-8 CSV into a new table, append it again, log a refused row', 
 
     // the new table opens: accented header, typed and formatted values
     await expect(page.getByTestId(`nav-item-${TABLE}`)).toBeVisible();
-    const headers = page.getByTestId('datasheet').locator('th[role=columnheader]');
+    const headers = page.getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ });
     await expect(headers.nth(0)).toHaveText(fr.designer.defaultIdName);
     await expect(headers.nth(3)).toHaveText('Quantité vendue');
     await expect(headers.nth(4)).toHaveText('Prix unitaire (€)');
@@ -119,7 +138,7 @@ test('import a UTF-8 CSV into a new table, append it again, log a refused row', 
     await expect.poll(() => count(page, TABLE)).toBe(6);
     await expect(page.getByTestId('nav-record-count')).toHaveText('6'); // the open datasheet reloaded
 
-    // another file, one row with an impossible date: refused and logged in <Table>_ErreursImportation
+    // another file, one row with an impossible date: kept with an empty date, and logged in <Table>_ErreursImportation (as Access)
     const bad = join(dir, 'ventes_fevrier.csv');
     writeFileSync(bad, HEADER + '2024-02-29,Moulin à café,2,39.90,Bretagne,Magasin,79.80\n2024-02-30,Machine à café,1,99.00,Bretagne,Magasin,99.00\n', 'utf8');
     await openWizard(page);
@@ -132,12 +151,14 @@ test('import a UTF-8 CSV into a new table, append it again, log a refused row', 
     await page.getByTestId('import-btn-next').click();
     await page.getByTestId('import-btn-finish').click();
     await expect(page.getByTestId('import-summary-errors')).toContainText(`${TABLE}_ErreursImportation`);
+    await expect(page.getByTestId('import-summary-read')).toContainText('2'); // rows read
+    await expect(page.getByTestId('import-summary-changed')).toContainText('1'); // the date left empty
     await page.getByTestId('import-btn-close').click();
-    expect(await count(page, TABLE)).toBe(7);
+    expect(await count(page, TABLE)).toBe(8);
     await expect(page.getByTestId(`nav-item-${TABLE}_ErreursImportation`)).toBeVisible();
     expect(await count(page, `${TABLE}_ErreursImportation`)).toBe(1);
     const err = await page.evaluate((t) => (window as any).basecraft.rows.page(t, { offset: 0, limit: 10 }), `${TABLE}_ErreursImportation`);
-    expect(err.rows[0].values).toEqual([fr.fieldError.invalidDate, 'Date', 3]);
+    expect(err.rows[0].values).toEqual([`${fr.fieldError.invalidDate} ${fr.importText.log.emptied}`, 'Date', 3]);
   } finally {
     await app.close();
   }
@@ -149,9 +170,9 @@ test('read-only base: the import command is disabled', async () => {
   const second = await launchApp({ args: [base] });
   try {
     await second.page.getByTestId('ribbon-tab-externalData').click();
-    await expect(second.page.getByTestId('cmd-importText')).toBeDisabled();
+    await expect(second.page.getByTestId('cmd-newDataSource')).toBeDisabled();
     await first.page.getByTestId('ribbon-tab-externalData').click();
-    await expect(first.page.getByTestId('cmd-importText')).toBeEnabled();
+    await expect(first.page.getByTestId('cmd-newDataSource')).toBeEnabled();
   } finally {
     await second.app.close();
     await first.app.close();

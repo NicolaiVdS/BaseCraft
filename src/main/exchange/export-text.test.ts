@@ -95,13 +95,10 @@ it('no rows and no header still writes the BOM; the unqualified ambiguous cells 
 it('failure leaves no temp file and the old file intact', async () => {
   createTable(db, t('V', [f('A', 'shortText')]));
   fs.writeFileSync(out(), 'old');
-  fs.mkdirSync(`${out()}.bc-tmp`); // the temp file cannot be created
-  await expect(session.exportText({ ref: { kind: 'table', name: 'V' } }, defaultExportSpec(fr), out(), words)).rejects.toThrow('bc:writeFailed');
-  expect(fs.readFileSync(out(), 'utf8')).toBe('old');
-  fs.rmdirSync(`${out()}.bc-tmp`);
+  fs.writeFileSync(`${out()}.bc-tmp`, 'theirs'); // a file of the user's with the old temporary name: never touched
   // a source error in the middle: nothing left behind either
   await expect(session.exportText({ ref: { kind: 'table', name: 'Nope' } }, defaultExportSpec(fr), out(), words)).rejects.toThrow('bc:notFound');
-  expect(fs.existsSync(`${out()}.bc-tmp`)).toBe(false);
+  expect(fs.readFileSync(`${out()}.bc-tmp`, 'utf8')).toBe('theirs');
   expect(fs.readFileSync(out(), 'utf8')).toBe('old');
 });
 
@@ -116,4 +113,32 @@ it('reports progress between pages', async () => {
   expect(r).toMatchObject({ ok: true, rows: 5200 });
   expect(ticks).toEqual([[5000, 5200], [5200, 5200]]);
   expect(fs.readFileSync(out(), 'utf8').split('\r\n')).toHaveLength(5202); // header + 5200 rows + the empty rest after the last CRLF
+});
+
+it('a text a spreadsheet would run as a formula gets an apostrophe; numbers, phone numbers and negative numbers are untouched', async () => {
+  createTable(db, t('F', [f('Texte', 'shortText'), f('Nb', 'number', { numberSize: 'double' })]));
+  const ins = db.prepare('INSERT INTO "F" ("Texte", "Nb") VALUES (?, ?)');
+  for (const v of ['=1+1', '@SUM(A1)', '+cmd|x', '-2+3x', '+33 6 12 34 56', '-5', 'plain']) ins.run(v, -5);
+  await session.exportText({ ref: { kind: 'table', name: 'F' } }, defaultExportSpec(fr), out(), { ...words, neutralise: true, keepNumbers: true });
+  const lines = fs.readFileSync(out(), 'utf8').split('\r\n').slice(1, 8);
+  expect(lines).toEqual(['"\'=1+1";-5', '"\'@SUM(A1)";-5', '"\'+cmd|x";-5', '"\'-2+3x";-5', '"+33 6 12 34 56";-5', '"-5";-5', '"plain";-5']);
+});
+
+it('a time alone is written as a time, without the 1899 date', async () => {
+  createTable(db, t('H', [f('Quand', 'dateTime')]));
+  const ins = db.prepare('INSERT INTO "H" ("Quand") VALUES (?)');
+  ins.run('1899-12-30 13:45:00'); ins.run('1899-12-30 00:00:00'); ins.run('2026-10-24 09:05:00');
+  await session.exportText({ ref: { kind: 'table', name: 'H' } }, defaultExportSpec(fr), out(), words);
+  expect(fs.readFileSync(out(), 'utf8').split('\r\n').slice(1, 4)).toEqual(['13:45:00', '00:00:00', '24/10/2026 09:05:00']);
+});
+
+it('with the protection on nothing the file holds starts a formula: header names, typed fields that hold text, pieces after a missing qualifier', async () => {
+  const P = `=cmd|' /C calc'!A0`;
+  createTable(db, t('G', [f('=1+1', 'shortText'), f('Nb', 'number', { numberSize: 'double' }), f('Quand', 'dateTime')]));
+  db.prepare('INSERT INTO "G" VALUES (?, ?, ?)').run(`safe;${P}`, P, P);
+  const on = { ...words, neutralise: true, keepNumbers: true };
+  await session.exportText({ ref: { kind: 'table', name: 'G' } }, { ...defaultExportSpec(fr), protectFormulas: true }, out(), on);
+  expect(fs.readFileSync(out(), 'utf8').replace(/^﻿/, '').split('\r\n').slice(0, 2)).toEqual([`"'=1+1";"Nb";"Quand"`, `"safe;${P}";'${P};'${P}`]);
+  await session.exportText({ ref: { kind: 'table', name: 'G' } }, { ...defaultExportSpec(fr), qualifier: '', protectFormulas: true }, out(), on);
+  expect(fs.readFileSync(out(), 'utf8').replace(/^﻿/, '').split('\r\n').slice(0, 2)).toEqual([`'=1+1;Nb;Quand`, `safe;'${P};'${P};'${P}`]);
 });

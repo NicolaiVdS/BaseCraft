@@ -37,15 +37,12 @@ test('Navigation Pane: the Macros group, double-click runs, menu order, Rename, 
     await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect(page.getByTestId('doc-tab-macro-MBip')).toHaveCount(0);
 
-    // the menu, in the spec's order; Run is the first item, Export and Hide are placeholders
+    // the menu, in the spec's order; Run is the first item, Export (to another BaseCraft database) is a submenu
     await item(page, 'MBip').click({ button: 'right' });
     expect(await menuLayout(page)).toEqual(['open', 'design', '|', 'export', '|', 'rename', 'hide', 'delete', '|', 'cut', 'copy', 'paste', '|', 'properties']);
     await expect(page.getByTestId('nav-menu-open')).toHaveText('Exécuter');
-    await expect(page.getByTestId('nav-menu-properties')).toHaveText("Propriétés de l'objet");
-    for (const id of ['export']) {
-      await expect(page.getByTestId(`nav-menu-${id}`)).toHaveAttribute('aria-disabled', 'true');
-      await expect(page.getByTestId(`nav-menu-${id}`)).toHaveAttribute('title', fr.ribbon.planned.later);
-    }
+    await expect(page.getByTestId('nav-menu-properties')).toHaveText("Propriétés de l’objet");
+    await expect(page.getByTestId('nav-menu-export')).not.toHaveAttribute('aria-disabled', 'true'); // no longer a placeholder: Export › BaseCraft Database
     await expect(page.getByTestId('nav-menu-paste')).toBeDisabled(); // empty clipboard
     await page.getByTestId('nav-menu-open').click(); // Run
     await expect(page.getByTestId('macro-msgbox-text')).toHaveText('Bip bip');
@@ -54,8 +51,8 @@ test('Navigation Pane: the Macros group, double-click runs, menu order, Rename, 
     // Rename
     await item(page, 'MAutre').click({ button: 'right' });
     await page.getByTestId('nav-menu-rename').click();
-    await page.getByTestId('modal-input').fill('MDeux');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('nav-rename').fill('MDeux');
+    await page.keyboard.press('Enter');
     await expect(item(page, 'MDeux')).toBeVisible();
     await expect(item(page, 'MAutre')).toHaveCount(0);
 

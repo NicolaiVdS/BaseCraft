@@ -5,6 +5,7 @@ import type MDBReader from 'mdb-reader';
 import type { ExportQuery } from '../../shared/access-export';
 import { foldName } from '../../shared/field-types';
 import { MAX_QUERY } from './access-export';
+import { noteUnread } from '../links/access-guard';
 
 /** One MSysQueries row. `Attribute` says what the row is (below); the other columns mean what that kind of row needs. */
 export interface QueryRow {
@@ -30,8 +31,9 @@ const PARAMETER_TYPES: Record<number, string> = {
 
 class Unread extends Error {}
 const need = <T>(v: T | null | undefined): T => { if (v === null || v === undefined || v === '') throw new Unread(); return v; };
-const bracket = (n: string): string => `[${n}]`;
-/** `U.my col` (as an update's target is stored) → `[U].[my col]`: an Access name holds no dot. */
+/** A name between brackets. Access stores some names with their brackets already (`BT.[AO nb]`, as its query designer wrote them) and some without (DAO's `BT.AO nb`): a name holds no bracket, so one is always a delimiter. */
+const bracket = (n: string): string => `[${n.replace(/^\[(.*)\]$/, '$1')}]`;
+/** `U.my col` or `U.[my col]` (as an update's target is stored) → `[U].[my col]`: an Access name holds no dot. */
 const dotted = (n: string): string => n.split('.').map(bracket).join('.');
 const remote = (path: string | null, connect: string | null): string =>
   path === null && connect === null ? '' : ` IN '${path ?? ''}'${connect === null ? '' : ` [${connect}]`}`;
@@ -115,14 +117,15 @@ export function savedQuerySql(all: QueryRow[]): string | null {
       const targets = columns.filter((c) => c.Name2 !== null).map((c) => dotted(c.Name2!));
       if (targets.length && targets.length !== columns.length) throw new Unread();
       lines.push(`INSERT INTO ${bracket(need(type!.Name1))}${targets.length ? ` ( ${targets.join(', ')} )` : ''}${remote(type!.Name2, null)}`);
-      if (columns.length && columns.every((c) => (c.Flag ?? 0) & APPEND_VALUE)) lines.push(`VALUES (${columns.map((c) => need(c.Expression)).join(', ')})`);
+      // a row of values: the Flag says it, or there is nothing to read from (the query grid saves `SELECT 99 AS Expr1` without a source, which is the same row)
+      if (columns.length && (columns.every((c) => (c.Flag ?? 0) & APPEND_VALUE) || (!from && targets.length && !of(WHERE)[0] && !of(GROUP)[0] && !(flags & STAR)))) lines.push(`VALUES (${columns.map((c) => need(c.Expression)).join(', ')})`);
       else { lines.push(`SELECT ${predicate}${list(columns)}`); tail(); }
     } else if (kind === UPDATE) {
       if (!columns.length) throw new Unread();
       lines.push(`UPDATE ${need(from)} SET ${columns.map((c) => `${dotted(need(c.Name2))} = ${need(c.Expression)}`).join(', ')}`);
       if (of(WHERE)[0]) lines.push(`WHERE ${need(of(WHERE)[0]!.Expression)}`);
     } else if (kind === DELETE) {
-      lines.push(`DELETE ${predicate}${list(columns)}`);
+      lines.push(`DELETE ${predicate}${columns.length || flags & STAR ? list(columns) : '*'}`); // no column at all (`DELETE FROM T`, as DAO and the Query Builder store it): Access's own text is `DELETE *`
       tail();
     } else if (kind === CROSSTAB) {
       const value = columns.filter((c) => c.Flag !== PIVOT && c.Flag !== ROW_HEADING);
@@ -148,7 +151,7 @@ export function readSavedQueries(r: MDBReader, max = MAX_QUERY): ExportQuery[] {
   try {
     objects = r.getTable('MSysObjects').getData({ columns: ['Id', 'Name', 'Type', 'Flags'] });
     rows = r.getTable('MSysQueries').getData();
-  } catch { return []; }
+  } catch (e) { noteUnread(e, 'MSysQueries'); return []; }
   const byQuery = new Map<unknown, (QueryRow & { Order?: unknown })[]>();
   for (const row of rows) {
     const list = byQuery.get(row.ObjectId) ?? [];

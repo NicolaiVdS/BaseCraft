@@ -64,9 +64,9 @@ test('a planned command: disabled but focusable, its tooltip names the batch on 
     await expect(page.getByTestId('cmd-analyzeTable')).toHaveAccessibleName(fr.ribbon.cmd.analyzeTable);
     await expect(page.getByTestId('cmd-analyzeTable')).toHaveAccessibleDescription(fr.ribbon.planned.later); // the name is not read twice
     await page.getByTestId('ribbon-tab-home').click();
-    await page.getByTestId('cmd-alternateRowColor').hover();
-    await expect(page.getByRole('tooltip')).toHaveText(`${fr.ribbon.cmd.alternateRowColor}${fr.ribbon.planned.later}`); // no label shown: the tooltip names it
-    await expect(page.getByTestId('cmd-alternateRowColor')).toHaveAccessibleName(fr.ribbon.cmd.alternateRowColor);
+    await expect(page.getByTestId('cmd-alternateRowColor')).toHaveAccessibleName(fr.ribbon.cmd.alternateRowColor);   // delivered in the form and report designers: no longer a placeholder
+    await expect(page.getByTestId('cmd-alternateRowColor')).not.toHaveAttribute('data-planned');
+    await expect(page.getByTestId('cmd-alternateRowColor')).toBeDisabled();   // no form or report in Design view
     await expect(page.getByTestId('cmd-sortAsc')).toBeDisabled(); // no document: an implemented command, disabled as before
     await expect(page.getByTestId('cmd-sortAsc')).not.toHaveAttribute('data-planned');
     await page.getByTestId('ribbon-tab-create').click();

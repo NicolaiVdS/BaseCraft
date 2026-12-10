@@ -12,6 +12,7 @@ import { flattenControls, type ControlDef, type DesignDoc } from '../../shared/d
 import { effectiveProp } from '../../shared/design/properties';
 import { DocThemeProvider, useAppMode } from '../design/theme-context';
 import { activeDesign } from '../design/active';
+import { criteriaTypeOf } from '../../shared/expr/criteria-text';
 import { toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { foldName, sameName, type FieldDef } from '../../shared/field-types';
 import { localeInfo } from '../../shared/locale-format';
@@ -22,30 +23,41 @@ import { promptParameters } from '../query/prompt-parameters';
 import { unsavedDesignSave, unsavedRunDoc } from '../query/unsaved-run';
 import { i18n } from '../i18n';
 import { partCriteria, periodCriteria, weekStartOf } from '../datasheet/date-period';
-import { activeFilter, NO_FILTER, selectionCriteria, lookupTextCriteria, typedCriteria, withCriteria, type FilterState, type SelectionFilter } from '../datasheet/filter-model';
+import { keptFilterOf, viewKey, withKeptView } from './form-keep';
+import { openFilterTab } from '../datasheet/filter-tab';
+import { FormFilterView } from './FormFilterView';
+import { FilterByFormSheet, type FilterByFormHandle } from '../datasheet/FilterByFormSheet';
+import { stateOfTabs, tabsOfState, type FilterTab } from '../datasheet/filter-forms';
+import { runFilterCommand, saveQuery, type FilterCommand, type FilterHost } from '../datasheet/filter-forms-run';
+import { activeFilter, filterValues, NO_FILTER, selectionCriteria, lookupTextCriteria, pickCriteria, typedCriteria, withCriteria, type FilterState, type SelectionFilter } from '../datasheet/filter-model';
 import { FilterMenu, type BuiltList, type FilterMenuState } from '../datasheet/FilterMenu';
 import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from '../datasheet/CellMenu';
-import { cellMenuGroups } from '../datasheet/cell-menu';
+import { cellKind, cellMenuGroups } from '../datasheet/cell-menu';
 import { fieldMenu } from '../datasheet/filter-menu-data';
 import { FindDialog, type FindTab } from '../datasheet/FindDialog';
 import { matchText, replaceText } from '../datasheet/find-commands';
 import { editText, lookupList } from '../datasheet/datasheet-cells';
 import { onDataRefresh } from '../shell/data-refresh';
+import { useWrittenWhileHidden } from '../shell/written-while-hidden';
 import { confirmDelete, fieldErrorParams, showRelatedRefusal } from '../datasheet/record-messages';
 import { flushCellEditor } from '../datasheet/grid-shared';
 import { editKey, entryCaret } from '../datasheet/edit-keys';
 import { currentSettings, fourDigitYear } from '../settings-store';
 import { ExpressionBuilder } from '../expr/ExpressionBuilder';
 import type { DocViewProps } from '../shell/DocumentTabs';
+import { altKeyTakers } from '../shell/keytips';
 import type { DocMode, OpenArgs } from '../state/app-state';
 import { bcErrorCode, errorMessage, useErrorDialog, useModal, type ModalApi } from '../shell/Modal';
+import type { ExportFormat } from '../../shared/exchange';
+import { exportSource, exportTitleKey, moreExport } from '../exchange/export';
 import { askWriteConflict, recordText, showRecordDeleted, type ConflictChoice } from '../shell/WriteConflictDialog';
 import { commandAnchor, registerCommandStates, registerCommands, registerModeGuard, type CommandId } from '../shell/ribbon-model';
-import { flashStatus } from '../shell/StatusBar';
+import { flashStatus, setControlStatusText } from '../shell/StatusBar';
 import { controlLinkValue } from './links';
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast';
+import { isMultiValues, type MultiValues } from '../../shared/multi-values';
 import { fromStored, toStored } from '../../shared/expr/evaluate';
-import { infoOf, toText } from '../../shared/expr/library';
+import { infoOf, str, toText } from '../../shared/expr/library';
 import type { EventName } from '../../shared/design/events';
 import { buildCalcEnv, checkControlRule, controlDefaults, FAILED, Latest, parseExpr, unboundDefaults, type CalcResult } from './calc';
 import { boundField, controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from './control-values';
@@ -56,7 +68,9 @@ import { RibbonPopup } from '../designer/RibbonPopup';
 import { HiddenPage, listChoose, NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
 import { parseFormDoc } from './form-def';
 import { FormEvents, withOverrides } from './form-events';
+import { buildFormActions, must } from './form-actions';
 import { callUserFunction } from '../python/expr-call';
+import { invalidateDomain } from '../expr/domain-cache';
 import { instanceOf } from './instance-of';
 import { onUserFunctionsChanged } from '../python/user-function-names';
 import { formCancelled, formReady, memberValue, registerForm, SUB_SEP, type FindOptions, type FormInstance } from './form-instances';
@@ -64,15 +78,23 @@ import './form-nav-menu';
 import { rowTest, searchStart } from './search-record';
 import { copiedRecord, copyRecord, pasteTargets } from './record-clipboard';
 import { FormRecords, type FormDataApi, type RecordError, type RecordEvents, type RecordSnapshot } from './record-controller';
-import { listOptions, loadRowSource, outOfList, rowOfText } from './row-source';
+import { currentUi } from '../shell/startup';
+import { inheritedList } from './inherit-list';
+import { listOptions, loadRowSource, outOfList, rowOfText, rowOfValue } from './row-source';
+import type { LookupData } from '../../shared/api';
+import { useFormExtras } from './form-extras';
+import { ZoomBox } from '../datasheet/ZoomBox';
+import { nowText, recordKey } from '../datasheet/record-keys';
 import { controlEnabled, errorsByControl, formHoldsFocus, layoutLabels, prop, tabSequence } from './run-model';
 import { SingleFormView } from './SingleFormView';
 import { ContinuousFormView } from './ContinuousFormView';
 import { FormDatasheet } from './FormDatasheet';
 import { PRINT_ALL, printAllRows, refuseDatasheet, withPrintMarks } from './print-record';
 import { useBaseOptions } from '../shell/startup';
-import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, withColumnWidths } from './views';
+import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, withColumnOrder, withColumnWidths } from './views';
 import { nextTrail, type Trail } from './focus-trail';
+import { afterFrame, focusLater } from './gesture';
+import { dropTypedKeys, installTypingGate } from './typing-gate';
 import './form.css';
 
 const dataApi: FormDataApi = {
@@ -99,6 +121,14 @@ const quiet = <T,>(p: Promise<T>, none: T): Promise<T> =>
 
 /** Les largeurs de colonne tirées en Feuille de données, à la sortie de l'onglet : la question d'Access (enregistrer la mise en forme ?).
  *  Rien tiré ou base en lecture seule : rien n'est demandé. Oui enregistre (échec : l'onglet reste), Non abandonne, Annuler reste. */
+/** shell-04 (Access: « The record source 'x' specified on this form or report does not exist »): a table or query the form is bound to
+ *  that is gone is said by its name, not as « This object no longer exists ». */
+export function sourceError(e: unknown, doc: DesignDoc): { key: string; params: { name: string; detail: string; reason: string } } {
+  const m = errorMessage(e);
+  const src = doc.recordSource;
+  return bcErrorCode(e) === 'notFound' && src && src.kind !== 'sql' ? { key: 'form.sourceMissing', params: { ...m.params, name: src.name } } : m;
+}
+
 export async function leaveSheetLayout(d: { widths: Record<string, number>; /** more of the layout than widths is unsaved */ pending?: boolean; readOnly: boolean; name: string; messageKey?: string; confirm: ModalApi['confirm']; save(widths: Record<string, number>): Promise<boolean>;
   /** les sous-formulaires en Feuille de données : leurs largeurs tirées sont enregistrées (ou oubliées) avec celles du formulaire */
   others?: { dirty: boolean; save(): Promise<boolean>; drop(): void } }): Promise<boolean> {
@@ -134,10 +164,12 @@ export function FormRunView(p: DocViewProps) {
     // a new or modified form runs as its design stands (unsaved, as a query); else its saved definition
     const unsaved = unsavedRunDoc.get(tab.id);
     const read: Promise<{ definition: unknown }> = unsaved ? Promise.resolve({ definition: unsaved }) : api.objects.get('form', form);
+    let readDoc: DesignDoc | undefined;
     read.then(async (r) => {
       if (!current) return;
       let doc: DesignDoc;
       try { doc = parseFormDoc(r.definition).doc; } catch { setLoaded({ error: { key: 'form.invalidDefinition' } }); cancel(); return; }
+      readDoc = doc;
       // opened from the Navigation Pane (generic path, mode run): its Default View; Datasheet is the tab's datasheet mode
       const o = opening.current;
       if (firstRun(o.tab.id) && o.tab.mode === 'run' && openingMode(doc) === 'datasheet') o.dispatch({ type: 'setMode', id: o.tab.id, mode: 'datasheet' });
@@ -157,12 +189,12 @@ export function FormRunView(p: DocViewProps) {
       if (!current) return;
       await h.raise('OnLoad');
       if (!current) return;
-      await h.start(formHoldsFocus(withOverrides(doc, h.overrides)));   // its own On Got Focus when no control can take the focus, then the first On Current
+      await h.start(formHoldsFocus(withOverrides(doc, h.overrides)), true);   // its own On Got Focus when no control can take the focus, then the first On Current
       if (!current) return;
       if (records.snapshot.status === 'error') { cancel(); return; }
       ready = true;
       formReady(form);
-    }).catch((e: unknown) => { if (current) { setLoaded({ error: errorMessage(e) }); cancel(); } });   // a failed read, or its open throwing
+    }).catch((e: unknown) => { if (current) { setLoaded({ error: readDoc ? sourceError(e, readDoc) : errorMessage(e) }); cancel(); } });   // a failed read, or its open throwing
     return () => { current = false; cancel(); release(); };
   }, [tab.reloadToken, region, readOnly]);
 
@@ -175,7 +207,7 @@ export function FormRunView(p: DocViewProps) {
   if (loaded && 'error' in loaded) return <div className="doc-empty muted" role="alert" data-testid="form-run-error">{t(loaded.error.key, loaded.error.params)}</div>;
   if (!loaded || region === null) return <div className="frun" aria-busy />;
   return <FormRunner key={loaded.key} doc={loaded.doc} records={loaded.records} hub={loaded.hub} region={region} readOnly={readOnly} active={p.active} name={tab.name}
-    mode={tab.mode === 'datasheet' ? 'datasheet' : 'run'} ancestors={[tab.name]} tab={{ id: tab.id, dispatch: p.dispatch }} />;
+    mode={tab.mode === 'datasheet' ? 'datasheet' : 'run'} ancestors={[tab.name]} tab={{ id: tab.id, dispatch: p.dispatch, listToken: tab.listToken }} />;
 }
 
 /** The form's records, as its definition allows them; a subform's are linked (no record until the master's values come).
@@ -184,6 +216,8 @@ function recordsFor(doc: DesignDoc, region: string, readOnly: boolean, modal: Mo
   const all = doc.sections.flatMap((s) => flattenControls(s.controls));
   const allow = (n: string) => effectiveProp(doc.props, n, 'form') !== false;
   const year4 = fourDigitYear();   // read when the form opens, as its controls' (O2 R1)
+  // what the form opens with: its own Filter (when Filter On Load is Yes) and the Where Condition of the OpenForm that opened it, both
+  const opening = [effectiveProp(doc.props, 'FilterOnLoad', 'form') === true && typeof doc.props.Filter === 'string' ? doc.props.Filter.trim() : '', args?.where?.trim() ?? ''].filter((w) => w !== '');
   /** Write Conflict (C3 R9); Copy to Clipboard: the bound controls' field names and texts, as the form shows them. */
   const onConflict = async (): Promise<ConflictChoice> => {
     const choice = await askWriteConflict(modal);
@@ -197,11 +231,11 @@ function recordsFor(doc: DesignDoc, region: string, readOnly: boolean, modal: Mo
   };
   const records: FormRecords = new FormRecords(dataApi, {
     onConflict, onDeleted: () => showRecordDeleted(modal),
-    ref: doc.recordSource, ask: asker(modal, region), locale: region, readOnly, allowAdditions: allow('AllowAdditions'), allowEdits: allow('AllowEdits'), allowDeletions: allow('AllowDeletions'),
+    ref: doc.recordSource, ask: asker(modal, region), locale: region, readOnly: readOnly || effectiveProp(doc.props, 'RecordsetType', 'form') === 'snapshot', allowAdditions: allow('AllowAdditions'), allowEdits: allow('AllowEdits'), allowDeletions: allow('AllowDeletions'),
     ...(childFields?.length ? { link: { childFields, values: null } } : {}),
     ...(effectiveProp(doc.props, 'DataEntry', 'form') === true ? { dataEntry: true } : {}),
-    ...(args?.where !== undefined ? { where: args.where } : {}), ...(args?.dataMode ? { dataMode: args.dataMode } : {}),
-    ...(typeof doc.props.OrderBy === 'string' && doc.props.OrderBy.trim() ? { orderBy: doc.props.OrderBy } : {}),
+    ...(opening.length ? { where: opening.length === 1 ? opening[0]! : opening.map((w) => `(${w})`).join(' AND ') } : {}), ...(args?.dataMode ? { dataMode: args.dataMode } : {}),
+    ...(typeof doc.props.OrderBy === 'string' && doc.props.OrderBy.trim() && effectiveProp(doc.props, 'OrderByOnLoad', 'form') !== false ? { orderBy: doc.props.OrderBy } : {}),
     newRecordValues: () => controlDefaults(all, records.snapshot.info ?? NO_INFO, { locale: region, lang: langOf(), now: () => new Date(), callUser: callUserFunction }),
     ...(events ? { events } : {}),
   });
@@ -266,7 +300,7 @@ interface RunnerProps {
   name: string;                                        // the form's name (messages, the datasheet's label)
   mode: 'run' | 'datasheet' | 'embedded';              // a subform has no tab mode: its Default View
   ancestors: string[];                                 // its name and the forms above it
-  tab?: { id: string; dispatch: DocViewProps['dispatch'] };   // a document tab's form: ribbon, mode guard, dirty bullet, F5
+  tab?: { id: string; dispatch: DocViewProps['dispatch']; listToken?: number };   // a document tab's form: ribbon, mode guard, dirty bullet, F5
   embed?: EmbedLink;                                   // a subform
 }
 
@@ -281,6 +315,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const { t, i18n: i18 } = useTranslation();
   const modal = useModal();
   const showError = useErrorDialog();
+  useEffect(() => { const off = installTypingGate(); const detach = hub.attach(); return () => { off(); detach(); }; }, [hub]);   // the keys wait while its events run
   const lang: 'fr' | 'en' = i18.language.startsWith('fr') ? 'fr' : 'en';
   const snap = useSyncExternalStore(useCallback((cb) => records.subscribe(cb), [records]), () => records.snapshot);
   // the record shown, as last saved: another key on a move or a save, the same when AutoLookup fills it (B4 R4: its values
@@ -301,7 +336,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const [calcTick, setCalcTick] = useState(0);
   const [chartTick, setChartTick] = useState(0);   // bumped by each requery: the charts read again (a save bumps snap.saves)
   useEffect(() => onUserFunctionsChanged(() => setCalcTick((n) => n + 1)), []);   // D3 R5: a Python function added, removed or edited
-  const [filter, setFilterState] = useState<FilterState>(NO_FILTER);
+  // the Filter the form was saved with waits behind Toggle Filter (Filter On Load is No, as Access's default); see form-keep.ts
+  const [filter, setFilterState] = useState<FilterState>(() => keptFilterOf(doc.props));
   const filterRef = useRef(filter);
   useEffect(() => records.onSourceChange(() => { filterRef.current = NO_FILTER; setFilterState(NO_FILTER); }), [records]);   // Python's Record Source: the old source's criteria go
   const [menu, setMenu] = useState<FilterMenuState | null>(null);
@@ -433,10 +469,19 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const listsNow = useRef<Record<string, ListState>>({});   // the latest read, before it is rendered (Python's list_count…)
   const listWork = useRef<Promise<void>>(Promise.resolve());
   const [listTick, setListTick] = useState(0);
+  const [listDlg, setListDlg] = useState<{ table: string; field: string } | null>(null);   // the field whose « Edit List Items » box is open
   const listLatest = useRef(new Latest());
   const listParams = useRef(new Map<string, Promise<Record<string, CellInput> | null>>());
   const liveSource = records.source;   // Python's Record Source replaces the definition's
   const waitInfo = liveSource !== null && !info && snap.status !== 'error';   // a bound value is converted for its field
+  // Another view saved a table (Edit List Items there): the lists are read again, unless one is open here (the control being edited keeps its lines until it closes)
+  useEffect(() => {
+    if (!tab?.listToken) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const go = () => { if (root.current?.querySelector('[role="combobox"][aria-expanded="true"]')) { timer = setTimeout(go, 250); return; } setListTick((n) => n + 1); };
+    go();
+    return () => clearTimeout(timer);
+  }, [tab?.listToken]);
   useEffect(() => {
     if (!listCtls.length || waitInfo) return;
     const tok = listLatest.current.next();
@@ -458,17 +503,42 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         if (!v) listParams.current.set(c.name, v = asker(modal, region)(ps));
         return v;
       };
-      const read = await Promise.all(listCtls.map((c) => loadRowSource(c, info ? boundField(c, info) : null, dataApi, ctx, ask(c))));
+      // Inherit Value List: the field's own items, unless Python set the control's Row Source
+      const inherited = await Promise.all(listCtls.map((c) => (overrides[c.name] && Object.hasOwn(overrides[c.name]!, 'RowSource') ? null : inheritedList(c, info, liveSource, dataApi.describe))));
+      const shownCtls = listCtls.map((c, i) => (inherited[i] ? { ...c, props: { ...c.props, RowSource: inherited[i]!.rowSource } } : c));
+      const read = await Promise.all(shownCtls.map((c) => loadRowSource(c, info ? boundField(c, info) : null, dataApi, ctx, ask(c))));
       if (!listLatest.current.isCurrent(tok)) return;
-      listsNow.current = Object.fromEntries(listCtls.map((c, i) => [c.name, { ...read[i], data: lookupList(read[i].data), options: listOptions(read[i].data) }]));
+      listsNow.current = Object.fromEntries(listCtls.map((c, i) => [c.name, { ...read[i], data: lookupList(read[i].data), options: listOptions(read[i].data), ...(inherited[i]?.edit?.allowed ? { edit: inherited[i]!.edit! } : {}) }]));
       setLists(listsNow.current);
     })();
   }, [listCtls, waitInfo, info, display, listTick, snap.saves]);
-  const extraOf = () => Object.fromEntries(Object.entries(unboundRef.current).map(([k, u]) => [k, u.value]));
+  // the multivalued controls: their values are read with the records and written with the current one
+  const multiSpecs = useMemo(() => Object.fromEntries(all.flatMap((c) => ((c.kind === 'comboBox' || c.kind === 'listBox') && isMultiValues(c.props.MultiValues) ? [[c.name, c.props.MultiValues]] : []))) as Record<string, MultiValues>, [all]);
+  useEffect(() => { records.setMulti(multiSpecs); }, [records, multiSpecs]);
+  /** What Python and expressions read of a multivalued control: its values, in the order shown, joined by « ; ». */
+  const multiText = (n: string): Value => {
+    const m = records.snapshot.multi[n];
+    const v = m?.pending ?? m?.held ?? [];
+    return v.length ? str(v.map(String).join('; ')) : null;
+  };
+  const extraOf = () => ({ ...Object.fromEntries(Object.keys(multiSpecs).map((n) => [n, multiText(n)])), ...Object.fromEntries(Object.entries(unboundRef.current).map(([k, u]) => [k, u.value])) });
   const calcRef = useRef(calc);
   calcRef.current = calc;
   // a bare [Name] in its events, and [Forms]! (R11), read what the form shows
-  hub.view = { stored: () => storedOf(), extra: extraOf, results: () => (calcRef.current.key === recKey() ? calcRef.current.results : {}) };
+  /** Python's `.text`: what the control's box holds now (the text typed so far), as it was at the event being run: the keys typed meanwhile wait. */
+  const textOf = (n: string): string => {
+    const c = byName.get(n);
+    if (!c) throw new Error(`bc:notFound||${n}`);
+    if (typedRef.current[n] !== undefined) return typedRef.current[n]!;
+    const s = records.snapshot, f = s.info ? boundField(c, s.info) : null;
+    if (f) {
+      const k = Object.keys(s.pending).find((x) => sameName(x, f.name));
+      return controlTexts(c, f, s.values[s.info!.fields.indexOf(f)] ?? null, k === undefined ? undefined : s.pending[k], display).edit;
+    }
+    const u = unboundRef.current[n];
+    return u?.text ?? (u?.value ? toText(u.value, infoOf(region)) : '');
+  };
+  hub.view = { text: textOf, stored: () => storedOf(), extra: extraOf, results: () => (calcRef.current.key === recKey() ? calcRef.current.results : {}) };
 
   // calculated controls: on each record shown or saved, and when a changed control is left (Access recalculates then)
   useEffect(() => {
@@ -518,6 +588,13 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   /** The control's own checks against its typed value: a combo box's Limit To List (a text in no row; A2-R17: on entry only),
    *  then its Validation Rule. A bound control's error joins the record's control errors (they block its save), an unbound
    *  one's the form's own errors; a check that passes takes its error away. The control's error now, else null. */
+  /** A text typed in a list cut at its row limit that the source has beyond it (Limit To List must accept it): the entry takes the row's bound value. */
+  const beyondList = async (list: ListState, text: string | undefined, f: SourceField): Promise<boolean> => {
+    const found = list.check && text !== undefined ? await list.check(text) : null;
+    if (!found) return false;
+    if (found.value !== null && String(found.value) !== text) records.edit(f.name, found.value as CellInput, { silent: true });
+    return true;
+  };
   const checkRule = async (c: ControlDef): Promise<RecordError | null> => {
     let s = records.snapshot;
     const key = recKey();
@@ -537,7 +614,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       if (masked && masked.ok && masked.stored !== typed) { typed = masked.stored; records.edit(f.name, typed, { silent: true }); s = records.snapshot; }
       if (masked && !masked.ok && f.type === 'shortText') {
         err = { field: f.name, code: 'mask' };
-      } else if (typed !== undefined && list && outOfList(list.data, typed, typedRef.current[c.name], (v) => editText(f, v, region))) {
+      } else if (typed !== undefined && list && outOfList(list.data, typed, typedRef.current[c.name], (v) => editText(f, v, region)) && !(await beyondList(list, typedRef.current[c.name], f))) {
         err = { field: f.name, code: 'notInList' };
       } else if (typed !== undefined) {
         const env = await buildCalcEnv(all, info, storedOf(s), s.pending, base, extraOf());
@@ -553,7 +630,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (!isUnbound(c)) return null;
     const u = unboundRef.current[c.name];
     if (u?.changed) {
-      err = list && u.text && rowOfText(list.data, u.text) < 0 ? { field: c.name, code: 'notInList' } : await checkControlRule(c, u.value, info, base);
+      err = list && u.text && rowOfText(list.data, u.text) < 0 && !(list.check && (await list.check(u.text)) !== null) ? { field: c.name, code: 'notInList' } : await checkControlRule(c, u.value, info, base);
     }
     if (unboundRef.current[c.name] !== u) return ownRef.current[c.name] ?? null;   // changed meanwhile: its next blur checks it
     const { [c.name]: had, ...rest } = ownRef.current;
@@ -656,24 +733,24 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         tab?.click(); tab?.focus();
       } else if (hit.button) ownOne<HTMLElement>(`[data-ctl="${CSS.escape(hit.target)}"]`)?.click(); else focusCtl(hit.target);
     };
+    const takes = (e: globalThis.KeyboardEvent) => e.target instanceof Node && el.contains(e.target) && !!shortcutFor(doc, e.key);
+    altKeyTakers.add(takes);
     el.addEventListener('keydown', onKey);
-    return () => el.removeEventListener('keydown', onKey);
+    return () => { altKeyTakers.delete(takes); el.removeEventListener('keydown', onKey); };
   });
-  // On Key Down (measured in Access: every key, Tab, Enter and Esc too, before anything the key does). ponytail: its code runs once the
-  // key has acted, so it cannot swallow or change the key as Access's KeyCode = 0 does; a key held back and sent again if that is ever needed
+  // Status Bar Text: the focused control's, else its field's Description (Access); nothing once the focus has left the form or its tab is not the one shown
   useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      const at = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-ctl]') : null;
-      const c = at && own(at) ? byName.get(at.dataset.ctl ?? '') : undefined;
-      if (!c || !hub.has('OnKeyDown', c)) return;
-      const args = { key_code: e.keyCode, shift: (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) };
-      void hub.keyDown(c, args);
-    };
-    el.addEventListener('keydown', onKey, true);
-    return () => el.removeEventListener('keydown', onKey, true);
-  });
+    if (!active || !focused) return undefined;
+    const c = byName.get(focused);
+    const own = c ? prop(c, 'StatusBarText') : undefined;
+    const f = c && info ? boundField(c, info) : null;
+    setControlStatusText(typeof own === 'string' && own !== '' ? own : f?.props.description ?? '');
+    return () => setControlStatusText('');
+  }, [focused, active, info]);   // eslint-disable-line react-hooks/exhaustive-deps -- byName and prop follow the design
+  // The window events: On Timer, On Resize, the mouse, the wheel and the keys (On Key Down, Press, Up; a swallowed key is not given to the control)
+  const [timerSeen, setTimerSeen] = useState(0);
+  useEffect(() => hub.subscribe(() => setTimerSeen((n) => n + 1)), [hub]);
+  useFormExtras({ hub, all, root, own, version: timerSeen, top: !embed });
   /** The form's Default or Cancel button, which Enter and Esc give the focus to and click (measured in Access): the first shown and enabled one, on the current record. */
   const formButton = (which: 'Default' | 'Cancel'): HTMLElement | undefined => {
     for (const k of shown.sections.flatMap((s) => flattenControls(s.controls))) {
@@ -687,7 +764,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
    *  is already in another control of the form by then (a late frame would take the typing with it). */
   const focusBack = (n: string) => {
     focusCtl(n);
-    requestAnimationFrame(() => {
+    focusLater(() => {
       const at = document.activeElement?.closest<HTMLElement>('[data-ctl]');
       if (!document.querySelector('[aria-modal="true"]') && !(at && own(at) && at.dataset.ctl !== n)) focusCtl(n);
     });
@@ -713,16 +790,20 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     }
     if (first) focusBack(first);
   };
-  const attempt = async (op: () => Promise<boolean>): Promise<boolean> => {
-    if (!(await settle())) return false;
-    const ok = await quiet(op(), false);
-    if (!ok) await showRefusal();
-    return ok;
+  const attempt = async (op: () => Promise<boolean>, refused?: () => void): Promise<boolean> => {
+    hub.commands++;
+    try {
+      if (!(await settle())) return false;
+      const ok = await quiet(op(), false);
+      if (!ok) { refused?.(); await showRefusal(); }
+      return ok;
+    } finally { hub.commands--; }
   };
   /** A move the user asks for: keys typed from now on go to the record it reaches (type-ahead), not to the one left. */
   const userAttempt = (op: () => Promise<boolean>): Promise<boolean> => {
     records.expectMove();
-    return attempt(op).finally(() => records.endExpected());
+    // refused: the message box comes, the keys typed meanwhile are dropped and the status bar says so (they go nowhere, never into another box)
+    return attempt(op, () => { if (dropTypedKeys() > 0) flashStatus('form.typeAheadDropped'); }).finally(() => records.endExpected());
   };
   const firstStop = () => { const d = shown.sections.find((s) => s.kind === 'detail'); return d ? tabSequence(d)[0] : undefined; };
 
@@ -779,6 +860,11 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   };
   /** Escape: once, the control's change; again (nothing left on it), the whole record. */
   const undo = (c: ControlDef) => {
+    // On Undo (it can cancel the undo): the form's event goes before the undo, on the queue of the other events
+    if (hub.has('OnUndo')) { void hub.serial(async () => { if (!(await hub.raise('OnUndo'))) undoNow(c); return false; }); return; }
+    undoNow(c);
+  };
+  const undoNow = (c: ControlDef) => {
     const s = records.snapshot;
     const f = s.info ? boundField(c, s.info) : null;
     const was = atFocus.current[c.name];
@@ -816,6 +902,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const k = f ? Object.keys(s.pending).find((n) => sameName(n, f.name)) : undefined;
     const was = k === undefined ? undefined : s.pending[k];
     const u = unboundRef.current[c.name];
+    const wasMulti = s.multi[c.name]?.pending;
     apply();
     typedIn.current.delete(c.name);
     if (!hub.has('BeforeUpdate', c) && !hub.has('AfterUpdate', c)) return;
@@ -827,7 +914,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       } else if (f) {
         if (k === undefined) records.undoField(f.name); else records.edit(f.name, was ?? null, { silent: true });
         setTyped(c.name, undefined);
-      }
+      } else if (multiSpecs[c.name]) records.undoMulti(c.name, wasMulti);
       setCalcTick((n) => n + 1);
       return false;
     });
@@ -876,6 +963,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       });
     },
     onBlur: (e: FocusEvent) => {
+      if (e.target instanceof Element && e.target.closest('[inert]')) return;   // the window stood back (Python's veil takes the focus away, App gives it back): the control is not left
       blurred.current = e.target;
       if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;   // inside the same option group
       setFocused((v) => (v === c.name ? null : v));
@@ -920,14 +1008,14 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         cancel?.click();
       } else if ((e.key === 'PageDown' || e.key === 'PageUp') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();   // Access: the next or previous record, the focus staying in this control
-        void userAttempt(() => (e.key === 'PageDown' ? records.next() : records.previous())).then((ok) => { if (ok) requestAnimationFrame(enterCaret); });
+        void userAttempt(() => (e.key === 'PageDown' ? records.next() : records.previous())).then((ok) => { if (ok) afterFrame(enterCaret); });
       } else if ((e.key === 'Home' || e.key === 'End') && e.ctrlKey !== e.metaKey && !e.shiftKey && !e.altKey) {   // Ctrl, or Cmd on macOS
         e.preventDefault();   // Access: the first field of the first record, the last field of the last record
         const first = e.key === 'Home';
         const d = shown.sections.find((x) => x.kind === 'detail');
         const seq = d ? tabSequence(d, pages) : [];
         const n = first ? seq[0] : seq[seq.length - 1];
-        void userAttempt(() => (first ? records.first() : records.last())).then((ok) => { if (ok && n) requestAnimationFrame(() => focusCtl(n)); });
+        void userAttempt(() => (first ? records.first() : records.last())).then((ok) => { if (ok && n) afterFrame(() => focusCtl(n)); });
       } else if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.target instanceof HTMLTextAreaElement) {
         e.preventDefault();   // Access: Ctrl+Enter makes a new line where Enter does not
         document.execCommand('insertText', false, '\n');   // ponytail: multi-line boxes only, an <input> holds no line break
@@ -954,7 +1042,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
           void userAttempt(() => (m.dir < 0 ? records.previous() : records.snapshot.isNew ? records.newRecord() : records.next())).then((ok) => {
             if (!ok) return;
             editMode.current = null;   // reached by the keyboard: navigation
-            requestAnimationFrame(() => { focusCtl(c.name); enterCaret(); });
+            afterFrame(() => { focusCtl(c.name); enterCaret(); });
           });
         } else if (m.to === 'caret' && text) {
           const n = text.value.length;
@@ -975,14 +1063,12 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     embed.exit(dir);
     return true;
   };
-  const tabSeq = useRef(0);   // the latest tabFrom: a record move focuses once rendered, only if no later Tab or Enter came meanwhile
   /** Tab from the stop `name`: the next stop that takes the focus (one that cannot is passed over); past the Detail's last, the
    *  next record (the new record saved first goes to another new record), or out of a subform at its end. False: not a stop.
    *  `stop` (an arrow with Cursor stops at first/last field, R8): past the Detail's first or last stop, nothing. */
   const tabFrom = (name: string, dir: 1 | -1, { stop = false } = {}): boolean => {
     const at = sequences.get(name);
     if (!at) return false;
-    const mine = ++tabSeq.current;
     const from = document.activeElement;
     const tryFrom = (list: string[]) => list.some((n) => { focusCtl(n); return document.activeElement !== from; });
     const k = at.seq.indexOf(name);
@@ -1000,9 +1086,10 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (embed && atEdge(dir)) { tryFrom(around); return true; }
     void userAttempt(() => (dir < 0 ? records.previous() : records.snapshot.isNew ? records.newRecord() : records.next())).then((ok) => {
       // unless the focus has left this form since (Enter out of a subform, pressed before this frame, placed it in the master)
-      if (ok) requestAnimationFrame(() => {
+      // once rendered, unless a later key or click came meanwhile (focusLater)
+      if (ok) focusLater(() => {
         const now = document.activeElement;
-        if (tabSeq.current === mine && (now === document.body || !!root.current?.contains(now))) tryFrom(dir > 0 ? at.seq : [...at.seq].reverse());
+        if (now === document.body || !!root.current?.contains(now)) tryFrom(dir > 0 ? at.seq : [...at.seq].reverse());
       });
     });
     return true;
@@ -1032,11 +1119,22 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
 
   // Back on this tab: the records are read again where the form stands (changed elsewhere meanwhile), nothing saved
   const wasActive = useRef(active);
+  /** The form back on its tab: its last control takes the focus, unless the focus went to a text field meanwhile (a field the user or a
+   *  spec filled: a late focus on the last control would take the keys and the entry from it). */
+  const backFromTab = () => focusLater(() => {
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && a.matches('input, textarea, select, [contenteditable="true"]')) return;   // a field the user or a spec is typing in keeps it
+    const n = lastFocused.current ?? firstStop();
+    if (n && !document.querySelector('[aria-modal="true"]')) focusCtl(n);
+  });
+  const writtenWhileHidden = useWrittenWhileHidden(active);   // batch 35: nothing is read unless something was written while the tab was away
   useEffect(() => {
-    const back = active && !wasActive.current;
+    const returned = active && !wasActive.current, left = !active && wasActive.current;
     wasActive.current = active;
-    if (!back) return;
-    void quiet(records.reload(), false);
+    if (left && !embed) void raiseCtl('OnDeactivate');
+    if (!returned) return;
+    if (!embed) void raiseCtl('OnActivate');
+    void writtenWhileHidden().then((written) => { if (written) void quiet(records.reload(), false); else backFromTab(); });
     if (!embed && formHoldsFocus(shown)) void raiseCtl('OnGotFocus');   // Access (measured): the form itself, when no control can take the focus
   }, [active, records]);   // eslint-disable-line react-hooks/exhaustive-deps -- raised when the tab comes back, with the form as it then is
 
@@ -1071,7 +1169,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     return c && f ? { c, f } : null;
   };
   /** The focus back on the form (after a ribbon command): the last control, else the Detail's first stop. */
-  const back = () => requestAnimationFrame(() => {
+  const back = () => focusLater(() => {
     const n = lastFocused.current ?? firstStop();
     if (n && !document.querySelector('[aria-modal="true"]')) focusCtl(n);
   });
@@ -1080,6 +1178,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     await settle();
     const items = activeFilter(next) ?? [];
     const where = next.active ? next.applied : null;
+    // On Apply Filter: ApplyType 1 applies a filter, 0 shows all the records; its Cancel keeps the form as it is
+    if (hub.has('OnApplyFilter') && (await hub.raise('OnApplyFilter', undefined, { apply_type: items.length || where ? 1 : 0 }))) return false;
     const ok = await quiet(records.setFilter(items, where), false);
     const s = records.snapshot;
     if (ok || (JSON.stringify(s.filter) === JSON.stringify(items) && s.appliedFilter === where)) { filterRef.current = next; setFilterState(next); }
@@ -1105,7 +1205,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const value = s.values[s.info.fields.indexOf(at.f)] ?? null;   // the stored value (a Lookup: its bound value)
     try { selectionCriteria('equals', fd(at.f), value); } catch (e) { await showError(e); return; }
     const shown = controlTexts(at.c, at.f, value, undefined, display).display;
-    setMenu({ kind: 'selection', field: fd(at.f), value, shown, ...menuAt('filterSelection') });
+    const lookup = (at.c.kind === 'comboBox' || at.c.kind === 'listBox' ? listsNow.current[at.c.name]?.data.text : undefined) as ReadonlyMap<SqlValue, string> | undefined;
+    setMenu({ kind: 'selection', field: fd(at.f), value, shown, lookup, ...menuAt('filterSelection') });
   };
   /** The right-click menu of a bound control (Form view) or a cell (Datasheet view): the control becomes the focused one; its
    *  filter items need the saved record (the new one has none). */
@@ -1119,12 +1220,14 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const [a, b] = box && hit && !isRichBox(hit.c, hit.f) && typeof box.selectionStart === 'number' ? [box.selectionStart, box.selectionEnd ?? box.selectionStart] : [0, 0];
     const text = box && 'value' in box && (box.type === 'text' || box.tagName === 'TEXTAREA') ? box.value : '';
     const selection = view !== 'datasheet' && b > a ? { text: text.slice(a, b), atStart: a === 0, atEnd: b === text.length } : undefined;
-    if (!hit || !(await attempt(() => records.save()))) return;
+    if (!hit) return;   // nothing is saved by the menu (Access): a command that needs the record (New Record, a sort, a filter) saves it when it is chosen
     const s = records.snapshot;
     const el = ownOne<HTMLElement>(`[data-ctl="${CSS.escape(name)}"]`);
     if (el && !el.contains(document.activeElement)) focusCtl(name);
     const field = fd(hit.f);
-    let value: SqlValue | undefined = s.isNew || !s.info || s.index >= s.total ? undefined : s.values[s.info.fields.indexOf(hit.f)] ?? null;
+    const typed = Object.hasOwn(s.pending, hit.f.name);   // this field was typed in and is not saved: the entry is the value (a text), else none until it is saved
+    let value: SqlValue | undefined = typed ? (cellKind(fd(hit.f)) === 'text' && hit.c.kind !== 'comboBox' && hit.c.kind !== 'listBox' ? String(s.pending[hit.f.name] ?? '') : undefined)
+      : s.isNew || !s.info || s.index >= s.total ? undefined : s.values[s.info.fields.indexOf(hit.f)] ?? null;
     try { if (value !== undefined) selectionCriteria('equals', field, value); } catch { value = undefined; }   // a BLOB: no filter on it
     const lookup = (hit.c.kind === 'comboBox' || hit.c.kind === 'listBox' ? listsNow.current[hit.c.name]?.data.text : undefined) as ReadonlyMap<SqlValue, string> | undefined;   // the text a list shows, which a text filter compares
     const shown = value === undefined ? '' : lookup?.get(value) ?? controlTexts(hit.c, hit.f, value, undefined, display).display;
@@ -1139,7 +1242,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         clip: (cmd) => { focusCtl(name); void api.app.edit(cmd); },
         sort: (dir) => void sortBy(dir),
         clearField: () => apply(''),
-        pick: (kind) => { if (value !== undefined) apply(lookup && (kind === 'contains' || kind === 'notContains') ? lookupTextCriteria(kind, field, shown, lookup) : selectionCriteria(kind, field, value)); },
+        pick: (kind) => { if (value !== undefined) apply(pickCriteria(kind, field, value, shown, lookup)); },
         typed: (kind) => void askTyped({ modal, t, field, kind, locale: ctx.region, lookup }).then((crit) => { if (crit !== null) apply(crit); else back(); }),
         selText: (kind, txt) => apply(lookup ? lookupTextCriteria(kind, field, txt, lookup) : typedCriteria(kind, field, txt)),
         // the selected text removed through the box's own input event (as typing does: the form's entry, its undo), not execCommand
@@ -1189,7 +1292,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       }
     };
     const criteria = await modal.custom<string>((close) => (
-      <ExpressionBuilder ctx={{ ...ctx, fields: (records.snapshot.info?.fields ?? []).map((x) => x.name), criteria: true }} initial={initial} close={close} validate={validate}
+      <ExpressionBuilder ctx={{ ...ctx, fields: (records.snapshot.info?.fields ?? []).map((x) => x.name), criteria: true, fieldType: criteriaTypeOf(at.f.props.type) }} initial={initial} close={close} validate={validate}
         label={t('datasheet.filter.fieldLabel', { field: at.f.props.caption || at.f.name })} />
     ), { titleKey: 'datasheet.filter.fieldTitle' });
     if (criteria !== null) await setCriteria(at.f.name, criteria);
@@ -1207,7 +1310,45 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       shown: (v) => controlTexts(at.c, at.f, v, undefined, display).display,
       criteria: filterRef.current.items.find((x) => sameName(x.field, at.f.name))?.criteria, built: built.current.get(at.f.name) }));
   };
-  const toggleFilter = () => { const f = filterRef.current; if (f.items.length || f.applied) void applyFilter({ ...f, active: !f.active }); };
+  /** Home › Advanced: Filter By Form, Apply Filter/Sort, Advanced Filter/Sort, Save As Query (shared with the datasheet: filter-forms-run.tsx). */
+  const [fbf, setFbf] = useState<FilterTab[] | null>(null);   // Filter By Form open, in place (FormFilterView / FilterByFormSheet): the tabs it starts with
+  const fbfOpen = useRef(false);
+  fbfOpen.current = fbf !== null;
+  const fbfHandle = useRef<FilterByFormHandle>(null);
+  const filterForms = async (cmd: FilterCommand) => {
+    if (fbfOpen.current) { if (cmd === 'applyFilter') fbfHandle.current?.apply(); return; }
+    const ref = records.source;
+    if (!ref || !(await attempt(() => records.save()))) return;
+    const info = records.snapshot.info;
+    if (!info) return;
+    if ((cmd === 'byForm' || cmd === 'advanced') && hub.has('OnFilter') && (await hub.raise('OnFilter', undefined, { filter_type: cmd === 'byForm' ? 0 : 1 }))) return;   // Cancel: the filter window does not open
+    if (cmd === 'byForm') { setFbf(tabsOfState(filterRef.current)); return; }
+    await runFilterCommand(cmd, filterHost(ref, info));
+  };
+  const filterHost = (ref: NonNullable<typeof records.source>, info: NonNullable<typeof records.snapshot.info>): FilterHost => {
+    const host: FilterHost = {
+      modal, t, ctx: { lang: langOf(), region: localeInfo(region) }, fields: info.fields.map(fd), source: ref.kind === 'sql' ? null : ref.name,
+      state: filterRef.current, sort: records.snapshot.sort,
+      values: async (name) => { const read = records.valuesReader(name); return read ? filterValues(read, info.fields.findIndex((x) => sameName(x.name, name)), { indexed: false, local: true, listIndexed: true, listNonIndexed: true, max: 1000 }) : null; },
+      apply: async (next, sorts) => { if (sorts) await attempt(() => records.setSort(sorts)); await applyFilter(next); },
+      picks: async (name) => {
+        const f = info.fields.find((x) => sameName(x.name, name));
+        if (!f?.props.lookup) return null;
+        const table = f.origin?.table ?? (ref.kind === 'table' ? ref.name : null);
+        if (!table) return null;
+        const data = await api.rows.lookup(table, f.origin?.field ?? f.name).catch(() => null);
+        return data?.rows.map((r) => ({ value: r.value, text: r.display[0] ?? String(r.value) })) ?? null;
+      },
+      showError, saved: (n) => dispatch?.({ type: 'objectSaved', kind: 'query', name: n }),
+      openAdvanced: () => { if (dispatch && tabId) openFilterTab(dispatch, {
+        originId: tabId, source: host.source, fields: host.fields, ctx: host.ctx, initial: tabsOfState(filterRef.current), initialSort: records.snapshot.sort,
+        apply: async (tabs, sort) => { try { if (sort.length) await attempt(() => records.setSort(sort)); await applyFilter(stateOfTabs(tabs)); } catch (e) { await showError(e); } dispatch({ type: 'activate', id: tabId }); },
+        saveQuery: (tabs, sort) => saveQuery(host, tabs, sort),
+      }, (src) => t('datasheet.filterForm.tabName', { source: src, n: 1 })); },
+    };
+    return host;
+  };
+  const toggleFilter = () => { if (fbfOpen.current) { fbfHandle.current?.apply(); return; } const f = filterRef.current; if (f.items.length || f.applied) void applyFilter({ ...f, active: !f.active }); };
 
   const sortBy = async (dir: 'asc' | 'desc' | null) => {
     const at = focusedField();
@@ -1221,7 +1362,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     focusCtl(n);   // at once: what is typed next goes there
     // again once rendered, unless the focus went elsewhere meanwhile (a click on another control: what is typed goes there)
     const put = document.activeElement;
-    requestAnimationFrame(() => {
+    afterFrame(() => {
       if (document.activeElement === put || document.activeElement === document.body) focusCtl(n);
     });
   };
@@ -1257,12 +1398,21 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const dragged = useRef<Record<string, number>>({});   // les largeurs (px) tirées en Feuille de données de l'onglet, pas encore enregistrées
   const [kept, setKept] = useState<Record<string, number>>({});   // celles enregistrées : la définition chargée ici est périmée jusqu'à sa relecture
   /** Oui : la définition stockée maintenant (relue), seul ColumnWidth change. */
+  // the sort and filter the form opened with, to see whether the user changed them (Access asks to save the design of the form then)
+  const currentView = () => ({ sort: records.snapshot.sort, filter: filterRef.current });
+  const openedView = useRef<string | null>(null);
+  const movedCols = useRef<string[] | null>(null);   // the Datasheet-view columns moved by dragging: kept in the controls' Column Order
+  if (openedView.current === null && records.snapshot.info) openedView.current = viewKey(currentView());
+  const viewChanged = () => !ro && !!design && openedView.current !== null && openedView.current !== viewKey(currentView());
   const saveWidths = async (widths: Record<string, number>): Promise<boolean> => {
     try {
-      const def = withColumnWidths((await api.objects.get('form', name)).definition as DesignDoc, widths);
+      const stored = (await api.objects.get('form', name)).definition as DesignDoc;
+      const def = withKeptView(withColumnWidths(movedCols.current ? withColumnOrder(stored, movedCols.current) : stored, widths), viewChanged() ? currentView() : null);
       const r = await api.objects.save('form', name, def, name);
       if (!r.ok) { await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: `dialog.op.${r.reason}`, buttons: ['ok'] }); return false; }
       setKept((k) => ({ ...k, ...widths }));
+      openedView.current = viewKey(currentView());
+      movedCols.current = null;
       return true;
     } catch (e) { await showError(e); return false; }
   };
@@ -1273,17 +1423,17 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     drop() { for (const s of [...subs.current.values()]) s.dropLayout(); },
   };
   const ownLayout = {
-    dirty: () => Object.keys(dragged.current).length > 0 || subLayout.dirty,
+    dirty: () => Object.keys(dragged.current).length > 0 || !!movedCols.current || subLayout.dirty,
     save: async (): Promise<boolean> => {
       if (!(await subLayout.save())) return false;
       const w = dragged.current;
-      if (ro || !design || !Object.keys(w).length) return true;
+      if (ro || !design || (!Object.keys(w).length && !movedCols.current)) return true;
       dragged.current = {};   // pris avant l'attente : une fermeture qui chevauche ne redemande pas
       if (await saveWidths(w)) return true;
       dragged.current = { ...w, ...dragged.current };
       return false;
     },
-    drop: () => { subLayout.drop(); dragged.current = {}; },
+    drop: () => { subLayout.drop(); dragged.current = {}; movedCols.current = null; },
   };
   const closing = useRef(false);   // its On Close running
   /** Before the view goes: its subforms' records, then its own, are saved; refused, discarding is asked, as the datasheet does
@@ -1299,14 +1449,18 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const layoutThenGone = async () => {
       // Formulaire <-> Feuille de données : l'onglet garde les largeurs, rien n'est demandé (Access ne demande qu'en quittant le formulaire ou vers Création/Page)
       if (reason === 'mode' && (target === 'run' || target === 'datasheet')) return gone();
-      if (tab && !(await leaveSheetLayout({ widths: dragged.current, readOnly: ro || !design, name, confirm: modal.confirm, save: saveWidths, others: subLayout }))) return false;
+      if (tab && !(await leaveSheetLayout({ widths: dragged.current, pending: viewChanged() || !!movedCols.current, messageKey: viewChanged() ? 'form.saveViewDesign' : 'form.saveLayout', readOnly: ro || !design, name, confirm: modal.confirm, save: saveWidths, others: subLayout }))) return false;
       if (tab) dragged.current = {};   // a subform's widths wait for the master's question
       return gone();
     };
     const gone = async () => {
       if (reason !== 'close') return true;
       closing.current = true;
-      try { await hub.raise('OnClose'); } finally { closing.current = false; }
+      try {
+        // Access: Unload (it can keep the form open), Deactivate, then Close (a subform has none of the first two)
+        if (!embed) { if (await hub.raise('OnUnload')) return false; await hub.raise('OnDeactivate'); }
+        await hub.raise('OnClose');
+      } finally { closing.current = false; }
       return true;
     };
     if (saved) return layoutThenGone();
@@ -1328,7 +1482,10 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   // the record commands (ribbon, Shift+F9), on this form; `run` sends them to the subform that has the focus (Access)
   const handlers: Record<string, () => unknown> = {
     newRecord, deleteRecord: () => deleteRecord(),
-    undo: () => { records.undoRecord(); clearTyped(); typedIn.current.clear(); setCalcTick((k) => k + 1); },   // Quick Access Toolbar: the record's entry undone (Access)
+    undo: () => {
+      const now = () => { records.undoRecord(); clearTyped(); typedIn.current.clear(); setCalcTick((k) => k + 1); };
+      if (hub.has('OnUndo')) void hub.serial(async () => { if (!(await hub.raise('OnUndo'))) now(); return false; }); else now();
+    },   // Quick Access Toolbar: the record's entry undone (Access)
     // a new or modified form run as it stands: Save saves its design once the record has nothing to save (Access)
     save: () => { const design = tabId && !records.snapshot.dirty ? unsavedDesignSave.get(tabId) : undefined; return design ? design() : attempt(() => records.save(true)); },
     sortAsc: () => sortBy('asc'), sortDesc: () => sortBy('desc'), sortClear: () => (records.dataEntry ? void attempt(() => records.setDataEntry(false)) : sortBy(null)),   // Remove Filter/Sort on a Data Entry form shows every record (Access)
@@ -1339,7 +1496,11 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
    *  form or its master): the source's parameters asked again first, here then in each subform (Cancel keeps the records).
    *  `linkPending`: a subform whose master's values changed, read by its link effect (unless new values were given here). */
   async function refresh(ask: boolean, linkPending = false): Promise<boolean> {
+    invalidateDomain();   // DSum, DLookup… of the controls are computed again (Access: Requery, Shift+F9)
     const saves = records.snapshot.saves;
+    // a Filter By Form with a subform's criteria follows the data: its Where Condition is computed again
+    const kept = filterRef.current;
+    if (kept.active && kept.refresh) { const w = await kept.refresh(); if (w !== null && w !== kept.applied) await applyFilter({ ...kept, applied: w }); }
     if (ask && !(await saveAll())) return false;   // Access's order: the record being edited saved first, then the parameters asked
     const ps = records.snapshot.info?.parameters ?? [];
     const values = ask && ps.length ? await asker(modal, region)(ps) : undefined;
@@ -1351,6 +1512,15 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     for (const sf of [...subs.current.values()]) await sf.requery(ask);   // its subforms too, on the same master record or not
     return true;
   }
+  /** External Data › Export of a form: its record source as the form shows it (the filter and the sort in force, a Where Condition
+   *  of its opening); the record being edited is saved first, as Access does. */
+  const exportData = async (format: ExportFormat) => {
+    const rq = records.request;
+    if (!rq || rq.local) { await modal.confirm({ titleKey: exportTitleKey(format), messageKey: 'exchange.noSource', buttons: ['ok'] }); return; }
+    if (!(await saveAll())) return;
+    await exportSource(modal, { ref: rq.ref, ...(rq.sort.length ? { sort: rq.sort } : {}), ...(rq.filter.length ? { filter: rq.filter } : {}),
+      ...(rq.where !== undefined ? { where: rq.where } : {}), ...(rq.params ? { params: rq.params } : {}) }, name, format);
+  };
   const run = (cmd: string) => {
     const s = lastFocused.current ? subs.current.get(lastFocused.current) : undefined;
     if (s) s.run(cmd); else void handlers[cmd]?.();
@@ -1359,169 +1529,6 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   /** A save, a move, a requery or a delete asked while a Before Update / Before Insert of the form runs: refused (Access 2115),
    *  never waited for (the event waits for the macro). */
   const notInBefore = () => { if (records.inBeforeEvent || inBefore.current) throw new Error('bc:saveDuringEvent'); };
-  const must = (ok: boolean, code: string) => { if (!ok) throw new Error(`bc:${code}`); };
-  const named = (n: string): ControlDef => { const c = all.find((x) => sameName(x.name, n)); if (!c) throw new Error(`bc:notFound||${n}`); return c; };
-  /** The tab control a control is on (its page shown first by GoToControl), with its page. */
-  const tabOf = (n: string): { tc: ControlDef; page: number } | null => {
-    for (const tc of shownByName.values()) {
-      const k = tc.kind === 'tabControl' ? (tc.children ?? []).find((x) => flattenControls([x]).some((y) => y.name === n)) : undefined;
-      if (k) return { tc, page: typeof k.props.PageIndex === 'number' ? k.props.PageIndex : 0 };
-    }
-    return null;
-  };
-  hub.form = {
-    setValue: async (n, v) => {
-      const c = all.find((x) => sameName(x.name, n));
-      const s = records.snapshot;
-      const info = s.info ?? NO_INFO;
-      if (c && isUnbound(c)) { putUnbound({ ...unboundRef.current, [c.name]: { value: v } }); setCalcTick((k) => k + 1); return; }
-      const f = c ? boundField(c, info) : info.fields.find((x) => sameName(x.name, n));
-      if (!f) throw new Error(c ? 'bc:readOnly' : `bc:notFound||${n}`);   // a calculated control, a label…
-      // R18: no update event, no Before Insert
-      if (!records.edit(f.name, toStored(f, v, infoOf(region)), { silent: true })) throw new Error('bc:readOnly');
-      setCalcTick((k) => k + 1);
-    },
-    goToRecord: async (r, offset) => {
-      notInBefore();
-      must(await settle(), 'actionCancelled');
-      await hub.goToRecord(r, offset);
-    },
-    goToControl: async (n) => {
-      const c = shownByName.get(named(n).name)!;
-      const tab = tabOf(c.name);
-      if ([c, tab?.tc].some((x) => x && (prop(x, 'Visible') === false || prop(x, 'Enabled') === false))) throw new Error('bc:cantFocus');
-      if (tab && (pages[tab.tc.name] ?? 0) !== tab.page) flushSync(() => setPage(tab.tc.name, tab.page));   // its page shown first
-      leaving.current = null;
-      focusCtl(c.name);
-      const left = leaving.current as Promise<boolean> | null;
-      if (lastFocused.current !== c.name) throw new Error('bc:cantFocus');   // a label, a line…
-      // inside Before Insert: the control left and this one have their events once it ends (waiting would wait for itself)
-      if (hub.inInsert) return;
-      await hub.drain();   // the control left, then this one: their events (R6)
-      if (left && !(await left)) throw new Error('bc:actionCancelled');   // its Before Update or On Exit cancelled
-    },
-    applyFilter: async (where) => { notInBefore(); must(await applyFilter({ ...filterRef.current, applied: where, active: true }), 'saveRefused'); },
-    showAllRecords: async () => { notInBefore(); must(await applyFilter(NO_FILTER), 'saveRefused'); },
-    find: async (o) => {
-      notInBefore();
-      must(await settle(), 'actionCancelled');
-      const s = records.snapshot;
-      const info = s.info;
-      if (!info) return false;
-      const at = focusedField();
-      const seen = new Set<SourceField>();   // each bound field once, through its first control
-      const bound = all.flatMap((c) => { const f = boundField(c, info); if (!f || seen.has(f)) return []; seen.add(f); return [{ c, f }]; });
-      const look = (o.onlyCurrentField && at ? [at] : bound).map((b) => ({ ...b, k: info.fields.indexOf(b.f) }));
-      // R13: the value's text in the region; O2 R10 As Formatted (the Find dialog): the control's shown text (its Format, else
-      // the field's). Case ignored unless Match Case, accents kept (matchText).
-      const loc = infoOf(region);
-      foundIn.current = null;
-      const test = (row: SqlValue[]) => look.some(({ c, f, k }) => {
-        const v = row[k];
-        if (v === null || v === undefined) return false;
-        let text: string;
-        try {
-          if (o.asFormatted) text = controlTexts(c, f, v, undefined, display).display;
-          else { const val = fromStored(f, v); if (val === null) return false; text = toText(val, loc); }
-        } catch { return false; }
-        if (!matchText(text, o.what, o.match, o.matchCase, region)) return false;
-        foundIn.current = c.name;
-        return true;
-      });
-      // the controller's `from`: excluded going up or down, included for All (from the record after the current one)
-      const here = s.isNew ? s.total : s.index;
-      const from = o.findFirst ? (o.search === 'up' ? s.total : o.search === 'down' ? -1 : 0) : o.search === 'all' ? here + 1 : here;
-      const i = await records.find(test, { from, dir: o.search });
-      if (i === null) return false;
-      if (i !== here) await hub.goToRecord('goTo', i + 1);   // saved first; found in the current record: nothing saved (Access)
-      return true;
-    },
-    searchForRecord: async (where, record) => {
-      notInBefore();
-      must(await settle(), 'actionCancelled');
-      const s = records.snapshot, info = s.info;
-      if (!info) return false;
-      const test = rowTest(where, info.fields, base);   // the rows searched are the stored ones: an unsaved change of the current record is not seen (as find)
-      const here = s.isNew ? s.total : s.index;
-      const i = await records.find(test, searchStart(record, here, s.total));
-      if (i === null) return false;
-      if (i !== here) await hub.goToRecord('goTo', i + 1);   // saved first; the current record: nothing saved
-      return true;
-    },
-    subform: (n) => subForms.current.get(named(n).name) ?? null,
-    followSubform: async (n) => { await subs.current.get(named(n).name)?.follow(); },
-    list: async (n) => {
-      const c = named(n);
-      if (c.kind !== 'comboBox' && c.kind !== 'listBox') throw new Error('bc:propertyNotSupported');
-      await listWork.current;
-      const st = listsNow.current[c.name] ?? NO_LIST;
-      const v = hub.value(c.name);
-      const key = v === null || v.t === 'empty' ? null : v.t === 'bool' ? (v.v ? -1 : 0) : v.t === 'date' ? null : v.v;   // ponytail: a date value finds no row; the stored text is the key
-      const bound = st.data.rows.map((r) => r.value);
-      return { rowSource: String(prop(shownByName.get(c.name) ?? c, 'RowSource') ?? ''), rows: st.cells, bound, index: key === null ? -1 : bound.findIndex((b) => b !== null && String(b) === String(key)) };
-    },
-    requery: async (n) => {
-      if (!n) { notInBefore(); must(await refresh(true), 'actionCancelled'); return; }
-      const c = named(n);
-      if (c.kind === 'subform') { await subs.current.get(c.name)?.requery(false); return; }
-      if (c.kind === 'comboBox' || c.kind === 'listBox') { listParams.current.delete(c.name); setListTick((k) => k + 1); return; }   // its [Forms]! parameters read again
-      if (c.kind === 'chart') setChartTick((k) => k + 1);
-      setCalcTick((k) => k + 1);
-    },
-    saveRecord: async () => { notInBefore(); must(await attempt(() => records.save()), 'saveRefused'); },
-    undoRecord: () => { records.undoRecord(); clearTyped(); typedIn.current.clear(); setCalcTick((k) => k + 1); },
-    // not deleted (On Delete cancelled, a record that cannot be deleted, refused): Access's 2501
-    selectRecord: () => { selection.current = selectionSeen.current = recKey(); setSelectedTick((k) => k + 1); },
-    copyRecord: () => {
-      const info = records.snapshot.info;
-      if (selection.current !== recKey() || !info) throw new Error('bc:commandUnavailable');
-      const values = new Map<string, Value>();
-      for (const c of all) { const f = boundField(c, info); if (f && !values.has(foldName(f.name))) values.set(foldName(f.name), hub.value(c.name)); }
-      copyRecord(values);
-    },
-    // each copied field a control of this form is bound to and the user could type in, set as typed (Before Insert fires, the update events do not)
-    pasteRecord: async () => {
-      const copied = copiedRecord();
-      if (selection.current !== recKey() || !copied) throw new Error('bc:commandUnavailable');
-      notInBefore();
-      const s = records.snapshot, info = s.info;
-      if (ro || !info || !s.editable) throw new Error('bc:readOnly');
-      const loc = infoOf(region);
-      let first = true;
-      for (const { f, v } of pasteTargets(all, s, info, copied)) {
-        if (!records.edit(f.name, toStored(f, v, loc))) { if (!first) records.undoRecord(); throw new Error('bc:readOnly'); }   // refused: no half-pasted record
-        first = false;
-      }
-      setCalcTick((k) => k + 1);
-    },
-    // the print CSS (form.css) shows only the marked form; the marks go in a finally, whatever happens (a second print while one runs is refused)
-    // Datasheet view: refused (Access prints the datasheet selection; deliberate deviation)
-    printRecord: async () => {
-      refuseDatasheet(view);
-      await withPrintMarks(root.current, () => api.forms.printRecord());
-    },
-    // every record: a print-only block (PrintAllRows) renders the detail once per record, its rows read first; it goes with the marks, in the same finally
-    printAll: async () => {
-      refuseDatasheet(view);
-      if (!records.snapshot.info || records.source === null) return withPrintMarks(root.current, () => api.forms.printRecord());   // unbound: the form as it is
-      if (printingAll.current) throw new Error('bc:commandUnavailable');
-      printingAll.current = true;
-      try {
-        await records.find(() => true, { from: -1, dir: 'down' });   // the count, read with the first page (nothing is rendered yet)
-        const rows = printAllRows(records.snapshot.total);   // the ceiling, before the other pages are read
-        await records.find(() => false, { from: -1, dir: 'down' });   // reads every page
-        if (rows.some((i) => !records.row(i))) throw new Error('bc:actionNotRun');   // a row missing from the cache: never blank records on paper
-        flushSync(() => setPrintRows(rows));
-        await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));   // laid out (images, charts) before the print
-        await withPrintMarks(root.current, () => api.forms.printRecord(), document.documentElement, PRINT_ALL);
-      } finally {
-        printingAll.current = false;
-        setPrintRows(null);
-      }
-    },
-    deleteRecord: async (warnings) => { notInBefore(); must(await deleteRecord(warnings), 'actionCancelled'); },
-    refreshRecord: async () => { notInBefore(); await records.reload(); setChartTick((k) => k + 1); },
-  };
 
   const allowFilters = effectiveProp(doc.props, 'AllowFilters', 'form') !== false;
   const hasFilter = filter.items.length > 0 || !!filter.applied;
@@ -1559,6 +1566,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         filterAdvanced: on('filterAdvanced'), ...(focusedFilter ? { filterToggle: on('filterToggle') } : {}),
       } : {}),
       refresh: on('refresh'),
+      exportText: () => cmds.current.exportData('text'), exportExcel: () => cmds.current.exportData('excel'), exportXml: () => cmds.current.exportData('xml'),
+      exportPdf: () => cmds.current.exportData('pdf'), exportMore: () => moreExport(modal, 'form', name, cmds.current.exportData),
       ...(richOn ? {
         textBold: () => runRich('bold'), textItalic: () => runRich('italic'), textUnderline: () => runRich('underline'), bullets: () => runRich('bullets'),
         numbering: () => runRich('numbering'), indentIncrease: () => runRich('indentIncrease'), indentDecrease: () => runRich('indentDecrease'),
@@ -1567,7 +1576,9 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     });
   }, [tabId, ro, focusedFilter, allowFilters, records, richOn]);
   useEffect(() => (tabId ? registerModeGuard(tabId, (reason, target) => cmds.current.leave(reason, target)) : undefined), [tabId]);
-  useEffect(() => (tabId ? registerCommandStates(tabId, { undo: { enabled: snap.dirty } }) : undefined), [tabId, snap.dirty]);   // Undo: a record being edited
+  // Undo: a record being edited. New and Delete follow what the form and its source allow (Allow Additions, Allow Deletions, an updatable source): the entry of a new record can still be dropped
+  const canNew = snap.canAdd, canDelete = snap.canDelete || (snap.isNew && snap.dirty);
+  useEffect(() => (tabId ? registerCommandStates(tabId, { undo: { enabled: snap.dirty }, newRecord: { enabled: canNew }, deleteRecord: { enabled: canDelete } }) : undefined), [tabId, snap.dirty, canNew, canDelete]);
 
   // a subform: the master's moves save its record first; it follows the master's record (its record saved before it reads
   // again); its master drives it through `api`
@@ -1591,7 +1602,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     void attempt(() => records.setLink(embed!.values, embed!.masterNew)).then((ok) => {
       if (!ok) { if (applied.current === key) applied.current = 'stale'; }
       // (the focused cell may have gone with the rows read again: the focus is then nowhere)
-      else if (embed!.focusWanted() || root.current?.closest('.frun-subform')?.contains(document.activeElement)) requestAnimationFrame(() => cmds.current.focusIn());
+      else if (embed!.focusWanted() || root.current?.closest('.frun-subform')?.contains(document.activeElement)) focusLater(() => cmds.current.focusIn());
     });
   }, [linkKey, embed?.masterNew.isNew, info, badLink, snap.saves, snap.dirty, hiddenPage]);   // eslint-disable-line react-hooks/exhaustive-deps -- dirty: retried once undone
   useEffect(() => {
@@ -1622,7 +1633,51 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     return () => window.removeEventListener('keydown', onKey, true);
   }, [active, tabId]);
 
+  // The record keys of Access's forms, as the datasheet's (record-keys.ts): Ctrl++ and Ctrl+- (new, delete), Ctrl+' (the previous record's value), Ctrl+; and
+  // Ctrl+: (date, time), Ctrl+Alt+Space (the default value), Shift+F2 (Zoom). The ones typed into a box go in as typed there (its update events follow).
+  const recordKeyAct = useRef<(e: globalThis.KeyboardEvent) => boolean>(() => false);
+  recordKeyAct.current = (e) => {
+    const a = recordKey(e);
+    if (!a || !['newRecord', 'deleteRecord', 'valueAbove', 'dateNow', 'timeNow', 'defaultValue', 'zoom'].includes(a)) return false;
+    if (ro || document.querySelector('[aria-modal="true"]')) return false;
+    if (a === 'newRecord') { if (records.snapshot.canAdd) void newRecord(); return true; }
+    if (a === 'deleteRecord') { if (records.snapshot.canDelete) void deleteRecord(); return true; }
+    const el = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement ? e.target : null;
+    const c = el ? byName.get(el.closest<HTMLElement>('[data-ctl]')?.dataset.ctl ?? '') : undefined;
+    const f = c && info ? boundField(c, info) : null;
+    if (!el || !c || el.readOnly || el.disabled) return false;
+    const put = (text: string, all: boolean) => { if (all) el.select(); document.execCommand('insertText', false, text); };
+    if (a === 'zoom') {
+      if (!(el instanceof HTMLTextAreaElement) && !(el instanceof HTMLInputElement && el.type === 'text')) return false;
+      void modal.custom<string>((close) => <ZoomBox text={el.value} readOnly={false} close={close} />, { titleKey: 'ribbon.cmd.zoom' }).then((next) => {
+        if (next !== null && next !== el.value) { el.focus(); put(next, true); }
+      });
+      return true;
+    }
+    if (!f || f.props.type === 'autoNumber' || f.props.type === 'attachment') return false;
+    if (a === 'dateNow' || a === 'timeNow') { const t = nowText(f, a === 'dateNow' ? 'date' : 'time', region, new Date()); if (t === null) return false; put(t, false); return true; }
+    const at = records.snapshot.index - 1, k = info ? info.fields.indexOf(f) : -1;
+    if (a === 'valueAbove') {
+      const prev = at >= 0 && !records.snapshot.isNew ? records.row(at)?.[k] : at >= -1 && records.snapshot.isNew ? records.row(records.snapshot.total - 1)?.[k] : undefined;
+      if (prev === undefined) return true;
+      put(editText(f, prev, region), true);
+      return true;
+    }
+    void controlDefaults(all, info ?? NO_INFO, base).then((d) => { const v = d[f.name]; put(editText(f, v === undefined ? null : (v as SqlValue), region), true); });
+    return true;
+  };
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || !(e.target instanceof Element) || !own(e.target)) return;
+      if (recordKeyAct.current(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [active]);   // eslint-disable-line react-hooks/exhaustive-deps -- recordKeyAct is the latest render's
+
   const view = mode === 'embedded' ? initialView(doc) : runViewFor(mode, doc);
+  hub.form = buildFormActions({ hub, records, all, region, base, display, ro, view, root, pages, shownByName, multiSpecs, unboundRef, putUnbound, listsNow, listWork, listParams, filterRef, foundIn, lastFocused, leaving, selection, selectionSeen, typedIn, printingAll, subs, subForms, setCalcTick, setChartTick, setListTick, setSelectedTick, setPrintRows, setPage, recKey, notInBefore, settle, attempt, focusCtl, focusedField, applyFilter, deleteRecord, refresh, clearTyped });
   // Type-ahead (Access): the keys typed while a move the user asked for is under way (New Record, Next, Page Down…) go to the
   // record it reaches, in the control focused there (its text replaced, caret at the end); dropped, with a word in the status bar, when the
   // move does not reach it, or on Enter, Tab, Escape, a click or the focus leaving the form. Not in Datasheet view (the grid's keys).
@@ -1709,7 +1764,14 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     }
     return false;
   };
-  const focusIn = () => { const n = lastFocused.current ?? firstStop(); if (n) focusCtl(n); };
+  /** The focus in this form (entered while the master's record was saved): only when it is nowhere now, never over a cell the user has
+   *  clicked or a control a key has moved to since. */
+  const focusIn = () => {
+    const a = document.activeElement;
+    if (a && a !== document.body && root.current?.contains(a)) return;
+    const n = lastFocused.current ?? firstStop();
+    if (n) focusCtl(n);
+  };
   // the latest of these for the effects and the subforms' callbacks (declared here, read only once rendered)
   /** Before a tab control shows another page: the subforms of the page it leaves saved (the focus leaves them; they stay loaded); refused: it stays. */
   const leavePage = async (tc: string, page: number): Promise<boolean> => {
@@ -1728,8 +1790,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     applied.current = key;
     if (!(await attempt(() => records.setLink(v, embed.masterNew))) && applied.current === key) applied.current = 'stale';
   };
-  const cmds = useRef({ leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow });
-  cmds.current = { leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow };
+  const cmds = useRef({ leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow, exportData });
+  cmds.current = { leave, run, saveAll, tabFrom, enterSub, focusIn, refresh, leavePage, ownLayout, follow, exportData };
   const sub: SubformHost = useMemo(() => ({
     records, ancestors, path: hub.path, readOnly: ro, active, region, root,
     enter: (n) => cmds.current.enterSub(n),
@@ -1749,7 +1811,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   }), [records, JSON.stringify(ancestors), ro, active, region]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (snap.status === 'error' || badLink) {
-    const m = errorMessage(snap.error);
+    const m = sourceError(snap.error, doc);
     return (
       <div className="frun" ref={root} data-testid="form-run">
         {badLink
@@ -1759,13 +1821,32 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     );
   }
   if (selectionSeen.current !== shownKey) { selectionSeen.current = shownKey; selection.current = null; }
-  const x: RunCtx = { selected: selection.current === shownKey, snap, info, results, defaults: shownDefaults, display, t, focused, errors, stops, labels, id: (n) => `${viewId}-${n}`, edit, unbound, editUnbound, linkControl, events, givenBack: (n) => givenBack.current === n, pages, setPage, lists, typed: typedTexts, setTyped, sub, chart: { source: liveSource, params: records.sourceParams, version: snap.saves + chartTick },
-    raise: raiseCtl, input, update };
+  /** A long list: the next rows (a list box scrolled to its end) or the row of a value beyond the rows read; added after the rows already shown. */
+  const growing = useRef(new Set<string>());
+  const grow = (name: string, read: (l: ListState) => Promise<{ rows: LookupData['rows']; cells: SqlValue[][]; done?: boolean }> | undefined) => {
+    const l = listsNow.current[name];
+    const p = l && !growing.current.has(name) ? read(l) : undefined;
+    if (!p) return;
+    growing.current.add(name);
+    void p.then((r) => {
+      const cur = listsNow.current[name];
+      if (!cur || !r.rows.length && !r.done) return;
+      const rows = [...cur.data.rows, ...r.rows];
+      listsNow.current = { ...listsNow.current, [name]: { ...cur, data: lookupList({ ...cur.data, rows }), options: listOptions({ ...cur.data, rows }), cells: [...cur.cells, ...r.cells], truncated: !r.done && cur.truncated } };
+      setLists(listsNow.current);
+    }).catch(() => undefined).finally(() => growing.current.delete(name));
+  };
+  const moreRows = (name: string) => grow(name, (l) => l.more?.());
+  const valueRow = (name: string, v: SqlValue) => grow(name, (l) => (l.byValue && rowOfValue(l.data, v as CellInput, (w) => String(w)) < 0 ? l.byValue(v) : undefined));
+  const x: RunCtx = { moreRows, valueRow, selected: selection.current === shownKey, snap, info, results, defaults: shownDefaults, display, t, focused, errors, stops, labels, id: (n) => `${viewId}-${n}`, edit, unbound, editUnbound, linkControl, events, givenBack: (n) => givenBack.current === n, pages, setPage, picks: hub.picks, setPicks: (n, r) => hub.setPicks(n, r), lists, typed: typedTexts, setTyped, sub, chart: { source: liveSource, params: records.sourceParams, version: snap.saves + chartTick },
+    raise: raiseCtl, input, update, editMulti: (c, values) => { update(c, () => { records.editMulti(c.name, values); }); },
+    // no Edit List Items without the designers (a runtime base, a browser), on a read-only base, nor with table design off in Datasheet view (as the datasheet)
+    ...(design && !ro && currentUi().datasheetDesign ? { editList: (c: ControlDef) => { const e = lists[c.name]?.edit; return e ? () => setListDlg(e) : undefined; } } : {}) };
   /** Another record, made current; then the focus on `n` there (the control clicked: already focused), else on the last control. */
   const goRow = (i: number, n?: string) => void userAttempt(() => records.goTo(i)).then((ok) => {
     if (!ok) return;
     const target = n ?? lastFocused.current ?? firstStop();
-    if (target) requestAnimationFrame(() => { focusCtl(target); onFocusOf(target); });
+    if (target) focusLater(() => { focusCtl(target); onFocusOf(target); });
   });
   /** Another row of Continuous Forms or of the datasheet: its values as read (blank while its page loads), its calculations,
    *  no entry, no error; focusing one of its controls makes it current. Unbound controls show the form's value, as in Access. */
@@ -1773,8 +1854,9 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const values = i >= snap.total ? newRowValues : records.row(i);
     return {
       ...x, results: values ? calcFor(values) : {}, defaults: {}, focused: null, errors: {}, typed: {}, other: true,
-      snap: { ...snap, status: values ? snap.status : 'loading', index: i, isNew: i >= snap.total, values: values ?? [], pending: {}, dirty: false, errors: [], editable: false },
-      id: (n) => `${viewId}-r${i}-${n}`, edit: () => {}, input: () => {}, update: () => {},
+      snap: { ...snap, status: values ? snap.status : 'loading', index: i, isNew: i >= snap.total, values: values ?? [], pending: {}, dirty: false, errors: [], editable: false,
+        multi: Object.fromEntries(Object.keys(multiSpecs).map((n) => [n, { held: values && i < snap.total ? records.multiOf(n, values) ?? null : [] }])) },
+      id: (n) => `${viewId}-r${i}-${n}`, edit: () => {}, input: () => {}, update: () => {}, editMulti: () => {},
       events: (c) => ({ onFocus: () => goRow(i, c.name), onBlur: () => {}, onKeyDown: () => {} }),
     };
   };
@@ -1880,13 +1962,32 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const nav = { messages, filter: filterState, onGo, onNew: () => void newRecord(), onToggleFilter: toggleFilter } as const;
   return (
     <>
-      {view === 'single' && <SingleFormView doc={shown} x={x} root={root} onSelector={onSelector} printRows={printRows} rowCtx={rowCtx} {...nav} />}
-      {view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
-      {view === 'datasheet' && (
+      {fbf && (() => {
+        const ref = records.source, info = records.snapshot.info;
+        if (!ref || !info) return null;
+        const host = filterHost(ref, info);
+        const close = () => { setFbf(null); back(); };
+        // the filter is tried before it is applied: a refusal says its reason and the form stays as it was (never an « invalid request » in place of the records)
+        const apply = async (tabs: FilterTab[], where: string | null, subs: Record<string, Record<string, string>>[], again: (() => Promise<string | null>) | null) => {
+          try {
+            const next = where ? { items: [], applied: where, active: true, tabs, subs, ...(again ? { refresh: again } : {}) } : stateOfTabs(tabs);
+            await api.sources.page(ref, { offset: 0, limit: 0, ...(activeFilter(next) ? { filter: activeFilter(next)! } : {}), ...(where ? { where } : {}) });
+            setFbf(null);
+            await applyFilter(next);
+          } catch (e) { await showError(bcErrorCode(e) === 'invalidArgument' ? new Error('bc:invalidFilter') : e); }
+        };
+        return view === 'datasheet'
+          ? <FilterByFormSheet fields={host.fields} ctx={host.ctx} initial={fbf} values={host.values} picks={host.picks} handle={fbfHandle} onClose={close} onApply={(tabs) => void apply(tabs, null, [], null)} onSaveQuery={(tabs) => void saveQuery(host, tabs, host.sort)} />
+          : <FormFilterView doc={shown} info={info} ctx={host.ctx} lists={x.lists} initial={fbf} values={host.values} handle={fbfHandle} onClose={close} onApply={(tabs, where, subs, again) => void apply(tabs, where, subs, again)} initialSubs={filterRef.current.subs} picks={host.picks} onSaveQuery={(tabs) => void saveQuery(host, tabs, host.sort)} />;
+      })()}
+      {!fbf && view === 'single' && <SingleFormView doc={shown} x={x} root={root} onSelector={onSelector} printRows={printRows} rowCtx={rowCtx} {...nav} />}
+      {!fbf && view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
+      {!fbf && view === 'datasheet' && (
         <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={root} focusHook={focusHook} {...nav}
           ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={allowFilters ? (control, at) => void filterMenu({ control, ...at }) : undefined} onCellMenu={(control, at) => void openControlMenu(control, at)}
-          onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
-          onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }} />
+          onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} onSaveRecord={() => void attempt(() => records.save(true))} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
+          onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }}
+          onOrder={ro || !design ? undefined : (names) => { movedCols.current = names; }} />
       )}
       {richPop && (
         <RibbonPopup anchor={richPop === 'fore' ? 'textFontColor' : 'textHighlight'} testId={`rich-${richPop}-menu`} role="dialog"
@@ -1902,10 +2003,19 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       {finding > 0 && <FindDialog key={finding} find={findHere} initialTab={findTab} close={() => { setFinding(0); back(); }}
         replace={ro ? undefined : { one: replaceOne, all: replaceAll }} />}
       {cellMenu && <CellMenu menu={cellMenu} onClose={() => setCellMenu(null)} />}
+      {listDlg && design && (
+        <design.EditListDialog {...listDlg} locale={region} readOnly={ro}
+          onClose={(saved) => {
+            setListDlg(null);
+            if (!saved) return;
+            dispatch?.({ type: 'tableSaved', name: listDlg.table });
+            setListTick((n) => n + 1);   // the lists are read again: this form and the controls that inherit follow
+          }} />
+      )}
       {menu && (
-        <FilterMenu menu={menu} hasFilter={menu.kind === 'field' ? filter.items.some((x) => sameName(x.field, menu.field.name)) : hasFilter}
-          onPick={(kind: SelectionFilter) => { if (menu.kind !== 'selection') return; setMenu(null); void setCriteria(menu.field.name, selectionCriteria(kind, menu.field, menu.value)); }}
-          onClear={() => { setMenu(null); void applyFilter(NO_FILTER); }}
+        <FilterMenu menu={menu} hasFilter={menu.kind === 'field' ? filter.items.some((x) => sameName(x.field, menu.field.name)) : hasFilter || fbf !== null}
+          onPick={(kind: SelectionFilter) => { if (menu.kind !== 'selection') return; setMenu(null); void setCriteria(menu.field.name, pickCriteria(kind, menu.field, menu.value, menu.shown, menu.lookup)); }}
+          onClear={() => { setMenu(null); void applyFilter(NO_FILTER); }} onCommand={(c) => { setMenu(null); void filterForms(c); }}
           onClose={(escaped) => { setMenu(null); if (escaped) back(); }}
           onSort={(dir) => { setMenu(null); void sortBy(dir); }}
           onClearField={() => { setMenu(null); if (menu.kind === 'field') void setCriteria(menu.field.name, ''); }}

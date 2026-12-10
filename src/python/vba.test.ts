@@ -97,23 +97,15 @@ describe('basecraft.vba', () => {
       expect(run(`c = vba.Collection(); c.Add(0, "x")\ntry:\n    ${e}\nexcept vba.VbaError as e:\n    n = e.number\nn`)).toBe(n)
     }
   })
-  it('domain functions go through db.open', () => {
-    handler = (m) => (m === 'db.open' ? { handle: 1, fields: [{ name: 'Name', type: 'shortText' }], updatable: false, total: 1 } : m === 'db.page' ? { rows: [['Ann']], rowids: [1] } : null)
+  it('domain functions are the expression engine own (one implementation)', () => {
+    handler = (m, a) => (m === 'expr.call' ? ((a[0] as string) === 'DCount' ? 0 : 'Ann') : null)
     expect(run('vba.DLookup("Name", "T", "Id = 3")')).toBe('Ann')
-    expect(calls[0]).toEqual(['db.open', ['SELECT Name FROM T WHERE Id = 3', null]])
+    expect(calls[0]).toEqual(['expr.call', ['DLookup', ['Name', 'T', 'Id = 3']]])
+    expect(run('vba.DCount("*", "T")')).toBe(0)
     run('vba.DSum("Qty", "T")')
-    expect(calls.filter(([m]) => m === 'db.open')[1]![1][0]).toBe('SELECT Sum(Qty) FROM T')
-    handler = (m) => (m === 'db.open' ? { handle: 1, fields: [{ name: 'x', type: 'number' }], updatable: false, total: 0 } : m === 'db.page' ? { rows: [], rowids: [] } : null)
-    expect(run('vba.DLookup("a", "T") is None and vba.DCount("*", "T") == 0 and vba.DMax("a", "T") is None')).toBe(true)
-  })
-  it('domain functions release their handle', () => {
-    handler = (m) => (m === 'db.open' ? { handle: 7, fields: [{ name: 'x', type: 'number' }], updatable: false, total: 1 } : m === 'db.page' ? { rows: [[1]], rowids: [1] } : null)
-    run('for _ in range(100):\n    vba.DLookup("a", "T")')
-    expect(calls.filter(([m]) => m === 'db.close')).toHaveLength(100)
-    expect(calls.filter(([m]) => m === 'db.close')[0]![1]).toEqual([7])
-    calls = []
-    run('vba.DCount("*", "T")')
-    expect(calls.at(-1)![0]).toBe('db.close')
+    expect(calls.at(-1)).toEqual(['expr.call', ['DSum', ['Qty', 'T']]])
+    run('[vba.DStDev("a", "T"), vba.DStDevP("a", "T"), vba.DVar("a", "T"), vba.DVarP("a", "T")]')
+    expect(calls.slice(-4).map((c) => (c[1] as unknown[])[0])).toEqual(['DStDev', 'DStDevP', 'DVar', 'DVarP'])
   })
   it('resume_next and err', () => {
     expect(js('with vba.resume_next():\n    1 / 0\n[vba.err.number, vba.err.description != "", vba.true(vba.err.number)]')).toEqual([11, true, true])

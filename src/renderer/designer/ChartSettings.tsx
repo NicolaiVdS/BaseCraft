@@ -3,16 +3,16 @@
 import { Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AGGS, chartDataMode, chartFamily, DATE_GROUPS, ignoresLegend, type Agg, type ChartSeries, type ChartSpec } from '../../shared/chart/spec';
+import { AGGS, CHART_MAX_TOP, CHART_SORTS, chartDataMode, chartFamily, DATE_GROUPS, ignoresLegend, type Agg, type ChartSeries, type ChartSpec } from '../../shared/chart/spec';
 import type { RecordSourceRef, SourceField } from '../../shared/record-source';
 import { api } from '../bridge';
-import { isDateField, listSources, setAgg, setDateGroup, setLegend, setSource, sourceKindOf, specPatch, toggleAxis, toggleValue, typeHintKey, type SourceKind } from './chart-settings-model';
+import { isDateField, listSources, setAgg, setDateGroup, setLegend, setSort, setSource, setTop, sourceKindOf, specPatch, toggleAxis, toggleValue, typeHintKey, type SourceKind } from './chart-settings-model';
 import { errorMessage } from '../shell/Modal';
 import { PopupMenu } from './RibbonPopup';
 import { ChartSeriesFormat } from './ChartSeriesFormat';
+import { sameName } from '../../shared/field-types';
 
 const KINDS: SourceKind[] = ['tables', 'queries', 'both'];
-const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 function Section(p: { id: string; title: string; children: React.ReactNode }) {
   const { t } = useTranslation();
@@ -94,6 +94,8 @@ export function ChartSettings(p: { spec: ChartSpec | null; props?: Record<string
       </div>
       {(
         <div className="cs-body" role="tabpanel" id={`${uid}-panel-format`} aria-labelledby={`${uid}-tab-format`} hidden={tab !== 'format'}>
+          <label className="cs-row"><input type="checkbox" data-testid="chart-gridlines" checked={p.props?.ChartGridlines !== false} disabled={readOnly}
+            onChange={(e) => p.onChange({ ChartGridlines: e.target.checked ? undefined : false })} />{t('chart.settings.format.gridlines')}</label>
           <ChartSeriesFormat spec={spec} readOnly={readOnly} idPrefix={uid} onSeries={(series: ChartSeries[]) => commit({ ...spec, series })} props={p.props} onProps={(patch) => { if (!readOnly) p.onChange(patch); }} />
         </div>
       )}
@@ -156,6 +158,20 @@ export function ChartSettings(p: { spec: ChartSpec | null; props?: Record<string
             );
           })}
         </Section>
+        {chartDataMode(spec.type) === 'grouped' && chartFamily(spec.type) !== 'waterfall' && (
+          <Section id={`${uid}-sort`} title={t('chart.settings.sortSection')}>
+            <label className="cs-row">{t('chart.settings.sortBy')}
+              <select data-testid="chart-sort" value={spec.sort ?? 'none'} disabled={readOnly} onChange={(e) => commit(setSort(spec, e.target.value as NonNullable<ChartSpec['sort']>))}>
+                {CHART_SORTS.map((k) => <option key={k} value={k}>{t(`propValue.ChartSort.${k}`)}</option>)}
+              </select>
+            </label>
+            <label className="cs-row">{t('chart.settings.top')}
+              <input key={spec.top ?? 0} data-testid="chart-top" type="number" min={0} max={CHART_MAX_TOP} step={1} defaultValue={spec.top ?? 0} disabled={readOnly}
+                onBlur={(e) => { const n = Number(e.target.value); if (e.target.value === '' || !Number.isInteger(n) || n < 0 || n > CHART_MAX_TOP) { e.target.value = String(spec.top ?? 0); return; } if (n !== (spec.top ?? 0)) commit(setTop(spec, n)); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            </label>
+          </Section>
+        )}
       </div>
       {menu && (
         <PopupMenu x={menu.x} y={menu.y} testId="chart-agg-menu" labelKey="chart.settings.aggMenu" onClose={() => setMenu(null)}>

@@ -224,3 +224,53 @@ describe('labels', () => {
     expect(fr.ruler).toBe('Rè&gle');
   });
 });
+
+describe('control menu of a subform or subreport control (Access: its own grouping, and the new-window item)', () => {
+  const withSub = (source: string, kind: 'form' | 'report' = 'form'): MenuCtx => {
+    const d = doc();
+    d.sections[0]!.controls.push({ kind: 'subform', name: 'Sub', left: 100, top: 1300, width: 3000, height: 600, props: { SourceObject: source } });
+    const s = designerReducer(initDesigner(d, kind), { type: 'select', selection: { kind: 'controls', names: ['Sub'] } });
+    return ctx(s, { kind, api: { showSheet: () => undefined, eventCode: () => undefined, tabOrder: () => undefined, subObject: () => { opened.push(source); } } });
+  };
+  const opened: string[] = [];
+  it('anchoring leads the colours, no Conditional Formatting, Subform in New Window before the properties', () => {
+    expect(controlMenu(withSub('Orders')).map((g) => g.map((i) => i.id))).toEqual([
+      ['eventCode', 'builder', 'replaceWith', 'tabOrder'], ['cut', 'copy', 'paste', 'pasteFormat'], ['insert', 'mergeSplit', 'layout'], ['selectRow', 'selectColumn'],
+      ['align', 'size', 'position', 'gridlines', 'delete', 'deleteRow', 'deleteColumn'], ['anchoring', 'backColor', 'foreColor', 'specialEffect', 'subformNewWindow'], ['formProps', 'props']]);
+  });
+  it('greys what Access greys for it: Gridlines and the fill colour, Insert, Merge/Split, the row and column items', () => {
+    const c = withSub('Orders');
+    const g = controlMenu(c);
+    for (const id of ['gridlines', 'backColor', 'insert', 'mergeSplit', 'selectRow', 'selectColumn', 'deleteRow', 'deleteColumn', 'replaceWith']) expect(on(byId(g, id), c), id).toBe(false);
+    for (const id of ['align', 'size', 'position', 'delete', 'anchoring', 'specialEffect', 'formProps', 'props', 'tabOrder', 'cut', 'copy']) expect(on(byId(g, id), c), id).toBe(true);
+  });
+  it('a subreport (report) has no anchoring and says Subreport', () => {
+    const g = controlMenu(withSub('Lines', 'report'));
+    expect(g.flat().map((i) => i.id)).toContain('subreportNewWindow');
+    expect(g.flat().map((i) => i.id)).not.toContain('anchoring');
+  });
+  it('the item is enabled with a Source Object, opens it, and is greyed without one; a plain control has none', () => {
+    const c = withSub('Orders');
+    const item = byId(controlMenu(c), 'subformNewWindow');
+    expect(on(item, c)).toBe(true);
+    item.run!({} as never);
+    expect(opened.at(-1)).toBe('Orders');
+    const none = withSub('');
+    expect(on(byId(controlMenu(none), 'subformNewWindow'), none)).toBe(false);
+    expect(flat(controlMenu(ctx(state(['A'])))).map((i) => i.id)).not.toContain('subformNewWindow');
+  });
+  it('Layout view offers it too, before the properties (owner 2026-12-09, as Access)', () => {
+    const c = withSub('Orders'); const l = { ...c, layout: true };
+    const g = controlMenu(l);
+    expect(g.flat().map((i) => i.id)).toContain('subformNewWindow');
+    byId(g, 'subformNewWindow').run!({} as never);
+    expect(opened.at(-1)).toBe('Orders');
+    expect(flat(controlMenu({ ...ctx(state(['A'])), layout: true })).map((i) => i.id)).not.toContain('subformNewWindow');
+  });
+  it('is labelled with an access key in the 11 languages', () => {
+    for (const l of UI_LANGUAGES) {
+      const dm = (catalogs[l] as unknown as { designMenu: Record<string, string> }).designMenu;
+      for (const k of ['subformNewWindow', 'subreportNewWindow']) expect(dm[k], `${l} ${k}`).toMatch(/&./);
+    }
+  });
+});

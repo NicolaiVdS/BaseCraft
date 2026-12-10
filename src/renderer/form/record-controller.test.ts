@@ -233,6 +233,14 @@ describe('FormRecords', () => {
     expect(api.updates).toEqual([]);
     expect([r.snapshot.isNew, r.snapshot.index, r.snapshot.total]).toEqual([false, 4, 5]);
   });
+  it('a record a data macro deleted as it was saved leaves no ghost: the count is right and the form is on its new record, no message', async () => {
+    const r = await opened();
+    api.insert = async (t, v) => { api.calls.push('insert'); api.inserts.push([t, v]); return { ok: true, rowid: 77, values: [77, 'Zola', null], gone: true }; };   // the macro deleted it
+    await r.newRecord(); r.edit('Nom', 'Zola');
+    expect(await r.save()).toBe(true);
+    expect(r.snapshot).toMatchObject({ total: 3, isNew: true, dirty: false });
+    expect(r.snapshot.values.slice(1, 3)).toEqual([null, null]);
+  });
   it('untouched new record is never inserted', async () => { const r = await opened(); await r.newRecord(); await r.goTo(0); expect(api.inserts).toEqual([]); });
   it('insert merges defaults, link values, pending', async () => { const r = await opened({ info: commandes, rows: [], link: { childFields: ['Client'], values: [2] }, newRecordValues: async () => ({ Qté: '1' }) });
     await r.newRecord(); r.edit('Montant', '10'); await r.save(); expect(api.inserts).toEqual([['Commandes', { Qté: '1', Client: 2, Montant: '10' }]]); });
@@ -1189,5 +1197,176 @@ describe('a form bound to a join query (B4)', () => {
     const r = await onQV({ events: { beforeUpdate: async () => { seen.push('before'); return ok; }, afterUpdate: async () => { seen.push(`after ${api.saves.length}`); } } });
     r.edit('Montant', 7); expect(await r.save()).toBe(false); expect(api.saves).toEqual([]); expect(r.snapshot.refusedByEvent).toBe(true);
     ok = true; expect(await r.save()).toBe(true); expect(seen).toEqual(['before', 'before', 'after 1']);
+  });
+});
+
+describe('FormRecords, multiple values', () => {
+  const SPEC = { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' };
+  const CHILD = infoOf('Clients_Couleurs', [sf('N°', 'number'), sf('Couleurs', 'shortText')]);
+  let vals: [number, string][];
+  let childInserts: Record<string, CellInput>[];
+  let childRefuse: boolean | string;   // a string: only that value is refused
+  const settled = async (_r: FormRecords): Promise<void> => { for (let i = 0; i < 6; i++) await tick(); };
+  /** The values table answers the form's api: the form's own calls go on as before. */
+  function withValues(): void {
+    api.tables.Clients_Couleurs = CHILD;
+    vals = [[1, 'b'], [1, 'd'], [2, 'z']];
+    childInserts = []; childRefuse = false;
+    const page = api.page, insert = api.insert, del = api.delete;
+    api.page = async (ref, req) => {
+      if (ref.kind !== 'table' || ref.name !== 'Clients_Couleurs') return page(ref, req);
+      api.calls.push('values:page');
+      const wanted = (req.byKey?.keys ?? []).map((k) => Number(k[0]));
+      const at = vals.flatMap((v, i) => (wanted.includes(v[0]) ? [i] : []));
+      return { rows: at.map((i) => [vals[i]![0], vals[i]![1]]), rowids: at.map((i) => i + 1), total: at.length };
+    };
+    api.insert = async (table, values) => {
+      if (table !== 'Clients_Couleurs') { const r = await insert(table, values); return r.ok ? { ...r, values: [77, ...r.values.slice(1)] } : r; }   // the new record's AutoNumber
+      if (childRefuse === true || childRefuse === String(values.Couleurs)) return { ok: false, errors: [{ field: 'Couleurs', code: 'validationRule' as never }] };
+      childInserts.push(values); vals.push([Number(values['N°']), String(values.Couleurs)]);
+      return { ok: true, rowid: vals.length, values: [] };
+    };
+    api.delete = async (table, rowids) => {
+      if (table !== 'Clients_Couleurs') return del(table, rowids);
+      for (const id of [...rowids].sort((a, b) => Number(b) - Number(a))) vals.splice(Number(id) - 1, 1);
+      return { ok: true, count: rowids.length };
+    };
+  }
+  const open = async (o: Partial<FormRecordOptions> = {}): Promise<FormRecords> => {
+    withValues();
+    const r = await opened(o);
+    r.setMulti({ Couleurs: SPEC });
+    await settled(r);
+    return r;
+  };
+  const held = (r: FormRecords) => r.snapshot.multi.Couleurs;
+
+  it('reads the values of the current record, and those of the rows of a page in the same call', async () => {
+    const r = await open();
+    expect(held(r)).toEqual({ held: ['b', 'd'] });
+    expect(api.calls.filter((c) => c === 'values:page')).toHaveLength(1);
+    expect(r.multiOf('Couleurs', r.row(1)!)).toEqual(['z']);
+    expect(r.multiOf('Couleurs', r.row(2)!)).toEqual([]);
+  });
+
+  it('a change is an edit of the record: dirty, undone by Escape, written with the record', async () => {
+    const r = await open();
+    expect(r.editMulti('Couleurs', ['d', 'e'])).toBe(true);
+    expect(r.snapshot.dirty).toBe(true);
+    expect(held(r)).toEqual({ held: ['b', 'd'], pending: ['d', 'e'] });
+    r.undoRecord();
+    expect(r.snapshot.dirty).toBe(false);
+    expect(held(r)).toEqual({ held: ['b', 'd'] });
+    r.editMulti('Couleurs', ['d', 'e']);
+    expect(await r.save()).toBe(true);
+    expect(api.updates).toEqual([]);   // no field of the record changed: nothing to write there
+    expect(vals.filter((v) => v[0] === 1).map((v) => v[1])).toEqual(['d', 'e']);
+    expect(held(r)).toEqual({ held: ['d', 'e'] });
+    expect(r.snapshot.dirty).toBe(false);
+  });
+
+  it('moving to another record saves them; the record shows them again when it comes back', async () => {
+    const r = await open();
+    r.editMulti('Couleurs', ['b']);
+    expect(await r.next()).toBe(true);
+    expect(vals.filter((v) => v[0] === 1).map((v) => v[1])).toEqual(['b']);
+    expect(await r.previous()).toBe(true);
+    expect(held(r)).toEqual({ held: ['b'] });
+  });
+
+  it('a new record gets its key first, then its values', async () => {
+    const r = await open();
+    await r.newRecord();
+    expect(held(r)).toEqual({ held: [] });
+    r.editMulti('Couleurs', ['x', 'y']);
+    r.edit('Nom', 'Neuf');
+    expect(await r.save()).toBe(true);
+    expect(api.inserts).toHaveLength(1);
+    expect(childInserts).toEqual([{ 'N°': 77, Couleurs: 'x' }, { 'N°': 77, Couleurs: 'y' }]);
+    expect(held(r)).toEqual({ held: ['x', 'y'] });
+  });
+
+  it('a record refused by a rule writes none of its values, and what was ticked stays pending', async () => {
+    const r = await open();
+    r.edit('Nom', 'x'); r.editMulti('Couleurs', ['e']);
+    api.failNext({ field: 'Nom', code: 'required' as never });
+    expect(await r.save()).toBe(false);
+    expect(vals.filter((v) => v[0] === 1).map((v) => v[1])).toEqual(['b', 'd']);
+    expect(held(r)).toEqual({ held: ['b', 'd'], pending: ['e'] });
+  });
+
+  it('a value the table refuses leaves the record saved, the values pending and the reason shown', async () => {
+    const r = await open();
+    r.edit('Nom', 'Nouveau'); r.editMulti('Couleurs', ['b', 'd', 'k']);
+    childRefuse = true;
+    expect(await r.save()).toBe(false);
+    expect(api.updates).toHaveLength(1);
+    expect(r.snapshot.errors).toEqual([{ field: 'Couleurs', code: 'validationRule', table: 'Clients_Couleurs' }]);
+    expect(held(r)?.pending).toEqual(['b', 'd', 'k']);
+    expect(r.snapshot.dirty).toBe(true);
+    childRefuse = false;
+    expect(await r.save()).toBe(true);
+    expect(held(r)).toEqual({ held: ['b', 'd', 'k'] });
+  });
+
+  it('a value refused after others were written: what is stored is read again, only the rest stays pending, Escape shows what is stored, After Update runs', async () => {
+    const afterUpdate = vi.fn(async () => undefined);
+    const r = await open({ events: { afterUpdate } });
+    r.edit('Nom', 'Nouveau'); r.editMulti('Couleurs', ['b', 'd', 'x', 'y']);
+    childRefuse = 'y';
+    expect(await r.save()).toBe(false);
+    expect(vals.filter((v) => v[0] === 1).map((v) => v[1])).toEqual(['b', 'd', 'x']);
+    expect(held(r)).toEqual({ held: ['b', 'd', 'x'], pending: ['b', 'd', 'x', 'y'] });
+    expect(r.snapshot.errors).toEqual([{ field: 'Couleurs', code: 'validationRule', table: 'Clients_Couleurs' }]);
+    expect(afterUpdate).toHaveBeenCalledTimes(1);   // the record itself was saved
+    r.undoRecord();
+    expect(held(r)).toEqual({ held: ['b', 'd', 'x'] });
+    expect(r.snapshot.dirty).toBe(false);
+  });
+
+  it('a new record starts with the default of the values ticked, is not dirty for it, and writes it with the record', async () => {
+    withValues();
+    api.tables.Clients_Couleurs = infoOf('Clients_Couleurs', [sf('N°', 'number'), sf('Couleurs', 'shortText', { defaultValue: '"c"' })]);
+    const r = await opened({});
+    r.setMulti({ Couleurs: SPEC });
+    await settled(r);
+    await r.newRecord();
+    await settled(r);
+    expect(held(r)).toEqual({ held: ['c'] });
+    expect(r.snapshot.dirty).toBe(false);
+    r.edit('Nom', 'Neuf');
+    expect(await r.save()).toBe(true);
+    expect(childInserts).toEqual([{ 'N°': 77, Couleurs: 'c' }]);
+    expect(held(r)).toEqual({ held: ['c'] });
+    // typing over the default replaces it (the fake gives every new record the key 77: the first one's value goes)
+    vals.splice(vals.findIndex((v) => v[0] === 77), 1);
+    await r.newRecord();
+    await settled(r);
+    r.editMulti('Couleurs', ['a']);
+    r.edit('Nom', 'Autre');
+    await r.save();
+    expect(childInserts.slice(1)).toEqual([{ 'N°': 77, Couleurs: 'a' }]);   // not the default as well
+  });
+
+  it('only what this user changed is written: a value another user added meanwhile stays', async () => {
+    const r = await open();
+    r.editMulti('Couleurs', ['b', 'x']);   // d removed, x added
+    vals.push([1, 'other']);               // someone else
+    expect(await r.save()).toBe(true);
+    expect(vals.filter((v) => v[0] === 1).map((v) => v[1]).sort()).toEqual(['b', 'other', 'x']);
+  });
+
+  it('a form that cannot be edited takes no change', async () => {
+    const r = await open({ allowEdits: false });
+    expect(r.editMulti('Couleurs', ['x'])).toBe(false);
+    expect(held(r)).toEqual({ held: ['b', 'd'] });
+  });
+
+  it('the first change raises Before Insert or On Dirty like any other', async () => {
+    const dirty = vi.fn(async () => true);
+    const r = await open({ events: { dirty } });
+    r.editMulti('Couleurs', ['x']);
+    await settled(r);
+    expect(dirty).toHaveBeenCalledTimes(1);
   });
 });

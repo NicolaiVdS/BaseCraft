@@ -34,3 +34,26 @@ export const removeFromGroup = (n: NavCtx, x: Ref): Partial<NavOptions> | null =
 export const setHidden = (opts: NavOptions, x: Ref, on: boolean): Partial<NavOptions> => ({
   hidden: [...opts.hidden.filter((k) => k !== refKey(x)), ...(on ? [refKey(x)] : [])],
 });
+
+// Several objects at once (the menu of a multiple selection): the same edits, merged in one patch.
+const hiddenKeys = (n: NavCtx, xs: Ref[]) => xs.map((x) => hiddenKey(n, x));
+export const hideMany = (n: NavCtx, xs: Ref[]): Partial<NavOptions> | null => {
+  const add = hiddenKeys(n, xs).filter((k) => !n.opts.hiddenIn.includes(k));
+  return add.length ? { hiddenIn: [...n.opts.hiddenIn, ...add] } : null;
+};
+export const unhideMany = (n: NavCtx, xs: Ref[]): Partial<NavOptions> | null => {
+  const gone = new Set(hiddenKeys(n, xs));
+  return n.opts.hiddenIn.some((k) => gone.has(k)) ? { hiddenIn: n.opts.hiddenIn.filter((k) => !gone.has(k)) } : null;
+};
+/** The custom groups some of `xs` is not in yet. */
+export const addManyTargets = (n: NavCtx, xs: Ref[]) => (customOf(n)?.groups ?? []).filter((g) => xs.some((x) => !g.items.includes(refKey(x))));
+export const addManyToGroup = (n: NavCtx, xs: Ref[], groupId: string): Partial<NavOptions> | null =>
+  addManyTargets(n, xs).some((g) => g.id === groupId) ? editGroup(n, groupId, (i) => [...i, ...xs.map(refKey).filter((k) => !i.includes(k))]) : null;
+/** Those of `xs` that are shortcuts: listed in a group of the custom category (an object of "unassigned" is a real one). */
+export const shortcutsAmong = (n: NavCtx, xs: Ref[]) => xs.filter((x) => customOf(n)?.groups.some((g) => g.items.includes(refKey(x))));
+/** Delete on shortcuts: they leave every group of the category, the objects stay. */
+export const removeShortcuts = (n: NavCtx, xs: Ref[]): Partial<NavOptions> | null => {
+  const gone = new Set(xs.map(refKey));
+  const cat = customOf(n);
+  return cat && xs.length ? { categories: n.opts.categories.map((c) => (c.id !== cat.id ? c : { ...c, groups: c.groups.map((g) => ({ ...g, items: g.items.filter((k) => !gone.has(k)) })) })) } : null;
+};

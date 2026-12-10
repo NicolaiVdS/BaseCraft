@@ -30,7 +30,7 @@ test('defaults, every change written at once and kept after a relaunch', async (
   try {
     await page.getByTestId('bs-options').click();
     expect(await cats(page)).toEqual(['opt-cat-general', 'opt-cat-datasheet', 'opt-cat-designers', 'opt-cat-client', 'opt-cat-quickAccess', 'opt-cat-ribbon', 'opt-cat-trust']);
-    await expect(page.getByTestId('opt-cat-designers')).toHaveText("Concepteurs d'objets");
+    await expect(page.getByTestId('opt-cat-designers')).toHaveText("Concepteurs d’objets");
     await page.getByTestId('opt-cat-designers').click();
     await expect(page.getByTestId('opt-panel')).toContainText('Modifiez les paramètres par défaut de création des objets de base de données.');
     await expect(page.getByTestId('opt-sheet-font')).toHaveValue('8');

@@ -12,6 +12,9 @@ import type { SectionEvent } from '../../shared/report/types';
 import type { ActionCall, EventContext } from './engine';
 import { topEvent } from '../python/event-stack';
 import { parsePythonCall } from '../../shared/python/call-text';
+import { registerWindow } from '../shell/window-ops';
+import { DEFAULT_NAV_OPTIONS } from '../../shared/nav-view';
+import { macroSession } from './temp-vars';
 
 const runActionFlow = vi.fn(async (): Promise<string> => 'done');
 vi.mock('../query/run-action', () => ({ runActionFlow }));
@@ -19,7 +22,7 @@ const outputSavedReport = vi.fn(async (..._: unknown[]) => false);
 vi.mock('../report/ReportPreviewView', () => ({ outputSavedReport }));
 
 const pythonCall = vi.fn(async (..._: unknown[]): Promise<unknown> => null);
-vi.mock('../python/python-host', () => ({ PythonError: class extends Error { constructor(readonly info: { message: string }) { super(info.message); this.name = 'PythonError'; } }, pythonHost: () => ({ call: pythonCall, contentEnabled: () => enabled, state: () => 'running', subscribe: () => () => {} }) }));
+vi.mock('../python/python-host', () => ({ PythonError: class extends Error { constructor(readonly info: { message: string }) { super(info.message); this.name = 'PythonError'; } }, pythonHost: () => ({ call: pythonCall, contentEnabled: () => enabled, state: () => 'running', subscribe: () => () => {}, parked: () => true }) }));   // parked: a call made inside a running one is its own work (nested)
 vi.mock('../python/function-index', () => ({ resolveFunction: async (n: string) => ({ module: 'Calculs', fn: n, params: [] }) }));
 
 const m = (items: MacroItem[]): MacroDef => ({ formatVersion: '1.0', items });
@@ -30,13 +33,18 @@ const sql: Record<string, string> = { QSel: 'SELECT * FROM Clients;', QMaj: 'UPD
 const beep = vi.fn(async () => {});
 const exportExcelTo = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ ok: true, rows: 1, warnings: { unmappable: 0, truncated: 0, ambiguous: 0 } }));
 const exportExcel = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ ok: true, rows: 1, warnings: { unmappable: 0, truncated: 0, ambiguous: 0 } }));
+const objCopy = vi.fn(async (..._: unknown[]) => ({ ok: true })), objDelete = vi.fn(async (..._: unknown[]) => ({ ok: true })), tblCopy = vi.fn(async (..._: unknown[]) => ({ ok: true }));
+let settings: Record<string, unknown> = { region: 'fr-FR', uiLanguage: 'fr' };
+const plainDescribe = async () => ({ parameters: [] });
+let describeNow: () => Promise<unknown> = plainDescribe; // the bridge keeps the function it was given: a test swaps this one
 (globalThis as unknown as { window: { basecraft: Partial<BasecraftApi> } }).window = {
   basecraft: {
-    app: { beep, getSettings: async () => ({ region: 'fr-FR', uiLanguage: 'fr' }) } as unknown as BasecraftApi['app'],
-    sources: { describe: async () => ({ parameters: [] }) } as unknown as BasecraftApi['sources'],
+    app: { beep, getSettings: async () => settings } as unknown as BasecraftApi['app'],
+    sources: { describe: () => describeNow() } as unknown as BasecraftApi['sources'],
     exchange: { exportExcelTo, exportExcel } as unknown as BasecraftApi['exchange'],
-    tables: { list: async () => [{ name: 'Clients' }] } as unknown as BasecraftApi['tables'],
+    tables: { list: async () => [{ name: 'Clients' }], copy: tblCopy } as unknown as BasecraftApi['tables'],
     objects: {
+      copy: objCopy, delete: objDelete,
       list: async (kind?: string) => (kind === 'macro' ? Object.keys(macros) : objects[kind!] ?? []).map((name) => ({ name, kind })),
       get: async (kind: string, name: string) => {
         if (kind === 'macro' && macros[name]) return { name, definition: macros[name] };
@@ -166,15 +174,13 @@ describe('macro shell actions', () => {
     active.mockRestore();
   });
 
-  it('describe: [MacroError]![Description] of a form refusal is its message; any other failure keeps its detail', () => {
+  it('describe: [MacroError]![Description] is the sentence of the Action Failed window (Access words for the numbered failures)', () => {
     const h = shellHost(d, { singleStep: false });
-    const f = (code: 'actionFailed' | 'expression', detail?: string) => ({ macro: 'M', action: 'RunMenuCommand', raw: {}, code, number: 2004, detail });
-    expect(h.describe!(f('actionFailed', 'bc:commandUnavailable'))).toBe(i18n.t('macro.error.commandUnavailable'));
-    expect(h.describe!(f('actionFailed', "Error invoking remote method 'x': Error: bc:folderMissing"))).toBe(i18n.t('macro.error.folderMissing'));
-    expect(h.describe!(f('actionFailed', 'bc:notFound'))).toBeUndefined();   // its text takes a parameter
-    expect(h.describe!(f('actionFailed', 'bc:nothingLikeThis'))).toBeUndefined();
-    expect(h.describe!(f('actionFailed', 'bc:notOpen||F'))).toBeUndefined();
-    expect(h.describe!(f('expression', 'bc:commandUnavailable'))).toBeUndefined();
+    const f = (code: 'actionFailed' | 'expression', detail?: string, action = 'RunMenuCommand') => ({ macro: 'M', action, raw: {}, code, number: 2004, detail });
+    expect(h.describe!(f('actionFailed', 'bc:commandUnavailable'))).toBe(i18n.t('macro.error.notAvailable', { action: i18n.t('macro.action.RunMenuCommand') }));
+    expect(h.describe!(f('actionFailed', 'bc:notFound||Nope', 'OpenForm'))).toBe(i18n.t('macro.error.notFoundForm', { name: 'Nope' }));   // not « bc:notFound||Nope » (macros-06)
+    expect(h.describe!(f('actionFailed', 'bc:repeatCount', 'RunMacro'))).toBe(i18n.t('macro.error.repeatCount'));
+    expect(h.describe!(f('expression', 'divByZero'))).toBe(i18n.t('macro.error.expr.divByZero'));
   });
 
   describe('formMember: [Form]! and [Screen]!', () => {
@@ -531,7 +537,7 @@ describe('events and form actions', () => {
     expect(await set('backColor', '16711680')).toEqual(['Total', 'backColor', str('#0000ff')]);
     await expect(set('backColor', 'rouge')).rejects.toThrow(/badValue/);
     expect(await set('caption', 'Total HT')).toEqual(['Total', 'caption', str('Total HT')]);
-    expect(await set('value', '12.5')).toEqual(['Total', 'value', num(12.5)]);
+    expect(await set('value', '12.5')).toEqual(['Total', 'value', { t: 'num', v: 12.5, d: '12.5' }]); // a Decimal
     expect(await set('value', '"a"')).toEqual(['Total', 'value', str('a')]);
     expect(await set('value', 'Dupont et fils')).toEqual(['Total', 'value', str('Dupont et fils')]);
     expect(await set('visible', 'non', '')).toEqual(['Bouton', 'visible', bool(false)]);   // no control: the event's
@@ -564,6 +570,19 @@ describe('events and form actions', () => {
     await expect(perform(call('SetValue', { Item: '[Forms]![Ferme]![X]', Expression: num(1) }, ev))).rejects.toThrow(/notOpen/);
     await expect(perform(call('SetValue', { Item: '[Reports]![R]![X]', Expression: num(1) }, ev))).rejects.toThrow(/badReference/);
     await expect(perform(call('SetValue', { Item: '[a] + 1', Expression: num(1) }, ev))).rejects.toThrow(/badReference/);
+  });
+
+  it('SetValue sets a property of the runtime table: of a control (path of four), of the form, never a control of that name', async () => {
+    const g = open({ ...stubForm('FClients', 'a'), setNamedProp: vi.fn(), property: vi.fn((c: string) => { if (c === 'KeyPreview') throw new Error('bc:notFound||KeyPreview'); return bool(true); }) } as unknown as FormInstance) as unknown as { setNamedProp: ReturnType<typeof vi.fn>; setValue: ReturnType<typeof vi.fn> };
+    const ev = { event: ctx() };
+    await perform(call('SetValue', { Item: '[Forms]![FClients]![Liste].[ListRows]', Expression: num(30) }, ev));
+    expect(g.setNamedProp).toHaveBeenLastCalledWith('Liste', 'ListRows', num(30));
+    await perform(call('SetValue', { Item: '[Forms]![FClients].[TimerInterval]', Expression: num(500) }, ev));
+    expect(g.setNamedProp).toHaveBeenLastCalledWith(null, 'TimerInterval', num(500));
+    await perform(call('SetValue', { Item: '[KeyPreview]', Expression: bool(true) }, { event: ctx({ object: { kind: 'form', name: 'FClients' } }) }));
+    expect(g.setNamedProp).toHaveBeenLastCalledWith(null, 'KeyPreview', bool(true));
+    await perform(call('SetValue', { Item: '[Forms]![FClients]![Ville]', Expression: str('x') }, ev));
+    expect(g.setValue).toHaveBeenCalledWith('Ville', str('x'));
   });
 
   it('an instance gone fails with notOpen', async () => {
@@ -677,16 +696,18 @@ describe('events and form actions', () => {
 
   it('the new refusals have their own words', () => {
     const f = (detail: string) => failureMessage({ macro: 'M', action: 'GoToControl', raw: {}, code: 'actionFailed', number: 2004, detail });
-    expect(f('bc:notOpen||Ferme')).toBe(i18n.t('macro.error.actionFailed', { action: i18n.t('macro.action.GoToControl'), detail: i18n.t('macro.error.notOpen', { name: 'Ferme' }) }));
-    expect(f('bc:noActiveForm')).toContain(i18n.t('macro.error.noActiveForm'));
-    expect(f('bc:cantFocus')).toContain(i18n.t('macro.error.cantFocus'));
+    const na = i18n.t('macro.error.notAvailable', { action: i18n.t('macro.action.GoToControl') });   // Access 2046
+    expect(f('bc:notOpen||Ferme')).toBe(na);
+    expect(f('bc:noActiveForm')).toBe(na);
+    expect(f('bc:cantFocus')).toBe(i18n.t('macro.error.cantFocus'));
   });
 });
 
 describe('failureMessage', () => {
   const f = (o: object) => ({ macro: 'M', action: 'OpenForm', raw: { FormName: 'Absent' }, code: 'actionFailed' as const, number: 2004, ...o });
   it('names the missing object, the blocked action, the select given to RunSQL', () => {
-    expect(failureMessage(f({ detail: 'bc:notFound||Absent' }))).toBe(i18n.t('macro.error.notFound', { name: 'Absent' }));
+    expect(failureMessage(f({ detail: 'bc:notFound||Absent' }))).toBe(i18n.t('macro.error.notFoundForm', { name: 'Absent' }));
+    expect(failureMessage(f({ action: 'OpenQuery', detail: 'bc:notFound||Absent' }))).toBe(i18n.t('macro.error.notFound', { name: 'Absent' }));
     expect(failureMessage(f({ action: 'RunSQL', code: 'blocked', number: 2003 }))).toBe(i18n.t('macro.error.blocked', { action: i18n.t('macro.action.RunSQL') }));
     expect(failureMessage(f({ action: 'RunSQL', detail: 'bc:runSqlSelect' }))).toBe(i18n.t('macro.error.runSqlSelect'));
     expect(failureMessage({ macro: 'Absent', action: '', raw: {}, code: 'notFound', number: 2002, detail: 'bc:notFound' })).toContain('Absent');
@@ -767,5 +788,184 @@ describe('callUser in the shell host (D3 R3)', () => {
     expect(pythonCall).toHaveBeenCalledWith('Calculs', 'remise', [5], { quiet: true });
     enabled = false;
     await expect(host.callUser!('remise', [num(5)])).rejects.toMatchObject({ code: 'contentDisabled' });
+  });
+});
+
+describe('actions of batch 16 (macros-01)', () => {
+  it('window actions reach the window of the active document; a tab has none and nothing happens', async () => {
+    const patch = vi.fn();
+    const off = registerWindow('b', { patch });
+    try {
+      await perform(call('MaximizeWindow', {}));
+      await perform(call('MinimizeWindow', {}));
+      await perform(call('RestoreWindow', {}));
+      await perform(call('MoveAndSizeWindow', { Right: '1,5 cm', Down: '2 cm', Width: '10 cm', Height: '' }));   // the unit's sign or the region's unit (fr-FR: centimetres)
+      await perform(call('MoveAndSizeWindow', { Right: '1"', Width: '2in' }));
+      await perform(call('MoveAndSizeWindow', { Right: '100', Width: '200' }));   // a bare number: the region's unit (cm here)
+      await expect(perform(call('MoveAndSizeWindow', {}))).rejects.toThrow('bc:atLeastOneValue');   // at least one value
+      await expect(perform(call('MoveAndSizeWindow', { Right: 'abc' }))).rejects.toThrow('bc:badValue||abc');
+      // from code (DoCmd.MoveSize, Python) the values are twips
+      await shellHost(d, { singleStep: false }).perform(call('MoveAndSizeWindow', { Right: '1440', Down: '720' }, { macro: '(Python)' }));
+    } finally { off(); }
+    expect(patch.mock.calls.map((c) => c[0])).toEqual([{ max: true, min: false }, { min: true }, { max: false, min: false },
+      { max: false, min: false, x: 57, y: 76, w: 378 }, { max: false, min: false, x: 96, w: 192 }, { max: false, min: false, x: 3780, w: 7559 }, { max: false, min: false, x: 96, y: 48 }]);
+    await perform(call('MaximizeWindow', {}));   // no handle: a tab
+  });
+
+  it('SetFilter / SetOrderBy / RemoveFilterSort act on the form, or on the subform control named', async () => {
+    const f = open(stubForm('FClients', 'b')), setFormProp = vi.fn(async () => {});
+    Object.assign(f, { setFormProp, recordsRequest: () => null, subform: (c: string) => (c === 'Sub' ? Object.assign(stubForm('Sub'), { applyFilter: f.applyFilter, recordsRequest: () => null }) : null) });
+    await perform(call('SetFilter', { WhereCondition: '[Ville] = "Lyon"' }));
+    expect(f.applyFilter).toHaveBeenLastCalledWith('[Ville] = "Lyon"');
+    await perform(call('SetFilter', { WhereCondition: '[Ville] = "Nice"', ControlName: 'Sub' }));
+    expect(f.applyFilter).toHaveBeenLastCalledWith('[Ville] = "Nice"');
+    await expect(perform(call('SetFilter', { WhereCondition: '[X] = 1', ControlName: 'Absent' }))).rejects.toThrow('bc:notFound||Absent');
+    await perform(call('SetOrderBy', { OrderBy: '[Nom] DESC' }));
+    expect(setFormProp.mock.calls).toEqual([['orderBy', str('[Nom] DESC')], ['orderByOn', bool(true)]]);
+    await perform(call('RemoveFilterSort', {}));
+    expect(f.showAllRecords).toHaveBeenCalled();
+    expect(setFormProp).toHaveBeenLastCalledWith('orderByOn', bool(false));
+  });
+
+  it('a filter on a field the form does not have is refused with the field named (macros-08, Access 3070), not as a record that cannot be saved', async () => {
+    const f = open(stubForm('FClients', 'b'));
+    Object.assign(f, { recordsRequest: () => ({ ref: { kind: 'table', name: 'Clients' } }) });
+    describeNow = async () => ({ fields: [{ name: 'Ville' }], parameters: [] });
+    try {
+      await perform(call('ApplyFilter', { WhereCondition: '[Ville] = "Lyon"' }));
+      await expect(perform(call('ApplyFilter', { WhereCondition: '[NoField] = 1' }))).rejects.toThrow('bc:unknownFilterField||NoField');
+    } finally { describeNow = plainDescribe; }
+    expect(f.applyFilter).toHaveBeenCalledTimes(1);
+  });
+
+  it('FindNextRecord repeats the last FindRecord from the current record; with none it is not available', async () => {
+    const f = open(stubForm('FClients', 'b'));
+    await perform(call('FindRecord', { FindWhat: 'Lyon', Match: 'whole', MatchCase: 'no', Search: 'all', OnlyCurrentField: 'yes', FindFirst: 'yes' }));
+    await perform(call('FindNextRecord', {}));
+    expect(f.find).toHaveBeenLastCalledWith(expect.objectContaining({ what: 'Lyon', findFirst: false }));
+  });
+
+  it('RunMenuCommand: the commands that are an action of their own', async () => {
+    const f = open(stubForm('FClients', 'b'));
+    await perform(call('RunMenuCommand', { Command: 'goToFirst' }));
+    expect(f.goToRecord).toHaveBeenLastCalledWith('first');
+    await perform(call('RunMenuCommand', { Command: 'saveRecord' }));
+    expect(f.saveRecord).toHaveBeenCalled();
+    await perform(call('RunMenuCommand', { Command: 'undo' }));
+    expect(f.undoRecord).toHaveBeenCalled();
+  });
+
+  it('NavigateTo names a category and a group as the pane shows them; LockNavigationPane locks Rename and Delete', async () => {
+    const setNav = vi.fn();
+    const dn = { ...d, nav: () => DEFAULT_NAV_OPTIONS, setNav };
+    const run = (c: ActionCall) => shellHost(dn, { singleStep: false }).perform(c);
+    await i18n.changeLanguage('en');
+    await run(call('NavigateTo', { Category: 'Object Type', Group: 'Forms' }));
+    expect(setNav).toHaveBeenLastCalledWith({ category: 'type', filterGroup: 'form' });
+    await run(call('NavigateTo', { Category: 'object type', Group: 'All Access Objects' }));
+    expect(setNav).toHaveBeenLastCalledWith({ category: 'type', filterGroup: null });
+    await expect(run(call('NavigateTo', { Category: 'Nope', Group: '' }))).rejects.toThrow('bc:notFound||Nope');
+    await perform(call('LockNavigationPane', { Lock: 'yes' }));
+    expect(macroSession.navLocked).toBe(true);
+    await perform(call('LockNavigationPane', { Lock: 'no' }));
+    expect(macroSession.navLocked).toBe(false);
+  });
+
+  it('SetDisplayedCategories hides and shows categories of the pane; the last one cannot be hidden', async () => {
+    const setNav = vi.fn();
+    let opts = { ...DEFAULT_NAV_OPTIONS };
+    const dn = { ...d, nav: () => opts, setNav: (p: Partial<typeof opts>) => { setNav(p); opts = { ...opts, ...p }; } };
+    const run = (c: ActionCall) => shellHost(dn, { singleStep: false }).perform(c);
+    await i18n.changeLanguage('en');
+    await run(call('SetDisplayedCategories', { Show: 'no', Category: 'Created Date' }));
+    expect(setNav).toHaveBeenLastCalledWith({ hiddenCategories: ['created'] });
+    await run(call('SetDisplayedCategories', { Show: 'no', Category: 'Modified Date' }));
+    await run(call('SetDisplayedCategories', { Show: 'yes', Category: 'Created Date' }));
+    expect(opts.hiddenCategories).toEqual(['modified']);
+    await run(call('SetDisplayedCategories', { Show: 'yes', Category: '' }));
+    expect(opts.hiddenCategories).toEqual([]);
+    await expect(run(call('SetDisplayedCategories', { Show: 'no', Category: '' }))).rejects.toThrow('bc:commandUnavailable');   // every category hidden
+    await expect(run(call('SetDisplayedCategories', { Show: 'no', Category: 'Nope' }))).rejects.toThrow('bc:notFound||Nope');
+  });
+
+  it('SelectObject activates an open object, fails for one that is not open (Access 2489)', async () => {
+    await perform(call('SelectObject', { ObjectType: 'form', ObjectName: 'fclients', InDatabaseWindow: 'no' }));
+    expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'activate', id: 'a' });
+    await expect(perform(call('SelectObject', { ObjectType: 'report', ObjectName: 'Factures par client', InDatabaseWindow: 'no' }))).rejects.toThrow('bc:objectNotOpen||Factures par client');
+    await expect(perform(call('SelectObject', { ObjectType: 'form', ObjectName: 'Absent' }))).rejects.toThrow('bc:notFound||Absent');
+  });
+
+  it('CopyObject copies inside the database; another database is refused; DeleteObject asks unless warnings are off', async () => {
+    const copy = objCopy, del = objDelete, tcopy = tblCopy;
+    await perform(call('CopyObject', { SourceObjectType: 'form', SourceObjectName: 'FClients', NewName: 'FClients2', DestinationDatabase: '' }));
+    expect(copy).toHaveBeenCalledWith('form', 'FClients', 'FClients2');
+    expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'objectSaved', kind: 'form', name: 'FClients2' });
+    await perform(call('CopyObject', { SourceObjectType: 'table', SourceObjectName: 'Clients', NewName: 'Clients2' }));
+    expect(tcopy).toHaveBeenCalledWith('Clients', 'Clients2', 'data');
+    await expect(perform(call('CopyObject', { SourceObjectType: 'form', SourceObjectName: 'FClients', NewName: 'X', DestinationDatabase: 'C:\\other.basecraft' }))).rejects.toThrow('bc:commandUnavailable');
+    await expect(perform(call('CopyObject', { SourceObjectType: 'form', SourceObjectName: 'FClients', NewName: 'bad.name' }))).rejects.toThrow('bc:opRefused||nameInvalid');
+    settings = { region: 'fr-FR', uiLanguage: 'fr', confirmDocumentDeletions: true };
+    (modal.confirm as ReturnType<typeof vi.fn>).mockResolvedValueOnce('no');
+    await expect(perform(call('DeleteObject', { ObjectType: 'query', ObjectName: 'QSel' }))).rejects.toThrow('bc:actionCancelled');
+    expect(del).not.toHaveBeenCalled();
+    (modal.confirm as ReturnType<typeof vi.fn>).mockResolvedValueOnce('yes');
+    await perform(call('DeleteObject', { ObjectType: 'query', ObjectName: 'QSel' }));
+    expect(del).toHaveBeenCalledWith('query', 'QSel');
+    // SetWarnings No: no question
+    const h = shellHost(d, { singleStep: false });
+    await h.perform(call('SetWarnings', { WarningsOn: 'no' }));
+    await h.perform(call('DeleteObject', { ObjectType: 'query', ObjectName: 'QMaj' }));
+    expect(del).toHaveBeenLastCalledWith('query', 'QMaj');
+    expect(modal.confirm).toHaveBeenCalledTimes(2);
+    settings = { region: 'fr-FR', uiLanguage: 'fr' };
+  });
+
+  it('a blank CopyObject, DeleteObject or RenameObject acts on the object selected in the Navigation Pane, never on the active document (Access)', async () => {
+    let sel: { kind: string; name: string } | null = { kind: 'query', name: 'QSel' };
+    const selectNav = vi.fn();
+    const dn = { ...d, navSelected: () => sel, selectNav };
+    const run = (c: ActionCall) => shellHost(dn, { singleStep: false }).perform(c);
+    objCopy.mockClear(); objDelete.mockClear();
+    await run(call('CopyObject', { NewName: 'QCopy' }));
+    expect(objCopy).toHaveBeenCalledWith('query', 'QSel', 'QCopy');
+    await run(call('DeleteObject', {}));   // no question: Access's DeleteObject on the selected object
+    expect(objDelete).toHaveBeenCalledWith('query', 'QSel');
+    expect(modal.confirm).not.toHaveBeenCalled();
+    sel = null;
+    for (const c of [call('DeleteObject', {}), call('RenameObject', { NewName: 'X' }), call('CopyObject', { NewName: 'X' })]) await expect(run(c)).rejects.toThrow('bc:commandUnavailable');
+    expect(objDelete).toHaveBeenCalledTimes(1);   // the active table (Clients) was not touched
+    // SelectObject In Navigation Pane selects it there and shows the pane
+    await run(call('SelectObject', { ObjectType: 'query', ObjectName: 'qmaj', InDatabaseWindow: 'yes' }));
+    expect(selectNav).toHaveBeenCalledWith('query', 'QMaj');
+    expect(d.dispatch).toHaveBeenCalledWith({ type: 'setNav', visible: true, strip: true });
+  });
+
+  it('DeleteObject and RenameObject of an open object are refused as Access does (2008, 2009); a copy of it is fine', async () => {
+    objDelete.mockClear(); objCopy.mockClear();
+    await expect(perform(call('DeleteObject', { ObjectType: 'form', ObjectName: 'fclients' }))).rejects.toThrow('bc:objectInUse||FClients');
+    await expect(perform(call('RenameObject', { ObjectType: 'form', OldName: 'FClients', NewName: 'Other' }))).rejects.toThrow('bc:objectInUse||FClients');
+    expect(objDelete).not.toHaveBeenCalled();
+    await perform(call('CopyObject', { SourceObjectType: 'form', SourceObjectName: 'FClients', NewName: 'FCopy' }));
+    expect(objCopy).toHaveBeenCalledWith('form', 'FClients', 'FCopy');
+    const { accessNumber } = await import('../../shared/macro/access-errors');
+    expect(accessNumber('actionFailed', 'DeleteObject', 'bc:objectInUse||F')).toBe(2008);
+    expect(accessNumber('actionFailed', 'RenameObject', 'bc:objectInUse||F')).toBe(2009);
+    expect(failureMessage({ macro: 'M', action: 'DeleteObject', raw: {}, code: 'actionFailed', number: 2008, detail: 'bc:objectInUse||F' })).toBe(i18n.t('macro.error.objectInUseDelete', { name: 'F' }));
+  });
+
+  it('a read-only base: Copy, Delete and Rename are refused with the reason, nothing is announced as done', async () => {
+    const ro = { ok: false, reason: 'readOnly' };
+    objCopy.mockResolvedValueOnce(ro); objDelete.mockResolvedValueOnce(ro);
+    d.dispatch.mockClear();
+    await expect(perform(call('CopyObject', { SourceObjectType: 'form', SourceObjectName: 'FClients', NewName: 'Z' }))).rejects.toThrow('bc:opRefused||readOnly');
+    settings = { region: 'fr-FR', uiLanguage: 'fr' };
+    await expect(perform(call('DeleteObject', { ObjectType: 'query', ObjectName: 'QSel' }))).rejects.toThrow('bc:opRefused||readOnly');
+    expect(d.dispatch).not.toHaveBeenCalled();
+    expect(failureMessage({ macro: 'M', action: 'DeleteObject', raw: {}, code: 'actionFailed', number: 2004, detail: 'bc:opRefused||readOnly' })).toBe(i18n.t('dialog.op.readOnly', { name: '', table: '', view: '' }));
+  });
+
+  it('describe: the new refusals read in Access words', () => {
+    const h = shellHost(d, { singleStep: false });
+    expect(h.describe!({ macro: 'M', action: 'SelectObject', raw: {}, code: 'actionFailed', number: 2489, detail: 'bc:objectNotOpen||F' })).toBe(i18n.t('macro.error.objectNotOpen', { name: 'F' }));
   });
 });

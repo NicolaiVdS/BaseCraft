@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { DbHost } from './client';
+import { DbHost, callOwner } from './client';
 import type { HostRequest } from './protocol';
 
 /** A data process that answers only when told to (reply), and exits when killed. */
@@ -218,4 +218,55 @@ it('the next call is sent when the previous one answers', async () => {
   expect(child.sent.map((m) => m.args[0])).toEqual(['A', 'B']);
   child.reply('count', 2);
   expect([await a, await b]).toEqual([1, 2]);
+});
+
+describe('Cancel of one work (the job the line names): only its calls end', () => {
+  const READS = new Set(['pageSource', 'page', 'count']);
+  const src = { kind: 'query' as const, name: 'Q' };
+  it('a call waiting behind another is taken back alone: nothing is killed, the call before it goes on', async () => {
+    const child = fakeChild();
+    const kill = vi.spyOn(child, 'kill');
+    const h = DbHost.attach(child, opened, () => {}, () => {});
+    const slow = callOwner.run('query:Q', () => h.session.pageSource(src, { offset: 0, limit: 0 }));
+    const mine = callOwner.run('read:T', () => h.session.count('T'));
+    const other = callOwner.run('query:Q', () => h.session.pageSource(src, { offset: 1, limit: 0 }));
+    expect(h.pendingCalls(READS, 'read:T')).toHaveLength(1);
+    expect(h.dropQueued(h.pendingCall(READS, 'read:T')!)).toBe(true);
+    await expect(mine).rejects.toThrow('bc:cancelled');
+    expect(h.dropQueued(h.pendingCall(READS, 'query:Q')!)).toBe(false); // the executing one is not taken back
+    expect(kill).not.toHaveBeenCalled();
+    child.reply('pageSource', 'one');
+    await expect(slow).resolves.toBe('one');
+    await tick();
+    child.reply('pageSource', 'two');
+    await expect(other).resolves.toBe('two');
+  });
+
+  it('Stop of the executing call: the reads of other works behind it are sent again to the next process, a write behind it is refused', async () => {
+    const child = fakeChild();
+    const h = DbHost.attach(child, opened, () => {}, () => {});
+    const slow = callOwner.run('query:Q', () => h.session.pageSource(src, { offset: 0, limit: 0 }));
+    const form = callOwner.run('read:T', () => h.session.page('T', { offset: 0, limit: 10 } as never));
+    const write = h.session.insert('Clients', {});
+    const total = callOwner.run('read:T', () => h.session.count('T'));
+    slow.catch(() => {}); write.catch(() => {});
+    const id = h.pendingCall(new Set(['pageSource']), 'query:Q')!;
+    const stop = h.stop(id, 5000, () => true, READS);
+    await tick();
+    child.reply('interrupt', false);
+    await expect(stop).resolves.toBe(true);
+    await expect(slow).rejects.toThrow('bc:cancelled');
+    await expect(write).rejects.toThrow('bc:cancelled'); // never sent: saving again cannot duplicate it
+    const again = h.takeRescued();
+    expect(again.map((p) => p.method)).toEqual(['page', 'count']);
+    // the next process gets them, in their order, and their callers get the answers
+    const next = fakeChild();
+    const n = DbHost.attach(next, opened, () => {}, () => {});
+    n.adopt(again);
+    next.reply('page', ['row']);
+    await expect(form).resolves.toEqual(['row']);
+    await tick();
+    next.reply('count', 7);
+    await expect(total).resolves.toBe(7);
+  });
 });

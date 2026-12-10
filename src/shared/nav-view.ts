@@ -1,10 +1,11 @@
 // Navigation Pane view options (category, filter, sort, view) and object grouping. Pure: shared by main and renderer.
+import { fold } from './fold';
+import { READABLE_SYSTEM_TABLES } from './field-types';
 
-/** Same folding as bc_fold (accents and case ignored). */
-export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('und');
+export { fold };   // as bc_fold (accents and case ignored)
 
 export type NavKind = 'table' | 'query' | 'form' | 'report' | 'macro' | 'module';
-export interface NavObject { kind: NavKind; name: string; description?: string | null; created?: string; modified?: string; link?: unknown; hidden?: boolean }
+export interface NavObject { kind: NavKind; name: string; description?: string | null; created?: string; modified?: string; link?: unknown; hidden?: boolean; /** a system table, listed when Show System Objects is on: dimmed, opened read-only */ system?: boolean }
 export type BuiltinCategory = 'type' | 'related' | 'created' | 'modified';
 export interface CustomCategory { id: string; name: string; groups: { id: string; name: string; items: string[] }[] }
 type SortBy = 'name' | 'type' | 'created' | 'modified';
@@ -13,14 +14,16 @@ export interface NavOptions {
   filterGroup: string | null;
   sort: { by: SortBy; dir: 'asc' | 'desc' } | null;
   viewBy: 'details' | 'icon' | 'list';
-  searchBar: boolean; singleClick: boolean; showHidden: boolean;
+  searchBar: boolean; singleClick: boolean; showHidden: boolean; showSystem: boolean;
   hiddenGroups: Record<string, string[]>;
   categories: CustomCategory[]; hidden: string[]; hiddenIn: string[];
+  /** SetDisplayedCategories (macros): the ids of the categories the pane's category menu leaves out (the one shown stays reachable by NavigateTo). */
+  hiddenCategories: string[];
 }
 export const DEFAULT_NAV_OPTIONS: NavOptions = {
   category: 'type', filterGroup: null, sort: { by: 'type', dir: 'asc' }, viewBy: 'list',
-  searchBar: true, singleClick: false, showHidden: false, hiddenGroups: {},
-  categories: [{ id: 'custom', name: '', groups: [{ id: 'custom1', name: '', items: [] }] }], hidden: [], hiddenIn: [],
+  searchBar: true, singleClick: false, showHidden: false, showSystem: false, hiddenGroups: {},
+  categories: [{ id: 'custom', name: '', groups: [{ id: 'custom1', name: '', items: [] }] }], hidden: [], hiddenIn: [], hiddenCategories: [],
 };
 
 /** First day of the week (0 Sunday, 6 Saturday, 1 Monday) for a region tag like en-US. */
@@ -56,7 +59,7 @@ function readCategories(v: unknown): CustomCategory[] | null {
 export function readNavOptions(raw: unknown): NavOptions {
   const r = isObj(raw) ? raw : {};
   const d = DEFAULT_NAV_OPTIONS;
-  const bool = (k: 'searchBar' | 'singleClick' | 'showHidden') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : d[k]);
+  const bool = (k: 'searchBar' | 'singleClick' | 'showHidden' | 'showSystem') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : d[k]);
   const s = r.sort;
   const sort: NavOptions['sort'] = s === null ? null
     : isObj(s) && ['name', 'type', 'created', 'modified'].includes(s.by as string) && (s.dir === 'asc' || s.dir === 'desc')
@@ -67,11 +70,12 @@ export function readNavOptions(raw: unknown): NavOptions {
     filterGroup: r.filterGroup === null ? null : typeof r.filterGroup === 'string' ? r.filterGroup : d.filterGroup,
     sort,
     viewBy: r.viewBy === 'details' || r.viewBy === 'icon' || r.viewBy === 'list' ? r.viewBy : d.viewBy,
-    searchBar: bool('searchBar'), singleClick: bool('singleClick'), showHidden: bool('showHidden'),
+    searchBar: bool('searchBar'), singleClick: bool('singleClick'), showHidden: bool('showHidden'), showSystem: bool('showSystem'),
     hiddenGroups: isObj(hg) && Object.values(hg).every(isStrArray) ? (hg as Record<string, string[]>) : d.hiddenGroups,
     categories: readCategories(r.categories) ?? d.categories,
     hidden: isStrArray(r.hidden) ? r.hidden : d.hidden,
     hiddenIn: isStrArray(r.hiddenIn) ? r.hiddenIn : d.hiddenIn,
+    hiddenCategories: isStrArray(r.hiddenCategories) ? r.hiddenCategories : d.hiddenCategories,
   };
 }
 
@@ -109,9 +113,18 @@ function sortItems(items: NavObject[], sort: NavOptions['sort']): NavObject[] {
   return [...items].sort((a, b) => s * by(a, b));
 }
 
+/** System tables (USys*, Access's data macro log; bc_*, the file's own metadata): out of the pane unless Show System Objects is on. */
+export const isSystemTable = (name: string): boolean => /^(usys|bc_)/i.test(name);
+/** bc_* (our MSys): read-only. USys* are ordinary user tables that Access only hides: they stay fully editable. */
+export const isReadOnlySystemTable = (name: string): boolean => /^bc_/i.test(name);
+const isSystem = (x: NavObject): boolean => x.kind === 'table' && isSystemTable(x.name);
+/** The metadata tables the pane lists (and opens read-only) under Show System Objects: those a query may read. */
+export const SYSTEM_TABLE_OBJECTS: readonly NavObject[] = READABLE_SYSTEM_TABLES.map((name) => ({ kind: 'table', name }));
+
 export function groupObjects(
-  objs: NavObject[], o: NavOptions, env: { now: Date; weekStart: number; related?: NavGroup[] },
+  all: NavObject[], o: NavOptions, env: { now: Date; weekStart: number; related?: NavGroup[] },
 ): NavGroup[] {
+  const objs = o.showSystem ? all.map((x) => (isSystem(x) ? { ...x, system: true } : x)) : all.filter((x) => !isSystem(x));
   let groups: NavGroup[];
   const custom = BUILTIN.includes(o.category) ? undefined : o.categories.find((c) => c.id === o.category);
   if (o.category === 'related' && env.related) groups = env.related;
@@ -144,4 +157,14 @@ export function groupObjects(
   if (!groups.every((g) => hidden.includes(g.id))) groups = groups.filter((g) => !hidden.includes(g.id)); // a hand-edited file never hides every object
   if (o.filterGroup && groups.some((g) => g.id === o.filterGroup)) groups = groups.filter((g) => g.id === o.filterGroup);
   return groups.map((g) => ({ ...g, items: sortItems(g.items, o.sort) }));
+}
+
+/** The categories of the Navigation Pane with their groups, as NavigateTo names them (a label key, or the user's own name). Related views have no fixed groups. */
+export interface NavTarget { id: string; key?: string; name?: string; groups: { id: string; key?: string; name?: string }[] }
+export function navTargets(o: NavOptions): NavTarget[] {
+  const custom = o.categories.map((c): NavTarget => ({ id: c.id, ...(c.name ? { name: c.name } : { key: 'nav.category.custom' }),
+    groups: [...c.groups.map((g) => ({ id: g.id, ...(g.name ? { name: g.name } : { key: `nav.group.${g.id}` }) })), { id: 'unassigned', key: 'nav.group.unassigned' }] }));
+  const dated = (id: string): NavTarget => ({ id, key: `nav.category.${id}`, groups: DATE_GROUPS.map((g) => ({ id: g, key: `nav.group.${g}` })) });
+  return [{ id: 'type', key: 'nav.category.type', groups: KINDS.map((k) => ({ id: k, key: KIND_LABEL[k] })) }, { id: 'related', key: 'nav.category.related', groups: [] },
+    dated('created'), dated('modified'), ...custom];
 }

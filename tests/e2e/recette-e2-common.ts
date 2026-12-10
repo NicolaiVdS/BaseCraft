@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Shared by recette-e2.spec.ts and recette-e2.access.spec.ts: the import of Ventes-complet through the dialog, and what Table Design and
 // the datasheets must show for the structure that structure.json holds (tests/fixtures/access/Ventes-complet.export).
 import { expect, type Page } from '@playwright/test';
@@ -37,7 +38,7 @@ export const launch = (path: string, exportDir?: string) => launchApp({
 /** Imports the given `tables`; `how` picks where the structure comes from; returns the report's text. */
 export async function importTables(page: Page, tables: string[], how: 'folder' | 'access', opts: { keep?: boolean; designs?: boolean; macros?: boolean } = {}): Promise<string> {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importAccess').click();
+  await clickDataSource(page, 'cmd-importAccess');
   if (how === 'folder') {
     await page.getByTestId('import-structure-folder').check();
     await expect(page.getByTestId('import-export-dir')).toBeVisible();
@@ -203,7 +204,7 @@ export async function checkBehaviour(page: Page) {
 }
 
 // ---- E3: the queries of Ventes-complet, read through the datasheets and Design view ----
-/** A temp copy of the committed export folder, with two more queries (one the parser keeps as text, one pass-through) when `extra`. */
+/** A temp copy of the committed export folder, with two more queries (one the parser keeps as text because it calls a user function, one pass-through) when `extra`. */
 export function copyExport(extra: boolean): string {
   const dir = mkdtempSync(join(tmpdir(), 'basecraft-recette-e3-export-'));
   cpSync(EXPORT_DIR, dir, { recursive: true });
@@ -212,7 +213,7 @@ export function copyExport(extra: boolean): string {
     m.objects.push({ type: 'query', name: 'QInconnue', file: 'queries/3.sql', queryType: 0, connect: '', returnsRecords: true },
       { type: 'query', name: 'QServeur', file: 'queries/4.sql', queryType: 112, connect: 'ODBC', returnsRecords: true });
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(m, null, 2));
-    writeFileSync(join(dir, 'queries/3.sql'), 'SELECT DLookup("Nom","Clients","[N°]=1") AS Premier FROM Clients;\n');
+    writeFileSync(join(dir, 'queries/3.sql'), 'SELECT MonOutil("Nom") AS Premier FROM Clients;\n');
     writeFileSync(join(dir, 'queries/4.sql'), 'SELECT 1\n');
   }
   return dir;

@@ -7,7 +7,7 @@ import { createBaseFile, openBaseFile } from '../db/file-format';
 import { addServerLinks, sourceRows } from '../links/store';
 import { resolve, type QueryConn } from '../query/source';
 import type { Capabilities, RemoteTable } from './connector';
-import { comparable, readRequest, remoteDelete, remoteInsert, remoteTableRef, remoteUpdate, type RemoteCtx } from './remote-data';
+import { comparable, readRequest, remoteDelete, remoteInsert, remotePageSource, remoteTableRef, remoteUpdate, type RemoteCtx } from './remote-data';
 import { isLost, RemoteSources } from './remote-sources';
 import { testConnector } from './test-connector';
 import fs from 'node:fs';
@@ -192,6 +192,19 @@ describe('remote writes (R7, R8)', () => {
     await w.remote.close();
     front.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('a page asked without its count (`count: false`, a datasheet page) sends no count: total -1; the opening counts once (issue #8)', async () => {
+    const q: QueryConn = { ...qc, remote: (s) => (s === id ? { kind: 'postgresql', table: () => clients } : undefined), catalog: { ...qc.catalog, sourceOf: (n) => (n === 'Clients' ? id : LOCAL_SOURCE) } };
+    const x: RemoteCtx = { ...w, qc: q };
+    const b = resolve(q, { kind: 'sql', sql: 'SELECT * FROM Clients' });
+    expect(await remotePageSource(x, b, { offset: 0, limit: 10, count: false })).toMatchObject({ rows: [[1, 'Dupont', 'Lyon']], total: -1 });
+    expect(fake.log).toContain('rows');
+    expect(fake.log).not.toContain('count');
+    // the datasheet's opening (limit 0, count false): counted, so its scrollbar is proportional at once
+    expect((await remotePageSource(x, b, { offset: 0, limit: 0, count: false })).total).toBe(1);
+    expect(fake.log.filter((n) => n === 'count')).toHaveLength(1);
+    expect((await remotePageSource(x, b, { offset: 0, limit: 5 })).total).toBe(1); // a form's page: counted, as before
   });
 
   it('rowVersion: expected is not sent; values: only comparable fields', () => {

@@ -276,6 +276,7 @@ export function callE(fn: Expr, args: Arg[], c: Ctx, asStmt = false): E {
       }
       case 'builtin': {
         const f = foldName(fn.name)
+        if (f === 'typename' || f === 'vartype') return fail('approx') // VBA's types are not the expression library's (Integer / Long / Double…): no certain Python form
         if (f === 'ismissing') { // ruling R6
           const a0 = args[0]?.value
           if (args.length !== 1 || !a0 || args[0].name || a0.t !== 'name' || c.sym.resolve(a0.name, c.proc).r !== 'local') return fail('approx')

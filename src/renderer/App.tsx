@@ -12,7 +12,7 @@ import { applyUi } from './i18n';
 import { activeDesign } from './design/active';
 import { pythonHost } from './python/python-host';
 import { clearUserFunctions, notifyUserFunctions, refreshUserFunctions } from './python/user-function-names';
-import { clearRenumbered } from './renumbered';
+import { clearRenumbered, KEY_NOTICES_EVENT } from './renumbered';
 import { PythonVeil, usePythonRunning } from './python/PythonVeil';
 import { dbHandlers } from './python/db-handlers';
 import { docmdHandlers } from './python/docmd-handlers';
@@ -23,11 +23,16 @@ import { firstFreeName, formNames } from './form/form-def';
 import { Backstage, type BackstageView, type Settings } from './shell/Backstage';
 import { setTextOrder } from '../shared/expr/library';
 import { compactMessage } from './shell/compact-message';
+import { RepairReportDialog, RepairRunning } from './database-tools/RepairReportDialog';
+import type { RepairResult } from '../shared/repair';
 import { emitDataRefresh } from './shell/data-refresh';
+import { invalidateDomain } from './expr/domain-cache';
 import { Banners } from './shell/Banners';
+import { UpdateBand } from './shell/UpdateBand';
 import { DialogHost } from './shell/DialogHost';
 import { DocumentTabs } from './shell/DocumentTabs';
 import { OverlappingWindows, windowOps } from './shell/OverlappingWindows';
+import { ExternalDataMenus, externalDataOps } from './shell/ExternalDataMenus';
 import { parseFormDoc } from './form/form-def';
 import { PopupHost } from './shell/PopupHost';
 import { chrome, formWinOf, DEFAULT_WIN } from './shell/form-window';
@@ -35,7 +40,7 @@ import { askLogin } from './shell/LoginDialog';
 import { ModalProvider, useErrorDialog, useModal } from './shell/Modal';
 import { NavPane } from './shell/NavPane';
 import { showNavigationOptions } from './shell/NavigationOptions';
-import { DEFAULT_NAV_OPTIONS, groupObjects, weekStartOf, type NavObject, type NavOptions } from '../shared/nav-view';
+import { DEFAULT_NAV_OPTIONS, groupObjects, isReadOnlySystemTable, weekStartOf, type NavObject, type NavOptions } from '../shared/nav-view';
 import { copy as copyObjectAs, setNavImportText } from './shell/nav-menu-items';
 import { setNavImportExcel } from './exchange/exchange-menu';
 import { setNavLeaveTable } from './links/nav-menu-links';
@@ -52,25 +57,32 @@ import { applyBaseZoom, publishSettings, zoomBy, zoomLocked } from './settings-s
 import { baseUi, currentBaseOptions, publishBaseOptions, isRuntimeNow, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
 import { reportShown } from './report/report-events';
 import { askMacroToRun } from './macro/RunMacroDialog';
+import { handleAutoKey, refreshAutoKeys } from './macro/autokeys';
 import { localeInfo } from '../shared/locale-format';
 import { PRODUCT_TITLE_KEY, isRuntimeBase } from '../shared/product';
 import './report/report-menu'; // A5's Navigation Pane items for reports (C6)
 import './macro/macro-menu'; // B1's Navigation Pane items for macros (C6)
 import './exchange/exchange-menu'; // A6's Navigation Pane items: Export (C6)
-import { chooseMoreExport, exportNamed, exportTitleKey, runSavedExport } from './exchange/export';
+import { exportObjectAs, exportTitleKey, moreExport, runSavedExport, showLostResult } from './exchange/export';
 import type { ExportFormat } from '../shared/exchange';
-import { setClip } from './exchange/object-clipboard';
+import { refreshForeign, setClip } from './exchange/object-clipboard';
 import { runNavClipboard } from './shell/nav-menu';
 import { showObjectProperties } from './shell/ObjectProperties';
 import { dialogInFront, inertRef, setShellDispatch, useModalTab } from './shell/modal-tab';
 import { Ribbon } from './shell/Ribbon';
-import { RunningNotice } from './shell/RunningNotice';
+import { toggleCollapsed } from './shell/ribbon-collapse';
+import { cycle, focusNextRegion } from './shell/shell-keys';
+import { JobVeil, useExportBlocking } from './exchange/ExportStatus';
+import { standBack } from './exchange/job-gate';
+import { BreakKey, useJobLine } from './shell/BreakKey';
 import {
   SHELL_SCOPE, modeGuard, registerCommands, runCommand, flushBoxDrafts, setActiveCommandTab, setCommandContext, setCommandErrorHandler, type RibbonContext,
 } from './shell/ribbon-model';
-import { StatusBar } from './shell/StatusBar';
+import { StatusBar, setStatusText } from './shell/StatusBar';
+import { setRunNotifier } from './script-tx';
 import { pickSource, setSourceHint } from './shell/SourcePicker';
 import { selectedSource, sourceHint } from './shell/source-picker-model';
+import { noteSubDesigns } from './design/sub-design';
 import { appReducer, initialAppState, dialogActivates, editsDesign, hosted, isDoc, reopenMode, sameView, type AppAction, type DocKind, type DocTab } from './state/app-state';
 import './shell/shell.css';
 
@@ -106,8 +118,11 @@ function Shell() {
   const [navOptions, setNavOptions] = useState<NavOptions>(DEFAULT_NAV_OPTIONS); // the Navigation Pane's view, kept in the base
   const [backstage, setBackstage] = useState<BackstageView | null>(null);
   const modalTab = useModalTab();
+  const [quietBase, setQuietBase] = useState(false);   // the open base has run its startup and has no form or macro of its own
   const [importing, setImporting] = useState<false | { appendTo?: string; source?: 'text' | 'excel' | 'xml'; file?: string }>(false);
   const [navSelection, setNavSelection] = useState<{ kind: string; name: string } | null>(null);
+  const [navCount, setNavCount] = useState(0);   // objects selected in the pane: several are no single selection, but Cut, Copy and Paste act on them
+  const [selectRequest, setSelectRequest] = useState<{ kind: string; name: string; n: number } | null>(null);   // a macro's SelectObject In Navigation Pane
   const [state, rawDispatch] = useReducer(appReducer, initialAppState);
   // The UI the base's startup options ask for (B3 R10), set by the startup sequence; the full UI otherwise (a runtime base: always run mode).
   const [uiState, setUi] = useState<StartupUi>(baseUi());
@@ -116,26 +131,39 @@ function Shell() {
   const [appTitle, setAppTitle] = useState(''); // the base's Application Title ('' : BaseCraft's)
   const [formIcon, setFormIcon] = useState<string | null>(null); // the base's icon on form and report tabs (O1 R10), null: their own
   /** The opening whose startup sequence ran (or runs); null: none yet for the open base. */
-  const startedFor = useRef<{ path: string } | null>(null);
+  const startedFor = useRef<{ path: string; ready?: boolean } | null>(null);
   /** Shift held on the click or key that asked for the opening (Backstage Recent, Open); read once by the sequence (R4). */
   const openShift = useRef(false);
   /** This opening's AutoExec, stopped on a blocked action: « Activer le contenu » runs it again once (R6). */
   const blockedAutoExec = useRef<string | null>(null);
-  const live = useRef({ state, tables, objects, readOnly: false, navSelection, session, settings, ui, navOptions });
-  live.current = { state, tables, objects, readOnly: !!session?.readOnly, navSelection, session, settings, ui, navOptions };
+  const live = useRef({ state, tables, objects, readOnly: false, navSelection, navCount: 0, session, settings, ui, navOptions });
+  live.current = { state, tables, objects, readOnly: !!session?.readOnly, navSelection, navCount, session, settings, ui, navOptions };
   const pythonRunning = usePythonRunning(); // busy(): R4
+  useEffect(() => api.exchange.onLostResult((r) => { void showLostResult(modal, r, () => { void dispatch({ type: 'listsChanged' }); void refreshTables(); void refreshObjects(); }); }), [modal]); // an export, a backup, Compact or Split whose page was reloaded: its end is told here
+  const exporting = useExportBlocking();   // an export, a copy of the base, Compact or Split takes the window (JobVeil, job-gate): all but the status bar's line stands back
   // the veil makes the window inert, which takes the focus from the control being typed in (Python loading for an event of a key):
   // given back once the call ends, unless something else has it by then
   const lastFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    const on = (e: FocusEvent) => { if (e.target instanceof HTMLElement) lastFocus.current = e.target; };
+    const on = (e: FocusEvent) => { if (e.target instanceof HTMLElement && !e.target.closest('.export-jobs')) lastFocus.current = e.target; };
     document.addEventListener('focusin', on);
     return () => document.removeEventListener('focusin', on);
   }, []);
+  // Values another program wrote that are one key in Access: the table left the key rule; told once per table and field
+  const toldKeys = useRef(new Set<string>());
+  useEffect(() => {
+    const on = (e: Event) => {
+      const list = (e as CustomEvent<{ table: string; field: string; values: string[] }[]>).detail.filter((c) => !toldKeys.current.has(`${c.table}.${c.field}`));
+      list.forEach((c) => toldKeys.current.add(`${c.table}.${c.field}`));
+      if (list.length) void modal.confirm({ titleKey: 'designer.textKeyTitle', messageKey: 'designer.textKeyCollisions', params: { list: list.map((c) => `${c.table}.${c.field}: ${c.values.map((v) => `“${v}”`).join(', ')}`).join(String.fromCharCode(10)), interpolation: { escapeValue: false } }, buttons: ['ok'] });
+    };
+    window.addEventListener(KEY_NOTICES_EVENT, on);
+    return () => window.removeEventListener(KEY_NOTICES_EVENT, on);
+  }, [modal]);
   useEffect(() => {
     const el = lastFocus.current;
-    if (!pythonRunning && el?.isConnected && (!document.activeElement || document.activeElement === document.body)) el.focus();
-  }, [pythonRunning]);
+    if (!pythonRunning && !exporting && el?.isConnected && (!document.activeElement || document.activeElement === document.body)) el.focus();
+  }, [pythonRunning, exporting]);
 
   /** Bumped by each read and each settingsChanged broadcast: a read overtaken meanwhile is older, dropped. */
   const settingsGen = useRef(0);
@@ -206,6 +234,7 @@ function Shell() {
     }
     rawDispatch(a);
     if (a.type === 'tableSaved' || a.type === 'tableRenamed' || a.type === 'tableDropped' || a.type === 'listsChanged' || a.type === 'tableDescribed') void refreshTables();
+    noteSubDesigns(a);   // the subform and subreport controls of the designers draw the saved design of their Source Object
     if (a.type === 'objectSaved' || a.type === 'objectRenamed' || a.type === 'objectDeleted' || a.type === 'listsChanged') void refreshObjects();
     // a renamed or deleted module must not stay importable from the running Python session
     if (a.type === 'listsChanged' || ((a.type === 'objectSaved' || a.type === 'objectRenamed' || a.type === 'objectDeleted') && a.kind === 'module')) void refreshUserFunctions().then((changed) => { if (!changed && a.type === 'objectSaved') notifyUserFunctions() }).catch(() => {}); // R5: a saved module with the same names has new bodies: calculated controls calculate again
@@ -215,6 +244,8 @@ function Shell() {
   const dispatch = useCallback((a: AppAction) => {
     // R10: run mode has no Design view (nor Layout view, L2). Refused like a document that stays: nothing happens, and a macro's OpenForm fails (actionCancelled).
     if (live.current.ui.runMode && (a.type === 'open' || a.type === 'setMode') && (a.mode === 'design' || a.mode === 'layout')) return Promise.resolve(false);
+    // a bc_ table has no Design view (nor any other view switch): the engine does not know it
+    if ((a.type === 'open' && a.kind === 'table' && a.mode === 'design' && isReadOnlySystemTable(a.name)) || (a.type === 'setMode' && a.mode === 'design' && live.current.state.tabs.some((x) => x.id === a.id && x.kind === 'table' && isReadOnlySystemTable(x.name)))) return Promise.resolve(false);
     // C1 R8 (as Access): a linked table's structure belongs to its file: its Design view opens read-only, after a warning (No:
     // nothing happens), once its source answers (missing, password: told as its Datasheet tells it)
     if ((a.type === 'open' || a.type === 'setMode') && a.mode === 'design') {
@@ -242,12 +273,19 @@ function Shell() {
     });
     void api.base.state().then((s) => setSession((cur) => (cur === undefined ? s : cur)));
     // the base the system gave (command line, file association) that did not open: told as a Backstage Open's failure is
-    void api.base.openFailure().then((m) => { if (m) void showError(new Error(m)); }, console.error);
+    // a file opened by double-click or the command line that is damaged: the repair is offered as in File › Open
+    void api.base.openFailure().then((m) => { const d = m ? /bc:damaged\|([^]+)$/.exec(m) : null; if (d) void offerRepairRef.current(d[1]!.replace(/^["“]|["”]$/g, ''), true); else if (m) void showError(new Error(m)); }, console.error);
     return () => { off(); offCrash(); };
   }, [refreshSettings, modal, showError]);
 
+  // a script's transaction is open: the main process holds back the writes that are not the script's, and says when one waits
+  useEffect(() => {
+    setRunNotifier((on) => api.app.scriptRun(on));
+    const off = api.app.onScriptWaiting((w) => setStatusText(w ? t('status.scriptWaiting') : ''));
+    return () => { setRunNotifier(null); off(); };
+  }, [t]);
   // C3 R10: another workstation wrote: the open datasheets and forms read again
-  useEffect(() => api.base.onDataChanged(emitDataRefresh), []);
+  useEffect(() => api.base.onDataChanged(() => { invalidateDomain(); emitDataRefresh(); }), []);
   // every settings write (language, theme, options, recent files) comes here: the one refresh per write
   useEffect(() => api.app.onSettingsChanged((s) => { settingsGen.current++; void applyUi(s.theme, s.uiLanguage); publishSettings(s); setSettings(s); }), []);
 
@@ -255,7 +293,7 @@ function Shell() {
   const path = session?.path ?? null;
   useEffect(() => {
     rawDispatch({ type: 'reset' });
-    setNavSelection(null);
+    setNavSelection(null); setNavCount(0);
     clearRecordClipboard(); clearTempVars(); // the record clipboard and TempVars live for the open base: closed, switched (Open, New, Save As)
     formCancelled(); reportShown(null, false); // a macro waiting for a form or a preview of the base gone fails (never hangs)
     if (path) setBackstage(null);
@@ -263,6 +301,7 @@ function Shell() {
     startedFor.current = null;
     blockedAutoExec.current = null;
     const runtime = isRuntimeBase(path);   // per base: a .basecraftr file is a runtime base
+    setQuietBase(false);
     publishUi(baseUi(runtime));
     publishBaseOptions(DEFAULT_STARTUP);
     applyBaseZoom(null);   // the base closed: the workstation's zoom is back
@@ -279,7 +318,7 @@ function Shell() {
   // The startup sequence (R3), once per opening of a usable base (a base to recover: once recovered).
   useEffect(() => {
     if (!session || session.needsRecovery || startedFor.current?.path === session.path) return;
-    const run = { path: session.path };
+    const run: { path: string; ready?: boolean } = { path: session.path };
     startedFor.current = run;
     const shift = openShift.current;
     openShift.current = false;
@@ -303,14 +342,14 @@ function Shell() {
       if (!bypass) applyBaseZoom(o);   // the base's own zoom, while it is open (the workstation's setting is never changed)
       const { autoExecBlocked } = await runStartup(o, autoExec, bypass, {
         // committed at once: the next action (run mode's Design refusal, the ribbon) sees the new UI
-        setUi: (u) => { publishUi(u); flushSync(() => setUi(u)); },
+        setUi: (u) => { publishUi(u); flushSync(() => setUi(u)); run.ready = true; },
         setNav: (visible) => flushSync(() => rawDispatch({ type: 'setNav', visible, strip: visible })),
         openForm: async (name) => {
           const stored = (await api.objects.list('form')).find((f) => sameName(f.name, name))?.name;
           if (!stored) return 'notFound';
           const opened = whenFormOpened(stored);   // waited for before the dispatch: the form may mount and cancel before it resolves
           opened.catch(() => {});
-          if ((await dispatch({ type: 'open', kind: 'form', name: stored, mode: 'run' })) === false) return 'cancelled';
+          if ((await dispatch({ type: 'open', kind: 'form', name: stored, mode: 'run', quiet: true })) === false) return 'cancelled';   // a report opened in the first seconds stays in front (reports-01)
           return opened.then(() => 'opened' as const, () => 'cancelled' as const);
         },
         runAutoExec: (name) => runMacroByName(name),
@@ -319,7 +358,9 @@ function Shell() {
         },
         stillCurrent,
       }, runtime);
+      run.ready = true;
       if (autoExecBlocked && stillCurrent()) blockedAutoExec.current = autoExec;
+      if (stillCurrent() && !runtime && !hasStartup(o, !!autoExec)) setQuietBase(true);   // a base with no startup form or macro: the update question may show over it
     })().catch((e) => { if (stillCurrent()) void showError(e); });
   }, [session, dispatch, modal, showError]);
 
@@ -343,9 +384,12 @@ function Shell() {
   const startupCtx = { ...(ui.ribbon === 'simplified' || ui.runMode ? { ribbon: 'simplified' as const } : {}), ...(ui.runMode ? { runMode: true as const } : {}), ...(ui.overlapping ? { overlapping: true as const } : {}),
     ...(ui.datasheetDesign ? {} : { datasheetDesign: false as const }) };
   // a Query Builder's tab in front: the ribbon serves its query (its own commands only)
+  const jobLine = useJobLine();
   const ctx: RibbonContext = modalTab
     ? { hasBase: !!session, readOnly: !!session?.readOnly, mode: modalTab.mode, isNew: false, kind: modalTab.kind, builder: true, ...startupCtx }
     : { hasBase: !!session, readOnly: !!session?.readOnly, mode: active?.mode ?? null, isNew: !!active?.isNew, kind: active?.kind ?? null, embedded: !!active?.embedded, ...startupCtx,
+      ...(!active && ((!navSelection && navCount < 2) || runtimeBase) ? { hasTarget: false as const } : {}),   // a runtime base cannot copy objects: with no document open, Cut, Copy and Paste have no target
+      ...((active ? active.kind === 'table' && isReadOnlySystemTable(active.name) : navSelection?.kind === 'table' && isReadOnlySystemTable(navSelection.name)) ? { systemTable: true as const } : {}),
       ...(active && linkedDesign(active) ? { linked: isServerKind(linkedDesign(active)!.kind) ? 'meta' as const : true as const } : {}) };
   const commandTab = modalTab?.scope ?? state.activeId;
   useEffect(() => { setActiveCommandTab(commandTab); }, [commandTab]);
@@ -417,14 +461,16 @@ function Shell() {
   // External Data › Export without a datasheet to export: the Navigation Pane's table or query
   const exportSelected = async (format: ExportFormat) => {
     const sel = live.current.navSelection;
-    if (sel?.kind === 'table' || sel?.kind === 'query') return exportNamed(modal, sel.kind, sel.name, format);
+    if (sel?.kind === 'table' || sel?.kind === 'query' || sel?.kind === 'form' || sel?.kind === 'report') return exportObjectAs(modal, sel.kind, sel.name, format);
     await modal.confirm({ titleKey: exportTitleKey(format), messageKey: 'exchange.selectObject', buttons: ['ok'] });
   };
 
   const openLink = async (k: keyof AppInfo['links']) => api.app.openExternal((await api.app.info()).links[k]);
   const clipboardCommand = (cmd: 'cut' | 'copy' | 'paste') => {
-    if (document.activeElement?.closest('.nitem')) runNavClipboard(cmd);
-    else return api.app.edit(cmd);
+    // the pane's selected object, when the pane has the focus or nothing else does (a click on the ribbon's tab leaves it on the ribbon) (shell-01)
+    const a = document.activeElement, nothing = !a || a === document.body || !!a.closest('.ribbon');
+    if (!runtimeBase && (a?.closest('.nitem') || (nothing && (live.current.navSelection || live.current.navCount > 1))) && runNavClipboard(cmd)) return;
+    return api.app.edit(cmd);
   };
 
   // Shell-level commands; a document registering the same command takes precedence.
@@ -446,7 +492,7 @@ function Shell() {
     help: () => openLink('site'), showTraining: () => openLink('site'), whatsNew: () => openLink('releases'),
     contactSupport: () => openLink('issues'), feedback: () => openLink('issues'),
     // Home › Window (overlapping windows only): the front form sized to its own, the list of windows with Cascade and Tile
-    sizeToFit: () => windowOps.sizeToFit?.(), switchWindows: () => windowOps.switchWindows?.(),
+    sizeToFit: () => windowOps.sizeToFit?.(), switchWindows: () => windowOps.switchWindows?.(), newDataSource: () => externalDataOps.open?.(),
     // Home › Clipboard launcher: a read-only view of the text on the system clipboard (not Access's Office Clipboard pane)
     showClipboard: async () => {
       const text = await api.app.readClipboard();
@@ -455,7 +501,17 @@ function Shell() {
     exportText: () => exportSelected('text'),
     exportExcel: () => exportSelected('excel'),
     exportXml: () => exportSelected('xml'),
-    exportMore: async () => { const f = await chooseMoreExport(modal); if (f) await exportSelected(f); },
+    exportPdf: () => exportSelected('pdf'),
+    exportMerge: async () => {
+      const k = live.current.navSelection?.kind;
+      if (k === 'form' || k === 'report') await modal.confirm({ titleKey: 'nav.menu.exportMerge', messageKey: 'nav.menu.exportTableOnly', buttons: ['ok'] });
+      else await exportSelected('merge');
+    },
+    exportMore: async () => {
+      const sel = live.current.navSelection;
+      if (sel?.kind === 'table' || sel?.kind === 'query' || sel?.kind === 'form' || sel?.kind === 'report') await moreExport(modal, sel.kind, sel.name, exportSelected);
+      else await modal.confirm({ titleKey: 'ribbon.cmd.exportMore', messageKey: 'exchange.selectObject', buttons: ['ok'] });
+    },
     exportAccess: () => saveDatabase('accdb'),
     savedExports: () => runSavedExport(modal),
     compactRepair: () => compact(),
@@ -540,6 +596,7 @@ function Shell() {
 
   // R10: warm the engine once the window is idle, only for a trusted base that carries a module.
   const hasModule = objects.some((o) => o.kind === 'module');
+  useEffect(() => { void refreshAutoKeys(objects.filter((o) => o.kind === 'macro')); }, [objects]);   // macros-03: the keys of the AutoKeys macro
   useEffect(() => {
     if (session?.content !== 'enabled' || !hasModule) return;
     let idle: number | undefined;
@@ -552,7 +609,9 @@ function Shell() {
       // Ctrl+Break interrupts Python, even with a dialog in front
       if (e.ctrlKey && (e.key === 'Cancel' || e.code === 'Pause') && pythonHost().state() === 'running') { e.preventDefault(); pythonHost().interrupt(); return; }
       if (pythonHost().busy()) return; // the veil makes the window inert: no shortcut runs under a Python call
-      if (e.ctrlKey && !e.altKey && !e.metaKey && ['+', '=', '-', '0'].includes(e.key) && !zoomLocked()) { e.preventDefault(); zoomBy(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); return; }   // C6: interface zoom
+      // macros-03: a key of the AutoKeys macro takes the key before any shortcut of ours (one function: the queue of the user's gestures places it)
+      if (handleAutoKey(e, { contentEnabled: () => ['enabled', 'none'].includes(live.current.session?.content ?? ''), specialKeys: () => !!startedFor.current?.ready && live.current.ui.specialKeys /* not known yet: no */, modalOpen: dialogInFront })) return;
+      if (e.ctrlKey && !e.altKey && !e.metaKey && ['+', '=', '-', '0'].includes(e.key) && !zoomLocked() && !((e.key === '+' || e.key === '-') && (e.target as Element | null)?.closest?.('[data-record-keys]'))) { e.preventDefault(); zoomBy(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); return; }   // C6: interface zoom
       // macOS has no keyboard shortcut menu: Shift+F10 asks the focused element for its menu, as Windows and Linux do by themselves
       if (navigator.platform.startsWith('Mac') && e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
@@ -577,12 +636,31 @@ function Shell() {
         runCommand('refresh');
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
         if (runCommand('find')) e.preventDefault(); // Find, where a datasheet delivers it
-      } else if (e.key === 'F4' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
-        // Ctrl+F4: closes the active object, as its tab's or window's close button does (a form in Form view with Close Button No stays)
+      } else if ((e.key === 'F4' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) || (e.key.toLowerCase() === 'w' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey)) {
+        // Ctrl+F4 and Ctrl+W (Command+W on a Mac): closes the active object, as its tab's or window's close button does (a form in Form view with Close Button No stays)
         e.preventDefault();
         const { state: st } = live.current, tab = st.tabs.find((x) => x.id === st.activeId);
         const close = () => { if (tab && !(tab.win && !editsDesign(tab.mode) && !chrome(tab.win).close)) void shellRef.current.closeTab(tab); };
         if (flushBoxDrafts()) setTimeout(close, 0); else close();   // a Format box's typed text is applied first, then the usual question
+      } else if ((e.key === 'Tab' || e.key === 'F6') && e.ctrlKey && !e.altKey && !e.metaKey) {
+        // Ctrl+Tab, Ctrl+F6 (Shift: backwards): the next open window; shown tabs only
+        e.preventDefault();
+        const shown = live.current.state.tabs.filter(hosted), at = shown.findIndex((x) => x.id === live.current.state.activeId);
+        const to = shown[cycle(shown.length, at, e.shiftKey ? -1 : 1)];
+        if (to && to.id !== live.current.state.activeId) rawDispatch({ type: 'activate', id: to.id });
+      } else if (e.key === 'F6' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (focusNextRegion(e.shiftKey ? -1 : 1)) e.preventDefault();   // ribbon, Navigation Pane, document, property sheet
+      } else if (e.key.toLowerCase() === 'o' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat && live.current.ui.specialKeys) void shellRef.current.open();   // a held key opens one dialog, not a pile; special keys off: nothing
+      } else if (e.key.toLowerCase() === 'n' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat && live.current.ui.specialKeys && !isRuntimeNow()) void shellRef.current.create();   // a .basecraftr creates no base (File › New is not there)
+      } else if (e.key === 'F1' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        if (!e.repeat && live.current.ui.specialKeys) toggleCollapsed();   // collapse or show the ribbon
+      } else if (e.key.toLowerCase() === 'p' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        if (runCommand('print')) e.preventDefault();   // Print, where the view delivers it (a report)
       } else if (e.key === 'F4' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
         if (runCommand('propertySheet')) e.preventDefault(); // Property Sheet, where a view delivers it (form designer)
       }
@@ -702,9 +780,34 @@ function Shell() {
       openShift.current = false;   // it never outlives its opening
     } catch (e) {
       openShift.current = false;
-      await showError(e);
+      const damaged = /bc:damaged\|([^]+)$/.exec(e instanceof Error ? e.message : String(e));
+      if (damaged) await offerRepair(damaged[1]!.replace(/^["“]|["”]$/g, ''), true); // the file is damaged: what can be read may still be saved
+      else await showError(e);
     }
   };
+  /** Repair of a damaged base (Access's Compact and Repair): asks, saves what can be read into a new file beside the damaged one, tells exactly
+   *  what was lost, and offers to open the new one. `path`: the file chosen (not open), undefined: the open base. */
+  const runRepair = useCallback((p: string | undefined) => api.base.repair(p), []);
+  // what another window copied on its Navigation Pane (another base): read at the start and each time this window gets the focus
+  useEffect(() => {
+    void refreshForeign();
+    const onFocus = () => void refreshForeign();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+  const offerRepairRef = useRef<(p: string | undefined, fromOpen?: boolean) => Promise<void>>(async () => undefined);
+  const offerRepair = async (p: string | undefined, fromOpen = false): Promise<void> => {
+    const file = p ?? live.current.session?.path ?? '';
+    const name = file.split(/[\\/]/).pop() ?? file;
+    if (!fromOpen && !(await closeDocuments())) return;
+    if ((await modal.confirm({ titleKey: 'repair.title', messageKey: 'repair.offer', params: { name }, buttons: ['yes', 'no'], defaultButton: 'no' })) !== 'yes') return;
+    const out = await modal.custom<{ result?: RepairResult; error?: unknown }>((close) => <RepairRunning path={p} run={runRepair} onDone={close} />, { titleKey: 'repair.title' });
+    if (!out) return;
+    if (out.error !== undefined || !out.result) { if (!/bc:cancelled/.test(String((out.error as Error | undefined)?.message))) await showError(out.error); return; }
+    const open = await modal.custom<boolean>((close) => <RepairReportDialog result={out.result!} onClose={close} />, { titleKey: 'repair.reportTitle' });
+    if (open) await switchBase(() => api.base.open(out.result!.target));
+  };
+  offerRepairRef.current = offerRepair;
   /** File › Open: an Access, Excel, text or SQLite file made a new base beside it; the import of that kind then opens on it (Access and
    *  SQLite: everything ticked; cancelled: the empty base stays). */
   const openFromBackstage = async (p: string | undefined, shift?: boolean) => {
@@ -739,10 +842,16 @@ function Shell() {
   const compact = async () => {
     if (!(await closeDocuments())) return;
     try {
-      const m = compactMessage(await api.base.compact(), i18n.language, (count) => t('compact.more', { count }));
-      await modal.confirm({ titleKey: 'compact.title', ...m, buttons: ['ok'] });
+      const r = await api.base.compact();
+      const m = compactMessage(r, i18n.language, (count) => t('compact.more', { count }));
+      if (r.ok) {
+        await modal.confirm({ titleKey: 'compact.title', ...m, buttons: ['ok'] });
+        if (r.textKeyCollisions) await modal.confirm({ titleKey: 'designer.textKeyTitle', messageKey: 'designer.textKeyCollisions', params: { list: r.textKeyCollisions.map((c) => `${c.field}: ${c.values.map((v) => `“${v}”`).join(', ')}`).join(String.fromCharCode(10)), interpolation: { escapeValue: false } }, buttons: ['ok'] });
+      } else if ((await modal.confirm({ titleKey: 'compact.title', ...m, buttons: ['yes', 'no'], defaultButton: 'yes' })) === 'yes') await offerRepair(undefined, true);
     } catch (e) {
-      await showError(e);
+      // pages the compact could not even read: the same offer as when its integrity check lists problems
+      if (/bc:fileDamaged/.test(e instanceof Error ? e.message : String(e))) await offerRepair(undefined, true);
+      else await showError(e);
     } finally {
       void loadTextOrder(); // Compact applies a pending sort order
       void refreshTables();
@@ -769,8 +878,8 @@ function Shell() {
   }), []);
 
   // The macro shell (B1): what the actions of a macro reach. Read through refs, so one registration serves the whole session.
-  const shellRef = useRef({ closeTab, closeBase, quit });
-  shellRef.current = { closeTab, closeBase, quit };
+  const shellRef = useRef({ closeTab, closeBase, quit, open: () => openFromBackstage(undefined), create: () => switchBase(api.base.create) });
+  shellRef.current = { closeTab, closeBase, quit, open: () => openFromBackstage(undefined), create: () => switchBase(api.base.create) };
   useEffect(() => {
     setMacroShell({
       dispatch, modal, showError, canDebug: () => !isRuntimeNow() && hasDocumentView('module', 'design'),
@@ -783,6 +892,9 @@ function Shell() {
       region: () => localeInfo(live.current.settings?.region ?? navigator.language),
       lang: () => formulaLang(i18n.language),
       whenClosed,
+      nav: () => live.current.navOptions, setNav: (p) => changeNavOptions(p),
+      navSelected: () => live.current.navSelection,
+      selectNav: (kind, name) => { live.current.navSelection = { kind, name }; setSelectRequest((r) => ({ kind, name, n: (r?.n ?? 0) + 1 })); },
     });
     return () => setMacroShell(null);
   }, [dispatch, modal, showError, i18n, whenClosed]);
@@ -842,20 +954,23 @@ function Shell() {
     if (live.current.readOnly) void showError(new Error('bc:readOnly')); else changeNavOptions(next);
   };
   const showBackstage = session === null || backstage !== null;
+  // File opens: the tables are read again (a data macro may have made the application log since the pane was last filled: File › View Application Log Table)
+  useEffect(() => { if (showBackstage && session) void refreshTables(); }, [showBackstage]);   // eslint-disable-line react-hooks/exhaustive-deps -- when it opens
   const dialogOpen = state.tabs.some((x) => x.dialog);
 
   return (<>
-    {/* a dialog form (R12): the whole window stands back, but RunningNotice's Stop (above modals) */}
-    <div className="app" data-testid="app-root" ref={inertRef(dialogOpen || pythonRunning)}>
+    {/* a dialog form (R12): the whole window stands back, but the status bar's line (Cancel) */}
+    <div className="app" data-testid="app-root" ref={(el) => { inertRef(dialogOpen || pythonRunning)(el); standBack(el, exporting); }}>
       {/* a Query Builder's tab (modal): all but the ribbon and the status bar (which serve it) and the document tabs stands back */}
       <Ribbon ctx={ctx}
-        onFile={() => { void refreshSettings(); setBackstage('home'); }} />
+        onFile={() => { void refreshSettings(); setBackstage(live.current.session ? 'info' : 'home'); }} />
       {session && <div className="contents" ref={inertRef(!!modalTab)}><Banners session={session} onTakeOver={() => void takeOver()} onEnableContent={() => void enableContent()} /></div>}
+      {session && !showBackstage && <UpdateBand questionOk={quietBase} stateKey={session.path} />}
       <div className={`work${showBackstage ? ' is-covered' : ''}`}>
         {session && (
           <div className="contents" ref={inertRef(!!modalTab)}>
             <NavPane tables={tables} objects={objects} readOnly={readOnly} navOptions={navOptions} onNavOptions={changeNavOptions} onOpenOptions={() => void openNavigationOptions()} region={settings?.region ?? navigator.language}
-              visible={state.navVisible} strip={state.navStrip} runtime={ui.runMode} shortcutMenus={ui.shortcutMenus} onToggle={() => rawDispatch({ type: 'toggleNav' })} dispatch={dispatch} onSelect={setNavSelection}
+              visible={state.navVisible} strip={state.navStrip} runtime={ui.runMode} shortcutMenus={ui.shortcutMenus} onToggle={() => rawDispatch({ type: 'toggleNav' })} dispatch={dispatch} onSelect={(i, n) => { setNavSelection(i); setNavCount(n ?? 0); }} selectRequest={selectRequest}
               tabs={state.tabs} openTabOf={(k, n) => state.tabs.find((x) => !x.embedded && isDoc(x, k, n))?.id} />
           </div>
         )}
@@ -864,24 +979,26 @@ function Shell() {
           : <DocumentTabs state={state} readOnly={readOnly} linkOf={linkedDesign} dispatch={dispatch} onClose={(tab) => void closeTab(tab)} onCloseAll={() => void closeAllTabs()} showTabs={ui.documentTabs} formIcon={formIcon} runMode={ui.runMode} shortcutMenus={ui.shortcutMenus} />}
       </div>
       {design && immediate.seen && session && <design.ImmediateWindow visible={immediate.open} focusKey={immediate.focus} />}
-      {ui.statusBar && <StatusBar ctx={ctx} />}
+      {(ui.statusBar || jobLine) && <StatusBar ctx={ctx} />}
+      <ExternalDataMenus />
       {importing && session && design && (
         <design.ImportWizard tables={tables} queries={objects.filter((o) => o.kind === 'query').map((o) => o.name)} pendingRow={(name) => hasPendingRow(live.current.state.tabs, name)}
           source={importing.source} appendTo={importing.appendTo} file={importing.file} onClose={() => setImporting(false)} onImported={onImported} />
       )}
       {session !== undefined && showBackstage && (
         <Backstage view={backstage ?? 'home'} onView={setBackstage} onBack={session ? () => setBackstage(null) : null}
-          hasBase={!!session} settings={settings}
+          hasBase={!!session} settings={settings} updateQuestionOk={!session || quietBase}
           onNew={() => void switchBase(api.base.create)} onOpen={(p, shift) => void openFromBackstage(p, shift)}
           onCloseBase={() => void closeBase()} readOnly={readOnly} needsRecovery={!!session?.needsRecovery} basePath={session?.path ?? null}
           forms={objects.filter((x) => x.kind === 'form').map((x) => x.name)} onStartupApplied={onStartupApplied} onNavigationOptions={design ? () => void openNavigationOptions() : undefined}
-          onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} {...(design ? { onServeChoose: serveChoose } : {})} />
+          onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} content={session?.content} onEnableContent={() => void enableContent()} {...(tables.some((x) => sameName(x.name, 'USysApplicationLog')) ? { onViewLog: () => { setBackstage(null); dispatch({ type: 'open', kind: 'table', name: tables.find((x) => sameName(x.name, 'USysApplicationLog'))!.name, mode: 'datasheet' }); } } : {})} {...(design ? { onServeChoose: serveChoose } : {})} />
       )}
     </div>
     {/* the File tab (Backstage) covers the whole window: pop-up forms (outside .app) stand back, out of sight and of the keyboard, until it closes */}
-    <div style={{ display: showBackstage ? 'none' : 'contents' }}><PopupHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} onClose={(tab) => void closeTab(tab)} inert={dialogOpen || pythonRunning} formIcon={formIcon} /></div>
+    <div style={{ display: showBackstage ? 'none' : 'contents' }}><PopupHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} onClose={(tab) => void closeTab(tab)} inert={dialogOpen || pythonRunning || exporting} formIcon={formIcon} /></div>
     <DialogHost tabs={state.tabs} activeId={state.activeId} dispatch={dispatch} readOnly={readOnly} />
-    <RunningNotice />
+    <BreakKey />
     <PythonVeil />
+    <JobVeil />
   </>);
 }

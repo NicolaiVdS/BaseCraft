@@ -225,7 +225,7 @@ test('form actions from buttons: records, controls, properties, filters, find, s
     await page.getByTestId('doc-tab-close-form-FClients').dispatchEvent('click');   // under the box (BaseCraft has no Ctrl+W)
     await expect(page.getByTestId('doc-tab-form-FClients')).toHaveCount(0);
     await page.getByTestId('macro-msgbox-ok').click();
-    await failed(page, fr.macro.error.notOpen.replace('{{name}}', 'FClients'));
+    await failed(page, fr.macro.error.notAvailable.replace('{{action}}', fr.macro.action.GoToControl));
     await expect(page.getByTestId('modal')).toHaveCount(0);
   } finally {
     await app.close();
@@ -289,7 +289,9 @@ test('form actions in On Load and Before Insert; SetValue raises no update event
     await expect(shown(page, 'nav-filtered')).toHaveText(fr.datasheet.nav.filter.on);
     await expect(ctl('Remarque')).toHaveValue('Prêt');
     await expect(ctl('Ville')).toBeFocused();
-    await close(page, 'form', 'FCharge');
+    await page.getByTestId('doc-tab-close-form-FCharge').click();   // its On Load applied a filter: closing asks to save the design of the form (Access's question), No
+    await page.getByTestId('modal-btn-no').click();
+    await expect(page.getByTestId('doc-tab-form-FCharge')).toHaveCount(0);
 
     // GoToControl in Before Insert (the first key typed on the new record): no hang, the key lands, the focus moves
     await open(page, 'form', 'FInsert');
@@ -445,10 +447,10 @@ test('imported Access duplicate-record macro copies the record into a new one; c
     await expect(ctl('Nom')).toHaveValue('Dupont');
     // nothing selected: copy fails, OnError next goes on, the box shows the message of the failure
     await ctl('cmdCopie').click();
-    await msgbox(page, fr.macro.error.commandUnavailable);
+    await msgbox(page, fr.macro.error.notAvailable.replace('{{action}}', fr.macro.action.RunMenuCommand));
     // paste with no record selected: the same message, and nothing was written
     await ctl('cmdColle').click();
-    await msgbox(page, fr.macro.error.commandUnavailable);
+    await msgbox(page, fr.macro.error.notAvailable.replace('{{action}}', fr.macro.action.RunMenuCommand));
     await expect(shown(page, 'form-dirty')).toHaveCount(0);
     // an existing record: duplicated into a new, dirty one holding the same values and no key yet
     await ctl('Nom').click();

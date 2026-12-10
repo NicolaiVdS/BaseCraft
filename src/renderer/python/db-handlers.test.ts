@@ -54,7 +54,7 @@ describe('db handlers', () => {
     expect(await h['db.find']!([handle, null, mark])).toBe(1)                                // a, at 10: not b at 1
     api.rows.update.mockResolvedValue({ ok: true, rowid: 10, values: [] })
     await h['db.save']!([handle, mark, { Montant: 5 }])
-    expect(api.rows.update).toHaveBeenLastCalledWith('Commandes', 10, { Montant: 5 })
+    expect(api.rows.update).toHaveBeenLastCalledWith('Commandes', 10, { Montant: 5 }, undefined, true) // Python writes the text exactly
     noteRenumberedUnknown('Commandes')                                                       // too many to list: not followed
     expect(await h['db.find']!([handle, null, mark])).toBeNull()
     await expect(h['db.save']!([handle, mark, { Montant: 6 }])).rejects.toThrow(/cantGoToRecord|goTo/i)
@@ -104,14 +104,33 @@ describe('db handlers', () => {
     expect(api.sources.page).toHaveBeenLastCalledWith({ kind: 'table', name: 'Commandes' }, { offset: 0, limit: 1000 })
   })
 
+  it('an insert whose record a data macro deleted answers gone, with no rowid', async () => {
+    const t = (await open('Commandes')).handle
+    api.rows.insert.mockResolvedValue({ ok: true, rowid: 9, values: [9, 1, null, 0], gone: true })
+    expect(await h['db.save']!([t, null, { Montant: 1 }])).toEqual({ rowid: null, gone: true })
+  })
+
+  it('save at a position: the record as stored comes back with the answer, the page db.page gives for that position; a refused write brings none', async () => {
+    const t = (await open('Commandes')).handle
+    api.rows.update.mockResolvedValue({ ok: true, rowid: 7, values: [] })
+    api.sources.page.mockResolvedValue({ rows: [[7, 9, null, 0]], rowids: [7], total: 3 })
+    const saved = (await h['db.save']!([t, 7, { Montant: 9 }, 2])) as { rowid: unknown; page: unknown }
+    expect(saved.rowid).toEqual(bm('Commandes', 7))
+    expect(saved.page).toEqual(await h['db.page']!([t, 2, 1]))   // the very page the script would have asked for next
+    expect(api.sources.page).toHaveBeenCalledWith({ kind: 'table', name: 'Commandes' }, { offset: 2, limit: 1 })
+    expect(await h['db.save']!([t, 7, { Montant: 9 }])).toEqual({ rowid: bm('Commandes', 7) })   // no position: as before
+    api.rows.update.mockResolvedValue({ ok: false, errors: [{ field: 'Montant', code: 'required' }] })
+    await expect(h['db.save']!([t, 7, {}, 2])).rejects.toThrow(/saveRefused/)
+  })
+
   it('save: table update/insert, query via sources.save, refused write rejects with the datasheet text', async () => {
     const t = (await open('Commandes')).handle
     api.rows.update.mockResolvedValue({ ok: true, rowid: 7, values: [] })
     expect(await h['db.save']!([t, 7, { Montant: 2 }])).toEqual({ rowid: bm('Commandes', 7) })
-    expect(api.rows.update).toHaveBeenCalledWith('Commandes', 7, { Montant: 2 })
+    expect(api.rows.update).toHaveBeenCalledWith('Commandes', 7, { Montant: 2 }, undefined, true)
     api.rows.insert.mockResolvedValue({ ok: true, rowid: 8, values: [] })
     expect(await h['db.save']!([t, null, { Montant: { $date: '2026-01-02 03:04:05' } }])).toEqual({ rowid: bm('Commandes', 8) })
-    expect(api.rows.insert).toHaveBeenCalledWith('Commandes', { Montant: '2026-01-02 03:04:05' })
+    expect(api.rows.insert).toHaveBeenCalledWith('Commandes', { Montant: '2026-01-02 03:04:05' }, true)
     const q = (await open('RCommandes')).handle
     api.sources.save.mockResolvedValue({ ok: true, rowid: 7, values: {} })
     expect(await h['db.save']!([q, 7, { Montant: 2 }])).toEqual({ rowid: 7 })   // no key table known: the plain number

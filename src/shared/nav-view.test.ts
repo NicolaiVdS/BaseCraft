@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NAV_OPTIONS, groupObjects, readNavOptions, refKey, weekStartOf, type NavObject, type NavOptions } from './nav-view';
+import { DEFAULT_NAV_OPTIONS, groupObjects, isSystemTable, readNavOptions, refKey, SYSTEM_TABLE_OBJECTS, weekStartOf, type NavObject, type NavOptions } from './nav-view';
 
 const opts = (o: Partial<NavOptions>): NavOptions => ({ ...DEFAULT_NAV_OPTIONS, ...o });
 const env = { now: new Date(2026, 10, 13, 12), weekStart: 1 };
@@ -42,6 +42,23 @@ describe('groupObjects', () => {
   ];
   it('type groups in order, empties kept', () => {
     expect(ids(groupObjects(objs, opts({}), env))).toEqual(['table', 'query', 'form', 'report', 'macro', 'module']);
+  });
+  it('Show System Objects: off by default and read back; on, the USys and bc_ tables are listed, marked system, the rest is not', () => {
+    expect(DEFAULT_NAV_OPTIONS.showSystem).toBe(false);
+    expect(readNavOptions({ showSystem: true }).showSystem).toBe(true);
+    expect(readNavOptions({ showSystem: 'yes' }).showSystem).toBe(false);
+    const all: NavObject[] = [...objs, { kind: 'table', name: 'USysApplicationLog' }, ...SYSTEM_TABLE_OBJECTS];
+    const tables = (o: Partial<NavOptions>) => groupObjects(all, opts(o), env).find((x) => x.id === 'table')!.items;
+    expect(tables({}).some((x) => x.system || isSystemTable(x.name))).toBe(false);
+    const on = tables({ showSystem: true });
+    expect(on.filter((x) => x.system).map((x) => x.name).sort()).toEqual(['USysApplicationLog', ...SYSTEM_TABLE_OBJECTS.map((x) => x.name)].sort());
+    expect(on.some((x) => !x.system && isSystemTable(x.name))).toBe(false);
+    expect(on.filter((x) => !x.system).length).toBe(tables({}).length);
+  });
+  it('a system table (USysApplicationLog, the log of the data macros) is not in the pane, a query of that name is', () => {
+    const g = groupObjects([...objs, { kind: 'table', name: 'USysApplicationLog' }, { kind: 'query', name: 'USysQ' }], opts({}), env);
+    expect(g.find((x) => x.id === 'table')!.items.map((x) => x.name)).toEqual(['Eagle', 'Élan']);
+    expect(g.find((x) => x.id === 'query')!.items.map((x) => x.name)).toEqual(['USysQ', 'Zed']);
   });
   it('filterGroup and fallback', () => {
     expect(ids(groupObjects(objs, opts({ filterGroup: 'query' }), env))).toEqual(['query']);

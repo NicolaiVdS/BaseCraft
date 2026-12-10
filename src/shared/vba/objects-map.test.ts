@@ -25,7 +25,7 @@ describe('members table', () => {
   })
   it('lists', () => {
     expect(CONTROL_PROPS).toContain('list_count')
-    expect(CONTROL_METHODS).toEqual(['requery', 'set_focus', 'column'])
+    expect(CONTROL_METHODS).toEqual(['requery', 'set_focus', 'column', 'selected'])
     expect(FORM_PROPS).toContain('recordset_clone')
     expect(FORM_METHODS).toContain('refresh')
     expect(FORM_METHODS_REEXPORT).toBe(FORM_METHODS)
@@ -66,9 +66,12 @@ describe('Me and controls', () => {
     expect(body('x = Total\nTotal.Visible = False')).toEqual(['x = me.Total.value', 'me.Total.visible = False'])
   })
   it('a member outside the tables is a TODO unknownMember, never code that raises', () => {
-    expect(body('Me.Total.Tag = "a"\nMe.Total.Undo\nx = Me.Total.Text\nMe.Section(0).Visible = False')).toEqual([
+    expect(body('Me.Total.Tag = "a"\nMe.Total.Undo\nx = Me.Total.SelStart\nMe.Section(0).Visible = False')).toEqual([
       '# TODO VBA (line 2, unknownMember): Me.Total.Tag = "a"', '# TODO VBA (line 3, unknownMember): Me.Total.Undo',
-      '# TODO VBA (line 4, unknownMember): x = Me.Total.Text', '# TODO VBA (line 5, unknownMember): Me.Section(0).Visible = False', 'pass'])
+      '# TODO VBA (line 4, unknownMember): x = Me.Total.SelStart', '# TODO VBA (line 5, unknownMember): Me.Section(0).Visible = False', 'pass'])
+  })
+  it('.Text is the text the box holds: me.Total.text', () => {
+    expect(body('x = Me.Total.Text')).toEqual(['x = me.Total.text'])
   })
   it('With on a control keeps the control, not its value', () => {
     expect(body('With Me!Total\n .Visible = False\n .Value = 3\nEnd With')).toEqual(['w_total = me.Total', 'w_total.visible = False', 'w_total.value = 3'])
@@ -129,7 +132,7 @@ describe('CurrentDb and recordsets', () => {
   it('Execute, OpenRecordset, the cursor and fields', () => {
     expect(body('Dim rs As DAO.Recordset\nCurrentDb.Execute "DELETE FROM T", dbFailOnError\nSet rs = CurrentDb.OpenRecordset("SELECT * FROM T", dbOpenSnapshot)\n'
       + 'Do While Not rs.EOF\n x = rs!Name\n y = rs("Amount")\n z = rs.Fields("Note")\n rs.MoveNext\nLoop\nrs.Close\nSet rs = Nothing')).toEqual([
-      'rs = None', 'db.execute("DELETE FROM T")', 'rs = db.open_recordset("SELECT * FROM T")', 'while not rs.eof:', '    x = rs["Name"]', '    y = rs["Amount"]',
+      'rs = None', 'db.execute("DELETE FROM T")', 'rs = db.open_recordset("SELECT * FROM T", type=\'snapshot\')', 'while not rs.eof:', '    x = rs["Name"]', '    y = rs["Amount"]',
       '    z = rs["Note"]', '    rs.move_next()', 'rs.close()', 'rs = None'])
   })
   it('edit cycle and find', () => {
@@ -139,7 +142,7 @@ describe('CurrentDb and recordsets', () => {
   })
   it('a Database variable, With on a recordset', () => {
     expect(body('Dim db As DAO.Database\nSet db = CurrentDb\ndb.Execute "x"\nWith db.OpenRecordset("T")\n .AddNew\n !Amount = 1\n .Update\n .Close\nEnd With\nSet db = Nothing')).toEqual([
-      'db_ = None', 'db_ = db', 'db_.execute("x")', 'w_obj = db_.open_recordset("T")', 'w_obj.add_new()', 'w_obj["Amount"] = 1',
+      'db_ = None', 'db_ = db', 'db_.execute("x", fail_on_error=False)', 'w_obj = db_.open_recordset("T")', 'w_obj.add_new()', 'w_obj["Amount"] = 1',
       'w_obj.update()', 'w_obj.close()', 'db_ = None'])
   })
   it('an index that is not a name is a TODO', () => {
@@ -217,5 +220,20 @@ describe('out of scope objects', () => {
     const r = convertVba('Private Sub cmd_Click()\nDoCmd.OpenForm "F", , , "a=" & Me!Total\nMe.cboCity.Requery\nEnd Sub', { kind: 'form', name: 'M', env })
     expect(isValidPythonShape(r.source.split('\n'))).toBe(true)
     expect(r.notes).toEqual([])
+  })
+})
+
+describe('what Python now has: transactions, find, clone, types (python-09)', () => {
+  it('a workspace\'s transactions (DBEngine, Workspaces(0), a Workspace variable)', () => {
+    expect(body('Dim ws As DAO.Workspace\nSet ws = DBEngine.Workspaces(0)\nws.BeginTrans\nCurrentDb.Execute "DELETE FROM T", dbFailOnError\nws.CommitTrans\nws.BeginTrans\nws.Rollback\nDBEngine.BeginTrans\nDBEngine.CommitTrans dbForceOSFlush')).toEqual([
+      'ws = None', 'ws = db', 'ws.begin_trans()', 'db.execute("DELETE FROM T")', 'ws.commit_trans()', 'ws.begin_trans()', 'ws.rollback()', 'db.begin_trans()', 'db.commit_trans()'])
+  })
+  it('Find first / next / previous / last, Move, Seek, Clone, Filter and Sort with OpenRecordset', () => {
+    expect(body('Dim rs As DAO.Recordset, r2 As DAO.Recordset\nSet rs = CurrentDb.OpenRecordset("T", dbOpenTable)\nrs.Index = "PrimaryKey"\nrs.Seek "=", 4\nIf rs.NoMatch Then Exit Sub\nrs.FindNext "A = 1"\nrs.FindPrevious "A = 1"\nrs.FindLast "A = 1"\nrs.Move 3\nSet r2 = rs.Clone\nrs.Filter = "A > 1"\nrs.Sort = "A DESC"\nSet r2 = rs.OpenRecordset\nx = rs.AbsolutePosition\nrs.Bookmark = rs.LastModified')).toEqual([
+      'rs = None', 'r2 = None', 'rs = db.open_recordset("T", type=\'table\')', 'rs.index = "PrimaryKey"', 'rs.seek("=", 4)', 'if rs.no_match:', '    return', 'rs.find_next("A = 1")', 'rs.find_previous("A = 1")',
+      'rs.find_last("A = 1")', 'rs.move(3)', 'r2 = rs.clone()', 'rs.filter = "A > 1"', 'rs.sort = "A DESC"', 'r2 = rs.open_recordset()', 'x = rs.absolute_position', 'rs.bookmark = rs.last_modified'])
+  })
+  it('Execute without dbFailOnError skips the failing records, as DAO; RecordsAffected', () => {
+    expect(body('CurrentDb.Execute "UPDATE T SET A = 1"\nx = CurrentDb.RecordsAffected')).toEqual(['db.execute("UPDATE T SET A = 1", fail_on_error=False)', 'x = db.records_affected'])
   })
 })

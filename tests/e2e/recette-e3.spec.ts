@@ -26,7 +26,7 @@ test('recette E3: the queries of Ventes-complet are imported, run and open in De
     await expect(imported.nth(1)).toContainText('QTotaux');
     await expect(page.getByTestId('report-line-queryKeptAsText')).toHaveCount(1);
     await expect(page.getByTestId('report-line-queryKeptAsText')).toContainText('QInconnue');
-    await expect(page.getByTestId('report-line-queryKeptAsText')).toContainText('DLookup');
+    await expect(page.getByTestId('report-line-queryKeptAsText')).toContainText('MonOutil');
     await expect(page.getByTestId('report-line-queryPassThrough')).toHaveCount(1);
     await expect(page.getByTestId('report-line-queryPassThrough')).toContainText('QServeur');
     await expect(page.getByTestId('report-line-macrosOnly')).toHaveCount(1); // E4: the forms and reports come with the queries by default
@@ -40,7 +40,7 @@ test('recette E3: the queries of Ventes-complet are imported, run and open in De
     await page.getByTestId('nav-item-query-QInconnue').click({ button: 'right' });
     await page.getByTestId('nav-menu-sqlView').click();
     await expect(page.getByTestId('doc-tab-query-QInconnue')).toBeVisible();
-    await expectSql(page.getByTestId('query-sql'), /DLookup/);
+    await expectSql(page.getByTestId('query-sql'), /MonOutil/);
     await expect(page.getByTestId('query-sql-error')).toBeVisible();
     await page.getByTestId('status-view-design').click(); // a text that does not read stays in SQL view (query-design.spec.ts)
     await expect(page.getByTestId('status-view-sql')).toHaveAttribute('aria-pressed', 'true');

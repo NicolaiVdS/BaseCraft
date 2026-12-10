@@ -17,9 +17,10 @@ test('recette E4: the form and the report of Ventes-complet are imported, open a
     app = l.app;
     const page = l.page;
     await importTables(page, ['Clients', 'Commandes', 'Divers'], 'folder');
-    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformMade', 'designPropertiesIgnored']) {
+    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designSubformMade', 'designPropertiesIgnored']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
+    await expect(page.getByTestId('report-line-designControlReplaced')).toHaveCount(0); // the Photo frame follows its Attachment field now (it was a label when attachments were left out)
     await expect(page.getByTestId('report-line-formImported')).toContainText('FClients');
     await expect(page.getByTestId('report-line-reportImported')).toContainText('ECommandes');
     await expect(page.getByTestId('report-line-designSubformMade')).toContainText('Table.Commandes');

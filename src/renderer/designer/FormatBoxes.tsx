@@ -7,11 +7,13 @@ import { registerCommandStates, type CommandState } from '../shell/ribbon-model'
 import { useDocTheme } from '../design/theme-context';
 import type { DesignerAction, DesignerState } from './designer-model';
 import { formatBoxStates } from './format-boxes';
+import { useSystemFamilies } from '../system-fonts';
 
 export function FormatBoxes(p: { tabId: string; behind: boolean; state: DesignerState; dispatch: (a: DesignerAction) => void; sectionLabel(s: SectionDef, i: number): string }) {
   const { t } = useTranslation();
   const { theme } = useDocTheme();
-  const states = formatBoxStates(p.state, p.dispatch, p.sectionLabel, theme, t);
+  const installed = useSystemFamilies();
+  const states = formatBoxStates(p.state, p.dispatch, p.sectionLabel, theme, t, installed);
   const live = useRef(states);
   live.current = states;
   // what is shown (not the closures, which read `live`): the registration changes with the selection, an undo, the sheet, the painter

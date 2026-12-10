@@ -144,7 +144,7 @@ test('F4: column chart follows the client, prints in the PDF, becomes a Combo wi
     expect(streams(pdfs[0]!).length).toBeGreaterThan(0);
     expect(streams(pdfs[1]!)).toEqual(streams(pdfs[0]!));
     const columnWords = pdfWords(pdfs[0]!);
-    for (const w of [/2026\D*01/, /2026\D*03/, /SumOfQuantite, SumOfMontant/]) expect(columnWords).toMatch(w);   // un seul axe des valeurs : ses deux séries dans un titre
+    for (const w of [/2026\D*01/, /2026\D*03/, /SumOfQuan/]) expect(columnWords).toMatch(w);   // un seul axe des valeurs : ses deux séries dans un titre, raccourci (…) à la longueur de l'axe
     await closeTab(page, 'report', 'Etat');
 
     // 3. Combiné : Montant en courbe sur l'axe secondaire (feuille de propriétés, puis onglet Mise en forme)

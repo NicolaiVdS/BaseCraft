@@ -100,7 +100,7 @@ function MigrateRun({ req, changed, onClose }: { req: MigrateRequest; changed():
     return (
       <div ref={progressRef} tabIndex={-1} data-testid="migrate-progress" className="migrate-progress" onKeyDown={hold}>
         <p className="modal-message" role="status">
-          {p?.finishing ? t('migrate.finishing') : p?.label ? t('migrate.progress', { table: p.label, done: p.done, total: p.total }) : t('migrate.connecting')}
+          {p?.finishing ? t('migrate.finishing') : p?.label ? t('migrate.progress', { table: p.label, done: p.done, total: p.total, count: p.total }) : t('migrate.connecting')}
         </p>
         <progress max={p?.total || 1} value={p?.finishing ? p.total || 1 : p?.done ?? 0} />
         <div className="modal-buttons">

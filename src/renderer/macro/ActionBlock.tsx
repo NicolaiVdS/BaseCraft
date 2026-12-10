@@ -1,6 +1,6 @@
 // Les blocs du concepteur de macros : une action et ses arguments, Commentaire, Groupe, Si / Sinon si / Sinon, Sous-macro, et
 // « Ajouter une nouvelle action » au bout de chaque liste. Une action inconnue montre ses arguments en lecture seule.
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CopyPlus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -10,6 +10,12 @@ import { submacroNames, type MacroDef, type MacroItem } from '../../shared/macro
 import { ComboBox } from '../shell/ComboBox';
 import { ArgEditor, ExprInput, type MacroViewCtx } from './ArgEditor';
 import { addableActions, pathKey, type ItemPath, type MacroEditState } from './macro-edit';
+import { itemsToXml } from '../../shared/macro/macro-xml';
+import { dataItemsToXml } from '../../shared/macro/data-macro-xml';
+import { DATA_BLOCKS } from '../../shared/macro/data-macro';
+
+/** The block being dragged (the drop reads it: one designer at a time). */
+let dragging: ItemPath | null = null;
 
 export interface BlockCtx extends MacroViewCtx { state: MacroEditState }
 
@@ -29,7 +35,7 @@ export function newItem(optId: string, def: MacroDef, t: TFunction): MacroItem {
     case 'block-group': return { k: 'group', name: '', items: [] };
     case 'block-if': return { k: 'if', branches: [{ cond: '', items: [] }] };
     case 'block-submacro': return { k: 'submacro', name: newSubmacroName(def, (n) => t('macro.newSubmacro', { n })), items: [] };
-    default: return { k: 'action', action: optId, args: {} };
+    default: return { k: 'action', action: optId, args: {}, ...(DATA_BLOCKS.has(optId) && { items: [] }) };   // a data macro's block holds statements
   }
 }
 
@@ -38,10 +44,11 @@ function AddItem({ lp, count, ctx }: { lp: ItemPath; count: number; ctx: BlockCt
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const id = `macro-add-${pathKey(lp)}`;
-  const options = [...BLOCKS.filter((b) => !ctx.state.data || b !== 'submacro').map((b) => ({ id: `block-${b}`, label: t(`macro.block.${b}`) })),
+  const options = [...BLOCKS.filter((b) => !ctx.state.data || (b !== 'submacro' && b !== 'group')).map((b) => ({ id: `block-${b}`, label: t(`macro.block.${b}`) })),
     ...addableActions(ctx.state.showAll, ctx.state.data).map((a) => ({ id: a.name, label: t(`macro.action.${a.name}`) }))];
   return (
-    <div className="macro-add">
+    <div className="macro-add" onDragOver={(e) => { if (dragging && !ctx.readOnly) e.preventDefault(); }}
+      onDrop={(e) => { if (!dragging || ctx.readOnly) return; e.preventDefault(); e.stopPropagation(); ctx.send({ type: 'moveTo', from: dragging, to: [...lp, count] }); dragging = null; }}>
       <label htmlFor={id} className="sr-only">{t('macro.addAction')}</label>
       <ComboBox id={id} testId={id} label={t('macro.addAction')} value={text} options={options} disabled={ctx.readOnly}
         onChange={(v) => {
@@ -94,6 +101,7 @@ function ItemBlock({ item, path, ctx }: { item: MacroItem; path: ItemPath; ctx: 
             <label htmlFor={`macro-arg-${key}-${name}-input`}>{name}</label>
             <input id={`macro-arg-${key}-${name}-input`} readOnly value={v} />
           </div>));
+      if (item.k === 'action' && item.items) body = <>{body}<ItemList items={item.items} lp={path} ctx={ctx} /></>;   // the statements of a data macro's block
       break;
     case 'comment':
       title = t('macro.block.comment');
@@ -114,7 +122,7 @@ function ItemBlock({ item, path, ctx }: { item: MacroItem; path: ItemPath; ctx: 
                 data-testid={`macro-branch-${key}-${j}`} tabIndex={0}
                 onClick={(e) => { e.stopPropagation(); send({ type: 'select', path: [...path, j] }); }}>
                 <span>{t(j === 0 ? 'macro.block.if' : 'macro.block.elseIf')}</span>
-                <ExprInput id={`macro-if-${key}-${j}`} testId={`macro-if-${key}-${j}`} value={b.cond || undefined} ctx={ctx}
+                <ExprInput id={`macro-if-${key}-${j}`} testId={`macro-if-${key}-${j}`} value={b.cond || undefined} ctx={ctx} fields={ctx.fieldsAt?.(path)}
                   label={t(j === 0 ? 'macro.block.if' : 'macro.block.elseIf')}
                   onCommit={(c) => send({ type: 'setCondition', path, branch: j, cond: c ?? '' })} />
               </div>
@@ -142,8 +150,12 @@ function ItemBlock({ item, path, ctx }: { item: MacroItem; path: ItemPath; ctx: 
 
   return (
     <div className={`macro-block macro-${item.k}${selected ? ' is-selected' : ''}`} data-testid={`macro-item-${key}`} tabIndex={0}
-      onClick={(e) => { e.stopPropagation(); send({ type: 'select', path }); }}>
-      <div className="macro-head">
+      onClick={(e) => { e.stopPropagation(); send({ type: 'select', path }); }}
+      onDragOver={(e) => { if (dragging && !readOnly) { e.preventDefault(); e.stopPropagation(); } }}
+      onDrop={(e) => { if (!dragging || readOnly) return; e.preventDefault(); e.stopPropagation(); send({ type: 'moveTo', from: dragging, to: path }); dragging = null; }}>
+      <div className="macro-head"
+        draggable={!readOnly} onDragStart={(e) => { e.stopPropagation(); dragging = path; e.dataTransfer.setData('text/plain', ctx.data ? dataItemsToXml([item]) : itemsToXml([item])); e.dataTransfer.effectAllowed = 'copyMove'; send({ type: 'select', path }); }}
+        onDragEnd={() => { dragging = null; }}>
         {item.k !== 'comment' && (
           <button type="button" className="iconbtn" data-testid={`macro-collapse-${key}`} aria-expanded={!collapsed}
             aria-label={t(collapsed ? 'macro.expand' : 'macro.collapse')} title={t(collapsed ? 'macro.expand' : 'macro.collapse')}
@@ -156,6 +168,7 @@ function ItemBlock({ item, path, ctx }: { item: MacroItem; path: ItemPath; ctx: 
           <span className="macro-tools">
             {tool('macro-up', t('macro.moveUp'), <ArrowUp className="ic ic-sm" aria-hidden />, () => send({ type: 'move', path, dir: -1 }))}
             {tool('macro-down', t('macro.moveDown'), <ArrowDown className="ic ic-sm" aria-hidden />, () => send({ type: 'move', path, dir: 1 }))}
+            {tool('macro-duplicate', t('macro.duplicate'), <CopyPlus className="ic ic-sm" aria-hidden />, () => send({ type: 'duplicate', path }))}
             {tool('macro-remove', t('macro.remove'), <X className="ic ic-sm" aria-hidden />, () => send({ type: 'remove', path }))}
           </span>
         )}

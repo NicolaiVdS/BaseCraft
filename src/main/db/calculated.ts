@@ -8,6 +8,7 @@ import { fail } from '../../shared/expr/library';
 import { parseCanonical } from '../../shared/expr/parser';
 import { isCalculated, sameName, type FieldDef, type TableDesign } from '../../shared/field-types';
 import type { LocaleInfo } from '../../shared/locale-format';
+import { MacroRunaway } from '../../shared/macro/data-macro';
 import { quoteIdent } from './schema';
 
 export const calculatedFields = (design: TableDesign): FieldDef[] => design.fields.filter((fd) => isCalculated(fd.props));
@@ -22,9 +23,9 @@ export async function calculatedValues(design: TableDesign, row: Record<string, 
   for (const fd of calculatedFields(design)) {
     let value: SqlValue = null;
     try {
-      const r = coerce(fd, toStored(fd, await evaluate(parseCanonical(fd.props.calculated!), { field, now, locale: info.locale }), info), info);
+      const r = coerce(fd, toStored(fd, await evaluate(parseCanonical(fd.props.calculated!), { field, now, locale: info.locale }), info), info, 'all');
       if (r.ok) value = r.value;
-    } catch { /* #Error: Null */ }
+    } catch (e) { if (e instanceof MacroRunaway) throw e; /* #Error: Null */ }
     out.push({ fd, value: value === null && fd.props.type === 'yesNo' ? 0 : value }); // a Yes/No column is NOT NULL
   }
   return out;

@@ -21,6 +21,8 @@ export interface FormInstance {
   name: string; tabId: string;
   /** R11: the control (with the value being typed), else the source field, of the current record; else ExprRuntimeError('unknownField'). */
   value(control: string): Value;
+  /** Python's `.text`: the text the control's box holds now. */
+  text?(control: string): string;
   /** A control or field of the current record; rejects bc:readOnly, bc:notFound||<name>; fires no update event (R18). */
   setValue(target: string, v: Value): Promise<void>;
   /** D2: the runtime override, else the stored property, else the geometry (`value`: value(control)); throws bc:notFound||<name>. */
@@ -53,12 +55,22 @@ export interface FormInstance {
   /** Throws bc:notFound||<name>, bc:cantFocus (invisible or disabled); rejects bc:actionCancelled when the control left keeps
    *  the focus (its Before Update or On Exit cancelled). Resolves once the focus events it raised have run (R6). */
   goToControl(name: string): void | Promise<void>;
+  /** GoToPage: the first control of page `page` (from 1) of the form, its pages being cut by its Page Break controls. */
+  goToPage(page: number): void | Promise<void>;
   applyFilter(where: string): Promise<void>; showAllRecords(): Promise<void>;
   /** false: not found (Access shows a message, no failure). */
   find(o: FindOptions): Promise<boolean>;
   /** E6b: moves to the first (last; next or previous from the current one) record of the form's records, filter and sort as shown, for which
    *  the condition is true: false and no move when none. Rejects the expression's failure (does not parse, unknown field). */
   searchForRecord(where: string, record: 'previous' | 'next' | 'first' | 'last'): Promise<boolean>;
+  /** The rows (0-based) picked in a multi-select list box, ascending; throws bc:notFound||<name>, bc:propertyNotSupported (no Multi Select). */
+  picks(control: string): readonly number[];
+  /** Picks or drops a row of a multi-select list box (Python's `selected(i, True)`); bc:badArgument for a row the list does not have. */
+  setPick(control: string, row: number, on: boolean): Promise<void>;
+  /** A property of the runtime table (runtime-props.ts) of the form (`control` null) or of a control; throws bc:propertyNotSupported, bc:notFound||<name>. */
+  namedProp(control: string | null, name: string): Value;
+  /** Sets it as code does (Python, SetValue, SetProperty): bc:badValue||<value> for a value the property does not take. */
+  setNamedProp(control: string | null, name: string, v: Value | null): void;
   /** Task 10: a form property as Python reads it; throws bc:propertyNotSupported for an unknown one. */
   formProp(p: FormProp): Value;
   /** Task 10: sets it (a record source, sort or filter re-queries; dirty = false saves; bookmark moves to that record); rejects

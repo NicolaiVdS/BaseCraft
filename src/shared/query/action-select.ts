@@ -11,7 +11,7 @@ import { columnProps, exprType, type BoundQuery } from './bind';
  * - SELECT … INTO (`makeTable`): the SELECT itself.
  * `target`: the table written. Error('bc:invalidArgument') for a SELECT or UNION.
  */
-export function actionSelect(b: BoundQuery): { q: SelectQuery; target: string; mode: 'insert' | 'update' | 'delete' | 'makeTable'; values?: Expr[] } {
+export function actionSelect(b: BoundQuery, o?: { noWhere?: boolean }): { q: SelectQuery; target: string; mode: 'insert' | 'update' | 'delete' | 'makeTable'; values?: Expr[] } {
   const body = b.query.body;
   /** A SELECT made of `items` over `from`, its columns typed as the binding types an output column. */
   const own = (items: Expr[], from: FromItem[], where?: Expr): SelectQuery => {
@@ -28,7 +28,7 @@ export function actionSelect(b: BoundQuery): { q: SelectQuery; target: string; m
       return { q: body.source, target: b.keySql ?? b.keyTable!, mode: 'insert' };
     case 'update':
     case 'delete':
-      return { q: own(body.k === 'update' ? body.set.map((x) => x.value) : [], [body.from], body.where), target: b.keySql ?? b.keyTable!, mode: body.k };
+      return { q: own(body.k === 'update' ? body.set.map((x) => x.value) : [], [body.from], o?.noWhere ? undefined : body.where), target: b.keySql ?? b.keyTable!, mode: body.k };
   }
   throw new Error('bc:invalidArgument');
 }

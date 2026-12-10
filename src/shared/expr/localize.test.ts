@@ -57,6 +57,41 @@ describe('display <-> canonical', () => {
     expect(toDisplay('[a] Is Not Null And [b] = True', FR)).toBe('[a] Est Pas Null Et [b] = Vrai');
   });
 
+  it('a criterion is completed as Access does (M5, M6)', () => {
+    const c = (s: string, fieldType?: 'text' | 'number' | 'date' | 'yesNo') => toCanonical(s, FR, { criteria: true, fields: ['Nom'], ...(fieldType && { fieldType }) });
+    expect(c('D*')).toBe('Like "D*"');
+    expect(c('Comme D*')).toBe('Like "D*"');
+    expect(c('Like D*')).toBe('Like "D*"');
+    expect(c('Pas D*')).toBe('Not Like "D*"');
+    expect(c('D?pont')).toBe('Like "D?pont"');
+    expect(c('*12', 'number')).toBe('Like "*12"');   // BuildCriteria, number field
+    expect(() => c('10:30', 'number')).toThrow();
+    expect(c('*artin')).toBe('Like "*artin"');
+    expect(c('>=01/10/2026', 'date')).toBe('>= #2026-10-01#');
+    expect(c('Entre 01/10/2026 Et 05/10/2026')).toBe('Between #2026-10-01# And #2026-10-05#');
+    expect(c('>=01/10/2026', 'text')).toBe('>= "01/10/2026"');
+    expect(() => c('31/02/2026', 'date')).toThrow(expect.objectContaining({ code: 'badDate' }));
+    expect(c("L'Oréal")).toBe(`"L'Oréal"`);
+    expect(c('Paris Lyon')).toBe('"Paris Lyon"');
+    expect(c('A-B')).toBe('"A-B"');
+    expect(c('"D*" Ou "*artin"')).toBe('Like "D*" Or Like "*artin"');
+    expect(() => c('> > 1')).toThrow();   // BuildCriteria refuses it too
+    expect(() => c('>>1', 'text')).toThrow();
+  });
+  it('a stored criterion shown and typed back is the same criterion', () => {
+    for (const stored of ['"D*"', 'Like "D*"', '> 5', '> "5"', 'Between 1 And 10', 'Between "1" And "10"', '= "D*"', 'Not Like "D*"', '"Paris"', 'Is Null', '> #2026-10-01#']) {
+      for (const type of ['text', 'number', 'date'] as const) {
+        let shown: string;
+        try { shown = toDisplay(stored, FR, { criteria: true }); } catch { continue; }
+        if (stored.includes('"D*"') && !stored.includes('Like') ) expect(shown, stored).toContain('=');   // an equality with a wildcard keeps its sign
+        if (type === 'text' && stored.includes('#')) continue;   // a date typed in a text field is its text (BuildCriteria)
+        if (type !== 'text' && /"/.test(stored) && !/\*/.test(stored)) continue;
+        if (type === 'text' && /^(> 5|Between 1 And 10)$/.test(stored)) continue;   // a number stored on a text field is shown as it is; the cell is not read again unless typed in
+        expect(toCanonical(shown, FR, { criteria: true, fields: [], fieldType: type }), `${stored} (${type})`).toBe(toCanonical(toDisplay(stored, FR, { criteria: true }), FR, { criteria: true }));
+      }
+    }
+    expect(toCanonical(toDisplay('"D*"', FR, { criteria: true }), FR, { criteria: true, fieldType: 'text' })).toBe('= "D*"');
+  });
   it('criteria are shown without the implicit subject', () => {
     expect(toDisplay('> 0', FR, { criteria: true })).toBe('> 0');
     expect(toDisplay('"Lyon"', FR, { criteria: true })).toBe('"Lyon"');
@@ -138,7 +173,7 @@ describe('display <-> canonical', () => {
     expect(toCanonical('Somme([Commandes].[Montant]) > 1,5', FR, Q)).toBe('Sum([Commandes].[Montant]) > 1.5');
     expect(toCanonical('somme([Montant]) / compte(*)', FR, Q)).toBe('Sum([Montant]) / Count(*)');
     expect(toDisplay('Sum([Commandes].[Montant]) > 1.5', FR, Q)).toBe('Somme([Commandes].[Montant]) > 1,5');
-    expect(toDisplay('StDev([Montant]) + VarP([Montant])', FR)).toBe('EcartType([Montant]) + VarP([Montant])');
+    expect(toDisplay('StDev([Montant]) + VarP([Montant])', FR)).toBe('StDev([Montant]) + VarP([Montant])'); // Access (French) does not know EcartType: BuildCriteria gives it back unchanged
     expect(toCanonical('EcartTypeP([a]) - Var([a])', FR)).toBe('StDevP([a]) - Var([a])');
     expect(toCanonical("Commandes.Montant > 1 Et [Nom] = 'l''été'", FR, { ...Q, criteria: true })).toBe('[Commandes].[Montant] > 1 And [Nom] = "l\'été"');
     expect(toDisplay('[Commandes].[Montant] Or 2.5', EN_FR, { ...Q, criteria: true })).toBe('[Commandes].[Montant] Or 2,5');
@@ -168,7 +203,7 @@ describe('catalog', () => {
     const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
     expect(new Set(FUNCTIONS.map((f) => fold(f.name))).size).toBe(FUNCTIONS.length);
     expect(new Set(FUNCTIONS.map((f) => fold(f.fr))).size).toBe(FUNCTIONS.length);
-    expect(Object.keys(KEYWORDS)).toHaveLength(12);
+    expect(Object.keys(KEYWORDS)).toHaveLength(14);
     const kws = new Set(Object.values(KEYWORDS).map((k) => fold(k.fr)));
     expect(FUNCTIONS.filter((f) => kws.has(fold(f.fr)))).toEqual([]); // no function named like a keyword
   });

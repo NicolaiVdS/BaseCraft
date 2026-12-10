@@ -64,7 +64,9 @@ test('a cell being edited in another tab survives the failure of a form, and is 
     await expect(shown(page, 'doc-error')).toBeVisible();
     await page.getByTestId('doc-tab-Clients').click();
     await expect(shown(page, 'datasheet')).toBeVisible();
-    await click(1, 0);                   // back on the cell: the typed text is still the cell's, a click elsewhere saves the row
+    // back on the cell: the typed text is still the cell's (its editor opens again). A click in the first frames after the tab is shown is not taken (the grid has not measured itself yet): made again until it is.
+    await expect(async () => { await click(1, 0); await expect(page.locator('#portal textarea')).toHaveValue('XYZ', { timeout: 700 }); }).toPass({ timeout: 10_000 });
+    // a click elsewhere saves the row
     await click(1, 2);
     await expect.poll(() => inFile<{ Nom: string }>(path, 'SELECT Nom FROM Clients ORDER BY 1').map((r) => r.Nom)).toContain('XYZ');
   } finally { await app.close(); }

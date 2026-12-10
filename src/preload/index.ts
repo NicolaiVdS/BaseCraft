@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron';
-import { CH, type BasecraftApi, type SessionState, type SettingsView } from '../shared/api';
+import { CH, type BasecraftApi, type SessionState, type SettingsView, type UpdateState } from '../shared/api';
 import type { ImportProgress } from '../shared/import-text';
+import type { ExportJob, LostExportResult } from '../shared/exchange';
 
 let onClose: (() => void) | null = null;
 // Registered at load, before the page subscribes: a close asked before (or without) a subscriber is not lost.
@@ -20,6 +21,8 @@ const api: BasecraftApi = {
   e2e: process.argv.includes('--bc-e2e'),
   app: {
     getSettings: () => ipcRenderer.invoke(CH.getSettings),
+    scriptRun: (on) => { void ipcRenderer.invoke(CH.scriptRun, on); },
+    onScriptWaiting: (cb) => { const l = (_: unknown, w: boolean) => cb(w); ipcRenderer.on(CH.scriptWaiting, l); return () => { ipcRenderer.removeListener(CH.scriptWaiting, l); }; },
     setZoomOverride: (p) => ipcRenderer.invoke(CH.setZoomOverride, p),
     setLocale: (l) => ipcRenderer.invoke(CH.setLocale, l),
     setTheme: (t) => ipcRenderer.invoke(CH.setTheme, t),
@@ -37,6 +40,16 @@ const api: BasecraftApi = {
     info: () => ipcRenderer.invoke(CH.appInfo),
     licenses: () => ipcRenderer.invoke(CH.appLicenses),
     openExternal: (url) => ipcRenderer.invoke(CH.openExternal, url),
+    updateState: () => ipcRenderer.invoke(CH.updateState),
+    updateAnswer: (a) => ipcRenderer.invoke(CH.updateAnswer, a),
+    updateCheckNow: () => ipcRenderer.invoke(CH.updateCheckNow),
+    updateSkip: () => ipcRenderer.invoke(CH.updateSkip),
+    updateWhatsNew: () => ipcRenderer.invoke(CH.updateWhatsNew),
+    onUpdateChanged: (cb) => {
+      const listener = (_e: IpcRendererEvent, s: UpdateState) => cb(s);
+      ipcRenderer.on(CH.updateChanged, listener);
+      return () => { ipcRenderer.removeListener(CH.updateChanged, listener); };
+    },
     openHyperlink: (url) => ipcRenderer.invoke(CH.openHyperlink, url),
     setWindowIcon: (png) => ipcRenderer.invoke(CH.appSetIcon, png),
     edit: (cmd) => ipcRenderer.invoke(CH.edit, cmd),
@@ -99,12 +112,22 @@ const api: BasecraftApi = {
     },
     saveAs: () => ipcRenderer.invoke(CH.baseSaveAs),
     compact: () => ipcRenderer.invoke(CH.baseCompact),
+    repair: (path) => ipcRenderer.invoke(CH.baseRepair, path),
+    repairCancel: () => ipcRenderer.invoke(CH.baseRepairCancel),
+    onRepairProgress: (cb) => {
+      const listener = (_e: unknown, p: Parameters<typeof cb>[0]) => cb(p);
+      ipcRenderer.on(CH.importProgress, listener);
+      return () => { ipcRenderer.removeListener(CH.importProgress, listener); };
+    },
     saveRuntime: () => ipcRenderer.invoke(CH.baseSaveRuntime),
     backup: () => ipcRenderer.invoke(CH.baseBackup),
     exportAccdb: () => ipcRenderer.invoke(CH.baseExportAccdb),
+    exportObjectAccdb: (kind, name) => ipcRenderer.invoke(CH.objectsExportAccdb, kind, name),
     splitPick: () => ipcRenderer.invoke(CH.baseSplitPick),
     split: (p) => ipcRenderer.invoke(CH.baseSplit, p),
     enableContent: () => ipcRenderer.invoke(CH.baseEnableContent),
+    fileInfo: () => ipcRenderer.invoke(CH.baseFileInfo),
+    showInFolder: () => ipcRenderer.invoke(CH.baseShowInFolder),
     startup: () => ipcRenderer.invoke(CH.baseStartup),
     saveStartup: (o) => ipcRenderer.invoke(CH.baseSaveStartup, o),
     webApp: () => ipcRenderer.invoke(CH.webAppGet),
@@ -112,6 +135,7 @@ const api: BasecraftApi = {
     sortOrder: () => ipcRenderer.invoke(CH.baseSortOrder),
     setSortOrder: (id) => ipcRenderer.invoke(CH.baseSetSortOrder, id),
     navOptions: () => ipcRenderer.invoke(CH.baseNavOptions),
+    dataSequence: () => ipcRenderer.invoke(CH.baseDataSequence),
     saveNavOptions: (o) => ipcRenderer.invoke(CH.baseSaveNavOptions, o),
   },
   theme: {
@@ -149,6 +173,7 @@ const api: BasecraftApi = {
     testRules: (name) => ipcRenderer.invoke(CH.tablesTestRules, name),
     dataMacros: (name) => ipcRenderer.invoke(CH.tablesDataMacros, name),
     saveDataMacros: (name, macros) => ipcRenderer.invoke(CH.tablesSaveDataMacros, name, macros),
+    runDataMacro: (macro, params) => ipcRenderer.invoke(CH.tablesRunDataMacro, macro, params),
     save: (req) => ipcRenderer.invoke(CH.tablesSave, req),
     rename: (oldName, newName) => ipcRenderer.invoke(CH.tablesRename, oldName, newName),
     drop: (name) => ipcRenderer.invoke(CH.tablesDrop, name),
@@ -160,9 +185,12 @@ const api: BasecraftApi = {
   rows: {
     count: (table, filter) => ipcRenderer.invoke(CH.rowsCount, table, filter),
     page: (table, req) => ipcRenderer.invoke(CH.rowsPage, table, req),
-    insert: (table, values) => ipcRenderer.invoke(CH.rowsInsert, table, values),
-    update: (table, rowid, changes, expected) => ipcRenderer.invoke(CH.rowsUpdate, table, rowid, changes, expected),
+    insert: (table, values, exact) => ipcRenderer.invoke(CH.rowsInsert, table, values, exact),
+    insertMany: (table, rows) => ipcRenderer.invoke(CH.rowsInsertMany, table, rows),
+    update: (table, rowid, changes, expected, exact) => ipcRenderer.invoke(CH.rowsUpdate, table, rowid, changes, expected, exact),
+    updateMany: (table, items, exact) => ipcRenderer.invoke(CH.rowsUpdateMany, table, items, exact),
     delete: (table, rowids) => ipcRenderer.invoke(CH.rowsDelete, table, rowids),
+    transaction: (op) => ipcRenderer.invoke(CH.rowsTransaction, op),
     lookup: (table, field) => ipcRenderer.invoke(CH.rowsLookup, table, field),
   },
   attachments: {
@@ -179,7 +207,7 @@ const api: BasecraftApi = {
   },
   relations: {
     list: (opts) => ipcRenderer.invoke(CH.relationsList, opts),
-    save: (rel, originalName) => ipcRenderer.invoke(CH.relationsSave, rel, originalName),
+    save: (rel, originalName, rewrite) => ipcRenderer.invoke(CH.relationsSave, rel, originalName, rewrite),
     delete: (name) => ipcRenderer.invoke(CH.relationsDelete, name),
     layout: () => ipcRenderer.invoke(CH.relationsLayout),
     saveLayout: (l) => ipcRenderer.invoke(CH.relationsSaveLayout, l),
@@ -187,6 +215,7 @@ const api: BasecraftApi = {
   },
   importText: {
     pickFile: () => ipcRenderer.invoke(CH.importPick),
+    allowPath: (path) => ipcRenderer.invoke(CH.importMacroPath, path),
     preview: (path, spec) => ipcRenderer.invoke(CH.importPreview, path, spec),
     run: (path, plan) => ipcRenderer.invoke(CH.importRun, path, plan),
     link: (path, spec, name, columns) => ipcRenderer.invoke(CH.linkText, path, spec, name, columns),
@@ -205,6 +234,14 @@ const api: BasecraftApi = {
     run: (path, sheet, hasHeader, plan) => ipcRenderer.invoke(CH.importExcelRun, path, sheet, hasHeader, plan),
     link: (path, sheet, hasHeader, fields, name, columns) => ipcRenderer.invoke(CH.linkExcel, path, sheet, hasHeader, fields, name, columns),
   },
+  objectsCopy: {
+    listing: (path) => ipcRenderer.invoke(CH.objectsCopyListing, path),
+    needs: (path, selection, direction) => ipcRenderer.invoke(CH.objectsCopyNeeds, path, selection, direction),
+    from: (path, selection, options) => ipcRenderer.invoke(CH.objectsCopyFrom, path, selection, options),
+    to: (path, selection, options) => ipcRenderer.invoke(CH.objectsCopyTo, path, selection, options),
+    clipSet: (kind, name) => ipcRenderer.invoke(CH.objectsClipSet, kind, name),
+    clipGet: () => ipcRenderer.invoke(CH.objectsClipGet),
+  },
   objects: {
     list: (kind) => ipcRenderer.invoke(CH.objectsList, kind),
     get: (kind, name) => ipcRenderer.invoke(CH.objectsGet, kind, name),
@@ -222,6 +259,7 @@ const api: BasecraftApi = {
     autoLookup: (ref, values) => ipcRenderer.invoke(CH.sourcesAutoLookup, ref, values),
   },
   charts: { data: (req) => ipcRenderer.invoke(CH.chartsData, req) },
+  domain: { run: (req) => ipcRenderer.invoke(CH.domainRun, req) },
   queries: {
     actionCount: (ref, params) => ipcRenderer.invoke(CH.queriesActionCount, ref, params),
     runAction: (ref, params, opts) => ipcRenderer.invoke(CH.queriesRunAction, ref, params, opts),
@@ -237,7 +275,22 @@ const api: BasecraftApi = {
     exportText: (src, spec, defaultName) => ipcRenderer.invoke(CH.exchangeExportText, src, spec, defaultName),
     exportExcel: (src, defaultName) => ipcRenderer.invoke(CH.exchangeExportExcel, src, defaultName),
     exportExcelTo: (src, path) => ipcRenderer.invoke(CH.exchangeExportExcelTo, src, path),
+    exportTextTo: (src, spec, path) => ipcRenderer.invoke(CH.exchangeExportTextTo, src, spec, path),
     exportMarkup: (src, format, defaultName) => ipcRenderer.invoke(CH.exchangeExportMarkup, src, format, defaultName),
+    exportServer: (src, req, defaultName) => ipcRenderer.invoke(CH.exchangeExportServer, src, req, defaultName),
+    onJobs: (cb) => {
+      const listener = (_e: IpcRendererEvent, jobs: ExportJob[]) => cb(jobs);
+      ipcRenderer.on(CH.exportJobs, listener);
+      return () => { ipcRenderer.removeListener(CH.exportJobs, listener); };
+    },
+    jobsBoot: () => ipcRenderer.invoke(CH.exchangeJobsBoot),
+    onLostResult: (cb) => {
+      const listener = (_e: IpcRendererEvent, r: LostExportResult) => cb(r);
+      ipcRenderer.on(CH.exchangeLostResult, listener);
+      return () => { ipcRenderer.removeListener(CH.exchangeLostResult, listener); };
+    },
+    cancelExport: (id) => ipcRenderer.invoke(CH.exchangeExportCancel, id),
+    reveal: (path) => ipcRenderer.invoke(CH.exchangeReveal, path),
     savedList: () => ipcRenderer.invoke(CH.exchangeSavedList),
     saveSaved: (name, e) => ipcRenderer.invoke(CH.exchangeSavedSave, name, e),
     deleteSaved: (name) => ipcRenderer.invoke(CH.exchangeSavedDelete, name),

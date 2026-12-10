@@ -27,6 +27,9 @@
       "dark": "Dunkel"
     },
     "showList": "Liste anzeigen",
+    "fontsTheme": "Designschriftarten",
+    "fontsBundled": "Auf jedem Computer gleich",
+    "fontsSystem": "Schriftarten dieses Computers",
     "showCalendar": "Kalender anzeigen"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "Textdatei",
       "refresh": "Aktualisieren",
       "paste": "Einfügen",
+      "pasteAppend": "Anfügend einfügen",
       "cut": "Ausschneiden",
       "copy": "Kopieren",
       "formatPainter": "Format übertragen",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "XML-Datei",
       "importAccess": "Access",
+      "importBaseCraft": "Objekte aus BaseCraft",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "ODBC-Datenbank",
+      "newDataSource": "Neue Datenquelle",
+      "importModeImport": "Importieren",
+      "importModeLink": "Verknüpfen",
+      "importFromFile": "Aus Datei",
+      "importFromDatabase": "Aus Datenbank",
+      "importFromOnline": "Aus Onlinediensten",
+      "importFromOther": "Aus anderen Quellen",
+      "importHtml": "HTML-Dokument",
+      "importHtmlWhy": "Noch nicht verfügbar: BaseCraft kann die Tabellen eines HTML-Dokuments nicht lesen.",
+      "exportMerge": "Word-Seriendruck",
       "savedImports": "Gespeicherte Importe",
       "linkedTableManager": "Tabellenverknüpfungs-Manager",
       "savedExports": "Gespeicherte Exporte",
@@ -372,6 +387,10 @@
       "singleStep": "Einzelschritt",
       "convertMacros": "Makros in Python konvertieren",
       "convertVba": "VBA in Python konvertieren",
+      "moduleRun": "Ausführen",
+      "moduleStop": "Beenden",
+      "moduleCompile": "Kompilieren",
+      "moduleFind": "In allen Modulen suchen",
       "expandActions": "Aktionen erweitern",
       "collapseActions": "Aktionen reduzieren",
       "expandAll": "Alles einblenden",
@@ -415,7 +434,6 @@
     "new": "Neu",
     "open": "Öffnen",
     "saveAs": "Speichern unter",
-    "saveRuntime": "Für Runtime speichern (.basecraftr)",
     "saveRuntimeDone": "Für Runtime gespeichert: {{path}}. Geben Sie diese Datei Ihren Benutzern: Sie öffnen sie mit BaseCraft im Runtime-Modus (ohne Entwurf). Ihre eigene Datenbank bleibt geöffnet.",
     "saveAsPage": {
       "fileTypes": "Dateitypen",
@@ -446,8 +464,36 @@
     "options": "Optionen",
     "recent": "Zuletzt verwendet",
     "noRecent": "Keine zuletzt verwendeten Dateien. Erstellen Sie eine Datenbank oder öffnen Sie eine.",
+    "removeRecent": "Aus Liste entfernen",
+    "removeRecentOf": "{{name}} aus der Liste entfernen",
     "optionsTitle": "Optionen",
-    "about": "Info"
+    "about": "Info",
+    "info": "Informationen",
+    "infoPage": {
+      "title": "Informationen",
+      "copyPath": "Pfad kopieren",
+      "copyFolder": "Ordnerpfad kopieren",
+      "copyNetwork": "Netzwerkpfad kopieren",
+      "showInFolder": "Dateispeicherort öffnen",
+      "copied": "Pfad in die Zwischenablage kopiert.",
+      "security": "Sicherheitsinformationen",
+      "secNone": "Diese Datenbank enthält keinen aktiven Inhalt (Makros, Aktionsabfragen, Code): Es gibt nichts zu blockieren.",
+      "secTrusted": "Der aktive Inhalt dieser Datenbank darf ausgeführt werden: Die Datei befindet sich in einem vertrauenswürdigen Ordner.",
+      "secApproved": "Der aktive Inhalt dieser Datenbank darf ausgeführt werden: Sie haben ihn genehmigt. Aktiver Inhalt kann Schadsoftware und andere Sicherheitsrisiken enthalten.",
+      "secBlocked": "Der aktive Inhalt dieser Datenbank ist blockiert: Makros, Aktionsabfragen und Code werden erst ausgeführt, wenn Sie ihn aktivieren.",
+      "trustSettings": "Einstellungen des Trust Centers",
+      "compactButton": "Datenbank komprimieren und reparieren",
+      "compactDesc": "Beschränken und beheben Sie Probleme mit der Datenbankdatei mit „Komprimieren und reparieren“.",
+      "compactReadOnly": "Nicht verfügbar: Diese Datenbank ist schreibgeschützt geöffnet.",
+      "facts": "Dateieigenschaften",
+      "size": "Größe",
+      "created": "Erstellt",
+      "modified": "Zuletzt geändert",
+      "readOnly": "Schreibgeschützt",
+      "yes": "Ja",
+      "no": "Nein"
+    },
+    "viewLog": "Anwendungsprotokolltabelle anzeigen"
   },
   "nav": {
     "options": {
@@ -483,7 +529,7 @@
       "sortBy": "S&ortieren nach",
       "viewBy": "&Anzeigen nach",
       "showAllGroups": "&Alle Gruppen anzeigen",
-      "paste": "&Einfügen",
+      "paste": "Ein&fügen",
       "options": "&Navigationsoptionen...",
       "searchBar": "&Suchleiste",
       "sortAsc": "&Aufsteigend sortieren",
@@ -520,7 +566,6 @@
       "custom1": "Benutzerdefinierte Gruppe 1"
     },
     "title": "Navigationsbereich",
-    "allObjects": "Alle Objekte",
     "search": "Suchen…",
     "hide": "Navigationsbereich ausblenden (F11)",
     "show": "Navigationsbereich einblenden (F11)",
@@ -528,6 +573,7 @@
     "noMatch": "Keine passenden Objekte.",
     "openHint": "Doppelklicken Sie im Navigationsbereich auf ein Objekt, um es zu öffnen.",
     "menu": {
+      "oneOnly": "Nur für ein Objekt",
       "open": "&Öffnen",
       "run": "&Ausführen",
       "design": "&Entwurfsansicht",
@@ -538,18 +584,31 @@
       "importText": "&Textdatei",
       "exportText": "&Textdatei",
       "exportExcel": "&Excel",
+      "exportBaseCraft": "&BaseCraft-Datenbank",
+      "exportDataverse": "Data&verse",
+      "exportSharePoint": "&SharePoint-Liste",
+      "exportRtf": "&Word-RTF-Datei",
+      "exportAccess": "&Access",
+      "exportXml": "&XML-Datei",
+      "exportOdbc": "&ODBC-Datenbank",
+      "exportHtml": "&HTML-Dokument",
+      "exportDbf": "dBASE-&Datei",
+      "exportMerge": "Seriendr&uck in Word",
+      "exportOnline": "BaseCraft nutzt die Onlinedienste von Microsoft nicht (Dataverse, SharePoint).",
+      "exportNotYet": "Dieser Export ist in BaseCraft noch nicht verfügbar.",
+      "exportTableOnly": "Access bietet diesen Export nur für Tabellen und Abfragen an.",
       "importExcel": "&Excel",
       "export": "E&xportieren",
-      "hide": "In dieser Gruppe &ausblenden",
+      "hide": "In &dieser Gruppe ausblenden",
       "addToGroup": "Zu Gruppe &hinzufügen",
       "newGroup": "&Neue Gruppe",
       "newGroupLabel": "Gruppenname",
       "unhide": "In dieser Gruppe &einblenden",
       "cut": "A&usschneiden",
-      "paste": "&Einfügen",
-      "tableProperties": "Tabellen&eigenschaften",
-      "objectProperties": "Objekt&eigenschaften",
-      "properties": "E&igenschaften",
+      "paste": "Ein&fügen",
+      "tableProperties": "&Tabelleneigenschaften",
+      "objectProperties": "O&bjekteigenschaften",
+      "properties": "Ei&genschaften",
       "layout": "Layout&ansicht",
       "sqlView": "S&QL-Ansicht",
       "exportPdf": "&PDF",
@@ -570,6 +629,8 @@
     "macros": "Makros",
     "modules": "Module",
     "renameObjectTitle": "Objekt umbenennen",
+    "renameOpen": "Das Datenbankobjekt „{{name}}“ kann nicht umbenannt werden, solange es geöffnet ist. Schließen Sie es, und benennen Sie es dann um.",
+    "deleteOpen": "Das Datenbankobjekt „{{name}}“ kann nicht gelöscht werden, solange es geöffnet ist. Schließen Sie es, und löschen Sie es dann.",
     "deleteObjectTitle": "Objekt löschen",
     "deleteObjectMessage": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
     "paste": {
@@ -587,6 +648,24 @@
         "append": "Daten an vorhandene Tabelle anfügen"
       }
     },
+    "multi": {
+      "selected_one": "{{count}} Objekt ausgewählt",
+      "selected_other": "{{count}} Objekte ausgewählt",
+      "deleteTitle": "Objekte löschen",
+      "deleteMessage_one": "Dieses Objekt löschen? Dies kann nicht rückgängig gemacht werden.\n\n{{list}}{{notes}}",
+      "deleteMessage_other": "Diese {{count}} Objekte löschen? Dies kann nicht rückgängig gemacht werden.\n\n{{list}}{{notes}}",
+      "andOthers_one": "und {{count}} weiteres Objekt",
+      "andOthers_other": "und {{count}} weitere Objekte",
+      "leftOpen": "Ausgelassen, weil sie geöffnet sind: {{list}}.",
+      "usedBy": "Von anderen Objekten verwendet: {{list}}. Diese Objekte funktionieren dann nicht mehr.",
+      "deleteReport": "Gelöscht: {{done}} von {{total}}.\n\nNicht gelöscht:\n{{list}}",
+      "openTitle": "Objekte öffnen",
+      "openMessage_one": "Dieses Objekt öffnen?",
+      "openMessage_other": "Diese {{count}} Objekte öffnen?",
+      "pasteMessage_one": "Dieses Objekt einfügen als:",
+      "pasteMessage_other": "Diese {{count}} Objekte einfügen als:",
+      "pasteReport": "Eingefügt: {{done}} von {{total}}.\n\nNicht eingefügt:\n{{list}}"
+    },
     "copyTitle": "Objekt kopieren",
     "copyLabel": "Name der Kopie",
     "copyDefault": "Kopie von {{name}}"
@@ -596,10 +675,8 @@
     "maximize": "Maximieren",
     "restore": "Wiederherstellen",
     "switch": "Fenster wechseln",
-    "sizeToFit": "Größe an Formular anpassen",
     "cascade": "Überlappend",
-    "tile": "Nebeneinander",
-    "none": "Kein offenes Fenster"
+    "tile": "Nebeneinander"
   },
   "tabs": {
     "close": "„{{name}}“ ({{kind}}) schließen",
@@ -627,6 +704,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "Ein Skript speichert seine Änderungen: Ihre Änderung wartet, bis es fertig ist.",
     "ready": "Bereit",
     "views": "Ansichten",
     "mode": {
@@ -638,6 +716,27 @@
 
       "state": "Berichtsansicht",
       "sql": "SQL-Ansicht"
+    }
+  },
+  "update": {
+    "question": "Benachrichtigen, wenn eine neue Version von BaseCraft verfügbar ist?",
+    "explain": "BaseCraft ruft höchstens einmal täglich die öffentliche Liste der Versionen auf GitHub ab. Es werden keine Angaben zu Ihnen oder Ihren Datenbanken gesendet; GitHub sieht Ihre IP-Adresse, wie bei jeder Webseite.",
+    "yes": "Ja",
+    "no": "Nein",
+    "available": "BaseCraft {{version}} ist verfügbar.",
+    "importantWhy": "Diese Version enthält eine wichtige Korrektur (Daten oder Sicherheit).",
+    "whatsNew": "Neuigkeiten",
+    "later": "Später",
+    "skip": "Diese Version überspringen",
+    "options": {
+      "title": "Neue Versionen",
+      "on": "Benachrichtigen, wenn eine neue Version von BaseCraft verfügbar ist",
+      "last": "Letzte Prüfung: {{date}}",
+      "never": "nie",
+      "checkNow": "Jetzt prüfen",
+      "checking": "Prüfung läuft…",
+      "failed": "Die Prüfung ist fehlgeschlagen (keine Verbindung, oder GitHub hat nicht geantwortet).",
+      "upToDate": "BaseCraft ist auf dem neuesten Stand."
     }
   },
   "banner": {
@@ -679,11 +778,18 @@
       "ignore": "Ignorieren"
     },
     "error": {
+      "repairInUse": "Die Datenbank ist in einem anderen Fenster oder von einem anderen Benutzer geöffnet ({{name}}): Schließen Sie sie dort, dann reparieren Sie sie.",
+      "notDatabase": "Diese Datei ist keine Datenbank: Es gibt nichts zu reparieren.",
       "badLanguageFile_name": "Der Name einer Sprachdatei ist der Sprachcode, zum Beispiel uz.json für Usbekisch.",
       "badLanguageFile_builtIn": "Diese Sprache ist in BaseCraft bereits vorhanden.",
       "badLanguageFile_content": "Diese Datei ist beschädigt oder enthält keine Übersetzung, die BaseCraft verwenden kann. Es wurde nichts hinzugefügt.",
       "busy": "Die Datendatei wird gerade von einer anderen Arbeitsstation verwendet. Versuchen Sie es gleich noch einmal.",
-      "fileDamaged": "Die Datendatei konnte nicht richtig gelesen werden. Versuchen Sie es erneut; tritt das Problem wieder auf, lassen Sie die Freigabe prüfen (Oplocks deaktiviert) oder führen Sie Komprimieren und reparieren an einer Arbeitsstation aus, die sie als einzige geöffnet hat.",
+      "diskFull": "Der Datenträger ist voll: Die Änderung wurde nicht gespeichert. Geben Sie Speicherplatz frei und versuchen Sie es erneut.",
+      "fileDamaged": "Die Datenbankdatei ist beschädigt: Einige ihrer Seiten können nicht gelesen werden. Stellen Sie eine Sicherungskopie der Datenbank wieder her. Liegt die Datei auf einer Netzwerkfreigabe, lassen Sie auch die Freigabe prüfen (opportunistische Sperren deaktiviert).",
+      "repairNoSpace": "Für die Reparatur dieser Datenbank ist nicht genug freier Speicherplatz vorhanden: Etwa {{name}} MB werden benötigt, {{detail}} MB sind frei. Schaffen Sie Platz und versuchen Sie es erneut.",
+      "repairFailed": "Die Datenbank konnte nicht repariert werden: Ihr Inhalt ließ sich nicht verlässlich zurücklesen. Die beschädigte Datei wurde nicht geändert.",
+      "runtimeSource": "Dies ist eine Runtime-Datenbank (.basecraftr): Ihr Entwurf ist geschlossen, ihre Objekte können nicht kopiert werden.",
+      "sameBase": "Das ist die geöffnete Datenbank selbst: Wählen Sie eine andere.",
       "dataFileInUse": "Die Struktur kann nicht geändert werden: Die Datendatei wird von {{detail}} verwendet. Bitten Sie sie, die Datei zu schließen, und versuchen Sie es dann erneut.",
       "notBasecraft": "Diese Datei ist keine BaseCraft-Datenbank.",
       "newerMajor": "Diese Datenbank wurde mit einer neueren Version von BaseCraft erstellt. Aktualisieren Sie BaseCraft, um sie zu öffnen.",
@@ -697,6 +803,11 @@
       "webRefused_sql": "Die Webversion führt keinen SQL-Text aus: Verwenden Sie eine gespeicherte Abfrage.",
       "webRefused_tooMany": "Zu viele Zeilen in einem Aufruf (höchstens 1000).",
       "cannotOpen": "Diese Datei kann nicht geöffnet werden.",
+      "fileMissing": "Die Datei „{{name}}“ wurde nicht gefunden. Sie wurde möglicherweise verschoben, umbenannt oder gelöscht. Suchen Sie sie mit „Öffnen“ oder entfernen Sie sie aus der Liste der zuletzt verwendeten Dateien (das ✕ daneben).",
+      "fileInUse": "Die Datei „{{name}}“ kann jetzt nicht gelesen werden: Ein anderes Fenster oder Programm verwendet sie. Schließen Sie sie dort und versuchen Sie es erneut.",
+      "pathTooLong": "Der Pfad dieser Datei ist für Windows zu lang (höchstens 260 Zeichen, und SQLite fügt für seine eigenen Dateien einige hinzu). Verschieben Sie die Datei in einen kürzeren Pfad näher am Stamm eines Laufwerks und öffnen Sie sie erneut.",
+      "fileDenied": "Der Zugriff auf die Datei „{{name}}“ wurde verweigert: Sie dürfen sie nicht lesen. Prüfen Sie die Berechtigungen oder fragen Sie den Verantwortlichen.",
+      "damaged": "Die Datei „{{name}}“ ist beschädigt oder unvollständig (z. B. eine abgebrochene Kopie): BaseCraft kann sie nicht lesen. Stellen Sie eine Sicherungskopie wieder her oder öffnen Sie eine frühere Kopie der Datenbank.",
       "exists": "Eine Datei mit diesem Namen ist bereits vorhanden.",
       "invalidArgument": "Die Anforderung ist ungültig.",
       "readOnly": "Die Datenbank ist schreibgeschützt geöffnet.",
@@ -728,6 +839,37 @@
       "saveRefused": "„{{name}}“: {{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "Das Argument „{{name}}“ ist erforderlich.",
+      "recordDeleted": "Der Datensatz wurde gelöscht.",
+      "updateWithoutEdit": "Update oder CancelUpdate ohne AddNew oder Edit: Rufen Sie zuerst edit() oder add_new() auf.",
+      "editOpen": "Eine Bearbeitung ist offen: Beenden Sie sie zuerst mit update() oder cancel_update().",
+      "badBookmark": "Kein gültiges Lesezeichen: Der Datensatz existiert nicht mehr.",
+      "recordsetClosed": "Das Recordset ist geschlossen.",
+      "readOnlyType": "Ein {{detail}}-Recordset kann nicht geändert werden: Öffnen Sie es als Dynaset oder Tabelle.",
+      "forwardOnly": "Ein Recordset, das nur vorwärts läuft, bewegt sich nur vorwärts.",
+      "tableNeedsTable": "Ein Recordset vom Typ Tabelle öffnet eine Tabelle, keine Abfrage.",
+      "noSource": "Dieses Recordset wurde nicht aus einer Tabelle oder Abfrage geöffnet: Es hat keine Quelle zum Filtern, Sortieren oder Klonen.",
+      "noIndex": "„{{detail}}“ ist kein Index dieser Tabelle.",
+      "seekNeedsIndex": "Seek benötigt ein Recordset vom Typ Tabelle mit gesetztem Index.",
+      "seekArgs": "Seek erwartet je einen Wert für die ersten Felder eines aufsteigenden Index.",
+      "badParameters": "Die Parameter sind ein dict aus Name: Wert.",
+      "unsupportedStatement": "Diese Anweisung kann hier nicht ausgeführt werden: {{detail}}.",
+      "transactionLost": "Die Transaktion wurde zurückgesetzt (ihre Zeit war abgelaufen oder die Arbeit wurde abgebrochen): Es wird nichts mehr geschrieben, bis das Skript rollback() aufruft oder endet.",
+      "linkedNoTransaction": "Diese Tabelle liegt in einer verknüpften Datei oder auf einem Server: Eine Transaktion kann dort Schreibvorgänge nicht rückgängig machen.",
+      "transactionDepth": "Transaktionen können höchstens {{detail}} Ebenen tief geschachtelt werden.",
+      "transactionOpen": "Beim Ende des Skripts war noch eine Transaktion offen: Sie wurde zurückgesetzt.",
+      "readOnly_control": "„{{detail}}“ ist ein berechnetes Steuerelement (sein Wert stammt aus einem Ausdruck) oder eine Bezeichnung: Es kann nicht beschrieben werden.",
+      "readOnly_calculated": "„{{detail}}“ ist ein berechnetes Feld: Sein Wert stammt aus einem Ausdruck und kann nicht beschrieben werden.",
+      "readOnly_readOnly": "„{{detail}}“ kann nicht beschrieben werden: Die Datensätze des Formulars sind schreibgeschützt (Bearbeiten nicht zugelassen, nicht aktualisierbare Abfrage oder schreibgeschützt geöffnete Datenbank).",
+      "readOnly_autoNumber": "„{{detail}}“ ist ein AutoWert-Feld: Sein Wert wird von der Datenbank vergeben.",
+      "readOnly_busy": "„{{detail}}“ kann gerade nicht beschrieben werden: Das Formular wechselt den Datensatz. Versuchen Sie es erneut.",
+      "badArgument_choice": "Ungültiges Argument ({{first}}). Bekannte Werte sind: {{list}}.",
+      "noTransaction": "Commit oder Rollback ohne begonnene Transaktion (zuerst begin_trans).",
+      "transactionTooLong": "Die Transaktion wurde zurückgesetzt: Sie war länger als {{detail}} Sekunden offen, und die Datenbankdatei ist dafür für andere Benutzer gesperrt.",
+      "transactionWait": "Die Transaktion eines Skripts ist noch offen: Ihre Änderung hat mehr als {{detail}} Sekunden darauf gewartet und wurde nicht ausgeführt. Versuchen Sie es erneut, wenn das Skript beendet ist.",
+      "pythonRestarted": "Python wurde neu gestartet: Das Skript wurde beendet.",
+      "noRecords": "Hier gibt es keinen Datensatz zum Lesen.",
+      "tooManyRows": "Zu viele Zeilen für diesen Vorgang (Grenze: {{detail}}).",
+      "multiNoKey": "Dieser Datensatz hat keinen Schlüssel zum Verfolgen: Speichern Sie ihn zuerst.",
       "noSuchDocmd": "docmd.{{name}} existiert nicht.",
       "refusedDocmd": "docmd.{{name}} ist in Python nicht verfügbar: verwenden Sie {{detail}}.",
       "corruptObject": "Die Definition dieses Objekts kann nicht gelesen werden.",
@@ -746,7 +888,13 @@
       "newOverOpen": "Eine neue Datenbank kann die geöffnete Datenbank nicht ersetzen. Wählen Sie einen anderen Namen oder Ordner.",
       "copyCorrupt": "Die Kopie der Datenbank hat die Integritätsprüfung nicht bestanden und wurde gelöscht. Die Originaldatei wurde nicht geändert.",
       "copyFailed": "Das Kopieren der Datenbank ist fehlgeschlagen; die Originaldatei wurde nicht geändert. ({{detail}})",
+      "copyFailed_ENOENT": "Der Ordner existiert nicht. Legen Sie ihn an oder wählen Sie einen anderen Ordner. Die Originaldatei wurde nicht geändert.",
+      "copyFailed_ENAMETOOLONG": "Der Pfad ist zu lang (unter Windows höchstens 260 Zeichen). Wählen Sie einen kürzeren Ordner- oder Dateinamen. Die Originaldatei wurde nicht geändert.",
+      "copyFailed_EBUSY": "Die Datei wird von einem anderen Fenster oder Programm verwendet, oder Sie dürfen sie nicht ändern. Schließen Sie die anderen Fenster, in denen diese Datenbank geöffnet ist, und versuchen Sie es erneut. Die Originaldatei wurde nicht geändert.",
+      "copyFailed_ENOSPC": "Der Datenträger ist voll. Schaffen Sie Platz oder wählen Sie einen anderen Datenträger. Die Originaldatei wurde nicht geändert.",
+      "copyFailed_CORRUPT": "Die Datenbankdatei ist beschädigt: Einige Seiten können nicht gelesen werden. Stellen Sie eine Sicherungskopie der Datenbank wieder her. Die Originaldatei wurde nicht geändert.",
       "targetInUse": "Diese Datei ist von einem anderen Benutzer oder in einem anderen BaseCraft-Fenster geöffnet und kann nicht ersetzt werden. Wählen Sie einen anderen Namen.",
+      "targetInUse_copy": "Die Datenbank ist in einem anderen Fenster oder von einem anderen Benutzer geöffnet: Schließen Sie sie dort und versuchen Sie es erneut.",
       "reopenFailed": "Die Datenbank wurde komprimiert, konnte aber nicht erneut geöffnet werden und wurde geschlossen. Öffnen Sie sie erneut (vor dem Komprimieren wurde eine Sicherung erstellt). ({{detail}})",
       "linkedTable": "Die Struktur einer verknüpften Tabelle kann nicht geändert werden. Öffnen Sie die Datenbank, die sie enthält, um sie zu ändern.",
       "linkUnavailable_missingFile": "Die Datei der verknüpften Tabelle wurde nicht gefunden: {{detail}}. Geben Sie ihren neuen Speicherort im Verknüpfte-Tabellen-Manager an.",
@@ -754,13 +902,27 @@
       "linkUnavailable_needsMigration": "Die verknüpfte Datei {{detail}} wurde mit einer früheren Version von BaseCraft gespeichert. Öffnen Sie sie einmal mit BaseCraft, um sie zu aktualisieren.",
       "linkUnavailable_newerMajor": "Die verknüpfte Datei {{detail}} wurde mit einer neueren Version von BaseCraft erstellt.",
       "linkUnavailable_cannotOpen": "Die verknüpfte Datei {{detail}} kann nicht geöffnet werden.",
+      "linkUnavailable_fileEmpty": "Die Datei {{detail}} ist leer (0 Byte). Sie wurde wahrscheinlich nicht vollständig gespeichert: Stellen Sie sie aus einer Kopie wieder her.",
+      "linkUnavailable_fileNotAccess": "Die Datei {{detail}} ist keine Microsoft-Access-Datenbank.",
+      "linkUnavailable_fileNewer": "Die Datei {{detail}} wurde in einem neueren Access-Format gespeichert, als diese BaseCraft-Version lesen kann.",
+      "linkUnavailable_fileTruncated": "Die Datei {{detail}} ist unvollständig: Sie ist kürzer als die darin enthaltene Datenbank (unterbrochenes Kopieren oder Herunterladen). Kopieren Sie sie erneut.",
+      "linkUnavailable_fileDamaged": "Die Datei {{detail}} ist beschädigt: Einige Seiten lassen sich nicht lesen. Reparieren Sie sie mit Access (Komprimieren und Reparieren) oder stellen Sie eine Kopie wieder her.",
+      "linkUnavailable_fileProtectionHeavy": "Die Datei {{detail}} verlangt eine ungewöhnlich lange Berechnung, bevor ihr Kennwort geprüft werden kann, und BaseCraft führt sie nicht aus. Öffnen Sie sie mit Access, oder fordern Sie beim Absender eine Kopie an.",
+      "linkUnavailable_fileInUse": "Die Datei {{detail}} ist in Gebrauch: Microsoft Access oder ein anderes Programm hält sie exklusiv geöffnet. Schließen Sie sie dort und versuchen Sie es erneut.",
+      "linkUnavailable_fileDenied": "Sie haben keine Berechtigung, die Datei {{detail}} zu lesen.",
       "linkUnavailable_unsupportedKind": "Diese Version von BaseCraft kann diese Quelle nicht öffnen: {{detail}}.",
       "linkUnavailable_readOnly": "Die verknüpfte Datei {{detail}} ist von einem anderen Benutzer oder in einem anderen BaseCraft-Fenster geöffnet: Ihre verknüpften Tabellen bleiben schreibgeschützt.",
+      "linkUnavailable_structureChanged": "Die Struktur der verknüpften Tabelle „{{detail}}“ hat sich in ihrer Datei geändert. Aktualisieren Sie die Verknüpfung im Manager für verknüpfte Tabellen.",
       "linkUnavailable_self": "{{detail}} ist die geöffnete Datenbank: Eine Datenbank kann nicht mit sich selbst verknüpft werden.",
+      "invalidQuery_unknownFunction": "Diese Abfrage ist ungültig: Die Funktion {{name}} existiert nicht.",
       "invalidQuery_subqueryRows": "Eine Unterabfrage gibt mehr als einen Datensatz zurück, obwohl ein einzelner Wert erwartet wird.",
       "invalidQuery_tooComplex": "Diese Abfrage ist zu komplex (zu viele Tabellen, Spalten oder Schachtelungsebenen).",
       "invalidQuery_storedQuery": "Die Abfrage „{{detail}}“ kann nicht gelesen werden: Ihr SQL ist ungültig.",
       "invalidQuery_badCrosstab": "Ungültige Kreuztabellenabfrage: TRANSFORM, ein einfaches SELECT mit GROUP BY, dann PIVOT.",
+      "queryBind_orderPosition": "Die Datenbank-Engine erkennt „{{detail}}“ nicht als gültigen Feldnamen oder Ausdruck.",
+      "queryBind_deleteTable": "Geben Sie die Tabelle mit den zu löschenden Datensätzen an: Schreiben Sie Tabelle.* nach DELETE.",
+      "queryBind_notUpdatableQuery": "Der Vorgang muss eine aktualisierbare Abfrage verwenden: „{{detail}}“ ist eine Summen-, DISTINCT- oder UNION-Abfrage.",
+      "queryBind_joinExpression": "Dieses UPDATE verknüpft seine Tabellen auf eine Weise, die die Engine nicht unterstützt: Schreiben Sie die verschachtelten Verknüpfungen als (A INNER JOIN B) LEFT JOIN C oder ändern Sie ihre Reihenfolge.",
       "queryBind_unknownSource": "Die Tabelle oder Abfrage „{{detail}}“ ist nicht vorhanden: Sie wurde möglicherweise umbenannt oder gelöscht.",
       "queryBind_ambiguousField": "Der Name „{{detail}}“ kann sich auf mehr als ein Feld oder eine Quelle beziehen: Geben Sie die Tabelle an, zum Beispiel [Tabelle].[Feld].",
       "queryBind_circular": "Diese Abfragen rufen sich gegenseitig in einer Schleife auf: {{detail}}.",
@@ -781,11 +943,27 @@
       "queryBind_tooManyColumns": "Diese Kreuztabellenabfrage würde {{detail}} Spalten ergeben: höchstens 255, davon 254 Spaltenüberschriften. Schränken Sie die Daten ein oder legen Sie die Spaltenüberschriften fest (IN).",
       "queryBind_crosstabAsSource": "Die Kreuztabellenabfrage „{{detail}}“ kann nicht die Quelle einer anderen Abfrage oder einer Nachschlageliste sein.",
       "queryBind_passThroughAsSource": "Die Pass-Through-Abfrage „{{detail}}“ kann nicht die Quelle einer anderen Abfrage oder einer Liste sein. Setzen Sie den Filter oder die Gruppierung in ihren SQL-Text.",
-      "queryBind_mixedSources": "Eine Abfrage umfasst eine einzelne Datenquelle: „{{detail}}“ stammt nicht aus derselben Quelle wie die anderen Tabellen der Abfrage.",
+      "queryBind_mixedSources": "Diese Art von Abfrage kann „{{detail}}“, eine Servertabelle, nicht mit einer anderen Datenquelle mischen: Verwenden Sie eine Auswahl- oder Anfügeabfrage, oder legen Sie die Daten in einer Quelle ab.",
+      "queryBind_serverTooLarge": "Aus der Servertabelle {{detail}} würden für eine Abfrage, die Datenquellen mischt, zu viele Zeilen gelesen. Fügen Sie ein Kriterium hinzu, das weniger Zeilen sendet.",
+      "queryBind_tooManySources": "Eine Abfrage kann neben dieser Datenbank höchstens {{detail}} verknüpfte Datenquellen lesen.",
+      "queryBind_multiWhere": "Das mehrwertige Feld „{{detail}}“ kann nicht in WHERE oder HAVING verwendet werden: Schreiben Sie {{detail}}.Value, um seine Werte zu vergleichen.",
+      "queryBind_multiOrder": "Das mehrwertige Feld „{{detail}}“ kann nicht sortiert werden: Wählen Sie auch {{detail}}.Value aus und sortieren Sie nach {{detail}}.Value.",
+      "queryBind_multiGroup": "Das mehrwertige Feld „{{detail}}“ kann nicht gruppiert oder in einer Summe verwendet werden: Gruppieren Sie nach {{detail}}.Value.",
+      "queryBind_multiDistinct": "DISTINCT kann mit dem mehrwertigen Feld „{{detail}}“ nicht verwendet werden: Wählen Sie stattdessen {{detail}}.Value aus.",
+      "queryBind_multiUnion": "Das mehrwertige Feld „{{detail}}“ kann in einer UNION-Abfrage nicht verwendet werden: Wählen Sie stattdessen {{detail}}.Value aus.",
+      "queryBind_multiInto": "Das mehrwertige Feld „{{detail}}“ kann in SELECT INTO oder INSERT INTO … SELECT nicht verwendet werden: Wählen Sie stattdessen {{detail}}.Value aus.",
+      "queryBind_multiExpression": "Das mehrwertige Feld „{{detail}}“ ist in einem Ausdruck nicht gültig: Schreiben Sie {{detail}}.Value für einen seiner Werte.",
+      "queryBind_multiAction": "Eine UPDATE-, DELETE- oder INSERT-Abfrage kann das mehrwertige Feld {{detail}} nicht nennen: Seine Werte sind die Zeilen der Tabelle in Klammern, die eine Abfrage wie jede Tabelle ändert.",
+      "queryBind_multiStar": "INSERT INTO … SELECT * kann nicht verwendet werden, wenn die Quelltabelle das mehrwertige Feld „{{detail}}“ hat: Nennen Sie stattdessen die Spalten.",
       "fontMissing": "Eine eingebettete Schriftart konnte nicht geladen werden: Der Bericht wurde weder gedruckt noch exportiert.",
       "printFailed": "Das Drucken ist fehlgeschlagen.",
       "writeFailed": "Die Datei konnte an diesem Speicherort nicht gespeichert werden.",
       "invalidFilter": "Dieses Filterkriterium kann nicht angewendet werden: Es ist ungültig oder nennt ein unbekanntes Feld.",
+      "invalidFileName": "Dieser Dateiname kann nicht verwendet werden: Er enthält ein Zeichen, das Windows in Namen nicht zulässt (: < > \" | ? *), endet mit einem Punkt oder Leerzeichen oder ist ein von Windows reservierter Name (CON, PRN, AUX, NUL, COM1, LPT1 …).",
+      "writeShare": "Eine Datei kann nicht ohne Dialog über eine administrative Freigabe (wie C$) oder über eine Freigabe dieses Computers geschrieben werden. Verwenden Sie den lokalen Pfad des Ordners oder eine Freigabe eines anderen Computers.",
+      "dbtExists": "Die Memodatei „{{detail}}“ existiert bereits neben dieser Datei und gehört nicht zu einer dBASE-Datei, die ersetzt wird. Wählen Sie einen anderen Dateinamen, oder verschieben oder benennen Sie diese Datei zuerst um.",
+      "tooManyColumns": "Dieses Blatt hat {{detail}} Spalten, eine Tabelle kann aber höchstens {{name}} Felder enthalten. Löschen Sie Spalten in der Quelle, und importieren Sie sie dann erneut.",
+      "tooManyFileColumns": "Diese Datei oder Tabelle hat {{detail}} Spalten, ein Import oder eine Verknüpfung nimmt aber höchstens {{name}} Felder auf. Löschen Sie Spalten in der Quelle, und versuchen Sie es erneut.",
       "tooManyFilters": "Ein Filter kann auf höchstens 20 Felder angewendet werden.",
       "unsupportedValue": "Nach diesem Wert kann nicht gefiltert werden: Es handelt sich um Binärdaten, die von einem anderen Tool gespeichert wurden.",
       "notFound_unknownSource": "Die Tabelle oder Abfrage „{{detail}}“ ist nicht vorhanden: Sie wurde möglicherweise umbenannt oder gelöscht.",
@@ -815,6 +993,9 @@
       "serverNotSupported_makeTable": "Tabellenerstellungsabfragen werden auf einer {{detail}}-Quelle nicht ausgeführt: Erstellen Sie die Tabelle auf dem Server und füllen Sie sie dann mit einer Anfügeabfrage.",
       "serverNotSupported_appendAutoNumber": "Eine Anfügeabfrage kann die AutoWert-Werte einer Tabelle auf einem Server ({{detail}}) nicht vorgeben. Entfernen Sie dieses Feld aus der Abfrage: Der Server nummeriert die neuen Datensätze.",
       "serverNotSupported_joinSave": "Die Dateneingabe über eine Abfrage mit mehreren Tabellen ist bei einer {{detail}}-Quelle noch nicht möglich.",
+      "serverNotSupported_updateJoin": "Eine Aktualisierung über eine Verknüpfung, die denselben Datensatz einer {{detail}}-Tabelle mit unterschiedlichen Werten erreicht, wird auf dem Server noch nicht ausgeführt: Sie würde eine falsche Summe schreiben.",
+      "serverNotSupported_updateTwoFiles": "Diese Abfrage ändert gleichzeitig Tabellen aus zwei verschiedenen Datenbankdateien; führen Sie für jede Datei eine eigene Abfrage aus.",
+      "serverNotSupported_noKey": "Die Servertabelle {{detail}} hat keinen Primärschlüssel: Ihre Zeilen können nicht von einer anderen Quelle aus geändert oder gelöscht werden.",
       "serverNotSupported_crosstab": "Kreuztabellenabfragen werden auf einer {{detail}}-Quelle noch nicht ausgeführt.",
       "serverNotSupported_passThrough": "Pass-Through-Abfragen sind auf einer {{detail}}-Quelle nicht verfügbar.",
       "serverNotSupported_topPercent": "TOP … PERCENT wird bei einer {{detail}}-Quelle noch nicht unterstützt.",
@@ -842,6 +1023,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "„{{name}}“ wurde nicht gefunden: Kein Formular, Bericht, keine Tabelle und keine Abfrage trägt diesen Namen.", "recursive": "„{{name}}“ enthält dieses Objekt: Es wird nicht erneut gezeichnet.", "unreadable": "„{{name}}“ kann nicht gelesen werden." },
     "newTableName": "Tabelle{{n}}",
     "defaultIdName": "ID",
     "grid": "Tabelle Felder",
@@ -868,6 +1050,30 @@
     "lossy_one": "{{count}} Zeile hat einen Wert, der durch diese Entwurfsänderung verloren geht oder verändert wird. Fortfahren?",
     "lossy_other": "{{count}} Zeilen haben Werte, die durch diese Entwurfsänderung verloren gehen oder verändert werden. Fortfahren?",
     "lossy": "{{count}} Zeilen haben Werte, die durch diese Entwurfsänderung verloren gehen oder verändert werden. Fortfahren?",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "Zum Beispiel:",
+    "lossyItem": "{{field}}, Datensatz {{row}}: „{{from}}“ → {{to}}",
+    "lossyEmpty": "(leer)",
+    "convertErrorsDone": "Verlorene oder geänderte Werte: {{count}}. Sie sind in der Tabelle „{{table}}“ aufgelistet.",
+    "textKeyTitle": "Textschlüssel",
+    "textKeyCollisions": "Diese Werte sind für Access derselbe Schlüssel (Groß-/Kleinschreibung, Akzente wie É und é, Leerzeichen am Ende, ß und ss werden nicht unterschieden):\n{{list}}\nSolange sie nicht korrigiert sind, vergleicht dieser Schlüssel Texte exakt. Danach kehrt die Regel beim nächsten Speichern des Entwurfs oder bei „Komprimieren und Reparieren“ von selbst zurück.",
+    "keyCollision": "Der Schlüssel kann nicht erstellt werden: Diese Werte sind für Access derselbe Schlüssel (Groß-/Kleinschreibung, Akzente wie É und é, Leerzeichen am Ende, ß und ss werden nicht unterschieden):\n{{list}}\nKorrigieren Sie sie zuerst.",
+    "convert": {
+      "table": "Konvertierungsfehler",
+      "error": "Fehler",
+      "field": "Feld",
+      "row": "Datensatz",
+      "value": "Wert",
+      "why": {
+        "unreadable": "Fehler bei der Typkonvertierung",
+        "range": "Wert außerhalb des Bereichs",
+        "rounded": "Wert gerundet",
+        "cut": "Wert abgeschnitten",
+        "yesNo": "Wert in Ja oder Nein geändert",
+        "zeroLength": "Leerer Text nicht zulässig",
+        "format": "Formatierung verloren"
+      }
+    },
     "required_one": "{{count}} Zeile hat keinen gültigen Wert für „{{field}}“.",
     "required_other": "{{count}} Zeilen haben keinen gültigen Wert für „{{field}}“.",
     "required": "{{count}} Zeilen haben keinen gültigen Wert für „{{field}}“.",
@@ -900,6 +1106,10 @@
     "tableErrors": "Tabelleneigenschaften: {{message}}",
     "tableProperties": "Tabelleneigenschaften",
     "tableDescription": "Beschreibung",
+    "tableOrderBy": "Sortieren nach",
+    "tableFilter": "Filter",
+    "tableOrderByOnLoad": "Beim Laden sortieren",
+    "tableFilterOnLoad": "Beim Laden filtern",
     "section": {
       "formHeader": "Formularkopf",
       "detail": "Detailbereich",
@@ -980,16 +1190,31 @@
       "remove": "Löschen",
       "add": "Neue Regel",
       "invalid": "Regel {{n}}: Der Ausdruck kann nicht gelesen werden.",
+      "incomplete": "Regel {{n}}: Geben Sie den Wert ein.",
+      "bar": {
+        "shortest": "Kürzester Balken",
+        "longest": "Längster Balken",
+        "only": "Nur Balken anzeigen",
+        "color": "Balkenfarbe",
+        "limit": { "auto": "Automatisch", "number": "Zahl", "percent": "Prozent" }
+      },
       "noColor": "Keine Farbe",
-"needOne": "Wählen Sie genau ein Textfeld oder Kombinationsfeld aus, um die bedingte Formatierung festzulegen.",
+      "enabled": "Aktiviert",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "multiple": "Mehrere Steuerelemente sind ausgewählt: Die angezeigten Regeln sind die von {{name}}; OK ersetzt die Regeln aller.",
+      "needOne": "Wählen Sie Textfelder oder Kombinationsfelder aus, um ihre bedingte Formatierung festzulegen.",
       "op": {
         "between": "Feldwert liegt zwischen",
+        "notBetween": "Feldwert ist nicht zwischen",
         "equal": "Feldwert ist gleich",
         "notEqual": "Feldwert ist ungleich",
         "greater": "Feldwert ist größer als",
         "less": "Feldwert ist kleiner als",
         "greaterEqual": "Feldwert ist größer oder gleich",
         "lessEqual": "Feldwert ist kleiner oder gleich",
+        "hasFocus": "Feld hat den Fokus",
+        "dataBar": "Mit anderen Datensätzen vergleichen",
         "expression": "Ausdruck ist"
       }
     }
@@ -1103,11 +1328,14 @@
     "nameDuplicate": "Ein anderes Feld hat bereits diesen Namen.",
     "noFields": "Die Tabelle muss mindestens ein Feld haben.",
     "autoNumberMultiple": "Eine Tabelle kann nur ein AutoWert-Feld haben.",
+    "tooManyFields": "Eine Tabelle kann höchstens 1.999 Felder haben.",
+    "tableDamaged": "ihre Definition kann nicht gelesen werden: Die Datei scheint beschädigt zu sein",
     "autoNumberNotPrimaryKey": "Ein AutoWert-Feld muss der einzige Primärschlüssel der Tabelle sein.",
     "shortTextSize": "Die Größe eines Felds vom Typ „Kurzer Text“ ist eine ganze Zahl von 1 bis 255.",
     "decimalPrecision": "Die Genauigkeit eines Decimal ist eine ganze Zahl von 1 bis 28, seine Skalierung eine ganze Zahl von 0 bis zur Genauigkeit.",
     "reservedFieldName": "Die Feldnamen rowid, oid und _rowid_ sind reserviert.",
     "invalidExpression": "der Ausdruck für {{prop}} ist ungültig oder verweist auf ein anderes Feld.",
+    "domainFunction": "Die Funktion „{{name}}“ ist im Gültigkeitsausdruck, im Standardwert oder im berechneten Feld nicht definiert.",
     "invalidMask": "das Eingabeformat ist ungültig.",
     "nameTooLong": "Ein Name hat höchstens 64 Zeichen.",
     "validationTextSize": "die Gültigkeitsmeldung hat höchstens 255 Zeichen.",
@@ -1115,6 +1343,7 @@
   },
   "fieldError": {
     "invalidNumber": "Dies ist keine gültige Zahl.",
+    "invalidYesNo": "Das ist kein gültiger Ja/Nein-Wert.",
     "outOfRange": "Der Wert liegt außerhalb des zulässigen Bereichs für dieses Feld.",
     "invalidDate": "Dies ist kein gültiges Datum.",
     "tooLong": "Der Text ist für dieses Feld zu lang.",
@@ -1131,7 +1360,9 @@
     "related_unnamed": "Dieser Datensatz hat verknüpfte Datensätze: Sein Schlüssel kann nicht geändert werden.",
     "tableRuleError": "Die Gültigkeitsregel der Tabelle „{{table}}“ konnte nicht berechnet werden.",
     "tableRule": "Ein oder mehrere Werte sind durch die Gültigkeitsregel „{{rule}}“ für „{{table}}“ nicht zulässig.",
-    "tableRule_short": "Ein oder mehrere Werte sind durch die Gültigkeitsregel für „{{table}}“ nicht zulässig."
+    "tableRule_short": "Ein oder mehrere Werte sind durch die Gültigkeitsregel für „{{table}}“ nicht zulässig.",
+    "macroRunaway": "Ein Datenmakro der Tabelle „{{table}}“ lief zu lange und wurde beendet. Es wurde nichts gespeichert.",
+    "macroFail": {"limit":"Für Datenmakros wurde ein Ressourcenlimit erreicht. Ursache kann ein Datenmakro sein, das sich selbst rekursiv aufruft. Mit Updated(<Feld>) lässt sich feststellen, welche Felder eines Datensatzes geändert wurden, um rekursive Aufrufe zu vermeiden.","notInEvent":"Die Aktion kann in diesem Ereignis nicht ausgeführt werden.","queryNotFound":"Das Datenmakro konnte eine Abfrage nicht ausführen, weil ein Name nicht gefunden wurde.","cannotModify":"Das Datenmakro kann diesen Datensatz jetzt nicht ändern."}
   },
   "datasheet": {
     "more": { "rowHeight": "Zeilenhöhe…", "columnWidth": "Feldbreite…", "rowHeightLabel": "Zeilenhöhe (Punkt):", "columnWidthLabel": "Spaltenbreite:", "standardHeight": "Standardhöhe", "standardWidth": "Standardbreite", "bestFit": "Anpassen", "hide": "Felder ausblenden", "unhide": "Felder einblenden…", "freeze": "Felder fixieren", "unfreeze": "Fixierung aller Felder aufheben", "unhideTitle": "Spalten einblenden" },
@@ -1165,8 +1396,64 @@
     "spellDone": "Die Rechtschreibprüfung ist abgeschlossen.",
     "spellUnavailable": "Für die Sprache der Benutzeroberfläche ist kein Rechtschreibwörterbuch verfügbar. Es wird beim ersten Mal heruntergeladen, wofür eine Internetverbindung nötig ist.",
     "pasteOneRow": "Das Einfügen ist auf jeweils eine Zeile beschränkt.",
+    "paste": {
+      "about_one": "Es wird {{count}} Datensatz eingefügt.",
+      "about_other": "Es werden {{count}} Datensätze eingefügt.",
+      "summary": "Eingefügte Datensätze: {{count}}. Abgelehnte Datensätze: {{failed}}. Die folgenden Zeilen konnten nicht eingefügt werden.",
+      "errorsTitle": "Einfügefehler",
+      "colRow": "Zeile",
+      "colField": "Feld",
+      "colReason": "Grund",
+      "nothing": "Keiner der eingefügten Werte kann in die Felder hier geschrieben werden.",
+      "noRecord": "Dieser Datensatz kann hier nicht geändert werden (er hat keinen Schlüsseldatensatz).",
+      "deleted": "Der Datensatz wurde von einem anderen Benutzer gelöscht.",
+      "changed": "Der Datensatz wurde von einem anderen Benutzer geändert.",
+      "progress": "Einfügen… {{done}} von {{total}}",
+      "webLimit": "Im Browser ist das Einfügen auf {{count}} Datensätze gleichzeitig beschränkt: der Server wird für jeden Datensatz gefragt. Es wurde nichts eingefügt.",
+      "undoTitle": "Einfügen rückgängig",
+      "undoSummary": "Zurückgesetzte Datensätze: {{count}}. Unverändert gelassene Datensätze: {{failed}}. Sie wurden seit dem Einfügen geändert oder gelöscht (Datensatzverweis in der ersten Spalte):",
+      "undoRefused": "Der Datensatz lehnt die alten Werte ab.",
+      "undoGone": "Seit dem Einfügen gelöscht.",
+      "undoEdited": "Seit dem Einfügen geändert.",
+      "ignored": "Diese Spalte kann nicht geschrieben werden (AutoWert, berechnet, Anlage oder mehrwertig): die eingefügten Werte wurden nicht verwendet."
+    },
     "discardTitle": "Datensatz kann nicht gespeichert werden",
     "saveTableLayout": "Möchten Sie die Änderungen am Layout der Tabelle „{{name}}“ speichern?",
+    "clickToAdd": "Zum Hinzufügen klicken",
+    "clickToAddLookup": "Nachschlagen und Beziehung",
+    "clickToAddValue": "Geben Sie den Wert für das neue Feld ein (sein Typ wird daraus abgeleitet)",
+    "clickToAddPaste": "Als Felder einfügen",
+    "filterForm": {
+      "title": "Filtern nach Formular",
+      "advancedTitle": "Spezialfilter/-sortierung",
+      "lookFor": "Suchen nach",
+      "or": "Oder",
+      "apply": "Filter anwenden",
+      "clearGrid": "Raster löschen",
+      "deleteTab": "Registerkarte löschen",
+      "subTooMany": "Mehr als {{count}} Datensätze des Unterformulars „{{name}}“ passen: Schränken Sie seine Kriterien ein.",
+      "tabName": "{{source}}: Filter{{n}}",
+      "subLink": "Das Unterformular „{{name}}“ ist über mehrere Felder verknüpft: Seine Kriterien können dieses Formular nicht filtern.",
+      "loadFromQuery": "Aus Abfrage laden",
+      "closeView": "Schließen",
+      "loadRefused": "Die Abfrage „{{name}}“ enthält keinen Filter, den dieses Raster aufnehmen kann (Summen, Verknüpfungen oder andere Quelle).",
+      "badGrid": "Ein Kriterium des Rasters ist nicht lesbar: Korrigieren Sie es zuerst.",
+      "noQueries": "Keine Abfrage dieser Quelle kann geladen werden.",
+      "saveAsQuery": "Als Abfrage speichern",
+      "field": "Feld",
+      "sort": "Sortierung",
+      "sortAsc": "Aufsteigend",
+      "sortDesc": "Absteigend",
+      "criteria": "Kriterien",
+      "badCriterion": "Das Kriterium von „{{field}}“ kann nicht gelesen werden: {{message}}",
+      "noSource": "Diese Quelle hat keinen Namen, auf dem eine Abfrage aufgebaut werden könnte.",
+      "menu": {
+        "byForm": "Filtern nach Formular",
+        "applyFilter": "Filter/Sortierung anwenden",
+        "advanced": "Spezialfilter/-sortierung...",
+        "saveAsQuery": "Als Abfrage speichern..."
+      }
+    },
     "saveQueryLayout": "Möchten Sie die Änderungen am Layout der Abfrage „{{name}}“ speichern?",
     "discard": "Der in „{{name}}“ bearbeitete Datensatz kann nicht gespeichert werden. Änderungen verwerfen?",
     "shapeChanged": "Die Struktur von „{{name}}“ hat sich geändert: Der bearbeitete Datensatz kann nicht gespeichert werden und wird verworfen.",
@@ -1182,6 +1469,7 @@
       "next": "Nächster Datensatz",
       "last": "Letzter Datensatz",
       "new": "Neuer Datensatz",
+      "newHint": "Neu",
       "current": "Aktuelle Datensatznummer",
       "of": "von",
       "position": "Datensatz {{current}} von {{count}}",
@@ -1321,7 +1609,9 @@
       "date": "Datum und Uhrzeit",
       "logic": "Logik",
       "conversion": "Konvertierung",
-      "aggregate": "Aggregat"
+      "finance": "Finanzen",
+      "aggregate": "Aggregat",
+      "domain": "Domänenaggregat"
     },
     "error": {
       "unexpectedToken": "Unerwartetes Element im Ausdruck.",
@@ -1331,6 +1621,7 @@
       "badDate": "Ungültiges Datum zwischen #-Zeichen.",
       "badNumber": "Ungültige Zahl.",
       "unknownFunction": "Unbekannte Funktion.",
+      "unknownFunctionNamed": "Unbekannte Funktion: {{name}}.",
       "pythonNotAllowed": "Die Python-Funktion {{name}} kann hier nicht verwendet werden: Abfragen, Filter und Tabellenregeln werden von der Datenengine berechnet.",
       "contentDisabled": "Python-Code ist gesperrt, bis der Inhalt aktiviert wird.",
       "pythonError": "Python-Fehler: {{detail}}",
@@ -1416,7 +1707,70 @@
       "StDev": "Gibt die Standardabweichung der Werte in der Gruppe zurück (Stichprobe).",
       "StDevP": "Gibt die Standardabweichung der Werte in der Gruppe zurück (Grundgesamtheit).",
       "Var": "Gibt die Varianz der Werte in der Gruppe zurück (Stichprobe).",
-      "VarP": "Gibt die Varianz der Werte in der Gruppe zurück (Grundgesamtheit)."
+      "VarP": "Gibt die Varianz der Werte in der Gruppe zurück (Grundgesamtheit).",
+      "DLookup": "Gibt den Wert eines Felds aus dem ersten Datensatz einer Tabelle oder Abfrage zurück, der das Kriterium erfüllt.",
+      "DCount": "Zählt die Datensätze einer Tabelle oder Abfrage, die das Kriterium erfüllen.",
+      "DSum": "Gibt die Summe der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DAvg": "Gibt den Mittelwert der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DMin": "Gibt den kleinsten Wert eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DMax": "Gibt den größten Wert eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DFirst": "Gibt den Wert eines Felds aus dem ersten Datensatz einer Tabelle oder Abfrage zurück, der das Kriterium erfüllt.",
+      "DLast": "Gibt den Wert eines Felds aus dem letzten Datensatz einer Tabelle oder Abfrage zurück, der das Kriterium erfüllt.",
+      "DStDev": "Gibt die Standardabweichung (Stichprobe) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DStDevP": "Gibt die Standardabweichung (Grundgesamtheit) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DVar": "Gibt die Varianz (Stichprobe) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "DVarP": "Gibt die Varianz (Grundgesamtheit) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "IsEmpty": "Gibt an, ob der Wert Empty ist (kein Wert angegeben).",
+      "IsError": "Gibt an, ob der Wert ein Fehlerwert ist.",
+      "IsMissing": "Gibt an, ob ein optionales Argument weggelassen wurde.",
+      "IsObject": "Gibt an, ob der Wert ein Objekt ist.",
+      "Switch": "Gibt den Wert zur ersten wahren Bedingung zurück, oder Null, wenn keine wahr ist.",
+      "Choose": "Gibt das Element an der angegebenen Position einer Auswahlliste zurück, oder Null, wenn dort keines ist.",
+      "InStrRev": "Gibt die Position eines Textes in einem anderen zurück, vom Ende her gesucht.",
+      "StrReverse": "Kehrt die Zeichen eines Textes um.",
+      "StrConv": "Wandelt einen Text in Groß-, Kleinbuchstaben oder Eigennamen-Schreibung (erster Buchstabe jedes Wortes groß) um.",
+      "Chr": "Gibt das Zeichen zu einem Code (0 bis 255) zurück.",
+      "ChrW": "Gibt das Unicode-Zeichen zu einem Code zurück.",
+      "Asc": "Gibt den Code des ersten Zeichens eines Textes zurück.",
+      "AscB": "Gibt das erste Byte eines Textes zurück.",
+      "AscW": "Gibt den Unicode-Code des ersten Zeichens eines Textes zurück.",
+      "Hex": "Gibt eine Zahl in hexadezimaler Schreibweise zurück.",
+      "Oct": "Gibt eine Zahl in oktaler Schreibweise zurück.",
+      "LenB": "Gibt die Anzahl der Bytes eines Textes zurück.",
+      "Partition": "Gibt an, in welchen Bereich einer Reihe eine Zahl fällt, als Text (z. B. \" 10: 19\").",
+      "FormatNumber": "Formatiert eine Zahl mit einer festen Anzahl von Dezimalstellen.",
+      "FormatCurrency": "Formatiert eine Zahl als Geldbetrag.",
+      "FormatPercent": "Formatiert eine Zahl als Prozentwert (mit 100 multipliziert, mit %-Zeichen).",
+      "FormatDateTime": "Formatiert ein Datum oder eine Uhrzeit in einer der Standardformen der Region (allgemein, langes Datum, kurzes Datum, lange Zeit, kurze Zeit).",
+      "Exp": "Gibt e potenziert mit einer Zahl zurück.",
+      "Log": "Gibt den natürlichen Logarithmus einer Zahl zurück.",
+      "Sin": "Gibt den Sinus eines Winkels im Bogenmaß zurück.",
+      "Cos": "Gibt den Kosinus eines Winkels im Bogenmaß zurück.",
+      "Tan": "Gibt den Tangens eines Winkels im Bogenmaß zurück.",
+      "Atn": "Gibt den Arkustangens einer Zahl als Winkel im Bogenmaß zurück.",
+      "Rnd": "Gibt eine Zufallszahl zwischen 0 und 1 zurück.",
+      "CSng": "Wandelt einen Wert in eine Zahl einfacher Genauigkeit um.",
+      "CByte": "Wandelt einen Wert in ein Byte (0 bis 255) um.",
+      "CVar": "Wandelt einen Wert in einen Variant um.",
+      "TypeName": "Gibt den Namen des Typs eines Wertes zurück (Long, Double, String, Date, Null ...).",
+      "RGB": "Gibt eine Farbnummer aus Rot-, Grün- und Blauanteil (0 bis 255) zurück.",
+      "QBColor": "Gibt die Farbnummer einer der 16 QuickBasic-Farben (0 bis 15) zurück.",
+      "VarType": "Gibt eine Zahl zurück, die den Typ eines Wertes angibt (3 Long, 5 Double, 8 String, 7 Date, 1 Null ...).",
+      "DateValue": "Gibt den Datumsteil eines Textes zurück, der ein Datum ist.",
+      "TimeValue": "Gibt den Zeitteil eines Textes zurück, der eine Uhrzeit ist.",
+      "Timer": "Gibt die Anzahl der Sekunden seit Mitternacht zurück.",
+      "MonthName": "Gibt den Namen eines Monats (1 bis 12) zurück, ausgeschrieben oder abgekürzt.",
+      "WeekdayName": "Gibt den Namen eines Wochentags zurück, ausgeschrieben oder abgekürzt.",
+      "Pmt": "Gibt die Zahlung für ein Darlehen oder eine Annuität bei konstantem Zinssatz zurück.",
+      "IPmt": "Gibt den Zinsanteil einer Zahlung für ein Darlehen oder eine Annuität zurück.",
+      "PPmt": "Gibt den Tilgungsanteil einer Zahlung für ein Darlehen oder eine Annuität zurück.",
+      "NPer": "Gibt die Anzahl der Perioden eines Darlehens oder einer Annuität zurück.",
+      "Rate": "Gibt den Zinssatz pro Periode eines Darlehens oder einer Annuität zurück.",
+      "FV": "Gibt den zukünftigen Wert einer Annuität bei konstantem Zinssatz zurück.",
+      "PV": "Gibt den Barwert einer Annuität bei konstantem Zinssatz zurück.",
+      "SLN": "Gibt die lineare Abschreibung eines Wirtschaftsguts für eine Periode zurück.",
+      "SYD": "Gibt die arithmetisch-degressive Abschreibung eines Wirtschaftsguts für eine Periode zurück.",
+      "DDB": "Gibt die degressive Abschreibung eines Wirtschaftsguts für eine Periode zurück."
     },
     "args": {
       "IIf": [
@@ -1472,11 +1826,17 @@
         "start",
         "text1",
         "text2"
+,
+        "vergleich"
       ],
       "Replace": [
         "ausdruck",
         "suchen",
         "ersetzen"
+,
+        "start",
+        "anzahl",
+        "vergleich"
       ],
       "Space": [
         "anzahl"
@@ -1493,6 +1853,9 @@
       "Format": [
         "ausdruck",
         "format"
+,
+        "ersterwochentag",
+        "ersterkalenderwoche"
       ],
       "Round": [
         "zahl",
@@ -1574,10 +1937,16 @@
         "intervall",
         "datum1",
         "datum2"
+,
+        "ersterwochentag",
+        "ersterkalenderwoche"
       ],
       "DatePart": [
         "intervall",
         "datum"
+,
+        "ersterwochentag",
+        "ersterkalenderwoche"
       ],
       "DateSerial": [
         "jahr",
@@ -1621,6 +1990,288 @@
       ],
       "VarP": [
         "ausdruck"
+      ],
+      "DLookup": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DCount": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DSum": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DAvg": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DMin": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DMax": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DFirst": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DLast": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DStDev": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DStDevP": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DVar": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "DVarP": [
+        "Ausdruck",
+        "Domäne",
+        "Kriterien"
+      ],
+      "IsEmpty": [
+        "wert"
+      ],
+      "IsError": [
+        "wert"
+      ],
+      "IsMissing": [
+        "argument"
+      ],
+      "IsObject": [
+        "wert"
+      ],
+      "Switch": [
+        "bedingung",
+        "wert",
+        "bedingung",
+        "wert"
+      ],
+      "Choose": [
+        "index",
+        "auswahl",
+        "auswahl"
+      ],
+      "InStrRev": [
+        "text",
+        "suchen",
+        "start",
+        "vergleich"
+      ],
+      "StrReverse": [
+        "text"
+      ],
+      "StrConv": [
+        "text",
+        "konvertierung",
+        "sprache"
+      ],
+      "Chr": [
+        "code"
+      ],
+      "ChrW": [
+        "code"
+      ],
+      "Asc": [
+        "text"
+      ],
+      "AscB": [
+        "text"
+      ],
+      "AscW": [
+        "text"
+      ],
+      "Hex": [
+        "zahl"
+      ],
+      "Oct": [
+        "zahl"
+      ],
+      "LenB": [
+        "text"
+      ],
+      "Partition": [
+        "zahl",
+        "start",
+        "ende",
+        "intervall"
+      ],
+      "FormatNumber": [
+        "ausdruck",
+        "anzahldezimalstellen",
+        "führendenull",
+        "klammern",
+        "gruppierung"
+      ],
+      "FormatCurrency": [
+        "ausdruck",
+        "anzahldezimalstellen",
+        "führendenull",
+        "klammern",
+        "gruppierung"
+      ],
+      "FormatPercent": [
+        "ausdruck",
+        "anzahldezimalstellen",
+        "führendenull",
+        "klammern",
+        "gruppierung"
+      ],
+      "FormatDateTime": [
+        "datum",
+        "format"
+      ],
+      "Exp": [
+        "zahl"
+      ],
+      "Log": [
+        "zahl"
+      ],
+      "Sin": [
+        "zahl"
+      ],
+      "Cos": [
+        "zahl"
+      ],
+      "Tan": [
+        "zahl"
+      ],
+      "Atn": [
+        "zahl"
+      ],
+      "Rnd": [
+        "zahl"
+      ],
+      "CSng": [
+        "ausdruck"
+      ],
+      "CByte": [
+        "ausdruck"
+      ],
+      "CVar": [
+        "ausdruck"
+      ],
+      "TypeName": [
+        "wert"
+      ],
+      "RGB": [
+        "rot",
+        "grün",
+        "blau"
+      ],
+      "QBColor": [
+        "farbe"
+      ],
+      "VarType": [
+        "wert"
+      ],
+      "DateValue": [
+        "datum"
+      ],
+      "TimeValue": [
+        "zeit"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "monat",
+        "abkürzen"
+      ],
+      "WeekdayName": [
+        "wochentag",
+        "abkürzen",
+        "ersterwochentag"
+      ],
+      "Pmt": [
+        "zinssatz",
+        "zzr",
+        "bw",
+        "zw",
+        "typ"
+      ],
+      "IPmt": [
+        "zinssatz",
+        "zr",
+        "zzr",
+        "bw",
+        "zw",
+        "typ"
+      ],
+      "PPmt": [
+        "zinssatz",
+        "zr",
+        "zzr",
+        "bw",
+        "zw",
+        "typ"
+      ],
+      "NPer": [
+        "zinssatz",
+        "rmz",
+        "bw",
+        "zw",
+        "typ"
+      ],
+      "Rate": [
+        "zzr",
+        "rmz",
+        "bw",
+        "zw",
+        "typ",
+        "schätzwert"
+      ],
+      "FV": [
+        "zinssatz",
+        "zzr",
+        "rmz",
+        "bw",
+        "typ"
+      ],
+      "PV": [
+        "zinssatz",
+        "zzr",
+        "rmz",
+        "zw",
+        "typ"
+      ],
+      "SLN": [
+        "anschaffungswert",
+        "restwert",
+        "nutzungsdauer"
+      ],
+      "SYD": [
+        "anschaffungswert",
+        "restwert",
+        "nutzungsdauer",
+        "periode"
+      ],
+      "DDB": [
+        "anschaffungswert",
+        "restwert",
+        "nutzungsdauer",
+        "periode",
+        "faktor"
       ]
     }
   },
@@ -1728,6 +2379,8 @@
       "errors_other": "{{count}} Fehler: Details stehen in der Tabelle {{table}}.",
       "errors": "{{count}} Fehler: Details stehen in der Tabelle {{table}}.",
       "noErrors": "Keine Fehler.",
+      "changed": "Leer gelassene oder gekürzte Werte: {{count}}.",
+      "read": "Gelesene Zeilen: {{read}}, abgelehnt: {{refused}}.",
       "linked": "Verknüpfte Tabelle {{name}} erstellt."
     },
     "button": {
@@ -1746,7 +2399,8 @@
         "auto": "Automatische Erkennung",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252 (Westeuropäisch)",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "Datums-, Zeit- und Zahlenangaben",
       "dateOrder": "Datumsreihenfolge",
@@ -1770,14 +2424,14 @@
       "delete": "Löschen",
       "noSpecs": "In dieser Datenbank ist keine Spezifikation gespeichert.",
       "specList": "Gespeicherte Spezifikationen",
-      "saved": "Spezifikation „{{name}}“ gespeichert.",
       "thousandsSep": "Tausendertrennzeichen"
     },
     "error": {
       "excelUnsupported": "Diese Datei ist keine lesbare Excel-Arbeitsmappe (.xlsx oder .xlsm).",
       "xmlUnsupported": "Diese Datei ist keine XML-Datendatei, die BaseCraft lesen kann (ein Stammelement mit wiederholten Datensatzelementen, jeweils mit einfachen Feldelementen; höchstens 100 MB; keine DTD).",
+      "excelBeyondLimits": "Diese Arbeitsmappe enthält mehr, als Excel selbst zulässt (eine Zelle mit weit mehr als 32.767 Zeichen, weit mehr als 1.048.576 Zeilen oder 16.384 Spalten): Sie kann nicht importiert werden.",
       "fileTooLarge": "Diese Arbeitsmappe ist größer als 100 MB.",
-      "linkTooLarge": "Diese Datei ist größer als 100 MB und kann nicht verknüpft werden.",
+      "linkTooLarge": "Diese Datei ist größer als 100 MB und kann nicht verknüpft werden. Sie können sie stattdessen in eine Tabelle importieren.",
       "noFile": "Geben Sie die zu importierende Datei an.",
       "fileNotFound": "Die Datei wurde nicht gefunden oder kann nicht gelesen werden.",
       "noTable": "Wählen Sie die Tabelle aus, die die Datensätze aufnimmt.",
@@ -1803,6 +2457,8 @@
     "filterAll": "Alle Dateien",
     "log": {
       "unclosed": "Nicht geschlossenes Texterkennungszeichen: Die Zeile wurde mit dem Zeichen als Text gelesen",
+      "emptied": "Der Wert wurde leer gelassen.",
+      "nullToNo": "Leere Werte als Nein gespeichert (ein Ja/Nein-Feld kann kein Null enthalten): {{count}}.",
       "truncated": "Feld abgeschnitten"
     }
   },
@@ -1869,6 +2525,15 @@
     "CanShrink": "Verkleinerbar",
     "KeepTogether": "Zusammenhalten",
     "RepeatSection": "Bereich wiederholen",
+    "RunningSum": "Laufende Summe",
+    "HideDuplicates": "Duplikate ausblenden",
+    "PageHeader": "Seitenkopf",
+    "PageFooter": "Seitenfuß",
+    "NewRowOrCol": "Neue Zeile oder Spalte",
+    "GrpKeepTogether": "Gruppe zusammenhalten",
+    "Filter": "Filter",
+    "FilterOnLoad": "Filter beim Laden",
+    "OrderByOnLoad": "Sortierung beim Laden",
     "ForceNewPage": "Seitenumbruch",
     "RecordSource": "Datensatzquelle",
     "AllowAdditions": "Anfügen zulassen",
@@ -1886,6 +2551,7 @@
     "ControlSource": "Steuerelementinhalt",
     "RowSourceType": "Herkunftstyp",
     "RowSource": "Datensatzherkunft",
+    "InheritValueList": "Wertliste erben",
     "BoundColumn": "Gebundene Spalte",
     "LimitToList": "Nur Listeneinträge",
     "DefaultValue": "Standardwert",
@@ -1924,7 +2590,9 @@
     "NavigationTargets": "Navigationsziele",
     "Pages": "Seiten",
     "Name": "Name",
+    "PageIndex": "Seitenindex",
     "Tag": "Marke",
+    "LabelName": "Bezeichnungsfeldname",
     "TabStop": "In Reihenfolge",
     "TabIndex": "Reihenfolgenposition",
     "ControlTipText": "SteuerelementTip-Text",
@@ -1950,9 +2618,45 @@
     "AfterDelConfirm": "Nach Löschbestätigung",
     "OnNotInList": "Bei Nicht in Liste",
     "OnKeyDown": "Bei Taste Ab",
+    "MultiSelect": "Mehrfachauswahl",
+    "HyperlinkSubAddress": "Hyperlink-Unteradresse",
+    "Moveable": "Verschiebbar",
+    "FitToScreen": "An Bildschirm anpassen",
+    "NavigationCaption": "Navigationsbeschriftung",
+    "DividingLines": "Trennlinien",
+    "SeparatorCharacters": "Trennzeichen",
+    "TripleState": "Dreifacher Status",
+    "OnFilter": "Bei Filter",
+    "Style": "Stil",
+    "MultiRow": "Mehrere Zeilen",
+    "TabFixedWidth": "Feste Registerbreite",
+    "TabFixedHeight": "Feste Registerhöhe",
+    "RecordsetType": "Recordsettyp",
+    "KeyPreview": "Tastenvorschau",
+    "TimerInterval": "Zeitgeberintervall",
+    "OnTimer": "Bei Zeitgeber",
+    "OnResize": "Bei Größenänderung",
+    "OnUnload": "Beim Entladen",
+    "OnActivate": "Bei Aktivierung",
+    "OnDeactivate": "Bei Deaktivierung",
+    "OnApplyFilter": "Bei Filteranwendung",
+    "OnKeyUp": "Bei Taste Auf",
+    "OnKeyPress": "Bei Taste",
+    "OnMouseDown": "Bei Maustaste Ab",
+    "OnMouseUp": "Bei Maustaste Auf",
+    "OnMouseMove": "Bei Mausbewegung",
+    "OnMouseWheel": "Bei Mausrad",
+    "OnUndo": "Bei Rückgängig",
+    "ListRows": "Zeilenanzahl",
+    "ListWidth": "Listenbreite",
+    "AutoExpand": "Automatisch erweitern",
+    "AutoTab": "Automatischer Tabulator",
     "OnNoData": "Bei Ohne Daten",
     "OnFormat": "Beim Formatieren",
     "OnPrint": "Beim Drucken",
+    "OnPage": "Bei Seite",
+    "OnRetreat": "Beim Zurückgehen",
+    "OnError": "Bei Fehler",
     "HasTitle": "Hat Titel",
     "ChartTitle": "Diagrammtitel",
     "HasLegend": "Hat Legende",
@@ -1963,6 +2667,7 @@
     "AxisSecTitle": "Titel der sekundären Werteachse",
     "ChartType": "Diagrammtyp",
     "ChartSource": "Datenquelle",
+    "MultiValues": "Mehrfachwerte (Tabelle)",
     "ChartAxis": "Achse (Rubriken)",
     "ChartDateGroup": "Datumsgruppierung",
     "ChartLegend": "Legende (Reihen)",
@@ -1998,6 +2703,13 @@
     "AxisSecFontColor": "Schriftfarbe der sekundären Werteachse",
     "AxisFontSize": "Schriftgröße der Werteachse",
     "AxisSecFontSize": "Schriftgröße der sekundären Werteachse",
+    "ChartGridlines": "Gitternetzlinien",
+    "ChartSort": "Sortierung der Kategorien",
+    "ChartTop": "Nur erste Kategorien (0 = alle)",
+    "LegendFontName": "Schriftart der Legende",
+    "AxisXFontName": "Schriftart der horizontalen Achse",
+    "AxisFontName": "Schriftart der Werteachse",
+    "AxisSecFontName": "Schriftart der sekundären Werteachse",
     "DoughnutHoleSize": "Lochgröße des Rings (%)",
     "BubbleMaxSize": "Größte Blase (px)",
     "WaterfallIncreaseColor": "Farbe der Zunahmen im Wasserfall",
@@ -2016,9 +2728,13 @@
     "MinMaxButtons": {"none": "Keine", "min": "Min vorhanden", "max": "Max vorhanden", "both": "Beide vorhanden"},
     "ScrollBars": {"neither": "Nein", "horizontal": "Nur horizontal", "vertical": "Nur vertikal", "both": "In beide Richtungen"},
     "Cycle": {"allRecords": "Alle Datensätze", "currentRecord": "Aktueller Datensatz", "currentPage": "Aktuelle Seite"},
+    "MultiSelect": {"none": "Keine", "simple": "Einfach", "extended": "Erweitert"},
+    "Style": {"tabs": "Register", "buttons": "Schaltflächen", "none": "Keine"},
+    "RecordsetType": {"dynaset": "Dynaset", "dynasetInconsistent": "Dynaset (inkonsistente Aktualisierungen)", "snapshot": "Snapshot"},
     "LegendPosition": {"top": "Oben", "bottom": "Unten", "left": "Links", "right": "Rechts"},
     "ChartType": {"columnClustered": "Gruppierte Säulen", "columnStacked": "Säulen, gestapelt", "columnStacked100": "Säulen, 100 % gestapelt", "barClustered": "Gruppierte Balken", "barStacked": "Balken, gestapelt", "barStacked100": "Balken, 100 % gestapelt", "line": "Linie", "lineStacked": "Linie, gestapelt", "lineStacked100": "Linie, 100 % gestapelt", "area": "Fläche, gruppiert", "areaStacked": "Fläche, gestapelt", "areaStacked100": "Fläche, 100 % gestapelt", "pie": "Kreis", "radar": "Netz", "radarFilled": "Gefülltes Netz", "combo": "Verbund", "doughnut": "Ringdiagramm", "arc": "Bogen", "scatter": "Punkt (XY)", "bubble": "Blase", "boxWhisker": "Kastengrafik", "funnel": "Trichter", "pareto": "Pareto", "waterfall": "Wasserfall", "wordCloud": "Wortwolke"},
     "ChartDateGroup": {"none": "Keine", "year": "Jahr", "quarter": "Quartal", "month": "Monat", "day": "Tag"},
+    "ChartSort": {"none": "Wie von der Quelle geliefert", "valueDesc": "Wert, größte zuerst", "valueAsc": "Wert, kleinste zuerst", "nameAsc": "Name, A bis Z", "nameDesc": "Name, Z bis A"},
     "ChartBackStyle": {"normal": "Standard", "transparent": "Transparent"},
     "ChartBorderStyle": {"transparent": "Transparent", "solid": "Durchgezogen", "dashed": "Striche", "dotted": "Punkte"},
     "AxisRange": {"auto": "Automatisch", "manual": "Manuell"},
@@ -2073,6 +2789,33 @@
       "before": "Vor Bereich",
       "after": "Nach Bereich",
       "beforeAndAfter": "Vor und nach Bereich"
+    },
+    "NewRowOrCol": {
+      "none": "Keine",
+      "before": "Vor Bereich",
+      "after": "Nach Bereich",
+      "beforeAndAfter": "Vor und nach Bereich"
+    },
+    "RunningSum": {
+      "no": "Nein",
+      "overGroup": "Über Gruppe",
+      "overAll": "Über alles"
+    },
+    "PageHeader": {
+      "allPages": "Alle Seiten",
+      "notWithReportHeader": "Nicht mit Berichtskopf",
+      "notWithReportFooter": "Nicht mit Berichtsfuß",
+      "notWithBoth": "Nicht mit Berichtskopf/-fuß"
+    },
+    "PageFooter": {
+      "allPages": "Alle Seiten",
+      "notWithReportHeader": "Nicht mit Berichtskopf",
+      "notWithReportFooter": "Nicht mit Berichtsfuß",
+      "notWithBoth": "Nicht mit Berichtskopf/-fuß"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "Pro Spalte",
+      "perPage": "Pro Seite"
     },
     "RowSourceType": {
       "tableQuery": "Tabelle/Abfrage",
@@ -2175,7 +2918,7 @@
       "groupingInvalid": "Die Gruppierung nach „{{detail}}“ ist ungültig.",
       "widthExceedsPage": "Der Bericht ist breiter als der bedruckbare Bereich der Seite.",
       "glyphMissing": "Das Zeichen „{{detail}}“ fehlt in der Schriftart.",
-      "fontNotPortable": "Die Schriftart „{{detail}}“ ist nicht eingebettet: Text wird in Liberation Sans gemessen und gedruckt.",
+      "fontNotPortable": "Die Schriftart „{{detail}}“ gehört nicht zu BaseCraft: Wo sie installiert ist, wird sie verwendet, auf jedem anderen Computer ersetzt sie eine ähnliche mitgelieferte Schriftart.",
       "unsupportedControl": "Diese Art von Steuerelement wird nicht gedruckt.",
       "pictureMissing": "Das freigegebene Bild „{{detail}}“ ist nicht mehr in der Galerie: das Bild wird weder angezeigt noch gedruckt.",
       "subreportMissing": "Der Unterbericht „{{detail}}“ wurde nicht gefunden oder kann nicht gelesen werden.",
@@ -2189,6 +2932,9 @@
     "error": "#Fehler",
     "name": "#Name?",
     "invalidDefinition": "Die Definition dieses Berichts ist ungültig:",
+    "unknownWhereField": "Die Bedingung „{{where}}“ nennt ein Feld, das dieser Bericht nicht hat: {{field}}.",
+    "badWhere": "Die Bedingung „{{where}}“ kann nicht gelesen werden.",
+    "failedWith": "{{message}}",
     "pdfSaved": "Die PDF-Datei wurde gespeichert.",
     "pdfFilter": "PDF-Dateien",
     "paper": {
@@ -2279,7 +3025,8 @@
     "pageSize": {
       "a4": "A4 (21 × 29,7 cm)"
     },
-    "perView": "{{count}} Seiten",
+    "perView_one": "{{count}} Seite",
+    "perView_other": "{{count}} Seiten",
     "sourceError": "Die Datensatzherkunft „{{name}}“ kann nicht gelesen werden: {{message}}",
     "unbound": "Ungebunden",
     "grouping": {
@@ -2412,7 +3159,7 @@
       "readOnly": "Die Datenbank ist schreibgeschützt geöffnet.",
       "nameExists": "Eine Beziehung hat bereits diesen Namen.",
       "nameInvalid": "Dieser Beziehungsname ist ungültig.",
-      "sameTable": "Eine Beziehung verknüpft zwei verschiedene Tabellen.",
+      "rewrite": "Zu überschreibende Werte: {{count}} Text(e) von „{{child}}“ sind der Schlüssel von „{{parent}}“ in anderer Schreibweise (Groß-/Kleinschreibung, Akzente, Leerzeichen am Ende). Sie werden wie in „{{parent}}“ geschrieben. Klicken Sie zur Bestätigung erneut auf Speichern.",
       "external": "Die Tabelle „{{table}}“ wurde außerhalb von BaseCraft geändert; ihre Beziehungen können hier nicht geändert werden.",
       "violations_one": "Die referenzielle Integrität kann nicht erzwungen werden: 1 Datensatz aus „{{child}}“ hat keinen passenden Datensatz in „{{parent}}“.",
       "violations_other": "Die referenzielle Integrität kann nicht erzwungen werden: {{count}} Datensätze aus „{{child}}“ haben keinen passenden Datensatz in „{{parent}}“.",
@@ -2458,6 +3205,7 @@
     "multiple": "Mehrfachauswahl",
     "section": "Abschnitt",
     "kind": {
+      "page": "Seite",
       "label": "Bezeichnung",
       "textBox": "Textfeld",
       "checkBox": "Kontrollkästchen",
@@ -2526,7 +3274,7 @@
     "saveFirstTitle": "Formular speichern",
     "saveFirst": "Möchten Sie die Änderungen am Formular „{{name}}“ speichern?",
     "saveLayout": "Möchten Sie die Änderungen am Layout des Formulars „{{name}}“ speichern?",
-    "mustSaveFirst": "Sie müssen das Formular „{{name}}“ zuerst speichern. Jetzt speichern?",
+    "saveViewDesign": "Möchten Sie die Änderungen am Entwurf des Formulars „{{name}}“ speichern?",
     "sourceError": "Datensatzherkunft „{{name}}“: {{message}}",
     "tabOrder": {
       "up": "Nach oben",
@@ -2540,6 +3288,7 @@
       "pageMenu": "Registerseite"
     },
     "headerFooterConfirm": "Formularkopf und -fuß löschen? Die darin enthaltenen Steuerelemente werden gelöscht.",
+    "pageEdit": {"insert": "Seite einfügen", "delete": "Seite löschen", "moveLeft": "Seite nach links verschieben", "moveRight": "Seite nach rechts verschieben", "rename": "Seite umbenennen", "renameLabel": "Beschriftung der Seite:", "deleteConfirm": "Diese Seite und die darauf befindlichen Steuerelemente löschen?"},
     "calc": {
       "error": "#Fehler",
       "name": "#Name?"
@@ -2548,11 +3297,16 @@
     "message": "Formularmeldungen",
     "controlValidation": "Der Wert erfüllt die Gültigkeitsregel dieses Steuerelements nicht.",
     "invalidDefinition": "Die Definition dieses Formulars kann nicht gelesen werden: Das Formular kann nicht geöffnet werden.",
+    "sourceMissing": "Die in diesem Formular angegebene Datenherkunft „{{name}}“ ist nicht vorhanden: Die Tabelle oder Abfrage wurde gelöscht oder umbenannt. Öffnen Sie das Formular in der Entwurfsansicht, und wählen Sie eine andere Datenherkunft.",
     "closeDiscard": "Der aktuelle Datensatz in „{{name}}“ kann nicht gespeichert werden. Trotzdem schließen? Die Eingabe geht verloren.",
     "closeUnsaved": "Dieser Datensatz kann derzeit nicht gespeichert werden. Möchten Sie trotzdem schließen (Ihre Änderungen gehen verloren)?",
     "list": {
-      "truncated": "Liste auf die ersten {{count}} Zeilen beschränkt.",
+      "truncated_one": "Liste auf die erste Zeile beschränkt.",
+      "truncated_other": "Liste auf die ersten {{count}} Zeilen beschränkt.",
       "sourceError": "Die Datensatzherkunft der Liste kann nicht gelesen werden: {{message}}"
+    },
+    "multi": {
+      "left": "Dieser Wert steht nicht mehr in der Liste; er bleibt am Datensatz, bis das Häkchen entfernt wird."
     },
     "subform": {
       "missing": "Das Unterformular „{{name}}“ wurde nicht gefunden oder kann nicht gelesen werden.",
@@ -2564,6 +3318,7 @@
     },
     "autoFormSource": "Formular: Tabelle oder Abfrage auswählen",
     "readOnlySource": "Dieses Recordset ist nicht aktualisierbar.",
+    "savingWait": "Der Datensatz wird gespeichert: Ihre Eingaben warten darauf.",
     "typeAheadDropped": "Die während des Datensatzwechsels eingegebenen Zeichen wurden verworfen."
   },
   "query": {
@@ -2731,6 +3486,7 @@
       "badTop": "Geben Sie „Alle“, eine positive ganze Zahl oder einen Prozentwert von 1 bis 100 ein (zum Beispiel 25 oder 5 %).",
       "outputAll": "Alle Felder ausgeben",
       "distinct": "Keine Duplikate",
+      "distinctRow": "Eindeutige Datensätze",
       "columnHeadings": "Spaltenüberschriften",
       "badHeadings": "Jede Überschrift muss ein Wert sein (Zahl, Text in Anführungszeichen, Datum)."
     },
@@ -2759,13 +3515,71 @@
       "fields_other": "{{count}} Felder auf Null gesetzt",
       "inUse": "Das Datenbankmodul konnte die Tabelle „{{table}}“ nicht sperren, weil sie bereits von einer anderen Person oder einem anderen Prozess verwendet wird. Speichern oder verwerfen Sie den darin bearbeiteten Datensatz oder speichern Sie ihren Entwurf, und führen Sie die Abfrage dann erneut aus.",
       "contentDisabled": "Diese Aktionsabfrage ist blockiert: Der Inhalt der Datenbank ist nicht aktiviert. Klicken Sie in der Sicherheitsleiste auf „Inhalt aktivieren“."
-    },
-    "run": {
-      "running": "Wird ausgeführt…",
-      "stop": "Beenden"
     }
   },
   "exchange": {
+    "serverIntro": "Das Ergebnis wird als neue Tabelle auf einem PostgreSQL- oder SQL-Server in einer Transaktion geschrieben: Bei einem Fehler bleibt nichts auf dem Server zurück.",
+    "serverTable": "Tabellenname auf dem Server",
+    "serverStart": "Exportieren",
+    "serverExists": "Die Tabelle {{name}} existiert bereits in {{schema}} auf dem Server. Ersetzen? Ihre Daten gehen verloren, ebenso die Fremdschlüssel, die auf sie verweisen.",
+    "serverDone": "{{formatted}} Datensätze nach {{schema}}.{{table}} auf {{server}} geschrieben.",
+    "serverSkipped": "Ausgelassen, weil eine Serverspalte sie nicht aufnehmen kann: {{names}}.",
+    "serverNoSchema": "Das Schema {{schema}} existiert auf dem Server nicht.",
+    "serverNameTooLong": "Der Server kann diese Namen nicht aufnehmen (zu lang): {{names}}.",
+    "serverNoColumns": "Nichts zu schreiben: Alle Spalten sind Anlagen oder mehrwertige Felder.",
+    "rtfFilter": "Word-RTF-Dateien",
+    "dbfFilter": "dBASE-Dateien",
+    "mergeFilter": "Word-Seriendruck-Datenquellen (Text)",
+    "pdfTooManyRows": "Ein PDF dieser Quelle würde mehr als {{limit}} Datensätze enthalten. Filtern Sie sie zuerst oder exportieren Sie sie nach Excel oder in eine Textdatei.",
+    "mergeHowTo": "Öffnen Sie in Word Sendungen > Empfänger auswählen > Vorhandene Liste verwenden und wählen Sie diese Datei: Ihre erste Zeile enthält die Feldnamen.",
+    "dbfNote": "dBASE-Grenzen: Feldnamen werden auf 10 Zeichen gekürzt (A-Z, 0-9, _), Texte auf 254 Zeichen, Datumswerte enthalten keine Uhrzeit, und lange Texte kommen in eine .dbt-Datei neben der .dbf.",
+    "accessExists": "Die Datei existiert bereits. Es wurde nichts exportiert: Eine vorhandene Access-Datei wird nie geändert. Wählen Sie einen neuen Dateinamen.",
+    "reportRecordsOnly": "Es werden nur die Datensätze exportiert, nicht das Layout des Berichts.",
+    "fmtRtf": "Word-RTF-Datei",
+    "fmtPdf": "PDF-Dokument",
+    "fmtDbf": "dBASE-Datei",
+    "fmtMerge": "Word-Seriendruck",
+    "running": "{{object}} wird nach {{file}} exportiert",
+    "cancel": "Abbrechen",
+    "stopped": "Export abgebrochen. Es blieb keine unvollständige Datei zurück; eine vorhandene Datei bleibt erhalten.",
+    "stopExportsAsk": "Ein Export läuft noch. Wenn Sie jetzt schließen, wird er abgebrochen: Es bleibt keine unvollständige Datei zurück, und die vorhandene Datei bleibt erhalten.",
+    "stopExportsStop": "Export abbrechen und schließen",
+    "stopExportsKeep": "Export fortsetzen",
+    "progressOf": "{{done}} von {{total}} Datensätzen",
+    "progressDone": "{{done}} Datensätze",
+    "cancelling": "Wird abgebrochen…",
+    "jobs": {
+      "of": "{{done}} von {{total}}",
+      "elapsed": "Verstrichene Zeit: {{time}}",
+      "started": "{{label}}: gestartet",
+      "percent": "{{label}}: {{percent}} %",
+      "ended": "{{label}}: beendet",
+      "accdb": "Export nach Access: {{object}}",
+      "import": "Import: {{object}}",
+      "migrate": "Migration auf einen Server",
+      "split": "Datenbank wird in {{object}} geteilt",
+      "compact": "{{object}} wird komprimiert und repariert",
+      "repair": "{{object}} wird repariert",
+      "backup": "Datenbank wird nach {{object}} gesichert",
+      "saveAs": "Kopie wird als {{object}} gespeichert",
+      "copyObjects": "Objekte werden kopiert: {{object}}",
+      "actionQuery": "Aktionsabfrage {{object}} wird ausgeführt",
+      "structure": "Struktur der Tabelle {{object}} wird geändert",
+      "open": "{{object}} wird geöffnet",
+      "refreshLinks": "Verknüpfte Tabellen werden aktualisiert: {{object}}",
+      "serve": "Bereitstellung im Netzwerk wird vorbereitet",
+      "print": "Bericht {{object}} wird vorbereitet",
+      "query": "Abfrage {{object}} wird ausgeführt",
+      "read": "Tabelle {{object}} wird gelesen",
+      "write": "Datensatz wird in {{object}} gespeichert"
+    },
+    "keptNote": "Es blieb keine unvollständige Datei zurück; eine vorhandene Datei bleibt erhalten.",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "Im Ordner anzeigen",
+    "doneFile": "Datei: {{file}}",
+    "alreadyRunning": "Dieses Objekt wird bereits in diese Datei exportiert, oder ein anderer Export schreibt darin.",
+    "changedByOthers": "Die Datenbank wurde während des Exports von einem anderen Benutzer geändert: Die Datei kann Datensätze von vor und nach der Änderung enthalten.",
+    "exportAgain": "Erneut exportieren",
     "message": "{{text}}",
     "saveImportSteps": "Importschritte speichern",
     "savedImportDefault": "Import - {{name}}",
@@ -2782,6 +3596,11 @@
     "savedEmpty": "Kein gespeicherter Export.",
     "savedRun": "Ausführen",
     "savedDelete": "Löschen",
+    "savedExists": "Eine gespeicherte Aufgabe mit diesem Namen existiert bereits.",
+    "savedSave": "Speichern",
+    "savedDescription": "Beschreibung",
+    "savedName": "Name",
+    "savedEdit": "Bearbeiten",
     "fmtText": "Textdatei",
     "fmtExcel": "Excel-Arbeitsmappe",
     "fmtXml": "XML-Datei",
@@ -2792,10 +3611,15 @@
     "noSource": "Dieser Bericht hat keine Datensatzherkunft: Es gibt nichts zu exportieren.",
     "selectObject": "Wählen Sie zuerst im Navigationsbereich eine Tabelle oder Abfrage aus.",
     "summary": "{{text}}",
-    "done_one": "{{count}} Datensatz exportiert.",
-    "done_other": "{{count}} Datensätze exportiert.",
+    "done_one": "{{formatted}} Datensatz exportiert.",
+    "done_other": "{{formatted}} Datensätze exportiert.",
     "warnUnmappable_one": "{{count}} Zeichen, das in der gewählten Codierung fehlt, wurde durch „?“ ersetzt.",
     "warnUnmappable_other": "{{count}} Zeichen, die in der gewählten Codierung fehlen, wurden durch „?“ ersetzt.",
+    "warnRemoved_one": "{{count}} Steuerzeichen, das XML nicht enthalten kann, wurde weggelassen.",
+    "warnRemoved_other": "{{count}} Steuerzeichen, die XML nicht enthalten kann, wurden weggelassen.",
+    "warnRenamed": "Feldnamen, die an das Format angepasst wurden: {{count}}.",
+    "warnTimes": "Weggelassene Uhrzeiten (dBASE-Datumswerte haben keine): {{count}}.",
+    "warnRounded": "Gerundete oder leer gelassene Zahlen (zu lang für das Feld): {{count}}.",
     "warnAmbiguous_one": "{{count}} Wert enthält das Trennzeichen oder einen Zeilenumbruch ohne Texterkennungszeichen: Die Datei wird beim erneuten Lesen möglicherweise falsch interpretiert.",
     "warnAmbiguous_other": "{{count}} Werte enthalten das Trennzeichen oder einen Zeilenumbruch ohne Texterkennungszeichen: Die Datei wird beim erneuten Lesen möglicherweise falsch interpretiert.",
     "truncated_one": "{{count}} Text war länger als 32.767 Zeichen (die Grenze einer Excel-Zelle) und wurde gekürzt.",
@@ -2808,6 +3632,8 @@
       "semicolon": "Semikolon",
       "tab": "Tabulatorzeichen",
       "pipe": "Senkrechter Strich",
+      "protectFormulas": "Texte schützen, die eine Tabellenkalkulation als Formel ausführen würde (ein Apostroph wird vorangestellt)",
+      "protectFormulasHint": "Aktivieren, wenn die Datei von jemand anderem in Excel geöffnet wird.",
       "qualifier": "Textqualifizierer",
       "qualifierNone": "(ohne)",
       "header": "Erste Zeile enthält Feldnamen",
@@ -2843,11 +3669,13 @@
   "tableFields": {
     "calculatedLabel": "Ausdruck von „{{field}}“ (berechnetes Feld; leer: gespeichertes Feld)",
     "newField": "Feld",
+    "renameFieldTitle": "Feld umbenennen",
+    "renameFieldLabel": "Feldname:",
+    "renameFieldEmpty": "Ein Feld braucht einen Namen.",
     "newTable": "Tabelle",
     "designOpen": "Die Tabelle „{{name}}“ ist in der Entwurfsansicht geöffnet. Schließen oder speichern Sie sie, bevor Sie ihre Felder hier ändern.",
     "confirmDeleteTitle": "Feld löschen",
     "confirmDelete": "Das Feld „{{name}}“ und alle seine Daten endgültig löschen?",
-    "moreFields": "Weitere Felder",
     "nameCaptionTitle": "Feldeigenschaften eingeben",
     "name": "Name",
     "caption": "Beschriftung",
@@ -2874,9 +3702,132 @@
   "compact": {
     "title": "Komprimieren und reparieren",
     "done": "Datenbank komprimiert: {{before}} → {{after}}. Sicherung: {{backup}}",
-    "repaired": "Datenbank komprimiert: {{before}} → {{after}}. Sicherung: {{backup}}\n{{count}} bei der Integritätsprüfung gefundene(s) Problem(e) repariert:\n{{problems}}",
-    "corrupt": "Die Datenbank ist beschädigt und konnte nicht repariert werden. Die Originaldatei wurde nicht geändert.\nGefundene Probleme:\n{{problems}}\nSicherung: {{backup}}",
+    "repaired_one": "Datenbank komprimiert: {{before}} → {{after}}. Sicherung: {{backup}}\n{{count}} bei der Integritätsprüfung gefundenes Problem repariert:\n{{problems}}",
+    "repaired_other": "Datenbank komprimiert: {{before}} → {{after}}. Sicherung: {{backup}}\n{{count}} bei der Integritätsprüfung gefundene Probleme repariert:\n{{problems}}",
+    "corrupt": "Die Datenbank ist beschädigt und konnte nicht komprimiert werden. Die Originaldatei wurde nicht geändert.\nGefundene Probleme:\n{{problems}}\nSicherung: {{backup}}\nBaseCraft kann alles, was noch lesbar ist, in eine neue Datenbank speichern und sagen, was verloren ist. Jetzt ausführen?",
     "more": "… und {{count}} weitere"
+  },
+  "repair": {
+    "doneRebuilt": "Nichts ging verloren, aber Teile der Datei wurden neu aufgebaut (Liste unten). Neue Datenbank: {{target}}",
+    "title": "Datenbank reparieren",
+    "offer": "Die Datenbank „{{name}}“ ist beschädigt. BaseCraft kann alles, was noch lesbar ist, in eine neue Datenbank speichern und genau sagen, was verloren ist. Die beschädigte Datei wird nicht verändert. Lesbares speichern?",
+    "working": "Lesbares wird gespeichert …",
+    "errorsTable": "Wiederherstellungsfehler",
+    "reportTitle": "Wiederherstellungsbericht",
+    "doneComplete": "Alles konnte gelesen werden. Die neue Datenbank ist eine vollständige Kopie: {{target}}",
+    "doneLost": "Die Datenbank konnte nicht vollständig repariert werden: Ein Teil der Daten ist verloren (Liste unten). Die beschädigte Datei wurde nicht verändert. Neue Datenbank: {{target}}",
+    "colTable": "Tabelle",
+    "colSaved": "Gespeicherte Zeilen",
+    "colLost": "Verlorene Zeilen",
+    "lostUnknown": "unbekannt (Zeilennummern {{where}})",
+    "objects": "Gespeicherte Objekte: {{objects}}. Gespeicherte Bilder: {{pictures}}.",
+    "problems": "Was verloren ging oder verändert wurde",
+    "openNow": "Neue Datenbank jetzt öffnen?",
+    "entry": {
+      "sourceCheck": "Die Integritätsprüfung der beschädigten Datei meldet Probleme: Zeilen aus beschädigten Bereichen lassen sich dort, wo kein Index sie prüfen kann, nicht von denen der Tabelle unterscheiden.",
+      "typesMayChange": "Der Entwurf einiger Tabellen ging verloren: Die Spaltentypen wurden aus den Daten erraten und können sich geändert haben.",
+      "walRecovered": "Neben der Datei wurde ein Write-Ahead-Log gefunden und auf die Kopie angewendet.",
+      "journalIgnored": "Neben der Datei wurde ein „{{detail}}“ gefunden, das nicht dazugehört oder beschädigt ist: Es wurde ignoriert, manche Werte sind möglicherweise nicht die zuletzt bestätigten.",
+      "journalRolledBack": "Neben der Datei wurde ein Journal unfertiger Änderungen gefunden: Diese Änderungen wurden auf der Kopie zurückgenommen, wie beim Öffnen der Datenbank.",
+      "rowRejected": "Tabelle „{{name}}“: Zeile {{n}} passt nicht zur Tabelle ({{why}}) und wurde nicht gespeichert. Inhalt: {{detail}}",
+      "tableUnreadable": "Tabelle „{{name}}“: Sie konnte nicht gelesen werden, keine ihrer Zeilen wurde gespeichert.",
+      "rowsLost": "Tabelle „{{name}}“: {{count}} Zeilen sind verloren (Zeilennummern {{where}}); {{saved}} Zeilen wurden gespeichert.",
+      "rowsLostRange": "Tabelle „{{name}}“: Einige Zeilen sind verloren, ihre Anzahl ist unbekannt (Zeilennummern {{where}}); {{saved}} Zeilen wurden gespeichert.",
+      "rowsRefused": "Tabelle „{{name}}“: {{count}} Zeilen wurden gelesen, aber von den Regeln der Tabelle abgelehnt.",
+      "rowsSuspect": "Tabelle „{{name}}“: {{count}} Zeilen wurden mit einem Wert gespeichert, der beschädigt aussieht (Zeilennummern {{where}}).",
+      "objectLost": "Das Objekt „{{name}}“ ({{kind}}) konnte nicht gelesen werden und wurde nicht gespeichert.",
+      "objectsLost": "Einige Objekte der Art „{{kind}}“ konnten nicht gelesen werden, ihre Namen sind verloren.",
+      "headerRebuilt": "Der Dateikopf war beschädigt und wurde neu aufgebaut.",
+      "schemaScanned": "Die Tabellenliste konnte nicht gelesen werden und wurde durch Durchsuchen der Datei neu aufgebaut.",
+      "tableFromDesign": "Tabelle „{{name}}“: Ihre Definition war verloren und wurde aus dem von BaseCraft gespeicherten Entwurf neu erstellt.",
+      "tableNotLocated": "Tabelle „{{name}}“: Ihre Zeilen wurden in der Datei nicht gefunden und sind verloren.",
+      "indexNotRebuilt": "Tabelle „{{name}}“: Ein Index konnte nicht neu erstellt werden ({{detail}}).",
+      "orphans": "Tabelle „{{name}}“: {{n}} Zeilen verweisen auf verlorene Zeilen von „{{detail}}“. Sie wurden behalten.",
+      "attachmentsEmptied": "Tabelle „{{name}}“: {{n}} Anlagezellen verwiesen auf verlorene Dateien und wurden geleert.",
+      "metaLost": "Die Eigenschaften der Datenbank gingen verloren und stehen wieder auf den Standardwerten.",
+      "designRebuilt": "{{n}} Feldbeschreibungen gingen verloren und wurden aus den Tabellen neu erstellt.",
+      "relationDowngraded": "Eine Beziehung hat ihre referenzielle Integrität verloren: {{detail}}"
+    },
+    "kind": {
+      "query": "Abfrage",
+      "form": "Formular",
+      "report": "Bericht",
+      "macro": "Makro",
+      "module": "Modul",
+      "picture": "Bild",
+      "attachment": "Anlage",
+      "table": "Tabelle",
+      "relation": "Beziehung",
+      "link": "Verknüpfung",
+      "source": "Quelle"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}} „{{name}}“",
+    "importTitle": "Objekte importieren",
+    "exportTitle": "Objekte exportieren",
+    "source": "Quelle: {{file}}",
+    "target": "Ziel: {{file}}",
+    "tab": {
+      "tables": "Tabellen",
+      "queries": "Abfragen",
+      "forms": "Formulare",
+      "reports": "Berichte",
+      "macros": "Makros",
+      "modules": "Module"
+    },
+    "selectAll": "Alle auswählen",
+    "deselectAll": "Auswahl aufheben",
+    "options": "Optionen",
+    "optRelations": "Beziehungen",
+    "optTables": "Tabellen",
+    "optDefData": "Definition und Daten",
+    "optDefOnly": "Nur Definition",
+    "optQueries": "Abfragen",
+    "optAsQueries": "Als Abfragen",
+    "optAsTables": "Als Tabellen",
+    "optGroups": "Gruppen des Navigationsbereichs",
+    "empty": "Nichts auf dieser Registerkarte.",
+    "linked": "Die verknüpfte Tabelle „{{name}}“ wird nicht angeboten: Sie verweist auf eine Datei, nicht auf Daten dieser Datenbank.",
+    "unsupported": "Die Tabelle „{{name}}“ kann von BaseCraft nicht kopiert werden.",
+    "upgraded": "Diese Datenbank hat ein älteres Format: Sie wird über eine aktualisierte Kopie gelesen, die Datei selbst bleibt unverändert.",
+    "needsTitle": "Benötigte Objekte",
+    "needsQuestion": "Die ausgewählten Objekte verwenden andere Objekte, die der Zieldatenbank fehlen und die in der Quelle vorhanden sind: {{list}}. Diese auch kopieren?",
+    "resultTitle": "Kopierte Objekte",
+    "resultSummary": "Kopierte Objekte: {{count}}.",
+    "busy": "Wird kopiert …",
+    "line": {
+      "renamed": "{{kind}} „{{name}}“ wurde als „{{as}}“ kopiert: Der Name war vergeben.",
+      "tableUnsupported": "Die Tabelle „{{name}}“ kann nicht kopiert werden.",
+      "nameInvalid": "{{kind}} „{{name}}“ hat einen Namen, den BaseCraft nicht akzeptiert, und wurde nicht kopiert.",
+      "objectInvalid": "{{kind}} „{{name}}“ konnte nicht gelesen werden und wurde nicht kopiert.",
+      "rowsRefused": "Tabelle „{{name}}“: {{n}} Zeilen wurden von ihren Regeln abgelehnt und nicht kopiert.",
+      "relationCopied": "Die Beziehung „{{name}}“ wurde kopiert.",
+      "relationSkipped": "Die Beziehung „{{name}}“ wurde nicht kopiert ({{detail}}).",
+      "needsMissing": "{{kind}} „{{name}}“ verwendet {{what}}, was die Zieldatenbank nicht hat.",
+      "pictureCopied": "Das Bild „{{name}}“ der Galerie wurde kopiert.",
+      "pictureRenamed": "Das Bild „{{name}}“ der Galerie wurde als „{{as}}“ kopiert: Das Ziel hat schon ein anderes Bild dieses Namens.",
+      "pictureMissing": "{{kind}} „{{name}}“ verwendet das Bild „{{detail}}“, das die Quelle nicht hat.",
+      "themeCarried": "{{kind}} „{{name}}“ behält das Design „{{detail}}“ seiner Datenbank.",
+      "groupCopied": "Die Gruppe „{{name}}“ des Navigationsbereichs wurde kopiert.",
+      "notFound": "{{kind}} „{{name}}“ ist nicht mehr in der Quelle.",
+      "companion": "Die Tabelle „{{name}}“ enthält die Werte eines mehrwertigen Felds und wurde mit ihrer Tabelle kopiert."
+    },
+    "kind": {
+      "table": "Tabelle",
+      "query": "Abfrage",
+      "form": "Formular",
+      "report": "Bericht",
+      "macro": "Makro",
+      "module": "Modul",
+      "picture": "Bild"
+    },
+    "queryNotRun": {
+      "tooLarge": "Die Abfrage „{{name}}“ wurde nur teilweise als Tabelle behalten: Sie liefert mehr Zeilen, als eine Kopie aufnimmt (eine Million).",
+      "parameters": "Die Abfrage „{{name}}“ wurde nicht als Tabelle behalten: Sie fragt Parameter ab.",
+      "passThrough": "Die Abfrage „{{name}}“ wurde nicht als Tabelle behalten: Sie ist eine Pass-Through-Abfrage und wird nie von hier ausgeführt.",
+      "invalid": "Die Abfrage „{{name}}“ wurde nicht als Tabelle behalten: Sie kann nicht ausgeführt werden."
+    }
   },
   "split": {
     "title": "Assistent zur Datenbankaufteilung",
@@ -2898,7 +3849,8 @@
     "schema": "Schema",
     "start": "Verschieben",
     "connecting": "Verbindung mit dem Server und Sicherungskopie der Datenbank…",
-    "progress": "{{table}} wird kopiert: {{done}} von {{total}} Datensätzen",
+    "progress_one": "{{table}} wird kopiert: {{done}} von {{total}} Datensatz",
+    "progress_other": "{{table}} wird kopiert: {{done}} von {{total}} Datensätzen",
     "finishing": "Abschließen…",
     "stop": "Abbrechen",
     "done": "Verschieben abgeschlossen. Sicherungskopie: {{backup}}.",
@@ -2907,7 +3859,8 @@
     "copy": "In die Zwischenablage kopieren",
     "report": {
       "tables": "Verschobene Tabellen",
-      "table": "{{name}}: {{rows}} Datensatz/Datensätze",
+      "table_one": "{{name}}: {{rows}} Datensatz",
+      "table_other": "{{name}}: {{rows}} Datensätze",
       "nextId": "nächster AutoWert: {{next}}",
       "version": "Versionsspalte: {{column}}",
       "sep": ", ",
@@ -2921,6 +3874,7 @@
       "frontEndOnly": "Nur von der Anwendung erzwungen (nicht vom Server)",
       "rule": "{{name}}: {{what}}",
       "approximated": "Auf dem Server als anderer Typ gespeichert",
+      "textKey": "Textschlüssel wie in Access (Groß-/Kleinschreibung, Akzente, Leerzeichen am Ende, ß/ss: ein Schlüssel): nur von BaseCraft geprüft; der Server vergleicht auf seine Weise",
       "approx": "{{name}}: {{type}}",
       "queries": "Vom Server abgelehnte Abfragen",
       "query": "{{name}}: {{error}}",
@@ -2959,6 +3913,33 @@
     "badName": "Ein Modulname muss ein Python-Name sein: Buchstaben, Ziffern und _, nicht mit einer Ziffer beginnend und kein reserviertes Python-Wort.",
     "syntaxError": "Syntaxfehler, Zeile {{line}}: {{message}}",
     "exportsUnavailable": "Das Modul wurde gespeichert, aber seine Funktionen konnten nicht gelesen werden: Python wurde nicht gestartet.",
+    "findMatchCase": "Groß-/Kleinschreibung beachten",
+    "findWholeWord": "Nur ganzes Wort",
+    "findConfirm": "{{count}} Vorkommen in {{modules}} Modul(en) ersetzen? Sie können alle zusammen rückgängig machen.",
+    "findUndo": "Alle ersetzen rückgängig",
+    "findUndone": "Rückgängig gemacht: {{modules}} Modul(e) wiederhergestellt.",
+    "findFailed": "Nicht gespeichert: {{names}}.",
+    "procedures": "Prozeduren",
+    "declarations": "(Deklarationen)",
+    "runTitle": "Prozedur ausführen",
+    "runPick": "Auszuführende Prozedur:",
+    "runNone": "Dieses Modul hat keine Prozedur, die ohne Argumente ausgeführt werden kann: Fügen Sie eine hinzu oder rufen Sie die Funktion im Direktfenster auf.",
+    "runEnded": "{{name}} wurde beendet.",
+    "runReturned": "{{name}} hat {{value}} zurückgegeben.",
+    "variables": "Variablen: {{vars}}",
+    "compileTitle": "Kompilieren",
+    "compileOk": "Geprüfte Module: {{count}}. Kein Fehler gefunden.",
+    "compileErrors": "Geprüfte Module: {{count}}. Gefundene Fehler:",
+    "compileGo": "Zum ersten Fehler",
+    "findTitle": "In allen Modulen suchen",
+    "findWhat": "Suchen nach",
+    "findWith": "Ersetzen durch",
+    "findGo": "Suchen",
+    "findReplaceAll": "Alle ersetzen",
+    "findNone": "Keine Treffer.",
+    "findCount": "Treffer: {{count}}. Module: {{modules}}.",
+    "findReplaced": "Ersetzt: {{count}}. Geänderte Module: {{modules}}.",
+    "findSkipped": "Nicht geändert, in einem Editor geöffnet: {{names}}. Speichern und schließen Sie sie und ersetzen Sie dann erneut.",
     "convertVba": { "title": "VBA in Python konvertieren", "confirm": "Das auskommentierte VBA wird durch Python ersetzt. Mit Strg+Z im Editor rückgängig machen.", "confirmSaved": "Das auskommentierte VBA wird durch Python ersetzt.", "notCommented": "Dieses Modul wurde bearbeitet; nur ein unveränderter importierter VBA-Modul kann konvertiert werden.", "changed": "Das Modul wurde während der Umwandlung geändert: nichts wurde ersetzt. Führen Sie den Befehl erneut aus." },
     "saveFirstTitle": "Modul speichern",
     "saveFirst": "Möchten Sie die Änderungen am Modul „{{name}}“ speichern?"
@@ -2978,7 +3959,14 @@
     "nameLabel": "Makroname",
     "nameExists": "Ein benanntes Makro mit diesem Namen ist bereits vorhanden.",
     "deleteAsk": "Das Datenmakro „{{name}}“ von „{{table}}“ löschen?",
-    "saveFailed": "Die Datenmakros konnten nicht gespeichert werden:\n{{detail}}"
+    "saveFailed": "Die Datenmakros konnten nicht gespeichert werden:\n{{detail}}",
+    "params": "Parameter…",
+    "paramsTitle": "Parameter von „{{name}}“",
+    "noParams": "Kein Parameter.",
+    "paramName": "Parametername",
+    "paramDescription": "Beschreibung",
+    "paramAdd": "Parameter hinzufügen",
+    "paramRemove": "Entfernen"
   },
   "macro": {
     "convert": {
@@ -2987,9 +3975,10 @@
       "comments": "Makrokommentare einbeziehen",
       "saveFirst": "Das Makro muss vor der Konvertierung gespeichert werden. Jetzt speichern?",
       "done": "Konvertierung des Makros „{{macro}}“ abgeschlossen: Modul „{{module}}“ erstellt.",
-      "todo": "{{count}} Element(e) müssen Sie von Hand abschließen: Suchen Sie im Modul nach TODO."
+      "todo_one": "Sie müssen {{count}} Element von Hand abschließen: Suchen Sie im Modul nach TODO.",
+      "todo_other": "Sie müssen {{count}} Elemente von Hand abschließen: Suchen Sie im Modul nach TODO."
     },
-    "convertEvents": { "none": "Es gibt kein eingebettetes Makro zum Konvertieren.", "done": "Die eingebetteten Makros von „{{object}}“ wurden konvertiert: {{count}} Ereignis(se) führen jetzt die Prozeduren des Moduls „{{module}}“ aus." },
+    "convertEvents": { "none": "Es gibt kein eingebettetes Makro zum Konvertieren.", "done_one": "Die eingebetteten Makros von „{{object}}“ wurden konvertiert: {{count}} Ereignis führt jetzt die Prozeduren des Moduls „{{module}}“ aus.", "done_other": "Die eingebetteten Makros von „{{object}}“ wurden konvertiert: {{count}} Ereignisse führen jetzt die Prozeduren des Moduls „{{module}}“ aus." },
     "embedded": {
       "title": "{{object}} : {{control}} : {{event}}",
       "deleteAsk": "Eingebettetes Makro löschen?",
@@ -3030,6 +4019,7 @@
       "EMailDatabaseObject": "DatenbankobjektPerEMailSenden",
       "FindRecord": "SuchenDatensatz",
       "GoToControl": "GeheZuSteuerelement",
+      "GoToPage": "GeheZuSeite",
       "GoToRecord": "GeheZuDatensatz",
       "RefreshRecord": "AktualisierenDatensatz",
       "Requery": "NeuAbfragen",
@@ -3038,7 +4028,41 @@
       "SetProperty": "SetzenEigenschaft",
       "SetValue": "SetzenWert",
       "ShowAllRecords": "AnzeigenAlleDatensätze",
-      "UndoRecord": "RückgängigDatensatz"
+      "UndoRecord": "RückgängigDatensatz",
+      "CopyObject": "KopierenObjekt",
+      "DeleteObject": "LöschenObjekt",
+      "DisplayHourglassPointer": "AnzeigenSanduhrzeiger",
+      "Echo": "Echo",
+      "FindNextRecord": "SuchenNächsterDatensatz",
+      "ImportExportSpreadsheet": "ImportierenExportierenTabelle",
+      "LockNavigationPane": "SperrenNavigationsbereich",
+      "MaximizeWindow": "MaximierenFenster",
+      "MinimizeWindow": "MinimierenFenster",
+      "MoveAndSizeWindow": "VerschiebenUndGrößeFenster",
+      "NavigateTo": "NavigierenZu",
+      "OpenModule": "ÖffnenModul",
+      "PrintObject": "DruckenObjekt",
+      "PrintOut": "Drucken",
+      "PrintPreview": "Seitenansicht",
+      "RemoveFilterSort": "EntfernenFilterSortierung",
+      "RenameObject": "UmbenennenObjekt",
+      "RepaintObject": "NeuzeichnenObjekt",
+      "RestoreWindow": "WiederherstellenFenster",
+      "SaveObject": "SpeichernObjekt",
+      "SelectObject": "AuswählenObjekt",
+      "SetFilter": "SetzenFilter",
+      "SetOrderBy": "SetzenSortierung",
+      "SingleStep": "Einzelschritt",
+      "ImportExportText": "ImportierenExportierenText",
+      "RunSavedImportExport": "AusführenGespeicherterImportExport",
+      "SetDisplayedCategories": "SetzenAngezeigteKategorien",
+      "CancelRecordChange": "DatensatzänderungAbbrechen",
+      "EditRecord": "DatensatzBearbeiten",
+      "ExitForEachRecord": "ForEachDatensatzVerlassen",
+      "ForEachRecord": "ForEachDatensatz",
+      "LogEvent": "EreignisProtokollieren",
+      "LookUpRecord": "DatensatzSuchen",
+      "SetReturnVar": "RückgabewertFestlegen"
     },
     "arg": {
       "Values": "Werte (Feld = Ausdruck, eine pro Zeile)",
@@ -3074,6 +4098,7 @@
       "OnlyCurrentField": "Nur im aktuellen Feld suchen",
       "FindFirst": "Ersten suchen",
       "ControlName": "Steuerelementname",
+      "PageNumber": "Seitennummer",
       "Command": "Befehl",
       "OutputFormat": "Ausgabeformat",
       "OutputFile": "Ausgabedatei",
@@ -3087,7 +4112,42 @@
       "Property": "Eigenschaft",
       "Value": "Wert",
       "Item": "Element",
-      "WindowMode": "Fenstermodus"
+      "WindowMode": "Fenstermodus",
+      "HourglassOn": "Sanduhr aktiv",
+      "EchoOn": "Echo ein",
+      "StatusBarText": "Statusleistentext",
+      "Right": "Rechts",
+      "Down": "Unten",
+      "Width": "Breite",
+      "Height": "Höhe",
+      "OrderBy": "Sortieren nach",
+      "InDatabaseWindow": "Im Navigationsbereich",
+      "SourceObjectType": "Quellobjekttyp",
+      "SourceObjectName": "Quellobjektname",
+      "DestinationDatabase": "Zieldatenbank",
+      "NewName": "Neuer Name",
+      "OldName": "Alter Name",
+      "ModuleName": "Modulname",
+      "ProcedureName": "Prozedurname",
+      "TransferType": "Übertragungstyp",
+      "SpreadsheetType": "Tabellentyp",
+      "FileName": "Dateiname",
+      "HasFieldNames": "Enthält Feldnamen",
+      "PrintRange": "Druckbereich",
+      "PageFrom": "Von Seite",
+      "PageTo": "Bis Seite",
+      "PrintQuality": "Druckqualität",
+      "Copies": "Exemplare",
+      "CollateCopies": "Sortieren",
+      "Category": "Kategorie",
+      "Group": "Gruppe",
+      "Lock": "Sperren",
+      "SpecificationName": "Spezifikationsname",
+      "SavedImportExportName": "Name des gespeicherten Imports/Exports",
+      "Show": "Anzeigen",
+      "Alias": "Alias",
+      "Parameters": "Parameter (Name = Ausdruck, einer pro Zeile)",
+      "Description": "Beschreibung"
     },
     "argValue": {
       "View": {
@@ -3137,7 +4197,17 @@
         "copy": "Kopieren",
         "paste": "Einfügen",
         "print": "Drucken",
-        "printSelection": "Auswahl drucken"
+        "printSelection": "Auswahl drucken",
+        "undo": "Rückgängig",
+        "saveRecord": "Datensatz speichern",
+        "deleteRecord": "Datensatz löschen",
+        "removeFilterSort": "Filter/Sortierung entfernen",
+        "findNext": "Weitersuchen",
+        "goToFirst": "Zum ersten Datensatz",
+        "goToLast": "Zum letzten Datensatz",
+        "goToNext": "Zum nächsten Datensatz",
+        "goToPrevious": "Zum vorherigen Datensatz",
+        "goToNew": "Zum neuen Datensatz"
       },
       "Record": {
         "previous": "Vorheriger",
@@ -3185,7 +4255,19 @@
       "WindowMode": {
         "normal": "Normal",
         "dialog": "Dialogfeld"
-      }
+      },
+      "HourglassOn": {"yes": "Ja", "no": "Nein"},
+      "EchoOn": {"yes": "Ja", "no": "Nein"},
+      "InDatabaseWindow": {"yes": "Ja", "no": "Nein"},
+      "HasFieldNames": {"yes": "Ja", "no": "Nein"},
+      "CollateCopies": {"yes": "Ja", "no": "Nein"},
+      "Lock": {"yes": "Ja", "no": "Nein"},
+      "TransferType": {"export": "Exportieren", "import": "Importieren"},
+      "SpreadsheetType": {"excel": "Excel-Arbeitsmappe (*.xlsx)"},
+      "PrintRange": {"all": "Alles", "selection": "Auswahl", "pages": "Seiten"},
+      "PrintQuality": {"high": "Hoch", "medium": "Mittel", "low": "Niedrig", "draft": "Entwurf"},
+      "SourceObjectType": {"empty": "(Aktives Fenster)", "table": "Tabelle", "query": "Abfrage", "form": "Formular", "report": "Bericht", "macro": "Makro"},
+      "Show": {"yes": "Ja", "no": "Nein"}
     },
     "category": {
       "dataMacro": "Aktionen für Datenmakros",
@@ -3242,7 +4324,20 @@
       "folderMissing": "Der Ordner der Ausgabedatei ist nicht vorhanden.",
       "writeFailed": "Die Ausgabedatei konnte nicht geschrieben werden. Sie ist möglicherweise in einem anderen Programm geöffnet.",
       "mailUnavailable": "Es konnte kein E-Mail-Programm geöffnet werden. Die PDF-Datei befindet sich im angezeigten Ordner.",
-      "readOnly": "Das Formular oder der Datensatz ist schreibgeschützt."
+      "readOnly": "Das Formular oder der Datensatz ist schreibgeschützt.",
+      "notFoundForm": "Der Formularname „{{name}}“ ist falsch geschrieben oder verweist auf ein nicht vorhandenes Formular.",
+      "notFoundReport": "Der im Eigenschaftenblatt oder in einem Makro eingegebene Berichtsname „{{name}}“ ist falsch geschrieben oder verweist auf einen nicht vorhandenen Bericht.",
+      "notAvailable": "Der Befehl oder die Aktion „{{action}}“ ist momentan nicht verfügbar.",
+      "noRecordForm": "Die Aktion GeheZuDatensatz oder SucheDatensatz kann in der Entwurfsansicht nicht verwendet werden.",
+      "repeatCount": "Der Wert eines Arguments „Wiederholungsanzahl“ muss größer als null sein.",
+      "unknownFilterField": "Das Datenbankmodul erkennt „{{name}}“ nicht als gültigen Feldnamen oder Ausdruck.",
+      "expr": {"divByZero": "Division durch Null", "overflow": "Überlauf", "typeMismatch": "Typenkonflikt", "badArgument": "Ungültiger Prozeduraufruf oder ungültiges Argument", "unknownField": "Der Ausdruck verweist auf ein Feld, ein Steuerelement oder eine Funktion, das bzw. die nicht existiert.", "unknownFunction": "Der Ausdruck verweist auf ein Feld, ein Steuerelement oder eine Funktion, das bzw. die nicht existiert."},
+      "objectNotOpen": "Das Objekt „{{name}}“ ist nicht geöffnet.",
+      "objectInUseDelete": "Das Datenbankobjekt „{{name}}“ kann nicht gelöscht werden, solange es geöffnet ist.",
+      "objectInUseRename": "Das Datenbankobjekt „{{name}}“ kann nicht umbenannt werden, solange es geöffnet ist.",
+      "fileNotFound": "Die Datei „{{name}}“ wurde nicht gefunden.",
+      "busy": "Ein anderer Import oder Export läuft: versuchen Sie es nach dessen Ende erneut.",
+      "atLeastOneValue": "Sie müssen für mindestens ein Argument einen Wert eingeben."
     },
     "findRecord": {
       "notFound": "Der Suchbegriff wurde nicht gefunden."
@@ -3261,6 +4356,7 @@
     "saveFirstTitle": "Makro speichern",
     "saveFirst": "Möchten Sie die Änderungen am Makro „{{name}}“ speichern?",
     "issues": "Das Makro kann nicht gespeichert werden:\n{{list}}",
+    "dataProblem": {"shape":"die Definition ist ungültig","unknownAction":"diese Aktion ist hier nicht verfügbar","badExpression":"ein Ausdruck kann nicht gelesen werden","badCondition":"die Bedingung kann nicht gelesen werden","setFieldPlace":"SetField funktioniert nur in CreateRecord oder EditRecord (oder auf oberster Ebene von „Vor Änderung“)","needsRecord":"sie muss in einem LookUpRecord oder ForEachRecord stehen","needsForEach":"sie muss in einem ForEachRecord stehen","needsWriter":"sie funktioniert nur in CreateRecord oder EditRecord","createInForEach":"CreateRecord kann nicht in ForEachRecord verwendet werden","noStatements":"diese Aktion enthält keine Anweisungen","noGroup":"ein Datenmakro hat keine Gruppe","sameParam":"zwei Parameter haben denselben Namen","at":"{{what}} (Position {{place}}): {{reason}}","ifBlock":"Wenn"},
     "issue": {
       "shape": "{{path}}: ungültige Definition",
       "tooMany": "{{path}}: zu viele Elemente (höchstens 10.000)",
@@ -3291,7 +4387,9 @@
       "title": "Aktionskatalog",
       "search": "Suchen",
       "flow": "Programmablauf"
-    }
+    },
+    "duplicate": "Duplizieren",
+    "paste": {"tooMany": "Der Text enthält mehr als {{max}} Blöcke: nichts wurde eingefügt.", "badReference": "Der Text enthält einen Zeichenverweis, der kein Zeichen ist: nichts wurde eingefügt."}
   },
   "options": {
     "qat": {
@@ -3302,12 +4400,12 @@
       "up": "Nach oben",
       "down": "Nach unten",
       "reset": "Zurücksetzen",
+      "full": "Die Symbolleiste für den Schnellzugriff nimmt höchstens 30 Befehle auf: Entfernen Sie einen, um einen weiteren hinzuzufügen.",
       "current": "Befehle der Symbolleiste"
     },
     "trust": {
       "header": "Trust Center: Wo dieser Computer dem aktiven Inhalt einer Datenbank vertraut.",
       "locations": "Vertrauenswürdige Speicherorte",
-      "locationsNote": "Vom Administrator in einer Systemdatei festgelegt; BaseCraft liest sie nur.",
       "none": "Kein vertrauenswürdiger Speicherort.",
       "subfolders": "mit Unterordnern",
       "approvalsTitle": "Genehmigungen",
@@ -3502,6 +4600,13 @@
       "header": "Passen Sie das Aussehen von Datenblättern in {{product}} an.",
       "gridSection": "Gitternetzlinien und Zelleffekte",
       "defaultCellEffect": "Standardzelleffekt",
+      "defaultFontName": "Schriftart:",
+      "autoColor": "Automatisch",
+      "colorsSection": "Standardfarben",
+      "defFontColor": "Schriftfarbe:",
+      "defBackColor": "Hintergrundfarbe:",
+      "defAltBackColor": "Alternative Hintergrundfarbe:",
+      "defGridColor": "Gitternetzlinienfarbe:",
       "gridlines": "Standardgitternetzlinien",
       "horizontal": "Horizontal",
       "vertical": "Vertikal",
@@ -3522,7 +4627,13 @@
         "800": "Extrafett",
         "900": "Schwarz"
       }
-    }
+    },
+    "refusedRange": "Geben Sie einen Wert zwischen {{min}} und {{max}} ein.",
+    "refusedNumber": "Geben Sie eine Zahl ein.",
+    "refusedFolder": "Geben Sie den vollständigen Pfad eines Ordners ein, beginnend mit einem Laufwerkbuchstaben (C:\\…) oder einem Netzwerknamen (\\\\Server\\…): Ein relativer Pfad wird nicht akzeptiert.",
+    "refusedFontName": "Ein Schriftname hat 1 bis 64 Zeichen, ohne eines dieser Zeichen: \" \\ ; { } < >.",
+    "refusedText": "Dieser Text ist zu lang (höchstens 255 Zeichen) oder enthält ein Steuerzeichen.",
+    "refusedTemplate": "Ein Vorlagenname hat höchstens 64 Zeichen und kein Steuerzeichen."
   },
   "startup": {
     "formNotFound": "Das Anzeigeformular „{{name}}“ wurde nicht gefunden."
@@ -3542,13 +4653,15 @@
         "ignored": "Nicht exportiert"
       },
       "line": {
-        "tableExported": "Tabelle „{{object}}“: {{n}} Zeilen exportiert.",
+        "tableExported_one": "Tabelle „{{object}}“: {{n}} Zeile exportiert.",
+        "tableExported_other": "Tabelle „{{object}}“: {{n}} Zeilen exportiert.",
         "relationExported": "Beziehung „{{object}}“ exportiert.",
         "queryExported": "Abfrage „{{object}}“ exportiert.",
         "linkExported": "Verknüpfte Tabelle „{{object}}“ exportiert.",
         "startupExported": "Die Starteinstellungen wurden exportiert.",
         "fieldApproximated": "Tabelle „{{object}}“, Feld „{{part}}“: mit Abweichung exportiert ({{reason}}).",
-        "valuesLost": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte blieben leer ({{reason}}).",
+        "valuesLost_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert blieb leer ({{reason}}).",
+        "valuesLost_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte blieben leer ({{reason}}).",
         "propertyNotCarried": "Tabelle „{{object}}“: Eine Eigenschaft wurde nicht übernommen ({{reason}}).",
         "indexNotCarried": "Tabelle „{{object}}“: Der Index „{{part}}“ wurde nicht übernommen.",
         "tableNotExported": "Tabelle „{{object}}“ wurde nicht exportiert ({{reason}}).",
@@ -3564,7 +4677,8 @@
         "macroExported": "Makro „{{object}}“ exportiert.",
         "moduleExported": "Modul „{{object}}“ exportiert.",
         "codeFromPython": "„{{object}}“: Der Code ist in Python geschrieben und steht als VBA-Kommentar in der Datei; er muss in VBA neu geschrieben werden.",
-        "layoutNotCarried": "„{{object}}“: {{n}} Steuerelement-Layouts wurden nicht übernommen; die Steuerelemente behalten ihre Positionen.",
+        "layoutNotCarried_one": "„{{object}}“: {{n}} Steuerelement-Layout wurde nicht übernommen; das Steuerelement behält seine Position.",
+        "layoutNotCarried_other": "„{{object}}“: {{n}} Steuerelement-Layouts wurden nicht übernommen; die Steuerelemente behalten ihre Positionen.",
         "macroActionNotCarried": "Makro „{{object}}“: Die Aktion {{part}} hat in Access keine Entsprechung; sie bleibt als Kommentar erhalten.",
         "eventNotCarried": "„{{object}}“, {{part}}: Das Ereignis wurde nicht übernommen ({{reason}}).",
         "controlNotCarried": "„{{object}}“: „{{part}}“ wurde nicht übernommen ({{reason}}).",
@@ -3576,14 +4690,18 @@
         "codeNotLoaded": "„{{object}}“: Access hat den VBA-Code nicht übernommen ({{reason}}).",
         "designPropertyNotCarried": "„{{object}}“: Die Eigenschaft {{part}} wurde nicht übernommen ({{reason}}).",
         "embeddedActionNotCarried": "„{{object}}“, {{event}}: Die Aktion {{part}} hat in Access keine Entsprechung; sie bleibt als Kommentar erhalten.",
+        "multiValuesNotCarried": "„{{object}}“: das Steuerelement „{{part}}“ enthält mehrere Werte aus der Tabelle „{{reason}}“; es wird als ungebundenes Kombinationsfeld ohne seine Werte exportiert.",
         "eventMacroMissing": "„{{object}}“, {{part}}: Das Ereignis nennt ein Makro, das nicht exportiert wurde; es wird unverändert geschrieben.",
-        "expressionRisky": "„{{object}}“: Seine Ausdrücke rufen {{part}} auf. Prüfen Sie sie, bevor Sie der Datei vertrauen: Access führt sie nur an einem vertrauenswürdigen Speicherort aus."
+        "expressionRisky": "„{{object}}“: Seine Ausdrücke rufen {{part}} auf. Prüfen Sie sie, bevor Sie der Datei vertrauen: Access führt sie nur an einem vertrauenswürdigen Speicherort aus.",
+        "dataMacrosExported": "Datenmakros der Tabelle „{{object}}“ exportiert.",
+        "dataMacrosNotExported": "Datenmakros der Tabelle „{{object}}“: {{part}} nicht exportiert ({{reason}})."
       },
       "reason": {
         "refused": "Access hat es abgelehnt",
         "name": "der Name ist in Access nicht zulässig",
         "unreadable": "es konnte nicht gelesen werden",
         "noCredentials": "für den Server ist kein Kennwort gespeichert",
+        "contentDisabled": "es ist eine Datei auf einem anderen Computer, und der Inhalt der Datenbank ist nicht aktiviert",
         "basecraft": "es verweist auf eine BaseCraft-Datei, die Access nicht lesen kann",
         "sqlite": "es verweist auf eine SQLite-Datei, die Access nicht lesen kann",
         "textSpec": "die Importspezifikation der Textdatei wird nicht übernommen",
@@ -3617,6 +4735,7 @@
       "ok": "Importieren",
       "done": "Importierte Tabellen: {{names}}.",
       "skippedInline": "nicht importierte Spalten: {{names}}",
+      "counts": "{{table}}: gelesene Zeilen {{read}}, geschrieben {{rows}}, abgelehnt {{refused}}, leer gelassene oder gekürzte Werte {{changed}}.",
 
       "skipped": "Nicht importierte Spalten ({{table}}): {{names}}."
     },
@@ -3625,6 +4744,7 @@
     "access": {
       "title": "Aus Access importieren",
       "fileOnly": "Alles wird aus der Datei selbst gelesen: Tabellen und ihre Daten, Schlüssel, Indizes, Feldregeln, Formulare, Berichte, Makros und Module. Eine im Access-97-Format gespeicherte Datei liefert auf diese Weise keine Schlüssel, Indizes und Feldregeln: Verwenden Sie dafür Microsoft Access (Windows mit installiertem Access) oder einen Exportordner, der bei einem Import auf einem solchen PC behalten wurde („Exportordner behalten“).",
+      "noTables": "Diese Access-Datei enthält keine Tabelle zum Importieren.",
       "linked": "Verknüpfte Tabellen dieser Datei werden nicht angeboten: {{names}}.",
       "warnSize": "Diese Datei ist groß: der Import kann einige Zeit dauern.",
       "missingTables": "Die Datei enthält nicht mehr: {{names}}. Es wurde nichts geändert.",
@@ -3648,9 +4768,11 @@
       "backEndMigrateNote": "Tabellen, Datensätze, Schlüssel, Indizes und Beziehungen werden kopiert: Formulare und Abfragen funktionieren weiter, auf bearbeitbaren Tabellen. Das ist eine Kopie: Was später in der Access-Anwendung eingegeben wird, erscheint hier nicht. Wählen Sie „Verknüpfte Tabellen erneut verknüpfen“, wenn andere sie weiter verwenden.",
       "backEndNone": "Verknüpfte Tabellen auslassen",
       "backEndSplit": "Danach die Daten in einer separaten BaseCraft-Datendatei halten",
-      "backEndRow": "Back-End „{{name}}“ ({{n}} verknüpfte Tabellen):",
+      "backEndRow_one": "Back-End „{{name}}“ ({{n}} verknüpfte Tabelle):",
+      "backEndRow_other": "Back-End „{{name}}“ ({{n}} verknüpfte Tabellen):",
       "backEndFound": "gefunden",
       "backEndMissing": "nicht gefunden",
+      "backEndRemote": "auf einem anderen Computer (nicht gesucht)",
       "backEndLocate": "Suchen…",
       "backEndLarge": "Das Back-End „{{name}}“ ist größer als 1 GB: es wird komplett gelesen, der Import kann dauern.",
       "keepExport": "Exportordner behalten",
@@ -3675,6 +4797,9 @@
       },
       "reason": {
         "tableNotImported": "Eine Tabelle dieser Beziehung wurde nicht importiert.",
+        "required": "Das Feld ist ein Pflichtfeld, aber dieser Datensatz hat keinen Wert.",
+        "allowZeroLength": "Das Feld lässt keine leere Zeichenfolge zu, aber dieser Datensatz enthält eine.",
+        "unique": "Das Feld ist ohne Duplikate indiziert, aber dieser Wert kommt in mehreren Datensätzen vor.",
         "violations": "Einige Datensätze haben keinen passenden Datensatz in der Primärtabelle.",
         "defaultValue": "BaseCraft kann diesen Standardwert nicht beibehalten.",
         "validationRule": "BaseCraft kann diese Gültigkeitsregel nicht beibehalten.",
@@ -3703,13 +4828,35 @@
         "keyAssumed": "Tabelle „{{object}}“: das AutoWert-Feld „{{part}}“ gilt als Primärschlüssel.",
         "keyNotRead": "Tabelle „{{object}}“: kein AutoWert-Feld, ohne Primärschlüssel importiert.",
         "relationNotEnforced": "Beziehung „{{object}}“ ohne referenzielle Integrität erstellt. {{reason}}",
+        "valuesRewritten": "Beziehung „{{object}}“: {{n}} Werte wie in der übergeordneten Tabelle geschrieben (gleicher Schlüssel, andere Groß-/Kleinschreibung, Akzente oder Leerzeichen am Ende).",
         "structureNotRead": "Indizes, Feldregeln, Standardwerte, Beschriftungen und Nachschlagelisten werden nicht gelesen.",
         "fieldSkipped": "Tabelle „{{object}}“: Spalte „{{part}}“ nicht importiert (ein Typ, den BaseCraft nicht liest).",
-        "valuesLost": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte passten nicht und wurden leer gelassen.",
+        "valuesLost_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert passte nicht und wurde leer gelassen.",
+        "valuesLost_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte passten nicht und wurden leer gelassen.",
+        "fractionsDropped_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert hat seinen Sekundenbruchteil verloren (BaseCraft speichert ganze Sekunden).",
+        "fractionsDropped_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte haben ihren Sekundenbruchteil verloren (BaseCraft speichert ganze Sekunden).",
+        "filesImported_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Datei als Anlage importiert.",
+        "filesImported_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Dateien als Anlagen importiert.",
+        "fieldToAttachment_one": "Tabelle „{{object}}“, Feld „{{part}}“: OLE-Objekt-Feld als Anlagenfeld importiert ({{n}} Datei).",
+        "fieldToAttachment_other": "Tabelle „{{object}}“, Feld „{{part}}“: OLE-Objekt-Feld als Anlagenfeld importiert ({{n}} Dateien).",
+        "oleKept_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} OLE-Objekt ließ sich nicht in eine Datei umwandeln und bleibt unverändert als .ole-Datei erhalten.",
+        "oleKept_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} OLE-Objekte ließen sich nicht in eine Datei umwandeln und bleiben unverändert als .ole-Dateien erhalten.",
+        "fileTooLarge": "Tabelle „{{object}}“, Datei „{{part}}“ nicht importiert: {{n}} MB, über der Grenze von 25 MB pro Datei.",
+        "fileDamaged_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Datei konnte nicht gelesen werden und wurde ausgelassen.",
+        "fileDamaged_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Dateien konnten nicht gelesen werden und wurden ausgelassen.",
+        "fieldToTable": "Tabelle „{{object}}“, Feld „{{part}}“: Feld mit Mehrfachwerten als Tabelle „{{reason}}“ importiert, eine Zeile pro Wert, durch eine Beziehung mit „{{object}}“ verbunden.",
+        "keyAdded": "Die Tabelle „{{object}}“ hatte keinen Primärschlüssel: Das AutoWert-Feld „{{part}}“ wurde hinzugefügt, damit die Werte ihrer Felder mit Mehrfachwerten unterscheidbar bleiben.",
+        "valuesWithoutKey_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert gehört zu einem Datensatz mit leerem Schlüssel; er lässt sich keinem Datensatz zuordnen und wurde nicht importiert.",
+        "valuesWithoutKey_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte gehören zu Datensätzen mit leerem Schlüssel; sie lassen sich keinem Datensatz zuordnen und wurden nicht importiert.",
+        "valuesLeftOut_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert wurde nicht in seine Tabelle übernommen (er passt nicht in das Feld, oder derselbe Datensatz enthält ihn bereits).",
+        "valuesLeftOut_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte wurden nicht in seine Tabelle übernommen (sie passen nicht in das Feld, oder derselbe Datensatz enthält sie bereits).",
+        "valuesUnattached_one": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert ließ sich keinem Datensatz zuordnen (kein Datensatz verwendet ihn, oder zwei Datensätze beanspruchen denselben) und wurde ausgelassen.",
+        "valuesUnattached_other": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Werte ließen sich keinem Datensatz zuordnen (kein Datensatz verwendet sie, oder zwei Datensätze beanspruchen dieselben) und wurden ausgelassen.",
         "tableUnsupported": "Tabelle „{{object}}“ nicht importiert. {{reason}}",
         "tableLinked": "Tabelle „{{object}}“ ist eine verknüpfte Tabelle der Access-Datei: sie wird nicht importiert.",
         "tableRelinked": "Tabelle „{{object}}“ mit {{part}} verknüpft.",
-        "backEndMigrated": "Back-End „{{object}}“ übernommen: {{n}} Tabellen in diese Datenbank kopiert.",
+        "backEndMigrated_one": "Back-End „{{object}}“ übernommen: {{n}} Tabelle in diese Datenbank kopiert.",
+        "backEndMigrated_other": "Back-End „{{object}}“ übernommen: {{n}} Tabellen in diese Datenbank kopiert.",
         "dataFileSplit": "Die Daten wurden in die BaseCraft-Datendatei „{{object}}“ verschoben.",
         "splitRefused": "Die Daten konnten nicht in eine separate Datei verschoben werden: sie bleiben in dieser Datenbank.",
         "splitSkipped": "Die Dokumente ließen sich nicht schließen: die Daten bleiben in dieser Datenbank. Datenbanktools › Datenbank teilen verschiebt sie später.",
@@ -3725,6 +4872,7 @@
         "queryImportedAs": "Abfrage „{{part}}“ als „{{object}}“ importiert.",
         "queryKeptAsText": "Abfrage „{{object}}“: als SQL-Text beibehalten, sie wird nicht ausgeführt: {{reason}}.",
         "querySourceMissing": "Abfrage „{{object}}“: ihre Quelle „{{part}}“ wurde nicht mit ihr importiert; prüfen Sie, was sie liest.",
+        "queryUsesMulti": "Die Abfrage „{{object}}“ nennt das Feld mit Mehrfachwerten „{{part}}“, das jetzt die Tabelle „{{reason}}“ ist: Verknüpfen Sie diese Tabelle, um die Werte zu lesen. Die Abfrage bleibt unverändert.",
         "queryPassThrough": "Abfrage „{{object}}“ läuft auf einem Server ({{part}}): als SQL-Text beibehalten, ihre Quelle ist neu zu wählen.",
         "queryPassThroughPlain": "Abfrage „{{object}}“ läuft auf einem Server: als SQL-Text beibehalten, ihre Quelle ist neu zu wählen.",
         "querySkipped": "Abfrage „{{object}}“ nicht importiert: {{reason}}.",
@@ -3736,7 +4884,10 @@
         "designSkipped": "Formular oder Bericht „{{object}}“ nicht importiert: {{reason}}.",
         "designPropertiesIgnored": "„{{object}}“: Eigenschaftswerte nicht übernommen ({{n}}): {{part}}.",
         "designControlReplaced": "„{{object}}“: Das Steuerelement „{{part}}“ ({{reason}}) hat kein Gegenstück; eine Bezeichnung tritt an seine Stelle.",
+        "designMultiValues": "„{{object}}“: Das Steuerelement „{{part}}“ zeigt jetzt die Werte der Tabelle „{{reason}}“ als Kombinationsfeld mit Kontrollkästchen.",
+        "designMultiNoKey": "„{{object}}“: Das Steuerelement „{{part}}“ nennt ein Feld mit Mehrfachwerten, aber die Datenquelle von „{{object}}“ liefert den Schlüssel der Datensätze nicht; das Steuerelement bleibt unverändert.",
         "designPivotChart": "„{{object}}“: Die PivotChart-Ansicht wurde zu einem Diagrammsteuerelement ({{part}}). Nicht übernommen: {{reason}}.",
+        "designModernChart": "„{{object}}“: Das moderne Diagramm wurde zu einem Diagrammsteuerelement ({{part}}). Nicht übernommen: {{reason}}.",
         "designPivotChartNotRead": "„{{object}}“: Die PivotChart-Ansicht konnte nicht gelesen werden; das Diagramm wird nicht importiert.",
         "pivotLost_otherType": "Diagrammtyp {{a}} (ein gruppiertes Säulendiagramm ersetzt ihn)",
         "pivotLost_combined": "die übrigen Diagrammtypen eines Verbunddiagramms",
@@ -3747,10 +4898,14 @@
         "pivotLost_filters": "die Filterfelder (das Diagramm zeigt alle Datensätze)",
         "pivotLost_yearsAdded": "Monate und Quartale aller Jahre zusammengezählt (das Diagramm gruppiert nach Jahr und Monat)",
         "pivotLost_style": "Farben, Schriftarten, Achsenformate und Titel des Diagramms",
+        "pivotLost_seriesFormat": "die Farben, Datenbeschriftungen und Trendlinien der Datenreihen",
+        "pivotLost_distinct": "die eindeutige Anzahl (stattdessen summiert)",
+        "pivotLost_units": "die Anzeigeeinheiten ({{a}}) einer Achse",
         "pivotLost_total": "die Summenfunktion {{a}} (stattdessen wird summiert)",
         "pivotLost_dataNoField": "ein Datenfeld ohne Quellfeld",
         "pivotLost_rawPoints": "die Summen (die Punkte sind die Datensätze selbst)",
-        "designPivotHidden": "„{{object}}“: {{n}} an Felder der PivotTable gebundene Steuerelemente wurden hinter dem Diagramm ausgeblendet.",
+        "designPivotHidden_one": "„{{object}}“: {{n}} an ein Feld der PivotTable gebundenes Steuerelement wurde hinter dem Diagramm ausgeblendet.",
+        "designPivotHidden_other": "„{{object}}“: {{n}} an Felder der PivotTable gebundene Steuerelemente wurden hinter dem Diagramm ausgeblendet.",
         "designPivotTable": "„{{object}}“: Die PivotTable-Ansicht wird nicht übernommen (es gibt hier keine PivotTable).",
         "designEventDropped_procedure": "„{{object}}“: Die Ereignisprozedur {{part}} wird nicht umgewandelt; das Ereignis bleibt leer.",
         "designEventDropped_expression": "„{{object}}“: Der Ereignisausdruck {{part}} wird nicht umgewandelt; das Ereignis bleibt leer.",
@@ -3778,12 +4933,15 @@
         "macroConditionKeptIn": "„{{object}}“: Bedingung {{part}} unverändert beibehalten.",
         "macroArgumentDroppedIn": "„{{object}}“: Argument {{part}} nicht übernommen.",
         "macroSkipped": "Makro „{{object}}“ nicht importiert: {{reason}}.",
-        "moduleConverted": "Modul „{{object}}“: VBA in Python umgewandelt ({{n}} Zeilen, {{todo}} von Hand zu beenden, mit TODO markiert).",
-        "moduleConvertedAs": "Modul „{{part}}“ als „{{object}}“ importiert: VBA in Python umgewandelt ({{n}} Zeilen, {{todo}} von Hand zu beenden, mit TODO markiert).",
+        "moduleConverted_one": "Modul „{{object}}“: VBA in Python umgewandelt ({{n}} Zeile, {{todo}} von Hand zu beenden, mit TODO markiert).",
+        "moduleConverted_other": "Modul „{{object}}“: VBA in Python umgewandelt ({{n}} Zeilen, {{todo}} von Hand zu beenden, mit TODO markiert).",
+        "moduleConvertedAs_one": "Modul „{{part}}“ als „{{object}}“ importiert: VBA in Python umgewandelt ({{n}} Zeile, {{todo}} von Hand zu beenden, mit TODO markiert).",
+        "moduleConvertedAs_other": "Modul „{{part}}“ als „{{object}}“ importiert: VBA in Python umgewandelt ({{n}} Zeilen, {{todo}} von Hand zu beenden, mit TODO markiert).",
         "moduleNotConverted": "Modul „{{object}}“: VBA konnte nicht umgewandelt werden, als Kommentare behalten.",
         "moduleSkipped": "Modul „{{object}}“ nicht importiert: {{reason}}.",
         "vbaSkipped": "Der VBA-Code der Datei wird nicht importiert: {{reason}}.",
-        "codeBehindConverted": "„{{object}}“: Code in Python umgewandelt in {{part}} ({{n}} Zeilen, {{todo}} TODO).",
+        "codeBehindConverted_one": "„{{object}}“: Code in Python umgewandelt in {{part}} ({{n}} Zeile, {{todo}} TODO).",
+        "codeBehindConverted_other": "„{{object}}“: Code in Python umgewandelt in {{part}} ({{n}} Zeilen, {{todo}} TODO).",
         "codeBehindSkipped": "„{{object}}“: Der VBA-Code wird nicht importiert: {{reason}}.",
         "designEventProcedure": "„{{object}}“: Ereignisprozedur {{part}} in Python neu zu schreiben.",
         "noQueries": "Abfragen werden nicht importiert.",
@@ -3795,7 +4953,17 @@
         "propertyDroppedTable": "Tabelle „{{object}}“: Eine Tabelleneigenschaft wurde nicht importiert. {{reason}}",
         "indexDropped": "Tabelle „{{object}}“: Index „{{part}}“ nicht importiert (er betrifft eine nicht importierte Spalte, oder BaseCraft lehnt ihn ab).",
         "indexDroppedTable": "Tabelle „{{object}}“: weitere Indizes wurden nicht importiert (BaseCraft akzeptiert nicht mehr).",
-        "structureNotReadTable": "Tabelle „{{object}}“: Ihre Struktur konnte nicht angewendet werden. Indizes, Feldregeln, Standardwerte, Beschriftungen und Nachschlagelisten werden nicht gelesen."
+        "structureNotReadTable": "Tabelle „{{object}}“: Ihre Struktur konnte nicht angewendet werden. Indizes, Feldregeln, Standardwerte, Beschriftungen und Nachschlagelisten werden nicht gelesen.",
+        "dataMacrosImported": "Tabelle „{{object}}“: Datenmakros importiert ({{n}}).",
+        "dataMacrosNotImported": "Tabelle „{{object}}“: ihr Datenmakro {{part}} wurde nicht importiert ({{reason}}).",
+        "dataMacroActionLeft": "Tabelle „{{object}}“: die Aktion {{part}} gibt es hier nicht; sie blieb als Kommentar erhalten.",
+        "propertyRelaxed": "Tabelle „{{object}}“, Feld „{{part}}“: Datensatz {{n}} der Datei widerspricht einer Eigenschaft des Felds. {{reason}} Die Eigenschaft wurde gelockert, damit die Tabelle Schlüssel, Indizes, Regeln und Beschriftungen behält; korrigieren Sie den Datensatz und setzen Sie die Eigenschaft dann erneut.",
+        "currencyRounded": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert(e) haben ihre letzten Dezimalstellen verloren. Ein Währungsfeld wird als Zahl gespeichert, die etwa 15 signifikante Stellen behält.",
+        "hyperlinkKept": "Tabelle „{{object}}“, Feld „{{part}}“: Ein Hyperlink-Feld wurde als langer Text importiert, die Adresse bleibt erhalten (Text#Adresse#Unteradresse#QuickInfo). Links folgen in einer späteren Version.",
+        "relationsUnread": "Die Beziehungen der Datei konnten nicht gelesen werden, daher wurde keine angelegt. Die Datei scheint beschädigt zu sein.",
+        "fieldUnread": "Tabelle „{{object}}“: Die Werte des Felds „{{part}}“ konnten nicht gelesen werden. Die Datei scheint beschädigt zu sein.",
+        "rowsUnread": "Tabelle „{{object}}“: Ein Teil der Datensätze konnte nicht gelesen werden ({{n}} gelesen). Die Datei scheint beschädigt zu sein, die übrigen Datensätze fehlen in der Kopie. Stellen Sie eine Sicherung wieder her oder reparieren Sie die Datei mit Access (Komprimieren und Reparieren) und importieren Sie sie erneut.",
+        "systemUnread": "Die Datei ist beschädigt: Ihre Systemtabelle {{object}} konnte nicht vollständig gelesen werden, daher können Abfragen, Formulare, Berichte, Makros, Code, Designs oder Verknüpfungen in der Kopie fehlen."
       }
     }
   },
@@ -3835,7 +5003,7 @@
     "designWarning": "„{{name}}“ ist eine verknüpfte Tabelle: Ihre Struktur gehört zur Quelldatei und kann hier nicht geändert werden. Möchten Sie sie trotzdem schreibgeschützt öffnen?",
     "designBanner": "Verknüpfte Tabelle, schreibgeschützt: Ihre Struktur gehört zu {{path}}.",
     "designBannerServer": "Mit einem Server verknüpfte Tabelle: Ihre Struktur gehört zu {{path}}. Geänderte BaseCraft-Eigenschaften werden in dieser Datenbank gespeichert.",
-    "skippedNote": "Nicht verknüpfte Spalten, deren Typ BaseCraft nicht liest (Anlage, OLE-Objekt, mehrwertiges Feld, Binärdaten, erweitertes Datum/Uhrzeit).",
+    "skippedNote": "Nicht verknüpfte Spalten, deren Typ BaseCraft nicht liest (Anlage, OLE-Objekt, mehrwertiges Feld, Binärdaten).",
     "unsupported": "Tabelle nicht unterstützt: {{reason}}",
     "password": {
       "title": "Datenbankkennwort",
@@ -3879,6 +5047,7 @@
   },
   "ltm": {
     "title": "Tabellenverknüpfungs-Manager",
+  "unreadable": "{{count}} Werte konnten nicht gelesen werden",
     "col": {
       "name": "Tabelle",
       "kind": "Typ",
@@ -3930,7 +5099,8 @@
       "empty": "Die Datensatzherkunft enthält keine Datensätze.",
       "unreadable": "Die Datensatzherkunft kann nicht gelesen werden: Die Steuerelemente zeigen keine Daten.",
       "parameters": "Die Parameter wurden nicht eingegeben: Die Steuerelemente zeigen keine Daten.",
-      "truncated": "Vorschau der ersten {{count}} Datensätze der Herkunft; Summen und Gruppen beziehen sich nur auf diese Zeilen.",
+      "truncated_one": "Vorschau des ersten Datensatzes der Herkunft; Summen und Gruppen beziehen sich nur auf diese Zeile.",
+      "truncated_other": "Vorschau der ersten {{count}} Datensätze der Herkunft; Summen und Gruppen beziehen sich nur auf diese Zeilen.",
       "report": {
         "noSource": "Dieser Bericht hat keine Datensatzherkunft: Er wird ohne Daten angezeigt.",
         "empty": "Die Datensatzherkunft enthält keine Datensätze: Der Bericht wird ohne Daten angezeigt.",
@@ -3948,7 +5118,8 @@
     "replace": "Ersetzen",
     "replaceAll": "Alle ersetzen",
     "replaceAllWarning": "Dieser Vorgang „Alle ersetzen“ kann nicht rückgängig gemacht werden. Fortfahren?",
-    "replacedCount": "{{count}} Ersetzungen vorgenommen.",
+    "replacedCount_one": "{{count}} Ersetzung vorgenommen.",
+    "replacedCount_other": "{{count}} Ersetzungen vorgenommen.",
     "what": "Suchen nach:",
     "lookIn": "Suchen in:",
     "lookInField": "Aktuelles Feld",
@@ -4129,13 +5300,51 @@
     "roles": "Rollen",
     "rolesHint": "Rollennamen, durch Kommas getrennt. Leer: niemand. *: jedes angemeldete Konto.",
     "actionNote": "Eine Aktionsabfrage läuft mit den Rechten ihres Entwerfers, wie in Access: Ihre Rollen sind das Recht, zu ändern, was sie betrifft.",
+    "actionBeyond": "Eine Aktionsabfrage (oder ein Datenmakro) ändert ihr Ziel unabhängig von den Kästchen Hinzufügen, Ändern und Löschen und den Spaltenlisten: Nur ihre eigenen Rollen begrenzen sie.",
     "formats": "Export",
     "addRequired": "Erforderliches hinzufügen",
+    "rights": {
+      "read": "Lesen",
+      "add": "Hinzufügen",
+      "change": "Ändern",
+      "delete": "Löschen",
+      "columns": "Beschreibbare Spalten",
+      "allColumns": "Alle Spalten",
+      "forms": "Rechte",
+      "readOnly": "schreibgeschützt",
+      "asForms": "Wie die Formulare es erlauben...",
+      "proposalForm": "Formular „{{name}}“: {{rights}}.",
+      "proposalTable": "Tabelle „{{name}}“: Hinzufügen für {{add}}; Ändern für {{change}}; Löschen für {{delete}}.",
+      "proposalPublish": "Die Tabelle ist noch nicht veröffentlicht: sie wird veröffentlicht und ist lesbar für {{roles}}.",
+      "accept": "Übernehmen",
+      "dismiss": "Verwerfen",
+      "whereServer": "Über diesen Webserver schreiben Browser nur in Tabellen, die mit PostgreSQL oder SQL Server verknüpft sind (und in BaseCraft-Datendateien neben der Datenbank). Eine lokale Tabelle ist dort schreibgeschützt: Verwenden Sie „Im Netzwerk bereitstellen“, um sie zu beschreiben. Jede Tabelle bleibt schreibgeschützt, bis Sie Hinzufügen, Ändern oder Löschen ankreuzen.",
+      "whereServe": "„Im Netzwerk bereitstellen“ schreibt in die Tabellen der geöffneten Datenbank, auch in lokale Tabellen, wie Ihr eigenes Fenster. Jede Tabelle bleibt schreibgeschützt, bis Sie Hinzufügen, Ändern oder Löschen ankreuzen.",
+      "someColumns_one": "{{count}} von {{total}} Spalten",
+      "someColumns_other": "{{count}} von {{total}} Spalten",
+      "everyone": "jedes angemeldete Konto",
+      "nobody": "niemand",
+      "noColumn": "keine Spalte",
+      "proposalTitle": "Das nutzen die veröffentlichten Formulare. „Übernehmen“ setzt die Kästchen Hinzufügen / Ändern / Löschen der Formulare und für die hier aufgeführten Tabellen die Rollen und die Spalten. Jede andere Tabelle und wer lesen darf bleibt unverändert.",
+      "proposalColumnsAdd": "Spalten eines neuen Datensatzes: {{columns}}.",
+      "proposalColumnsChange": "Spalten einer Änderung: {{columns}}.",
+      "proposalKept": "Nicht erweitert: Die Formulare schreiben auch {{columns}}, was die Spaltenliste dieser Tabelle verweigert. Haken Sie sie selbst an, wenn Sie sie möchten.",
+      "skippedQuery": "Formular „{{name}}“: In seine Abfrage kann nicht geschrieben werden oder sie ist hier unbekannt, daher erhält es kein Recht.",
+      "skippedReadOnly": "Formular „{{name}}“: Makros öffnen es immer schreibgeschützt, daher erhält es kein Recht.",
+      "unusedTitle": "Diese Tabellen haben Schreibrechte, die kein veröffentlichtes Formular nutzt. „Übernehmen“ lässt sie unverändert:",
+      "unusedRemove": "Auch diese Rechte entfernen",
+      "noReader": "„{{name}}“ wurde kein Recht gegeben: Niemand darf sie bisher lesen. Nennen Sie die Rollen, die lesen dürfen, und haken Sie dann erneut an.",
+      "localNote": "Lokale Tabellen mit Schreibrecht: {{tables}}. Eine lokale Tabelle ist auf dem separaten Webserver schreibgeschützt: Verknüpfen Sie sie mit PostgreSQL oder SQL Server oder verwenden Sie „Im Netzwerk bereitstellen“.",
+      "columnsSame": "Dieselben Spalten für Hinzufügen und Ändern",
+      "columnsSplit": "Andere Spalten für Ändern",
+      "widerTitle": "Einige Tabellen sind für mehr Rollen lesbar, als die Objekte brauchen, die sie benötigen:",
+      "widerLine": "„{{name}}“: lesbar für {{roles}}; benötigt für {{needed}}.",
+      "narrow": "Auf das Nötige beschränken"
+    },
     "checks": "Prüfungen",
     "noIssues": "Nichts zu melden.",
     "publish": "Veröffentlichen",
     "cancel": "Abbrechen",
-    "done": "Für das Web veröffentlicht: {{path}}. Ihre eigene Datenbank bleibt geöffnet und behält diese Liste.",
     "kind": {
       "form": "Formulare",
       "report": "Berichte",
@@ -4162,8 +5371,14 @@
       "dataFileOutside": "„{{name}}“ liest {{detail}}, eine mit einer BaseCraft-Datendatei verknüpfte Tabelle, die nicht neben der Datenbank liegt: der Webserver liest eine Datendatei nur im Ordner der bereitgestellten Datenbank oder darunter. Legen Sie die Datendatei neben die Datenbank.",
       "dataFile": "„{{name}}“ liest {{detail}}, eine mit einer BaseCraft-Datendatei verknüpfte Tabelle: auf dem Webserver muss die Datendatei im Ordner der veröffentlichten Datenbank oder darunter liegen. Legen Sie sie neben die Datenbank.",
       "actionRoles": "Die Aktionsabfrage „{{name}}“ kann von Rollen ausgeführt werden, die „{{detail}}“ nicht direkt schreiben dürfen: Ihre Rollen sind das Privileg.",
+      "actionColumns": "Die Aktionsabfrage „{{name}}“ ändert „{{detail}}“ unabhängig von den Spaltenlisten dieser Tabelle: Eine Abfrage wird dadurch nicht begrenzt.",
       "actionPassThrough": "Die Aktionsabfrage „{{name}}“ ist eine Pass-Through-Abfrage: Sie führt natives SQL unverändert aus, ihre Rollen sind also das Privileg.",
-      "pythonSql": "Modul „{{name}}“ scheint SQL-Text auszuführen, den das Web ablehnt."
+      "pythonSql": "Modul „{{name}}“ scheint SQL-Text auszuführen, den das Web ablehnt.",
+      "formNeedsAdd": "Das Formular „{{name}}“ erlaubt das Hinzufügen von Datensätzen, aber die Tabelle „{{detail}}“ erlaubt das den Rollen des Formulars nicht: der Browser zeigt die Schaltfläche, der Server lehnt ab.",
+      "formNeedsEdit": "Das Formular „{{name}}“ erlaubt das Ändern von Datensätzen, aber die Tabelle „{{detail}}“ erlaubt das den Rollen des Formulars nicht: der Browser zeigt das Feld, der Server lehnt ab.",
+      "formNeedsDelete": "Das Formular „{{name}}“ erlaubt das Löschen von Datensätzen, aber die Tabelle „{{detail}}“ erlaubt das den Rollen des Formulars nicht: der Browser zeigt die Schaltfläche, der Server lehnt ab.",
+      "writeBeyondRead": "Einige Rollen, die „{{name}}“ beschreiben dürfen, dürfen sie nicht lesen: sie werden abgelehnt.",
+      "columnNotWritable": "Das Formular „{{name}}“ hat Steuerelemente, die an Spalten gebunden sind, die ein Browser nicht beschreiben darf ({{detail}}): der Server lehnt sie ab."
     }
   },
   "dbtools": {
@@ -4199,7 +5414,8 @@
     "browse": "Durchsuchen...",
     "replace": "Bild ersetzen…",
     "delete": "Löschen",
-    "deleteInUse": "Dieses Bild wird von {{count}} gespeicherten Formularen oder Berichten verwendet und kann nicht gelöscht werden."
+    "deleteInUse_one": "Dieses Bild wird von einem gespeicherten Formular oder Bericht verwendet und kann nicht gelöscht werden.",
+    "deleteInUse_other": "Dieses Bild wird von {{count}} gespeicherten Formularen oder Berichten verwendet und kann nicht gelöscht werden."
   },
   "themeGallery": {
     "current": "In dieser Datenbank",
@@ -4241,12 +5457,12 @@
     "name": "Name:",
     "save": "Speichern"
   },
-  "themes": {
-    "browseLater": "Demnächst verfügbar."
-  },
   "chart": {
     "noSource": "Datenquelle nicht definiert",
     "noData": "Keine Daten zum Anzeigen",
+    "sourceMissing": "Die Quelle dieses Diagramms oder eines seiner Felder wurde nicht gefunden: Sie wurde möglicherweise gelöscht oder umbenannt.",
+    "readError": "Die Daten dieses Diagramms konnten nicht gelesen werden.",
+    "negativeOnly": "Dieser Diagrammtyp zeigt nur positive Werte: Hier sind alle Werte null oder negativ.",
     "waterfall": {"total": "Gesamt", "increase": "Zunahme", "decrease": "Abnahme"},
     "pareto": {"cumulative": "Kumuliert %"},
     "badLink": "Die Master-/Child-Felder passen nicht zusammen",
@@ -4259,6 +5475,9 @@
       "title": "Diagrammeinstellungen",
       "tabData": "Daten",
       "tabFormat": "Format",
+      "sortSection": "Sortieren und begrenzen",
+      "sortBy": "Kategorien sortieren nach",
+      "top": "Nur die ersten N Kategorien (0 = alle)",
       "noChart": "Wählen Sie ein Diagramm aus, um seine Einstellungen zu bearbeiten.",
       "source": "Datenquelle",
       "sourceTables": "Tabellen",
@@ -4281,7 +5500,7 @@
       "collapse": "Abschnitt reduzieren",
       "expand": "Abschnitt erweitern",
       "close": "Schließen",
-      "format": {"series": "Datenreihe", "heading": "Datenreihe formatieren: {{name}}", "fullName": "Vollständiger Name", "seriesType": "Reihentyp", "seriesTypes": {"column": "Säulen", "line": "Linie", "area": "Fläche"}, "plotOn": "Reihe zeichnen auf", "primary": "Primär", "secondary": "Sekundär", "fill": "Füllfarbe der Reihe", "border": "Rahmenfarbe der Reihe", "labels": "Datenbeschriftung anzeigen", "trend": "Trendlinienoptionen", "trendName": "Name der Trendlinie", "noValues": "Wählen Sie zuerst auf der Registerkarte „Daten“ einen Wert aus.", "legendHint": "Mit einem Legendenfeld gilt die Formatierung für alle Reihen gemeinsam: deaktiviert.", "roundHint": "Ohne Wirkung bei diesem Diagrammtyp (Kreis, Netz).", "axisHint": "Keine Sekundärachse bei Balken- oder gestapelten Diagrammen.", "trendHint": "Keine Trendlinie bei Balken- oder gestapelten Diagrammen.", "noEffect": "Ohne Wirkung bei diesem Diagrammtyp.", "noTrend": "Keine Trendlinie bei diesem Diagrammtyp.", "noAxis": "Keine Sekundärachse bei diesem Diagrammtyp.", "waterfallColors": "Wasserfallfarben", "lineOptions": "Linienoptionen", "lineWidth": "Linienstärke", "dash": "Linienart", "marker": "Marker anzeigen", "gap": "Fehlende Werte", "trendKinds": {"none": "Keine", "linear": "Linear", "exponential": "Exponentiell", "logarithmic": "Logarithmisch", "polynomial": "Polynomisch", "power": "Potenz", "movingAverage": "Gleitender Durchschnitt"}, "dashes": {"solid": "Durchgezogen", "dashed": "Gestrichelt", "dotted": "Gepunktet"}, "gaps": {"gap": "Lücke lassen", "zero": "Als Null zeichnen", "connect": "Punkte verbinden"}}
+      "format": {"gridlines": "Gitternetzlinien anzeigen", "series": "Datenreihe", "heading": "Datenreihe formatieren: {{name}}", "fullName": "Vollständiger Name", "seriesType": "Reihentyp", "seriesTypes": {"column": "Säulen", "line": "Linie", "area": "Fläche"}, "plotOn": "Reihe zeichnen auf", "primary": "Primär", "secondary": "Sekundär", "fill": "Füllfarbe der Reihe", "border": "Rahmenfarbe der Reihe", "labels": "Datenbeschriftung anzeigen", "trend": "Trendlinienoptionen", "trendName": "Name der Trendlinie", "noValues": "Wählen Sie zuerst auf der Registerkarte „Daten“ einen Wert aus.", "legendHint": "Mit einem Legendenfeld gilt die Formatierung für alle Reihen gemeinsam: deaktiviert.", "roundHint": "Ohne Wirkung bei diesem Diagrammtyp (Kreis, Netz).", "axisHint": "Keine Sekundärachse bei Balken- oder gestapelten Diagrammen.", "trendHint": "Keine Trendlinie bei Balken- oder gestapelten Diagrammen.", "noEffect": "Ohne Wirkung bei diesem Diagrammtyp.", "noTrend": "Keine Trendlinie bei diesem Diagrammtyp.", "noAxis": "Keine Sekundärachse bei diesem Diagrammtyp.", "waterfallColors": "Wasserfallfarben", "lineOptions": "Linienoptionen", "lineWidth": "Linienstärke", "dash": "Linienart", "marker": "Marker anzeigen", "gap": "Fehlende Werte", "trendKinds": {"none": "Keine", "linear": "Linear", "exponential": "Exponentiell", "logarithmic": "Logarithmisch", "polynomial": "Polynomisch", "power": "Potenz", "movingAverage": "Gleitender Durchschnitt"}, "dashes": {"solid": "Durchgezogen", "dashed": "Gestrichelt", "dotted": "Gepunktet"}, "gaps": {"gap": "Lücke lassen", "zero": "Als Null zeichnen", "connect": "Punkte verbinden"}}
     }
   },
   "customize": {
@@ -4381,7 +5600,8 @@
       "export": "Schreibt eine Exportdatei",
       "odbc": "Greift direkt auf eine andere Datenbank zu",
       "menu": "Nutzt einen Menübefehl",
-      "localWrite": "Lokale Tabelle im Web schreibgeschützt",
+      "dataMacro": "Führt ein Datenmakro einer Tabelle aus",
+      "localWrite": "Lokale Tabelle ist auf dem separaten Webserver schreibgeschützt",
       "attachUpload": "Anlagen: kein Hochladen",
       "notPublished": "Verwendet ein nicht veröffentlichtes Objekt",
       "exportColumns": "Export lässt Spalten aus:"
@@ -4397,7 +5617,8 @@
       "export": "Veröffentlichen Sie den Bericht stattdessen mit dem Exportformat.",
       "odbc": "Verknüpfen Sie die Tabelle stattdessen über eine Serververknüpfung.",
       "menu": "Entfernen Sie es aus dem Code, den das Web ausführt.",
-      "localWrite": "Verknüpfen Sie die Tabelle mit PostgreSQL oder SQL Server, um sie zu schreiben, oder veröffentlichen Sie sie schreibgeschützt.",
+      "dataMacro": "Entfernen Sie es: Ein Datenmakro läuft nur in der Datenbank-Engine des Desktops.",
+      "localWrite": "Verknüpfen Sie die Tabelle mit PostgreSQL oder SQL Server, um sie zu beschreiben, legen Sie sie in eine Datendatei (Datenbank teilen) neben der Datenbank, veröffentlichen Sie sie schreibgeschützt oder verwenden Sie „Im Netzwerk bereitstellen“.",
       "attachUpload": "Fügen Sie die Dateien in der Desktopanwendung hinzu.",
       "notPublished": "Veröffentlichen Sie dieses Objekt oder entfernen Sie den Aufruf.",
       "exportColumns": "Nur zur Information: Fügen Sie die Spalten dem Bericht hinzu, wenn der Export sie benötigt."
@@ -4409,8 +5630,10 @@
     "intro": "Python und Makros laufen im Browser und können umgangen werden. Dieses Skript kopiert die Regeln, die BaseCraft verwaltet (Eingabe erforderlich, Gültigkeitsregeln, eindeutige Indizes, Nachschlagelisten, Standardwerte), in die Datenbank. Prüfen Sie es und führen Sie es dann selbst aus: BaseCraft führt es nie aus.",
     "dialect": "Server:",
     "none": "Diese Datenbank hat keine Tabelle, die mit dieser Art von Server verknüpft ist.",
-    "statements": "{{count}} Anweisung(en).",
-    "untranslated": "{{count}} Regel(n) konnten nicht übersetzt werden; sie stehen am Ende des Skripts.",
+    "statements_one": "{{count}} Anweisung.",
+    "statements_other": "{{count}} Anweisungen.",
+    "untranslated_one": "{{count}} Regel konnte nicht übersetzt werden; sie steht am Ende des Skripts.",
+    "untranslated_other": "{{count}} Regeln konnten nicht übersetzt werden; sie stehen am Ende des Skripts.",
     "copy": "Kopieren",
     "copied": "Kopiert",
     "save": "Speichern unter...",
@@ -4450,6 +5673,8 @@
     "formProps": "&Formulareigenschaften",
     "reportProps": "&Berichtseigenschaften",
     "props": "&Eigenschaften",
+    "subformNewWindow": "&Unterformular in neuem Fenster",
+    "subreportNewWindow": "&Unterbericht in neuem Fenster",
     "altBack": "A&lternative Hintergrund-/Füllfarbe",
     "ruler": "Li&neal",
     "grid": "&Raster",
@@ -4510,7 +5735,6 @@
     "audit": "Überwachungsprotokoll (letzte Zeilen)",
     "auditNone": "Noch nichts protokolliert.",
     "refresh": "Aktualisieren",
-    "close": "Schließen",
     "networkChanged": "Die Netzwerkadressen dieses PCs haben sich seit dem Start geändert. Beenden Sie die Freigabe und starten Sie sie neu, um die neuen Adressen zu verwenden.",
     "stopNote": "Das Abbrechen einer laufenden Abfrage an diesem PC (Stopp) startet die Datenengine neu und beendet auch die Freigabe: Browser werden getrennt.",
     "serverTables": "Browser-Benutzer erreichen diese Tabellen mit der Verbindung dieses PCs und Ihren Rechten auf dem Server; die benutzerbezogenen Einschränkungen des Servers gelten nicht: {{tables}}. Veröffentlichen Sie nur, was jedes Konto sehen darf, oder nutzen Sie den separaten Webserver mit Datenbankkonten.",

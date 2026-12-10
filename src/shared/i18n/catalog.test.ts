@@ -35,7 +35,7 @@ describe('i18n', () => {
     // exhaustive by type: a new reason fails the typecheck until it is listed here; `plural` ones carry the language's plural forms
     const reasons: Record<Exclude<RelationResult, { ok: true }>['reason'], boolean> = {
       fieldsMismatch: false, typesMismatch: false, parentNotUnique: false, readOnly: false, nameExists: false, nameInvalid: false,
-      sameTable: false, external: false, duplicate: false, violations: true,
+      external: false, duplicate: false, violations: true, rewrite: false,
     };
     for (const l of UI_LANGUAGES) {
       for (const [reason, plural] of Object.entries(reasons)) {

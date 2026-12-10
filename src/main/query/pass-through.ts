@@ -1,6 +1,7 @@
 // C6: a pass-through's run (the text sent as typed, R4, R5) and its result as a snapshot in memory (R1, R6), read through
 // pageQuerySource like any query.
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+import { openMemory } from '../db/memory-db';
 import type { SqlValue } from '../../shared/coerce';
 import { isValidObjectName, quoteIdent, sameName, type TableDesign } from '../../shared/field-types';
 import type { PassThroughProps } from '../../shared/query/ast';
@@ -31,7 +32,7 @@ export function snapshotDesign(columns: NativeResult['columns']): TableDesign {
 
 /** R1: an in-memory, query_only connection holding PT_TABLE filled with `rows` (as loadAccessCache). */
 export function loadSnapshot(design: TableDesign, rows: SqlValue[][]): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
+  const db = openMemory();
   try {
     registerFunctions(db);
     for (const ddl of SYSTEM_DDL) db.exec(ddl);

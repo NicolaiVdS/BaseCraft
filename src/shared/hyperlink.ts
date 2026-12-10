@@ -14,3 +14,10 @@ export function safeUrl(text: unknown): string | null {
   if (u.protocol !== 'mailto:' && (!u.hostname || u.username || u.password)) return null;   // no credentials in a link
   return u.href;
 }
+
+/** An object of the base a link names in its Sub Address (« Form Orders »): what Access writes when the Address is empty. */
+export function objectLink(address: unknown, sub: unknown): { kind: 'form' | 'report' | 'table' | 'query'; name: string } | null {
+  if (typeof address === 'string' && address.trim() !== '') return null;
+  const m = typeof sub === 'string' ? /^(form|report|table|query)\s+(.+)$/i.exec(sub.trim()) : null;
+  return m ? { kind: m[1]!.toLowerCase() as 'form', name: m[2]!.trim() } : null;
+}

@@ -3,7 +3,8 @@ import { loadPyodide, type PyodideInterface } from 'pyodide'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { installBasecraftLib } from '../renderer/python/install-lib'
-import { CONTROL_METHODS, CONTROL_PROPS, FORM_METHODS, FORM_PROPS, RECORDSET_MEMBERS } from '../shared/python/members'
+import { RUNTIME_CONTROL_PROPS } from '../shared/design/runtime-props'
+import { CONTROL_METHODS, CONTROL_PROPS, FORM_METHODS, FORM_PROPS, RECORDSET_MEMBERS, snake } from '../shared/python/members'
 
 const dir = join(__dirname, 'basecraft')
 const files = Object.fromEntries(
@@ -108,7 +109,7 @@ r`)
 
   it('exports.of', () => {
     const r = (src: string) => JSON.parse(run(`import json, basecraft.exports as x\njson.dumps(x.of(${JSON.stringify(src)}))`))
-    expect(r('def a(x, y=1): pass\ndef _p(): pass\nclass C: pass\nb = lambda: 0').exports).toEqual([{ name: 'a', params: ['x', 'y'] }])
+    expect(r('def a(x, y=1): pass\ndef _p(): pass\nclass C: pass\nb = lambda: 0').exports).toEqual([{ name: 'a', params: ['x', 'y'], required: 1 }])
     const bad = r('def f(:\n')
     expect(bad.exports).toEqual([])
     expect(bad.error.line).toBe(1)
@@ -230,6 +231,18 @@ except basecraft.BaseCraftError as e:
 r`).toJs()
     expect(r).toEqual(['notOpen', 'Le formulaire X'])
   })
+
+  it('a failure is an exception of its kind with the Access number and its sentence', () => {
+    handler = () => { throw Object.assign(new Error('Pas de contrôle'), { name: 'BridgeCallError', code: 'badArgument', number: 5 }) }
+    const r = run(`import basecraft
+from basecraft._bridge import call
+try:
+    call('t', [])
+except ValueError as e:
+    r = [type(e).__name__, e.number, e.description, isinstance(e, basecraft.BaseCraftError)]
+r`).toJs()
+    expect(r).toEqual(['InvalidArgumentError', 5, 'Pas de contrôle', true])
+  })
 })
 
 describe('object library', () => {
@@ -261,6 +274,81 @@ def err(exc, f):
     ])
     expect(run(imp + 'err(KeyError, lambda: forms["Absent"]) is not None')).toBe(true)
     expect(run(imp + '("Clients" in forms, "Absent" in forms, len(forms), [f.name for f in forms])').toJs()).toEqual([true, false, 2, ['A', 'B']])
+  })
+
+  it('forms and reports are collections: len, in, iteration, index by number and by name', () => {
+    table({ 'forms.list': ['A', 'B'], 'reports.list': ['R1'], 'forms.name': (a: unknown[]) => (['A', 'B'].includes(String(a[0])) ? a[0] : null), 'reports.name': (a: unknown[]) => (a[0] === 'R1' ? 'R1' : null) })
+    expect(run(imp + '(len(forms), len(reports), forms[1].name, forms[0].name, forms["B"].name, reports[0].name, "R1" in reports, "R2" in reports, [r.name for r in reports], forms.names(), list(reports)[0].name)').toJs())
+      .toEqual([2, 1, 'B', 'A', 'B', 'R1', true, false, ['R1'], ['A', 'B'], 'R1'])
+    expect(run(imp + 'err(IndexError, lambda: forms[5]) is not None')).toBe(true)
+    expect(run(imp + 'err(KeyError, lambda: reports["Nope"]) is not None')).toBe(true)
+  })
+
+  it('recordset as DAO: record_count, move, absolute_position, types, get_rows, last_modified, seek and index errors', () => {
+    const data = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, n: `n${i + 1}` }))
+    table({
+      'db.open': (a: unknown[]) => ({ handle: 1, kind: String(a[0]).startsWith('SELECT') ? 'sql' : 'table', fields: [{ name: 'n', type: 'shortText', daoType: 10, size: 20 }], updatable: true, total: data.length }),
+      'db.page': (a: unknown[]) => { const [, off, lim] = a as number[]; const r = data.slice(off, off + lim); return { rows: r.map((x) => [x.n]), rowids: r.map((x) => x.id), total: data.length } },
+      'db.save': () => { data.push({ id: 99, n: 'z' }); return { rowid: 99 } },
+    })
+    // a query's recordset counts what it has reached, a table's knows its records, len() is exact
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'q = db.open_recordset("SELECT * FROM T"); t = db.open_recordset("T"); (q.record_count, t.record_count, len(q), q.type, t.type)').toJs()).toEqual([5, 5, 5, 'dynaset', 'table'])
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'q.move_last(); (q.record_count, q.absolute_position)').toJs()).toEqual([5, 4])
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'q.move_first(); q.move(2); a = q["n"]; q.move(-1); b = q["n"]; q.move(50); (a, b, q.eof, q.absolute_position)').toJs()).toEqual(['n3', 'n2', true, -1])
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'q.move_first(); rows = q.get_rows(2); (rows, q["n"])').toJs()).toEqual([[['n1'], ['n2']], 'n3'])
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + '[(d.name, d.dao_type, d.size) for d in q.field_defs]').toJs()).toEqual([['n', 10, 20]])
+    // snapshot and forward only cannot be changed; a type that is no type is an error that lists them
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 's = db.open_recordset("SELECT * FROM T", type="snapshot"); err(ReadOnlyError, s.edit) is not None')).toBe(true)
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'err(InvalidArgumentError, lambda: db.open_recordset("T", type="bogus")) is not None')).toBe(true)
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'err(InvalidArgumentError, lambda: db.open_recordset("SELECT * FROM T", type="table")) is not None')).toBe(true)
+    // add_new leaves the cursor where it was, last_modified is the new record
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 't.move_first(); t.add_new(); t["n"] = "z"; t.update(); (t["n"], t.last_modified, t.record_count)').toJs()).toEqual(['n1', 99, 6])
+    // seek without an index is refused
+    expect(run(imp + 'from basecraft.errors import ReadOnlyError, InvalidArgumentError\n' + 'err(InvalidArgumentError, lambda: t.seek("=", 1)) is not None')).toBe(true)
+  })
+
+  it('an empty recordset: bof and eof both True, a move or a write without a record is 3021 (3167 on a deleted one); one more step past an end is 3021', () => {
+    const data: { id: number; n: string }[] = []
+    handler = (m, a) => {
+      if (m === 'db.open') return { handle: 1, kind: 'table', fields: [{ name: 'n', type: 'shortText' }], updatable: true, total: data.length }
+      if (m === 'db.page') { const [, off, lim] = a as number[]; const r = data.slice(off, off + lim); return { rows: r.map((x) => [x.n]), rowids: r.map((x) => x.id), total: data.length } }
+      if (m === 'error.text') return { text: String(a[0]), number: ({ noRecords: 3021, recordDeleted: 3167 } as Record<string, number>)[String(a[0])] }
+      if (m === 'db.delete') { data.pop(); return null }
+      return null
+    }
+    const code = `from basecraft.errors import BaseCraftError
+def num(f):
+    try:
+        f()
+    except BaseCraftError as e:
+        return (e.code, e.number)
+rs = db.open_recordset("T")
+`
+    expect(run(imp + code + '(rs.bof, rs.eof, num(rs.move_first), num(rs.move_next), num(rs.move_last), num(rs.edit), num(rs.delete), num(rs.cancel_update))').toJs())
+      .toEqual([true, true, ['noRecords', 3021], ['noRecords', 3021], ['noRecords', 3021], ['noRecords', 3021], ['noRecords', 3021], ['noRecords', 3021]])
+    data.push({ id: 1, n: 'a' }, { id: 2, n: 'b' })
+    expect(run(imp + code + 'rs.move_last(); rs.move_next(); r = (rs.eof, num(rs.move_next)); rs.move_first(); rs.move_previous(); (r, rs.bof, num(rs.move_previous))').toJs())
+      .toEqual([[true, ['noRecords', 3021]], true, ['noRecords', 3021]])
+    // the last record deleted: the recordset is at its end; the deleted one is 3167
+    expect(run(imp + code + 'rs.move_last(); rs.delete(); (rs["n"], num(rs.edit), num(rs.delete))').toJs()).toEqual([undefined, ['recordDeleted', 3167], ['recordDeleted', 3167]])   // a field of the deleted record reads empty, as DAO
+  })
+
+  it('edit() reads the current record again; a row is read again after a write', () => {
+    let name = 'old'
+    let reads = 0
+    handler = (m, a) => {
+      if (m === 'db.open') return { handle: 1, kind: 'table', fields: [{ name: 'n', type: 'shortText' }], updatable: true, total: 1 }
+      if (m === 'db.page') { reads++; return { rows: [[name]], rowids: [1], total: 1 } }
+      if (m === 'db.execute') { name = 'changed'; return 1 }
+      if (m === 'db.save') { name = String((a[2] as { n: string }).n); return { rowid: 1 } }
+      return null
+    }
+    expect(run(imp + 'rs = db.open_recordset("T"); a = rs["n"]; db.execute("UPDATE T SET n = 1"); b = rs["n"]; (a, b)').toJs()).toEqual(['old', 'changed'])
+    name = 'old'
+    run(imp + 'rs = db.open_recordset("T"); rs.move_first(); name_at_read = rs["n"]')
+    name = 'other'   // another writer, not through this script: edit() still reads the record again
+    expect(run(imp + 'rs.edit(); v = rs["n"]; rs.cancel_update(); v')).toBe('other')
+    expect(reads).toBeGreaterThan(2)
   })
 
   it('form methods and member-named controls', () => {
@@ -337,7 +425,7 @@ def err(exc, f):
     expect(run(imp + 'err(KeyError, lambda: row.update({"Absent": 1})) is not None')).toBe(true)
     expect(sent('db.save')).toHaveLength(1)
     expect(run(imp + 'db.execute("DELETE FROM T", {"p": 1})')).toBe(7)
-    expect(sent('db.execute')).toEqual([['DELETE FROM T', { p: 1 }]])
+    expect(sent('db.execute')).toEqual([['DELETE FROM T', { p: 1 }, true]])
     expect(run("import basecraft.modules as m\n'pandas' in m.deps(code='x = rs.to_pandas()')")).toBe(true)
   })
 
@@ -378,7 +466,7 @@ rs.close()`)
 except BaseCraftError:
     out = "refused"
 out`), p).toBe('refused')
-      expect(calls, p).toEqual([])
+      expect(calls.filter(([m]) => m !== 'error.text'), p).toEqual([])
     }
   })
   it('a row read before close is refused after close', () => {
@@ -413,7 +501,7 @@ for probe in (lambda: files[0].data, lambda: files[0].save_to("C:/out/a.txt")):
     except BaseCraftError:
         out.append("refused")
 out`).toJs()).toEqual(['refused', 'refused'])
-    expect(calls).toEqual([])
+    expect(calls.filter(([m]) => m !== 'error.text')).toEqual([])
   })
   it('a closed-recordset access sets vba.err.number to 91', () => {
     handler = (m) => (m === 'db.open' ? { handle: 4, fields: [{ name: 'Nom', type: 'shortText' }], updatable: true, total: 1 }
@@ -444,7 +532,7 @@ out + [rs.record_count]`).toJs()).toEqual(['a', 'b', 'c', 3])
     run(imp + 'rs.add_new(); rs["n"] = "d"; rs.update()')
     expect(data.map((x) => x.n)).toEqual(['A', 'b', 'c', 'd'])
     expect(run(imp + 'rs.record_count')).toBe(4)
-    expect(run(imp + 'err(BaseCraftError, lambda: rs.__setitem__("n", 1))').slice(0, 6)).toBe('Update')
+    expect(run(imp + 'err(BaseCraftError, lambda: rs.__setitem__("n", 1))')).toBe('updateWithoutEdit')
     expect(run(imp + 'rs.move_first(); rs.edit(); rs["n"] = "x"; rs.cancel_update(); rs["n"]')).toBe('A')
     expect(run(imp + `rs.move_first(); rs.delete(); rs.move_next(); [rs["n"], rs.record_count]`).toJs()).toEqual(['b', 3])
     expect(data.map((x) => x.n)).toEqual(['b', 'c', 'd'])
@@ -474,7 +562,7 @@ out + [rs.record_count]`).toJs()).toEqual(['a', 'b', 'c', 3])
     expect(run(imp + 'rs = db.open_recordset("T"); mark = rs.bookmark; (mark, mark == 1, isinstance(mark, int), str(mark))').toJs()).toEqual([1, true, true, '1'])
     run(imp + 'rs.bookmark = mark; rs.edit(); rs["n"] = "b"; rs.update()')
     expect(sent('db.find').at(-1)).toEqual([1, null, { $bm: 1, seq: 3, table: 'T' }])
-    expect(sent('db.save').at(-1)).toEqual([1, { $bm: 1, seq: 3, table: 'T' }, { n: 'b' }])
+    expect(sent('db.save').at(-1)).toEqual([1, { $bm: 1, seq: 3, table: 'T' }, { n: 'b' }, 0])
   })
 
   describe('recordset iteration with changes', () => {
@@ -549,10 +637,10 @@ def err(exc, f):
   const noise = ['forms.name', 'event.current']
 
   it('every name of members.ts has a Python implementation', () => {
-    const names = JSON.stringify({ cp: CONTROL_PROPS, cm: CONTROL_METHODS, fp: FORM_PROPS, fm: FORM_METHODS, rs: RECORDSET_MEMBERS })
+    const names = JSON.stringify({ cp: CONTROL_PROPS, cm: CONTROL_METHODS, fp: FORM_PROPS, fm: FORM_METHODS, rs: RECORDSET_MEMBERS, rt: RUNTIME_CONTROL_PROPS.map(snake) })
     const r = run(imp + `import json, basecraft.objects as o
 names = json.loads(${JSON.stringify(names)})
-missing = [n for n in names['cp'] if not (n in o._PROPS or hasattr(Control, n))]
+missing = [n for n in names['cp'] if not (n in o._PROPS or hasattr(Control, n) or n in names['rt'])]
 missing += [n for n in names['cm'] if not hasattr(Control, n)]
 missing += [n for n in names['fp'] + names['fm'] if not hasattr(Form, n)]
 missing += [n for n in names['rs'] if not hasattr(Recordset, n)]
@@ -567,6 +655,15 @@ missing`).toJs()
       ['F', 'caption', 'T'], ['F', 'data_entry', true], ['F', 'data_entry', false], ['F', 'dirty', false], ['F', 'bookmark', 7]])
     expect(run(imp + 'err(AttributeError, lambda: setattr(me, "zzz", 1))')).toContain('me.<Control>.value')
     expect(run(imp + 'err(AttributeError, lambda: setattr(me, "new_record", True))')).toContain('me.<Control>.value')
+  })
+
+  it('the properties of the runtime table of a form and of a control go to the host as typed', () => {
+    table(ev)
+    run(imp + 'me.timer_interval = 1000; me.key_preview = True; forms.F.recordset_type = 2; me.Lst.list_rows = 20; forms.F.Lst.auto_expand = False; x = forms.F.Lst.style')
+    expect(sent('form.prop.set')).toEqual([['F', 'timer_interval', 1000], ['F', 'key_preview', true], ['F', 'recordset_type', 2]])
+    expect(sent('form.set')).toEqual([['F', 'Lst', 'list_rows', 20], ['F', 'Lst', 'auto_expand', false]])
+    expect(sent('form.get')).toEqual([['F', 'Lst', 'style']])
+    expect(run(imp + 'err(AttributeError, lambda: getattr(forms.F.Lst, "_x"))')).toBeTruthy()
   })
 
   it('form properties read through the host; forms.F.x = v never creates an attribute', () => {
@@ -636,7 +733,7 @@ missing`).toJs()
   it('a query definition keeps the values of its parameters: db.query_def', () => {
     table({ 'db.open': { handle: 1, fields: [{ name: 'Total', type: 'number' }], updatable: false, total: 0 } })
     run(imp + 'q = db.query_def("rVentes"); q.parameters["Annee"] = 2020; q.parameters["[Mois]"] = 3; q.parameters["annee"] = 2021\nrs = q.open_recordset()\nplain = db.query_def("rTout").open_recordset()')
-    expect(sent('db.open')).toEqual([['rVentes', { Annee: 2021, Mois: 3 }], ['rTout', null]])
+    expect(sent('db.open')).toEqual([['rVentes', { Annee: 2021, Mois: 3 }, null], ['rTout', null, null]])
     expect(run(imp + 'q = db.query_def("rVentes"); q.parameters["Annee"] = 1; (q.name, q.parameters["ANNEE"], "[annee]" in q.parameters, len(q.parameters))').toJs()).toEqual(['rVentes', 1, true, 1])
     expect(run(imp + 'err(KeyError, lambda: db.query_def("q").parameters["x"]) is not None')).toBe(true)
   })
@@ -693,13 +790,13 @@ missing`).toJs()
     it('a plain recordset (no form): find_first, no_match and bookmark; VBA-shaped criteria go to the host unchanged', () => {
       setup()
       expect(run(imp + 'rs = forms.F.recordset_clone; rs.find_first("Id = 2"); (rs.no_match, rs["n"], rs.bookmark)').toJs()).toEqual([false, 'b', 12])
-      expect(sent('db.find').at(-1)).toEqual([3, 'Id = 2', null])
+      expect(sent('db.find').at(-1)).toEqual([3, 'Id = 2', null, 1, 'first'])
       expect(run(imp + 'rs.find_first("Id = 9"); (rs.no_match, rs["n"])').toJs()).toEqual([true, 'b'])
       expect(run(imp + 'rs.bookmark = 13; rs["n"]')).toBe('c')
       expect(run(imp + 'rs.move_first(); m = rs.bookmark; rs.move_last(); rs.bookmark = m; rs["n"]')).toBe('a')
       for (const crit of ["[Nom] = 'x'", '[D] = #1/31/2026#', "[Nom] Like 'A*'"]) {
         run(imp + `rs.find_first(${JSON.stringify(crit)})`)
-        expect(sent('db.find').at(-1)).toEqual([3, crit, null])   // sent as written: the host evaluates it
+        expect(sent('db.find').at(-1)!.slice(0, 3)).toEqual([3, crit, null])   // sent as written: the host evaluates it
       }
       table(ev)
       calls.length = 0

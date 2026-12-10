@@ -1,8 +1,7 @@
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import { builtinModules } from 'node:module';
-import { join, relative } from 'node:path';
-import { DESIGNER_MODULES } from './src/shared/designer-modules';
+import { join } from 'node:path';
 // @ts-expect-error plain .mjs script
 import { preparePythonAssets } from './scripts/python-assets.mjs';
 // @ts-expect-error plain .mjs script
@@ -25,20 +24,6 @@ function glidePatch(name: string, file: string, patch: (code: string) => string 
     },
     buildEnd(this: { error(msg: string): never }, err?: Error) {
       if (!err && !applied) this.error(`${name}: Glide's ${file} was not in the build (moved or renamed)`);
-    },
-  };
-}
-
-/** B5: the renderer bundle checked once written: it holds every designer module (a renamed or moved designer must be renamed in DESIGNER_MODULES). */
-function designerGuard() {
-  return {
-    name: 'designer-guard',
-    apply: 'build' as const,
-    generateBundle(this: { error(msg: string): never }, _: unknown, bundle: Record<string, { type: string; moduleIds?: string[] }>) {
-      const ids = new Set(Object.values(bundle).flatMap((c) => (c.type === 'chunk' ? c.moduleIds ?? [] : []))
-        .map((id) => relative(process.cwd(), id.split('?')[0]!).replace(/\\/g, '/')));
-      const missing = DESIGNER_MODULES.filter((m) => !ids.has(m));
-      if (missing.length) this.error('DESIGNER_MODULES lists modules the full bundle lacks: ' + missing.join(', '));
     },
   };
 }
@@ -99,13 +84,13 @@ const pythonGuard = {
 
 export default defineConfig(() => {
   return {
-    // db-host: the data process (utilityProcess.fork of out/main/db-host.js), the only one that opens SQLite
+    // db-host: the data process (utilityProcess.fork of out/main/db-host.js), the only one that opens SQLite for a base; repair-host: a repair of a damaged file, a process of its own (db/repair-run.ts)
     // jszip (xlsx, thmx) and mdb-reader (C2, Access files) are bundled (the packaged app has no node_modules)
     // pg (C4) and tedious (C5) are bundled too, each in its own chunk loaded on first use (lazyDriverGuard)
     // `mdb-reader-database`: mdb-reader's Database class (its exports map hides it), for the pages of an encrypted .accdb (access-file-structure.ts); pinned 3.2.0
     // `mdb-reader-lib`: the folder of its other modules, for calculated columns (access-calculated.ts); both, and two corrections: scripts/mdb-reader.mjs
     main: { resolve: { alias: mdbReaderAlias }, plugins: [pythonAssets, lazyDriverGuard, bundledGuard], build: { externalizeDeps: { exclude: ['jszip', 'mdb-reader', 'pg', 'tedious', 'ws'] }, rollupOptions: {
-      input: { index: 'src/main/index.ts', 'db-host': 'src/main/db-host/host.ts' },
+      input: { index: 'src/main/index.ts', 'db-host': 'src/main/db-host/host.ts', 'repair-host': 'src/main/db/repair-host.ts' },
       // pg requires pg-native (native bindings) only through its `native` getter, which BaseCraft never reads
       // ws tries two accelerators and does without them
       external: ['pg-native', 'bufferutil', 'utf-8-validate'],
@@ -119,7 +104,6 @@ export default defineConfig(() => {
       worker: { rollupOptions: { output: { entryFileNames: 'assets/python-worker-[hash].js', chunkFileNames: 'assets/python-worker-[hash].js' } } },
       plugins: [
         react(),
-        designerGuard(),
         {
           // dev seulement : le préambule React Refresh est inline et le HMR utilise un WebSocket
           name: 'dev-csp',

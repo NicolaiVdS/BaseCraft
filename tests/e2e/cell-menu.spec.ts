@@ -256,6 +256,35 @@ test('a Lookup field: the text filters compare the text shown', async () => {
   }
 });
 
+test('a Lookup field: the ribbon Selection menu compares the text shown, as the shortcut menu', async () => {
+  const path = await seedBase('cell-menu-lookup-ribbon', async (db) => {
+    const clientsT = t('Clients', [f('N°', 'autoNumber'), f('Nom', 'shortText')]);
+    const commandes = t('Commandes', [f('N°', 'autoNumber'), f('Client', 'number', {
+      numberSize: 'longInteger', lookup: { kind: 'table', table: 'Clients', boundField: 'N°', displayFields: ['Nom'], limitToList: false },
+    })]);
+    createTable(db, clientsT);
+    createTable(db, commandes);
+    for (const Nom of ['Dupont', 'Dupontel', 'Martin']) await insertRow(db, clientsT, { Nom }, fr);
+    for (const Client of [1, 2, 3, 1]) await insertRow(db, commandes, { Client }, fr);
+  });
+  const { app, page } = await launchApp({ args: [path], env: FR, enterMovesDown: true });
+  try {
+    await page.getByTestId('nav-item-Commandes').dblclick();
+    await expect(page.getByTestId('datasheet').getByTestId('data-grid-canvas')).toBeVisible();
+    await rightClick(page, 1, 0);
+    await page.keyboard.press('Escape');   // the cell is selected
+    await page.getByTestId('cmd-filterSelection').click();
+    await expect(page.getByTestId('filter-menu-contains')).toBeVisible();   // a Lookup field offers Contains, as the shortcut menu does
+    await page.getByTestId('filter-menu-contains').click();
+    await expect(count(page)).toHaveText('3');   // « Dupont » is in Dupont and Dupontel: the three orders of clients 1 and 2, not the stored number's
+    await page.getByTestId('cmd-filterSelection').click();
+    await page.getByTestId('filter-menu-equals').click();
+    await expect(count(page)).toHaveText('2');   // Equals: the stored value
+  } finally {
+    await app.close();
+  }
+});
+
 test('form Datasheet view: the same menu on a cell', async () => {
   const { app, page } = await launchApp({ args: [await seed('cell-menu-fd')], env: FR, enterMovesDown: true });
   try {
@@ -365,7 +394,7 @@ test('date filters: the periods and All Dates in the Period, in the cell menu an
     const sub = (id: string) => page.getByTestId(`cell-menu-typed-${id}`);
     await expect(sub('period-tomorrow')).toHaveText('Demain');
     await expect(sub('period-nextQuarter')).toHaveText('Le trimestre prochain');
-    await expect(sub('period-yearToDate')).toHaveText("L'année à ce jour");
+    await expect(sub('period-yearToDate')).toHaveText("L’année à ce jour");
     await expect(sub('period-future')).toHaveText('À venir');
     await sub('period-past').click();
     await expect(count(page)).toHaveText('2');   // both dated records are in the past, the blank one is not

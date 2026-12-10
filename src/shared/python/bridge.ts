@@ -9,8 +9,10 @@ export type HostRequest =
   | { op: 'complete'; source: string; line: number; column: number }
   | { op: 'reset' }
 
-export type PyError = { type: string; message: string; module: string | null; line: number | null; traceback: string }
-export type ModuleExport = { name: string; params: string[] }
+/** `locals`: the simple variables (numbers, text, dates) of the frame where the error was met, as the text `repr` gives. */
+export type PyError = { type: string; message: string; module: string | null; line: number | null; traceback: string; locals?: Record<string, string> }
+/** `required`: how many parameters a call must give (absent in a module saved before: all of them). */
+export type ModuleExport = { name: string; params: string[]; required?: number }
 
 export type BridgeMemory = { control: SharedArrayBuffer; data: SharedArrayBuffer }
 
@@ -36,7 +38,7 @@ export const NESTED_MORE = 5
 export const ACK = 6
 
 export class BridgeCallError extends Error {
-  constructor(readonly code: string, message: string) {
+  constructor(readonly code: string, message: string, readonly number: number | null = null) {
     super(message)
     this.name = 'BridgeCallError'
   }
@@ -145,8 +147,8 @@ export class SyncCaller {
       const msg = readMessage(this.mem, ack) as never
       set(IDLE) // consumed: lets the host issue the next message once we wait again
       if (s === REPLY || s === REPLY_MORE) {
-        const r = msg as { value?: unknown; error?: { code: string; message: string } }
-        if (r.error) throw new BridgeCallError(r.error.code, r.error.message)
+        const r = msg as { value?: unknown; error?: { code: string; message: string; number?: number | null } }
+        if (r.error) throw new BridgeCallError(r.error.code, r.error.message, r.error.number ?? null)
         return r.value
       }
       const n = msg as { id: number; req: HostRequest }
@@ -211,9 +213,9 @@ export class BridgeServer {
       this.handle(m.method, m.args).then(
         (value) => settle({ value: value === undefined ? null : value }),
         (e: unknown) => {
-          const err = e as { code?: unknown; name?: unknown; message?: unknown }
+          const err = e as { code?: unknown; name?: unknown; message?: unknown; number?: unknown }
           const code = typeof err?.code === 'string' ? err.code : typeof err?.name === 'string' ? err.name : 'Error'
-          settle({ error: { code, message: String(err?.message ?? e) } })
+          settle({ error: { code, message: String(err?.message ?? e), number: typeof err?.number === 'number' ? err.number : null } })
         }
       )
       this.pump()

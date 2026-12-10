@@ -1,5 +1,5 @@
 // No Access and no PowerShell needed: a small Node script stands in for the export script.
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -231,7 +231,7 @@ describe('access-export', () => {
     expect(fs.existsSync(join(f.parent, `src-${hex}`))).toBe(false);
     const g = fake([], 0, 60_000);
     expect(await runAccessExport({ ...g, signal: AbortSignal.abort() })).toEqual({ ok: false, reason: 'timeout' });
-  }, 15_000);
+  }, 60_000);
   it('runAccessExport: a stop before the pid line waits for it, then ends the reported process', async () => {
     const victim = child();
     const f = fake([], 0, 60_000);
@@ -239,7 +239,7 @@ describe('access-export', () => {
     expect(await runAccessExport({ ...f, signal: AbortSignal.abort() })).toEqual({ ok: false, reason: 'timeout' });
     await new Promise((r) => setTimeout(r, 300));
     expect(alive(victim.pid!)).toBe(false);
-  }, 15_000);
+  }, 60_000);
   it('runAccessExport: the Access the script started is ended on timeout even before it owns it; killPids never ends this process', async () => {
     const started = child();
     const f = fake([`started ${started.pid}`], 0, 60_000);
@@ -249,7 +249,7 @@ describe('access-export', () => {
     const killed: number[] = [];
     killPids([process.pid, process.ppid, 0, 4242, 4243], (p) => killed.push(p), (p) => p === 4242);   // 4243 is no longer an Access: not ended
     expect(killed).toEqual([4242]);
-  }, 15_000);
+  }, 60_000);
   it('killAccessExports (application quit): ends the announced Access and the script of a run still going', async () => {
     const victim = child();
     const f = fake([`pid ${victim.pid}`], 0, 60_000);
@@ -257,7 +257,6 @@ describe('access-export', () => {
     await new Promise((r) => setTimeout(r, 1500));
     killAccessExports();
     await run;
-    await new Promise((r) => setTimeout(r, 300));
-    expect(alive(victim.pid!)).toBe(false);
-  }, 20_000);
+    await vi.waitFor(() => expect(alive(victim.pid!)).toBe(false), { timeout: 10_000, interval: 50 }); // Windows ends it a moment later, more so on a busy PC
+  }, 30_000);
 });

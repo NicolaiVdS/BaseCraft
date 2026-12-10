@@ -27,6 +27,9 @@
       "dark": "Scuro"
     },
     "showList": "Mostra elenco",
+    "fontsTheme": "Tipi di carattere del tema",
+    "fontsBundled": "Uguali su ogni computer",
+    "fontsSystem": "Tipi di carattere di questo computer",
     "showCalendar": "Mostra calendario"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "File di testo",
       "refresh": "Aggiorna",
       "paste": "Incolla",
+      "pasteAppend": "Incolla accodando",
       "cut": "Taglia",
       "copy": "Copia",
       "formatPainter": "Copia formato",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "File XML",
       "importAccess": "Access",
+      "importBaseCraft": "Oggetti da BaseCraft",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "Database ODBC",
+      "newDataSource": "Nuova origine dati",
+      "importModeImport": "Importa",
+      "importModeLink": "Collega",
+      "importFromFile": "Da file",
+      "importFromDatabase": "Da database",
+      "importFromOnline": "Da servizi online",
+      "importFromOther": "Da altre origini",
+      "importHtml": "Documento HTML",
+      "importHtmlWhy": "Non ancora disponibile: BaseCraft non sa leggere le tabelle di un documento HTML.",
+      "exportMerge": "Stampa unione di Word",
       "savedImports": "Importazioni salvate",
       "linkedTableManager": "Gestione tabelle collegate",
       "savedExports": "Esportazioni salvate",
@@ -372,6 +387,10 @@
       "singleStep": "Passo a passo",
       "convertMacros": "Converti macro in Python",
       "convertVba": "Converti VBA in Python",
+      "moduleRun": "Esegui",
+      "moduleStop": "Interrompi",
+      "moduleCompile": "Compila",
+      "moduleFind": "Trova in tutti i moduli",
       "expandActions": "Espandi azioni",
       "collapseActions": "Comprimi azioni",
       "expandAll": "Espandi tutto",
@@ -415,7 +434,6 @@
     "new": "Nuovo",
     "open": "Apri",
     "saveAs": "Salva con nome",
-    "saveRuntime": "Salva per il runtime (.basecraftr)",
     "saveRuntimeDone": "Salvato per il runtime: {{path}}. Consegni questo file ai suoi utenti: lo aprono con BaseCraft, in modalità runtime (senza progettazione). La sua base resta aperta.",
     "saveAsPage": {
       "fileTypes": "Tipi di file",
@@ -446,8 +464,36 @@
     "options": "Opzioni",
     "recent": "Recenti",
     "noRecent": "Nessun file recente. Crea un database o aprine uno.",
+    "removeRecent": "Rimuovi dall'elenco",
+    "removeRecentOf": "Rimuovi {{name}} dall'elenco",
     "optionsTitle": "Opzioni",
-    "about": "Informazioni su"
+    "about": "Informazioni su",
+    "info": "Informazioni",
+    "infoPage": {
+      "title": "Informazioni",
+      "copyPath": "Copia percorso",
+      "copyFolder": "Copia percorso della cartella",
+      "copyNetwork": "Copia percorso di rete",
+      "showInFolder": "Apri percorso file",
+      "copied": "Percorso copiato negli Appunti.",
+      "security": "Informazioni sulla sicurezza",
+      "secNone": "Questo database non ha contenuto attivo (macro, query di comando, codice): non c’è nulla da bloccare.",
+      "secTrusted": "Il contenuto attivo di questo database può essere eseguito: il file si trova in una cartella attendibile.",
+      "secApproved": "Il contenuto attivo di questo database può essere eseguito: lo hai approvato. Il contenuto attivo può contenere malware e altri rischi per la sicurezza.",
+      "secBlocked": "Il contenuto attivo di questo database è bloccato: macro, query di comando e codice non vengono eseguiti finché non lo abiliti.",
+      "trustSettings": "Impostazioni Centro protezione",
+      "compactButton": "Compatta e ripristina il database",
+      "compactDesc": "Limita e correggi qualsiasi problema del file di database con Compatta e ripristina.",
+      "compactReadOnly": "Non disponibile: questo database è aperto in sola lettura.",
+      "facts": "Proprietà del file",
+      "size": "Dimensione",
+      "created": "Creato",
+      "modified": "Ultima modifica",
+      "readOnly": "Sola lettura",
+      "yes": "Sì",
+      "no": "No"
+    },
+    "viewLog": "Visualizza tabella del log applicazione"
   },
   "nav": {
     "options": {
@@ -520,7 +566,6 @@
       "custom1": "Gruppo personalizzato 1"
     },
     "title": "Riquadro di spostamento",
-    "allObjects": "Tutti gli oggetti",
     "search": "Cerca…",
     "hide": "Nascondi riquadro di spostamento (F11)",
     "show": "Mostra riquadro di spostamento (F11)",
@@ -528,25 +573,39 @@
     "noMatch": "Nessun oggetto corrispondente.",
     "openHint": "Fai doppio clic su un oggetto nel riquadro di spostamento per aprirlo.",
     "menu": {
+      "oneOnly": "Solo per un oggetto",
       "open": "&Apri",
       "run": "&Esegui",
       "design": "&Visualizzazione Struttura",
       "rename": "Rin&omina",
-      "delete": "E&limina",
+      "delete": "Eli&mina",
       "copy": "&Copia…",
       "import": "&Importa",
       "importText": "&File di testo",
       "exportText": "&File di testo",
       "exportExcel": "&Excel",
+      "exportBaseCraft": "Database &BaseCraft",
+      "exportDataverse": "Data&verse",
+      "exportSharePoint": "Lista &SharePoint",
+      "exportRtf": "File RTF di &Word",
+      "exportAccess": "&Access",
+      "exportXml": "File &XML",
+      "exportOdbc": "Database &ODBC",
+      "exportHtml": "Documento &HTML",
+      "exportDbf": "File &dBASE",
+      "exportMerge": "Stampa &unione Word",
+      "exportOnline": "BaseCraft non usa i servizi online di Microsoft (Dataverse, SharePoint).",
+      "exportNotYet": "Questa esportazione non è ancora disponibile in BaseCraft.",
+      "exportTableOnly": "Access offre questa esportazione solo per tabelle e query.",
       "importExcel": "&Excel",
       "export": "E&sporta",
       "hide": "&Nascondi in questo gruppo",
-      "addToGroup": "&Aggiungi al gruppo",
+      "addToGroup": "Aggiungi al &gruppo",
       "newGroup": "&Nuovo gruppo",
       "newGroupLabel": "Nome del gruppo",
       "unhide": "Mo&stra in questo gruppo",
       "cut": "&Taglia",
-      "paste": "In&colla",
+      "paste": "Incol&la",
       "tableProperties": "Pro&prietà tabella",
       "objectProperties": "Pro&prietà oggetto",
       "properties": "Pro&prietà",
@@ -570,6 +629,8 @@
     "macros": "Macro",
     "modules": "Moduli",
     "renameObjectTitle": "Rinomina oggetto",
+    "renameOpen": "Impossibile rinominare l'oggetto di database «{{name}}» mentre è aperto. Chiuderlo, quindi rinominarlo.",
+    "deleteOpen": "Impossibile eliminare l'oggetto di database «{{name}}» mentre è aperto. Chiuderlo, quindi eliminarlo.",
     "deleteObjectTitle": "Elimina oggetto",
     "deleteObjectMessage": "Eliminare “{{name}}”? L'operazione non può essere annullata.",
     "paste": {
@@ -587,6 +648,24 @@
         "append": "Accoda dati a tabella esistente"
       }
     },
+    "multi": {
+      "selected_one": "{{count}} oggetto selezionato",
+      "selected_other": "{{count}} oggetti selezionati",
+      "deleteTitle": "Elimina oggetti",
+      "deleteMessage_one": "Eliminare questo oggetto? L'operazione non può essere annullata.\n\n{{list}}{{notes}}",
+      "deleteMessage_other": "Eliminare questi {{count}} oggetti? L'operazione non può essere annullata.\n\n{{list}}{{notes}}",
+      "andOthers_one": "e {{count}} altro oggetto",
+      "andOthers_other": "e altri {{count}} oggetti",
+      "leftOpen": "Esclusi perché aperti: {{list}}.",
+      "usedBy": "Usati da altri oggetti: {{list}}. Questi oggetti non funzioneranno più.",
+      "deleteReport": "Eliminati: {{done}} di {{total}}.\n\nNon eliminati:\n{{list}}",
+      "openTitle": "Apri oggetti",
+      "openMessage_one": "Aprire questo oggetto?",
+      "openMessage_other": "Aprire questi {{count}} oggetti?",
+      "pasteMessage_one": "Incollare questo oggetto come:",
+      "pasteMessage_other": "Incollare questi {{count}} oggetti come:",
+      "pasteReport": "Incollati: {{done}} di {{total}}.\n\nNon incollati:\n{{list}}"
+    },
     "copyTitle": "Copia oggetto",
     "copyLabel": "Nome della copia",
     "copyDefault": "Copia di {{name}}"
@@ -596,10 +675,8 @@
     "maximize": "Ingrandisci",
     "restore": "Ripristina",
     "switch": "Cambia finestra",
-    "sizeToFit": "Adatta dimensioni al form",
     "cascade": "Sovrapponi",
-    "tile": "Affianca",
-    "none": "Nessuna finestra aperta"
+    "tile": "Affianca"
   },
   "tabs": {
     "close": "Chiudi “{{name}}” ({{kind}})",
@@ -627,6 +704,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "Uno script sta salvando le sue modifiche: la modifica attende che finisca.",
     "ready": "Pronto",
     "views": "Visualizzazioni",
     "mode": {
@@ -638,6 +716,27 @@
 
       "state": "Visualizzazione Report",
       "sql": "Visualizzazione SQL"
+    }
+  },
+  "update": {
+    "question": "Ricevere un avviso quando è disponibile una nuova versione di BaseCraft?",
+    "explain": "BaseCraft consulterà l'elenco pubblico delle versioni su GitHub, al massimo una volta al giorno. Non viene inviato nulla su di te o sui tuoi database; GitHub vede il tuo indirizzo IP, come per qualsiasi pagina web.",
+    "yes": "Sì",
+    "no": "No",
+    "available": "BaseCraft {{version}} è disponibile.",
+    "importantWhy": "Questa versione contiene una correzione importante (dati o sicurezza).",
+    "whatsNew": "Novità",
+    "later": "Più tardi",
+    "skip": "Ignora questa versione",
+    "options": {
+      "title": "Nuove versioni",
+      "on": "Avvisami quando è disponibile una nuova versione di BaseCraft",
+      "last": "Ultimo controllo: {{date}}",
+      "never": "mai",
+      "checkNow": "Controlla ora",
+      "checking": "Controllo in corso…",
+      "failed": "Controllo non riuscito (nessuna connessione, o GitHub non ha risposto).",
+      "upToDate": "BaseCraft è aggiornato."
     }
   },
   "banner": {
@@ -679,11 +778,18 @@
       "ignore": "Ignora"
     },
     "error": {
+      "repairInUse": "Il database è aperto in un'altra finestra o da un altro utente ({{name}}): chiuderlo lì, poi ripararlo.",
+      "notDatabase": "Questo file non è un database: non c'è nulla da riparare.",
       "badLanguageFile_name": "Il nome di un file di lingua è il codice della lingua, ad esempio uz.json per l'uzbeco.",
       "badLanguageFile_builtIn": "BaseCraft ha già questa lingua.",
       "badLanguageFile_content": "Questo file è danneggiato o non contiene traduzioni utilizzabili da BaseCraft. Non è stato aggiunto nulla.",
       "busy": "Il file di dati è occupato da un'altra postazione. Riprovare tra un istante.",
-      "fileDamaged": "Impossibile leggere correttamente il file di dati. Riprovare; se il problema si ripresenta, far verificare la condivisione (blocchi opportunistici disattivati) o eseguire Compatta e ripristina da una postazione che lo tiene aperto da sola.",
+      "diskFull": "Il disco è pieno: la modifica non è stata salvata. Liberare spazio e riprovare.",
+      "fileDamaged": "Il file del database è danneggiato: alcune sue pagine non possono essere lette. Ripristinare una copia di backup del database. Se il file si trova in una condivisione di rete, far controllare anche la condivisione (blocchi opportunistici disattivati).",
+      "repairNoSpace": "Non c'è abbastanza spazio libero per riparare questo database: servono circa {{name}} MB e ce ne sono {{detail}} liberi. Liberare spazio e riprovare.",
+      "repairFailed": "Non è stato possibile riparare il database: il suo contenuto non è stato riletto in modo affidabile. Il file danneggiato non è stato modificato.",
+      "runtimeSource": "Questo è un database runtime (.basecraftr): il suo design è chiuso e i suoi oggetti non possono essere copiati.",
+      "sameBase": "È il database aperto stesso: sceglierne un altro.",
       "dataFileInUse": "Impossibile modificare la struttura: il file di dati è in uso da {{detail}}. Chiedi di chiuderlo, quindi riprova.",
       "notBasecraft": "Questo file non è un database BaseCraft.",
       "newerMajor": "Questo database è stato creato da una versione più recente di BaseCraft. Aggiorna BaseCraft per aprirlo.",
@@ -697,6 +803,11 @@
       "webRefused_sql": "La versione web non esegue testo SQL: usa una query salvata.",
       "webRefused_tooMany": "Troppe righe in una sola chiamata (al massimo 1000).",
       "cannotOpen": "Impossibile aprire questo file.",
+      "fileMissing": "Il file «{{name}}» non è stato trovato. Potrebbe essere stato spostato, rinominato o eliminato. Cercarlo con Apri oppure rimuoverlo dall'elenco dei file recenti (la ✕ accanto).",
+      "fileInUse": "Il file «{{name}}» non può essere letto ora: un'altra finestra o un altro programma lo sta usando. Chiuderlo lì, quindi riprovare.",
+      "pathTooLong": "Il percorso di questo file è troppo lungo per Windows (al massimo 260 caratteri, e SQLite ne aggiunge alcuni per i propri file). Spostare il file in un percorso più breve, più vicino alla radice di un'unità, quindi riaprirlo.",
+      "fileDenied": "L'accesso al file «{{name}}» è stato negato: non si dispone dell'autorizzazione per leggerlo. Controllare le autorizzazioni o rivolgersi a chi lo gestisce.",
+      "damaged": "Il file «{{name}}» è danneggiato o incompleto (ad esempio una copia interrotta): BaseCraft non può leggerlo. Ripristinare una copia di backup o aprire una copia precedente del database.",
       "exists": "Esiste già un file con questo nome.",
       "invalidArgument": "La richiesta non è valida.",
       "readOnly": "Il database è aperto in sola lettura.",
@@ -728,6 +839,37 @@
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "L'argomento «{{name}}» è obbligatorio.",
+      "recordDeleted": "Il record è stato eliminato.",
+      "updateWithoutEdit": "Update o CancelUpdate senza AddNew o Edit: chiamare prima edit() o add_new().",
+      "editOpen": "Una modifica è aperta: concluderla prima con update() o cancel_update().",
+      "badBookmark": "Segnalibro non valido: il record non esiste più.",
+      "recordsetClosed": "Il recordset è chiuso.",
+      "readOnlyType": "Un recordset {{detail}} non può essere modificato: aprirlo come dynaset o tabella.",
+      "forwardOnly": "Un recordset solo in avanti si muove solo in avanti.",
+      "tableNeedsTable": "Un recordset di tipo tabella apre una tabella, non una query.",
+      "noSource": "Questo recordset non è stato aperto da una tabella o query: non ha un'origine da filtrare, ordinare o clonare.",
+      "noIndex": "«{{detail}}» non è un indice di questa tabella.",
+      "seekNeedsIndex": "Seek richiede un recordset di tipo tabella con l'indice impostato.",
+      "seekArgs": "Seek richiede un valore per ciascuno dei primi campi di un indice crescente.",
+      "badParameters": "I parametri sono un dict nome: valore.",
+      "unsupportedStatement": "Questa istruzione non può essere eseguita qui: {{detail}}.",
+      "transactionLost": "La transazione è stata annullata (il tempo era scaduto o il lavoro è stato annullato): non si scrive più nulla finché lo script non chiama rollback() o termina.",
+      "linkedNoTransaction": "Questa tabella si trova in un file collegato o su un server: una transazione non può annullarvi le scritture.",
+      "transactionDepth": "Le transazioni possono essere nidificate fino a {{detail}} livelli.",
+      "transactionOpen": "Una transazione era ancora aperta alla fine dello script: è stata annullata.",
+      "readOnly_control": "«{{detail}}» è un controllo calcolato (il suo valore deriva da un'espressione) o un'etichetta: non è possibile scrivervi.",
+      "readOnly_calculated": "«{{detail}}» è un campo calcolato: il suo valore deriva da un'espressione e non può essere scritto.",
+      "readOnly_readOnly": "«{{detail}}» non può essere scritto: i record della maschera sono in sola lettura (modifica non consentita, query non aggiornabile o database aperto in sola lettura).",
+      "readOnly_autoNumber": "«{{detail}}» è un campo Contatore: il suo valore è assegnato dal database.",
+      "readOnly_busy": "«{{detail}}» non può essere scritto adesso: la maschera sta passando a un altro record. Riprovare.",
+      "badArgument_choice": "Argomento non valido ({{first}}). I valori noti sono: {{list}}.",
+      "noTransaction": "Commit o rollback senza una transazione avviata (prima begin_trans).",
+      "transactionTooLong": "La transazione è stata annullata: è rimasta aperta per più di {{detail}} secondi e il file del database è bloccato per gli altri utenti finché lo è.",
+      "transactionWait": "La transazione di uno script è ancora aperta: la modifica ha atteso più di {{detail}} secondi e non è stata eseguita. Riprovare al termine dello script.",
+      "pythonRestarted": "Python è stato riavviato: lo script è stato interrotto.",
+      "noRecords": "Non c'è alcun record da leggere qui.",
+      "tooManyRows": "Troppe righe per questa operazione (il limite è {{detail}}).",
+      "multiNoKey": "Questo record non ha una chiave da seguire: salvarlo prima.",
       "noSuchDocmd": "docmd.{{name}} non esiste.",
       "refusedDocmd": "docmd.{{name}} non è disponibile in Python: usare {{detail}}.",
       "corruptObject": "Impossibile leggere la definizione di questo oggetto.",
@@ -746,7 +888,13 @@
       "newOverOpen": "Un nuovo database non può sostituire il database aperto. Scegli un altro nome o un'altra cartella.",
       "copyCorrupt": "La copia del database non ha superato il controllo di integrità: è stata eliminata. Il file originale non è stato modificato.",
       "copyFailed": "Copia del database non riuscita; il file originale non è stato modificato. ({{detail}})",
+      "copyFailed_ENOENT": "La cartella non esiste. Crearla oppure scegliere un'altra cartella. Il file originale non è stato modificato.",
+      "copyFailed_ENAMETOOLONG": "Il percorso è troppo lungo (al massimo 260 caratteri in Windows). Scegliere un nome di cartella o di file più breve. Il file originale non è stato modificato.",
+      "copyFailed_EBUSY": "Il file è in uso in un'altra finestra o in un altro programma, oppure non si dispone dell'autorizzazione per modificarlo. Chiudere le altre finestre in cui questo database è aperto e riprovare. Il file originale non è stato modificato.",
+      "copyFailed_ENOSPC": "Il disco è pieno. Liberare spazio o scegliere un altro disco. Il file originale non è stato modificato.",
+      "copyFailed_CORRUPT": "Il file del database è danneggiato: alcune pagine non possono essere lette. Ripristinare una copia di backup del database. Il file originale non è stato modificato.",
       "targetInUse": "Questo file è aperto da un altro utente o in un'altra finestra di BaseCraft: non può essere sostituito. Scegli un altro nome.",
+      "targetInUse_copy": "Il database è aperto in un'altra finestra o da un altro utente: chiuderlo lì, poi riprovare.",
       "reopenFailed": "Il database è stato compattato ma non è stato possibile riaprirlo; è stato chiuso. Aprilo di nuovo (è stato creato un backup prima della compattazione). ({{detail}})",
       "linkedTable": "La struttura di una tabella collegata non può essere modificata. Apri il database che la contiene per modificarla.",
       "linkUnavailable_missingFile": "Impossibile trovare il file della tabella collegata: {{detail}}. Indica la sua nuova posizione in Gestione tabelle collegate.",
@@ -754,13 +902,27 @@
       "linkUnavailable_needsMigration": "Il file collegato {{detail}} è stato salvato da una versione precedente di BaseCraft. Aprilo una volta con BaseCraft per aggiornarlo.",
       "linkUnavailable_newerMajor": "Il file collegato {{detail}} è stato creato da una versione più recente di BaseCraft.",
       "linkUnavailable_cannotOpen": "Impossibile aprire il file collegato {{detail}}.",
+      "linkUnavailable_fileEmpty": "Il file {{detail}} è vuoto (0 byte). Probabilmente non è stato salvato per intero: ripristinarlo da una copia.",
+      "linkUnavailable_fileNotAccess": "Il file {{detail}} non è un database Microsoft Access.",
+      "linkUnavailable_fileNewer": "Il file {{detail}} è stato salvato in un formato Access più recente di quelli che questa versione di BaseCraft sa leggere.",
+      "linkUnavailable_fileTruncated": "Il file {{detail}} è incompleto: è più corto del database che contiene (copia o download interrotto). Copiarlo di nuovo.",
+      "linkUnavailable_fileDamaged": "Il file {{detail}} è danneggiato: alcune sue pagine non sono leggibili. Ripararlo con Access (Compatta e ripara) o ripristinare una copia.",
+      "linkUnavailable_fileProtectionHeavy": "Il file {{detail}} richiede un calcolo insolitamente lungo prima di poter provare la sua password, e BaseCraft non lo eseguirà. Aprirlo con Access o chiederne una copia a chi lo ha inviato.",
+      "linkUnavailable_fileInUse": "Il file {{detail}} è in uso: Microsoft Access o un altro programma lo tiene aperto in modo esclusivo. Chiuderlo lì e riprovare.",
+      "linkUnavailable_fileDenied": "Non si dispone dell’autorizzazione per leggere il file {{detail}}.",
       "linkUnavailable_unsupportedKind": "Questa versione di BaseCraft non può aprire questa origine: {{detail}}.",
       "linkUnavailable_readOnly": "Il file collegato {{detail}} è aperto da un altro utente o in un'altra finestra di BaseCraft: le sue tabelle collegate restano in sola lettura.",
+      "linkUnavailable_structureChanged": "La struttura della tabella collegata “{{detail}}” è cambiata nel suo file. Aggiorna il collegamento in Gestione tabelle collegate.",
       "linkUnavailable_self": "{{detail}} è il database aperto: un database non può essere collegato a se stesso.",
+      "invalidQuery_unknownFunction": "Questa query non è valida: la funzione {{name}} non esiste.",
       "invalidQuery_subqueryRows": "Una sottoquery restituisce più di un record dove è previsto un solo valore.",
       "invalidQuery_tooComplex": "Questa query è troppo complessa (troppe tabelle, colonne o livelli di annidamento).",
       "invalidQuery_storedQuery": "Impossibile leggere la query \"{{detail}}\": il suo SQL non è valido.",
       "invalidQuery_badCrosstab": "Query a campi incrociati non valida: TRANSFORM, una semplice SELECT con GROUP BY, quindi PIVOT.",
+      "queryBind_orderPosition": "Il motore del database non riconosce «{{detail}}» come nome di campo o espressione valida.",
+      "queryBind_deleteTable": "Specificare la tabella che contiene i record da eliminare: scrivere Tabella.* dopo DELETE.",
+      "queryBind_notUpdatableQuery": "L’operazione deve usare una query aggiornabile: \"{{detail}}\" è una query di totali, DISTINCT o UNION.",
+      "queryBind_joinExpression": "Questo UPDATE unisce le tabelle in un modo che il motore non supporta: scrivere i join annidati come (A INNER JOIN B) LEFT JOIN C oppure cambiarne l’ordine.",
       "queryBind_unknownSource": "La tabella o query \"{{detail}}\" non esiste: potrebbe essere stata rinominata o eliminata.",
       "queryBind_ambiguousField": "Il nome \"{{detail}}\" può fare riferimento a più di un campo o di un'origine: specifica la tabella, ad esempio [Tabella].[Campo].",
       "queryBind_circular": "Queste query si richiamano a vicenda in un ciclo: {{detail}}.",
@@ -781,11 +943,27 @@
       "queryBind_tooManyColumns": "Questa query a campi incrociati produrrebbe {{detail}} colonne: al massimo 255, di cui 254 intestazioni di colonna. Limita i dati o correggi le intestazioni di colonna (IN).",
       "queryBind_crosstabAsSource": "La query a campi incrociati \"{{detail}}\" non può essere l'origine di un'altra query o di un elenco di ricerca.",
       "queryBind_passThroughAsSource": "La query pass-through \"{{detail}}\" non può essere l'origine di un'altra query o di un elenco. Inserisca il filtro o il raggruppamento nel suo testo SQL.",
-      "queryBind_mixedSources": "Una query copre una sola origine dati: “{{detail}}” non proviene dalla stessa origine delle altre tabelle della query.",
+      "queryBind_mixedSources": "Questo tipo di query non può combinare “{{detail}}”, una tabella del server, con un’altra origine dati: usa una query di selezione o di accodamento, oppure metti i dati in una sola origine.",
+      "queryBind_serverTooLarge": "Dalla tabella del server {{detail}} verrebbero lette troppe righe per una query che combina origini dati. Aggiungi un criterio che invii meno righe.",
+      "queryBind_tooManySources": "Una query può leggere al massimo {{detail}} origini dati collegate oltre a questo database.",
+      "queryBind_multiWhere": "Il campo a più valori “{{detail}}” non può essere usato in WHERE o HAVING: scrivere {{detail}}.Value per confrontarne i valori.",
+      "queryBind_multiOrder": "Il campo a più valori “{{detail}}” non può essere ordinato: selezionare anche {{detail}}.Value e ordinare per {{detail}}.Value.",
+      "queryBind_multiGroup": "Il campo a più valori “{{detail}}” non può essere raggruppato né usato in un totale: raggruppare per {{detail}}.Value.",
+      "queryBind_multiDistinct": "DISTINCT non può essere usato con il campo a più valori “{{detail}}”: selezionare invece {{detail}}.Value.",
+      "queryBind_multiUnion": "Il campo a più valori “{{detail}}” non può essere usato in una query UNION: selezionare invece {{detail}}.Value.",
+      "queryBind_multiInto": "Il campo a più valori “{{detail}}” non può essere usato in SELECT INTO né in INSERT INTO … SELECT: selezionare invece {{detail}}.Value.",
+      "queryBind_multiExpression": "Il campo a più valori “{{detail}}” non è valido in un'espressione: scrivere {{detail}}.Value per uno dei suoi valori.",
+      "queryBind_multiAction": "Una query UPDATE, DELETE o INSERT non può nominare il campo a più valori {{detail}}: i suoi valori sono le righe della tabella tra parentesi, che una query modifica come qualsiasi tabella.",
+      "queryBind_multiStar": "INSERT INTO … SELECT * non può essere usato quando la tabella di origine ha il campo a più valori “{{detail}}”: indicare invece le colonne.",
       "fontMissing": "Impossibile caricare un carattere incorporato: il report non è stato né stampato né esportato.",
       "printFailed": "Stampa non riuscita.",
       "writeFailed": "Impossibile salvare il file in questa posizione.",
       "invalidFilter": "Impossibile applicare questi criteri di filtro: non sono validi o indicano un campo sconosciuto.",
+      "invalidFileName": "Questo nome di file non può essere usato: contiene un carattere che Windows non ammette in un nome (: < > \" | ? *), termina con un punto o uno spazio, oppure è un nome riservato da Windows (CON, PRN, AUX, NUL, COM1, LPT1…).",
+      "writeShare": "Un file non può essere scritto senza finestra di dialogo tramite una condivisione amministrativa (come C$) o una condivisione di questo computer. Usare il percorso locale della cartella o una condivisione di un altro computer.",
+      "dbtExists": "Il file memo «{{detail}}» esiste già accanto a questo file e non fa parte di un file dBASE che viene sostituito. Scegliere un altro nome di file, oppure spostare o rinominare prima quel file.",
+      "tooManyColumns": "Questo foglio ha {{detail}} colonne e una tabella può contenere al massimo {{name}} campi. Eliminare colonne nell'origine e importarlo di nuovo.",
+      "tooManyFileColumns": "Questo file o questa tabella ha {{detail}} colonne e un'importazione o un collegamento accetta al massimo {{name}} campi. Eliminare colonne nell'origine e riprovare.",
       "tooManyFilters": "Un filtro si applica al massimo a 20 campi.",
       "unsupportedValue": "Impossibile filtrare su questo valore: sono dati binari, memorizzati da un altro strumento.",
       "notFound_unknownSource": "La tabella o query '{{detail}}' non esiste: potrebbe essere stata rinominata o eliminata.",
@@ -815,6 +993,9 @@
       "serverNotSupported_makeTable": "Le query di creazione tabella non vengono eseguite su un'origine {{detail}}: crea la tabella sul server, poi riempila con una query di accodamento.",
       "serverNotSupported_appendAutoNumber": "Una query di accodamento non può fornire i valori del campo Contatore di una tabella su un server ({{detail}}). Togli questo campo dalla query: il server numera i nuovi record.",
       "serverNotSupported_joinSave": "L'immissione di dati tramite una query su più tabelle non è ancora possibile su un'origine {{detail}}.",
+      "serverNotSupported_updateJoin": "Un aggiornamento tramite join che raggiunge lo stesso record di una tabella {{detail}} con valori diversi non viene ancora eseguito sul server: scriverebbe un totale errato.",
+      "serverNotSupported_updateTwoFiles": "Questa query modifica contemporaneamente tabelle di due file di database diversi; eseguire una query per ogni file.",
+      "serverNotSupported_noKey": "La tabella del server {{detail}} non ha una chiave primaria: le sue righe non possono essere aggiornate o eliminate da un'altra origine.",
       "serverNotSupported_crosstab": "Le query a campi incrociati non vengono ancora eseguite su un'origine {{detail}}.",
       "serverNotSupported_passThrough": "Le query pass-through non sono disponibili su un'origine {{detail}}.",
       "serverNotSupported_topPercent": "TOP … PERCENT non è ancora supportato su un'origine {{detail}}.",
@@ -842,6 +1023,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "«{{name}}» non trovato: nessuna maschera, report, tabella o query ha questo nome.", "recursive": "«{{name}}» contiene questo oggetto: non viene disegnato di nuovo.", "unreadable": "«{{name}}» non può essere letto." },
     "newTableName": "Tabella{{n}}",
     "defaultIdName": "ID",
     "grid": "Campi tabella",
@@ -867,6 +1049,30 @@
     "lossyTitle": "Perdita di dati",
     "lossy_one": "{{count}} riga contiene un valore che questa modifica della struttura perderà o altererà. Continuare?",
     "lossy": "{{count}} righe contengono valori che questa modifica della struttura perderà o altererà. Continuare?",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "Ad esempio:",
+    "lossyItem": "{{field}}, record {{row}}: «{{from}}» → {{to}}",
+    "lossyEmpty": "(vuoto)",
+    "convertErrorsDone": "Valori persi o modificati: {{count}}. Sono elencati nella tabella «{{table}}».",
+    "textKeyTitle": "Chiavi di testo",
+    "textKeyCollisions": "Questi valori sono la stessa chiave per Access (non distingue maiuscole, accenti come É e é, spazi finali, ß e ss):\n{{list}}\nFinché non vengono corretti, questa chiave confronta i testi esattamente. Una volta corretti, la regola torna da sola al successivo salvataggio della struttura o con Compatta e ripristina.",
+    "keyCollision": "Impossibile creare la chiave: questi valori sono la stessa chiave per Access (non distingue maiuscole, accenti come É e é, spazi finali, ß e ss):\n{{list}}\nCorreggerli prima.",
+    "convert": {
+      "table": "Errori di conversione",
+      "error": "Errore",
+      "field": "Campo",
+      "row": "Record",
+      "value": "Valore",
+      "why": {
+        "unreadable": "Conversione del tipo non riuscita",
+        "range": "Valore fuori intervallo",
+        "rounded": "Valore arrotondato",
+        "cut": "Valore troncato",
+        "yesNo": "Valore cambiato in Sì o No",
+        "zeroLength": "Testo vuoto non consentito",
+        "format": "Formattazione persa"
+      }
+    },
     "required_one": "{{count}} riga non ha alcun valore valido per “{{field}}”.",
     "required": "{{count}} righe non hanno alcun valore valido per “{{field}}”.",
     "duplicate": "Il campo “{{field}}” contiene valori duplicati: non può essere indicizzato senza duplicati né essere la chiave primaria.",
@@ -895,6 +1101,10 @@
     "tableErrors": "Proprietà tabella: {{message}}",
     "tableProperties": "Proprietà tabella",
     "tableDescription": "Descrizione",
+    "tableOrderBy": "Ordina per",
+    "tableFilter": "Filtro",
+    "tableOrderByOnLoad": "Ordina al caricamento",
+    "tableFilterOnLoad": "Filtra al caricamento",
     "section": {
       "formHeader": "Intestazione maschera",
       "detail": "Corpo",
@@ -975,16 +1185,31 @@
       "remove": "Elimina",
       "add": "Nuova regola",
       "invalid": "Regola {{n}}: impossibile leggere l'espressione.",
+      "incomplete": "Regola {{n}}: immettere il valore.",
+      "bar": {
+        "shortest": "Barra più corta",
+        "longest": "Barra più lunga",
+        "only": "Mostra solo la barra",
+        "color": "Colore della barra",
+        "limit": { "auto": "Automatico", "number": "Numero", "percent": "Percentuale" }
+      },
       "noColor": "Nessun colore",
-"needOne": "Selezionare una sola casella di testo o casella combinata per impostarne la formattazione condizionale.",
+      "enabled": "Abilitata",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù",
+      "multiple": "Sono selezionati più controlli: le regole mostrate sono quelle di {{name}}; OK sostituisce le regole di tutti.",
+      "needOne": "Selezionare caselle di testo o caselle combinate per impostarne la formattazione condizionale.",
       "op": {
         "between": "Il valore del campo è compreso tra",
+        "notBetween": "Il valore del campo non è compreso tra",
         "equal": "Il valore del campo è uguale a",
         "notEqual": "Il valore del campo è diverso da",
         "greater": "Il valore del campo è maggiore di",
         "less": "Il valore del campo è minore di",
         "greaterEqual": "Il valore del campo è maggiore o uguale a",
         "lessEqual": "Il valore del campo è minore o uguale a",
+        "hasFocus": "Il campo ha lo stato attivo",
+        "dataBar": "Confronta con altri record",
         "expression": "L'espressione è"
       }
     },
@@ -1108,11 +1333,14 @@
     "nameDuplicate": "Un altro campo ha già questo nome.",
     "noFields": "La tabella deve avere almeno un campo.",
     "autoNumberMultiple": "Una tabella può avere un solo campo Contatore.",
+    "tooManyFields": "Una tabella può avere al massimo 1.999 campi.",
+    "tableDamaged": "la sua definizione non è leggibile: il file sembra danneggiato",
     "autoNumberNotPrimaryKey": "Un campo Contatore deve essere l'unica chiave primaria della tabella.",
     "shortTextSize": "La dimensione di un campo Testo breve è un numero intero da 1 a 255.",
     "decimalPrecision": "La precisione di un Decimale è un numero intero da 1 a 28 e la sua scala un numero intero da 0 alla precisione.",
     "reservedFieldName": "I nomi di campo rowid, oid e _rowid_ sono riservati.",
     "invalidExpression": "l'espressione {{prop}} non è valida o fa riferimento a un altro campo.",
+    "domainFunction": "Funzione “{{name}}” non definita nell'espressione di convalida, nel valore predefinito o nel campo calcolato.",
     "invalidMask": "la maschera di input non è valida.",
     "nameTooLong": "Un nome può contenere al massimo 64 caratteri.",
     "validationTextSize": "il messaggio di errore può contenere al massimo 255 caratteri.",
@@ -1120,6 +1348,7 @@
   },
   "fieldError": {
     "invalidNumber": "Questo non è un numero valido.",
+    "invalidYesNo": "Non è un valore Sì/No valido.",
     "outOfRange": "Il valore non rientra nell'intervallo consentito per questo campo.",
     "invalidDate": "Questa non è una data valida.",
     "tooLong": "Il testo è troppo lungo per questo campo.",
@@ -1136,7 +1365,9 @@
     "related_unnamed": "Questo record ha record correlati: la sua chiave non può essere modificata.",
     "tableRuleError": "Impossibile calcolare la regola di convalida della tabella “{{table}}”.",
     "tableRule": "Uno o più valori sono vietati dalla regola di convalida “{{rule}}” impostata per “{{table}}”.",
-    "tableRule_short": "Uno o più valori sono vietati dalla regola di convalida impostata per “{{table}}”."
+    "tableRule_short": "Uno o più valori sono vietati dalla regola di convalida impostata per “{{table}}”.",
+    "macroRunaway": "Una macro di dati della tabella “{{table}}” è durata troppo ed è stata interrotta. Non è stato salvato nulla.",
+    "macroFail": {"limit":"È stato raggiunto un limite di risorse per le macro di dati. La causa può essere una macro di dati che richiama se stessa in modo ricorsivo. Usare Updated(<Campo>) per sapere quali campi di un record sono cambiati ed evitare le chiamate ricorsive.","notInEvent":"L’azione non può essere eseguita in questo evento.","queryNotFound":"La macro di dati non ha potuto eseguire una query perché un nome non è stato trovato.","cannotModify":"La macro di dati non può modificare questo record ora."}
   },
   "datasheet": {
     "more": { "rowHeight": "Altezza riga…", "columnWidth": "Larghezza campo…", "rowHeightLabel": "Altezza riga (punti):", "columnWidthLabel": "Larghezza colonna:", "standardHeight": "Altezza standard", "standardWidth": "Larghezza standard", "bestFit": "Adatta", "hide": "Nascondi campi", "unhide": "Scopri campi…", "freeze": "Blocca campi", "unfreeze": "Sblocca tutti i campi", "unhideTitle": "Scopri colonne" },
@@ -1170,8 +1401,64 @@
     "spellDone": "Il controllo ortografico è terminato.",
     "spellUnavailable": "Nessun dizionario ortografico è disponibile per la lingua dell’interfaccia. Viene scaricato la prima volta, il che richiede una connessione a Internet.",
     "pasteOneRow": "L'incollamento è limitato a una riga alla volta.",
+    "paste": {
+      "about_one": "Si sta per incollare {{count}} record.",
+      "about_other": "Si stanno per incollare {{count}} record.",
+      "summary": "Record incollati: {{count}}. Record rifiutati: {{failed}}. Le righe seguenti non sono state incollate.",
+      "errorsTitle": "Errori di incollamento",
+      "colRow": "Riga",
+      "colField": "Campo",
+      "colReason": "Motivo",
+      "nothing": "Nessuno dei valori incollati può essere scritto nei campi qui.",
+      "noRecord": "Questo record non può essere modificato qui (non ha un record chiave).",
+      "deleted": "Il record è stato eliminato da un altro utente.",
+      "changed": "Il record è stato modificato da un altro utente.",
+      "progress": "Incollamento… {{done}} di {{total}}",
+      "webLimit": "Nel browser, un incollamento è limitato a {{count}} record alla volta: il server viene interpellato per ogni record. Non è stato incollato nulla.",
+      "undoTitle": "Annulla incolla",
+      "undoSummary": "Record ripristinati: {{count}}. Record lasciati come sono: {{failed}}. Sono stati modificati o eliminati dopo l'incollamento (riferimento del record nella prima colonna):",
+      "undoRefused": "Il record rifiuta i valori precedenti.",
+      "undoGone": "Eliminato dopo l'incollamento.",
+      "undoEdited": "Modificato dopo l'incollamento.",
+      "ignored": "Questa colonna non è scrivibile (Contatore, calcolata, allegato o multivalore): i valori incollati non sono stati usati."
+    },
     "discardTitle": "Impossibile salvare il record",
     "saveTableLayout": "Salvare le modifiche al layout della tabella '{{name}}'?",
+    "clickToAdd": "Fare clic per aggiungere",
+    "clickToAddLookup": "Ricerca e relazione",
+    "clickToAddValue": "Digitare il valore del nuovo campo (il tipo viene dedotto da esso)",
+    "clickToAddPaste": "Incolla come campi",
+    "filterForm": {
+      "title": "Filtra per maschera",
+      "advancedTitle": "Filtro/ordinamento avanzato",
+      "lookFor": "Cerca",
+      "or": "Oppure",
+      "apply": "Applica filtro",
+      "clearGrid": "Cancella griglia",
+      "deleteTab": "Elimina scheda",
+      "subTooMany": "Più di {{count}} record della sottomaschera «{{name}}» corrispondono: restringere i suoi criteri.",
+      "tabName": "{{source}}: Filtro{{n}}",
+      "subLink": "La sottomaschera «{{name}}» è collegata da più campi: i suoi criteri non possono filtrare questa maschera.",
+      "loadFromQuery": "Carica da query",
+      "closeView": "Chiudi",
+      "loadRefused": "La query «{{name}}» non ha un filtro che questa griglia possa accogliere (totali, join o un'altra origine).",
+      "badGrid": "Un criterio della griglia non è leggibile: correggerlo prima.",
+      "noQueries": "Nessuna query di questa origine può essere caricata.",
+      "saveAsQuery": "Salva come query",
+      "field": "Campo",
+      "sort": "Ordinamento",
+      "sortAsc": "Crescente",
+      "sortDesc": "Decrescente",
+      "criteria": "Criteri",
+      "badCriterion": "Impossibile leggere il criterio di «{{field}}»: {{message}}",
+      "noSource": "Questa origine non ha un nome su cui costruire una query.",
+      "menu": {
+        "byForm": "Filtra per maschera",
+        "applyFilter": "Applica filtro/ordinamento",
+        "advanced": "Filtro/ordinamento avanzato...",
+        "saveAsQuery": "Salva come query..."
+      }
+    },
     "saveQueryLayout": "Salvare le modifiche al layout della query '{{name}}'?",
     "discard": "Impossibile salvare il record in modifica in “{{name}}”. Annullare le modifiche?",
     "shapeChanged": "La struttura di “{{name}}” è cambiata: il record in modifica non può essere salvato e viene annullato.",
@@ -1186,6 +1473,7 @@
       "next": "Record successivo",
       "last": "Ultimo record",
       "new": "Nuovo record",
+      "newHint": "Nuovo",
       "current": "Numero del record corrente",
       "of": "di",
       "position": "Record {{current}} di {{count}}",
@@ -1330,7 +1618,9 @@
       "date": "Data e ora",
       "logic": "Logica",
       "conversion": "Conversione",
-      "aggregate": "Aggregazione"
+      "finance": "Finanza",
+      "aggregate": "Aggregazione",
+      "domain": "Aggregazione di dominio"
     },
     "error": {
       "unexpectedToken": "Elemento imprevisto nell'espressione.",
@@ -1340,6 +1630,7 @@
       "badDate": "Data non valida tra i segni #.",
       "badNumber": "Numero non valido.",
       "unknownFunction": "Funzione sconosciuta.",
+      "unknownFunctionNamed": "Funzione sconosciuta: {{name}}.",
       "pythonNotAllowed": "La funzione Python {{name}} non può essere usata qui: query, filtri e regole delle tabelle sono calcolati dal motore dati.",
       "contentDisabled": "Il codice Python è bloccato finché il contenuto non viene abilitato.",
       "pythonError": "Errore Python: {{detail}}",
@@ -1425,7 +1716,70 @@
       "StDev": "Restituisce la deviazione standard dei valori del gruppo (campione).",
       "StDevP": "Restituisce la deviazione standard dei valori del gruppo (popolazione).",
       "Var": "Restituisce la varianza dei valori del gruppo (campione).",
-      "VarP": "Restituisce la varianza dei valori del gruppo (popolazione)."
+      "VarP": "Restituisce la varianza dei valori del gruppo (popolazione).",
+      "DLookup": "Restituisce il valore di un campo del primo record di una tabella o query che soddisfa il criterio.",
+      "DCount": "Conta i record di una tabella o query che soddisfano il criterio.",
+      "DSum": "Restituisce la somma dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DAvg": "Restituisce la media dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DMin": "Restituisce il valore più piccolo di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DMax": "Restituisce il valore più grande di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DFirst": "Restituisce il valore di un campo del primo record di una tabella o query che soddisfa il criterio.",
+      "DLast": "Restituisce il valore di un campo dell'ultimo record di una tabella o query che soddisfa il criterio.",
+      "DStDev": "Restituisce la deviazione standard (campione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DStDevP": "Restituisce la deviazione standard (popolazione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DVar": "Restituisce la varianza (campione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "DVarP": "Restituisce la varianza (popolazione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "IsEmpty": "Indica se il valore è Empty (nessun valore).",
+      "IsError": "Indica se il valore è un valore di errore.",
+      "IsMissing": "Indica se un argomento facoltativo è stato omesso.",
+      "IsObject": "Indica se il valore è un oggetto.",
+      "Switch": "Restituisce il valore associato alla prima condizione vera, o Null se nessuna lo è.",
+      "Choose": "Restituisce l'elemento nella posizione indicata di un elenco di scelte, o Null se non esiste.",
+      "InStrRev": "Restituisce la posizione di un testo in un altro, cercando dalla fine.",
+      "StrReverse": "Inverte i caratteri di un testo.",
+      "StrConv": "Converte un testo in maiuscolo, minuscolo o con l'iniziale maiuscola per ogni parola.",
+      "Chr": "Restituisce il carattere di un codice (da 0 a 255).",
+      "ChrW": "Restituisce il carattere Unicode di un codice.",
+      "Asc": "Restituisce il codice del primo carattere di un testo.",
+      "AscB": "Restituisce il primo byte di un testo.",
+      "AscW": "Restituisce il codice Unicode del primo carattere di un testo.",
+      "Hex": "Restituisce un numero scritto in esadecimale.",
+      "Oct": "Restituisce un numero scritto in ottale.",
+      "LenB": "Restituisce il numero di byte occupati da un testo.",
+      "Partition": "Indica in quale intervallo di una serie cade un numero, come testo (ad esempio \" 10: 19\").",
+      "FormatNumber": "Formatta un numero con un numero fisso di decimali.",
+      "FormatCurrency": "Formatta un numero come importo di denaro.",
+      "FormatPercent": "Formatta un numero come percentuale (moltiplicato per 100, con il segno %).",
+      "FormatDateTime": "Formatta una data o un'ora in una delle forme standard della regione (generale, data estesa, data breve, ora estesa, ora breve).",
+      "Exp": "Restituisce e elevato a una potenza.",
+      "Log": "Restituisce il logaritmo naturale di un numero.",
+      "Sin": "Restituisce il seno di un angolo in radianti.",
+      "Cos": "Restituisce il coseno di un angolo in radianti.",
+      "Tan": "Restituisce la tangente di un angolo in radianti.",
+      "Atn": "Restituisce l'arcotangente di un numero, come angolo in radianti.",
+      "Rnd": "Restituisce un numero casuale tra 0 e 1.",
+      "CSng": "Converte un valore in un numero a precisione singola.",
+      "CByte": "Converte un valore in un byte (da 0 a 255).",
+      "CVar": "Converte un valore in un Variant.",
+      "TypeName": "Restituisce il nome del tipo di un valore (Long, Double, String, Date, Null...).",
+      "RGB": "Restituisce un numero di colore dalle sue parti rossa, verde e blu (da 0 a 255).",
+      "QBColor": "Restituisce il numero di colore di uno dei 16 colori QuickBasic (da 0 a 15).",
+      "VarType": "Restituisce un numero che indica il tipo di un valore (3 Long, 5 Double, 8 String, 7 Date, 1 Null...).",
+      "DateValue": "Restituisce la parte data di un testo che è una data.",
+      "TimeValue": "Restituisce la parte ora di un testo che è un'ora.",
+      "Timer": "Restituisce il numero di secondi trascorsi dalla mezzanotte.",
+      "MonthName": "Restituisce il nome di un mese (da 1 a 12), per esteso o abbreviato.",
+      "WeekdayName": "Restituisce il nome di un giorno della settimana, per esteso o abbreviato.",
+      "Pmt": "Restituisce il pagamento di un prestito o di una rendita a tasso costante.",
+      "IPmt": "Restituisce la parte di interessi di un pagamento di un prestito o di una rendita.",
+      "PPmt": "Restituisce la parte di capitale di un pagamento di un prestito o di una rendita.",
+      "NPer": "Restituisce il numero di periodi di un prestito o di una rendita.",
+      "Rate": "Restituisce il tasso di interesse per periodo di un prestito o di una rendita.",
+      "FV": "Restituisce il valore futuro di una rendita a tasso costante.",
+      "PV": "Restituisce il valore attuale di una rendita a tasso costante.",
+      "SLN": "Restituisce l'ammortamento a quote costanti di un bene per un periodo.",
+      "SYD": "Restituisce l'ammortamento a somma delle cifre degli anni di un bene per un periodo.",
+      "DDB": "Restituisce l'ammortamento a saldo decrescente di un bene per un periodo."
     },
     "args": {
       "IIf": [
@@ -1481,11 +1835,17 @@
         "inizio",
         "stringa1",
         "stringa2"
+,
+        "confronto"
       ],
       "Replace": [
         "espressione",
         "trova",
         "sostituisci"
+,
+        "inizio",
+        "conteggio",
+        "confronto"
       ],
       "Space": [
         "numero"
@@ -1502,6 +1862,9 @@
       "Format": [
         "espr",
         "formato"
+,
+        "primoGiornoSettimana",
+        "primaSettimanaAnno"
       ],
       "Round": [
         "numero",
@@ -1583,10 +1946,16 @@
         "intervallo",
         "data1",
         "data2"
+,
+        "primoGiornoSettimana",
+        "primaSettimanaAnno"
       ],
       "DatePart": [
         "intervallo",
         "data"
+,
+        "primoGiornoSettimana",
+        "primaSettimanaAnno"
       ],
       "DateSerial": [
         "anno",
@@ -1630,6 +1999,288 @@
       ],
       "VarP": [
         "espr"
+      ],
+      "DLookup": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DCount": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DSum": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DAvg": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DMin": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DMax": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DFirst": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DLast": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DStDev": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DStDevP": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DVar": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "DVarP": [
+        "espressione",
+        "dominio",
+        "criteri"
+      ],
+      "IsEmpty": [
+        "valore"
+      ],
+      "IsError": [
+        "valore"
+      ],
+      "IsMissing": [
+        "argomento"
+      ],
+      "IsObject": [
+        "valore"
+      ],
+      "Switch": [
+        "condizione",
+        "valore",
+        "condizione",
+        "valore"
+      ],
+      "Choose": [
+        "indice",
+        "scelta",
+        "scelta"
+      ],
+      "InStrRev": [
+        "stringa",
+        "trova",
+        "inizio",
+        "confronto"
+      ],
+      "StrReverse": [
+        "stringa"
+      ],
+      "StrConv": [
+        "stringa",
+        "conversione",
+        "lingua"
+      ],
+      "Chr": [
+        "codice"
+      ],
+      "ChrW": [
+        "codice"
+      ],
+      "Asc": [
+        "stringa"
+      ],
+      "AscB": [
+        "stringa"
+      ],
+      "AscW": [
+        "stringa"
+      ],
+      "Hex": [
+        "numero"
+      ],
+      "Oct": [
+        "numero"
+      ],
+      "LenB": [
+        "stringa"
+      ],
+      "Partition": [
+        "numero",
+        "inizio",
+        "fine",
+        "intervallo"
+      ],
+      "FormatNumber": [
+        "espr",
+        "numCifreDecimali",
+        "zeroIniziale",
+        "parentesi",
+        "raggruppa"
+      ],
+      "FormatCurrency": [
+        "espr",
+        "numCifreDecimali",
+        "zeroIniziale",
+        "parentesi",
+        "raggruppa"
+      ],
+      "FormatPercent": [
+        "espr",
+        "numCifreDecimali",
+        "zeroIniziale",
+        "parentesi",
+        "raggruppa"
+      ],
+      "FormatDateTime": [
+        "data",
+        "formato"
+      ],
+      "Exp": [
+        "numero"
+      ],
+      "Log": [
+        "numero"
+      ],
+      "Sin": [
+        "numero"
+      ],
+      "Cos": [
+        "numero"
+      ],
+      "Tan": [
+        "numero"
+      ],
+      "Atn": [
+        "numero"
+      ],
+      "Rnd": [
+        "numero"
+      ],
+      "CSng": [
+        "espr"
+      ],
+      "CByte": [
+        "espr"
+      ],
+      "CVar": [
+        "espr"
+      ],
+      "TypeName": [
+        "valore"
+      ],
+      "RGB": [
+        "rosso",
+        "verde",
+        "blu"
+      ],
+      "QBColor": [
+        "colore"
+      ],
+      "VarType": [
+        "valore"
+      ],
+      "DateValue": [
+        "data"
+      ],
+      "TimeValue": [
+        "ora"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "mese",
+        "abbrevia"
+      ],
+      "WeekdayName": [
+        "giornoSettimana",
+        "abbrevia",
+        "primoGiornoSettimana"
+      ],
+      "Pmt": [
+        "tasso",
+        "nper",
+        "va",
+        "vf",
+        "tipo"
+      ],
+      "IPmt": [
+        "tasso",
+        "periodo",
+        "nper",
+        "va",
+        "vf",
+        "tipo"
+      ],
+      "PPmt": [
+        "tasso",
+        "periodo",
+        "nper",
+        "va",
+        "vf",
+        "tipo"
+      ],
+      "NPer": [
+        "tasso",
+        "rata",
+        "va",
+        "vf",
+        "tipo"
+      ],
+      "Rate": [
+        "nper",
+        "rata",
+        "va",
+        "vf",
+        "tipo",
+        "ipotesi"
+      ],
+      "FV": [
+        "tasso",
+        "nper",
+        "rata",
+        "va",
+        "tipo"
+      ],
+      "PV": [
+        "tasso",
+        "nper",
+        "rata",
+        "vf",
+        "tipo"
+      ],
+      "SLN": [
+        "costo",
+        "valoreResiduo",
+        "vitaUtile"
+      ],
+      "SYD": [
+        "costo",
+        "valoreResiduo",
+        "vitaUtile",
+        "periodo"
+      ],
+      "DDB": [
+        "costo",
+        "valoreResiduo",
+        "vitaUtile",
+        "periodo",
+        "fattore"
       ]
     }
   },
@@ -1735,6 +2386,8 @@
       "errors_one": "{{count}} errore: i dettagli sono nella tabella {{table}}.",
       "errors": "{{count}} errori: i dettagli sono nella tabella {{table}}.",
       "noErrors": "Nessun errore.",
+      "changed": "Valori lasciati vuoti o troncati: {{count}}.",
+      "read": "Righe lette: {{read}}, rifiutate: {{refused}}.",
       "linked": "Tabella collegata {{name}} creata.",
       "imported_many": "{{count}} record importati nella tabella {{table}}.",
       "imported_other": "{{count}} record importati nella tabella {{table}}.",
@@ -1757,7 +2410,8 @@
         "auto": "Rilevamento automatico",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252 (Europa occidentale)",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "Date, ore e numeri",
       "dateOrder": "Formato data",
@@ -1781,14 +2435,14 @@
       "delete": "Elimina",
       "noSpecs": "Nessuna specifica salvata in questo database.",
       "specList": "Specifiche salvate",
-      "saved": "Specifica \"{{name}}\" salvata.",
       "thousandsSep": "Separatore delle migliaia"
     },
     "error": {
       "excelUnsupported": "Questo file non è una cartella di lavoro Excel leggibile (.xlsx o .xlsm).",
       "xmlUnsupported": "Questo file non è un file di dati XML leggibile da BaseCraft (un elemento radice con elementi di record ripetuti, ciascuno con semplici elementi di campo; al massimo 100 MB; nessun DTD).",
+      "excelBeyondLimits": "Questa cartella di lavoro contiene più di quanto Excel stesso consenta (una cella con molto più di 32.767 caratteri, molto più di 1.048.576 righe o 16.384 colonne): non può essere importata.",
       "fileTooLarge": "Questa cartella di lavoro supera i 100 MB.",
-      "linkTooLarge": "Questo file supera i 100 MB: non può essere collegato.",
+      "linkTooLarge": "Questo file supera i 100 MB: non può essere collegato. È possibile importarlo in una tabella.",
       "noFile": "Specifica il file da importare.",
       "fileNotFound": "Impossibile trovare o leggere il file.",
       "noTable": "Scegli la tabella che riceverà i record.",
@@ -1814,6 +2468,8 @@
     "filterAll": "Tutti i file",
     "log": {
       "unclosed": "Qualificatore di testo non chiuso: la riga è stata letta con il qualificatore come testo",
+      "emptied": "Il valore è stato lasciato vuoto.",
+      "nullToNo": "Valori vuoti memorizzati come No (un campo Sì/No non può contenere Null): {{count}}.",
       "truncated": "Troncamento del campo"
     }
   },
@@ -1880,6 +2536,15 @@
     "CanShrink": "Riducibile",
     "KeepTogether": "Mantieni insieme",
     "RepeatSection": "Ripeti sezione",
+    "RunningSum": "Somma parziale",
+    "HideDuplicates": "Nascondi duplicati",
+    "PageHeader": "Intestazione pagina",
+    "PageFooter": "Piè di pagina",
+    "NewRowOrCol": "Nuova riga o colonna",
+    "GrpKeepTogether": "Mantieni gruppo unito",
+    "Filter": "Filtro",
+    "FilterOnLoad": "Filtra al caricamento",
+    "OrderByOnLoad": "Ordina al caricamento",
     "ForceNewPage": "Forza nuova pagina",
     "RecordSource": "Origine record",
     "AllowAdditions": "Consenti aggiunte",
@@ -1897,6 +2562,7 @@
     "ControlSource": "Origine controllo",
     "RowSourceType": "Tipo origine riga",
     "RowSource": "Origine riga",
+    "InheritValueList": "Eredita elenco valori",
     "BoundColumn": "Colonna associata",
     "LimitToList": "Solo in elenco",
     "DefaultValue": "Valore predefinito",
@@ -1935,7 +2601,9 @@
     "NavigationTargets": "Destinazioni di navigazione",
     "Pages": "Pagine",
     "Name": "Nome elemento",
+    "PageIndex": "Indice pagina",
     "Tag": "Nota",
+    "LabelName": "Nome etichetta",
     "TabStop": "Seleziona con tabulazione",
     "TabIndex": "Ordine spostamento",
     "ControlTipText": "Testo descrizione controllo",
@@ -1961,9 +2629,45 @@
     "AfterDelConfirm": "Dopo conferma eliminazione",
     "OnNotInList": "Su non in elenco",
     "OnKeyDown": "Su tasto giù",
+    "MultiSelect": "Selezione multipla",
+    "HyperlinkSubAddress": "Sottoindirizzo collegamento ipertestuale",
+    "Moveable": "Spostabile",
+    "FitToScreen": "Adatta allo schermo",
+    "NavigationCaption": "Didascalia di spostamento",
+    "DividingLines": "Linee di divisione",
+    "SeparatorCharacters": "Caratteri separatori",
+    "TripleState": "Tre stati",
+    "OnFilter": "Su filtro",
+    "Style": "Stile",
+    "MultiRow": "Più righe",
+    "TabFixedWidth": "Larghezza fissa scheda",
+    "TabFixedHeight": "Altezza fissa scheda",
+    "RecordsetType": "Tipo recordset",
+    "KeyPreview": "Anteprima tasti",
+    "TimerInterval": "Intervallo timer",
+    "OnTimer": "Su timer",
+    "OnResize": "Su ridimensionamento",
+    "OnUnload": "Su scaricamento",
+    "OnActivate": "Su attivazione",
+    "OnDeactivate": "Su disattivazione",
+    "OnApplyFilter": "Su applicazione filtro",
+    "OnKeyUp": "Su tasto su",
+    "OnKeyPress": "Su pressione tasto",
+    "OnMouseDown": "Su mouse giù",
+    "OnMouseUp": "Su mouse su",
+    "OnMouseMove": "Su movimento mouse",
+    "OnMouseWheel": "Su rotellina mouse",
+    "OnUndo": "Su annulla",
+    "ListRows": "Righe elenco",
+    "ListWidth": "Larghezza elenco",
+    "AutoExpand": "Espansione automatica",
+    "AutoTab": "Tabulazione automatica",
     "OnNoData": "Su report vuoto",
     "OnFormat": "Alla formattazione",
     "OnPrint": "Alla stampa",
+    "OnPage": "Alla pagina",
+    "OnRetreat": "Al ritorno",
+    "OnError": "In caso di errore",
     "HasTitle": "Ha un titolo",
     "ChartTitle": "Titolo del grafico",
     "HasLegend": "Ha la legenda",
@@ -1974,6 +2678,7 @@
     "AxisSecTitle": "Titolo dell'asse dei valori secondario",
     "ChartType": "Tipo di grafico",
     "ChartSource": "Origine dati",
+    "MultiValues": "Valori multipli (tabella)",
     "ChartAxis": "Asse (categorie)",
     "ChartDateGroup": "Raggruppamento date",
     "ChartLegend": "Legenda (serie)",
@@ -2009,6 +2714,13 @@
     "AxisSecFontColor": "Colore carattere dell'asse dei valori secondario",
     "AxisFontSize": "Dimensione carattere dell'asse dei valori",
     "AxisSecFontSize": "Dimensione carattere dell'asse dei valori secondario",
+    "ChartGridlines": "Linee della griglia",
+    "ChartSort": "Ordinamento delle categorie",
+    "ChartTop": "Solo le prime categorie (0 = tutte)",
+    "LegendFontName": "Nome carattere della legenda",
+    "AxisXFontName": "Nome carattere dell'asse orizzontale",
+    "AxisFontName": "Nome carattere dell'asse dei valori",
+    "AxisSecFontName": "Nome carattere dell'asse dei valori secondario",
     "DoughnutHoleSize": "Dimensione del foro dell'anello (%)",
     "BubbleMaxSize": "Dimensione della bolla maggiore (px)",
     "WaterfallIncreaseColor": "Colore degli aumenti della cascata",
@@ -2027,9 +2739,13 @@
     "MinMaxButtons": {"none": "Nessuno", "min": "Riduzione ad icona consentita", "max": "Ingrandimento consentito", "both": "Entrambi"},
     "ScrollBars": {"neither": "Nessuna", "horizontal": "Orizzontale", "vertical": "Verticale", "both": "Entrambe"},
     "Cycle": {"allRecords": "Tutti i record", "currentRecord": "Record corrente", "currentPage": "Pagina corrente"},
+    "MultiSelect": {"none": "Nessuna", "simple": "Semplice", "extended": "Estesa"},
+    "Style": {"tabs": "Schede", "buttons": "Pulsanti", "none": "Nessuno"},
+    "RecordsetType": {"dynaset": "Dynaset", "dynasetInconsistent": "Dynaset (aggiornamenti incoerenti)", "snapshot": "Snapshot"},
     "LegendPosition": {"top": "In alto", "bottom": "In basso", "left": "A sinistra", "right": "A destra"},
     "ChartType": {"columnClustered": "Colonne raggruppate", "columnStacked": "Colonne in pila", "columnStacked100": "Colonne in pila 100%", "barClustered": "Barre raggruppate", "barStacked": "Barre in pila", "barStacked100": "Barre in pila 100%", "line": "Linea", "lineStacked": "Linea in pila", "lineStacked100": "Linea in pila 100%", "area": "Area raggruppate", "areaStacked": "Area in pila", "areaStacked100": "Area in pila 100%", "pie": "Torta", "radar": "Radar", "radarFilled": "Radar pieno", "combo": "Combinato", "doughnut": "Anello", "arc": "Arco", "scatter": "Dispersione", "bubble": "Bolle", "boxWhisker": "Box e whisker", "funnel": "Imbuto", "pareto": "Pareto", "waterfall": "Cascata", "wordCloud": "Nuvola di parole"},
     "ChartDateGroup": {"none": "Nessuno", "year": "Anno", "quarter": "Trimestre", "month": "Mese", "day": "Giorno"},
+    "ChartSort": {"none": "Come li fornisce l'origine", "valueDesc": "Valore, dal più grande", "valueAsc": "Valore, dal più piccolo", "nameAsc": "Nome, dalla A alla Z", "nameDesc": "Nome, dalla Z alla A"},
     "ChartBackStyle": {"normal": "Normale", "transparent": "Trasparente"},
     "ChartBorderStyle": {"transparent": "Trasparente", "solid": "Continuo", "dashed": "Tratteggio", "dotted": "Puntini"},
     "AxisRange": {"auto": "Automatico", "manual": "Manuale"},
@@ -2084,6 +2800,33 @@
       "before": "Prima della sezione",
       "after": "Dopo la sezione",
       "beforeAndAfter": "Prima e dopo"
+    },
+    "NewRowOrCol": {
+      "none": "Nessuna",
+      "before": "Prima della sezione",
+      "after": "Dopo la sezione",
+      "beforeAndAfter": "Prima e dopo"
+    },
+    "RunningSum": {
+      "no": "No",
+      "overGroup": "Su gruppo",
+      "overAll": "Su tutto"
+    },
+    "PageHeader": {
+      "allPages": "Tutte le pagine",
+      "notWithReportHeader": "Non con int. report",
+      "notWithReportFooter": "Non con piè report",
+      "notWithBoth": "Non con int./piè report"
+    },
+    "PageFooter": {
+      "allPages": "Tutte le pagine",
+      "notWithReportHeader": "Non con int. report",
+      "notWithReportFooter": "Non con piè report",
+      "notWithBoth": "Non con int./piè report"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "Per colonna",
+      "perPage": "Per pagina"
     },
     "RowSourceType": {
       "tableQuery": "Tabella/Query",
@@ -2186,7 +2929,7 @@
       "groupingInvalid": "Il raggruppamento su \"{{detail}}\" non è valido.",
       "widthExceedsPage": "Il report è più largo dell'area stampabile della pagina.",
       "glyphMissing": "Il carattere \"{{detail}}\" non è presente nel tipo di carattere.",
-      "fontNotPortable": "Il tipo di carattere \"{{detail}}\" non è incorporato: il testo viene misurato e stampato in Liberation Sans.",
+      "fontNotPortable": "Il tipo di carattere \"{{detail}}\" non è fornito con BaseCraft: viene usato così com'è dove è installato e, su qualsiasi altro computer, un tipo di carattere fornito simile lo sostituisce.",
       "unsupportedControl": "Questo tipo di controllo non viene stampato.",
       "pictureMissing": "L'immagine condivisa «{{detail}}» non è più nella galleria: l'immagine non viene né mostrata né stampata.",
       "subreportMissing": "Il sottoreport “{{detail}}” non è stato trovato o non può essere letto.",
@@ -2200,6 +2943,9 @@
     "error": "#Errore",
     "name": "#Nome?",
     "invalidDefinition": "La definizione di questo report non è valida:",
+    "unknownWhereField": "La condizione «{{where}}» nomina un campo che questo report non ha: {{field}}.",
+    "badWhere": "La condizione «{{where}}» non può essere letta.",
+    "failedWith": "{{message}}",
     "pdfSaved": "Il file PDF è stato salvato.",
     "pdfFilter": "File PDF",
     "paper": {
@@ -2290,7 +3036,8 @@
     "pageSize": {
       "a4": "A4 (21 × 29,7 cm)"
     },
-    "perView": "{{count}} pagine",
+    "perView_one": "{{count}} pagina",
+    "perView_other": "{{count}} pagine",
     "sourceError": "Impossibile leggere l'origine record '{{name}}': {{message}}",
     "unbound": "Non associato",
     "grouping": {
@@ -2423,7 +3170,7 @@
       "readOnly": "Il database è aperto in sola lettura.",
       "nameExists": "Esiste già una relazione con questo nome.",
       "nameInvalid": "Il nome di questa relazione non è valido.",
-      "sameTable": "Una relazione unisce due tabelle diverse.",
+      "rewrite": "Valori da riscrivere: {{count}} testo/i di «{{child}}» sono la chiave di «{{parent}}» scritta diversamente (maiuscole, accenti, spazi finali). Saranno scritti come in «{{parent}}». Fare di nuovo clic su Salva per confermare.",
       "external": "La tabella “{{table}}” è stata modificata al di fuori di BaseCraft; le sue relazioni non possono essere modificate qui.",
       "violations_one": "Impossibile applicare l'integrità referenziale: 1 record di “{{child}}” non ha alcun record corrispondente in “{{parent}}”.",
       "duplicate": "La relazione “{{relation}}” unisce già questi campi di queste tabelle.",
@@ -2470,6 +3217,7 @@
     "multiple": "Selezione multipla",
     "section": "Sezione",
     "kind": {
+      "page": "Pagina",
       "label": "Etichetta",
       "textBox": "Casella di testo",
       "checkBox": "Casella di controllo",
@@ -2537,7 +3285,7 @@
     "saveFirstTitle": "Salva maschera",
     "saveFirst": "Salvare le modifiche alla maschera “{{name}}”?",
     "saveLayout": "Salvare le modifiche al layout della maschera '{{name}}'?",
-    "mustSaveFirst": "È necessario salvare prima la maschera “{{name}}”. Salvarla ora?",
+    "saveViewDesign": "Salvare le modifiche alla struttura della maschera '{{name}}'?",
     "sourceError": "Origine record “{{name}}”: {{message}}",
     "tabOrder": {
       "up": "Sposta su",
@@ -2551,6 +3299,7 @@
       "pageMenu": "Pagina della scheda"
     },
     "headerFooterConfirm": "Eliminare l'intestazione e il piè di pagina della maschera? I controlli che contengono verranno eliminati.",
+    "pageEdit": {"insert": "Inserisci pagina", "delete": "Elimina pagina", "moveLeft": "Sposta pagina a sinistra", "moveRight": "Sposta pagina a destra", "rename": "Rinomina pagina", "renameLabel": "Didascalia della pagina:", "deleteConfirm": "Eliminare questa pagina e i controlli che contiene?"},
     "calc": {
       "error": "#Errore",
       "name": "#Nome?"
@@ -2559,11 +3308,16 @@
     "message": "Messaggi della maschera",
     "controlValidation": "Il valore non soddisfa la regola di convalida di questo controllo.",
     "invalidDefinition": "Impossibile leggere la definizione di questa maschera: la maschera non può essere aperta.",
+    "sourceMissing": "L'origine record «{{name}}» specificata in questa maschera non esiste: la tabella o la query è stata eliminata o rinominata. Aprire la maschera in visualizzazione Struttura e scegliere un'altra origine record.",
     "closeDiscard": "Impossibile salvare il record corrente in “{{name}}”. Chiudere comunque? La voce andrà persa.",
     "closeUnsaved": "Al momento non è possibile salvare questo record. Chiudere comunque (le modifiche andranno perse)?",
     "list": {
-      "truncated": "Elenco limitato alle prime {{count}} righe.",
+      "truncated_one": "Elenco limitato alla prima riga.",
+      "truncated_other": "Elenco limitato alle prime {{count}} righe.",
       "sourceError": "Impossibile leggere l'origine riga dell'elenco: {{message}}"
+    },
+    "multi": {
+      "left": "Questo valore non è più nell'elenco; resta nel record finché non viene deselezionato."
     },
     "subform": {
       "missing": "Impossibile trovare o leggere la sottomaschera “{{name}}”.",
@@ -2575,6 +3329,7 @@
     },
     "autoFormSource": "Maschera: scegli una tabella o una query",
     "readOnlySource": "Questo Recordset non è aggiornabile.",
+    "savingWait": "Salvataggio del record: ciò che digiti attende.",
     "typeAheadDropped": "I caratteri digitati durante il cambio di record sono stati scartati.",
     "dropped_many": "{{count}} controlli illeggibili sono stati ignorati; verranno eliminati al salvataggio.",
     "dropped_other": "{{count}} controlli illeggibili sono stati ignorati; verranno eliminati al salvataggio."
@@ -2744,6 +3499,7 @@
       "badTop": "Immetti \"Tutti\", un numero intero positivo o una percentuale da 1 a 100 (ad esempio 25 o 5%).",
       "outputAll": "Mostra tutti i campi",
       "distinct": "Valori univoci",
+      "distinctRow": "Record univoci",
       "columnHeadings": "Intestazioni di colonna",
       "badHeadings": "Ogni intestazione deve essere un valore (numero, testo tra virgolette, data)."
     },
@@ -2778,13 +3534,71 @@
       "records_other": "{{count}} record non modificati",
       "fields_many": "{{count}} campi impostati su Null",
       "fields_other": "{{count}} campi impostati su Null"
-    },
-    "run": {
-      "running": "Esecuzione in corso…",
-      "stop": "Arresta"
     }
   },
   "exchange": {
+    "serverIntro": "Il risultato viene scritto come nuova tabella su un server PostgreSQL o SQL Server, in un'unica transazione: se qualcosa fallisce, sul server non resta nulla.",
+    "serverTable": "Nome della tabella sul server",
+    "serverStart": "Esporta",
+    "serverExists": "La tabella {{name}} esiste già in {{schema}} sul server. Sostituirla? I suoi dati andranno persi, come le chiavi esterne che vi fanno riferimento.",
+    "serverDone": "{{formatted}} record scritti in {{schema}}.{{table}} su {{server}}.",
+    "serverSkipped": "Esclusi, perché una colonna del server non può contenerli: {{names}}.",
+    "serverNoSchema": "Lo schema {{schema}} non esiste sul server.",
+    "serverNameTooLong": "Il server non può contenere questi nomi (troppo lunghi): {{names}}.",
+    "serverNoColumns": "Niente da scrivere: tutte le colonne sono allegati o campi a più valori.",
+    "rtfFilter": "File RTF di Word",
+    "dbfFilter": "File dBASE",
+    "mergeFilter": "File di dati per stampa unione Word (testo)",
+    "pdfTooManyRows": "Un PDF di questa origine conterrebbe più di {{limit}} record. Filtrala prima, oppure esportala in Excel o in un file di testo.",
+    "mergeHowTo": "In Word, apri Lettere > Seleziona destinatari > Usa elenco esistente e scegli questo file: la prima riga contiene i nomi dei campi.",
+    "dbfNote": "Limiti di dBASE: i nomi dei campi sono tagliati a 10 caratteri (A-Z, 0-9, _), i testi a 254 caratteri, le date non hanno l'ora e i testi lunghi vanno in un file .dbt accanto al .dbf.",
+    "accessExists": "Il file esiste già. Non è stato esportato nulla: un file Access esistente non viene mai modificato. Scegliere un nuovo nome di file.",
+    "reportRecordsOnly": "Vengono esportati solo i record, non il layout del report.",
+    "fmtRtf": "File RTF di Word",
+    "fmtPdf": "Documento PDF",
+    "fmtDbf": "File dBASE",
+    "fmtMerge": "Stampa unione Word",
+    "running": "Esportazione di {{object}} in {{file}}",
+    "cancel": "Annulla",
+    "stopped": "Esportazione annullata. Non è rimasto alcun file parziale; il file esistente, se c'era, è conservato.",
+    "stopExportsAsk": "Un'esportazione è ancora in corso. Se chiudi ora viene annullata: non resta alcun file parziale e il file esistente viene conservato.",
+    "stopExportsStop": "Annulla l'esportazione e chiudi",
+    "stopExportsKeep": "Continua l'esportazione",
+    "progressOf": "{{done}} di {{total}} record",
+    "progressDone": "{{done}} record",
+    "cancelling": "Annullamento…",
+    "jobs": {
+      "of": "{{done}} di {{total}}",
+      "elapsed": "Tempo trascorso: {{time}}",
+      "started": "{{label}}: avviato",
+      "percent": "{{label}}: {{percent}}%",
+      "ended": "{{label}}: terminato",
+      "accdb": "Esportazione in Access: {{object}}",
+      "import": "Importazione: {{object}}",
+      "migrate": "Migrazione a un server",
+      "split": "Divisione del database in {{object}}",
+      "compact": "Compattazione e ripristino di {{object}}",
+      "repair": "Ripristino di {{object}}",
+      "backup": "Backup del database in {{object}}",
+      "saveAs": "Salvataggio di una copia come {{object}}",
+      "copyObjects": "Copia di oggetti: {{object}}",
+      "actionQuery": "Esecuzione della query di comando {{object}}",
+      "structure": "Modifica della struttura della tabella {{object}}",
+      "open": "Apertura di {{object}}",
+      "refreshLinks": "Aggiornamento delle tabelle collegate: {{object}}",
+      "serve": "Preparazione della pubblicazione in rete",
+      "print": "Preparazione del report {{object}}",
+      "query": "Esecuzione della query {{object}}",
+      "read": "Lettura della tabella {{object}}",
+      "write": "Salvataggio di un record in {{object}}"
+    },
+    "keptNote": "Non è rimasto alcun file parziale; il file esistente, se c'era, è conservato.",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "Mostra nella cartella",
+    "doneFile": "File: {{file}}",
+    "alreadyRunning": "Questo oggetto è già in corso di esportazione in questo file, oppure un'altra esportazione vi sta scrivendo.",
+    "changedByOthers": "Il database è stato modificato da un altro utente durante l’esportazione: il file può contenere record precedenti e successivi alla modifica.",
+    "exportAgain": "Esporta di nuovo",
     "message": "{{text}}",
     "saveImportSteps": "Salva i passaggi di importazione",
     "savedImportDefault": "Importazione - {{name}}",
@@ -2801,6 +3615,11 @@
     "savedEmpty": "Nessuna esportazione salvata.",
     "savedRun": "Esegui",
     "savedDelete": "Elimina",
+    "savedExists": "Esiste già un'attività salvata con questo nome.",
+    "savedSave": "Salva",
+    "savedDescription": "Descrizione",
+    "savedName": "Nome",
+    "savedEdit": "Modifica",
     "fmtText": "File di testo",
     "fmtExcel": "Cartella di lavoro Excel",
     "fmtXml": "File XML",
@@ -2811,7 +3630,7 @@
     "noSource": "Questo report non ha un'origine record: non c'è nulla da esportare.",
     "selectObject": "Seleziona prima una tabella o una query nel riquadro di spostamento.",
     "summary": "{{text}}",
-    "done_one": "{{count}} record esportato.",
+    "done_one": "{{formatted}} record esportato.",
     "warnUnmappable_one": "{{count}} carattere mancante nella codifica scelta è stato sostituito da “?”.",
     "warnAmbiguous_one": "{{count}} valore contiene il delimitatore o un'interruzione di riga senza qualificatore di testo: il file potrebbe essere riletto in modo errato.",
     "truncated_one": "{{count}} testo superava i 32.767 caratteri (il limite di una cella Excel) ed è stato troncato.",
@@ -2823,6 +3642,8 @@
       "semicolon": "Punto e virgola",
       "tab": "Tabulazione",
       "pipe": "Barra verticale",
+      "protectFormulas": "Proteggi i testi che un foglio di calcolo eseguirebbe come formula (viene scritto un apostrofo davanti)",
+      "protectFormulasHint": "Da selezionare se il file verrà aperto in Excel da un'altra persona.",
       "qualifier": "Qualificatore testo",
       "qualifierNone": "(nessuno)",
       "header": "Nomi di campo nella prima riga",
@@ -2831,10 +3652,15 @@
       "utf-8": "UTF-8",
       "windows-1252": "Windows-1252 (ANSI)"
     },
-    "done_many": "{{count}} record esportati.",
-    "done_other": "{{count}} record esportati.",
+    "done_many": "{{formatted}} record esportati.",
+    "done_other": "{{formatted}} record esportati.",
     "warnUnmappable_many": "{{count}} caratteri mancanti nella codifica scelta sono stati sostituiti da “?”.",
     "warnUnmappable_other": "{{count}} caratteri mancanti nella codifica scelta sono stati sostituiti da “?”.",
+    "warnRemoved_one": "{{count}} carattere di controllo che XML non può contenere è stato omesso.",
+    "warnRemoved_other": "{{count}} caratteri di controllo che XML non può contenere sono stati omessi.",
+    "warnRenamed": "Nomi di campo modificati per adattarsi al formato: {{count}}.",
+    "warnTimes": "Orari eliminati (le date dBASE non ne hanno): {{count}}.",
+    "warnRounded": "Numeri arrotondati o lasciati vuoti (troppo lunghi per il campo): {{count}}.",
     "warnAmbiguous_many": "{{count}} valori contengono il delimitatore o un'interruzione di riga senza qualificatore di testo: il file potrebbe essere riletto in modo errato.",
     "warnAmbiguous_other": "{{count}} valori contengono il delimitatore o un'interruzione di riga senza qualificatore di testo: il file potrebbe essere riletto in modo errato.",
     "truncated_many": "{{count}} testi superavano i 32.767 caratteri (il limite di una cella Excel) e sono stati troncati.",
@@ -2866,11 +3692,13 @@
   "tableFields": {
     "calculatedLabel": "Espressione di «{{field}}» (campo calcolato; vuoto: campo memorizzato)",
     "newField": "Campo",
+    "renameFieldTitle": "Rinomina campo",
+    "renameFieldLabel": "Nome del campo:",
+    "renameFieldEmpty": "Un campo deve avere un nome.",
     "newTable": "Tabella",
     "designOpen": "La tabella \"{{name}}\" è aperta in visualizzazione Struttura. Chiudila o salvala prima di modificarne i campi qui.",
     "confirmDeleteTitle": "Elimina campo",
     "confirmDelete": "Eliminare definitivamente il campo \"{{name}}\" e tutti i suoi dati?",
-    "moreFields": "Altri campi",
     "nameCaptionTitle": "Immetti proprietà del campo",
     "name": "Nome",
     "caption": "Didascalia",
@@ -2897,9 +3725,133 @@
   "compact": {
     "title": "Compatta e ripristina",
     "done": "Database compattato: {{before}} → {{after}}. Backup: {{backup}}",
-    "repaired": "Database compattato: {{before}} → {{after}}. Backup: {{backup}}\nProblemi riparati dopo il controllo di integrità ({{count}}):\n{{problems}}",
-    "corrupt": "Il database è danneggiato e non è stato possibile ripararlo. Il file originale non è stato modificato.\nProblemi rilevati:\n{{problems}}\nBackup: {{backup}}",
-    "more": "… e altri {{count}}"
+    "repaired_one": "Database compattato: {{before}} → {{after}}. Backup: {{backup}}\nProblema riparato dopo il controllo di integrità ({{count}}):\n{{problems}}",
+    "repaired_other": "Database compattato: {{before}} → {{after}}. Backup: {{backup}}\nProblemi riparati dopo il controllo di integrità ({{count}}):\n{{problems}}",
+    "corrupt": "Il database è danneggiato e non è stato possibile compattarlo. Il file originale non è stato modificato.\nProblemi rilevati:\n{{problems}}\nBackup: {{backup}}\nBaseCraft può salvare in un nuovo database ciò che è ancora leggibile e dire cosa è andato perso. Farlo ora?",
+    "more_one": "… e un altro",
+    "more_other": "… e altri {{count}}"
+  },
+  "repair": {
+    "doneRebuilt": "Non è stato perso nulla, ma parti del file sono state ricostruite (elenco sotto). Nuovo database: {{target}}",
+    "title": "Ripara il database",
+    "offer": "Il database «{{name}}» è danneggiato. BaseCraft può salvare in un nuovo database tutto ciò che è ancora leggibile e dire esattamente cosa è andato perso. Il file danneggiato non viene modificato. Salvare ciò che si può leggere?",
+    "working": "Salvataggio di ciò che si può leggere…",
+    "errorsTable": "Errori di recupero",
+    "reportTitle": "Rapporto di recupero",
+    "doneComplete": "Tutto è stato letto. Il nuovo database è una copia completa: {{target}}",
+    "doneLost": "Il database non è stato riparato completamente: una parte dei dati è persa (elenco sotto). Il file danneggiato non è stato modificato. Nuovo database: {{target}}",
+    "colTable": "Tabella",
+    "colSaved": "Righe salvate",
+    "colLost": "Righe perse",
+    "lostUnknown": "sconosciuto (numeri di riga {{where}})",
+    "objects": "Oggetti salvati: {{objects}}. Immagini salvate: {{pictures}}.",
+    "problems": "Cosa è andato perso o è cambiato",
+    "openNow": "Aprire ora il nuovo database?",
+    "entry": {
+      "sourceCheck": "Il controllo di integrità del file danneggiato segnala problemi: le righe lette dalle aree danneggiate non si distinguono da quelle della tabella dove nessun indice può verificarle.",
+      "typesMayChange": "La struttura di alcune tabelle era persa: i tipi delle colonne sono stati dedotti dai dati e potrebbero essere cambiati.",
+      "walRecovered": "Accanto al file è stato trovato un log di scrittura anticipata ed è stato applicato alla copia.",
+      "journalIgnored": "Accanto al file è stato trovato un «{{detail}}» che non gli appartiene o è danneggiato: è stato ignorato, alcuni valori potrebbero non essere gli ultimi confermati.",
+      "journalRolledBack": "Accanto al file è stato trovato un journal di modifiche incomplete: sono state annullate sulla copia, come all'apertura del database.",
+      "rowRejected": "Tabella «{{name}}»: la riga {{n}} non corrisponde alla tabella ({{why}}) e non è stata salvata. Contenuto: {{detail}}",
+      "tableUnreadable": "Tabella «{{name}}»: non è stato possibile leggerla, nessuna riga è stata salvata.",
+      "rowsLost": "Tabella «{{name}}»: {{count}} righe sono perse (numeri di riga {{where}}); {{saved}} righe sono state salvate.",
+      "rowsLostRange": "Tabella «{{name}}»: alcune righe sono perse, il numero non è noto (numeri di riga {{where}}); {{saved}} righe sono state salvate.",
+      "rowsRefused": "Tabella «{{name}}»: {{count}} righe sono state lette ma rifiutate dalle regole della tabella.",
+      "rowsSuspect": "Tabella «{{name}}»: {{count}} righe sono state salvate con un valore che sembra danneggiato (numeri di riga {{where}}).",
+      "objectLost": "L'oggetto «{{name}}» ({{kind}}) non è stato letto e non è stato salvato.",
+      "objectsLost": "Alcuni oggetti di tipo «{{kind}}» non sono stati letti e i loro nomi sono persi.",
+      "headerRebuilt": "L'intestazione del file era danneggiata ed è stata ricostruita.",
+      "schemaScanned": "L'elenco delle tabelle non era leggibile ed è stato ricostruito esplorando il file.",
+      "tableFromDesign": "Tabella «{{name}}»: la sua definizione era persa ed è stata rifatta dalla struttura conservata da BaseCraft.",
+      "tableNotLocated": "Tabella «{{name}}»: le sue righe non sono state trovate nel file e sono perse.",
+      "indexNotRebuilt": "Tabella «{{name}}»: un indice non ha potuto essere rifatto ({{detail}}).",
+      "orphans": "Tabella «{{name}}»: {{n}} righe fanno riferimento a righe di «{{detail}}» che sono perse. Sono state conservate.",
+      "attachmentsEmptied": "Tabella «{{name}}»: {{n}} celle Allegato puntavano a file persi; sono state svuotate.",
+      "metaLost": "Le proprietà del database erano perse e sono tornate ai valori predefiniti.",
+      "designRebuilt": "{{n}} descrizioni di campo erano perse e sono state rifatte dalle tabelle.",
+      "relationDowngraded": "Una relazione ha perso l'integrità referenziale: {{detail}}"
+    },
+    "kind": {
+      "query": "query",
+      "form": "maschera",
+      "report": "report",
+      "macro": "macro",
+      "module": "modulo",
+      "picture": "immagine",
+      "attachment": "allegato",
+      "table": "tabella",
+      "relation": "relazione",
+      "link": "collegamento",
+      "source": "origine"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}} «{{name}}»",
+    "importTitle": "Importa oggetti",
+    "exportTitle": "Esporta oggetti",
+    "source": "Origine: {{file}}",
+    "target": "Destinazione: {{file}}",
+    "tab": {
+      "tables": "Tabelle",
+      "queries": "Query",
+      "forms": "Maschere",
+      "reports": "Report",
+      "macros": "Macro",
+      "modules": "Moduli"
+    },
+    "selectAll": "Seleziona tutto",
+    "deselectAll": "Deseleziona tutto",
+    "options": "Opzioni",
+    "optRelations": "Relazioni",
+    "optTables": "Tabelle",
+    "optDefData": "Definizione e dati",
+    "optDefOnly": "Solo definizione",
+    "optQueries": "Query",
+    "optAsQueries": "Come query",
+    "optAsTables": "Come tabelle",
+    "optGroups": "Gruppi del riquadro di spostamento",
+    "empty": "Niente in questa scheda.",
+    "linked": "La tabella collegata «{{name}}» non viene proposta: punta a un file, non a dati di questo database.",
+    "unsupported": "La tabella «{{name}}» non può essere copiata da BaseCraft.",
+    "upgraded": "Questo database è di un formato precedente: viene letto tramite una copia aggiornata, il file non viene modificato.",
+    "needsTitle": "Oggetti necessari",
+    "needsQuestion": "Gli oggetti selezionati usano altri oggetti che il database di destinazione non ha e che l'origine ha: {{list}}. Copiarli anch'essi?",
+    "resultTitle": "Oggetti copiati",
+    "resultSummary": "Oggetti copiati: {{count}}.",
+    "busy": "Copia in corso…",
+    "line": {
+      "renamed": "{{kind}} «{{name}}»: copia salvata come «{{as}}» (il nome era già usato).",
+      "tableUnsupported": "La tabella «{{name}}» non può essere copiata.",
+      "nameInvalid": "{{kind}} «{{name}}»: il nome non è accettato da BaseCraft, l'oggetto non è stato copiato.",
+      "objectInvalid": "{{kind}} «{{name}}»: l'oggetto non è stato letto e non è stato copiato.",
+      "rowsRefused": "Tabella «{{name}}»: {{n}} righe sono state rifiutate dalle sue regole e non sono state copiate.",
+      "relationCopied": "La relazione «{{name}}» è stata copiata.",
+      "relationSkipped": "La relazione «{{name}}» non è stata copiata ({{detail}}).",
+      "needsMissing": "{{kind}} «{{name}}»: questo oggetto usa {{what}}, che il database di destinazione non ha.",
+      "pictureCopied": "L'immagine «{{name}}» della galleria è stata copiata.",
+      "pictureRenamed": "L'immagine «{{name}}» della galleria è stata copiata come «{{as}}»: la destinazione ha un'altra immagine con questo nome.",
+      "pictureMissing": "{{kind}} «{{name}}»: questo oggetto usa l'immagine «{{detail}}», che l'origine non ha.",
+      "themeCarried": "{{kind}} «{{name}}»: l'oggetto mantiene il tema «{{detail}}» del suo database.",
+      "groupCopied": "Il gruppo «{{name}}» del riquadro di spostamento è stato copiato.",
+      "notFound": "{{kind}} «{{name}}»: l'oggetto non è più nell'origine.",
+      "companion": "La tabella «{{name}}» contiene i valori di un campo a più valori ed è stata copiata con la sua tabella."
+    },
+    "kind": {
+      "table": "Tabella",
+      "query": "Query",
+      "form": "Maschera",
+      "report": "Report",
+      "macro": "Macro",
+      "module": "Modulo",
+      "picture": "immagine"
+    },
+    "queryNotRun": {
+      "tooLarge": "La query «{{name}}» è stata mantenuta come tabella solo in parte: dà più righe di quante ne accetti una copia (un milione).",
+      "parameters": "La query «{{name}}» non è stata mantenuta come tabella: richiede parametri.",
+      "passThrough": "La query «{{name}}» non è stata mantenuta come tabella: è una query pass-through, mai eseguita da qui.",
+      "invalid": "La query «{{name}}» non è stata mantenuta come tabella: non può essere eseguita."
+    }
   },
   "split": {
     "title": "Divisione guidata database",
@@ -2921,7 +3873,8 @@
     "schema": "Schema",
     "start": "Sposta",
     "connecting": "Connessione al server e copia di backup del database…",
-    "progress": "Copia di {{table}}: {{done}} record su {{total}}",
+    "progress_one": "Copia di {{table}}: {{done}} record su {{total}}",
+    "progress_other": "Copia di {{table}}: {{done}} record su {{total}}",
     "finishing": "Completamento…",
     "stop": "Interrompi",
     "done": "Spostamento completato. Copia di backup: {{backup}}.",
@@ -2930,7 +3883,8 @@
     "copy": "Copia negli Appunti",
     "report": {
       "tables": "Tabelle spostate",
-      "table": "{{name}}: {{rows}} record",
+      "table_one": "{{name}}: {{rows}} record",
+      "table_other": "{{name}}: {{rows}} record",
       "nextId": "prossimo Numerazione automatica: {{next}}",
       "version": "colonna di versione: {{column}}",
       "sep": ", ",
@@ -2944,6 +3898,7 @@
       "frontEndOnly": "Applicato solo dall'applicazione (non dal server)",
       "rule": "{{name}}: {{what}}",
       "approximated": "Memorizzato con un altro tipo sul server",
+      "textKey": "Chiave di testo come Access (maiuscole, accenti, spazi finali, ß/ss: una sola chiave): verificata solo da BaseCraft; il server confronta a modo suo",
       "approx": "{{name}}: {{type}}",
       "queries": "Query che il server rifiuta",
       "query": "{{name}}: {{error}}",
@@ -2982,6 +3937,33 @@
     "badName": "Il nome di un modulo deve essere un nome Python: lettere, cifre e _, non iniziare con una cifra e non essere una parola riservata di Python.",
     "syntaxError": "Errore di sintassi, riga {{line}}: {{message}}",
     "exportsUnavailable": "Il modulo è stato salvato, ma non è stato possibile leggere le sue funzioni: Python non si è avviato.",
+    "findMatchCase": "Maiuscole/minuscole",
+    "findWholeWord": "Parola intera",
+    "findConfirm": "Sostituire {{count}} occorrenza/e in {{modules}} modulo/i? Sarà possibile annullarle tutte insieme.",
+    "findUndo": "Annulla Sostituisci tutto",
+    "findUndone": "Annullato: {{modules}} modulo/i ripristinato/i.",
+    "findFailed": "Non salvati: {{names}}.",
+    "procedures": "Procedure",
+    "declarations": "(Dichiarazioni)",
+    "runTitle": "Esegui procedura",
+    "runPick": "Procedura da eseguire:",
+    "runNone": "Questo modulo non ha procedure eseguibili senza argomenti: aggiungerne una o chiamare la funzione dalla finestra Immediata.",
+    "runEnded": "{{name}} è terminata.",
+    "runReturned": "{{name}} ha restituito {{value}}.",
+    "variables": "Variabili: {{vars}}",
+    "compileTitle": "Compila",
+    "compileOk": "Moduli controllati: {{count}}. Nessun errore trovato.",
+    "compileErrors": "Moduli controllati: {{count}}. Errori trovati:",
+    "compileGo": "Vai al primo errore",
+    "findTitle": "Trova in tutti i moduli",
+    "findWhat": "Trova",
+    "findWith": "Sostituisci con",
+    "findGo": "Trova",
+    "findReplaceAll": "Sostituisci tutto",
+    "findNone": "Nessuna corrispondenza.",
+    "findCount": "Corrispondenze: {{count}}. Moduli: {{modules}}.",
+    "findReplaced": "Sostituzioni: {{count}}. Moduli modificati: {{modules}}.",
+    "findSkipped": "Non modificati, aperti in un editor: {{names}}. Salvarli e chiuderli, poi sostituire di nuovo.",
     "convertVba": { "title": "Converti VBA in Python", "confirm": "Il VBA in commenti viene sostituito da Python. Annulla con Ctrl+Z nell'editor.", "confirmSaved": "Il VBA in commenti viene sostituito da Python.", "notCommented": "Questo modulo è stato modificato; si può convertire solo un modulo VBA importato non modificato.", "changed": "Il modulo è cambiato durante la conversione: nulla è stato sostituito. Eseguire di nuovo il comando." },
     "saveFirstTitle": "Salva modulo",
     "saveFirst": "Salvare le modifiche al modulo «{{name}}»?"
@@ -3001,7 +3983,14 @@
     "nameLabel": "Nome macro",
     "nameExists": "Esiste già una macro con questo nome.",
     "deleteAsk": "Eliminare la macro di dati «{{name}}» di «{{table}}»?",
-    "saveFailed": "Impossibile salvare le macro di dati:\n{{detail}}"
+    "saveFailed": "Impossibile salvare le macro di dati:\n{{detail}}",
+    "params": "Parametri…",
+    "paramsTitle": "Parametri di «{{name}}»",
+    "noParams": "Nessun parametro.",
+    "paramName": "Nome del parametro",
+    "paramDescription": "Descrizione",
+    "paramAdd": "Aggiungi un parametro",
+    "paramRemove": "Rimuovi"
   },
   "macro": {
     "convert": {
@@ -3010,9 +3999,10 @@
       "comments": "Includi commenti macro",
       "saveFirst": "La macro deve essere salvata prima della conversione. Salvarla ora?",
       "done": "Conversione della macro '{{macro}}' completata: modulo '{{module}}' creato.",
-      "todo": "{{count}} elemento/i richiedono la tua attenzione: cerca TODO nel modulo."
+      "todo_one": "{{count}} elemento richiede la tua attenzione: cerca TODO nel modulo.",
+      "todo_other": "{{count}} elementi richiedono la tua attenzione: cerca TODO nel modulo."
     },
-    "convertEvents": { "none": "Non ci sono macro incorporate da convertire.", "done": "Conversione delle macro incorporate di «{{object}}» completata: {{count}} evento/i eseguono ora le procedure del modulo «{{module}}»." },
+    "convertEvents": { "none": "Non ci sono macro incorporate da convertire.", "done_one": "Conversione delle macro incorporate di «{{object}}» completata: {{count}} evento esegue ora le procedure del modulo «{{module}}».", "done_other": "Conversione delle macro incorporate di «{{object}}» completata: {{count}} eventi eseguono ora le procedure del modulo «{{module}}»." },
     "embedded": {
       "title": "{{object}} : {{control}} : {{event}}",
       "deleteAsk": "Eliminare la macro incorporata?",
@@ -3053,6 +4043,7 @@
       "EMailDatabaseObject": "InviaOggettoDatabase",
       "FindRecord": "TrovaRecord",
       "GoToControl": "VaiAControllo",
+      "GoToPage": "VaiAPagina",
       "GoToRecord": "VaiARecord",
       "RefreshRecord": "AggiornaRecord",
       "Requery": "RieseguiQuery",
@@ -3061,7 +4052,41 @@
       "SetProperty": "ImpostaProprietà",
       "SetValue": "ImpostaValore",
       "ShowAllRecords": "MostraTuttiRecord",
-      "UndoRecord": "AnnullaRecord"
+      "UndoRecord": "AnnullaRecord",
+      "CopyObject": "CopiaOggetto",
+      "DeleteObject": "EliminaOggetto",
+      "DisplayHourglassPointer": "MostraPuntatoreClessidra",
+      "Echo": "Eco",
+      "FindNextRecord": "TrovaRecordSuccessivo",
+      "ImportExportSpreadsheet": "ImportaEsportaFoglioDiCalcolo",
+      "LockNavigationPane": "BloccaPannelloDiNavigazione",
+      "MaximizeWindow": "MassimizzaFinestra",
+      "MinimizeWindow": "MinimizzaFinestra",
+      "MoveAndSizeWindow": "SpostaERidimensionaFinestra",
+      "NavigateTo": "NavigaA",
+      "OpenModule": "ApriModulo",
+      "PrintObject": "StampaOggetto",
+      "PrintOut": "Stampa",
+      "PrintPreview": "AnteprimaDiStampa",
+      "RemoveFilterSort": "RimuoviFiltroOrdinamento",
+      "RenameObject": "RinominaOggetto",
+      "RepaintObject": "RidisegnaOggetto",
+      "RestoreWindow": "RipristinaFinestra",
+      "SaveObject": "SalvaOggetto",
+      "SelectObject": "SelezionaOggetto",
+      "SetFilter": "ImpostaFiltro",
+      "SetOrderBy": "ImpostaOrdinaPer",
+      "SingleStep": "PassoPasso",
+      "ImportExportText": "ImportaEsportaTesto",
+      "RunSavedImportExport": "EseguiImportazioneEsportazioneSalvata",
+      "SetDisplayedCategories": "ImpostaCategorieVisualizzate",
+      "CancelRecordChange": "AnnullaModificaRecord",
+      "EditRecord": "ModificaRecord",
+      "ExitForEachRecord": "EsciPerOgniRecord",
+      "ForEachRecord": "PerOgniRecord",
+      "LogEvent": "RegistraEvento",
+      "LookUpRecord": "CercaRecord",
+      "SetReturnVar": "ImpostaValoreRestituito"
     },
     "arg": {
       "Values": "Valori (Campo = espressione, uno per riga)",
@@ -3097,6 +4122,7 @@
       "OnlyCurrentField": "Cerca solo nel campo corrente",
       "FindFirst": "Trova il primo",
       "ControlName": "Nome controllo",
+      "PageNumber": "Numero pagina",
       "Command": "Comando",
       "OutputFormat": "Formato di output",
       "OutputFile": "File di output",
@@ -3110,7 +4136,42 @@
       "Property": "Proprietà",
       "Value": "Valore",
       "Item": "Elemento",
-      "WindowMode": "Modalità finestra"
+      "WindowMode": "Modalità finestra",
+      "HourglassOn": "Clessidra attiva",
+      "EchoOn": "Eco attivo",
+      "StatusBarText": "Testo della barra di stato",
+      "Right": "Destra",
+      "Down": "Giù",
+      "Width": "Larghezza",
+      "Height": "Altezza",
+      "OrderBy": "Ordina per",
+      "InDatabaseWindow": "Nel riquadro di spostamento",
+      "SourceObjectType": "Tipo oggetto origine",
+      "SourceObjectName": "Nome oggetto origine",
+      "DestinationDatabase": "Database di destinazione",
+      "NewName": "Nuovo nome",
+      "OldName": "Nome precedente",
+      "ModuleName": "Nome modulo",
+      "ProcedureName": "Nome routine",
+      "TransferType": "Tipo di trasferimento",
+      "SpreadsheetType": "Tipo di foglio di calcolo",
+      "FileName": "Nome file",
+      "HasFieldNames": "Contiene nomi di campo",
+      "PrintRange": "Intervallo di stampa",
+      "PageFrom": "Da pagina",
+      "PageTo": "A pagina",
+      "PrintQuality": "Qualità di stampa",
+      "Copies": "Copie",
+      "CollateCopies": "Fascicola copie",
+      "Category": "Categoria",
+      "Group": "Gruppo",
+      "Lock": "Blocca",
+      "SpecificationName": "Nome specifica",
+      "SavedImportExportName": "Nome importazione/esportazione salvata",
+      "Show": "Mostra",
+      "Alias": "Alias",
+      "Parameters": "Parametri (nome = espressione, uno per riga)",
+      "Description": "Descrizione"
     },
     "argValue": {
       "View": {
@@ -3160,7 +4221,17 @@
         "copy": "Copia",
         "paste": "Incolla",
         "print": "Stampa",
-        "printSelection": "Stampa selezione"
+        "printSelection": "Stampa selezione",
+        "undo": "Annulla",
+        "saveRecord": "Salva record",
+        "deleteRecord": "Elimina record",
+        "removeFilterSort": "Rimuovi filtro/ordinamento",
+        "findNext": "Trova successivo",
+        "goToFirst": "Vai al primo record",
+        "goToLast": "Vai all'ultimo record",
+        "goToNext": "Vai al record successivo",
+        "goToPrevious": "Vai al record precedente",
+        "goToNew": "Vai al nuovo record"
       },
       "Record": {
         "previous": "Precedente",
@@ -3208,7 +4279,19 @@
       "WindowMode": {
         "normal": "Normale",
         "dialog": "Finestra di dialogo"
-      }
+      },
+      "HourglassOn": {"yes": "Sì", "no": "No"},
+      "EchoOn": {"yes": "Sì", "no": "No"},
+      "InDatabaseWindow": {"yes": "Sì", "no": "No"},
+      "HasFieldNames": {"yes": "Sì", "no": "No"},
+      "CollateCopies": {"yes": "Sì", "no": "No"},
+      "Lock": {"yes": "Sì", "no": "No"},
+      "TransferType": {"export": "Esporta", "import": "Importa"},
+      "SpreadsheetType": {"excel": "Cartella di lavoro di Excel (*.xlsx)"},
+      "PrintRange": {"all": "Tutto", "selection": "Selezione", "pages": "Pagine"},
+      "PrintQuality": {"high": "Alta", "medium": "Media", "low": "Bassa", "draft": "Bozza"},
+      "SourceObjectType": {"empty": "(Finestra attiva)", "table": "Tabella", "query": "Query", "form": "Maschera", "report": "Report", "macro": "Macro"},
+      "Show": {"yes": "Sì", "no": "No"}
     },
     "category": {
       "dataMacro": "Azioni di macro di dati",
@@ -3265,7 +4348,20 @@
       "folderMissing": "La cartella del file di output non esiste.",
       "writeFailed": "Impossibile scrivere il file di output. Potrebbe essere aperto in un altro programma.",
       "mailUnavailable": "Impossibile aprire un programma di posta. Il PDF si trova nella cartella mostrata.",
-      "readOnly": "La maschera o il record è in sola lettura."
+      "readOnly": "La maschera o il record è in sola lettura.",
+      "notFoundForm": "Il nome di maschera «{{name}}» è errato o fa riferimento a una maschera inesistente.",
+      "notFoundReport": "Il nome di report «{{name}}» immesso nella finestra delle proprietà o in una macro è errato o fa riferimento a un report inesistente.",
+      "notAvailable": "Il comando o l'azione «{{action}}» non è disponibile in questo momento.",
+      "noRecordForm": "Impossibile utilizzare l'azione VaiARecord o CercaRecord nella visualizzazione Struttura.",
+      "repeatCount": "Il valore di un argomento Numero ripetizioni deve essere maggiore di zero.",
+      "unknownFilterField": "Il motore di database non riconosce «{{name}}» come nome di campo o espressione valida.",
+      "expr": {"divByZero": "Divisione per zero", "overflow": "Overflow", "typeMismatch": "Tipo non corrispondente", "badArgument": "Chiamata di routine o argomento non valido", "unknownField": "L'espressione fa riferimento a un campo, un controllo o una funzione inesistente.", "unknownFunction": "L'espressione fa riferimento a un campo, un controllo o una funzione inesistente."},
+      "objectNotOpen": "L'oggetto «{{name}}» non è aperto.",
+      "objectInUseDelete": "Impossibile eliminare l'oggetto di database «{{name}}» mentre è aperto.",
+      "objectInUseRename": "Impossibile rinominare l'oggetto di database «{{name}}» mentre è aperto.",
+      "fileNotFound": "Il file «{{name}}» non è stato trovato.",
+      "busy": "È in corso un'altra importazione o esportazione: riprova al termine.",
+      "atLeastOneValue": "Occorre immettere un valore per almeno un argomento."
     },
     "findRecord": {
       "notFound": "L'elemento cercato non è stato trovato."
@@ -3284,6 +4380,7 @@
     "saveFirstTitle": "Salva macro",
     "saveFirst": "Salvare le modifiche alla macro '{{name}}'?",
     "issues": "Impossibile salvare la macro:\n{{list}}",
+    "dataProblem": {"shape":"la definizione non è valida","unknownAction":"questa azione non è disponibile qui","badExpression":"non è possibile leggere un’espressione","badCondition":"non è possibile leggere la condizione","setFieldPlace":"SetField funziona solo dentro CreateRecord o EditRecord (o al primo livello di Prima della modifica)","needsRecord":"deve trovarsi dentro un LookUpRecord o un ForEachRecord","needsForEach":"deve trovarsi dentro un ForEachRecord","needsWriter":"funziona solo dentro CreateRecord o EditRecord","createInForEach":"CreateRecord non può essere usato dentro ForEachRecord","noStatements":"questa azione non contiene istruzioni","noGroup":"una macro di dati non ha Gruppo","sameParam":"due parametri hanno lo stesso nome","at":"{{what}} (posizione {{place}}): {{reason}}","ifBlock":"Se"},
     "issue": {
       "shape": "{{path}}: definizione non valida",
       "tooMany": "{{path}}: troppi elementi (al massimo 10.000)",
@@ -3314,7 +4411,9 @@
       "title": "Catalogo azioni",
       "search": "Cerca",
       "flow": "Flusso esecuzione programma"
-    }
+    },
+    "duplicate": "Duplica",
+    "paste": {"tooMany": "Il testo contiene più di {{max}} blocchi: non è stato incollato nulla.", "badReference": "Il testo contiene un riferimento a un carattere che non è un carattere: non è stato incollato nulla."}
   },
   "options": {
     "qat": {
@@ -3325,12 +4424,12 @@
       "up": "Sposta su",
       "down": "Sposta giù",
       "reset": "Reimposta",
+      "full": "La barra di accesso rapido contiene al massimo 30 comandi: rimuoverne uno per aggiungerne un altro.",
       "current": "Comandi della barra"
     },
     "trust": {
       "header": "Centro protezione: dove questo computer considera attendibile il contenuto attivo di un database.",
       "locations": "Percorsi attendibili",
-      "locationsNote": "Impostati dall'amministratore in un file di sistema; BaseCraft lo legge soltanto.",
       "none": "Nessun percorso attendibile.",
       "subfolders": "con le sottocartelle",
       "approvalsTitle": "Approvazioni",
@@ -3525,6 +4624,13 @@
       "header": "Personalizza l'aspetto dei fogli dati in {{product}}.",
       "gridSection": "Effetti griglia e celle",
       "defaultCellEffect": "Effetto celle predefinito",
+      "defaultFontName": "Carattere:",
+      "autoColor": "Automatico",
+      "colorsSection": "Colori predefiniti",
+      "defFontColor": "Colore carattere:",
+      "defBackColor": "Colore sfondo:",
+      "defAltBackColor": "Colore sfondo alternativo:",
+      "defGridColor": "Colore griglia:",
       "gridlines": "Visualizzazione griglia predefinita",
       "horizontal": "Orizzontale",
       "vertical": "Verticale",
@@ -3545,7 +4651,13 @@
         "800": "Extra grassetto",
         "900": "Nero"
       }
-    }
+    },
+    "refusedRange": "Immettere un valore compreso tra {{min}} e {{max}}.",
+    "refusedNumber": "Immettere un numero.",
+    "refusedFolder": "Immettere il percorso completo di una cartella, che inizi con una lettera di unità (C:\\…) o un nome di rete (\\\\server\\…): un percorso relativo non è accettato.",
+    "refusedFontName": "Il nome di un tipo di carattere ha da 1 a 64 caratteri, senza nessuno di questi: \" \\ ; { } < >.",
+    "refusedText": "Questo testo è troppo lungo (al massimo 255 caratteri) o contiene un carattere di controllo.",
+    "refusedTemplate": "Il nome di un modello ha al massimo 64 caratteri e nessun carattere di controllo."
   },
   "startup": {
     "formNotFound": "Impossibile trovare la maschera da visualizzare “{{name}}”."
@@ -3565,13 +4677,15 @@
         "ignored": "Non esportato"
       },
       "line": {
-        "tableExported": "Tabella “{{object}}”: {{n}} righe esportate.",
+        "tableExported_one": "Tabella “{{object}}”: {{n}} riga esportata.",
+        "tableExported_other": "Tabella “{{object}}”: {{n}} righe esportate.",
         "relationExported": "Relazione “{{object}}” esportata.",
         "queryExported": "Query “{{object}}” esportata.",
         "linkExported": "Tabella collegata “{{object}}” esportata.",
         "startupExported": "Le opzioni di avvio sono state esportate.",
         "fieldApproximated": "Tabella “{{object}}”, campo “{{part}}”: esportato con una differenza ({{reason}}).",
-        "valuesLost": "Tabella “{{object}}”, campo “{{part}}”: {{n}} valori sono rimasti vuoti ({{reason}}).",
+        "valuesLost_one": "Tabella “{{object}}”, campo “{{part}}”: {{n}} valore è rimasto vuoto ({{reason}}).",
+        "valuesLost_other": "Tabella “{{object}}”, campo “{{part}}”: {{n}} valori sono rimasti vuoti ({{reason}}).",
         "propertyNotCarried": "Tabella “{{object}}”: una proprietà non è stata riportata ({{reason}}).",
         "indexNotCarried": "Tabella “{{object}}”: l’indice “{{part}}” non è stato riportato.",
         "tableNotExported": "La tabella “{{object}}” non è stata esportata ({{reason}}).",
@@ -3587,7 +4701,8 @@
         "macroExported": "Macro “{{object}}” esportata.",
         "moduleExported": "Modulo “{{object}}” esportato.",
         "codeFromPython": "“{{object}}”: il suo codice è scritto in Python; nel file si trova come commenti VBA, da riscrivere in VBA.",
-        "layoutNotCarried": "“{{object}}”: {{n}} layout di controlli non sono stati riportati; i controlli mantengono la loro posizione.",
+        "layoutNotCarried_one": "“{{object}}”: {{n}} layout di controlli non è stato riportato; i controlli mantengono la loro posizione.",
+        "layoutNotCarried_other": "“{{object}}”: {{n}} layout di controlli non sono stati riportati; i controlli mantengono la loro posizione.",
         "macroActionNotCarried": "Macro “{{object}}”: l’azione {{part}} non ha equivalente in Access; è conservata come commento.",
         "eventNotCarried": "“{{object}}”, {{part}}: l’evento non è stato riportato ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” non è stato riportato ({{reason}}).",
@@ -3599,14 +4714,18 @@
         "codeNotLoaded": "“{{object}}”: Access non ha accettato il codice VBA ({{reason}}).",
         "designPropertyNotCarried": "“{{object}}”: la proprietà {{part}} non è stata riportata ({{reason}}).",
         "embeddedActionNotCarried": "“{{object}}”, {{event}}: l’azione {{part}} non ha equivalente in Access; è conservata come commento.",
+        "multiValuesNotCarried": "«{{object}}»: il controllo «{{part}}» contiene più valori conservati nella tabella «{{reason}}»; viene esportato come casella combinata non associata, senza i suoi valori.",
         "eventMacroMissing": "“{{object}}”, {{part}}: l’evento indica una macro che non è stata esportata; viene scritto così com’è.",
-        "expressionRisky": "“{{object}}”: le sue espressioni chiamano {{part}}. Controllale prima di fidarti del file: Access le esegue solo da un percorso attendibile."
+        "expressionRisky": "“{{object}}”: le sue espressioni chiamano {{part}}. Controllale prima di fidarti del file: Access le esegue solo da un percorso attendibile.",
+        "dataMacrosExported": "Macro di dati della tabella «{{object}}» esportate.",
+        "dataMacrosNotExported": "Macro di dati della tabella «{{object}}»: {{part}} non esportata ({{reason}})."
       },
       "reason": {
         "refused": "Access l’ha rifiutato",
         "name": "il nome non è consentito in Access",
         "unreadable": "non è stato possibile leggerlo",
         "noCredentials": "non è memorizzata alcuna password per il suo server",
+        "contentDisabled": "è un file su un altro computer e il contenuto del database non è abilitato",
         "basecraft": "è collegato a un file BaseCraft, che Access non sa leggere",
         "sqlite": "è collegato a un file SQLite, che Access non sa leggere",
         "textSpec": "la specifica di importazione del file di testo non viene riportata",
@@ -3640,6 +4759,7 @@
       "ok": "Importa",
       "done": "Tabelle importate: {{names}}.",
       "skippedInline": "colonne non importate: {{names}}",
+      "counts": "{{table}}: righe lette {{read}}, scritte {{rows}}, rifiutate {{refused}}, valori lasciati vuoti o troncati {{changed}}.",
 
       "skipped": "Colonne non importate ({{table}}): {{names}}."
     },
@@ -3648,6 +4768,7 @@
     "access": {
       "title": "Importa da Access",
       "fileOnly": "Tutto viene letto dal file stesso: tabelle e i loro dati, chiavi, indici, regole dei campi, maschere, report, macro e moduli. Un file salvato nel formato Access 97 non fornisce in questo modo chiavi, indici e regole dei campi: per questo usi Microsoft Access (Windows con Access installato) oppure una cartella di esportazione conservata («Conserva la cartella di esportazione») durante un'importazione fatta su un PC di questo tipo.",
+      "noTables": "Questo file Access non contiene alcuna tabella da importare.",
       "linked": "Le tabelle collegate di questo file non vengono proposte: {{names}}.",
       "warnSize": "Questo file è grande: l'importazione può richiedere tempo.",
       "missingTables": "Il file non contiene più: {{names}}. Nulla è stato modificato.",
@@ -3671,9 +4792,11 @@
       "backEndMigrateNote": "Tabelle, record, chiavi, indici e relazioni vengono copiati: maschere e query continuano a funzionare, su tabelle modificabili. È una copia: ciò che verrà inserito in seguito nell'applicazione Access non apparirà qui. Scegli «Ricollega le tabelle collegate» se altri continuano a usarla.",
       "backEndNone": "Lascia fuori le tabelle collegate",
       "backEndSplit": "Poi tenere i dati in un file di dati BaseCraft separato",
-      "backEndRow": "Back-end «{{name}}» ({{n}} tabelle collegate):",
+      "backEndRow_one": "Back-end «{{name}}» ({{n}} tabella collegata):",
+      "backEndRow_other": "Back-end «{{name}}» ({{n}} tabelle collegate):",
       "backEndFound": "trovato",
       "backEndMissing": "non trovato",
+      "backEndRemote": "su un altro computer (non cercato)",
       "backEndLocate": "Individua…",
       "backEndLarge": "Il back-end «{{name}}» supera 1 GB: viene letto per intero e l’importazione può richiedere tempo.",
       "keepExport": "Conserva la cartella di esportazione",
@@ -3698,6 +4821,9 @@
       },
       "reason": {
         "tableNotImported": "Una tabella di questa relazione non è stata importata.",
+        "required": "Il campo è obbligatorio ma questo record non ha alcun valore.",
+        "allowZeroLength": "Il campo non ammette una stringa vuota ma questo record ne contiene una.",
+        "unique": "Il campo è indicizzato senza duplicati ma questo valore compare in più record.",
         "violations": "Alcuni record non hanno un record corrispondente nella tabella principale.",
         "defaultValue": "BaseCraft non può mantenere questo valore predefinito.",
         "validationRule": "BaseCraft non può mantenere questa regola di convalida.",
@@ -3726,13 +4852,35 @@
         "keyAssumed": "Tabella «{{object}}»: il campo Contatore «{{part}}» viene usato come chiave primaria.",
         "keyNotRead": "Tabella «{{object}}»: nessun campo Contatore, importata senza chiave primaria.",
         "relationNotEnforced": "Relazione «{{object}}» creata senza integrità referenziale. {{reason}}",
+        "valuesRewritten": "Relazione «{{object}}»: {{n}} valori scritti come nella tabella padre (stessa chiave, altre maiuscole, accenti o spazi finali).",
         "structureNotRead": "Indici, regole dei campi, valori predefiniti, didascalie ed elenchi di ricerca non vengono letti.",
         "fieldSkipped": "Tabella «{{object}}»: colonna «{{part}}» non importata (un tipo che BaseCraft non legge).",
-        "valuesLost": "Tabella «{{object}}», campo «{{part}}»: {{n}} valori non entravano e sono rimasti vuoti.",
+        "valuesLost_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore non entrava ed è rimasto vuoto.",
+        "valuesLost_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} valori non entravano e sono rimasti vuoti.",
+        "fractionsDropped_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore ha perso la frazione di secondo (BaseCraft conserva i secondi interi).",
+        "fractionsDropped_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} valori hanno perso la frazione di secondo (BaseCraft conserva i secondi interi).",
+        "filesImported_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} file importato come allegato.",
+        "filesImported_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} file importati come allegati.",
+        "fieldToAttachment_one": "Tabella «{{object}}», campo «{{part}}»: campo Oggetto OLE importato come campo Allegato ({{n}} file).",
+        "fieldToAttachment_other": "Tabella «{{object}}», campo «{{part}}»: campo Oggetto OLE importato come campo Allegato ({{n}} file).",
+        "oleKept_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} oggetto OLE non si è potuto convertire in file ed è conservato integro come file .ole.",
+        "oleKept_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} oggetti OLE non si sono potuti convertire in file e sono conservati integri come file .ole.",
+        "fileTooLarge": "Tabella «{{object}}», file «{{part}}» non importato: {{n}} MB, oltre il limite di 25 MB per file.",
+        "fileDamaged_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} file non si è potuto leggere ed è stato lasciato fuori.",
+        "fileDamaged_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} file non si sono potuti leggere e sono stati lasciati fuori.",
+        "fieldToTable": "Tabella «{{object}}», campo «{{part}}»: campo a valori multipli importato come tabella «{{reason}}», una riga per valore, collegata a «{{object}}» da una relazione.",
+        "keyAdded": "La tabella «{{object}}» non aveva una chiave primaria: le è stato aggiunto il campo Contatore «{{part}}» per distinguere i valori dei suoi campi a valori multipli.",
+        "valuesWithoutKey_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore appartiene a un record con la chiave vuota; non può essere associato a un record e non è stato importato.",
+        "valuesWithoutKey_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} valori appartengono a record con la chiave vuota; non possono essere associati a un record e non sono stati importati.",
+        "valuesLeftOut_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore non è stato incluso nella sua tabella (non sta nel campo, o lo stesso record lo ha già).",
+        "valuesLeftOut_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} valori non sono stati inclusi nella sua tabella (non stanno nel campo, o lo stesso record li ha già).",
+        "valuesUnattached_one": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore non si è potuto associare a nessun record (nessuno lo usa, o due record rivendicano lo stesso) ed è stato lasciato fuori.",
+        "valuesUnattached_other": "Tabella «{{object}}», campo «{{part}}»: {{n}} valori non si sono potuti associare a nessun record (nessuno li usa, o due record rivendicano gli stessi) e sono stati lasciati fuori.",
         "tableUnsupported": "Tabella «{{object}}» non importata. {{reason}}",
         "tableLinked": "La tabella «{{object}}» è una tabella collegata del file Access: non viene importata.",
         "tableRelinked": "Tabella «{{object}}» collegata a {{part}}.",
-        "backEndMigrated": "Back-end «{{object}}» migrato: {{n}} tabelle copiate in questo database.",
+        "backEndMigrated_one": "Back-end «{{object}}» migrato: {{n}} tabella copiata in questo database.",
+        "backEndMigrated_other": "Back-end «{{object}}» migrato: {{n}} tabelle copiate in questo database.",
         "dataFileSplit": "I dati sono passati nel file di dati BaseCraft «{{object}}».",
         "splitRefused": "Non è stato possibile spostare i dati in un file separato: restano in questo database.",
         "splitSkipped": "Non è stato possibile chiudere i documenti: i dati restano in questo database. Strumenti database › Dividi database li sposterà più tardi.",
@@ -3748,6 +4896,7 @@
         "queryImportedAs": "Query «{{part}}» importata come «{{object}}».",
         "queryKeptAsText": "Query «{{object}}»: conservata come testo SQL, non viene eseguita: {{reason}}.",
         "querySourceMissing": "Query «{{object}}»: la sua origine «{{part}}» non è stata importata con essa; controlli cosa legge.",
+        "queryUsesMulti": "La query «{{object}}» nomina il campo a valori multipli «{{part}}», che ora è la tabella «{{reason}}»: colleghi quella tabella per leggerne i valori. La query è conservata così com'è.",
         "queryPassThrough": "La query «{{object}}» viene eseguita su un server ({{part}}): conservata come testo SQL, la sua origine va scelta di nuovo.",
         "queryPassThroughPlain": "La query «{{object}}» viene eseguita su un server: conservata come testo SQL, la sua origine va scelta di nuovo.",
         "querySkipped": "Query «{{object}}» non importata: {{reason}}.",
@@ -3759,7 +4908,10 @@
         "designSkipped": "Maschera o report «{{object}}» non importato: {{reason}}.",
         "designPropertiesIgnored": "«{{object}}»: valori di proprietà non riportati ({{n}}): {{part}}.",
         "designControlReplaced": "«{{object}}»: il controllo «{{part}}» ({{reason}}) non ha equivalente; al suo posto c'è un'etichetta.",
+        "designMultiValues": "«{{object}}»: il controllo «{{part}}» ora mostra i valori conservati nella tabella «{{reason}}», come casella combinata con caselle di controllo.",
+        "designMultiNoKey": "«{{object}}»: il controllo «{{part}}» indica un campo a valori multipli, ma l'origine di «{{object}}» non fornisce la chiave dei suoi record; il controllo resta invariato.",
         "designPivotChart": "«{{object}}»: la vista Grafico pivot è diventata un controllo grafico ({{part}}). Non riportato: {{reason}}.",
+        "designModernChart": "«{{object}}»: il grafico moderno è diventato un controllo grafico ({{part}}). Non riportato: {{reason}}.",
         "designPivotChartNotRead": "«{{object}}»: la vista Grafico pivot non può essere letta; il grafico non viene importato.",
         "pivotLost_otherType": "tipo di grafico {{a}} (lo sostituisce un grafico a colonne raggruppate)",
         "pivotLost_combined": "gli altri tipi di un grafico combinato",
@@ -3770,10 +4922,14 @@
         "pivotLost_filters": "i campi filtro (il grafico mostra tutti i record)",
         "pivotLost_yearsAdded": "i mesi e i trimestri di tutti gli anni sommati (il grafico raggruppa per anno e mese)",
         "pivotLost_style": "i colori, i caratteri, i formati degli assi e i titoli del grafico",
+        "pivotLost_seriesFormat": "i colori, le etichette dati e le linee di tendenza delle serie",
+        "pivotLost_distinct": "il conteggio distinto (sommato invece)",
+        "pivotLost_units": "le unità di visualizzazione ({{a}}) di un asse",
         "pivotLost_total": "il totale {{a}} (viene sommato)",
         "pivotLost_dataNoField": "un campo dati senza campo di origine",
         "pivotLost_rawPoints": "i totali (i punti sono i record stessi)",
-        "designPivotHidden": "«{{object}}»: {{n}} controlli associati ai campi della tabella pivot sono nascosti dietro il grafico.",
+        "designPivotHidden_one": "«{{object}}»: {{n}} controllo associato a un campo della tabella pivot è nascosto dietro il grafico.",
+        "designPivotHidden_other": "«{{object}}»: {{n}} controlli associati ai campi della tabella pivot sono nascosti dietro il grafico.",
         "designPivotTable": "«{{object}}»: la vista Tabella pivot non viene riportata (qui non esistono tabelle pivot).",
         "designEventDropped_procedure": "«{{object}}»: la routine di evento {{part}} non viene convertita; l'evento resta vuoto.",
         "designEventDropped_expression": "«{{object}}»: l'espressione di evento {{part}} non viene convertita; l'evento resta vuoto.",
@@ -3801,12 +4957,15 @@
         "macroConditionKeptIn": "«{{object}}»: condizione {{part}} conservata così com'è.",
         "macroArgumentDroppedIn": "«{{object}}»: argomento {{part}} non conservato.",
         "macroSkipped": "Macro «{{object}}» non importata: {{reason}}.",
-        "moduleConverted": "Modulo «{{object}}»: VBA convertito in Python ({{n}} righe, {{todo}} da finire a mano, segnate TODO).",
-        "moduleConvertedAs": "Modulo «{{part}}» importato come «{{object}}»: VBA convertito in Python ({{n}} righe, {{todo}} da finire a mano, segnate TODO).",
+        "moduleConverted_one": "Modulo «{{object}}»: VBA convertito in Python ({{n}} riga, {{todo}} da finire a mano, segnate TODO).",
+        "moduleConverted_other": "Modulo «{{object}}»: VBA convertito in Python ({{n}} righe, {{todo}} da finire a mano, segnate TODO).",
+        "moduleConvertedAs_one": "Modulo «{{part}}» importato come «{{object}}»: VBA convertito in Python ({{n}} riga, {{todo}} da finire a mano, segnate TODO).",
+        "moduleConvertedAs_other": "Modulo «{{part}}» importato come «{{object}}»: VBA convertito in Python ({{n}} righe, {{todo}} da finire a mano, segnate TODO).",
         "moduleNotConverted": "Modulo «{{object}}»: VBA non convertibile, conservato come commenti.",
         "moduleSkipped": "Modulo «{{object}}» non importato: {{reason}}.",
         "vbaSkipped": "Il codice VBA del file non viene importato: {{reason}}.",
-        "codeBehindConverted": "«{{object}}»: codice convertito in Python in {{part}} ({{n}} righe, {{todo}} TODO).",
+        "codeBehindConverted_one": "«{{object}}»: codice convertito in Python in {{part}} ({{n}} riga, {{todo}} TODO).",
+        "codeBehindConverted_other": "«{{object}}»: codice convertito in Python in {{part}} ({{n}} righe, {{todo}} TODO).",
         "codeBehindSkipped": "«{{object}}»: il suo codice VBA non viene importato: {{reason}}.",
         "designEventProcedure": "«{{object}}»: procedura evento {{part}} da riscrivere in Python.",
         "noQueries": "Le query non vengono importate.",
@@ -3818,7 +4977,17 @@
         "propertyDroppedTable": "Tabella «{{object}}»: una proprietà della tabella non è stata importata. {{reason}}",
         "indexDropped": "Tabella «{{object}}»: indice «{{part}}» non importato (riguarda una colonna non importata, oppure BaseCraft lo rifiuta).",
         "indexDroppedTable": "Tabella «{{object}}»: altri indici non sono stati importati (BaseCraft non ne accetta di più).",
-        "structureNotReadTable": "Tabella «{{object}}»: non è stato possibile applicarne la struttura. Indici, regole dei campi, valori predefiniti, didascalie ed elenchi di ricerca non vengono letti."
+        "structureNotReadTable": "Tabella «{{object}}»: non è stato possibile applicarne la struttura. Indici, regole dei campi, valori predefiniti, didascalie ed elenchi di ricerca non vengono letti.",
+        "dataMacrosImported": "Tabella «{{object}}»: macro di dati importate ({{n}}).",
+        "dataMacrosNotImported": "Tabella «{{object}}»: la sua macro di dati {{part}} non è stata importata ({{reason}}).",
+        "dataMacroActionLeft": "Tabella «{{object}}»: l’azione {{part}} non esiste qui; è stata conservata come commento.",
+        "propertyRelaxed": "Tabella «{{object}}», campo «{{part}}»: il record {{n}} del file contraddice una proprietà del campo. {{reason}} La proprietà è stata allentata perché la tabella mantenga chiave, indici, regole e didascalie; correggere il record, quindi reimpostare la proprietà.",
+        "currencyRounded": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore/i hanno perso gli ultimi decimali. Un campo Valuta è memorizzato come un numero che conserva circa 15 cifre significative.",
+        "hyperlinkKept": "Tabella «{{object}}», campo «{{part}}»: un campo Collegamento ipertestuale importato come Testo lungo, con l'indirizzo conservato (testo#indirizzo#sottoindirizzo#suggerimento). I collegamenti arriveranno in una versione successiva.",
+        "relationsUnread": "Non è stato possibile leggere le relazioni del file, quindi non ne è stata creata nessuna. Il file sembra danneggiato.",
+        "fieldUnread": "Tabella «{{object}}»: non è stato possibile leggere i valori del campo «{{part}}». Il file sembra danneggiato.",
+        "rowsUnread": "Tabella «{{object}}»: una parte dei record non ha potuto essere letta ({{n}} letti). Il file sembra danneggiato e gli altri record non sono nella copia. Ripristinate un backup oppure riparate il file con Access (Compatta e ripristina) e importatelo di nuovo.",
+        "systemUnread": "Il file è danneggiato: la sua tabella di sistema {{object}} non è stata letta per intero, quindi nella copia possono mancare query, maschere, report, macro, codice, temi o collegamenti."
       }
     }
   },
@@ -3858,7 +5027,7 @@
     "designWarning": "“{{name}}” è una tabella collegata: la sua struttura appartiene al file di origine e non può essere modificata qui. Aprirla comunque in sola lettura?",
     "designBanner": "Tabella collegata, in sola lettura: la sua struttura appartiene a {{path}}.",
     "designBannerServer": "Tabella collegata a un server: la sua struttura appartiene a {{path}}. Le proprietà BaseCraft modificate vengono salvate in questo database.",
-    "skippedNote": "Colonne non collegate, di un tipo che BaseCraft non legge (allegato, oggetto OLE, campo a più valori, binario, Data/ora estesa).",
+    "skippedNote": "Colonne non collegate, di un tipo che BaseCraft non legge (allegato, oggetto OLE, campo a più valori, binario).",
     "unsupported": "Tabella non supportata: {{reason}}",
     "password": {
       "title": "Password del database",
@@ -3902,6 +5071,7 @@
   },
   "ltm": {
     "title": "Gestione tabelle collegate",
+  "unreadable": "Impossibile leggere {{count}} valori",
     "col": {
       "name": "Tabella",
       "kind": "Tipo",
@@ -3953,7 +5123,8 @@
       "empty": "L'origine record non contiene record.",
       "unreadable": "Impossibile leggere l'origine record: i controlli non mostrano dati.",
       "parameters": "I parametri non sono stati immessi: i controlli non mostrano dati.",
-      "truncated": "Anteprima dei primi {{count}} record dell'origine; totali e gruppi riguardano solo queste righe.",
+      "truncated_one": "Anteprima del primo record dell'origine; totali e gruppi riguardano solo questa riga.",
+      "truncated_other": "Anteprima dei primi {{count}} record dell'origine; totali e gruppi riguardano solo queste righe.",
       "report": {
         "noSource": "Questo report non ha un'origine record: viene mostrato senza dati.",
         "empty": "L'origine record non contiene record: il report viene mostrato senza dati.",
@@ -3971,7 +5142,8 @@
     "replace": "Sostituisci",
     "replaceAll": "Sostituisci tutto",
     "replaceAllWarning": "Non sarà possibile annullare questa operazione Sostituisci tutto. Continuare?",
-    "replacedCount": "{{count}} sostituzioni effettuate.",
+    "replacedCount_one": "{{count}} sostituzione effettuata.",
+    "replacedCount_other": "{{count}} sostituzioni effettuate.",
     "what": "Trova:",
     "lookIn": "Cerca in:",
     "lookInField": "Campo corrente",
@@ -4152,13 +5324,51 @@
     "roles": "Ruoli",
     "rolesHint": "Nomi di ruolo separati da virgole. Vuoto: nessuno. *: qualsiasi account connesso.",
     "actionNote": "Una query di comando viene eseguita con i poteri del suo autore, come in Access: i suoi ruoli sono il privilegio di modificare ciò che riguarda.",
+    "actionBeyond": "Una query di comando (o una macro di dati) modifica ciò che ha come destinazione qualunque cosa dicono le caselle Aggiungi, Modifica ed Elimina e gli elenchi di colonne: i suoi ruoli sono l’unico limite.",
     "formats": "Esportazione",
     "addRequired": "Aggiungi il necessario",
+    "rights": {
+      "read": "Lettura",
+      "add": "Aggiungi",
+      "change": "Modifica",
+      "delete": "Elimina",
+      "columns": "Colonne scrivibili",
+      "allColumns": "Tutte le colonne",
+      "forms": "Diritti",
+      "readOnly": "sola lettura",
+      "asForms": "Come consentono le maschere...",
+      "proposalForm": "Maschera «{{name}}»: {{rights}}.",
+      "proposalTable": "Tabella «{{name}}»: aggiunta per {{add}}; modifica per {{change}}; eliminazione per {{delete}}.",
+      "proposalPublish": "La tabella non è ancora pubblicata: verrà pubblicata, leggibile da {{roles}}.",
+      "accept": "Accetta",
+      "dismiss": "Ignora",
+      "whereServer": "Con questo server web i browser scrivono solo nelle tabelle collegate a PostgreSQL o SQL Server (e nei file di dati BaseCraft accanto al database). Una tabella locale lì è in sola lettura: usa Servi in rete per scriverla. Ogni tabella resta in sola lettura finché non selezioni Aggiungi, Modifica o Elimina.",
+      "whereServe": "Servi in rete scrive nelle tabelle del database aperto, anche locali, come la tua finestra. Ogni tabella resta in sola lettura finché non selezioni Aggiungi, Modifica o Elimina.",
+      "someColumns_one": "{{count}} colonna su {{total}}",
+      "someColumns_other": "{{count}} colonne su {{total}}",
+      "everyone": "ogni account connesso",
+      "nobody": "nessuno",
+      "noColumn": "nessuna colonna",
+      "proposalTitle": "Questo è ciò che usano le maschere pubblicate. Accetta imposta le caselle Aggiungi / Modifica / Elimina delle maschere e, per le tabelle elencate qui, i ruoli e le colonne. Lascia invariate le altre tabelle e chi può leggere.",
+      "proposalColumnsAdd": "Colonne di un nuovo record: {{columns}}.",
+      "proposalColumnsChange": "Colonne di una modifica: {{columns}}.",
+      "proposalKept": "Non ampliato: le maschere scrivono anche {{columns}}, che l’elenco di colonne di questa tabella rifiuta. Selezionale tu se le vuoi.",
+      "skippedQuery": "Maschera «{{name}}»: non si può scrivere attraverso la sua query, oppure qui non è nota, quindi non riceve alcun diritto.",
+      "skippedReadOnly": "Maschera «{{name}}»: le macro la aprono sempre in sola lettura, quindi non riceve alcun diritto.",
+      "unusedTitle": "Queste tabelle hanno diritti di scrittura che nessuna maschera pubblicata usa. Accetta le lascia invariate:",
+      "unusedRemove": "Rimuovi anche questi diritti",
+      "noReader": "Nessun diritto dato a «{{name}}»: nessuno può ancora leggerla. Indica i ruoli che possono leggerla, poi seleziona di nuovo.",
+      "localNote": "Tabelle locali con diritto di scrittura: {{tables}}. Una tabella locale è in sola lettura sul server web separato: collegala a PostgreSQL o SQL Server, oppure usa Servi in rete.",
+      "columnsSame": "Stesse colonne per Aggiungi e Modifica",
+      "columnsSplit": "Colonne diverse per Modifica",
+      "widerTitle": "Alcune tabelle sono leggibili da più ruoli di quelli degli oggetti che ne hanno bisogno:",
+      "widerLine": "«{{name}}»: letta da {{roles}}; necessaria per {{needed}}.",
+      "narrow": "Limita a ciò che serve"
+    },
     "checks": "Controlli",
     "noIssues": "Niente da segnalare.",
     "publish": "Pubblica",
     "cancel": "Annulla",
-    "done": "Pubblicato per il web: {{path}}. Il tuo database resta aperto e conserva questo elenco.",
     "kind": {
       "form": "Maschere",
       "report": "Report",
@@ -4185,8 +5395,14 @@
       "dataFileOutside": "«{{name}}» legge {{detail}}, una tabella collegata a un file dati BaseCraft che non è accanto al database: il server web legge un file dati solo nella cartella del database servito o sotto di essa. Metti il file dati accanto al database.",
       "dataFile": "«{{name}}» legge {{detail}}, una tabella collegata a un file dati BaseCraft: sul server web il file dati deve trovarsi nella cartella del database pubblicato o sotto di essa. Mettilo accanto al database.",
       "actionRoles": "La query di comando «{{name}}» può essere eseguita da ruoli che non possono scrivere «{{detail}}» direttamente: i suoi ruoli sono il privilegio.",
+      "actionColumns": "La query di comando «{{name}}» modifica «{{detail}}» qualunque cosa dicono gli elenchi di colonne di quella tabella: una query non ne è limitata.",
       "actionPassThrough": "La query di comando «{{name}}» è una query pass-through: esegue SQL nativo così com'è, quindi i suoi ruoli sono il privilegio.",
-      "pythonSql": "Il modulo «{{name}}» sembra eseguire testo SQL, che il web rifiuta."
+      "pythonSql": "Il modulo «{{name}}» sembra eseguire testo SQL, che il web rifiuta.",
+      "formNeedsAdd": "La maschera «{{name}}» permette di aggiungere record, ma la tabella «{{detail}}» non lo consente ai ruoli della maschera: il browser mostra il pulsante e il server rifiuta.",
+      "formNeedsEdit": "La maschera «{{name}}» permette di modificare record, ma la tabella «{{detail}}» non lo consente ai ruoli della maschera: il browser mostra il campo e il server rifiuta.",
+      "formNeedsDelete": "La maschera «{{name}}» permette di eliminare record, ma la tabella «{{detail}}» non lo consente ai ruoli della maschera: il browser mostra il pulsante e il server rifiuta.",
+      "writeBeyondRead": "Alcuni ruoli che possono scrivere in «{{name}}» non possono leggerla: vengono rifiutati.",
+      "columnNotWritable": "La maschera «{{name}}» ha controlli associati a colonne che un browser non può scrivere ({{detail}}): il server li rifiuta."
     }
   },
   "dbtools": {
@@ -4222,7 +5438,8 @@
     "browse": "Sfoglia...",
     "replace": "Sostituisci immagine…",
     "delete": "Elimina",
-    "deleteInUse": "Questa immagine è usata da {{count}} maschere o report salvati: non può essere eliminata."
+    "deleteInUse_one": "Questa immagine è usata da {{count}} maschera o report salvato: non può essere eliminata.",
+    "deleteInUse_other": "Questa immagine è usata da {{count}} maschere o report salvati: non può essere eliminata."
   },
   "themeGallery": {
     "current": "In questo database",
@@ -4264,12 +5481,12 @@
     "name": "Nome:",
     "save": "Salva"
   },
-  "themes": {
-    "browseLater": "Prossimamente."
-  },
   "chart": {
     "noSource": "Origine dati non definita",
     "noData": "Nessun dato da visualizzare",
+    "sourceMissing": "L'origine di questo grafico, o uno dei suoi campi, non è stata trovata: potrebbe essere stata eliminata o rinominata.",
+    "readError": "Non è stato possibile leggere i dati di questo grafico.",
+    "negativeOnly": "Questo tipo di grafico mostra solo valori positivi: qui tutti i valori sono zero o negativi.",
     "waterfall": {"total": "Totale", "increase": "Aumento", "decrease": "Diminuzione"},
     "pareto": {"cumulative": "% cumulativa"},
     "badLink": "I campi master/figlio non corrispondono",
@@ -4282,6 +5499,9 @@
       "title": "Impostazioni grafico",
       "tabData": "Dati",
       "tabFormat": "Formato",
+      "sortSection": "Ordina e limita",
+      "sortBy": "Ordina le categorie per",
+      "top": "Solo le prime N categorie (0 = tutte)",
       "noChart": "Selezionare un grafico per modificarne le impostazioni.",
       "source": "Origine dati",
       "sourceTables": "Tabelle",
@@ -4304,7 +5524,7 @@
       "collapse": "Comprimi sezione",
       "expand": "Espandi sezione",
       "close": "Chiudi",
-      "format": {"series": "Serie di dati", "heading": "Formato serie di dati: {{name}}", "fullName": "Nome completo", "seriesType": "Tipo di serie", "seriesTypes": {"column": "Colonna", "line": "Linea", "area": "Area"}, "plotOn": "Traccia la serie su", "primary": "Primario", "secondary": "Secondario", "fill": "Colore di riempimento della serie", "border": "Colore del bordo della serie", "labels": "Mostra etichetta dati", "trend": "Opzioni linea di tendenza", "trendName": "Nome della linea di tendenza", "noValues": "Selezionare prima un valore nella scheda Dati.", "legendHint": "Con un campo legenda, la formattazione si applica a tutte le serie insieme: disattivato.", "roundHint": "Nessun effetto su questo tipo di grafico (a torta, radar).", "axisHint": "Nessun asse secondario nei grafici a barre o in pila.", "trendHint": "Nessuna linea di tendenza nei grafici a barre o in pila.", "noEffect": "Nessun effetto per questo tipo di grafico.", "noTrend": "Nessuna linea di tendenza per questo tipo di grafico.", "noAxis": "Nessun asse secondario per questo tipo di grafico.", "waterfallColors": "Colori della cascata", "lineOptions": "Opzioni linea", "lineWidth": "Spessore linea", "dash": "Stile linea", "marker": "Mostra indicatori", "gap": "Valori mancanti", "trendKinds": {"none": "Nessuna", "linear": "Lineare", "exponential": "Esponenziale", "logarithmic": "Logaritmica", "polynomial": "Polinomiale", "power": "Potenza", "movingAverage": "Media mobile"}, "dashes": {"solid": "Continua", "dashed": "Tratteggiata", "dotted": "Punteggiata"}, "gaps": {"gap": "Lascia un vuoto", "zero": "Traccia come zero", "connect": "Collega i punti"}}
+      "format": {"gridlines": "Mostra linee della griglia", "series": "Serie di dati", "heading": "Formato serie di dati: {{name}}", "fullName": "Nome completo", "seriesType": "Tipo di serie", "seriesTypes": {"column": "Colonna", "line": "Linea", "area": "Area"}, "plotOn": "Traccia la serie su", "primary": "Primario", "secondary": "Secondario", "fill": "Colore di riempimento della serie", "border": "Colore del bordo della serie", "labels": "Mostra etichetta dati", "trend": "Opzioni linea di tendenza", "trendName": "Nome della linea di tendenza", "noValues": "Selezionare prima un valore nella scheda Dati.", "legendHint": "Con un campo legenda, la formattazione si applica a tutte le serie insieme: disattivato.", "roundHint": "Nessun effetto su questo tipo di grafico (a torta, radar).", "axisHint": "Nessun asse secondario nei grafici a barre o in pila.", "trendHint": "Nessuna linea di tendenza nei grafici a barre o in pila.", "noEffect": "Nessun effetto per questo tipo di grafico.", "noTrend": "Nessuna linea di tendenza per questo tipo di grafico.", "noAxis": "Nessun asse secondario per questo tipo di grafico.", "waterfallColors": "Colori della cascata", "lineOptions": "Opzioni linea", "lineWidth": "Spessore linea", "dash": "Stile linea", "marker": "Mostra indicatori", "gap": "Valori mancanti", "trendKinds": {"none": "Nessuna", "linear": "Lineare", "exponential": "Esponenziale", "logarithmic": "Logaritmica", "polynomial": "Polinomiale", "power": "Potenza", "movingAverage": "Media mobile"}, "dashes": {"solid": "Continua", "dashed": "Tratteggiata", "dotted": "Punteggiata"}, "gaps": {"gap": "Lascia un vuoto", "zero": "Traccia come zero", "connect": "Collega i punti"}}
     }
   },
   "customize": {
@@ -4404,7 +5624,8 @@
       "export": "Scrive un file di esportazione",
       "odbc": "Accede direttamente a un altro database",
       "menu": "Usa un comando di menu",
-      "localWrite": "Tabella locale in sola lettura sul web",
+      "dataMacro": "Esegue una macro di dati di una tabella",
+      "localWrite": "Tabella locale in sola lettura sul server web separato",
       "attachUpload": "Allegati: nessun caricamento",
       "notPublished": "Usa un oggetto non pubblicato",
       "exportColumns": "L’esportazione omette colonne:"
@@ -4420,7 +5641,8 @@
       "export": "Pubblica invece il report con il formato di esportazione.",
       "odbc": "Collega invece la tabella tramite un collegamento al server.",
       "menu": "Rimuovilo dal codice eseguito dal web.",
-      "localWrite": "Collega la tabella a PostgreSQL o SQL Server per scriverla, oppure pubblicala in sola lettura.",
+      "dataMacro": "Rimuovetela: una macro di dati viene eseguita solo nel motore dati del desktop.",
+      "localWrite": "Collega la tabella a PostgreSQL o SQL Server per scriverla, mettila in un file di dati (Dividi database) accanto al database, pubblicala in sola lettura oppure usa Servi in rete.",
       "attachUpload": "Aggiungi i file nell’applicazione desktop.",
       "notPublished": "Pubblica quell’oggetto oppure rimuovi la chiamata.",
       "exportColumns": "Informativo: aggiungi le colonne al report se l’esportazione le richiede."
@@ -4432,8 +5654,10 @@
     "intro": "Python e le macro vengono eseguiti nel browser e possono essere aggirati. Questo script copia nel database le regole che BaseCraft mantiene (obbligatorio, regole di convalida, indici univoci, elenchi di ricerca, valori predefiniti). Controllalo ed eseguilo tu stesso: BaseCraft non lo esegue mai.",
     "dialect": "Server:",
     "none": "Questo database non ha tabelle collegate a questo tipo di server.",
-    "statements": "{{count}} istruzione/i.",
-    "untranslated": "{{count}} regola/e non possono essere tradotte; sono elencate alla fine dello script.",
+    "statements_one": "{{count}} istruzione.",
+    "statements_other": "{{count}} istruzioni.",
+    "untranslated_one": "{{count}} regola non può essere tradotta; è elencata alla fine dello script.",
+    "untranslated_other": "{{count}} regole non possono essere tradotte; sono elencate alla fine dello script.",
     "copy": "Copia",
     "copied": "Copiato",
     "save": "Salva con nome...",
@@ -4473,6 +5697,8 @@
     "formProps": "Propriet&à maschera",
     "reportProps": "&Proprietà report",
     "props": "&Proprietà",
+    "subformNewWindow": "&Sottomaschera in nuova finestra",
+    "subreportNewWindow": "&Sottoreport in nuova finestra",
     "altBack": "&Colore sfondo/riempimento alternativo",
     "ruler": "&Righello",
     "grid": "Grig&lia",
@@ -4533,7 +5759,6 @@
     "audit": "Registro di controllo (ultime righe)",
     "auditNone": "Ancora nulla registrato.",
     "refresh": "Aggiorna",
-    "close": "Chiudi",
     "networkChanged": "Gli indirizzi di rete di questo PC sono cambiati dall'avvio del servizio. Arrestate e riavviate il servizio per fornire i nuovi indirizzi.",
     "stopNote": "Interrompere una query in corso su questo PC (Stop) riavvia il motore dati e arresta anche il servizio: i browser vengono disconnessi.",
     "serverTables": "Gli utenti dei browser raggiungono queste tabelle con la connessione di questo PC e i vostri diritti sul server; le restrizioni per utente del server non si applicano: {{tables}}. Pubblicate solo ciò che ogni account può vedere, oppure usate il server web separato con account di database.",

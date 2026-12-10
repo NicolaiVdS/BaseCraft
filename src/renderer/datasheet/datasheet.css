@@ -14,6 +14,13 @@
 .ds-lookup-scroll > .ds-lookup-heads, .ds-lookup-scroll > .ds-lookup-list { width: max-content; min-width: 100%; } /* scroll together sideways */
 .ds-lookup-heads { border-bottom: 1px solid var(--bc-border); font-size: 12px; font-weight: 600; }
 .ds-lookup-edit { align-self: flex-start; }
+/* a multivalued column's editor: the form's list of check boxes over the cell, on an opaque surface */
+.ds-multi .frun-multi-buttons button { white-space: nowrap; }
+.ds-multi { box-sizing: border-box; width: 100%; min-width: 180px; display: flex; flex-direction: column; background: var(--bc-surface); color: var(--bc-text); border-radius: var(--bc-radius); }
+.ds-multi.is-up { flex-direction: column-reverse; }
+.ds-multi-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 6px; min-height: 30px; box-sizing: border-box; background: var(--bc-surface); border: 1px solid var(--bc-accent); }
+.ds-multi-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-multi-pop { box-sizing: border-box; width: max-content; min-width: 100%; max-width: 150%; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); box-shadow: var(--shadow-pop); background: var(--bc-surface); }
 .edit-list textarea, .edit-list select {
   padding: 4px var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); color: inherit; font: inherit; outline: 0;
 }
@@ -86,3 +93,37 @@
 .ds-date { position: relative; display: flex; align-items: center; min-width: 140px; }
 .ds-date-btn { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .ds-date-hidden { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.ff-box { display: flex; flex-direction: column; gap: var(--bc-space-3); width: min(720px, 85vw); max-width: 100%; box-sizing: border-box; }
+.ff-box input[type="text"], .ff-box select { min-width: 0; width: 100%; box-sizing: border-box; }
+.ff-box .modal-buttons { flex-wrap: wrap; }
+.ff-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.ff-tabs button { padding: 2px 10px; border: 1px solid var(--bc-border); border-bottom: none; background: transparent; }
+.ff-tabs button.is-on { background: var(--bc-surface-2, var(--bc-border)); font-weight: 600; }
+.ff-rows { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.ff-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; gap: var(--bc-space-2); }
+.ff-grid { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; }
+.ff-gridrow { display: grid; grid-template-columns: 90px repeat(6, minmax(80px, 1fr)); gap: 2px; align-items: center; }
+.ff-label { font-weight: 600; }
+.ff-error { color: var(--bc-danger, #b00020); margin: 0; }
+
+/* the application's own fields, light and dark (as the .modal-field ones) */
+.ff-box input[type="text"], .ff-box select, .ff-tab-input { height: 32px; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); color: var(--bc-text); font: inherit; outline: 0; }
+.ff-box input[type="text"]:focus, .ff-box select:focus, .ff-tab-input:focus { border-color: var(--bc-accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ff-box input:disabled, .ff-box select:disabled { background: var(--bc-surface-2); color: var(--bc-text-muted); }
+.ff-error { color: var(--bc-danger); }
+.ff-tabs button { color: var(--bc-text); border-radius: 4px 4px 0 0; }
+.ff-tabs button.is-on { background: var(--bc-surface-2); }
+
+.ds-fbf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ds-fbf .ds-grid { flex: none; }
+.ds-fbf-bar { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--bc-space-3); padding: var(--bc-space-2); border-top: 1px solid var(--bc-border); background: var(--bc-surface-2); flex-wrap: wrap; }
+.ds-fbf-actions { display: flex; gap: var(--bc-space-2); flex-wrap: wrap; }
+
+.ds-fbf-grid { overflow: auto; }
+.ds-fbf-table { border-collapse: collapse; min-width: 100%; }
+.ds-fbf-table th { text-align: left; font-weight: 600; font-size: 12px; padding: 0 10px; height: 34px; background: var(--bc-surface-2); border: 1px solid var(--bc-border); color: var(--bc-text); }
+.ds-fbf-table td { padding: 0; border: 1px solid var(--bc-border); height: 30px; min-width: 150px; }
+.ds-fbf-table td input.ff-tab-input { width: 100%; height: 100%; border: 0; border-radius: 0; box-sizing: border-box; }
+.ds-fbf-table .ds-fbf-marker { width: 44px; min-width: 44px; text-align: center; color: var(--bc-text-muted); background: var(--bc-surface-2); }
+.ds-fbf-table td .frun-check { margin: 0 8px; }

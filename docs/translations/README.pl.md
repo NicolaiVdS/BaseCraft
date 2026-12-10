@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft przywraca sposób budowania małych aplikacji danych znany z Accessa — tabele, kwerendy, formularze, raporty, makra i kod — we współczesnym interfejsie i bez przywiązania do Windows. Wszystko, co zawiera baza danych, mieści się w **jednym pliku**, który jest zwykłą bazą SQLite, nadal możliwą do otwarcia w dowolnym narzędziu SQLite.
 
-> **Status: wczesny etap rozwoju.** Etapy od A do F są ukończone w wersji zapoznawczej 0.9.2, wraz z importem z Accessa. Przed wersją 1.0 spodziewaj się zmian łamiących zgodność.
+> **Status: wczesny etap rozwoju.** Etapy od A do F są ukończone w wersji zapoznawczej 0.9.3, wraz z importem z Accessa. Przed wersją 1.0 spodziewaj się zmian łamiących zgodność.
 
 ## Zrzuty ekranu
 
@@ -65,15 +65,16 @@ Cel: dobry użytkownik Excela, bez pisania kodu, w jedno popołudnie buduje mał
 - Arkusz danych: wprowadzanie, sortowanie, filtry, Znajdź, usuwanie, zapis dla każdego wiersza
 - Właściwości pól: Format, Wartość domyślna, Reguła poprawności i Komunikat o naruszeniu reguły, Maska wprowadzania, Pola odnośników
 - Okno relacji z więzami integralności i kaskadami; Konstruktor wyrażeń
-- Silnik wyrażeń z semantyką Accessa (parser, interpreter, generator SQLite)
+- Silnik wyrażeń z semantyką Accessa (parser, interpreter, generator SQLite, funkcje domenowe DLookup, DCount, DSum…)
 - Kwerendy: siatka QBE i widok SQL, kwerendy wybierające, grupujące, z parametrami i kwerendy funkcjonalne
 - Formularze: widok projektu, Arkusz właściwości, kontrolki, formularz pojedynczy, formularze ciągłe, arkusz danych, podformularze nadrzędny/podrzędny, AutoFormularz
-- Raporty: projektant sekcji, grupowanie i sumy, Podgląd wydruku, eksport do PDF i drukowanie, AutoRaport
-- Import: pliki tekstowe (rozdzielane i o stałej szerokości) oraz Excel; eksport: pliki tekstowe i Excel; Wytnij, Kopiuj i Wklej obiektów
+- Raporty: projektant sekcji, grupowanie i sumy, Podgląd wydruku, eksport do PDF i drukowanie, AutoRaport; nazwy kontrolek w wyrażeniach, Suma bieżąca, Ukryj duplikaty, Filtr, sortowanie, reguły nagłówka i stopki strony oraz zdarzenia Przy stronie, Przy powrocie i Przy błędzie jak w Access (zob. [Reports](../reports.md))
+- Import: pliki tekstowe (rozdzielane i o stałej szerokości) oraz Excel; eksport: pliki tekstowe, Excel, XML, PDF, RTF programu Word, HTML, dBASE, Korespondencja seryjna programu Word, baza danych ODBC i jeden obiekt do Accessa; Zapisane operacje importu i Zapisane operacje eksportu; Wytnij, Kopiuj i Wklej obiektów
 - Tabele połączone: łącz tabele z innego pliku BaseCraft lub pliku SQLite, Menedżer tabel połączonych
 - Połączone pliki tekstowe (CSV, rozdzielane, o stałej szerokości) i arkusze Excela (`.xlsx`): tylko do odczytu, odświeżane po zmianie pliku (zobacz [docs/linked-files.md](../linked-files.md))
 - Eksport do Accessa: Plik › Zapisz jako › Baza danych programu Access (`.accdb`) zapisuje tabele, dane, relacje, kwerendy, formularze, raporty, makra i kod VBA. Wymaga systemu Windows z programem Microsoft Access; inne systemy zapisują folder do dokończenia na takim komputerze
 - W przeglądarce internetowej (eksperymentalnie): formularze i raporty używane w Chrome lub Edge, udostępniane z własnego komputera albo z serwera z Dockerem lub Node.js (zobacz [docs/web.md](../web.md))
+- Wiersz poleceń: `basecraft-cli` tworzy i zmienia bazy ze skryptu JSON, dla skryptów i agentów AI (zob. [docs/command-line.md](../command-line.md), po angielsku)
 - Zapisz jako, Kompaktuj i napraw; skojarzenie plików `.basecraft`
 - Wstążka, okienko nawigacji, karty, motywy jasny i ciemny
 - Plik › Opcje: ustawienia stanowiska (potwierdzenia, ostatnio używane bazy, ostatnia baza przy uruchomieniu, folder domyślny) oraz opcje bazy danych (menu, menu kontekstowe, klawisze specjalne, pasek stanu, karty, kompaktowanie przy zamknięciu), a także klawisze Enter i strzałek, linie siatki, szerokość i czcionkę arkuszy danych, czterocyfrowe lata oraz wartości domyślne funkcji Znajdź, wartości domyślne projektantów obiektów (typ i rozmiar nowych pól, AutoIndex, AutoJoin, czcionki projektantów, sposób zaznaczania) oraz domyślne marginesy wydruku, automatyczną korektę nazw (śledzenie, wykonywanie i dziennik zmian nazw) i opcje aktualizacji właściwości
@@ -117,7 +118,7 @@ Tryb uruchomieniowy uniemożliwia zmiany projektu; nie chroni danych. Plik `.bas
 
 ### Makra, kwerendy funkcjonalne i foldery zaufane
 
-Makra i kwerendy funkcjonalne w otwieranej bazie są wyłączone, dopóki nie klikniesz **Włącz zawartość** (« Activer le contenu ») na pasku zabezpieczeń lub dopóki plik nie znajdzie się w folderze, który administrator uznał za zaufany. Bazy utworzone przed wersją 0.3, które zawierają już zapisane kwerendy funkcjonalne, zapytają o to jednorazowo.
+Kwerendy funkcjonalne, Python i akcje makr, które zapisują dane lub wychodzą poza bazę (SetValue, RunSQL, RunCode, SetWarnings, Echo, importy i eksporty, poczta, drukowanie, otwieranie modułu oraz kopiowanie, usuwanie, zmiana nazwy lub zapis obiektów), w otwieranej bazie są zablokowane, dopóki nie klikniesz **Włącz zawartość** (« Activer le contenu ») na pasku zabezpieczeń lub dopóki plik nie znajdzie się w folderze zatwierdzonym przez administratora. Tak jak w Access, makro używające wyłącznie bezpiecznych akcji (otwarcie formularza lub raportu, okno komunikatu, filtry, zmienne tymczasowe…) uruchamia się od razu, łącznie z AutoExec. Bazy utworzone przed wersją 0.3, które zawierają zapisane kwerendy funkcjonalne, pytają raz.
 
 Administratorzy wymieniają foldery zaufane w pliku systemowym, który BaseCraft jedynie odczytuje:
 
@@ -130,6 +131,10 @@ Administratorzy wymieniają foldery zaufane w pliku systemowym, który BaseCraft
 ```
 
 Folder z tym plikiem utwórz z uprawnieniem do zapisu wyłącznie dla administratorów, w przeciwnym razie każdy użytkownik mógłby uznać własne foldery za zaufane.
+
+### Powiadomienie o nowej wersji
+
+BaseCraft nigdy sam nie łączy się z siecią. Przy pierwszym uruchomieniu pyta raz, bez zobowiązań, czy ma powiadamiać o nowej wersji. Odpowiedzią jest Nie, dopóki nie powiesz Tak; możesz ją zmienić w Plik › Opcje › Ogólne › Nowe wersje, gdzie jest też **Sprawdź teraz**. Gdy powiadomienie jest włączone, BaseCraft pyta GitHub z procesu głównego o publiczną listę wersji tego repozytorium (`api.github.com/repos/gdsolutions-dev/BaseCraft/releases`), najwyżej raz dziennie: bez ciasteczek, bez identyfikatora, z ogólnym `User-Agent`, najwyżej 10 sekund i 1 MB. Nie są wysyłane żadne informacje o Tobie ani o Twoich bazach danych; GitHub widzi Twój adres IP, tak jak każda strona internetowa. Niepowodzenie jest ciche. Gdy istnieje nowsza wersja, dyskretny pasek o tym informuje, z przyciskami **Co nowego** (otwiera stronę tej wersji w przeglądarce), **Później** i **Pomiń tę wersję**. BaseCraft niczego nie pobiera ani nie instaluje. Wersja, której notatki zawierają znacznik `<!-- basecraft:important -->` (utrata danych lub bezpieczeństwo), dostaje bardziej widoczny pasek, którego nie można pominąć na stałe. Bazy runtime (`.basecraftr`), wiersz poleceń, serwer WWW i przeglądarki nigdy nie sprawdzają. Administrator wyłącza powiadomienie dla wszystkich przez `"updateCheck": false` w pliku zaufanych folderów opisanym wyżej.
 
 ## Budowanie ze źródeł
 

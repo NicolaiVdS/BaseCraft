@@ -2,12 +2,14 @@
 // The import never runs a form or a report. An object that cannot be imported gives a line, never an error.
 import type { DatabaseSync } from 'node:sqlite';
 import type { ExportDesign } from '../../shared/access-export';
-import type { ReportLine } from '../../shared/access-import';
+import type { MultiTable, ReportLine } from '../../shared/access-import';
 import { convertAccessDesign, type ConvertedDesign } from '../../shared/access-design';
 import type { AccessTheme } from '../../shared/access-theme';
 import { rewriteSql } from '../../shared/autocorrect/sql';
 import { flattenControls, validateDesignDoc } from '../../shared/design/model';
-import { foldName, isValidObjectName, sameName } from '../../shared/field-types';
+import { lookupProps } from '../../shared/design/field-controls';
+import { listMatchesField } from '../../shared/design/inherit-list';
+import { foldName, isValidObjectName, lookupOf, sameName, type LookupProps } from '../../shared/field-types';
 import { uniqueName } from '../../shared/import-text';
 import { bindQuery, QueryBindError } from '../../shared/query/bind';
 import { parseSql } from '../../shared/query/sql-parser';
@@ -31,13 +33,13 @@ type Kind = 'form' | 'report';
 type Named = { remote: string; name: string };
 const IMPORTED = { form: 'formImported', report: 'reportImported' } as const;
 const NOTE_CODE = { controlReplaced: 'designControlReplaced', eventDropped: 'designEventDropped', expressionKept: 'designExpressionKept',
-  sectionDropped: 'designSectionDropped', controlRenamed: 'designControlRenamed', pageDefault: 'designPageDefault', eventProcedure: 'designEventProcedure', pivotChart: 'designPivotChart', pivotChartNotRead: 'designPivotChartNotRead', pivotTable: 'designPivotTable', pivotHidden: 'designPivotHidden' } as const;   // macroNote: macroLines
+  sectionDropped: 'designSectionDropped', controlRenamed: 'designControlRenamed', pageDefault: 'designPageDefault', eventProcedure: 'designEventProcedure', pivotChart: 'designPivotChart', modernChart: 'designModernChart', pivotChartNotRead: 'designPivotChartNotRead', pivotTable: 'designPivotTable', pivotHidden: 'designPivotHidden' } as const;   // macroNote: macroLines
 
 /** Saves the forms and reports of an Access export in `db` and says what became of each. Never throws for an object; never runs one.
  *  `tables`, `queries`: what this import brought ({ remote: name in Access, name: name in BaseCraft }).
  *  `vba`: the env of the import (buildVbaEnv): the code of a form or report is converted and saved as the Python module `Form_<Name>` / `Report_<Name>`,
  *  its `[Event Procedure]` events stay, and an `=Fn()` event stays when Fn is a public of a standard module of the import. */
-export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: { tables: Named[]; queries: Named[] }, catalog?: QueryCatalog, opts?: { vba?: VbaImportEnv; theme?: AccessTheme | null }):
+export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: { tables: Named[]; queries: Named[] }, catalog?: QueryCatalog, opts?: { vba?: VbaImportEnv; theme?: AccessTheme | null; /** the tables this import made of multivalued fields */ multi?: MultiTable[]; /** the multivalued fields that became no table (left out, named in the report) */ multiLeft?: string[] }):
   { forms: Named[]; reports: Named[]; lines: ReportLine[] } {
   const vba = opts?.vba;
   const keepCall = vba ? (fn: string) => [...vba.modules.values()].some((m) => m.kind === 'module' && m.publics.some((p) => pyIdent(p) === fn)) : undefined;
@@ -143,6 +145,31 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
       return info.parameters.length ? null : info.fields.map((f) => f.name);
     } catch { return null; }
   };
+  /** A column of the query `ref` that is a multivalued field (the query shows it as Access does): the control reads its values by the record's key, as for a table. */
+  const multiColumn = (ref: RecordSourceRef, field: string): boolean => {
+    try { return ref.kind === 'query' && describeQuerySource(db, ref, localeInfo('en-US')).fields.some((f) => sameName(f.name, field) && f.multi !== undefined); } catch { return false; }
+  };
+  /** The names of the Attachment fields a source gives here (empty when it cannot be described). */
+  const attachmentFields = (ref: RecordSourceRef): string[] => {
+    try {
+      if (ref.kind === 'table') return tableDesign(db, ref.name).fields.filter((f) => f.props.type === 'attachment').map((f) => f.name);
+      return describeQuerySource(db, ref, localeInfo('en-US')).fields.filter((f) => f.type === 'attachment').map((f) => f.name);
+    } catch { return []; }
+  };
+  /** The list of choices of a field of a source (null: no such field, or a source that cannot be described). */
+  const listOfField = (ref: RecordSourceRef, field: string): LookupProps | undefined => {
+    try {
+      const fields = ref.kind === 'table' ? tableDesign(db, ref.name).fields : ref.kind === 'query' ? describeQuerySource(db, ref, localeInfo('en-US')).fields.map((f) => ({ name: f.name, props: f.props })) : [];
+      const f = fields.find((x) => sameName(x.name, field));
+      return f && lookupOf(f);
+    } catch { return undefined; }
+  };
+  /** Inherit Value List, as Access says it (Yes when it says nothing): Yes only for a value list that is the field's own, so that no form changes by surprise;
+   *  a control with no field list of values to follow has none. */
+  const inheritFrom = (c: { props: Record<string, unknown> }, list: LookupProps | undefined) => {
+    if (list?.kind !== 'values') delete c.props.InheritValueList;
+    else c.props.InheritValueList = c.props.InheritValueList !== false && listMatchesField(c.props, list);
+  };
   const missingLine = (object: string, part: string): ReportLine => ({ code: 'designSourceMissing', object, part });
   const failed = new Set<number>(); // objects skipped in the second pass
   const nameHere = (kind: Kind, remote: string) => saved.find((s) => !failed.has(s.i) && s.kind === kind && sameName(s.remote, remote))?.name;
@@ -159,8 +186,66 @@ export function importDesigns(db: DatabaseSync, designs: ExportDesign[], known: 
     doc.recordSource = rs.ref;
     if (rs.bad) out.push({ code: 'designSourceMissing', object });
     rs.missing.forEach(missing);
+    const files = rs.ref && !rs.missing.length ? attachmentFields(rs.ref) : [];
+    const multi = opts?.multi ?? [], left = opts?.multiLeft ?? [];
     for (const c of doc.sections.flatMap((s) => flattenControls(s.controls))) {
+      if ((c.kind === 'textBox' || c.kind === 'comboBox' || c.kind === 'listBox') && typeof c.props.ControlSource === 'string' && !c.props.ControlSource.startsWith('=') && (multi.length || left.length)) {
+        const field = /^\[?(.+?)\]?(?:\s*\.\s*\[?Value\]?)?$/i.exec(c.props.ControlSource.trim())?.[1] ?? '';
+        const named = multi.some((x) => sameName(x.field, field)) || left.some((x) => sameName(x, field));
+        const own = rs.ref ? pivotSourceFields(rs.ref) : [];
+        let m: MultiTable | undefined;
+        const ref = rs.ref;
+        if (ref?.kind === 'table') m = multi.find((x) => sameName(x.parent, ref.name) && sameName(x.field, field));
+        else if (rs.ref && own !== null && (!own.some((f) => sameName(f, field)) || multiColumn(rs.ref, field))) {   // a query that gives the parent's key under its own name: the values of its records are read by that key
+          const fits = multi.filter((x) => sameName(x.field, field) && x.keys.every((k) => own.some((f) => f === k.parent)));
+          if (fits.length === 1) m = fits[0];
+        }
+        if (m) {   // the values are in a table of their own now: the control reads and writes them through the record's key (a combo box with check boxes)
+          let lookup: Record<string, unknown> = {}, valueList: LookupProps | undefined;
+          try {
+            const v = tableDesign(db, m.table).fields.find((f) => sameName(f.name, m!.value));
+            if (v && (c.kind === 'textBox' || c.props.RowSource === undefined)) lookup = lookupProps({ name: v.name, type: v.props.type, props: v.props }, 'comboBox');
+            valueList = v && lookupOf({ name: v.name, props: v.props });
+          } catch { /* a table that cannot be read: no list of choices */ }
+          c.props = { ...lookup, ...c.props, MultiValues: { table: m.table, keys: m.keys, value: m.value } };
+          inheritFrom(c, valueList);
+          delete c.props.ControlSource;
+          c.kind = c.kind === 'listBox' ? 'listBox' : 'comboBox';
+          out.push({ code: 'designMultiValues', object, part: c.name, reason: m.table });
+          continue;
+        }
+        // its source has no such field of its own (a query that names the field cannot be read here, a field left out at import): no key to find its values by, the control stays as it is
+        if (named && (own === null || !own.some((f) => sameName(f, field)) || (rs.ref && multiColumn(rs.ref, field)))) out.push({ code: 'designMultiNoKey', object, part: c.name });
+      }
+      if (c.kind === 'attachment' && !files.some((f) => sameName(f, String(c.props.ControlSource ?? '')))) {   // Access's frame on a field that did not become an Attachment field: a label, as for any control without an equivalent
+        c.props = { Caption: c.name, BorderStyle: 'solid' };
+        c.kind = 'label';
+        out.push({ code: 'designControlReplaced', object, part: c.name, reason: 'Attachment' });
+        continue;
+      }
+      if (c.kind === 'attachment') c.props.ControlSource = files.find((f) => sameName(f, String(c.props.ControlSource)));   // the field as it is spelled here
       const p = c.props;
+      if ((c.kind === 'comboBox' || c.kind === 'listBox') && rs.ref) {
+        const own = typeof p.ControlSource === 'string' && !p.ControlSource.startsWith('=') ? /^\[?(.+?)\]?(?:\s*\.\s*\[?Value\]?)?$/i.exec(p.ControlSource.trim())?.[1] : undefined;
+        inheritFrom(c, own === undefined ? undefined : listOfField(rs.ref, own));
+      } else delete p.InheritValueList;
+      if (c.kind === 'chart' && typeof p.ChartRowSource === 'string') {   // a modern chart's own Row Source: a table, a query or a SELECT it brought
+        const r = resolve(p.ChartRowSource);
+        delete p.ChartRowSource;
+        r.missing.forEach(missing);
+        if (r.ref) {
+          p.ChartSource = r.ref;
+          const fields = pivotSourceFields(r.ref);
+          if (fields) {   // the fields as this source spells them; one it lacks is reported (the chart then says its field is not found)
+            const actual = (n: string) => fields.find((f) => sameName(f, n));
+            const note = conv.notes.find((x) => x.code === 'modernChart' && x.fields);
+            note?.fields?.forEach((f) => { if (actual(f) === undefined) missing(f); });
+            if (Array.isArray(p.ChartAxis)) p.ChartAxis = (p.ChartAxis as string[]).map((f) => actual(f) ?? f);
+            if (Array.isArray(p.ChartValues)) p.ChartValues = (p.ChartValues as { field: string; agg: string }[]).map((v) => ({ ...v, field: actual(v.field) ?? v.field }));
+            if (typeof p.ChartLegend === 'string') p.ChartLegend = actual(p.ChartLegend) ?? p.ChartLegend;
+          }
+        }
+      }
       if (c.kind === 'chart' && p.ChartSource === undefined) {   // a PivotChart's chart plots the form's own source
         const note = conv.notes.find((x) => x.code === 'pivotChart');
         if (note) {

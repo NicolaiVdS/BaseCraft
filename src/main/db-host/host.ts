@@ -3,15 +3,15 @@
 // an await: a read never sees a half-done write, and no write joins the savepoint of a running action query or import.
 import fs from 'node:fs';
 import nodePath from 'node:path';
-import { checkBaseFile, createBaseFile } from '../db/file-format';
+import { checkBaseFile, createBaseFile, setTestSynchronous } from '../db/file-format';
 import { lockPathFor, peekLock } from '../db/lock';
 import { othersPresent } from '../db/presence';
-import { setBusyRetry } from '../db/tx';
+import { isBusy, setBusyRetry } from '../db/tx';
 import { localFrontEnd } from '../db/front-end-copy';
 import { systemProbe } from '../db/location-risk';
 import { bcError } from '../ipc-validate';
 import { RUNTIME_EXTENSION, isRuntimeBase } from '../../shared/product';
-import type { ExportSource, ExportTextSpec } from '../../shared/exchange';
+import type { ExportSource, ExportTextSpec, MarkupFormat, ServerExportRequest } from '../../shared/exchange';
 import type { ImportPlan, ImportProgress } from '../../shared/import-text';
 import type { ServerKind } from '../../shared/api';
 import type { AccessImportInfo, AccessStructureSource, BackEndPlan } from '../../shared/access-import';
@@ -28,7 +28,7 @@ import type { Connector, NativeResult, RemoteTable } from '../connectors/connect
 import { msKey, msLabel, msParams } from '../connectors/sqlserver/params';
 import { ptProps } from '../connectors/postgres/types';
 import { defaultProps, type FieldDef, type FieldType } from '../../shared/field-types';
-import { HOST_METHODS, READ_METHODS, type HostEvent, type HostOpen, type HostReply, type HostRequest } from './protocol';
+import { HOST_METHODS, PARALLEL_METHODS, READ_METHODS, type HostEvent, type HostOpen, type HostReply, type HostRequest } from './protocol';
 
 type Target = Record<string, unknown>;
 /** The e2e fake server's rows (server-link.spec.ts): its Clients link, by key order. */
@@ -101,7 +101,7 @@ export function createDispatcher(
             return call();
           });
         } catch (e) {
-          throw isCorrupt(e) ? new Error('bc:fileDamaged') : e;
+          throw isCorrupt(e) ? new Error('bc:fileDamaged') : isBusy(e) ? new Error('bc:busy') : e; // a read of a locked linked file: the sentence of a busy write
         }
       }
       post({ id: r.id, ok: true, value });
@@ -111,7 +111,7 @@ export function createDispatcher(
   };
   // R12: 'interrupt' skips the queue (it only asks the running remote statement to cancel, never touching the session's
   // data); it runs after the calls already handed over (a microtask later), so a call that arrived first has started.
-  return (r) => (r.method === 'interrupt' ? Promise.resolve().then(() => run(r)) : (queue = queue.then(() => run(r))));
+  return (r) => (r.method === 'interrupt' || PARALLEL_METHODS.has(r.method) ? Promise.resolve().then(() => run(r)) : (queue = queue.then(() => run(r))));
 }
 
 /** New database over an existing file: the save dialog already asked to replace it (as Save As). Never under another BaseCraft
@@ -128,6 +128,7 @@ function replaceExisting(path: string): void {
 export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
   let s: Session;
   setBusyRetry(o.shared.updateRetries, o.shared.updateRetryMs);
+  if (o.fastSync) setTestSynchronous('OFF');
   try {
     if (o.create) { replaceExisting(o.path); createBaseFile(o.path, o.appVersion, o.sortOrder); }
     else checkBaseFile(o.path);
@@ -146,7 +147,7 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     });
   } catch (e) {
     // a base saved for runtime that needs an upgrade: the way back is the original .basecraft, not "open it with BaseCraft"
-    const err = bcError(e);
+    const err = bcError(e, o.path);
     if (err.message === 'bc:needsDesigner' && o.path.toLowerCase().endsWith(RUNTIME_EXTENSION)) throw new Error('bc:needsDesignerRuntime');
     throw err;
   }
@@ -160,6 +161,21 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     await new Promise((r) => setImmediate(r));
   };
   const tick = (done: number, total: number) => progress({ done, total });
+  // an export that Cancel (interrupt with its id) stopped: its next tick throws, the writer removes its temporary file and keeps the old one
+  const cancelled = new Set<string>();
+  const jobTick = (job: string | undefined, path: string, maxBytes?: number): typeof tick => {
+    if (job === undefined) return capped(tick, path, maxBytes);
+    const stop = () => { if (cancelled.has(job)) throw new Error('bc:exportCancelled'); };
+    return async (done, total) => {
+      stop();
+      emit({ event: 'exportProgress', job, done, total });
+      await new Promise((r) => setImmediate(r));
+      stop();
+    };
+  };
+  const asJob = async <T>(job: string | undefined, run: () => Promise<T>): Promise<T> => {
+    try { if (job !== undefined && cancelled.has(job)) throw new Error('bc:exportCancelled'); return await run(); } finally { if (job !== undefined) cancelled.delete(job); }
+  };
   const capped = (t: typeof tick, path: string, maxBytes?: number): typeof tick => maxBytes === undefined ? t : async (done, total) => {
     await t(done, total);
     const dir = nodePath.dirname(path);
@@ -168,14 +184,20 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     if (n > maxBytes) throw new Error('bc:webRefused|tooMany');
   };
   const own: Target = {
-    importRun: (path: string, plan: ImportPlan, texts: ImportTexts) => s.importRun(path, plan, texts, tick),
-    importExcelRun: (path: string, sheet: string, hasHeader: boolean, plan: ImportPlan, texts: ImportTexts) => s.importExcelRun(path, sheet, hasHeader, plan, texts, tick),
+    // the copy of objects reports where it is (its loops do not yield, the event is sent at once)
+    objectsCopyFrom: (file: string, sel: Parameters<Session['objectsCopyFrom']>[1], opts: Parameters<Session['objectsCopyFrom']>[2]) => s.objectsCopyFrom(file, sel, opts, (done, total, label) => emit({ event: 'importProgress', done, total, ...(label ? { label } : {}) })),
+    // an action query reports its rows to the status bar (its Cancel is Stop)
+    runAction: (ref: Parameters<Session['runAction']>[0], params: Parameters<Session['runAction']>[1], opts: Parameters<Session['runAction']>[2], job?: string) => asJob(job, () => s.runAction(ref, params, opts, job === undefined ? undefined : jobTick(job, ''))),
+    // `job`: Cancel (interrupt with its id) stops the import at its next progress tick: the transaction rolls back, the base stays as it was
+    importRun: (path: string, plan: ImportPlan, texts: ImportTexts, job?: string) => asJob(job, () => s.importRun(path, plan, texts, jobTick(job, path))),
+    importExcelRun: (path: string, sheet: string, hasHeader: boolean, plan: ImportPlan, texts: ImportTexts, job?: string) => asJob(job, () => s.importExcelRun(path, sheet, hasHeader, plan, texts, jobTick(job, path))),
     // `maxBytes` (the web): the folder of the file holds more than that after a page: the writer stops (its temporary file goes) with bc:webRefused|tooMany
-    exportText: (src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean }, maxBytes?: number) => s.exportText(src, spec, path, texts, capped(tick, path, maxBytes)),
-    exportExcel: (src: ExportSource, path: string, sheet: string, maxBytes?: number) => s.exportExcel(src, path, sheet, capped(tick, path, maxBytes)),
-    exportMarkup: (src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean }, maxBytes?: number) => s.exportMarkup(src, format, name, path, texts, capped(tick, path, maxBytes)),
+    exportText: (src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean; keepNumbers?: boolean }, maxBytes?: number, job?: string) => asJob(job, () => s.exportText(src, spec, path, texts, jobTick(job, path, maxBytes))),
+    exportExcel: (src: ExportSource, path: string, sheet: string, maxBytes?: number, job?: string) => asJob(job, () => s.exportExcel(src, path, sheet, jobTick(job, path, maxBytes))),
+    exportMarkup: (src: ExportSource, format: 'xml' | 'html' | 'rtf' | 'dbf', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean }, maxBytes?: number, job?: string) => asJob(job, () => s.exportMarkup(src, format, name, path, texts, jobTick(job, path, maxBytes))),
+    exportToServer: (src: ExportSource, req: ServerExportRequest, job?: string) => asJob(job, () => s.exportToServer(src, req, jobTick(job, '', undefined))),
     migrateToServer: (req: MigrateRequest) => s.migrateToServer(req, progress),
-    importServerTables: (kind: ServerKind, params: unknown, names: string[]) => s.importServerTables(kind, params, names, progress),
+    importServerTables: (kind: ServerKind, params: unknown, names: string[], _tick: undefined, texts: ImportTexts) => s.importServerTables(kind, params, names, progress, texts),
     inspectAccessImport: (path: string): AccessImportInfo => {
       const info = s.inspectAccessImport(path);
       if (info.relinkable === 0) return info;
@@ -186,7 +208,7 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
       return { ...info, backEnds };
     },
     unlockAccess: (path: string, password: string, picked: boolean) => { const ok = s.unlockAccess(path, password, picked); if (ok) passwords.set(fileKey(path), password); return ok; },
-    interrupt: (...a: unknown[]) => { stopped = true; return (s.interrupt as (...x: unknown[]) => unknown)(...a); },
+    interrupt: (...a: unknown[]) => { if (typeof a[0] === 'string') { cancelled.add(a[0]); return true; } stopped = true; return (s.interrupt as (...x: unknown[]) => unknown)(...a); },
     // Same positions as the session's method: the third one (the tick) is the host's own. `relink`: true (link them) or a plan (BackEndPlan).
     importAccessTables: async (path: string, remotes: string[], _tick: undefined, structure?: AccessStructureSource, keepDir?: string, script?: string, queries?: boolean, designs?: boolean, relink?: boolean | BackEndPlan, macros?: boolean) => {
       const plan = typeof relink === 'object' ? relink : undefined;

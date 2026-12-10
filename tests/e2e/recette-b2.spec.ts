@@ -43,8 +43,8 @@ async function instantForm(page: Page, source: string, name: string) {
   await page.getByTestId('modal-btn-ok').click();
   await page.getByTestId(`nav-item-form-${source}`).click({ button: 'right' });
   await page.getByTestId('nav-menu-rename').click();
-  await page.getByTestId('modal-input').fill(name);
-  await page.getByTestId('modal-btn-ok').click();
+  await page.getByTestId('nav-rename').fill(name);
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId(`nav-item-form-${name}`)).toBeVisible();
 }
 async function design(page: Page, kind: 'form' | 'report', name: string) {
@@ -129,7 +129,7 @@ test('recette B2: an embedded On Click opening a form through [Formulaires]!, a 
     await vis(page, 'sheet-tab-event').click();
     await vis(page, 'prop-OnClick-build').click();
     await page.getByTestId('choose-macro').click();   // an empty event asks which builder (D2 R11)
-    const onClickTab = `doc-tab-macro-FClients : cmdCommandes : ${fr.prop.OnClick}`;
+    const onClickTab = `doc-tab-macro-FClients\u00a0: cmdCommandes\u00a0: ${fr.prop.OnClick}`;
     await expect(page.getByTestId(onClickTab)).toHaveAttribute('aria-selected', 'true');
     await vis(page, 'macro-add-root').fill(fr.macro.action.OpenForm);
     await expect(vis(page, 'macro-item-0')).toContainText(fr.macro.action.OpenForm);
@@ -149,7 +149,7 @@ test('recette B2: an embedded On Click opening a form through [Formulaires]!, a 
     await vis(page, 'sheet-tab-event').click();
     await vis(page, 'prop-BeforeUpdate-build').click();
     await page.getByTestId('choose-macro').click();   // an empty event asks which builder (D2 R11)
-    const beforeUpdateTab = `doc-tab-macro-FCommandes : ${fr.tabs.kind.form} : ${fr.prop.BeforeUpdate}`;
+    const beforeUpdateTab = `doc-tab-macro-FCommandes\u00a0: ${fr.tabs.kind.form}\u00a0: ${fr.prop.BeforeUpdate}`;
     await expect(page.getByTestId(beforeUpdateTab)).toHaveAttribute('aria-selected', 'true');
     await add(page, 'root', 'block-if');
     await vis(page, 'macro-if-0-0').fill('[Montant]>1000');
@@ -196,7 +196,7 @@ test('recette B2: an embedded On Click opening a form through [Formulaires]!, a 
     await vis(page, 'sheet-tab-event').click();
     await vis(page, 'prop-OnFormat-build').click();
     await page.getByTestId('choose-macro').click();   // an empty event asks which builder (D2 R11)
-    const onFormatTab = page.locator(`[data-testid^="doc-tab-macro-${REPORT} : "][data-testid$=" : ${fr.prop.OnFormat}"]`);
+    const onFormatTab = page.locator(`[data-testid^="doc-tab-macro-${REPORT}\u00a0: "][data-testid$="\u00a0: ${fr.prop.OnFormat}"]`);
     await expect(onFormatTab).toHaveAttribute('aria-selected', 'true');
     await add(page, 'root', 'block-if');
     await vis(page, 'macro-if-0-0').fill('[Montant]<1');

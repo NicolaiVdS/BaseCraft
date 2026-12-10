@@ -5,6 +5,7 @@ import { memberRoot } from './expr/members';
 import { parseCanonical, serialize } from './expr/parser';
 import { isValidObjectName, sameName } from './field-types';
 import { actionDef } from './macro/catalog';
+import { ACTION_ALIASES } from './macro/action-aliases';
 import { validateMacro, type MacroDef, type MacroItem } from './macro/model';
 import { parsePythonCall } from './python/call-text';
 
@@ -42,6 +43,7 @@ const raw = (to: string): Col => ({ to, t: 'raw' });
 const txt = (to: string): Col => ({ to, t: 'text' });
 const ex = (to: string): Col => ({ to, t: 'expr' });
 const wh = (to: string): Col => ({ to, t: 'where' });
+const num = (to: string): Col => ({ to, t: 'num' });
 const bl = (to: string, def?: string): Col => ({ to, t: 'bool', def });
 const en = (to: string, map: Record<string, string>, def?: string): Col => ({ to, map, def });
 const drop = (...ok: string[]): Col => ({ ok });   // '' (not set) is always Access's default too
@@ -68,6 +70,7 @@ export const MACRO_MAP = new Map<string, { to: string; cols: Col[] }>([
     { to: 'OutputFormat', t: 'pdf', def: 'PDFFormat(*.pdf)' }, txt('To'), txt('Cc'), txt('Bcc'), txt('Subject'), txt('MessageText'),
     { note: 'SendObject.EditMessage', quiet: ['-1', '1', 'yes', 'Yes', 'true', 'True'] }, { note: 'SendObject.TemplateFile', quiet: [] }] }]),
   ['GoToControl', { to: 'GoToControl', cols: [txt('ControlName')] }],
+  ['GoToPage', { to: 'GoToPage', cols: [num('PageNumber'), num('Right'), num('Down')] }],
   ['GoToRecord', { to: 'GoToRecord', cols: [en('ObjectType', { '-1': '', 2: 'form' }, '-1'), raw('ObjectName'),
     en('Record', { 0: 'previous', 1: 'next', 2: 'first', 3: 'last', 4: 'goTo', 5: 'new' }, '1'), { to: 'Offset', t: 'num' }] }],
   ['SearchForRecord', { to: 'SearchForRecord', cols: [en('ObjectType', { '-1': '', 2: 'form' }, '-1'), raw('ObjectName'),
@@ -94,7 +97,37 @@ export const MACRO_MAP = new Map<string, { to: string; cols: Col[] }>([
   ['SetValue', { to: 'SetValue', cols: [{ to: 'Item', t: 'ref' }, ex('Expression')] }],
   ['SetWarnings', { to: 'SetWarnings', cols: [bl('WarningsOn', 'no')] }],
   ['ApplyFilter', { to: 'ApplyFilter', cols: [drop(), wh('WhereCondition'), drop()] }],
+  // macros-01: the text names of Access's own actions (measured with LoadFromText), arguments in DoCmd's order
+  ['Maximize', { to: 'MaximizeWindow', cols: none }], ['Minimize', { to: 'MinimizeWindow', cols: none }], ['Restore', { to: 'RestoreWindow', cols: none }],
+  ['MoveSize', { to: 'MoveAndSizeWindow', cols: [txt('Right'), txt('Down'), txt('Width'), txt('Height')] }],
+  ['Hourglass', { to: 'DisplayHourglassPointer', cols: [bl('HourglassOn', 'yes')] }],
+  ['Echo', { to: 'Echo', cols: [bl('EchoOn', 'yes'), txt('StatusBarText')] }],
+  ['FindNext', { to: 'FindNextRecord', cols: none }], ['SingleStep', { to: 'SingleStep', cols: none }],
+  ['SetFilter', { to: 'SetFilter', cols: [drop(), wh('WhereCondition'), txt('ControlName')] }],
+  ['SetOrderBy', { to: 'SetOrderBy', cols: [txt('OrderBy'), txt('ControlName')] }],
+  ['Save', { to: 'SaveObject', cols: [en('ObjectType', OBJECT_TYPE, '-1'), raw('ObjectName')] }],
+  ['DeleteObject', { to: 'DeleteObject', cols: [en('ObjectType', OBJECT_TYPE, '-1'), raw('ObjectName')] }],
+  ['Rename', { to: 'RenameObject', cols: [txt('NewName'), en('ObjectType', OBJECT_TYPE, '-1'), raw('OldName')] }],
+  ['CopyObject', { to: 'CopyObject', cols: [txt('DestinationDatabase'), txt('NewName'), en('SourceObjectType', OBJECT_TYPE, '-1'), raw('SourceObjectName')] }],
+  ['SelectObject', { to: 'SelectObject', cols: [en('ObjectType', { 0: 'table', 1: 'query', 2: 'form', 3: 'report', 4: 'macro' }, '0'), raw('ObjectName'), bl('InDatabaseWindow', 'no')] }],
+  ['RepaintObject', { to: 'RepaintObject', cols: [en('ObjectType', OBJECT_TYPE, '-1'), raw('ObjectName')] }],
+  ['PrintOut', { to: 'PrintOut', cols: [en('PrintRange', { 0: 'all', 1: 'selection', 2: 'pages' }, '0'), num('PageFrom'), num('PageTo'), en('PrintQuality', { 0: 'high', 1: 'medium', 2: 'low', 3: 'draft' }, '0'), num('Copies'), bl('CollateCopies', 'yes')] }],
+  ['NavigateTo', { to: 'NavigateTo', cols: [txt('Category'), txt('Group')] }],
+  ['SetDisplayedCategories', { to: 'SetDisplayedCategories', cols: [bl('Show', 'yes'), txt('Category')] }],
+  ['LockNavigationPane', { to: 'LockNavigationPane', cols: [bl('Lock', 'no')] }],
+  ['OpenModule', { to: 'OpenModule', cols: [txt('ModuleName'), txt('ProcedureName')] }],
+  // TransferSpreadsheet: only an export (0 import, 2 link stay comments) to a workbook; the field names are always written
+  ['TransferSpreadsheet', { to: 'ImportExportSpreadsheet', cols: [en('TransferType', { 0: 'import', 1: 'export' }, '0'), en('SpreadsheetType', { 8: 'excel', 10: 'excel' }), txt('TableName'), txt('FileName'),
+    bl('HasFieldNames', 'no'), drop()] }],   // 2 (link) stays a comment; a Range is not carried
+  // TransferText: delimited text only (0 import, 2 export; fixed width, HTML and links stay comments); HTML table name and code page must be empty
+  ['TransferText', { to: 'ImportExportText', cols: [en('TransferType', { 0: 'import', 2: 'export' }, '0'), txt('SpecificationName'), txt('TableName'), txt('FileName'), bl('HasFieldNames', 'no'), drop(), drop()] }],
+  ['RunSavedImportExport', { to: 'RunSavedImportExport', cols: [txt('SavedImportExportName')] }],
 ]);
+// the designer's and XML's names for the same actions (Access writes Maximize in its text and MaximizeWindow in its XML)
+for (const [alias, ours] of Object.entries(ACTION_ALIASES)) {
+  const entry = MACRO_MAP.get(alias) ?? MACRO_MAP.get(ours);
+  if (entry) { if (!MACRO_MAP.has(alias)) MACRO_MAP.set(alias, entry); if (!MACRO_MAP.has(ours)) MACRO_MAP.set(ours, entry); }
+}
 /** The Access action names the table maps (RunCommand apart). */
 export const ACCESS_ACTION_NAMES: string[] = [...MACRO_MAP.keys()];
 
@@ -103,7 +136,9 @@ const COMMANDS = new Map<string, { action: string; args?: Record<string, string>
   ['97', { action: 'SaveRecord' }], ['292', { action: 'UndoRecord' }], ['223', { action: 'DeleteRecord' }],
   ['50', { action: 'RunMenuCommand', args: { Command: 'selectRecord' } }], ['190', { action: 'RunMenuCommand', args: { Command: 'copy' } }],
   ['191', { action: 'RunMenuCommand', args: { Command: 'paste' } }], ['340', { action: 'RunMenuCommand', args: { Command: 'print' } }], ['590', { action: 'RunMenuCommand', args: { Command: 'printSelection' } }],
-  ['28', { action: 'GoToRecord', args: { Record: 'new' } }], ['58', { action: 'CloseWindow' }], ['186', { action: 'CloseWindow' }]]);
+  ['28', { action: 'GoToRecord', args: { Record: 'new' } }], ['65', { action: 'GoToRecord', args: { Record: 'next' } }], ['66', { action: 'GoToRecord', args: { Record: 'previous' } }],
+  ['67', { action: 'GoToRecord', args: { Record: 'first' } }], ['68', { action: 'GoToRecord', args: { Record: 'last' } }],
+  ['144', { action: 'RemoveFilterSort' }], ['341', { action: 'FindNextRecord' }], ['54', { action: 'PrintPreview' }], ['58', { action: 'CloseWindow' }], ['186', { action: 'CloseWindow' }]]);
 
 // The canonical form of an Access expression, as E4 does for a control source; undefined when it does not read.
 // Access writes the members of MacroError / TempVars / LocalVars with a dot (or none: MacroError alone is its Number); BaseCraft's form is `[Root]![X]`.
@@ -132,7 +167,7 @@ function formScreenOk(n: unknown, plain: boolean): boolean {
   }
   return Object.values(n).every((x) => formScreenOk(x, plain));
 }
-const canon = (s: string, plain = false): string | undefined => { try { const e = parseCanonical(bang(s)); return formScreenOk(e, plain) ? serialize(e) : undefined; } catch { return undefined; } };
+export const canon = (s: string, plain = false): string | undefined => { try { const e = parseCanonical(bang(s)); return formScreenOk(e, plain) ? serialize(e) : undefined; } catch { return undefined; } };
 const YES = ['yes', '-1', '1', 'true'], NO = ['no', '0', 'false'];
 
 // One argument value; undefined: not convertible; null: nothing to set.
@@ -250,7 +285,7 @@ const childItems = (i: MacroItem): MacroItem[] => (i.k === 'group' || i.k === 's
 function refOf(action: string, args: Record<string, string>, name: string): MacroRefKind | undefined {
   if (args[name] === '' || args[name].startsWith('=')) return undefined;
   const type = actionDef(action)?.args.find((a) => a.name === name)?.type;
-  if (type === 'objectName') return Object.hasOwn(OBJECT_KIND, args.ObjectType ?? '') ? OBJECT_KIND[args.ObjectType] : undefined;
+  if (type === 'objectName') { const t = args.ObjectType ?? args.SourceObjectType ?? ''; return Object.hasOwn(OBJECT_KIND, t) ? OBJECT_KIND[t] : undefined; }
   if (action === 'OnError') return name === 'MacroName' && args.GoTo === 'macroName' ? 'macro' : undefined;
   return type && Object.hasOwn(REF_KIND, type) ? REF_KIND[type] : undefined;
 }

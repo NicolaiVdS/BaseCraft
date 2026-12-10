@@ -151,7 +151,8 @@ test('F5: eight new chart types, sample then data, format rows per type, PDF, da
     await page.getByTestId('nav-item-form-Fiche').dblclick();
     await expect(page.getByTestId('form-run')).toBeVisible();
     const of = (n: number) => page.getByTestId(`form-ctl-Graphique${n}`).filter({ visible: true }).locator('svg').first();
-    for (const n of [1, 2]) for (const name of ['Dupont', 'Durand', 'Martin']) await expect(of(n)).toContainText(name);
+    // a small ring writes its percents only (the names are in its legend when it fits, else in the tooltip): one share per client
+    for (const n of [1, 2]) await expect.poll(async () => ((await of(n).textContent()) ?? '').match(/\d+%/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
     for (const name of ['Payée', 'Ouverte']) await expect(of(3)).toContainText(name);
     await expect.poll(() => of(4).locator('path[fill^="#"]').count()).toBeGreaterThanOrEqual(6);
     await expect.poll(() => of(5).locator('path[fill^="#"]').count()).toBeGreaterThanOrEqual(6);
@@ -165,8 +166,8 @@ test('F5: eight new chart types, sample then data, format rows per type, PDF, da
     // 5. Mode sombre : texte lisible partout, la base transparente de la cascade ne se voit pas
     await mode(page, 'dark');
     const text = chartPalette(DEFAULT_THEME, 'dark').text.toLowerCase();
-    for (let n = 1; n <= 8; n++) {   // l'entonnoir écrit dans les étages : noir ou blanc selon le contraste, jamais le texte du thème
-      const ok = n === 3 ? [text, '#000000', '#ffffff'] : [text];
+    for (let n = 1; n <= 8; n++) {   // l'entonnoir et les petits anneaux écrivent dans les parts : noir ou blanc selon le contraste, jamais le texte du thème
+      const ok = n <= 3 ? [text, '#000000', '#ffffff'] : [text];
       await expect.poll(async () => ok.includes((await of(n).locator('text').first().getAttribute('fill'))?.toLowerCase() ?? ''), `texte du graphique ${n}`).toBe(true);
     }
     const dark = DEFAULT_THEME.colors.dark;

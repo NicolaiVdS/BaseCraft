@@ -18,7 +18,7 @@ export const BACKEND_WARN_BYTES = 1024 * 1024 * 1024;
 /** Beyond this (a Buffer's limit) it is not read: its tables are reported. */
 export const BACKEND_MAX_BYTES = 2 * 1024 * 1024 * 1024 - 1;
 const sizeOf = (f: string): number => { try { return fs.statSync(f).size; } catch { return 0; } };
-import { accessLinkedTables, isAttachmentTable, key, resolveBackEnd, type AccessLinkedTable } from './access-links';
+import { accessLinkedTables, isAttachmentTable, key, onAnotherComputer, resolveBackEnd, type AccessLinkedTable } from './access-links';
 
 type AccessLink = Extract<AccessLinkedTable, { kind: 'access' }>;
 const baseName = (p: string) => p.split(/[\\/]/).pop()!;
@@ -38,7 +38,7 @@ export const takeBackEndPlan = (): PlanDeps | undefined => { const p = pending; 
 
 /** The linked tables pointing to a file the user located take the located path. */
 export const withLocated = (linked: AccessLinkedTable[], located: Record<string, string> = {}): AccessLinkedTable[] =>
-  linked.map((t) => (t.kind === 'access' && Object.hasOwn(located, t.database) ? { ...t, database: located[t.database]! } : t));
+  linked.map((t) => (t.kind === 'access' && Object.hasOwn(located, t.database) ? { ...t, database: located[t.database]!, followed: true as const } : t));
 
 /** The back-ends the front-end `importedFile` (its reader `front`) points to, for the wizard: found, or not. `probe` opens a found file
  *  (it throws bc:linkUnavailable|needsPassword|<path> when its password is not known, which sends the password prompt). */
@@ -50,7 +50,7 @@ export function backEndInfo(front: MDBReader, importedFile: string, probe: (file
     if (!g) {
       const file = resolveBackEnd(t.database, importedFile, exists);
       if (file !== null && key(file) === self) continue; // the file itself: reported as sameFile by the import
-      g = { stored: t.database, name: baseName(t.database), tables: 0, ...(file !== null ? { path: file } : {}), ...(file !== null && sizeOf(file) > BACKEND_WARN_BYTES ? { large: true as const } : {}) };
+      g = { stored: t.database, name: baseName(t.database), tables: 0, ...(file !== null ? { path: file } : {}), ...(file === null && onAnotherComputer(t.database, importedFile) ? { remote: true as const } : {}), ...(file !== null && sizeOf(file) > BACKEND_WARN_BYTES ? { large: true as const } : {}) };
       out.set(t.database, g);
       if (file !== null) { try { probe(file); } catch (e) { if (stateOf(e) === 'needsPassword') throw e; } } // unreadable otherwise: said by the import
     }
@@ -75,7 +75,7 @@ export async function loadBackEnds(linked: AccessLinkedTable[], importedFile: st
   const self = key(importedFile);
   for (const t of linked) {
     if (t.kind === 'other') { skip(t.name, 'otherSource'); continue; }
-    if (!where.has(t.database)) where.set(t.database, resolveBackEnd(t.database, importedFile, exists));
+    if (!where.has(t.database)) where.set(t.database, resolveBackEnd(t.database, importedFile, exists, t.followed === true));
     const file = where.get(t.database)!;
     if (file === null) { skip(t.name, 'fileMissing'); continue; }
     if (key(file) === self) { skip(t.name, 'sameFile'); continue; }
@@ -97,7 +97,7 @@ export async function loadBackEnds(linked: AccessLinkedTable[], importedFile: st
       try { tables = readFileStructure(r, fs.readFileSync(file), plan.passwordOf?.(file)); } catch { tables = undefined; } // as a file without structure
       if (tables) structure = { manifest: { format: 1, accessVersion: '', source: baseName(file), objects: [], errors: [] }, tables };
     }
-    const offered = inspectAccess(r).filter((t) => !isAttachmentTable(t.name));
+    const offered = inspectAccess(r, { files: true }).filter((t) => !isAttachmentTable(t.name));
     const out: BackEndTable[] = [];
     const relations = new Map<string, string>();
     const bound = new Set<string>();

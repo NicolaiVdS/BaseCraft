@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette de l'étape A (spec, section 7) : une base neuve, tout par l'interface (région fr-FR) — trois tables en Création (NuméroAuto,
 // Monétaire, Texte long) dont les produits importés d'Excel, deux relations avec intégrité, saisie maître/détail dans un formulaire
 // instantané avec sous-formulaire, une requête paramétrée, l'état de factures regroupé par client en PDF avec des totaux exacts,
@@ -27,7 +28,7 @@ const tables = (page: Page) => page.evaluate(() => (window as unknown as Win).ba
 /** Spaces compared loosely: ICU's group/currency separators (U+202F, U+00A0) may be substituted for a face (C12). */
 const loose = (s: string) => s.replace(/\s/gu, ' ');
 const money = (n: number) => loose(formatValue(num(n), 'currency', { locale: 'fr-FR', lang: 'fr' }));
-const done = (rows: number) => (rows === 1 ? fr.exchange.done_one : fr.exchange.done_other).replace('{{count}}', String(rows));
+const done = (rows: number) => (rows === 1 ? fr.exchange.done_one : fr.exchange.done_other).replace('{{formatted}}', String(rows));
 
 async function drag(page: Page, from: Locator, to: Locator) {
   const a = (await from.boundingBox())!, b = (await to.boundingBox())!;
@@ -301,7 +302,7 @@ test('recette A: from a new base to a compacted, reopened one, through the inter
     expect([1, 2, 3].map((r) => ws.row(r))).toEqual([['Nom', 'Quantité', 'Ville'], ...lyon]);
 
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importText').click();
+    await clickDataSource(page, 'cmd-importText');
     await expect(page.getByTestId('import-dest-new')).toBeChecked();
     await page.getByTestId('import-browse').click();
     await expect(page.getByTestId('import-path')).toHaveValue(csvOut);

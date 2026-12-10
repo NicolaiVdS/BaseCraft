@@ -81,10 +81,17 @@ test('design, save with prompt, reopen, lossy change asks confirmation', async (
     await expect(page.getByTestId('modal')).toContainText(fr.designer.lossy_one.replace('{{count}}', '1'));
     // the save is in flight: nothing can be edited (an edit typed now would be lost)
     for (const id of ['design-row-0-name', 'design-row-0-type', 'design-row-2-name', 'prop-caption']) await expect(page.getByTestId(id)).toBeDisabled();
+    // the question lists the first values and what they become
+    await expect(page.getByTestId('modal')).toContainText(fr.designer.lossyItem.replace('{{field}}', 'Nom').replace('{{row}}', '1').replace('{{from}}', 'Dupont').replace('{{to}}', fr.designer.lossyEmpty));
     await page.getByTestId('modal-btn-yes').click();
+    // what was lost is kept in a Convert Errors table, and said
+    await expect(page.getByTestId('modal')).toContainText(fr.designer.convertErrorsDone.replace('{{count}}', '1').replace('{{table}}', fr.designer.convert.table));
+    await page.getByTestId('modal-btn-ok').click();
     await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect(page.getByTestId('doc-tab-Clients')).not.toContainText('•');
     await expect(page.getByTestId('design-row-0-name')).toBeEnabled();
+    await expect(page.getByTestId(`nav-item-${fr.designer.convert.table}`)).toBeVisible();
+    expect(await page.evaluate(() => (window as any).basecraft.rows.page('Erreurs de conversion', { offset: 0, limit: 10 }))).toMatchObject({ rows: [{ values: [fr.designer.convert.why.unreadable, 'Nom', 1, 'Dupont'] }] });
     expect(await page.evaluate(() => (window as any).basecraft.tables.design('Clients'))).toMatchObject({
       fields: [{ name: 'Nom', props: { type: 'number' } }, { name: 'Solde', props: { type: 'currency' } }],
     });

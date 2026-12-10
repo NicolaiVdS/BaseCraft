@@ -10,7 +10,7 @@ import { CROSS_ROWS, CROSS_TABLE, type CrossCase } from '../../shared/expr/cross
 import { evaluate, fromStored, truthy } from '../../shared/expr/evaluate';
 import { fromSerial, infoOf } from '../../shared/expr/library';
 import { parseCanonical } from '../../shared/expr/parser';
-import { compileSql, compileValue, decodeValue, type SqlCompileCtx } from '../../shared/expr/sql';
+import { compileSql, compileValue, decodeValue, listScope, type SqlCompileCtx } from '../../shared/expr/sql';
 import { sameName } from '../../shared/field-types';
 import { bindQuery, type QueryCatalog } from '../../shared/query/bind';
 import { parseSql } from '../../shared/query/sql-parser';
@@ -112,5 +112,5 @@ export const sqliteQuery = (sql: string): unknown[][] => {
   const c = compileSelect(bindQuery(parseSql(sql), catalog), {}, { locale: LOCALE });
   const stmt = authorizedPrepare(base, c.sql);
   stmt.setReturnArrays(true);
-  return (stmt.all(...c.params) as unknown as unknown[][]).map((r) => (c.hasRowid ? r.slice(1) : r));
+  return (listScope(() => stmt.all(...c.params)) as unknown as unknown[][]).map((r) => (c.hasRowid ? r.slice(1) : r));
 };

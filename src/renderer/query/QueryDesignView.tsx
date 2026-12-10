@@ -13,6 +13,7 @@ import { ExprSyntaxError, type ExprErrorCode, type Span } from '../../shared/exp
 import type { DisplayContext } from '../../shared/expr/localize';
 import { refinedCode } from '../../shared/expr/user-functions';
 import { exprErrorText } from '../expr/error-text';
+import type { MultiColumn } from '../../shared/multi-values';
 import { sameName } from '../../shared/field-types';
 import { localeInfo } from '../../shared/locale-format';
 import { isSelectBody, type ParamDecl, type Query } from '../../shared/query/ast';
@@ -21,8 +22,9 @@ import { printSql } from '../../shared/query/print';
 import { fromQbe, oneLine, toQbe, type IsField, type QbeDesign, type QbeKind } from '../../shared/query/qbe';
 import { parseSql } from '../../shared/query/sql-parser';
 import { api } from '../bridge';
-import { autoLayout, rowFor, type Point } from '../relations/relations-layout';
+import { BOX_W, autoLayout, rowFor, type Point } from '../relations/relations-layout';
 import type { DocViewProps } from '../shell/DocumentTabs';
+import { useSaveGate } from '../shell/save-gate';
 import { ZoomBox } from '../datasheet/ZoomBox';
 import type { AppDispatch, NavMenuContext } from '../shell/nav-menu';
 import { NavMenu } from '../shell/NavMenu';
@@ -34,8 +36,9 @@ import { nameErrorKey } from '../shell/NavPane';
 import { MODAL_SCOPE, commandEnabledNow, modeGuard, registerCommandStates, registerCommands, registerModeGuard, runCommand, type CommandId } from '../shell/ribbon-model';
 import { currentUi } from '../shell/startup';
 import { Splitter } from '../shell/Splitter';
+import { initHistory, stepHistory, type History } from './query-history';
 import { SPLIT_DEFAULT, loadRatio, pxToRatio, ratioToPx, saveRatio } from '../shell/splitter-model';
-import { unsavedDesignSave, unsavedRunSql } from './unsaved-run';
+import { runKept, unsavedDesignSave, unsavedRunSql } from './unsaved-run';
 import { JoinDialog } from './JoinDialog';
 import { QbeGrid } from './QbeGrid';
 import { designProblem, editable, pruneInvalid, emptyQbe, fieldEntry, joinKey, outputAll, qbeReducer, type GridColumn, type QbeAction } from './qbe-edit';
@@ -68,9 +71,20 @@ async function passThroughNames(names: string[]): Promise<string[]> {
  *  names the refusal). */
 async function readFields(name: string, tables: string[], passThroughs: string[]): Promise<Fields> {
   try {
-    if (tables.some((n) => sameName(n, name))) return (await api.tables.design(name)).fields.map((f) => ({ name: f.name, key: !!f.props.primaryKey, join: joinKey(f.props) }));
+    if (tables.some((n) => sameName(n, name))) {
+      const d = await api.tables.design(name);
+      const out: Fields = d.fields.map((f) => ({ name: f.name, key: !!f.props.primaryKey, join: joinKey(f.props), type: f.props.type }));
+      // a multivalued field (an imported Access field) is drawn where it was, with its `.Value` under it, as the field list of Access shows them
+      const multi = Array.isArray(d.extra?.multiColumns) ? d.extra!.multiColumns as MultiColumn[] : [];
+      for (const m of multi) {
+        if (out.some((f) => sameName(f.name, m.field))) continue;   // a field of that name has come since: it is the table's
+        const at = m.after === null ? -1 : out.findIndex((f) => sameName(f.name, m.after!));
+        out.splice(at < 0 ? out.length : at + 1, 0, { name: m.field, key: false }, { name: `${m.field}.Value`, key: false });
+      }
+      return out;
+    }
     if (passThroughs.some((n) => sameName(n, name))) return [];
-    return (await api.sources.describe({ kind: 'query', name })).fields.map((f) => ({ name: f.name, key: false, ...(f.props && { join: joinKey(f.props) }) }));
+    return (await api.sources.describe({ kind: 'query', name })).fields.map((f) => ({ name: f.name, key: false, ...(f.props && { join: joinKey(f.props), type: f.props.type }) }));
   } catch {
     return []; // a missing source: its box is empty, saving or running the query names it
   }
@@ -118,19 +132,20 @@ const isFieldOf = (fields: Map<string, Fields>): IsField => (source, field) => {
 /** `epoch`: bumped when criteria rows are inserted or deleted, the grid remounts (a cell's pending text never lands on
  *  another row). */
 interface Model { design: QbeDesign; positions: Record<string, Point>; invalid: Record<string, string>; dirty: boolean; epoch: number }
-type ModelAction = QbeAction | { type: 'load'; model: Model } | { type: 'move'; alias: string; p: Point; dirty: boolean }
-  | { type: 'place'; positions: Record<string, Point> } | { type: 'invalid'; key: string; code: string | null } | { type: 'clean' }
+type ModelAction = QbeAction | { type: 'load'; model: Model; fresh?: true } | { type: 'undo' } | { type: 'redo' } | { type: 'move'; alias: string; p: Point; dirty: boolean }
+  | { type: 'place'; positions: Record<string, Point> } | { type: 'invalid'; key: string; code: string | null } | { type: 'clean'; saved: Model }
   | { type: 'touch' } /* edited outside the grid (SQL view, description) */;
 
 const emptyModel = (design: QbeDesign = emptyQbe(), positions: Record<string, Point> = {}): Model => ({ design, positions, invalid: {}, dirty: false, epoch: 0 });
 const aliasOf = (t: { name: string; alias?: string }) => t.alias ?? t.name;
 
-function modelReducer(m: Model, a: ModelAction): Model {
+export function modelReducer(m: Model, a: ModelAction): Model {
   switch (a.type) {
     case 'load': return a.model;
+    case 'undo': case 'redo': return m;   // the history (query-history.ts) answers these before this reducer
     case 'move': return { ...m, positions: { ...m.positions, [a.alias]: a.p }, dirty: m.dirty || a.dirty };
     case 'place': return { ...m, positions: a.positions };
-    case 'clean': return { ...m, dirty: false };
+    case 'clean': return m.design === a.saved.design && m.positions === a.saved.positions ? { ...m, dirty: false } : m;   // changed while it was being written: still to be saved
     case 'touch': return { ...m, dirty: true };
     case 'invalid': {
       const invalid = { ...m.invalid };
@@ -151,6 +166,7 @@ function modelReducer(m: Model, a: ModelAction): Model {
   }
 }
 
+const historyReducer = (h: History<Model>, a: ModelAction): History<Model> => stepHistory(h, a, modelReducer);
 /** The grid as SQL text, or the reason it cannot be saved (a `bc:invalidQuery|…` error, shown by useErrorDialog). */
 function gridSql(m: Model, isField: IsField): { sql: string; q: Query } | { error: Error } {
   const problem = designProblem(m.design);
@@ -188,12 +204,17 @@ function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable
   const fieldsOf = (name: string): Fields => fieldsIn(catalog.fields, name);
   const boxes: PaneBox[] = d.tables.map((x) => ({ alias: aliasOf(x), fields: fieldsOf(x.name) }));
 
+  const dropAt = useRef<Point[]>([]);   // where objects of the Navigation Pane were dropped: their boxes go there, one beside the other
   // New boxes take a free place; the fields of new sources (and of an Append's target) are read.
   useEffect(() => {
     const aliases = d.tables.map(aliasOf);
-    if (aliases.some((a) => !model.positions[a])) {
+    const fresh = aliases.filter((a) => !model.positions[a]);
+    if (fresh.length) {
       const size = { w: pane.current?.clientWidth || 800, h: pane.current?.clientHeight || 300 };
-      set({ type: 'place', positions: autoLayout(aliases, { tables: model.positions }, size).tables });
+      const known = { ...model.positions };
+      for (const a of fresh) { const p = dropAt.current.shift(); if (p) known[a] = p; }
+      dropAt.current = [];
+      set({ type: 'place', positions: autoLayout(aliases, { tables: known }, size).tables });
     }
     void ensure([...d.tables.map((x) => x.name), ...(d.kind === 'append' && d.target ? [d.target] : [])]);
   }, [d.tables, d.kind, d.target]);
@@ -201,10 +222,11 @@ function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable
   /** Show Table's Add: the fields known first (AutoJoin, at each table added: O3 R1, R6). */
   const addChain = useRef<Promise<void>>(Promise.resolve()); // quick Adds apply in click order
   const added = useRef<string[]>([]); // tables added by earlier Adds, possibly not yet in d.tables
-  const add = (names: string[]) => {
+  const add = (names: string[], at?: Point) => {
     addChain.current = addChain.current.then(async () => {
       const fields = await ensure([...d.tables.map((x) => x.name), ...added.current, ...names]).catch(() => new Map<string, Fields>());
       const autoJoin = currentSettings().autoJoin ? (n: string) => fieldsIn(fields, n) : undefined;
+      if (at) dropAt.current = names.map((_, i) => ({ x: at.x + i * (BOX_W + 20), y: at.y }));
       for (const name of names) set({ type: 'addTable', name, relations: catalog.relations, autoJoin });
       added.current.push(...names);
     });
@@ -227,7 +249,11 @@ function QbeEditor({ model, set, catalog, ensure, readOnly, ctx, self, showTable
           onAddField={(alias, field) => set({ type: 'addField', table: alias, field })}
           onJoin={(j) => set({ type: 'addJoin', join: j })} onEditJoin={setJoinEdit}
           onRemoveJoin={(index) => set({ type: 'removeJoin', index })} onRemoveTable={(alias) => set({ type: 'removeTable', alias })}
-          onMenu={onMenu} sizes={sizes} />
+          onMenu={onMenu} sizes={sizes}
+          onDropObject={(items, at) => {   // what Show Table offers: never the query itself
+            const names = items.filter(({ kind, name }) => (kind === 'table' ? catalog.tables : catalog.queries).some((n) => sameName(n, name)) && !(kind === 'query' && self !== null && sameName(name, self))).map((x) => x.name);
+            if (names.length) void add(names, at);
+          }} />
       </div>
       {split && (
         <Splitter testId="qbe-splitter" label={t('query.splitter')} total={split.total} value={split.px} min={split.min} max={split.max}
@@ -326,8 +352,10 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   const showError = useErrorDialog();
   const ctx = useDisplayContext();
   const startDesign = builder?.start.design;
-  const [model, set] = useReducer(modelReducer, undefined, () => emptyModel(startDesign ? editable(startDesign)
-    : tab.isNew && !builder && sqlRequested(tab.name) < 0 ? newQbe() : undefined));
+  const [hist, set] = useReducer(historyReducer, undefined, () => initHistory(emptyModel(startDesign ? editable(startDesign)
+    : tab.isNew && !builder && sqlRequested(tab.name) < 0 ? newQbe() : undefined)));
+  const model = hist.cur;
+  const canUndo = hist.past.length > 0, canRedo = hist.future.length > 0;
   const { catalog, ensure } = useCatalog(tab.reloadToken);
   const [state, setState] = useState<{ original: string | null; extra: Record<string, unknown> } | null>(
     tab.isNew ? { original: null, extra: {} } : null);
@@ -354,7 +382,6 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   }), [model.design.tables]);
   const [saving, setSaving] = useState(false);
   const [requests, setRequests] = useState(0);
-  const busy = useRef<Promise<boolean> | null>(null);   // the save under way
   const savedModel = useRef<unknown>(null);   // the grid last saved: still shown, nothing to save (before the render says so)
   const root = useRef<HTMLDivElement>(null);
   const lastExpr = useRef<string | null>(null);
@@ -404,7 +431,7 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
       const fields = first ? await ensure(first.tables.map((x) => x.name)) : new Map();
       const d = first && r && 'q' in r ? toQbe(r.q, isFieldOf(fields)) : null;
       if (!current) return;
-      set({ type: 'load', model: emptyModel(d ? editable(d) : emptyQbe(), { ...layout?.tables }) });
+      set({ type: 'load', fresh: true, model: emptyModel(d ? editable(d) : emptyQbe(), { ...layout?.tables }) });
       setState({ original: got.name, extra });
       setPassThrough(pt);
       if (!d || live.current.view === 'sql') { // stored SQL the grid cannot show (or that no longer parses: written elsewhere)
@@ -461,10 +488,11 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   const builderSave = async (): Promise<boolean> => {
     if (busy.current) return false;
     await flush();
+    const m = live.current.model;
     const text = await savedSql();
     if (text === null) return false;
     builder!.update(oneLine(text));
-    set({ type: 'clean' });
+    set({ type: 'clean', saved: m });
     return true;
   };
   /** The builder's Save As (Access): a saved query of the grid, the builder going on. */
@@ -524,9 +552,10 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
           else descFailed = () => message(`dialog.op.${r.reason}`, { name, newName: '', table: '', view: '' });
         } catch (e) { descFailed = () => showError(e); }
       }
-      if (!descFailed) { set({ type: 'clean' }); savedModel.current = m; }
+      if (!descFailed) { set({ type: 'clean', saved: m }); savedModel.current = m; }
       if (live.current.view === 'sql') setSql(text);
       setState({ ...s, original: name });
+      if (unsavedRunSql.get(doc.id) === text) runKept.add(doc.id); // the datasheet shows this very query: saving it does not run it again
       unsavedRunSql.delete(doc.id); // saved: the datasheet behind runs the saved query
       loaded.current = { name, token: doc.reloadToken + 1 }; // objectSaved bumps it: this save needs no reload
       dispatch(isNew ? { type: 'objectSaved', kind: 'query', name, tabId: doc.id } : { type: 'objectSaved', kind: 'query', name });
@@ -540,12 +569,13 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
     }
   };
   /** One save at a time; leaving waits for the one under way (Access's save is over before the next action). */
-  const save = (): Promise<boolean> => builder ? builderSave()
-    : busy.current ? Promise.resolve(false) : (busy.current = saveNow().finally(() => { busy.current = null; }));
+  const gate = useSaveGate(saveNow, false);
+  const { busy, settled } = gate;
+  const save = (): Promise<boolean> => builder ? builderSave() : gate.save();
 
   /** Before the view goes (Access): a change of mode needs the save; a close offers to drop the edits. */
   const leave = async (reason: 'mode' | 'close', target?: DocMode): Promise<boolean> => {
-    while (busy.current) await busy.current;   // closed or switched while Ctrl+S is saving: once saved (Access)
+    await settled();   // closed or switched while Ctrl+S is saving: once saved (Access)
     await flush();
     const { model: lm, tab: ld, readOnly: ro } = live.current;
     const saved = lm === savedModel.current;   // just saved, not rendered yet: neither modified nor new
@@ -809,9 +839,22 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
   const topKind = ['select', 'makeTable', 'append'].includes(kind);
   const cmds = useRef({ kindFromSql, save, leave, setKind, toSql, toGrid, parameters, returnValues, propertySheet, runAction, builderSaveAs, builderRun, toPassThrough, fromPassThrough });
   cmds.current = { kindFromSql, save, leave, setKind, toSql, toGrid, parameters, returnValues, propertySheet, runAction, builderSaveAs, builderRun, toPassThrough, fromPassThrough };
+  // A command that arrives while the query is being read or saved is not lost: it waits for it (a click on Totals right after the view opens).
+  const waiting = useRef<(() => unknown)[]>([]);
+  const whenReady = (fn: () => unknown) => {
+    if (!live.current.state) waiting.current.push(fn);   // read again after a save or a change of view: run once there is a design
+    else if (busy.current) void settled().then(() => fn());
+    else void fn();
+  };
+  useEffect(() => {
+    if (state === null || waiting.current.length === 0) return;
+    const run = waiting.current;
+    waiting.current = [];
+    for (const fn of run) whenReady(fn);
+  }, [state === null]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const writable = (fn: () => unknown) => () => {
-      if (!live.current.readOnly && live.current.state && !busy.current) void fn();
+      if (!live.current.readOnly) whenReady(fn);
     };
     const col = () => Math.min(selected, live.current.model.design.columns.length);
     if (isPassThrough) { // SQL view only (R10): Select back, the property sheet, Run (and Datasheet, the shell's) of the saved query, Save
@@ -857,22 +900,39 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
       ...(runnable && builder ? { runQuery: () => void cmds.current.builderRun(), viewDatasheet: () => void cmds.current.builderRun() } : {}),
       ...(builder ? { builderSaveAs: () => void cmds.current.builderSaveAs() } : {}),
       // not gated on a read-only base: the run says why it cannot write (dialog.op.readOnly)
-      ...(action ? { runQuery: () => { if (live.current.state && !busy.current) void cmds.current.runAction(); } } : {}),
+      ...(action ? { runQuery: () => whenReady(() => cmds.current.runAction()) } : {}),
       viewSql: () => { // before the query is read: a request, taken once it is
         if (live.current.state) void cmds.current.toSql(); else { sqlRequests.push(live.current.tab.name); setRequests((n) => n + 1); }
       },
-      ...(view === 'sql' ? { viewDesign: () => { if (live.current.state && !busy.current) void cmds.current.toGrid(); } } : {}),
+      ...(view === 'sql' ? { viewDesign: () => whenReady(() => cmds.current.toGrid()) } : {}),
+      ...(view === 'grid' ? { undo: writable(() => set({ type: 'undo' })), redo: writable(() => set({ type: 'redo' })) } : {}),
       parameters: writable(() => cmds.current.parameters()),
       ...(builder ? {} : { passThroughQuery: writable(() => cmds.current.toPassThrough()) }),
       ...grid,
     });
     const offStates = registerCommandStates(tab.id, view === 'sql'
       ? { viewSql: { active: true }, viewDesign: { active: false, enabled: !gridless } }
-      : { tableNames: { active: tableRow }, ...Object.fromEntries(KIND_COMMANDS.map(([id, k]) => [id, { active: k === kind }])) });
+      : { tableNames: { active: tableRow }, undo: { enabled: canUndo && !readOnly }, redo: { enabled: canRedo && !readOnly }, ...Object.fromEntries(KIND_COMMANDS.map(([id, k]) => [id, { active: k === kind }])) });
     const offGuard = registerModeGuard(tab.id, (reason, target) => cmds.current.leave(reason, target));
     return () => { offCommands(); offStates(); offGuard(); };
     // `active`: back from the unsaved run's datasheet (DocumentView keeps this view behind it), whose leaving cleared the tab's handlers
-  }, [tab.id, active, runnable, action, selected, dispatch, view, gridless, tableRow, topKind, kind, isPassThrough]);
+  }, [tab.id, active, runnable, action, selected, dispatch, view, gridless, tableRow, topKind, kind, isPassThrough, canUndo, canRedo, readOnly]);
+  // Ctrl+Z / Ctrl+Y on the grid and the table panes (a text box keeps its own undo)
+  useEffect(() => {
+    if (!active || view !== 'grid') return;
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (k !== 'z' && k !== 'y')) return;
+      const el = e.target as HTMLElement;
+      if (live.current.readOnly || document.querySelector('[aria-modal="true"]') || el.isContentEditable || el instanceof HTMLTextAreaElement
+        || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(el.type))) return;
+      if (el !== document.body && !el.closest('.qd, .ribbon')) return;
+      e.preventDefault();
+      set({ type: k === 'z' ? 'undo' : 'redo' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, view]);
 
   /** SQL view's Format: the text read, printed back in canonical layout (a text that does not parse shows its error). */
   const formatSql = () => {
@@ -890,13 +950,14 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
     const named = [...catalog.tables, ...catalog.queries].filter((n) => words.has(n.toLowerCase()) && !catalog.fields.has(n));
     if (named.length) void ensure(named).catch(() => {});
   }, [view, sql, catalog, ensure]);
-  const sqlNames = [...new Set([...catalog.tables, ...catalog.queries, ...[...catalog.fields.values()].flatMap((f) => f.map((x) => x.name))])];
+  const sqlSources = [...catalog.tables, ...catalog.queries];
+  const sqlNames = [...new Set([...sqlSources, ...[...catalog.fields.values()].flatMap((f) => f.map((x) => x.name))])];
 
   if (!state || !ctx) return <div className="qd" ref={root} aria-busy />;
   if (view === 'sql') {
     return (
       <div className="qd" ref={root} aria-busy={saving}>
-        <SqlView sql={sql} error={sqlError} readOnly={readOnly || saving} names={sqlNames}
+        <SqlView sql={sql} error={sqlError} readOnly={readOnly || saving} names={sqlNames} sources={sqlSources}
           onFormat={passThrough ? undefined : formatSql}
           notice={passThrough ? (passThrough.params ? t('query.passThrough.notice', { label: serverLabel(passThrough.params) }) : t('query.passThrough.noticeNoServer'))
             : gridless ? t('query.sqlOnly') : null}
@@ -919,7 +980,7 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
       }} />
   ) : sheet ? (
     <QueryPropertiesPanel kind={d.kind} ctx={ctx} description={description.current?.value ?? ''} disabled={readOnly || saving}
-      props={{ outputAll: outputAll(d), distinct: d.distinct, top: d.top ?? null, headings: d.headings ?? [] }}
+      props={{ outputAll: outputAll(d), distinct: d.distinct, distinctRow: d.distinctRow === true, top: d.top ?? null, headings: d.headings ?? [] }}
       onDescription={(v) => { description.current = { stored: description.current?.stored ?? '', value: v }; set({ type: 'touch' }); }}
       onProps={(p) => set({ type: 'setProps', ...p })} />
   ) : null;

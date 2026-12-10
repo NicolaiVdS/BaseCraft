@@ -6,6 +6,11 @@ const base: ChartSpec = { type: 'columnClustered', source: { kind: 'table', name
   values: [{ field: 'Montant', agg: 'sum' }] };
 
 describe('chart settings model', () => {
+  it('a field name matches in NFC, as every object name (a decomposed accent is the same letter)', () => {
+    const composed = 'Cr\u00e9dit', decomposed = 'Cre\u0301dit';
+    expect(toggleAxis({ ...base, axis: [composed] }, decomposed).axis).toEqual([]);   // the same field: unchecked
+    expect(toggleValue({ ...base, values: [{ field: composed, agg: 'sum' }] }, decomposed.toLowerCase()).values).toEqual([]);
+  });
   it('toggleValue adds with sum, again removes', () => {
     const a = toggleValue(base, 'Remise');
     expect(a.values).toEqual([{ field: 'Montant', agg: 'sum' }, { field: 'Remise', agg: 'sum' }]);

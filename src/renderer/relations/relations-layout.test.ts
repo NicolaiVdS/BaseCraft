@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { f, t } from '../../shared/test-fixtures';
-import { BOX_W, HEAD, MAX_ROWS, PAD, ROW, autoLayout, boxHeight, deleteRefusal, linePath, linkSides, relationFields, rowFor, type Box } from './relations-layout';
+import { BOX_W, HEAD, MAX_ROWS, PAD, ROW, autoLayout, boxHeight, boxesOf, copyId, deleteRefusal, linePath, linkSides, relationBoxes, relationFields, rowFor, tableOf, type Box } from './relations-layout';
 
 const SLOT_H = boxHeight(MAX_ROWS);
 const overlap = (p: { x: number; y: number }, q: { x: number; y: number }) =>
@@ -38,6 +38,13 @@ describe('autoLayout', () => {
 describe('linePath', () => {
   const a: Box = { x: 20, y: 40, w: BOX_W, h: boxHeight(5) };
   const b: Box = { x: 400, y: 100, w: BOX_W, h: boxHeight(6) };
+
+  it('a table related to itself: the line loops out of the right side of its own box and back at the other field', () => {
+    const { d, oneEnd, manyEnd } = linePath(a, 0, a, 3);
+    expect(d.startsWith(`M ${a.x + a.w} ${fieldY(a, 0)} `)).toBe(true);
+    expect(d.endsWith(`${a.x + a.w} ${fieldY(a, 3)}`)).toBe(true);
+    expect(manyEnd.y).toBeGreaterThan(oneEnd.y);
+  });
 
   it('joins the facing sides at the height of each field; "1" next to the parent, "∞" next to the child', () => {
     const { d, oneEnd, manyEnd } = linePath(a, 2, b, 4);
@@ -123,5 +130,26 @@ describe('rows that grow with the query design font (O3 R7)', () => {
   it('anchors a line on the middle of the grown row', () => {
     const a: Box = { x: 0, y: 0, w: BOX_W, h: boxHeight(5, 40), row: 40 }, b: Box = { x: 400, y: 0, w: BOX_W, h: boxHeight(5, 40), row: 40 };
     expect(linePath(a, 2, b, 0).d.startsWith(`M ${BOX_W} ${HEAD + PAD + 2.5 * 40} `)).toBe(true);
+  });
+});
+
+describe('second boxes of a table (Access: Employees_1)', () => {
+  const l = { tables: { Emp: { x: 0, y: 0 }, Emp_1: { x: 300, y: 0 }, Dept: { x: 600, y: 0 } }, copies: { Emp_1: 'Emp' } };
+  it('copyId skips boxes and table names; tableOf and boxesOf map a box to its table, its own box first', () => {
+    expect(copyId(l, 'Emp', [])).toBe('Emp_2');
+    expect(copyId({ tables: { Emp: { x: 0, y: 0 } } }, 'Emp', ['emp_1'])).toBe('Emp_2');
+    expect(tableOf(l, 'Emp_1')).toBe('Emp');
+    expect(tableOf(l, 'Dept')).toBe('Dept');
+    expect(boxesOf({ ...l, tables: { Emp_1: l.tables.Emp_1, Emp: l.tables.Emp }, copies: l.copies }, 'Emp')).toEqual(['Emp', 'Emp_1']);
+  });
+  it('a relation of a table with itself is drawn between its two boxes, none with one box; others between the first boxes', () => {
+    expect(relationBoxes(l, { parentTable: 'Emp', childTable: 'Emp' })).toEqual(['Emp', 'Emp_1']);
+    expect(relationBoxes({ tables: { Emp: { x: 0, y: 0 } } }, { parentTable: 'Emp', childTable: 'Emp' })).toBeNull();
+    expect(relationBoxes(l, { parentTable: 'Dept', childTable: 'Emp' })).toEqual(['Dept', 'Emp']);
+    expect(relationBoxes(l, { parentTable: 'Dept', childTable: 'Nope' })).toBeNull();
+  });
+  it('autoLayout keeps the copies of the boxes it keeps', () => {
+    expect(autoLayout(['Emp', 'Emp_1'], l, { w: 800, h: 600 }).copies).toEqual({ Emp_1: 'Emp' });
+    expect(autoLayout(['Emp'], l, { w: 800, h: 600 }).copies).toBeUndefined();
   });
 });

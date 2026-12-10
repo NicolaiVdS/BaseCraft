@@ -1,5 +1,6 @@
 // Connections to the linked files of a front-end (C1 R3, R4, R7): one SQLite connection and one lock per source, opened on first
 // use and kept until close. Lives in the data process with the Session: lock observation (R13) is per process.
+import { FileDamaged } from './access-guard';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -8,6 +9,8 @@ import type { LinkState } from '../../shared/api';
 import { isReservedName } from '../../shared/field-types';
 import { localeInfo, type LocaleInfo } from '../../shared/locale-format';
 import { APPLICATION_ID, BaseFileError, openBaseFile, registerFunctions, SYSTEM_DDL } from '../db/file-format';
+import { gateTriggers, resyncGate } from '../db/trigger-gate';
+import { readSortOrder } from '../db/sort-order';
 import { acquireLock, peekLock, releaseIfOurs, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo, type LockResult } from '../db/lock';
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from '../db/location-risk';
 import { joinPresence, presenceEntry, sharedRefusal } from '../db/presence';
@@ -22,6 +25,7 @@ import { linkRows, ODBC, resolveSourcePath, sourceRows, type ExcelLinkProps, typ
 /** shared: a data file written in shared mode, through this session's presence entry (C3 R3). */
 export interface SourceConn { db: DatabaseSync | null; writable: boolean; state: LinkState; path: string; holder?: LockInfo; stale?: boolean; risk: LocationRisk; shared?: true }
 export interface LinkedDeps { frontEnd: string; appVersion: string; sessionId: string; lockDeps?: LockDeps; probe: RiskProbe;
+  /** The front-end's content is enabled and is the content approved (its own triggers and those of the linked BaseCraft files are part of it): the gate of the persistent triggers of a linked file. */ contentOk?: () => boolean;
   /** the number and date formats of the text files' values; en-US when the session gives none */ region?: LocaleInfo }
 
 export const isWritable = (p: string): boolean => {
@@ -110,7 +114,7 @@ export function inspectSource(p: string, appVersion: string, password?: string):
       return { kind, tables };
     }
     db = openSource(kind, p, 'readOnly', appVersion);
-  } catch (e) { throw new Error(`bc:linkUnavailable|${stateOf(e)}|${p}`); }
+  } catch (e) { throw new Error(`bc:linkUnavailable|${/^bc:linkUnavailable\|(file[A-Za-z]+)\|/.exec(e instanceof Error ? e.message : '')?.[1] ?? stateOf(e)}|${p}`); } // the true cause of an Access file that cannot be read (access.ts whyUnreadable) is kept
   try {
     const rows = db.prepare(`SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' ORDER BY bc_fold(name), name`).all() as { name: string }[];
     return { kind, tables: rows.map((r) => r.name).filter((n) => !isReservedName(n)).map((name) => ({ name })) };
@@ -150,7 +154,8 @@ export class LinkedSources {
   private foreign = false;
   constructor(private readonly front: () => DatabaseSync, private readonly deps: LinkedDeps) {}
 
-  allowForeign(on: boolean): void { this.foreign = on; }
+  allowForeign(on: boolean): void { this.foreign = on; for (const c of this.conns.values()) if (c.db && c.kind === 'basecraft') resyncGate(c.db); }
+  private readonly contentOn = (): boolean => (this.deps.contentOk ? this.deps.contentOk() : this.foreign);
   /** A file on another computer than the database's own is not touched (not even to see whether it exists: that already connects to it, with
    *  the user's Windows identity) until the content is enabled. Windows paths only; a mapped drive is a drive. */
   private blocked(p: string): boolean {
@@ -158,7 +163,15 @@ export class LinkedSources {
     return k !== null && !this.foreign && k !== serverOf(this.deps.frontEnd, this.deps.probe.platform);
   }
 
-  private connect(kind: SourceKind, p: string, mode: 'write' | 'readOnly'): DatabaseSync { return openSource(kind, p, mode, this.deps.appVersion); }
+  /** A linked file is read in the database's own text order, never in the file's (a data file split before 0.9.3 has none: Access sorts by the
+   *  database that runs the query). */
+  private connect(kind: SourceKind, p: string, mode: 'write' | 'readOnly'): DatabaseSync {
+    const db = openSource(kind, p, mode, this.deps.appVersion);
+    try { this.ordered(db); } catch (e) { db.close(); throw e; }
+    if (kind !== 'sqlite') gateTriggers(db, this.contentOn);   // a BaseCraft file makes no trigger of its own; a plain SQLite file's belong to its program
+    return db;
+  }
+  private ordered(db: DatabaseSync): void { registerFunctions(db, readSortOrder(this.front()).applied); }
 
   private connectSource(sourceId: string, write: boolean, takeOver: boolean): SourceConn {
     const row = sourceRows(this.front()).find((s) => s.id === sourceId);
@@ -265,6 +278,7 @@ export class LinkedSources {
     const { stamp, links } = this.stampOf(sourceId, p, 'text'); // before the read: a save during it is seen by the next use
     const db = buildTextCache(p, links.map((l) => ({ name: l.name, props: (l.file && 'text' in l.file ? l.file.text : undefined) as never })),
       this.deps.region ?? localeInfo('en-US'));
+    this.ordered(db);
     const e: Entry = { db, writable: false, state: 'ok', path: p, risk, kind: 'text', stamp };
     this.opens++;
     this.conns.set(sourceId, e);
@@ -277,7 +291,8 @@ export class LinkedSources {
     const { stamp, names } = this.stampOf(sourceId, p, 'access'); // before the read: a save during it is seen by the next use
     const r = openAccess(p, this.passwords.get(realKey(p))); // its errors carry the path only, never the password
     let db: DatabaseSync;
-    try { ({ db } = loadAccessCache(r, names)); } catch (e) { console.error(e); throw e; } // m3: cannotOpen, with a trace
+    try { ({ db } = loadAccessCache(r, names)); } catch (e) { console.error(e); throw e instanceof FileDamaged ? new Error(`bc:linkUnavailable|fileDamaged|${p}`) : e; } // m3: cannotOpen, with a trace; a damaged file is said so
+    this.ordered(db);
     const e: Entry = { db, writable: false, state: 'ok', path: p, risk, kind: 'access', stamp };
     this.opens++; // a new copy: dataVersions() changes, so cached totals and snapshots go
     this.conns.set(sourceId, e);
@@ -294,7 +309,7 @@ export class LinkedSources {
   open(sourceId: string, write: boolean): SourceConn {
     const c = this.conns.get(sourceId);
     const valid = (e: Entry) => e.kind === ODBC || (!this.blocked(e.path) && fs.existsSync(e.path) && (e.kind === 'excel' ? isZip(e.path) : e.kind === 'access' || e.kind === 'text' ? this.fresh(sourceId, e) : true));
-    if (c && valid(c)) return c;
+    if (c && valid(c)) return c;   // the gate follows the content state and the file's triggers
     if (c && COPIES.includes(c.kind)) {
       this.conns.delete(sourceId);
       if (c.db) this.retired.push(c.db);
@@ -429,6 +444,28 @@ export class LinkedSources {
   dataVersions(): number[] {
     const out = [this.opens];
     for (const c of this.conns.values()) if (c.db) out.push((c.db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version);
+    return out;
+  }
+
+  /** PRAGMA data_version of each open source by id (a source opened later has no entry before: opening one is not a change of the data). */
+  versionsById(): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const [id, c] of this.conns) if (c.db) out.set(id, (c.db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version);
+    return out;
+  }
+
+  /** A linked BaseCraft or SQLite file with a connection of its own, open (not an in-memory copy of text, Excel, Access or ODBC rows, nor a server). */
+  isFile(sourceId: string): boolean {
+    const c = this.conns.get(sourceId);
+    return !!c?.db && (c.kind === 'basecraft' || c.kind === 'sqlite');
+  }
+
+  /** What this session did itself to each open linked file: its total_changes() and whether a transaction is open on it. A connection's own writes move
+   *  neither its PRAGMA data_version nor the front-end's counters: without this, a read in the middle of a write into a link (an insertMany, a transaction
+   *  held open on the link) is kept under a sequence that the write does not move again. Files only: a copy is rebuilt (opens), never written. */
+  ownChanges(): string[] {
+    const out: string[] = [];
+    for (const c of this.conns.values()) if (c.db && (c.kind === 'basecraft' || c.kind === 'sqlite')) out.push(`${(c.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n}/${c.db.isTransaction}`);
     return out;
   }
 

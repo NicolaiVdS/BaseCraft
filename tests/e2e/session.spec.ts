@@ -45,7 +45,7 @@ test('create through the save hook, write and read rows, recent files; a bad ope
 
     const open = (p: string) => page.evaluate((x) => (window as any).basecraft.base.open(x), p);
     await expect(open(notBase)).rejects.toThrow('bc:notBasecraft');
-    await expect(open(join(dir, 'absent', 'x.basecraft'))).rejects.toThrow('bc:cannotOpen');
+    await expect(open(join(dir, 'absent', 'x.basecraft'))).rejects.toThrow('bc:fileMissing');
     await expect(open(join(dir, 'x.txt'))).rejects.toThrow('bc:invalidArgument');
     expect(await page.evaluate(() => (window as any).basecraft.base.state())).toMatchObject({ path: created, readOnly: false }); // still open
     expect(readFileSync(notBase, 'utf8')).toBe('pas une base');
@@ -61,7 +61,7 @@ test('the data process ends unexpectedly during a query: one notice, the base is
   try {
     expect(await page.evaluate(() => (window as any).basecraft.base.state())).toMatchObject({ readOnly: false });
     await page.getByTestId('nav-item-query-QLente').dblclick();
-    await expect(page.getByTestId('query-cancel')).toBeVisible(); // a call is pending when the process dies
+    await expect(page.getByTestId('export-job-cancel').first()).toBeVisible(); // a call is pending when the process dies
     process.kill(JSON.parse(readFileSync(`${base}.lock`, 'utf8')).pid); // the lock names the data process
     await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.hostCrashed);
     await page.waitForTimeout(500);

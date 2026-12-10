@@ -21,6 +21,13 @@ describe('defaultJoins', () => {
     expect(defaultJoins([{ name: 'Commandes' }], 'Clients', [{ ...rel, joinType: 2 }])).toEqual([{ l: 'Clients', lField: 'N°', r: 'Commandes', rField: 'Client', kind: 'left' }]);
     expect(defaultJoins([{ name: 'Clients' }], 'Commandes', [{ ...rel, joinType: 3 }])[0].kind).toBe('right');
   });
+  it('a table related to itself: adding it again (Emp_1) joins the first box (parent) to the copy (child), once, never on the first add', () => {
+    const self: Relation = { ...rel, name: 'EmpEmp', parentTable: 'Emp', parentFields: ['ID'], childTable: 'Emp', childFields: ['Boss'] };
+    expect(defaultJoins([], 'Emp', [self])).toEqual([]);
+    expect(defaultJoins([{ name: 'Emp' }], 'Emp', [self], 'Emp_1')).toEqual([{ l: 'Emp', lField: 'ID', r: 'Emp_1', rField: 'Boss', kind: 'inner' }]);
+    expect(defaultJoins([{ name: 'Emp' }, { name: 'Emp', alias: 'Emp_1' }], 'Emp', [self], 'Emp_2')).toEqual([{ l: 'Emp', lField: 'ID', r: 'Emp_2', rField: 'Boss', kind: 'inner' }]);
+    expect(defaultJoins([{ name: 'Dept' }], 'Emp', [self])).toEqual([]);
+  });
   it('no join to an unrelated box, none on the same names (no AutoJoin), a copy is joined by its alias', () => {
     expect(defaultJoins([{ name: 'Produits' }], 'Commandes', [rel])).toEqual([]);
     expect(defaultJoins([{ name: 'Clients', alias: 'C' }], 'Commandes', [rel], 'Commandes_1')).toEqual([{ l: 'C', lField: 'N°', r: 'Commandes_1', rField: 'Client', kind: 'inner' }]);
@@ -224,6 +231,16 @@ describe('Insert Rows / Delete Rows (criteria rows), query properties', () => {
     expect(topText(undefined, 'All')).toBe('All');
     expect(topText({ n: 25, percent: true }, 'All')).toBe('25%');
   });
+  it('Unique Records and Unique Values exclude each other, as in Access', () => {
+    let d = qbeReducer(two, { type: 'setProps', distinct: true });
+    d = qbeReducer(d, { type: 'setProps', distinctRow: true });
+    expect(d).toMatchObject({ distinct: false, distinctRow: true });
+    expect(printSql(fromQbe(d))).toMatch(/^SELECT DISTINCTROW /);
+    d = qbeReducer(d, { type: 'setProps', distinct: true });
+    expect(d.distinct).toBe(true);
+    expect(d).not.toHaveProperty('distinctRow');
+    expect(qbeReducer(qbeReducer(d, { type: 'setProps', distinctRow: true }), { type: 'setProps', distinctRow: false })).toMatchObject({ distinct: false });
+  });
   it('properties: Top Values, Unique Values, Output All Fields (a bare * column first), Parameters, into the SQL', () => {
     let d = qbeReducer(two, { type: 'setProps', top: { n: 5, percent: true }, distinct: true, outputAll: true, params: [{ name: 'Mini', type: 'currency' }] });
     expect(outputAll(d)).toBe(true);
@@ -327,5 +344,20 @@ describe('Column Headings (B4 R13)', () => {
     expect(d.headings).toEqual(['10', '9']);
     expect(qbeReducer(d, { type: 'setProps', distinct: false }).headings).toEqual(['10', '9']);
     expect('headings' in qbeReducer(d, { type: 'setProps', headings: [] })).toBe(false);
+  });
+});
+
+describe('the field list of a table with a multivalued field', () => {
+  const boxes = [{ alias: 'Clients', fields: ['N°', 'Nom', 'Couleurs', 'Couleurs.Value'] }];
+  it('Couleurs.Value in the list is the column `[Couleurs].[Value]` of its table, typed either way', () => {
+    expect(fieldEntry('[Clients].[Couleurs].[Value]', boxes)).toEqual({ field: '[Couleurs].[Value]', table: 'Clients' });
+    expect(fieldEntry('[Couleurs].[Value]', boxes)).toEqual({ field: '[Couleurs].[Value]', table: 'Clients' });
+    expect(fieldEntry('V: [Couleurs].[Value]', boxes)).toEqual({ field: 'V: [Couleurs].[Value]', table: 'Clients' });
+    expect(fieldEntry('[Couleurs]', boxes)).toEqual({ field: '[Couleurs]', table: 'Clients' });
+  });
+  it('dragging it onto the grid adds that column', () => {
+    const d = qbeReducer(emptyQbe(), { type: 'addField', table: 'Clients', field: 'Couleurs.Value' });
+    expect(d.columns[0]).toMatchObject({ field: '[Couleurs].[Value]', table: 'Clients' });
+    expect(qbeReducer(emptyQbe(), { type: 'addField', table: 'Clients', field: 'Couleurs' }).columns[0]).toMatchObject({ field: '[Couleurs]' });
   });
 });

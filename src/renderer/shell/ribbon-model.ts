@@ -2,21 +2,23 @@
 import {
   ALargeSmall, Layers, Maximize2, AlignCenter, AlignLeft, AlignRight, AlignStartVertical, Anchor, AppWindow, ArrowDown, ArrowDownToLine, ArrowDownZA,
   ArrowLeftToLine, ArrowRightLeft, ArrowRightToLine, ArrowUp, ArrowUpAZ, ArrowUpNarrowWide, ArrowUpToLine, Asterisk, Baseline,
-  BetweenHorizontalStart, BetweenVerticalStart, Blend, Bold, BookOpen, Box, Braces, BringToFront, Brush, Cable, CalendarClock, ChartBar,
-  ChartColumn, ChartPie, ChevronsDown, ChevronsUp, ChevronsUpDown, CircleDot, CircleHelp, CirclePlus, ClipboardList, ClipboardPaste,
+  BetweenHorizontalStart, BetweenVerticalStart, Bold, BookOpen, Box, Braces, BringToFront, Brush, Cable, CalendarClock, ChartBar,
+  ChartColumn, ChartPie, ChevronsDown, ChevronsUp, ChevronsUpDown, CircleDot, CircleHelp, CirclePlus, ClipboardList, ClipboardPaste, ClipboardPlus,
   CloudUpload, Code, Columns2, Columns3, Combine, Copy, Cylinder, Database, DatabaseZap, DecimalsArrowLeft, DecimalsArrowRight, Ellipsis, Eraser, Euro,
   Expand, ExternalLink, Eye, EyeOff, File, FileCode, FileCode2, FileCog, FilePen, FileSearch, FileSpreadsheet, FileText, FileType, Files,
   Fingerprint, FolderInput, FolderOutput, FoldVertical, Frame, Funnel, FunnelX, Gauge, GitCommitHorizontal, GitFork, Globe,
   GraduationCap, Grid2x2, Grid3x3, Group, Hash, Heading, Heading1, Highlighter, Image, ImagePlus, IndentDecrease, IndentIncrease, Italic,
   KeyRound, LayoutGrid, LayoutTemplate, LetterText, LifeBuoy, Link, List, ListChecks, ListFilter, ListMinus, ListOrdered, ListPlus,
-  ListTree, ListX, Merge, MessageSquare, Minus, MousePointer2, Navigation, Network, Paintbrush, PaintBucket, PanelRight, PanelTop,
+  ListTree, ListX, Mails, Merge, MessageSquare, Minus, MousePointer2, Navigation, Network, Paintbrush, PaintBucket, PanelRight, PanelTop,
   Palette, Paperclip, PencilLine, PencilRuler, PenLine, Percent, PilcrowRight, Play, Plus, Printer, RectangleHorizontal, RectangleVertical,
   Redo2, RefreshCw, Replace, Rows2, Rows3, Ruler, Save, Scaling, Scan, ScanSearch, Scissors, ScrollText, Search, SendToBack,
   SeparatorHorizontal, Server, Settings, Settings2, Shapes, Sheet, ShieldCheck, Sigma, SlidersHorizontal, Sparkles, SpellCheck, Split,
   Square, SquareCheck, SquareDashed, SquareDashedMousePointer, SquareFunction, SquarePlus, SquareSplitHorizontal, SquareSplitVertical,
   StepForward, SwatchBook, Table, Table2, TableProperties, Tag, Tags, TextCursorInput, ToggleLeft, Trash, Trash2, Type, Underline,
-  UnfoldVertical, Ungroup, Undo2, Wallpaper, Wand, WandSparkles, Wrench, X, Zap, ZoomIn, type LucideIcon,
+  UnfoldVertical, Ungroup, Undo2, Wallpaper, Wand, WandSparkles, Wrench, X, Zap, ZoomIn, type LucideIcon, CheckCheck,
 } from 'lucide-react';
+import { ConditionalFormat } from './icons';
+import type { ComboOption } from './combobox-model';
 import type { ObjectKind } from '../../shared/api';
 import { NO_RIBBON_CUSTOM, type RibbonCustom } from '../../shared/ribbon-custom';
 import { sameView, type DocKind, type DocMode } from '../state/app-state';
@@ -44,6 +46,7 @@ export type CommandId =
   | 'linkSqlServer'
   | 'refresh'
   | 'paste'
+  | 'pasteAppend'
   | 'cut'
   | 'copy'
   | 'formatPainter'
@@ -99,9 +102,12 @@ export type CommandId =
   | 'createMacro'
   | 'createModule'
   | 'pythonEditor'
+  | 'newDataSource'
+  | 'exportMerge'
   | 'importExcel'
   | 'importXml'
   | 'importAccess'
+  | 'importBaseCraft'
   | 'importSqlServer'
   | 'importPostgreSql'
   | 'importOdbc'
@@ -286,6 +292,10 @@ export type CommandId =
   | 'singleStep'
   | 'convertMacros'
   | 'convertVba'
+  | 'moduleRun'
+  | 'moduleStop'
+  | 'moduleCompile'
+  | 'moduleFind'
   | 'expandActions'
   | 'collapseActions'
   | 'expandAll'
@@ -401,7 +411,7 @@ export const commandsVersion = (): number => version;
  *  (a form's run view, the design behind it): they merge, the later one winning a shared id; each unregisters only its own. */
 export interface BoxState {
   value: string;   // shown in the box ('' : nothing, or a selection whose values differ)
-  options?: string[]; apply?(text: string): void;   // 'combo' boxes: the list, and what a typed text (Enter) or a pick does
+  options?: string[]; optionList?: ComboOption[] /* rich options (headings, fonts) instead of `options` */; apply?(text: string): void;   // 'combo' boxes: the list, and what a typed text (Enter) or a pick does
   /** The `apply` of the selection as it is now: a draft typed for it is applied to it, whatever is selected when the box is left. */
   bind?(): ((text: string) => void) | undefined;
   valid?(text: string): boolean;   // a typed text that applies; any other is dropped when the box is left
@@ -439,7 +449,11 @@ export const tabCommandState = (tabId: string, id: CommandId): CommandState | un
  *  linked (C1 R8): the active document is a linked table's Design view, shown read-only (its structure belongs to its file);
  *  'meta': a server link's, whose BaseCraft properties are saved in the front-end (Save, Builder). */
 export interface RibbonContext { hasBase: boolean; readOnly: boolean; mode: DocMode | null; isNew: boolean; kind: DocKind | ObjectKind | null; builder?: boolean;
-  embedded?: boolean; ribbon?: 'simplified'; runMode?: true; overlapping?: true; datasheetDesign?: false; linked?: true | 'meta' }
+  embedded?: boolean; ribbon?: 'simplified'; runMode?: true; overlapping?: true; datasheetDesign?: false; linked?: true | 'meta';
+  /** false: no document is open and no object is selected in the Navigation Pane: Cut, Copy and Paste have nothing to act on (shell-03). */
+  hasTarget?: false;
+  /** The active document is a bc_ table (Show System Objects), or none is open and the pane selects one: no view switch, copy, cut or export of it. */
+  systemTable?: true }
 
 /**
  * Ruling C11: every Access command has its entry from now on. One not delivered yet carries `planned`, the batch or stage that
@@ -544,7 +558,7 @@ const sheet = (c: RibbonContext) => c.mode === 'datasheet';
 const records = (c: RibbonContext) => sheet(c) || (c.mode === 'run' && (c.kind === 'query' || c.kind === 'form'));
 const recordsWritable = (c: RibbonContext) => records(c) && !c.readOnly;
 /** The Relations window has no Design or Run view. */
-const switchable = (c: RibbonContext) => doc(c) && c.kind !== 'relations';
+const switchable = (c: RibbonContext) => doc(c) && c.kind !== 'relations' && !c.systemTable;
 const designWritable = (c: RibbonContext) => c.mode === 'design' && !c.readOnly && !c.linked;
 const relationsWindow = (c: RibbonContext) => c.kind === 'relations';
 const off = () => false;
@@ -609,7 +623,9 @@ const viewSql: RibbonCommand = { id: 'viewSql', icon: Code, labelKey: 'ribbon.cm
 // Entries shown in several tabs (same id in one context = same entry).
 // the form and report designers register the handler and the armed state (useFormatPainter); the selection decides when it is enabled
 const formatPainter: RibbonCommand = { id: 'formatPainter', icon: Paintbrush, labelKey: 'ribbon.cmd.formatPainter', size: 'sm', enabled: (c) => formOrReportDesign(c) && !c.readOnly, active: off };
-const alternateRowColor: RibbonCommand = { ...plan('later', 'alternateRowColor', Rows3, 'xs'), popup: 'dialog' };   // a colour palette
+// Alternate Row Color: delivered in the form and report designers (Format > Background, the AlternateBackColor of the Detail or of a group); the datasheet's own is another batch
+// (disabled there: its enable rule is the designers'). The same entry in both tabs: one id, one rule.
+const alternateRowColor: RibbonCommand = { id: 'alternateRowColor', icon: Rows3, labelKey: 'ribbon.cmd.alternateRowColor', size: 'xs', popup: 'dialog', enabled: (c) => formOrReportDesign(c) && !c.readOnly };   // a colour palette
 // Quadrillage: the datasheet's view state (DatasheetView toggles both lines); active is read from it, this fallback is never on
 /** Home › Text Formatting on a datasheet: the view's font and the alignment of its columns (the datasheet registers them). */
 const sheetText = (id: CommandId, icon: LucideIcon, size: RibbonCommand['size'] = 'xs'): RibbonCommand => ({ id, icon, labelKey: `ribbon.cmd.${id}`, size, enabled: sheet });
@@ -625,15 +641,15 @@ const pythonEditor: RibbonCommand = { id: 'pythonEditor', icon: Code, labelKey: 
 const relationships: RibbonCommand = { id: 'relationships', icon: Network, labelKey: 'ribbon.cmd.relationships', size: 'lg', enabled: (c) => c.hasBase };
 const objectDependencies: RibbonCommand = { id: 'objectDependencies', icon: GitFork, labelKey: 'ribbon.cmd.objectDependencies', size: 'lg', enabled: (c) => c.hasBase };
 const modifyLookups = plan('later', 'modifyLookups', ListChecks);   // Table Design's; Table Fields has its own (T1)
-const exportExcel: RibbonCommand = { id: 'exportExcel', icon: FileSpreadsheet, labelKey: 'ribbon.cmd.exportExcel', size: 'lg', enabled: (c) => c.hasBase };
+const exportExcel: RibbonCommand = { id: 'exportExcel', icon: FileSpreadsheet, labelKey: 'ribbon.cmd.exportExcel', size: 'lg', enabled: (c) => c.hasBase && !c.systemTable };
 // A6 Task 1: the active datasheet, a report's Print Preview or the Navigation Pane's selection register the handler.
-const exportText: RibbonCommand = { id: 'exportText', icon: FileText, labelKey: 'ribbon.cmd.exportText', size: 'lg', enabled: (c) => c.hasBase };
+const exportText: RibbonCommand = { id: 'exportText', icon: FileText, labelKey: 'ribbon.cmd.exportText', size: 'lg', enabled: (c) => c.hasBase && !c.systemTable };
 // A5 Task 9: the report preview registers it; nothing is written into the base, so a read-only base keeps it.
-const exportPdf: RibbonCommand = { id: 'exportPdf', icon: FileType, labelKey: 'ribbon.cmd.exportPdf', size: 'lg', enabled: doc };
+const exportPdf: RibbonCommand = { id: 'exportPdf', icon: FileType, labelKey: 'ribbon.cmd.exportPdf', size: 'lg', enabled: (c) => c.hasBase && !c.systemTable };
 // F5: a choice of formats (HTML document); the datasheet, the report's Print Preview or the Navigation Pane's selection registers the handler
-const exportMore: RibbonCommand = { id: 'exportMore', icon: Ellipsis, labelKey: 'ribbon.cmd.exportMore', size: 'sm', enabled: (c) => c.hasBase };
+const exportMore: RibbonCommand = { id: 'exportMore', icon: Ellipsis, labelKey: 'ribbon.cmd.exportMore', size: 'sm', enabled: (c) => c.hasBase && !c.systemTable };
 // F1: Access's data XML; F4: the saved exports of the base (no write needed to list or run them)
-const exportXml: RibbonCommand = { id: 'exportXml', icon: FileCode, labelKey: 'ribbon.cmd.exportXml', size: 'sm', enabled: (c) => c.hasBase };
+const exportXml: RibbonCommand = { id: 'exportXml', icon: FileCode, labelKey: 'ribbon.cmd.exportXml', size: 'sm', enabled: (c) => c.hasBase && !c.systemTable };
 const relationshipsGroup = group('relationships', relationships, objectDependencies);
 // A5 Task 12: Design view and Print Preview save the page setup into the definition (a read-only base cannot).
 const pageSize: RibbonCommand = { id: 'pageSize', icon: File, labelKey: 'ribbon.cmd.pageSize', size: 'lg', popup: true, enabled: writable };
@@ -735,9 +751,10 @@ export const RIBBON: RibbonTab[] = [
   {
     id: 'home', labelKey: 'ribbon.tab.home', groups: [
       viewGroup(viewForm, viewState, viewPrintPreview, viewDatasheet, viewLayout, viewSql, viewDesign),
-      group('clipboard', { id: 'paste', icon: ClipboardPaste, labelKey: 'ribbon.cmd.paste', size: 'lg', enabled: hasBaseWritable },
-        { id: 'cut', icon: Scissors, labelKey: 'ribbon.cmd.cut', size: 'sm', enabled: hasBaseWritable },
-        { id: 'copy', icon: Copy, labelKey: 'ribbon.cmd.copy', size: 'sm', enabled: (c) => c.hasBase }, formatPainter,
+      group('clipboard', { id: 'paste', icon: ClipboardPaste, labelKey: 'ribbon.cmd.paste', size: 'lg', enabled: (c) => hasBaseWritable(c) && c.hasTarget !== false },
+        { id: 'pasteAppend', icon: ClipboardPlus, labelKey: 'ribbon.cmd.pasteAppend', size: 'sm', enabled: (c) => sheet(c) && !c.readOnly },
+        { id: 'cut', icon: Scissors, labelKey: 'ribbon.cmd.cut', size: 'sm', enabled: (c) => hasBaseWritable(c) && c.hasTarget !== false && !c.systemTable },
+        { id: 'copy', icon: Copy, labelKey: 'ribbon.cmd.copy', size: 'sm', enabled: (c) => c.hasBase && c.hasTarget !== false && !c.systemTable }, formatPainter,
         { id: 'showClipboard', icon: ClipboardList, labelKey: 'ribbon.cmd.showClipboard', size: 'sm', enabled: shellOnly }),
       group('sort',
         // filter = criterion for the column (Access's Filter); filterSelection and filterAdvanced open their menu.
@@ -746,7 +763,7 @@ export const RIBBON: RibbonTab[] = [
         { id: 'sortDesc', icon: ArrowDownZA, labelKey: 'ribbon.cmd.sortDesc', size: 'sm', enabled: records },
         { id: 'sortClear', icon: Eraser, labelKey: 'ribbon.cmd.sortClear', size: 'sm', enabled: records },
         { id: 'filterSelection', icon: ListFilter, labelKey: 'ribbon.cmd.filterSelection', size: 'sm', enabled: records, popup: true },
-        { id: 'filterAdvanced', icon: SlidersHorizontal, labelKey: 'ribbon.cmd.filterAdvanced', size: 'sm', enabled: records, popup: true },
+        { id: 'filterAdvanced', icon: SlidersHorizontal, labelKey: 'ribbon.cmd.filterAdvanced', size: 'sm', enabled: (c) => records(c) || c.kind === 'filter', popup: true },
         { id: 'filterToggle', icon: FunnelX, labelKey: 'ribbon.cmd.filterToggle', size: 'sm', enabled: records }),
       group('records',
         refresh,
@@ -798,21 +815,22 @@ export const RIBBON: RibbonTab[] = [
   },
   {
     id: 'externalData', labelKey: 'ribbon.tab.externalData', groups: [
+      // Access's External Data: one New Data Source menu (side lists From File, From Database, From Online Services, From Other Sources; ExternalDataMenus.tsx)
+      // holds what were buttons; they stay commands (test ids cmd-<id> on the menu entries, Quick Access Toolbar, handlers) but are not drawn in the group.
       group('import',
-        { id: 'importExcel', icon: FileSpreadsheet, labelKey: 'ribbon.cmd.importExcel', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly }, { id: 'importXml', icon: FileCode, labelKey: 'ribbon.cmd.importXml', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly },
-        { id: 'importText', icon: FileText, labelKey: 'ribbon.cmd.importText', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly },
-        { id: 'linkBaseCraft', icon: DatabaseZap, labelKey: 'ribbon.cmd.linkBaseCraft', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly },
-        { id: 'linkAccess', icon: Database, labelKey: 'ribbon.cmd.linkAccess', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly },
-        { id: 'linkPostgreSql', icon: Cylinder, labelKey: 'ribbon.cmd.linkPostgreSql', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly }, // C4 R18
-        { id: 'linkSqlServer', icon: Server, labelKey: 'ribbon.cmd.linkSqlServer', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly }, // C5 R17
-        { id: 'importAccess', icon: Database, labelKey: 'ribbon.cmd.importAccess', size: 'lg', enabled: (c) => c.hasBase && !c.readOnly }, // E1
-        { id: 'importSqlServer', icon: Server, labelKey: 'ribbon.cmd.importSqlServer', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }, // C7 R17
-        { id: 'importPostgreSql', icon: Cylinder, labelKey: 'ribbon.cmd.importPostgreSql', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly },
-        { id: 'importOdbc', icon: Cable, labelKey: 'ribbon.cmd.importOdbc', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }, // C4
+        ...([
+          { id: 'importExcel', icon: FileSpreadsheet }, { id: 'importXml', icon: FileCode }, { id: 'importText', icon: FileText },
+          { id: 'linkBaseCraft', icon: DatabaseZap }, { id: 'linkAccess', icon: Database }, { id: 'linkPostgreSql', icon: Cylinder }, { id: 'linkSqlServer', icon: Server },
+          { id: 'importAccess', icon: Database }, { id: 'importBaseCraft', icon: DatabaseZap }, { id: 'importSqlServer', icon: Server }, { id: 'importPostgreSql', icon: Cylinder },
+          { id: 'importOdbc', icon: Cable },
+        ] as const).map((x): RibbonCommand => ({ id: x.id, icon: x.icon, labelKey: `ribbon.cmd.${x.id}`, size: 'sm', visible: () => false, enabled: (c) => c.hasBase && !c.readOnly })),
+        { id: 'newDataSource', icon: DatabaseZap, labelKey: 'ribbon.cmd.newDataSource', size: 'lg', popup: true, enabled: (c) => c.hasBase && !c.readOnly },
         { id: 'savedImports', icon: FolderInput, labelKey: 'ribbon.cmd.savedImports', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly },
         { id: 'linkedTableManager', icon: Link, labelKey: 'ribbon.cmd.linkedTableManager', size: 'sm', enabled: (c) => c.hasBase && !c.readOnly }),
-      group('export', { id: 'savedExports', icon: FolderOutput, labelKey: 'ribbon.cmd.savedExports', size: 'sm', enabled: (c) => c.hasBase }, exportExcel, exportText, exportPdf,
+      group('export', { id: 'savedExports', icon: FolderOutput, labelKey: 'ribbon.cmd.savedExports', size: 'lg', enabled: (c) => c.hasBase }, exportExcel, exportText, exportPdf,
         { id: 'exportAccess', icon: Database, labelKey: 'ribbon.cmd.exportAccess', size: 'sm', enabled: (c) => c.hasBase },   // the whole base, as File > Save As > Access Database
+        // Word's mail merge is for tables and queries (a form or a report has no data file of its own to merge)
+        { id: 'exportMerge', icon: Mails, labelKey: 'ribbon.cmd.exportMerge', size: 'sm', enabled: (c) => c.hasBase && !c.systemTable && c.kind !== 'form' && c.kind !== 'report' },
         exportXml, exportMore),
     ],
   },
@@ -977,7 +995,7 @@ export const RIBBON: RibbonTab[] = [
         formatCmd('commaFormat', Hash, 'xs'), formatCmd('increaseDecimals', DecimalsArrowRight, 'xs'), formatCmd('decreaseDecimals', DecimalsArrowLeft, 'xs')),
         [['format'], ['currencyFormat', 'percentFormat', 'commaFormat', '|', 'increaseDecimals', 'decreaseDecimals']]),
       group('background', { id: 'backgroundImage', icon: Wallpaper, labelKey: 'ribbon.cmd.backgroundImage', size: 'lg', popup: true, enabled: formOrReportDesign }, resized(alternateRowColor, 'lg')),
-      group('controlFormatting', formatCmd('conditionalFormatting', Blend, 'lg'), formatCmd('shapeFill', PaintBucket, 'sm', 'dialog'), formatCmd('shapeOutline', Square, 'sm', 'dialog')),
+      group('controlFormatting', formatCmd('conditionalFormatting', ConditionalFormat, 'lg'), formatCmd('shapeFill', PaintBucket, 'sm', 'dialog'), formatCmd('shapeOutline', Square, 'sm', 'dialog')),
     ],
   },
   {
@@ -1014,7 +1032,13 @@ export const RIBBON: RibbonTab[] = [
   // The module editor's tab, shown beside Home without taking over (passive). Convert VBA to Python: the editor's command state says whether the open text is untouched imported VBA.
   {
     id: 'moduleDesign', labelKey: 'ribbon.tab.moduleDesign', contextual: true, passive: true, visible: designOf('module'), groups: [
-      group('tools', { id: 'convertVba', icon: FileCode2, labelKey: 'ribbon.cmd.convertVba', size: 'lg', enabled: (c) => designOf('module')(c) && !c.readOnly }),
+      // Run (F5) runs the procedure under the caret; Stop ends it (enabled while one runs: the editor's command state); Compile checks every module's syntax
+      group('tools',
+        { id: 'moduleRun', icon: Play, labelKey: 'ribbon.cmd.moduleRun', size: 'lg', enabled: designOf('module') },
+        { id: 'moduleStop', icon: Square, labelKey: 'ribbon.cmd.moduleStop', size: 'sm', enabled: designOf('module') },
+        { id: 'moduleCompile', icon: CheckCheck, labelKey: 'ribbon.cmd.moduleCompile', size: 'sm', enabled: designOf('module') },
+        { id: 'moduleFind', icon: Search, labelKey: 'ribbon.cmd.moduleFind', size: 'sm', enabled: designOf('module') },
+        { id: 'convertVba', icon: FileCode2, labelKey: 'ribbon.cmd.convertVba', size: 'lg', enabled: (c) => designOf('module')(c) && !c.readOnly }),
     ],
   },
 ];
@@ -1025,7 +1049,7 @@ export function setOpenPopup(id: CommandId | null): void { if (openPopup !== id)
 export const openPopupOf = (): CommandId | null => openPopup;
 
 /** Shortcut keys shown in ScreenTips (those App's key handler and the document views really answer). */
-export const SHORTCUT_KEYS: Partial<Record<CommandId, string>> = { save: 'Ctrl+S', find: 'Ctrl+F', refresh: 'Shift+F9', propertySheet: 'F4' };
+export const SHORTCUT_KEYS: Partial<Record<CommandId, string>> = { save: 'Ctrl+S', find: 'Ctrl+F', refresh: 'Shift+F9', propertySheet: 'F4', moduleRun: 'F5' };
 
 /** What the Quick Access Toolbar may hold: Save, Undo, Redo, and every delivered ribbon command (a menu opens under the button
  *  that was clicked, see commandAnchor). The first entry of an id wins. */

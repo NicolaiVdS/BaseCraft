@@ -5,9 +5,14 @@ import { DatabaseSync, type AggregateOptions } from 'node:sqlite';
 import { BC_ATTACHMENTS_DDL, BC_LINKS_DDL, BC_OBJECTS_DDL, BC_RELATIONS_DDL, BC_RESOURCES_DDL, BC_SOURCES_DDL, MIGRATIONS } from './migrations'; // migrations.ts only imports types from here
 import { withTextOrder } from '../../shared/expr/library';
 import { fold, SQL_AGGREGATES, SQL_FUNCTIONS } from '../../shared/expr/sql';
-import { inTransaction } from './tx';
+import { DOMAIN_FUNCTIONS } from '../../shared/expr/catalog';
+import { domainHook } from './domain-hook';
+import { inTransaction, notifyOpen } from './tx';
+import { RawFile } from './raw-pages';
 import { readSortOrder } from './sort-order';
 import { DEFAULT_NEW_SORT_ORDER, sortKey, type SortOrderId } from '../../shared/sort-orders';
+import { registerTick } from './deadline';
+import { guardErrors } from './udf-errors';
 
 export const FILE_EXTENSION = '.basecraft';
 export const APPLICATION_ID = 0x42435246; // 'BCRF'
@@ -40,9 +45,9 @@ export interface Migration {
   toMinor: number;
   up(db: DatabaseSync): void;
 }
-export type BaseFileErrorCode = 'exists' | 'notBasecraft' | 'newerMajor' | 'needsMigration' | 'needsDesigner' | 'cannotOpen';
+export type BaseFileErrorCode = 'exists' | 'notBasecraft' | 'newerMajor' | 'needsMigration' | 'needsDesigner' | 'cannotOpen' | 'fileMissing' | 'fileInUse' | 'fileDenied' | 'damaged' | 'pathTooLong';
 export class BaseFileError extends Error {
-  constructor(public code: BaseFileErrorCode, message?: string) {
+  constructor(public code: BaseFileErrorCode, message?: string, public path?: string) {
     super(message ?? code);
     this.name = 'BaseFileError';
   }
@@ -56,27 +61,29 @@ export interface OpenedBase {
 
 const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'latin1');
 
-export function registerFunctions(db: DatabaseSync): void {
+/** `order`: the text order to use instead of the file's own (a linked file is read in the order of the database that links it). */
+export function registerFunctions(db: DatabaseSync, order: SortOrderId = readSortOrder(db).applied): void {
+  // Every function is directOnly: BaseCraft's schema never calls one (its indexes are on plain columns, its CHECKs use SQLite's operators), so a view, a trigger or a CHECK of a received file cannot (schema-code.test.ts).
+  guardErrors(db);   // before any function: node:sqlite loses the errors of some (udf-errors.ts)
   // The base's sort order (sort-order.ts): bc_okey is a text's key; bc_skey (queries' ORDER BY) takes it for texts. `legacy` is bc_fold, as bc_skey already is.
-  const order = readSortOrder(db).applied;
   const key = sortKey(order);
   // Every function that may compare texts (compareText) runs with the base's order as the text order.
   const own = <A extends unknown[], R>(fn: (...a: A) => R) => withTextOrder(order, fn);
-  db.function('bc_fold', { deterministic: true }, (x) => (x === null || x === undefined ? null : fold(String(x))));
+  db.function('bc_fold', { deterministic: true, directOnly: true }, (x) => (x === null || x === undefined ? null : fold(String(x))));
   // Fonctions des expressions compilées par sql.ts : seulement dans les requêtes générées, jamais dans le schéma.
-  for (const [name, { deterministic, fn }] of Object.entries(SQL_FUNCTIONS)) db.function(name, { deterministic, varargs: true, useBigIntArguments: true }, own(fn));
-  db.function('bc_okey', { deterministic: true }, (x) => (x === null || x === undefined ? null : key(String(x))));
-  if (order !== 'legacy') {
-    const skey = SQL_FUNCTIONS.bc_skey!.fn;
-    db.function('bc_skey', { deterministic: true, varargs: true, useBigIntArguments: true }, (x) => (typeof x === 'string' ? key(x) : skey(x)));
-  }
+  for (const [name, { deterministic, fn }] of Object.entries(SQL_FUNCTIONS)) db.function(name, { deterministic, directOnly: true, varargs: true, useBigIntArguments: true }, own(fn));
+  if (domainHook.factory) for (const name of DOMAIN_FUNCTIONS) db.function(`bc_fn_${name}`, { deterministic: false, directOnly: true, varargs: true, useBigIntArguments: true }, own(domainHook.factory(db, name)));
+  registerTick(db);
+  db.function('bc_okey', { deterministic: true, directOnly: true }, (x) => (x === null || x === undefined ? null : key(String(x))));
+  const skey = SQL_FUNCTIONS.bc_skey!.fn;   // registered again in every case: a linked file's connection can change its order
+  db.function('bc_skey', { deterministic: true, directOnly: true, varargs: true, useBigIntArguments: true }, order === 'legacy' ? own(skey) : (x) => (typeof x === 'string' ? key(x) : skey(x)));
   for (const [name, a] of Object.entries(SQL_AGGREGATES)) {
-    db.aggregate(name, { ...a, step: own(a.step), result: own(a.result), varargs: true, useBigIntArguments: true } as unknown as AggregateOptions);
+    db.aggregate(name, { ...a, step: own(a.step), result: own(a.result), directOnly: true, varargs: true, useBigIntArguments: true } as unknown as AggregateOptions);
   }
 }
 
 /** Every function registerFunctions adds (the SQL authorizer allows only these, plus count, rank and row_number). */
-export const REGISTERED_FUNCTIONS: ReadonlySet<string> = new Set(['bc_fold', 'bc_okey', ...Object.keys(SQL_FUNCTIONS), ...Object.keys(SQL_AGGREGATES)]);
+export const REGISTERED_FUNCTIONS: ReadonlySet<string> = new Set(['bc_fold', 'bc_okey', 'bc_tick', ...Object.keys(SQL_FUNCTIONS), ...Object.keys(SQL_AGGREGATES)]);
 
 /** `sortOrder`: the new base's order (Options › General); absent: the default of a new base. */
 export function createBaseFile(filePath: string, appVersion: string, sortOrder: SortOrderId = DEFAULT_NEW_SORT_ORDER): void {
@@ -117,15 +124,49 @@ function looksLikeBaseCraft(filePath: string): boolean {
   }
 }
 
-/** Header check only (no SQLite): throws BaseFileError cannotOpen (unreadable/missing) or notBasecraft. */
+/** Windows reads a path of 259 characters at most, and SQLite makes files beside the base (-wal, -shm, -journal) whose names are longer: a base
+ *  whose path has 248 characters or more, when its open failed, failed for that (Node does not add the `\\?\` prefix that lifts the limit). */
+export function pathTooLong(p: string | undefined): boolean {
+  return process.platform === 'win32' && !!p && !p.startsWith('\\\\?\\') && p.length >= 248;
+}
+
+/** What an open that failed on the disk (or in SQLite) tells the user: the file is not there, another program holds it, or its pages cannot be read (a copy cut short). */
+export function openFailureCode(e: unknown): BaseFileErrorCode | null {
+  const x = e as NodeJS.ErrnoException & { errcode?: number };
+  if (x?.code === 'ENOENT' || x?.code === 'ENOTDIR') return 'fileMissing';
+  if (x?.code === 'EBUSY') return 'fileInUse';
+  if (x?.code === 'EPERM' || x?.code === 'EACCES') return 'fileDenied';   // access refused by the system: its own message, not « in use »
+  const primary = typeof x?.errcode === 'number' ? x.errcode % 256 : 0;
+  return primary === 11 || primary === 26 ? 'damaged' : null; // SQLITE_CORRUPT, SQLITE_NOTADB
+}
+
+/** Header check only (no SQLite): throws BaseFileError fileMissing, fileInUse, cannotOpen (unreadable) or notBasecraft. */
 export function checkBaseFile(filePath: string): void {
   let ok: boolean;
   try {
     ok = looksLikeBaseCraft(filePath);
-  } catch {
-    throw new BaseFileError('cannotOpen');
+  } catch (e) {
+    throw new BaseFileError(openFailureCode(e) ?? 'cannotOpen', undefined, filePath);
   }
-  if (!ok) throw new BaseFileError('notBasecraft');
+  if (!ok) throw new BaseFileError(headerTorn(filePath) ? 'damaged' : 'notBasecraft', undefined, filePath);
+}
+
+/** A file that is not a BaseCraft header but whose pages are: its first page was overwritten. A SQLite file of another program, or a file that
+ *  is no database at all, has no table pages behind a missing header. Repair (repair.ts) reads such a file. */
+export function headerTorn(filePath: string): boolean {
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const head = Buffer.alloc(16);
+      if (fs.readSync(fd, head, 0, 16, 0) === 16 && head.equals(SQLITE_HEADER)) return false; // a SQLite file of something else
+    } finally { fs.closeSync(fd); }
+    const raw = new RawFile(filePath, 4096);
+    try {
+      let tables = 0;
+      for (let n = 2; n <= Math.min(raw.pageCount, 40); n++) if (raw.kind(n) === 0x0d || raw.kind(n) === 0x05) tables++;
+      return tables >= 2;
+    } finally { raw.close(); }
+  } catch { return false; }
 }
 
 function readMeta(db: DatabaseSync): BaseMeta {
@@ -187,6 +228,13 @@ export function backupCopy(filePath: string, now: Date = new Date()): string {
   }
 }
 
+/** Test-only: the disk flush of a write connection's commits. A write costs 16 ms with FULL and 1 ms with OFF; the application
+ *  always runs FULL. The only callers are tests/vitest-sync-off.ts (every vitest worker) and the data process when main passes
+ *  `fastSync` (main sets it only unpackaged, under BASECRAFT_E2E=1): no environment variable reaches this module. A test about
+ *  crash safety or the pragma sets 'FULL' back. */
+let testSynchronous: 'FULL' | 'OFF' = 'FULL';
+export const setTestSynchronous = (v: 'FULL' | 'OFF'): void => { testSynchronous = v; };
+
 /** `opts.migrate` false (a runtime base, which never changes a base's format): a base with a migration pending is refused with
  *  needsDesigner, whatever the mode, before any backup or write. `opts.olderMinorAsIs` (a linked file, which a front-end never
  *  migrates): an older minor of the current major is opened as it is, in either mode, with no migration, no backup and no
@@ -233,7 +281,8 @@ export function openBaseFile(
     }
   } catch (e) {
     if (e instanceof BaseFileError) throw e;
-    throw new BaseFileError('cannotOpen'); // unreadable bc_meta, bad version, hot journal in readOnly, corrupt file
+    // unreadable bc_meta, bad version, hot journal in readOnly: cannotOpen; a truncated or overwritten file: damaged
+    throw new BaseFileError(openFailureCode(e) === 'damaged' ? 'damaged' : 'cannotOpen', undefined, filePath);
   }
 
   // 3. version check
@@ -264,19 +313,25 @@ export function openBaseFile(
   try {
     if (mode === 'write') {
       db.exec('PRAGMA journal_mode=DELETE');
-      db.exec('PRAGMA synchronous=FULL');
+      db.exec(`PRAGMA synchronous=${testSynchronous}`);
     }
     db.exec('PRAGMA foreign_keys=ON');
     db.exec('PRAGMA legacy_alter_table=OFF'); // a table rename rewrites the REFERENCES clauses of the other tables
     db.exec('PRAGMA busy_timeout=5000');
     registerFunctions(db);
+    if (mode === 'write') notifyOpen(db);
     if (needsMigration) {
-      db.exec('BEGIN');
+      db.exec('BEGIN IMMEDIATE');
       try {
-        for (const m of pending) m.up(db);
+        const live = readMeta(db);   // read again under the lock: another process may have migrated the file while this one waited
+        if (live.formatMajor > current.major) throw new BaseFileError('newerMajor');
+        const below = (major: number, minor: number) => live.formatMajor < major || (live.formatMajor === major && live.formatMinor < minor);
+        for (const m of pending) if (below(m.toMajor, m.toMinor)) m.up(db);
         const upd = db.prepare('UPDATE bc_meta SET value = ? WHERE key = ?');
-        upd.run(String(current.major), 'format_major');
-        upd.run(String(current.minor), 'format_minor');
+        if (below(current.major, current.minor)) {
+          upd.run(String(current.major), 'format_major');
+          upd.run(String(current.minor), 'format_minor');
+        }
         if (mode === 'write' && meta.appVersion !== appVersion) upd.run(appVersion, 'app_version');
         db.exec('COMMIT');
       } catch (e) {

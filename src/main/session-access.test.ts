@@ -74,7 +74,7 @@ describe('Access sources in the session (C2 Task 3)', () => {
     await expect(s.update('Clients', 1, { Nom: 'X' })).rejects.toThrow(ReadOnlyError);
     s.setContentEnabled(s.activeContent().fingerprint);
     expect(await s.runAction({ kind: 'sql', sql: 'UPDATE Clients SET Ville = "X"' }, {}, { skipFailures: false, replaceTable: false })).toMatchObject({ ok: false, reason: 'readOnly' });
-    expect(() => s.saveObject('query', 'QI', def('SELECT Nom INTO Copie FROM Clients'), null)).toThrow(/\|mixedSources\|/); // PF4
+    expect(() => s.saveObject('query', 'QI', def('SELECT Nom INTO Copie FROM Clients'), null)).not.toThrow(); // PF4: a Make-Table from a link writes in the front-end
     expect(readFileSync(access)).toEqual(before);
     expect(existsSync(`${access}.lock`)).toBe(false);
     expect(readdirSync(dir).filter((x) => x.endsWith('.laccdb') || x.endsWith('.ldb'))).toEqual([]);
@@ -160,9 +160,10 @@ describe('Access sources in the session (C2 Task 3)', () => {
     expect(s.tableDesign('Commandes').fields.find((x) => x.name === 'Montant')!.props.type).toBe('currency');
   });
 
-  it('a query joining an Access link and a local table is refused', async () => {
+  it('a query joining an Access link and a local table reads (batch 20)', async () => {
     link();
-    await expect(s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Notes, Clients' })).rejects.toThrow(/\|mixedSources\|Clients/);
+    await s.insert('Notes', { Texte: 'Dupont' });
+    expect((await s.pageSource({ kind: 'sql', sql: 'SELECT Texte, Ville FROM Notes INNER JOIN Clients ON Notes.Texte = Clients.Nom' }, { offset: 0, limit: 5 })).rows).toEqual([['Dupont', 'Lyon']]);
   });
 });
 
@@ -171,16 +172,16 @@ describe('Access import in the session (E1 Task 3)', () => {
   const tableNames = () => s.listTables().map((x) => x.name);
   const withLocalClients = () => { s.close(); const db = openBaseFile(fe, 'write', '0.0.0').db; createTable(db, t('clients', [f('Nom', 'shortText')])); db.close(); s = open(fe); };
 
-  it('inspectAccessImport: offered names, skipped columns, a name in use is numbered', () => {
+  it('inspectAccessImport: offered names (the Attachment field is imported, not skipped), a name in use is numbered', () => {
     withLocalClients();
     const info = s.inspectAccessImport(access);
     expect(info.tables).toEqual([
-      { name: 'Clients1', remote: 'Clients', taken: false, skipped: ['Photo'] },
+      { name: 'Clients1', remote: 'Clients', taken: false },
       { name: 'Commandes', remote: 'Commandes', taken: false }, { name: 'Divers', remote: 'Divers', taken: false }]);
     expect(info.linked).toEqual([]); expect(info.warnSize).toBe(false);
   });
   it('inspectAccessImport: a file that is not Access is refused', () => {
-    expect(() => s.inspectAccessImport(fe)).toThrow(/^bc:linkUnavailable\|cannotOpen\|/);
+    expect(() => s.inspectAccessImport(fe)).toThrow(/^bc:linkUnavailable\|fileNotAccess\|/); // the true cause, not « cannotOpen »
   });
   it('importAccessTables: imports under the numbered name and keeps the local table', async () => {
     withLocalClients();

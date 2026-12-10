@@ -32,7 +32,7 @@ describe('conditional formatting rules of an Access control', () => {
       for (let n = 0; n < b.length; n++) expect(read(b.subarray(0, n))).toBeNull();
       for (let i = 0; i < b.length; i++) { const c = b.slice(); c[i] = 0xff; expect(() => read(c)).not.toThrow(); }
     }
-    const dataBar = bytes(FLAGS_14); dataBar[6] = 3;   // a type this reader was not measured on
+    const dataBar = bytes(FLAGS_14); dataBar[6] = 4;   // a type Access does not have
     const tooMany = bytes(FLAGS_14); tooMany[2] = 51;
     const longText = bytes(FLAGS_14); longText[26] = 0xff; longText[27] = 0xff; longText[28] = 0xff; longText[29] = 0x7f;
     expect([readConditions14(dataBar), readConditions14(tooMany), readConditions14(longText), readConditions14(bytes(THREE)), readConditions(bytes(THREE_14))]).toEqual([null, null, null, null, null]);

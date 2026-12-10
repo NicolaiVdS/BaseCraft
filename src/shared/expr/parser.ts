@@ -13,6 +13,8 @@ export interface ParseOptions {
   functions?: FunctionTable;
   /** Qualified references `[T].[F]`, `T.F`, `[T].F` (A3). `T.*` is never read here: sql-parser reads it as a SELECT item. */
   qualified?: boolean;
+  /** A report's expression: `[Sub]![x]`, `[Sub].[Report]![x]` and `[Parent]![x]` are members { path: ['Sub', 'x'] } (the engine reads them). */
+  controlRefs?: boolean;
   /** Bare names (ASCII lower case, `asciiLower`) that end the expression: never read as a field (`FROM`, `AS`…). A call
    *  `Left(…)` is still a call. */
   stopWords?: ReadonlySet<string>;
@@ -30,7 +32,10 @@ const SUBJECT: Expr = { k: 'subject' };
 export const MAX_NESTING = 200;
 /** Operands of one expression: a longer left-associative chain (a + a + …) would build a tree as deep as the chain. */
 export const MAX_OPERANDS = 2000;
+const NEGATED: Record<string, BinOp> = { '=': '<>', '<>': '=', '<': '>=', '>=': '<', '>': '<=', '<=': '>' } as Record<string, BinOp>;
 const CMP_OPS = new Set(['=', '<>', '<', '<=', '>', '>=']);
+/** The old text-returning spellings: Left$ is Left. */
+const DOLLAR = new Set(['left$', 'right$', 'mid$', 'ucase$', 'lcase$', 'trim$', 'ltrim$', 'rtrim$', 'space$', 'string$', 'format$', 'str$', 'chr$', 'chrw$', 'hex$', 'oct$']);
 const ARITH_OPS = new Set<string>(['^', '*', '/', '\\', 'Mod', '+', '-']);
 
 /** Limits of one expression tree, subqueries included: nesting is the current depth, operators the running total. */
@@ -61,7 +66,7 @@ class Parser {
     this.toks = toks;
     this.p = start;
     this.criteria = opts.criteria === true;
-    this.fns = new Map(Object.entries(opts.functions ?? FUNCTION_TABLE).map(([name, a]) => [name.toLowerCase(), [name, a]]));
+    this.fns = new Map(Object.entries(opts.functions ?? FUNCTION_TABLE).map(([name, a]) => [asciiLower(name), [name, a]]));
   }
 
   private get tok(): Token { return this.toks[this.p]; }
@@ -76,16 +81,18 @@ class Parser {
   private expectOp(v: string): void { if (!this.eatOp(v)) this.fail(); }
   private expectKw(v: string): void { if (!this.eatKw(v)) this.fail(); }
   private get crit(): boolean { return this.criteria && this.depth === 0; }
+  /** Depth of the elements of the In list of a criterion: a bare word there is text too (In (Paris; Lyon)). */
+  private listAt = -1;
 
   parse(): Expr {
-    const e = this.xor();
+    const e = this.imp();
     if (this.tok.t !== 'eof') this.fail();
     return e;
   }
 
   /** One expression from the current token; stops at the first token that cannot extend it. */
   at(): { e: Expr; end: number } {
-    const e = this.xor();
+    const e = this.imp();
     return { e, end: this.p };
   }
 
@@ -108,10 +115,12 @@ class Parser {
   }
 
   // Xor < Or < And : gauche à droite. En mode critère, chaque opérande de premier niveau reçoit le sujet implicite.
+  private imp(): Expr { return this.chain(() => this.eqv(), 'Imp'); } // Imp < Eqv < Xor < Or < And, as measured
+  private eqv(): Expr { return this.chain(() => this.xor(), 'Eqv'); }
   private xor(): Expr { return this.chain(() => this.or(), 'Xor'); }
   private or(): Expr { return this.chain(() => this.and(), 'Or'); }
   private and(): Expr { return this.chain(() => this.operand(), 'And'); }
-  private chain(next: () => Expr, op: 'Xor' | 'Or' | 'And'): Expr {
+  private chain(next: () => Expr, op: 'Imp' | 'Eqv' | 'Xor' | 'Or' | 'And'): Expr {
     let l = next();
     while (this.eatKw(op)) { this.operator(); l = { k: 'bin', op, l, r: next() }; }
     return l;
@@ -126,7 +135,10 @@ class Parser {
     // « Not Like / Not In / Not Between » en tête de critère : Not appartient au prédicat, pas à un Not unaire.
     if (this.isKw('Not') && !(this.crit && this.isNegatedPredicate())) {
       this.p++;
-      return { k: 'un', op: 'Not', e: this.nested(() => this.not()) };
+      const inner = this.nested(() => this.not());
+      const q = this.quant.get(inner);
+      if (q) return q.build(NEGATED[q.op]);   // measured with DAO: Not (x > ANY …) is x <= ANY …, Not (x > ALL …) is x <= ALL … (an empty set: True)
+      return { k: 'un', op: 'Not', e: inner };
     }
     if (this.crit && this.isOp('(') && !this.isSelect(this.peek())) {
       const g = this.nested(() => this.tryGroup());
@@ -145,10 +157,10 @@ class Parser {
     let err: ExprSyntaxError | undefined;
     try {
       this.p++;
-      const e = this.xor();
+      const e = this.imp();
       this.expectOp(')');
       const t = this.tok;
-      if (t.t === 'eof' || this.isOp(')') || this.isKw('And') || this.isKw('Or') || this.isKw('Xor')) return e;
+      if (t.t === 'eof' || this.isOp(')') || this.isKw('And') || this.isKw('Or') || this.isKw('Xor') || this.isKw('Eqv') || this.isKw('Imp')) return e;
     } catch (x) {
       if (!(x instanceof ExprSyntaxError)) throw x;
       if (x.code === 'tooComplex') throw x; // never retried as an ordinary parenthesis
@@ -180,6 +192,8 @@ class Parser {
       if (t.t === 'op' && CMP_OPS.has(t.v)) {
         this.p++;
         this.operator();
+        const quant = this.quantified(t.v as BinOp, l);
+        if (quant) { l = quant; continue; }
         l = { k: 'bin', op: t.v as BinOp, l, r: this.concat() };
         continue;
       }
@@ -197,10 +211,13 @@ class Parser {
         else l = this.nested(() => {
           this.expectOp('(');
           this.depth++;
-          const list = [this.xor()];
-          while (this.eatOp(',')) list.push(this.xor());
+          const outerList = this.listAt;
+          if (this.criteria && this.depth === 1) this.listAt = 1;
+          const list = [this.imp()];
+          while (this.eatOp(',')) list.push(this.imp());
           this.expectOp(')');
           this.depth--;
+          this.listAt = outerList;
           return { k: 'in', e, list, not };
         });
       } else if (!not && this.eatKw('Is')) {
@@ -210,6 +227,54 @@ class Parser {
       } else return l;
     }
   }
+
+  /** `x > ALL (SELECT c …)`, `ANY`, `SOME`: the subquery's one column named, then
+   *  as IIf over Exists tests on that column, three-valued like the engine (measured with DAO: a Null in the subquery makes ALL unknown, an empty one makes it true even for a Null x).
+   *  The engine also turns `Not (x > ANY …)` into `x <= ANY …` (and Not ALL on an empty set into True): not copied here. */
+  private quantified(op: BinOp, l: Expr): Expr | null {
+    const w = this.tok;
+    const word = w.t === 'id' && w.bare ? asciiLower(w.v) : '';
+    if (!(word === 'all' || word === 'any' || word === 'some') || !this.isOp('(', this.peek()) || !this.isSelect(this.peek(2))) return null;
+    this.p++;
+    const q = this.subquery();   // the `(` is the current token
+    const first = q.items[0];
+    if (q.items.length !== 1 || !first || 'all' in first) throw new ExprSyntaxError('unexpectedToken', { start: w.start, end: w.end });
+    const col = 'bcAny', alias = 'bcAnyT';
+    const derived: SelectQuery = { ...q, items: [{ e: first.e, alias: col }] };
+    const test: Expr = { k: 'bin', op, l, r: { k: 'id', name: col, table: alias } };
+    // a plain subquery (no grouping, no TOP, no aggregate): the test goes into its own WHERE, so a correlated one still sees the outer row; else over a derived table
+    const plain = !q.groupBy.length && !q.having && !q.distinct && !q.top && !hasAggregate(first.e);
+    const exists = (where: Expr): Expr => {
+      if (plain) {
+        const sw = replaceCol(structuredClone(where), first.e);
+        return { k: 'sub', mode: 'exists', q: { k: 'select', distinct: false, items: [{ e: { k: 'num', v: '1' } }], from: structuredClone(q.from), where: q.where ? { k: 'bin', op: 'And', l: structuredClone(q.where), r: sw } : sw, groupBy: [], orderBy: [] } };
+      }
+      return { k: 'sub', mode: 'exists', q: { k: 'select', distinct: false, items: [{ e: { k: 'num', v: '1' } }], from: [{ k: 'derived', q: structuredClone(derived), alias }], where: structuredClone(where), groupBy: [], orderBy: [] } };
+    };
+    /** The subquery's column (written `bcAnyT.bcAny` in the tests) replaced by the expression it stands for. */
+    const replaceCol = (e: Expr, by: Expr): Expr => {
+      if (e.k === 'id' && e.name === col && e.table === alias) return structuredClone(by);
+      switch (e.k) {
+        case 'un': case 'isnull': return { ...e, e: replaceCol(e.e, by) };
+        case 'bin': return { ...e, l: replaceCol(e.l, by), r: replaceCol(e.r, by) };
+        default: return e;
+      }
+    };
+    const iif = (c: Expr, a: Expr, b: Expr): Expr => ({ k: 'call', name: 'IIf', args: [c, a, b] });
+    const [T, F, N]: Expr[] = [{ k: 'bool', v: true }, { k: 'bool', v: false }, { k: 'null' }];
+    const unknown: Expr = { k: 'isnull', e: test, not: false };
+    // as the engine (three-valued): ALL is False when a row fails, Null when one is unknown, True otherwise (an empty set too); ANY the mirror
+    const build = (cmp: BinOp): Expr => {
+      const t2: Expr = { ...test, op: cmp } as Expr;
+      const u2: Expr = { k: 'isnull', e: structuredClone(t2), not: false };
+      return word === 'all' ? iif(exists({ k: 'un', op: 'Not', e: structuredClone(t2) }), F, iif(exists(u2), N, T)) : iif(exists(t2), T, iif(exists(structuredClone(u2)), N, F));
+    };
+    const out = build(op);
+    this.quant.set(out, { op, build });
+    return out;
+  }
+  /** The quantified comparisons just read, to turn `Not (x > ALL …)` into `x <= ALL …` as the engine does. */
+  private quant = new WeakMap<Expr, { op: BinOp; build: (op: BinOp) => Expr }>();
 
   private left(next: () => Expr, ops: string[]): Expr {
     let l = next();
@@ -228,19 +293,29 @@ class Parser {
   private intDiv(): Expr { return this.left(() => this.mul(), ['\\']); }
   private mul(): Expr { return this.left(() => this.unary(), ['*', '/']); }
 
+  /** A `-` written right against a number (`-2`, no space) is part of the literal, as in Access: -2^2 is (-2)^2 = 4, while - 2^2 and
+   *  -[A]^2 are minus applied to the power (-4). */
+  private negativeLiteral(): boolean {
+    const n = this.peek();
+    return this.isOp('-') && n.t === 'num' && n.start === this.tok.end && this.isOp('^', this.peek(2)); // only its power is read differently
+  }
+
   private unary(): Expr {
-    if (this.eatOp('-')) return { k: 'un', op: '-', e: this.nested(() => this.unary()) };
+    if (this.isOp('-') && !this.negativeLiteral()) { this.p++; return { k: 'un', op: '-', e: this.nested(() => this.unary()) }; }
+    if (this.eatOp('+')) return this.nested(() => this.unary()); // unary plus: the value itself (a text too)
     return this.power();
   }
 
-  // `^` est plus fort que le moins unaire (-2^2 = -4) ; son exposant peut porter un moins : 2^-1.
+  // `^` est plus fort que le moins unaire (-[A]^2 = -(A^2)), sauf contre un nombre (-2^2 = 4) ; son exposant peut porter un moins : 2^-1.
   private power(): Expr {
     let l = this.primary();
     while (this.eatOp('^')) { this.operator(); l = { k: 'bin', op: '^', l, r: this.exponent() }; }
     return l;
   }
   private exponent(): Expr {
-    return this.eatOp('-') ? { k: 'un', op: '-', e: this.nested(() => this.exponent()) } : this.primary();
+    if (this.isOp('-')) { this.p++; return { k: 'un', op: '-', e: this.nested(() => this.exponent()) }; }
+    if (this.eatOp('+')) return this.exponent();
+    return this.primary();
   }
 
   private primary(): Expr {
@@ -258,25 +333,30 @@ class Parser {
         const call = t.bare && this.isOp('(', this.peek());
         if (t.bare && !call && this.opts.stopWords?.has(asciiLower(t.v))) return this.fail();
         // a criterion word alone is text unless it names a field (Paris = "Paris"); a dotted or ! name is never text
-        if (this.crit && t.bare && !call && !this.isOp('!', this.peek()) && !(this.opts.qualified && this.isOp('.', this.peek()))
+        if ((this.crit || (this.criteria && this.depth === this.listAt)) && t.bare && !call && !this.isOp('!', this.peek()) && !(this.opts.qualified && this.isOp('.', this.peek()))
           && this.opts.fields && !this.opts.fields.some((f) => f.toLowerCase() === t.v.toLowerCase())) { this.p++; return { k: 'str', v: t.v }; }
         this.p++;
         if (call && asciiLower(t.v) === 'exists' && this.isSelect(this.peek())) return { k: 'sub', mode: 'exists', q: this.subquery() };
         if (call) return this.nested(() => this.call(t));
+        if (this.opts.controlRefs && this.isOp('.') && ['report', 'form'].includes(asciiLower(this.peek().v)) && this.isOp('!', this.peek(2))) this.p += 2;   // `[Sub].[Report]!x`: the subreport's control
         if (this.isOp('!')) return this.member(t);
         const f = this.peek();
         if (this.opts.qualified && this.isOp('.') && f.t === 'id' && (f.bare || f.v !== '')) {
           this.p += 2;
+          // `T.F.Value`: one value of a multivalued field F (only that spelling goes further than two parts)
+          const v = this.peek();
+          if (this.isOp('.') && v.t === 'id' && v.v.toLowerCase() === 'value') { this.p += 2; return { k: 'id', name: f.v, table: t.v, value: true }; }
           return { k: 'id', name: f.v, table: t.v };
         }
         return { k: 'id', name: t.v };
       }
       case 'op':
+        if (t.v === '-' && this.negativeLiteral()) { const n = this.peek(); this.p += 2; return { k: 'num', v: n.v === '0' ? '0' : `-${n.v}` }; }
         if (t.v === '(' && this.isSelect(this.peek())) return { k: 'sub', mode: 'scalar', q: this.subquery() };
         if (t.v === '(') {
           return this.nested(() => {
             this.p++; this.depth++;
-            const e = this.xor();
+            const e = this.imp();
             this.expectOp(')');
             this.depth--;
             return e;
@@ -302,6 +382,7 @@ class Parser {
     // Form and Screen are macro-only roots: in SQL they stay table names
     const macroOnly = root === 'Form' || root === 'Screen';
     if ((!root || macroOnly) && this.opts.qualified && path.length === 2) return { k: 'id', name: path[1]!, table: t.v };
+    if (!root && this.opts.controlRefs && path.length === 2) return { k: 'member', path };
     if (!root || (macroOnly && this.opts.qualified)
       || (path.length !== MEMBER_ROOTS[root].arity && !(root === 'Screen' && path.length === 2 && path[1]!.toLowerCase() === 'activecontrol'))) {   // [Screen]![ActiveControl]: the control's value; PreviousControl needs its ![Name]
       throw new ExprSyntaxError('badMember', { start: t.start, end: this.toks[this.p - 1]!.end });
@@ -311,14 +392,15 @@ class Parser {
   }
 
   private call(name: Token): Expr {
-    const f = this.fns.get(name.v.toLowerCase());
+    const lower = asciiLower(name.v);   // ASCII only, as every SQL word: K (U+212A) is not k, so no spelling reaches a function the text does not name
+    const f = this.fns.get(lower) ?? (DOLLAR.has(lower) ? this.fns.get(lower.slice(0, -1)) : undefined);
     if (!f) throw new ExprSyntaxError('unknownFunction', { start: name.start, end: name.end }, name.v);   // the name travels (R6: the renderer tells a Python function from a typo)
     this.p++; this.depth++; // '('
     const args: Expr[] = [];
     if (f[0] === 'Count' && this.isOp('*') && this.isOp(')', this.peek())) { this.p++; args.push({ k: 'star' }); }
     else if (!this.isOp(')')) {
-      args.push(this.xor());
-      while (this.eatOp(',')) args.push(this.xor());
+      args.push(this.imp());
+      while (this.eatOp(',')) args.push(this.imp());
     }
     this.expectOp(')');
     this.depth--;
@@ -369,7 +451,7 @@ export function parseCanonical(text: string, opts: ParseOptions = {}): Expr {
 // --- Sérialisation -------------------------------------------------------------------------------------------
 
 const PREC: Record<BinOp, number> = {
-  Xor: 1, Or: 2, And: 3, '=': 5, '<>': 5, '<': 5, '<=': 5, '>': 5, '>=': 5, '&': 6, '+': 7, '-': 7,
+  Imp: -1, Eqv: 0, Xor: 1, Or: 2, And: 3, '=': 5, '<>': 5, '<': 5, '<=': 5, '>': 5, '>=': 5, '&': 6, '+': 7, '-': 7,
   Mod: 8, '\\': 9, '*': 10, '/': 10, '^': 12,
 };
 const P_NOT = 4, P_CMP = 5, P_CONCAT = 6, P_NEG = 11, P_ATOM = 13;
@@ -405,7 +487,7 @@ export const CANONICAL_DIALECT: Dialect = {
   date: (v) => `#${v.endsWith(' 00:00:00') ? v.slice(0, 10) : v}#`,
 };
 
-const LOGICAL = new Set<string>(['Xor', 'Or', 'And']);
+const LOGICAL = new Set<string>(['Imp', 'Eqv', 'Xor', 'Or', 'And']);
 const isLogical = (e: Expr): boolean => e.k === 'bin' && LOGICAL.has(e.op);
 const join = (...parts: string[]): string => parts.filter(Boolean).join(' ');
 
@@ -436,7 +518,7 @@ function emitter(d: Dialect, criteria: boolean) {
   /** Exposant : `2 ^ -3` est lu comme 2 ^ (-3), mais `2 ^ -3 ^ 2` comme (2 ^ -3) ^ 2 : l'argument du moins reste atomique. */
   const exponent = (e: Expr): string => (e.k === 'un' && e.op === '-' ? minus(exponent(e.e)) : ser(e, P_ATOM));
   /** A double negation is written `- -`, never `--` (a comment opener in SQL, refused by parseSql). */
-  const minus = (s: string): string => (s.startsWith('-') ? `- ${s}` : `-${s}`);
+  const minus = (s: string, power = false): string => (s.startsWith('-') || (power && /^[\d.]/.test(s)) ? `- ${s}` : `-${s}`); // `-2 ^ 2` is (-2) ^ 2: a space keeps the operator
   const neg = (not: boolean): string => (not ? `${d.kw('Not')} ` : '');
   const sub = (q: SelectQuery): string => {
     if (!d.sub) throw new Error('Dialect.sub is required to print a subquery');
@@ -450,10 +532,10 @@ function emitter(d: Dialect, criteria: boolean) {
       case 'date': return d.date(e.v);
       case 'bool': return d.kw(e.v ? 'True' : 'False');
       case 'null': return d.kw('Null');
-      case 'id': return e.table === undefined ? bracket(e.name) : `${bracket(e.table)}.${bracket(e.name)}`;
+      case 'id': return (e.table === undefined ? bracket(e.name) : `${bracket(e.table)}.${bracket(e.name)}`) + (e.value ? `.${bracket('Value')}` : '');
       case 'subject': return criteria ? '' : '<subject>';
       case 'un':
-        if (e.op === '-') return minus(ser(e.e, P_NEG));
+        if (e.op === '-') return minus(ser(e.e, P_NEG), e.e.k === 'bin' && e.e.op === '^');
         // `Not Like …` serait relu comme le prédicat négatif `<sujet> Not Like …` : on garde la parenthèse du groupe.
         return join(d.kw('Not'), criteria && startsWithPlainPredicate(e.e) ? `(${raw(e.e)})` : ser(e.e, P_NOT));
       case 'bin': {
@@ -481,7 +563,7 @@ function emitter(d: Dialect, criteria: boolean) {
       return p < min ? `(${s})` : s;
     }
     if (e.k === 'un' && e.op === 'Not' && isLogical(e.e)) return join(d.kw('Not'), `(${crit(e.e, 0)})`);
-    return e.k === 'bin' && e.op === '=' && e.l.k === 'subject' && isValue(e.r) ? raw(e.r) : raw(e);
+    return e.k === 'bin' && e.op === '=' && e.l.k === 'subject' && isValue(e.r) && !(e.r.k === 'str' && /[*?]/.test(e.r.v)) ? raw(e.r) : raw(e);   // `= "D*"` keeps its sign: typed back as shown it stays an equality, not a Like
   }
   return { raw, crit: (e: Expr) => crit(e, 0) };
 }

@@ -7,17 +7,22 @@ import {
   AppWindow, ChevronDown, ChevronsUpDown, CircleDot, Group, Image as ImageIcon, LetterText, List, Minus, PanelTop, RectangleHorizontal, SeparatorHorizontal,
   Paperclip, Square, SquareCheck, TextCursorInput, ToggleLeft,
 } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { colorCss, type ColorValue } from '../../../shared/design/colors';
-import type { ControlDef, DesignDoc } from '../../../shared/design/model';
+import type { ControlDef, DesignDoc, SectionDef } from '../../../shared/design/model';
 import { defaultFor, effectiveProp, PROPERTY_CATALOG } from '../../../shared/design/properties';
 import type { DisplayContext } from '../../../shared/expr/localize';
-import { EMBEDDED_FONTS, resolveFont } from '../../../shared/fonts';
+import { genericOf, resolveFont } from '../../../shared/fonts';
 import type { DesignerHost, ToolDef } from '../../designer/Designer';
 import { controlSourceToDisplay } from '../../designer/property-sheet-model';
 import type { PropertySheetContext } from '../../designer/sheet-types';
 import { gridlineStyle, linkAddress, LINK_LOOK, marginInset, themedFamily, type ThemeCtx } from '../../form/run-model';
 import { useDocTheme } from '../../design/doc-theme';
+import { SubDesign } from '../../design/SubDesign';
+import { dataIo, SubUnreadable, type SubIo } from '../../design/sub-design';
+import { api } from '../../bridge';
+import { loadReportDoc, ReportLoadError } from '../load';
+import { useTranslation } from 'react-i18next';
 import { i18n } from '../../i18n';
 import type { HeaderToggle } from '../../designer/design-menu';
 import { newReportControls, sectionLabel, togglePageHeaderFooter, toggleReportHeaderFooter } from './report-sections';
@@ -60,7 +65,7 @@ function boxStyle(c: ControlDef, tc: ThemeCtx): CSSProperties {
   if (applies(c, 'FontName')) {
     const name = String(prop(c, 'FontName') || 'Inter');
     const f = resolveFont(name, tc.theme);
-    const generic = EMBEDDED_FONTS.find((x) => x.family === f.family)?.generic ?? 'sans-serif';
+    const generic = genericOf(f.family);
     Object.assign(st, { fontFamily: themedFamily(name, f, generic) ?? `"${f.family}", ${generic}`, fontSize: `${Number(prop(c, 'FontSize')) || 10}pt`, color: color(c, 'ForeColor', tc),
       fontWeight: prop(c, 'FontWeight') === 'bold' ? 700 : 400, fontStyle: prop(c, 'FontItalic') ? 'italic' : 'normal',
       textDecoration: prop(c, 'FontUnderline') ? 'underline' : 'none' });
@@ -73,7 +78,7 @@ function boxStyle(c: ControlDef, tc: ThemeCtx): CSSProperties {
 }
 
 /** L'aperçu d'un contrôle en mode Création ; ne dépend que de `display` (règle de stabilité d'A4 : jamais du document). */
-export function reportRenderControl(display: DisplayContext): DesignerHost['renderControl'] {
+export function reportRenderControl(display: DisplayContext, owner = ''): DesignerHost['renderControl'] {
   const unbound = i18n.getFixedT(display.lang)('report.unbound');
   return (c: ControlDef): ReactNode => <Draw c={c} />;
   /** Un composant : il lit le thème du contexte (toujours le mode clair pour un état) et se redessine quand il change. */
@@ -95,7 +100,8 @@ export function reportRenderControl(display: DisplayContext): DesignerHost['rend
       case 'optionGroup': return <div className="rz rz-group" style={st}><span className="rz-legend">{String(prop(c, 'Caption') ?? '')}</span></div>;
       case 'tabControl': {
         const v = prop(c, 'Pages');
-        return <div className="rz rz-tabs"><div className="rz-tabstrip">{(Array.isArray(v) ? v : []).map((x, i) => <span key={i} className={i === 0 ? 'is-on' : ''}>{String(x)}</span>)}</div></div>;
+        const shown = typeof c.props['ShownPage'] === 'number' ? c.props['ShownPage'] : 0;   // only while designing: the page shown (tab-pages.ts), never stored
+        return <div className="rz rz-tabs"><div className="rz-tabstrip">{(Array.isArray(v) ? v : []).map((x, i) => <span key={i} className={i === shown ? (c.props['PageSelected'] === true ? 'is-on is-picked' : 'is-on') : ''} data-tab-page={i} data-testid={`tabpage-${c.name}-${i}`}>{String(x)}</span>)}</div></div>;
       }
       case 'checkBox': return <div className="rz rz-check" style={{ borderColor: color(c, 'BorderColor', tc) }} />;
       case 'optionButton': return <div className="rz rz-check rz-radio" style={{ borderColor: color(c, 'BorderColor', tc) }} />;
@@ -103,7 +109,7 @@ export function reportRenderControl(display: DisplayContext): DesignerHost['rend
       case 'attachment': return <div className="rz rz-image" style={st}><Paperclip size={18} aria-hidden /></div>;
       case 'chart': return <DesignChart c={c} className="rz rz-chart" style={st} />;
       case 'rectangle': return <div className="rz" style={st} />;
-      case 'subform': return <div className="rz rz-text" style={st}><span className="rz-clip">{String(prop(c, 'SourceObject') ?? '')}</span></div>;
+      case 'subform': return <ReportSub c={c} display={display} owner={owner} style={st} />;
       case 'line': {
         const slant = prop(c, 'LineSlant') === true;   // faux : du coin haut gauche au coin bas droit (Access)
         const stroke = prop(c, 'BorderStyle') === 'transparent' ? 'var(--bc-border)' : color(c, 'BorderColor', tc);
@@ -119,6 +125,19 @@ export function reportRenderControl(display: DisplayContext): DesignerHost['rend
       default: return <div className="rz rz-other" />;   // non imprimé (avertissement unsupportedControl sous la surface)
     }
   }
+}
+
+/** A subreport's saved design, as the report designer reads it; read, never run. */
+const reportIo: SubIo = {
+  load: (name) => loadReportDoc(api, name).catch((e) => { throw e instanceof ReportLoadError ? new SubUnreadable() : e; }),
+  data: dataIo,
+};
+/** The subreport control: the design of its Source Object in its frame (the report is always drawn light). */
+function ReportSub({ c, display, owner, style }: { c: ControlDef; display: DisplayContext; owner: string; style: CSSProperties }) {
+  const { t } = useTranslation();
+  const render = useMemo(() => reportRenderControl(display, owner), [display, owner]);
+  const label = useMemo(() => (s: SectionDef, d: DesignDoc) => sectionLabel(s, d, t, display), [t, display]);
+  return <SubDesign kind="report" name={String(prop(c, 'SourceObject') ?? '')} owner={owner} io={reportIo} render={render} label={label} style={style} />;
 }
 
 export function reportHost(p: { doc: DesignDoc; sheet: PropertySheetContext; t: TFunction; renderControl: DesignerHost['renderControl'] }): DesignerHost {

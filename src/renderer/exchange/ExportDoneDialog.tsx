@@ -2,8 +2,9 @@
 // (contenu de useModal().custom). Closes with the name chosen, or null.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api } from '../bridge';
 
-export function ExportDoneDialog({ lines, canSave, defaultName, onClose }: { lines: string[]; canSave: boolean; defaultName: string; onClose(v: { name: string | null }): void }) {
+export function ExportDoneDialog({ lines, canSave, defaultName, file, again, onClose }: { lines: string[]; canSave: boolean; defaultName: string; file?: string; again?: boolean; onClose(v: { name: string | null; again?: true }): void }) {
   const { t } = useTranslation();
   const [save, setSave] = useState(false);
   const [name, setName] = useState(defaultName);
@@ -25,6 +26,8 @@ export function ExportDoneDialog({ lines, canSave, defaultName, onClose }: { lin
         </>
       )}
       <div className="modal-buttons">
+        {file && <button type="button" className="btn" data-testid="export-reveal" onClick={() => void api.exchange.reveal(file)}>{t('exchange.reveal')}</button>}
+        {again && <button type="button" className="btn" data-testid="export-again" onClick={() => onClose({ name: null, again: true })}>{t('exchange.exportAgain')}</button>}
         <button type="submit" className="btn btn-primary" data-testid="modal-btn-ok">{t('dialog.button.ok')}</button>
       </div>
     </form>

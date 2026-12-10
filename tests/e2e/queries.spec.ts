@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { BasecraftApi } from '../../src/shared/api';
 import { saveObject } from '../../src/main/db/objects';
 import { seedSales, seedSalesRelation } from '../../src/main/query/test-db';
-import { launchApp, seedBase, seedSalesE2E, seedSlow, colLeft, SALES_QUERIES } from './helpers';
+import { jobText, launchApp, seedBase, seedSalesE2E, seedSlow, colLeft, SALES_QUERIES } from './helpers';
 
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const FR = { BASECRAFT_REGION: 'fr-FR' };
@@ -291,8 +291,9 @@ test('a slow query shows « Exécution… » with Stop: the run is cancelled, th
   const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
   try {
     await page.getByTestId('nav-item-query-QLente').dblclick();
-    await expect(page.getByTestId('running-notice')).toContainText(fr.query.run.running);
-    await page.getByTestId('query-cancel').click();
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
+    await expect(page.getByTestId('export-job-name').first()).toHaveText(jobText(fr.exchange.jobs.query, 'QLente'));   // what runs, by its name (batch 35)
+    await page.keyboard.press('Control+Pause');   // Ctrl+Break stops the line on show, as the button does
     await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
     await page.getByTestId('modal-btn-ok').click();
     await expect(page.getByTestId('doc-tab-query-QLente')).toHaveCount(0);
@@ -319,6 +320,29 @@ test('a slow query shows « Exécution… » with Stop: the run is cancelled, th
   }
 });
 
+test('Ctrl+Break stops the work the line names and no other: the read of a form and a count waiting behind the slow query still give their rows', async () => {
+  const base = seedSlow('only-named');
+  const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-query-QLente').dblclick();
+    await expect(page.getByTestId('export-job-name').first()).toHaveText(jobText(fr.exchange.jobs.query, 'QLente'));
+    // a form's read and a count of another table, sent behind the running query (the data process answers one call at a time)
+    await page.evaluate(() => {
+      const w = window as unknown as Win & { __again: Record<string, unknown> };
+      w.__again = {};
+      const api = w.basecraft.rows;
+      void api.page('Clients', { offset: 0, limit: 100 }).then((p) => { w.__again.rows = p.rows.length; }, (e) => { w.__again.rowsError = String(e); });
+      void api.count('Clients').then((n) => { w.__again.count = n; }, (e) => { w.__again.countError = String(e); });
+    });
+    await page.keyboard.press('Control+Pause'); // the line names the query: only it is stopped
+    await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
+    await page.getByTestId('modal-btn-ok').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __again: Record<string, unknown> }).__again)).toEqual({ rows: 4, count: 4 });
+  } finally {
+    await app.close();
+  }
+});
+
 test('a datasheet row saved behind a slow query: Ctrl+Break stops the query, the row stays to be saved, then saves', async () => {
   const base = seedSlow('file');
   const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
@@ -326,7 +350,7 @@ test('a datasheet row saved behind a slow query: Ctrl+Break stops the query, the
     await page.getByTestId('nav-item-Clients').dblclick();
     await expect(doc(page).getByTestId('nav-record-count')).toHaveText('4');
     await page.getByTestId('nav-item-query-QLente').dblclick();
-    await expect(page.getByTestId('running-notice')).toBeVisible();
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
     await page.getByTestId('doc-tab-Clients').click();
     const b = await grid(page);
     await page.mouse.click(b.x + colLeft(1) + 30, b.y + HEADER + 4 * ROW + ROW / 2); // the new record row's Nom
@@ -352,6 +376,80 @@ test('a datasheet row saved behind a slow query: Ctrl+Break stops the query, the
   }
 });
 
+// Two ad-hoc SQL queries have no name: Cancel of the line's one stops that one, the other goes on (sent again to the new process).
+test('Cancel of one ad-hoc SQL query leaves another ad-hoc SQL query running', async () => {
+  const base = seedSlow('file');
+  const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+  try {
+    const slow = (n: number) => `SELECT a.[N°] FROM Commandes AS a, Commandes AS b, Commandes AS c WHERE a.Le & b.Le & c.Le Like "*zz${n}*";`;
+    await page.evaluate((sqls) => { const w = window as unknown as Win & { __p: Record<string, string> }; w.__p = {}; (['A', 'B'] as const).forEach((k, n) => { w.__p[k] = 'run'; w.basecraft.sources.page({ kind: 'sql', sql: sqls[n]! }, { offset: 0, limit: 10 }).then(() => { w.__p[k] = 'ok'; }, (e: Error) => { w.__p[k] = 'ERR ' + e.message; }); }); }, [slow(1), slow(2)]);
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
+    await page.getByTestId('export-job-cancel').click();
+    await expect.poll(() => page.evaluate(() => JSON.stringify((window as unknown as { __p: Record<string, string> }).__p.A)), { timeout: 20000 }).toContain('cancelled');
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as unknown as { __p: Record<string, string> }).__p.B)).toBe('run'); // the other one was not dropped
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+// Cancel restarts the data process: a script's open transaction goes with it. The script is told so on every later call, up to its rollback; nothing is written on its own.
+test('a script transaction open when Cancel restarts the data process: its next calls fail at once, nothing is written outside it', async () => {
+  const base = seedSlow('file');
+  const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+  try {
+    await page.evaluate(`(async()=>{const b=window.basecraft;b.app.scriptRun(true);await b.rows.transaction('begin');await b.rows.insert('Clients',{Nom:'TX-1'})})()`);
+    await page.getByTestId('nav-item-query-QLente').dblclick();
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
+    await page.getByTestId('export-job-cancel').click();
+    await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
+    await page.getByTestId('modal-btn-ok').click();
+    const r = await page.evaluate(`(async()=>{const b=window.basecraft;const o={};const t=async(k,f)=>{try{await f();o[k]='ok'}catch(e){o[k]=String(e.message)}};
+      await t('insert',()=>b.rows.insert('Clients',{Nom:'TX-2'})); await t('update',()=>b.rows.update('Clients',1,{Ville:'U'})); await t('commit',()=>b.rows.transaction('commit')); await t('begin',()=>b.rows.transaction('begin'));
+      await t('rollback',()=>b.rows.transaction('rollback')); await t('after',()=>b.rows.insert('Clients',{Nom:'TX-3'})); b.app.scriptRun(false); return JSON.stringify(o)})()`) as string;
+    const o = JSON.parse(r) as Record<string, string>;
+    for (const k of ['insert', 'update', 'commit', 'begin']) expect(o[k], k).toContain('bc:transactionLost');
+    expect(o.rollback).toBe('ok');
+    expect(o.after).toBe('ok');
+    expect(await page.evaluate(() => (window as unknown as Win).basecraft.rows.count('Clients'))).toBe(5); // TX-1 rolled back, TX-2 never written, TX-3 after the rollback
+  } finally {
+    await app.close();
+  }
+});
+
+// The typing gate holds keys and clicks while a record saves (« what you type waits for it »), and the save waits behind the query: Cancel and Esc must still reach the job.
+for (const how of ['a real mouse click on Cancel', 'Esc held']) {
+  test(`a record saving behind a slow query holds the typing, never ${how}`, async () => {
+    const base = seedSlow('file');
+    const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+    try {
+      await page.getByTestId('nav-item-Clients').dblclick();
+      await expect(doc(page).getByTestId('nav-record-count')).toHaveText('4');
+      await page.getByTestId('nav-item-query-QLente').dblclick();
+      await expect(page.getByTestId('export-jobs')).toBeVisible();
+      await page.getByTestId('doc-tab-Clients').click();
+      const b = await grid(page);
+      await page.mouse.click(b.x + colLeft(1) + 30, b.y + HEADER + 4 * ROW + ROW / 2);
+      await expect(cellEditor(page)).toBeFocused();
+      await page.keyboard.type('Zoe');
+      await page.keyboard.press('Enter');
+      await expect(cellEditor(page)).toHaveCount(0);
+      await page.keyboard.press('ArrowUp'); // leaves the row: its insert waits behind the query
+      await expect(doc(page).getByTestId('datasheet')).toHaveAttribute('aria-busy', 'true');
+      if (how === 'Esc held') { await page.keyboard.down('Escape'); for (let i = 0; i < 6; i++) { await page.waitForTimeout(60); await page.keyboard.down('Escape'); } await page.keyboard.up('Escape'); }
+      else await page.getByTestId('export-job-cancel').click();
+      await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
+      await page.waitForTimeout(300);
+      await page.getByTestId('modal-btn-ok').click();
+      expect(await page.evaluate(() => (window as unknown as Win).basecraft.rows.count('Clients'))).toBe(4); // never written
+      await expect(cell(page, 1, 4)).toHaveText('Zoe'); // what was typed stays in the cell
+    } finally {
+      await app.close();
+    }
+  });
+}
+
 test('a row left upward behind a slow query: Ctrl+Break stops its save, the row stays selected and to be saved', async () => {
   const base = seedSlow('file');
   const { app, page } = await launchApp({ args: [base], env: FR });
@@ -359,7 +457,7 @@ test('a row left upward behind a slow query: Ctrl+Break stops its save, the row 
     await page.getByTestId('nav-item-Clients').dblclick();
     await expect(doc(page).getByTestId('nav-record-count')).toHaveText('4');
     await page.getByTestId('nav-item-query-QLente').dblclick();
-    await expect(page.getByTestId('running-notice')).toBeVisible();
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
     await page.getByTestId('doc-tab-Clients').click();
     const b = await grid(page);
     await page.mouse.click(b.x + colLeft(1) + 30, b.y + HEADER + 4 * ROW + ROW / 2); // the new record row's Nom
@@ -390,11 +488,12 @@ test('a slow action query shows the same Stop: its count is cancelled, nothing i
   const { app, page } = await launchApp({ enterMovesDown: true, args: [seedSlow('action')], env: FR });
   try {
     await page.getByTestId('nav-item-query-QLenteAction').dblclick();
-    await expect(page.getByTestId('running-notice')).toContainText(fr.query.run.running);
-    await page.getByTestId('query-cancel').click();
+    await expect(page.getByTestId('export-jobs')).toBeVisible();
+    await expect(page.getByTestId('export-job-name').first()).toContainText('QLenteAction');
+    await page.getByTestId('export-job-cancel').first().click();
     await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
     await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('running-notice')).toHaveCount(0);
+    await expect(page.getByTestId('export-jobs')).toHaveCount(0);
     expect((await page.evaluate(() => (window as unknown as Win).basecraft.tables.list())).map((t) => t.name)).not.toContain('Lente');
   } finally {
     await app.close();
@@ -405,14 +504,14 @@ test('during a slow query the ribbon stays responsive', async () => {
   const { app, page } = await launchApp({ enterMovesDown: true, args: [seedSlow('ruban')], env: FR });
   try {
     await page.getByTestId('nav-item-query-QLente').dblclick();
-    await expect(page.getByTestId('query-cancel')).toBeVisible();
+    await expect(page.getByTestId('export-job-cancel').first()).toBeVisible();
     const t0 = Date.now();
     await page.getByTestId('ribbon-tab-create').click();
     await expect(page.getByTestId('ribbon-tab-create')).toHaveAttribute('aria-selected', 'true');
     expect(Date.now() - t0).toBeLessThan(500);
     // the main process answers too (the query runs in the data process)
     expect(await page.evaluate(() => (window as unknown as Win).basecraft.app.getSettings().then(() => true))).toBe(true);
-    await page.getByTestId('query-cancel').click();
+    await page.getByTestId('export-job-cancel').first().click();
     await page.getByTestId('modal-btn-ok').click();
   } finally {
     await app.close();

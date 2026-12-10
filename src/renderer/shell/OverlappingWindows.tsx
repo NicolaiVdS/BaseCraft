@@ -12,6 +12,7 @@ import { DOC_ICONS, frontTabId, modalLabel } from './DocumentTabs';
 import { GuardedDocumentView } from './document-views';
 import { chrome, DEFAULT_WIN } from './form-window';
 import { inertRef, setModalTabSlot, useModalTab } from './modal-tab';
+import { clampGeo, registerWindow } from './window-ops';
 import type { AppDispatch } from './nav-menu';
 
 /** w / h null: the window's own size (a form's width, the height of its content). */
@@ -72,7 +73,7 @@ export function OverlappingWindows({ state, readOnly, linkOf, dispatch, onClose,
         return (
           <Win key={x.id} tab={x} g={geo(x)} z={1 + order.indexOf(x.id)} front={x.id === front && !modalTab} inert={!!modalTab} slot={minimized.indexOf(x)} bounds={bounds}
             formIcon={formIcon} patch={(p) => patch(x.id, p)} dispatch={dispatch} onClose={() => onClose(x)}>
-            <GuardedDocumentView tab={x} active={x.id === front} readOnly={readOnly || (!!link && !isServerKind(link.kind))} link={link} dispatch={dispatch} tabs={state.tabs}
+            <GuardedDocumentView tab={x} active={x.id === front} drawn readOnly={readOnly || (!!link && !isServerKind(link.kind))} link={link} dispatch={dispatch} tabs={state.tabs}
               designOpen={state.tabs.some((o) => o.id !== x.id && o.kind === 'table' && o.name === x.name && o.mode === 'design')} />
           </Win>
         );
@@ -99,6 +100,9 @@ function Win(p: WinProps) {
   const { tab: x, g } = p;
   const el = useRef<HTMLDivElement | null>(null);
   const op = useRef<{ kind: 'move' | 'size'; px: number; py: number; x: number; y: number; w: number; h: number } | null>(null);
+  const patchRef = useRef(p.patch);
+  patchRef.current = p.patch;
+  useEffect(() => registerWindow(x.id, { patch: (q) => patchRef.current({ ...clampGeo(q, p.bounds()), ctr: false }) }), [x.id]);   // macros: MaximizeWindow…
   const win = x.win ?? DEFAULT_WIN, ch = chrome(win);   // the form's own width and window properties (read when it opened)
   const formW = x.kind === 'form' ? win.width : null;
 

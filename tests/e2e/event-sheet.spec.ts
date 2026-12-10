@@ -16,6 +16,7 @@ import { launchApp, seedBase, seedForm, pickView } from './helpers';
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const fill = (s: string, p: Record<string, string>) => s.replace(/\{\{(\w+)\}\}/g, (_, k: string) => p[k]!);
+const embeddedTitle = (object: string, control: string, event: string) => fill(fr.macro.embedded.title, { object, control, event });
 const act = (action: string, args: Record<string, string> = {}): MacroItem => ({ k: 'action', action, args });
 const msg = (message: string) => act('MessageBox', { Message: message, Title: 'Test', Beep: 'no', Type: 'none' });
 const box = (kind: ControlDef['kind'], name: string, top: number, props: Record<string, unknown>): ControlDef =>
@@ -53,7 +54,7 @@ test('Event tab: a named macro picked and run; an embedded macro built with Â« â
   const userDataDir = mkdtempSync(join(tmpdir(), 'basecraft-events-'));
   const open = () => launchApp({ args: [file], env: FR, userDataDir, untrusted: true });
   let { app, page } = await open();
-  const title = `FClients : ${fr.tabs.kind.form} : ${fr.prop.BeforeUpdate}`;
+  const title = embeddedTitle('FClients', fr.tabs.kind.form, fr.prop.BeforeUpdate);
   try {
     await page.getByTestId('banner-enable-content').click();
     await expect(page.getByTestId('banner-content')).toHaveCount(0);
@@ -166,11 +167,11 @@ test('Event tab: closing the form asks its embedded macro first, then the form; 
     await page.getByTestId('sheet-tab-event').click();
     await page.getByTestId('prop-OnClick-build').click();   // an empty event: a new embedded macro
     await page.getByTestId('choose-macro').click();   // an empty event asks which builder (D2 R11)
-    await expect(page.getByTestId(`doc-tab-macro-FClients : cmdCommandes : ${fr.prop.OnClick}`)).toBeVisible();
+    await expect(page.getByTestId(`doc-tab-macro-${embeddedTitle('FClients', 'cmdCommandes', fr.prop.OnClick)}`)).toBeVisible();
     await page.getByTestId('macro-add-root').fill(fr.macro.action.Beep);
     // closing the form asks the macro first (B1's question), then the form
     await page.getByTestId('doc-tab-close-form-FClients').click();
-    await expect(page.getByTestId('modal')).toContainText(fill(fr.macro.saveFirst, { name: `FClients : cmdCommandes : ${fr.prop.OnClick}` }));
+    await expect(page.getByTestId('modal')).toContainText(fill(fr.macro.saveFirst, { name: embeddedTitle('FClients', 'cmdCommandes', fr.prop.OnClick) }));
     await page.getByTestId('modal-btn-yes').click();
     await expect(page.getByTestId('modal')).toContainText(fill(fr.form.saveFirst, { name: 'FClients' }));
     await page.getByTestId('modal-btn-cancel').click();

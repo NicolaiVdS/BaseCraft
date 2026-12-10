@@ -187,6 +187,19 @@ export function findCondition(t: RemoteTable, where: Record<string, SqlValue>, c
   };
   return pgNumber(pgCondition(cond, ctx), start);
 }
+/** find()'s `exact` condition from `$start`: each key column equal, by the server's own `=`, to its value cast as the reads bind it (a bigint as int8). */
+export function exactCondition(t: RemoteTable, where: Record<string, SqlValue>, start: number): { sql: string; params: PgParam[] } {
+  const parts = Object.entries(where).map(([name, value], i) => {
+    const fd = t.design.fields.find((x) => x.name === name);
+    if (!fd) throw new Error('bc:invalidArgument');
+    const c4 = castOf({ name: fd.name, type: fd.props.type, props: fd.props });
+    const cast = c4 === 'int4' || (c4 === 'numeric' && fd.props.precision === 19 && fd.props.scale === 0 && fitsBigint(value)) ? 'int8' : c4;
+    // a text key takes the column's own type from the server (uuid, enum, varchar: `uuid = text` does not exist, and a cast of the column would leave its index)
+    return { sql: `${present(pgIdent(fd.name), fd.props)} = $${start + i}${cast === 'text' ? '' : `::${cast}`}`, param: { value, cast } as PgParam };
+  });
+  if (!parts.length) throw new Error('bc:invalidArgument');
+  return { sql: parts.map((p) => p.sql).join(' AND '), params: parts.map((p) => p.param) };
+}
 /** A token read under another key (M3): never a delete by its values. */
 const stale = (): never => { throw new Error('bc:notFound'); };
 /** C7 R6: every name of schema $1 an object of the run could clash with (relations, indexes, sequences, constraints, types), as
@@ -362,8 +375,8 @@ export async function openPg(p: PgParams, c: Credentials): Promise<Connection> {
       }
       return { ok: true, count };
     },
-    async find(t, where, limit, lock) {
-      const c = findCondition(t, where, collation, 1);
+    async find(t, where, limit, lock, exact) {
+      const c = exact ? exactCondition(t, where, 1) : findCondition(t, where, collation, 1);
       const rs = await exec(`SELECT ${outputs(t)} FROM ${tableSql(t)} WHERE ${c.sql} LIMIT $${c.params.length + 1}${lock ? ' FOR UPDATE' : ''}`, [...planValues(c), limit]);
       return rs.map((r) => decoded(t, r));
     },

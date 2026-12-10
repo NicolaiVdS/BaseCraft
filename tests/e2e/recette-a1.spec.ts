@@ -151,7 +151,7 @@ test('recette A1', async () => {
     await expect(page.getByTestId('modal')).toHaveCount(0);
     await recordPaintedTexts(page);
     await page.getByTestId('status-view-datasheet').click();
-    await expect(page.getByTestId('datasheet').locator('th[role=columnheader]').nth(2)).toHaveText('Commune');
+    await expect(page.getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ }).nth(2)).toHaveText('Commune');
     await expect(cell(page, 2, 0)).toHaveText('Lyon');
     await expect.poll(() => painted(page)).toEqual(expect.arrayContaining(['1 234,5'])); // a plain number now: no currency sign
     const { rows } = await page.evaluate(() => (window as any).basecraft.rows.page('Clients', { offset: 0, limit: 10 }));

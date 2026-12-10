@@ -7,7 +7,10 @@ import { toSourceRef, type RecordSourceRef, type SourceInfo, type SourcePageRequ
 import { isSelectBody } from '../../shared/query/ast'
 import { isActionDefinition } from '../../shared/query/definition'
 import { parseSql } from '../../shared/query/sql-parser'
+import { daoField } from '../../shared/python/dao-field'
 import { sqlToWire, wireToCell } from '../../shared/python/values'
+import { fieldRefs, serialize } from '../../shared/expr/parser'
+import { parseExpr } from '../form/calc'
 import { api } from '../bridge'
 import { followNumber, markOf, renumberedSeq, unmark } from '../renumbered'
 import { rowTest } from '../form/search-record'
@@ -18,7 +21,8 @@ import { refusalMessage } from '../query/run-action'
 import { callUserFunction } from './expr-call'
 import { handled } from './handler-error'
 import { formOf } from './object-handlers'
-import type { BridgeHandler } from './python-host'
+import { pythonHost, type BridgeHandler } from './python-host'
+import { asScript, setScriptTransaction } from '../script-tx'
 
 const MAX_HANDLES = 64
 const PAGE = 1000
@@ -30,7 +34,9 @@ type Source = { ref: RecordSourceRef; info: SourceInfo; params?: Record<string, 
   /** Once a write renumbers a record of the source (a key that is the rowid), the numbers of its records in their order at that moment, read
    *  once: from then on the recordset goes by this list (as Access's holds its records' keys until Requery), each number followed through
    *  the renumberings since `kseq`. A record gone is dropped from it when met; a record added since is not seen. */
-  keys?: number[]; kseq?: number; ktable?: string; freezing?: Promise<void> }
+  keys?: number[]; kseq?: number; ktable?: string; freezing?: Promise<void>
+  /** A dynaset (DAO's): its records are the ones it had when the first write of the script came, as Access's keeps its keyset; see `freezeDynasets`. */
+  dyn?: boolean }
 type Errors = Extract<RowWriteResult, { errors: unknown }>['errors']
 
 const bad = (what: string): never => { throw new Error(`bc:badArgument|${what}`) }
@@ -47,6 +53,14 @@ function refused(errors: Errors, info?: SourceInfo): never {
 const conflict = (): never => { throw new Error(`bc:saveRefused|record|${i18n.t('macro.error.saveRefused')}`) }
 
 export function dbHandlers(): Record<string, BridgeHandler> {
+  let txUsed = false   // the script began a transaction: when Python stops running everything left open is rolled back (rows.transaction('end'))
+  const host = pythonHost()
+  host.subscribe(() => {
+    if (!txUsed || host.state() === 'running') return
+    txUsed = false
+    void asScript(() => api.rows.transaction('end')).then((r) => { if (r.depth > 0) host.note(i18n.t('dialog.error.transactionOpen')); else if (r.lost) host.note(i18n.t('dialog.error.transactionLost')) },
+      () => undefined).finally(() => setScriptTransaction(false))
+  })
   const sources = new Map<number, Source>()   // insertion order: the oldest goes first
   let next = 1
   const source = (h: unknown): Source => sources.get(h as number) ?? bad('handle')
@@ -104,26 +118,72 @@ export function dbHandlers(): Record<string, BridgeHandler> {
     })()
     await s.freezing
   }
+  /** DAO's dynaset holds the keys of its records: a record another write makes leave its criteria stays in it (and reads with its new values), one that
+   *  comes to match is not seen, one added elsewhere is not seen. Here a dynaset reads its records live, so its list is kept just before the first write. */
+  const freezeDynasets = async (): Promise<void> => { for (const s of [...sources.values()]) if (s.dyn && !s.keys) await freeze(s) }
+  /** A record this dynaset added joins its own list, at the end (as DAO's); the ones other recordsets add do not. */
+  const added = (s: Source, was: unknown, id: unknown): void => { if (was === null && s.dyn && s.keys && typeof id === 'number' && s.kseq === renumberedSeq()) s.keys.push(id) }
   /** A page of a source: from memory for a Data Entry form's recordset, else read. */
   const pageOf = async (s: Pick<Source, 'ref' | 'params' | 'extra' | 'local'> & Partial<Pick<Source, 'keys' | 'kseq' | 'ktable'>>, offset: number, limit: number, fresh = false) => s.keys ? keyedPage(s as Source, offset, limit) : s.local
     ? { rows: s.local.rows.slice(offset, offset + limit), rowids: s.local.rowids.slice(offset, offset + limit), total: s.local.rows.length }
     : api.sources.page(s.ref, { offset, limit, ...(s.params && { params: s.params }), ...s.extra, ...(fresh && { fresh: true }) })
+  /** A page as the script gets it: values in their wire form, the records' numbers as marks. */
+  const pageWire = async (s: Source, offset: number, limit: number) => {
+    const page = await pageOf(s, offset, limit)
+    const t = tableOf(s)
+    return { ...(s.keys && { frozen: true }), rows: page.rows.map((r) => r.map((v, i) => sqlToWire(v, s.info.fields[i]?.type))), rowids: page.rowids.map((id) => (t !== undefined && typeof id === 'number' ? markOf(t, id) : id)), total: page.total }
+  }
   const openSource = async (ref: RecordSourceRef, p: Record<string, CellInput> | undefined, extra?: Source['extra'], local?: Source['local']) => {
     const info = await api.sources.describe(ref, p)
     const page = await pageOf({ ref, params: p, extra, local }, 0, 1, true)
     if (sources.size >= MAX_HANDLES) sources.delete(sources.keys().next().value!)
     const handle = next++
     sources.set(handle, { ref, info, params: p, ...(extra && { extra }), ...(local && { local }) })
-    return { handle, fields: info.fields.map((f) => ({ name: f.name, type: f.type })), updatable: info.updatable, total: page.total }
+    return { handle, kind: ref.kind, fields: info.fields.map((f) => ({ name: f.name, type: f.type, ...daoField(f.type, f.props) })), updatable: info.updatable, total: page.total }
   }
   const writable = (s: Source): Source => (s.info.updatable ? s : (() => { throw new Error('bc:notUpdatable') })())
 
   const handlers: Record<string, BridgeHandler> = {
-    'db.open': async ([src, params]) => {
+    // opts: a recordset's Filter (an Access criteria text) and Sort (`Field [Asc|Desc], ...`) as DAO applies them to the recordset opened from it
+    'db.open': async ([src, params, opts]) => {
       const [tables, queries] = await Promise.all([api.tables.list(), api.objects.list('query')])
       const ref = toSourceRef(String(src), tables.map((t) => t.name), queries.map((q) => q.name))
       if (!ref) throw new Error(`bc:notFound|unknownSource|${src}`)
-      return openSource(ref, params ? cells(params) : undefined)
+      const o = (opts ?? {}) as { filter?: string | null; sort?: string | null }
+      let extra: Source['extra']
+      if (o.filter || o.sort) {
+        const fields = (await api.sources.describe(ref, params ? cells(params) : undefined)).fields
+        const known = (n: string): string => fields.find((f) => sameName(f.name, n))?.name ?? ((): never => { throw new Error(`bc:unknownFilterField|${n}`) })()
+        extra = {}
+        if (o.sort) extra.sort = String(o.sort).split(',').map((p) => p.trim()).filter(Boolean).map((p): { field: string; dir: 'asc' | 'desc' } => {
+          const m = /^(\[[^\]]+\]|\S+)(?:\s+(asc|desc))?$/i.exec(p) ?? bad(p)
+          return { field: known(m[1]!.replace(/^\[|\]$/g, '')), dir: m[2]?.toLowerCase() === 'desc' ? 'desc' : 'asc' }
+        })
+        if (o.filter) {
+          const e = parseExpr(String(o.filter), true)
+          for (const n of fieldRefs(e)) known(n)
+          extra.where = serialize(e)
+        }
+      }
+      return openSource(ref, params ? cells(params) : undefined, extra)
+    },
+    'db.params': async ([src]) => {
+      const [tables, queries] = await Promise.all([api.tables.list(), api.objects.list('query')])
+      const ref = toSourceRef(String(src), tables.map((t) => t.name), queries.map((q) => q.name))
+      if (!ref) throw new Error(`bc:notFound|unknownSource|${src}`)
+      return (await api.sources.describe(ref)).parameters.map((p) => ({ name: p.name, type: p.type }))
+    },
+    // the indexes of a table (DAO's TableDef.Indexes): the primary key as « PrimaryKey », then the others, each with its fields (and whether it is descending)
+    'db.indexes': async ([src]) => {
+      const d = await api.tables.design(String(src))
+      const pk = d.fields.filter((f) => f.props.primaryKey).map((f) => ({ name: f.name, desc: false }))
+      return [...(pk.length ? [{ name: 'PrimaryKey', fields: pk, unique: true }] : []), ...(d.indexes ?? []).map((i) => ({ name: i.name, fields: i.fields.map((x) => ({ name: x.name, desc: x.desc })), unique: i.unique }))]
+    },
+    'db.trans': async ([op]) => {
+      const r = await api.rows.transaction(op as 'begin' | 'commit' | 'rollback' | 'end')
+      txUsed = true
+      setScriptTransaction(r.depth > 0)
+      return r.depth
     },
     // the form's records as a recordset: its source with the sort, filters, Where Condition and parameters in force (a snapshot: moving it does not move the form)
     'form.recordset': async ([f]) => {
@@ -131,8 +191,9 @@ export function dbHandlers(): Record<string, BridgeHandler> {
       if (!q) throw new Error('bc:notFound|unknownSource|')
       return openSource(q.ref, q.params, { ...(q.sort.length && { sort: q.sort }), ...(q.filter.length && { filter: q.filter }), ...(q.where !== undefined && { where: q.where }) }, q.local)
     },
-    // the position of the first row passing the DAO criteria (or whose key is the bookmark), read from the start; null: none
-    'db.find': async ([h, criteria, mark]) => {
+    // the position of the record a Find reaches (DAO's FindFirst / FindNext / FindPrevious / FindLast) for the criteria, or of the row whose key is the bookmark; null: none.
+    // `from` (the cursor) is excluded for 'next' and 'previous'; the scan reads from the start for the others, keeping the last match for 'last' and 'previous'
+    'db.find': async ([h, criteria, mark, from, dir]) => {
       const s = source(h)
       const want = mark == null ? null : unmark(mark)
       if (mark != null && want === null) return null   // the record cannot be followed: none
@@ -142,21 +203,23 @@ export function dbHandlers(): Record<string, BridgeHandler> {
         const st = await api.app.getSettings()
         test = rowTest(String(criteria), s.info.fields, { locale: st.region, lang: i18n.language.startsWith('fr') ? 'fr' : 'en', now: () => new Date(), member: memberValue, callUser: callUserFunction })
       }
+      const at = typeof from === 'number' ? from : -1
+      const d = dir === 'last' || dir === 'previous' ? dir : 'first'
+      let found: number | null = null
       for (let offset = 0; ; offset += PAGE) {
         const page = await pageOf(s, offset, PAGE)
         for (let i = 0; i < page.rows.length; i++) {
-          if (mark != null ? page.rowids[i] === want || String(page.rowids[i]) === String(want) : await test!(page.rows[i] as never)) return offset + i
+          const pos = offset + i
+          if (dir === 'next' && pos <= at) continue
+          if (d === 'previous' && pos >= at) return found
+          if (mark != null ? page.rowids[i] === want || String(page.rowids[i]) === String(want) : await test!(page.rows[i] as never)) { if (d === 'first') return pos; found = pos }
         }
-        if (page.rows.length < PAGE) return null
+        if (page.rows.length < PAGE) return found
       }
     },
     'db.close': async ([h]) => { sources.delete(h as number); return null },
-    'db.page': async ([h, offset, limit]) => {
-      const s = source(h)
-      const page = await pageOf(s, Number(offset), Number(limit))
-      const t = tableOf(s)
-      return { ...(s.keys && { frozen: true }), rows: page.rows.map((r) => r.map((v, i) => sqlToWire(v, s.info.fields[i]?.type))), rowids: page.rowids.map((id) => (t !== undefined && typeof id === 'number' ? markOf(t, id) : id)), total: page.total }
-    },
+    'db.keyset': async ([h]) => { source(h).dyn = true; return null },
+    'db.page': async ([h, offset, limit]) => pageWire(source(h), Number(offset), Number(limit)),
     'db.attachments': async ([h, rowid, field]) => { const a = attachmentOf(h, field); return api.attachments.list(a.table, a.field, numberOf(rowid) as never) },
     'db.attachmentData': async ([h, rowid, field, id]) => {
       const a = attachmentOf(h, field)
@@ -170,19 +233,23 @@ export function dbHandlers(): Record<string, BridgeHandler> {
       await api.attachments.saveTo(a.table, a.field, numberOf(rowid) as never, Number(id), String(path))
       return null
     },
-    'db.save': async ([h, rowid, values]) => {
+    // `at`: the position the script reads again right after an update: its record as stored then (defaults, rules, data macros, cascades and triggers done) comes back with the answer, the very page db.page gives for it
+    'db.save': async ([h, rowid, values, at]) => {
+      await freezeDynasets()
       const s = writable(source(h)), v = cells(values)
       if (rowid !== null && s.info.fields.some((f) => f.props?.primaryKey && Object.keys(v).some((k) => sameName(k, f.name)))) await freeze(s)   // the key may change: the order is kept first
       if (s.ref.kind === 'table') {
-        const r = rowid === null ? await api.rows.insert(s.ref.name, v) : await api.rows.update(s.ref.name, numberOf(rowid) as number, v)
-        if (r.ok) return { rowid: typeof r.rowid === 'number' ? markOf(s.ref.name, r.rowid) : r.rowid }
+        const r = rowid === null ? await api.rows.insert(s.ref.name, v, true) : await api.rows.update(s.ref.name, numberOf(rowid) as number, v, undefined, true)
+        if (r.ok && r.gone) return { rowid: null, gone: true }   // a data macro deleted the new record: saved, nothing left
+        if (r.ok) { added(s, rowid, r.rowid); return { rowid: typeof r.rowid === 'number' ? markOf(s.ref.name, r.rowid) : r.rowid, ...(typeof at === 'number' && { page: await pageWire(s, at, 1) }) } }
         return 'errors' in r ? refused(r.errors, s.info) : conflict()
       }
       const r = await api.sources.save(s.ref as QueryRef, { rowid: (rowid === null ? null : numberOf(rowid)) as never, values: v })
-      if (r.ok) return { rowid: typeof r.rowid === 'number' && s.info.keyTable !== undefined ? markOf(s.info.keyTable, r.rowid) : r.rowid }
+      if (r.ok) { added(s, rowid, r.rowid); return { rowid: typeof r.rowid === 'number' && s.info.keyTable !== undefined ? markOf(s.info.keyTable, r.rowid) : r.rowid, ...(typeof at === 'number' && { page: await pageWire(s, at, 1) }) } }
       return 'errors' in r ? refused(r.errors, s.info) : conflict()
     },
     'db.delete': async ([h, rowid]) => {
+      await freezeDynasets()
       const s = writable(source(h))
       if (s.keys) { const n = numberOf(rowid); const i = s.keys.findIndex((k) => followNumber(s.ktable!, k, s.kseq!) === n); if (i >= 0) s.keys.splice(i, 1) }
       const table = s.ref.kind === 'table' ? s.ref.name : s.info.keyTable ?? bad('keyTable')
@@ -191,8 +258,11 @@ export function dbHandlers(): Record<string, BridgeHandler> {
       return null
     },
     // SQL text, or (G6) the name of a saved action query: the form the web allows, since it refuses SQL text. Parameters by name, as for a recordset.
-    'db.execute': async ([sql, params]) => {
+    'db.execute': async ([sql, params, failOnError]) => {
+      await freezeDynasets()
       const text = String(sql)
+      const ddl = /^\s*(create|drop|alter)/i.exec(text)
+      if (ddl) throw new Error(`bc:unsupportedStatement||${ddl[1]!.toUpperCase()}`)   // design is done in the table designer, not by SQL text
       let ref: QueryRef
       if (/^\s*(insert|update|delete|select|transform|parameters)\b/i.test(text)) {
         let q; try { q = parseSql(text) } catch { q = null }
@@ -204,7 +274,7 @@ export function dbHandlers(): Record<string, BridgeHandler> {
         if (!isActionDefinition((await api.objects.get('query', found.name)).definition)) throw new Error('bc:runSqlSelect')
         ref = { kind: 'query', name: found.name }
       }
-      const r = await api.queries.runAction(ref, cells(params), { skipFailures: false, replaceTable: false })
+      const r = await api.queries.runAction(ref, cells(params), { skipFailures: failOnError === false, replaceTable: false })
       if (r.ok) return r.count
       if (r.reason === 'rowErrors') refused(r.errors)
       const m = refusalMessage(r)

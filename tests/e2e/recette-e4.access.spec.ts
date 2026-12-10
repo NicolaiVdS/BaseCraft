@@ -22,9 +22,10 @@ test('recette E4 + Access: the form and the report read by Access are imported, 
     app = l.app;
     const page = l.page;
     await importTables(page, ['Clients', 'Commandes', 'Divers'], 'access');
-    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designControlReplaced', 'designSubformMade', 'designPropertiesIgnored']) {
+    for (const code of ['formImported', 'reportImported', 'designEventDropped', 'designSubformMade', 'designPropertiesIgnored']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
+    await expect(page.getByTestId('report-line-designControlReplaced')).toHaveCount(0); // the Photo frame follows its Attachment field now (it was a label when attachments were left out)
     await expect(page.getByTestId('report-line-designPageDefault')).toHaveCount(0); // the live text still has its Prt blocks
     await expect(page.getByTestId('report-ignored').locator('li').last()).toHaveAttribute('data-testid', 'report-line-macrosOnly');
     await page.getByTestId('import-close').click();

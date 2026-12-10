@@ -4,6 +4,7 @@
 import type { ActionResult, RunActionOptions } from '../../shared/api';
 import type { CellInput, SqlValue } from '../../shared/coerce';
 import { ExprRuntimeError, type Expr, type Value } from '../../shared/expr/ast';
+import { decodeValue, type SqlOut } from '../../shared/expr/sql';
 import { evaluate, fromStored, toStored } from '../../shared/expr/evaluate';
 import { fail } from '../../shared/expr/library';
 import { literalOf } from '../../shared/expr/members';
@@ -21,13 +22,15 @@ const PAGE = 1000;
 
 /** The action's target, its rows' read request (null for INSERT … VALUES) and its values evaluated (INSERT … VALUES). Make-Table:
  *  bc:serverNotSupported|makeTable|<kind> (resolve refuses it first); a subquery in VALUES: bc:serverNotSupported|other|<kind>. */
-function prepared(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInput>) {
-  const server = ctx.qc.remote?.(b.source);
+function prepared(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInput>, fed = false) {
+  const at = b.targetSource ?? b.source;   // where it writes; its rows are read there too unless `fed` (batch 20: rows read in another source, run.ts)
+  const server = ctx.qc.remote?.(at);
   if (!server) throw new Error('bc:invalidArgument'); // a caller routes only server sources here
   const a = actionSelect(b);
   if (a.mode === 'makeTable') throw new Error(`bc:serverNotSupported|makeTable|${server.kind}`);
   const t = server.table(a.target);
   const values = paramValues(b, params, ctx.info);
+  if (fed) return { kind: server.kind, a, t, row: null, read: null };
   if (a.values) {
     /** `x` with each parameter as the literal of its value (the evaluator reads no parameter). */
     const bound = (x: unknown): unknown => {
@@ -101,9 +104,10 @@ async function inputs(fields: FieldDef[], cells: (() => Value | Promise<Value>)[
  * sequence moved past them; SQL Server: IDENTITY_INSERT, in the connector). A lost connection inside the transaction or its COMMIT:
  * bc:serverError|connection|… (outcome unknown, never sent again); Stop: bc:cancelled, rolled back.
  */
-export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInput>, opts: RunActionOptions): Promise<ActionResult> {
-  const { kind, a, t, row: valuesRow, read } = prepared(ctx, b, params);
-  if (!t.key.length || ctx.qc.writable?.(b.source) === false) return { ok: false, reason: 'readOnly' };
+export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInput>, opts: RunActionOptions, feed?: SqlOut[][]): Promise<ActionResult> {
+  const { kind, a, t, row: valuesRow, read } = prepared(ctx, b, params, feed !== undefined);
+  const at = b.targetSource ?? b.source;
+  if (!t.key.length || ctx.qc.writable?.(at) === false) return { ok: false, reason: 'readOnly' };
   const body = b.query.body, info = ctx.info;
   let written = 0, failed = 0, nulledFields = 0, total = 0;
   const errors: FieldError[] = [];
@@ -127,21 +131,42 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
     if (byServer) throw new Refused(rowErrors()); // R14: never skipped
   };
 
-  return ctx.remote.run(b.source, async (c, caps) => {
+  return ctx.remote.run(at, async (c, caps) => {
     if (!caps.transactions) throw new Error(`bc:serverNotSupported|actionQuery|${kind}`);
     const plan = read && c.plan(read); // the connector's refusals (a function it lacks…) before anything is sent
     let insertFields: FieldDef[] = [];
     if (a.mode === 'insert' && body.k === 'insert') {
       // a field list, else (Append from a SELECT) each output column's field of the same name, else every field in order
-      const names = body.columns.length ? body.columns : 'values' in body.source ? null : read!.query.columns.map((x) => x.name);
+      const names = body.columns.length ? body.columns : 'values' in body.source ? null : (read?.query.columns ?? b.selects.get(body.source)!.columns).map((x) => x.name);
       insertFields = names ? names.map((n) => t.design.fields.find((x) => sameName(x.name, n))!) : t.design.fields;
     }
     try {
       return await c.transaction(async (): Promise<ActionResult> => {
         const got = plan ? await readAll(c, plan) : null; // read first: a query may read its own target
+        // rows chosen by other sources (batch 20): the keys of the rows to write came with the feed; each row's token is found on the server, locked until the end
+        const keyed = async (): Promise<{ ref: string; cells: SqlOut[] }[]> => {
+          const out: { ref: string; cells: SqlOut[] }[] = [], seen = new Map<string, string>();
+          for (const r of feed!) {
+            const keys = r.slice(0, t.key.length);
+            if (keys.some((x) => x === null)) continue;
+            const once = JSON.stringify(keys, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
+            const vals = JSON.stringify(r.slice(t.key.length), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
+            if (seen.has(once)) {   // a row read twice (a join): the same values once; other values cannot be applied pass by pass here, so refused (never the first row's alone)
+              if (seen.get(once) !== vals) throw new Error(`bc:serverNotSupported|updateJoin|${kind}`);
+              continue;
+            }
+            seen.set(once, vals);
+            // the row the key was read from, by the server's own equality of the key (never a comparison without case or trailing spaces); two rows or none: the run is undone
+            const hits = await c.find(t, Object.fromEntries(t.key.map((name, i) => [name, keys[i] as SqlValue])), 2, true, true);
+            if (hits.length !== 1 || hits[0]!.ref == null) { failed++; byCause.lock++; total = feed!.length; throw new Refused(rowErrors()); }
+            out.push({ ref: hits[0]!.ref, cells: r.slice(t.key.length) });
+          }
+          total = out.length;
+          return out;
+        };
         if (a.mode === 'delete') {
-          const tokens = [...new Set(got!.refs.filter((r): r is string => r !== null))];
-          const d = await remoteDeleteOn(ctx, c, b.source, t, tokens);
+          const tokens = feed ? (await keyed()).map((x) => x.ref) : [...new Set(got!.refs.filter((r): r is string => r !== null))];
+          const d = await remoteDeleteOn(ctx, c, at, t, tokens);
           if (!d.ok) throw new Refused({ ok: false, reason: 'related', table: d.table ?? '' });
           return { ok: true, count: d.count };
         }
@@ -150,26 +175,33 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
             const r = b.refs.get(s.target);
             return t.design.fields.find((x) => r?.kind === 'column' && sameName(x.name, r.field))!;
           });
-          const cols = read!.query.columns;
-          const seen = new Set<string>();
-          const todo = got!.rows.flatMap((cells, i) => { // a join gives a row more than once: its first values win
+          const cols = read?.query.columns;
+          const seen = new Map<string, string>();
+          const same = (v: unknown): string => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x));
+          // a join gives a record more than once: Access applies one pass per row, each reading what the one before wrote. Passes cannot be run here: a record reached again
+          // with other values is refused, never written with the first row's alone (a wrong total); the same values twice are written once
+          const again = (ref: string, cells: unknown[]): boolean => {
+            const was = seen.get(ref), now = same(cells);
+            if (was !== undefined && was !== now) throw new Error(`bc:serverNotSupported|updateJoin|${kind}`);
+            seen.set(ref, now);
+            return was !== undefined;
+          };
+          const todo = feed ? await keyed() : got!.rows.flatMap((cells, i) => {
             const ref = got!.refs[i];
-            if (ref == null || seen.has(ref)) return [];
-            seen.add(ref);
-            return [{ ref, cells }];
+            return ref == null || again(ref, cells) ? [] : [{ ref, cells }];
           });
           total = todo.length;
           for (const { ref, cells } of todo) {
-            const v = await inputs(fields, cells.map((x, k) => () => fromStored({ name: '', props: cols[k]!.props }, x)), info);
-            await row(v, (values) => remoteUpdateOn(ctx, c, caps, b.source, t, ref, values, { enforceMask: false, nullOnConversion: true }));
+            const v = await inputs(fields, feed ? cells.map((x) => () => decodeValue(x as SqlOut)) : cells.map((x, k) => () => fromStored({ name: '', props: cols![k]!.props }, x as SqlValue)), info);
+            await row(v, (values) => remoteUpdateOn(ctx, c, caps, at, t, ref, values, { enforceMask: false, nullOnConversion: true }));
           }
         } else if (body.k === 'insert') {
           const fields = insertFields;
           const cols = read?.query.columns;
-          const cells = valuesRow ? [valuesRow] : got!.rows.map((r) => r.map((x, k) => () => fromStored({ name: '', props: cols![k]!.props }, x)));
+          const cells = valuesRow ? [valuesRow] : feed ? feed.map((r) => r.map((x) => () => decodeValue(x))) : got!.rows.map((r) => r.map((x, k) => () => fromStored({ name: '', props: cols![k]!.props }, x)));
           total = cells.length;
           for (const r of cells) {
-            await row(await inputs(fields, r, info), (values) => remoteInsertOn(ctx, c, b.source, t, values, { enforceMask: false, allowAutoNumber: true, nullOnConversion: true }));
+            await row(await inputs(fields, r, info), (values) => remoteInsertOn(ctx, c, at, t, values, { enforceMask: false, allowAutoNumber: true, nullOnConversion: true }));
           }
         }
         if ((failed || nulledFields) && !opts.skipFailures) throw new Refused(rowErrors());

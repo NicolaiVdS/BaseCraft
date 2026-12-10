@@ -1,5 +1,6 @@
 import { ExprSyntaxError } from './expr/ast'
 import { parseMask } from './expr/input-mask'
+import { RULE_FUNCTION_TABLE } from './expr/catalog'
 import { fieldRefs, hasAggregate, hasMember, parseCanonical, renameRefs, serialize } from './expr/parser'
 
 export type FieldType = 'autoNumber' | 'shortText' | 'longText' | 'number' | 'currency' | 'dateTime' | 'yesNo' | 'hyperlink' | 'attachment'
@@ -49,6 +50,23 @@ export const isCalculated = (p: FieldProps): boolean => typeof p.calculated === 
 export interface IndexDef { name: string; fields: IndexField[]; unique: boolean; [unknownKey: string]: unknown }
 export interface IndexField { name: string; desc: boolean; [unknownKey: string]: unknown }
 
+/** The keys a type names itself, without its catch-all index signature (a union is read member by member). */
+type KnownKeys<T> = T extends unknown ? keyof { [K in keyof T as string extends K ? never : number extends K ? never : K]: T[K] } : never
+/** The keys of a field's props, of its lookup, of an index and of an index field that this version of the application knows. Typed
+ *  Record: a property added to FieldProps, LookupTab, IndexDef... does not compile until it is listed here, and the command line
+ *  (which refuses any other key) then knows it too. */
+export const FIELD_PROP_KEYS: Record<KnownKeys<FieldProps>, true> = {
+  type: true, size: true, numberSize: true, precision: true, scale: true, decimalPlaces: true, caption: true, description: true, required: true,
+  allowZeroLength: true, textFormat: true, indexed: true, primaryKey: true, defaultValue: true, validationRule: true, validationText: true,
+  calculated: true, format: true, inputMask: true, lookup: true, columnWidth: true,
+}
+export const LOOKUP_PROP_KEYS: Record<KnownKeys<LookupProps>, true> = {
+  kind: true, limitToList: true, displayControl: true, boundColumn: true, columnCount: true, columnHeads: true, columnWidths: true, listRows: true,
+  listWidth: true, allowValueListEdits: true, values: true, table: true, boundField: true, displayFields: true,
+}
+export const INDEX_KEYS: Record<KnownKeys<IndexDef>, true> = { name: true, fields: true, unique: true }
+export const INDEX_FIELD_KEYS: Record<KnownKeys<IndexField>, true> = { name: true, desc: true }
+
 /** A stored IndexDef this version can read (another tool, or a newer version, may have written anything). */
 export function readableIndex(ix: unknown): ix is IndexDef {
   const o = ix as { name?: unknown; unique?: unknown; fields?: unknown } | null
@@ -60,7 +78,11 @@ export function readableIndex(ix: unknown): ix is IndexDef {
 export interface TableDesign { name: string; description?: string; validationRule?: string; validationText?: string; indexes?: IndexDef[]; fields: FieldDef[]; extra?: Record<string, unknown> }
 export type DesignErrorCode = 'nameEmpty' | 'nameInvalid' | 'reservedName' | 'nameDuplicate' | 'noFields'
   | 'autoNumberMultiple' | 'autoNumberNotPrimaryKey' | 'shortTextSize' | 'decimalPrecision' | 'reservedFieldName'
-  | 'invalidExpression' | 'invalidMask' | 'validationTextSize' | 'invalidIndex'
+  | 'invalidExpression' | 'invalidMask' | 'validationTextSize' | 'invalidIndex' | 'tooManyFields'
+/** The most fields a table may have. SQLite stores 2,000 columns at most and every datasheet, form and export reads the row's `rowid` besides the fields
+ *  (SELECT rowid, field1, ..., an Attachment's file count taking the place of its field): 1,999 fields make 2,000 columns. One rule for the design, the
+ *  creation, the alteration and every import (what the file adds, its key, is counted by the import). */
+export const MAX_TABLE_FIELDS = 1999
 export interface DesignError { code: DesignErrorCode; field?: string; prop?: 'defaultValue' | 'validationRule' | 'calculated'; /** an unknown function in the expression (R6: the renderer says whether it is a Python one) */ fn?: string }
 
 /** Types that take an input mask (as in Access); on another type a stored mask is ignored. */
@@ -106,19 +128,35 @@ export function valueListRows(l: { values: string[]; columnCount?: number; colum
 }
 
 /** A value list as typed (« ; » between items, as Access writes it in every region): items trimmed, blank cells kept so the
- *  columns stay aligned; a trailing « ; » adds none. */
+ *  columns stay aligned; a trailing « ; » adds none. An item between double quotes (Access writes them so) may hold « ; », spaces
+ *  and quotes (doubled), and loses its quotes; a quote that does not close an item is a character like the others (`"Big" Bob`). */
+const QUOTED = /"((?:[^"]|"")*)" *(?=;|$)/y
 export function splitValueList(text: string): string[] {
   if (text.trim() === '') return []
-  const items = text.split(';').map((x) => x.trim())
+  const items: string[] = []
+  for (let i = 0; i <= text.length;) {
+    while (text[i] === ' ') i++
+    QUOTED.lastIndex = i
+    const q = QUOTED.exec(text)
+    const end = text.indexOf(';', q ? QUOTED.lastIndex : i)
+    items.push(q ? q[1]!.replaceAll('""', '"') : text.slice(i, end < 0 ? undefined : end).trim())
+    if (end < 0) break
+    i = end + 1
+  }
   return items[items.length - 1] === '' ? items.slice(0, -1) : items
 }
+
+/** One item as a Row Source writes it: plain, or between double quotes (inner quotes doubled) when plain would be read as something else. */
+const quoteListItem = (v: string): string => (/[;"]|^\s|\s$/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)
+/** Items as the Row Source text of a value list: what splitValueList reads back. */
+export const joinValueList = (values: readonly string[]): string => values.map(quoteListItem).join(';')
 
 /** The lookup with another Row Source Type. As in Access, the Row Source text, the columns and every other key are kept (a
  *  value list's items read as « ; »-separated text); only a pre-Access lookup's boundField and displayFields are dropped. */
 export function withRowSourceType(l: LookupProps, kind: LookupProps['kind']): LookupProps {
   if (kind === l.kind) return l
   const { values: _v, table: _t, boundField: _b, displayFields: _d, ...rest } = l as LookupProps & Record<string, unknown>
-  const text = l.kind === 'values' ? l.values.join(';') : l.table
+  const text = l.kind === 'values' ? joinValueList(l.values) : l.table
   return (kind === 'values' ? { ...rest, kind, values: splitValueList(text) } : { ...rest, kind, table: text }) as LookupProps
 }
 
@@ -225,7 +263,7 @@ function validExpression(fd: FieldDef, prop: 'defaultValue' | 'validationRule'):
   const text = fd.props[prop]
   if (!text) return true
   try {
-    const tree = parseCanonical(text, { criteria: prop === 'validationRule' })
+    const tree = parseCanonical(text, { criteria: prop === 'validationRule', functions: RULE_FUNCTION_TABLE })
     if (hasAggregate(tree) || hasMember(tree)) return {} // Sum, Count… need a group; a member has no value in a write
     const refs = fieldRefs(tree)
     return (prop === 'defaultValue' ? refs.length === 0 : refs.every(n => sameName(n, fd.name))) || {}
@@ -238,7 +276,7 @@ function validExpression(fd: FieldDef, prop: 'defaultValue' | 'validationRule'):
  *  (no order to compute them in), no aggregate or member. */
 function validCalculated(design: TableDesign, fd: FieldDef): true | { fn?: string } {
   try {
-    const tree = parseCanonical(fd.props.calculated!)
+    const tree = parseCanonical(fd.props.calculated!, { functions: RULE_FUNCTION_TABLE })
     if (hasAggregate(tree) || hasMember(tree)) return {}
     return fieldRefs(tree).every(n => { const o = design.fields.find(x => sameName(x.name, n)); return !!o && o !== fd && !isCalculated(o.props) }) || {}
   } catch (e) {
@@ -254,7 +292,7 @@ const unknownFn = (e: unknown): { fn?: string } => (e instanceof ExprSyntaxError
 function validTableRule(design: TableDesign): true | { fn?: string } {
   if (!design.validationRule) return true
   try {
-    const tree = parseCanonical(design.validationRule)
+    const tree = parseCanonical(design.validationRule, { functions: RULE_FUNCTION_TABLE })
     return (!hasAggregate(tree) && !hasMember(tree) && fieldRefs(tree).every(n => design.fields.some(fd => sameName(fd.name, n)))) || {}
   } catch (e) {
     return unknownFn(e)
@@ -304,6 +342,7 @@ export function validateDesign(design: TableDesign): DesignError[] {
   // Réservé : tables seulement (une colonne ne peut pas entrer en collision avec une table système).
   if (isReservedName(design.name)) errors.push({ code: 'reservedName' })
   if (design.fields.length === 0) errors.push({ code: 'noFields' })
+  if (design.fields.length > MAX_TABLE_FIELDS) errors.push({ code: 'tooManyFields' })
   const rule = validTableRule(design)
   if (rule !== true) errors.push({ code: 'invalidExpression', prop: 'validationRule', ...rule })
   if ([...design.validationText ?? ''].length > 255) errors.push({ code: 'validationTextSize' })
@@ -312,12 +351,14 @@ export function validateDesign(design: TableDesign): DesignError[] {
   const autoNumbers = design.fields.filter(x => x.props.type === 'autoNumber')
   if (autoNumbers.length > 1) errors.push({ code: 'autoNumberMultiple' })
 
-  design.fields.forEach((fd, i) => {
+  const seenNames = new Set<string>() // folded: a design of thousands of fields is checked in one pass
+  design.fields.forEach((fd) => {
     const { name, props: p } = fd
     nameErrors(name, name)
     // Noms qui désignent le rowid en SQLite : une colonne ainsi nommée le masquerait.
     if (['rowid', 'oid', '_rowid_'].includes(name.toLowerCase())) errors.push({ code: 'reservedFieldName', field: name })
-    if (design.fields.slice(0, i).some(o => sameName(o.name, name))) errors.push({ code: 'nameDuplicate', field: name })
+    if (seenNames.has(foldName(name))) errors.push({ code: 'nameDuplicate', field: name })
+    seenNames.add(foldName(name))
     if (p.type === 'shortText' && !(Number.isInteger(p.size) && p.size! >= 1 && p.size! <= 255)) errors.push({ code: 'shortTextSize', field: name })
     if (p.type === 'number' && p.numberSize === 'decimal') {
       const { precision: pr, scale: sc } = p

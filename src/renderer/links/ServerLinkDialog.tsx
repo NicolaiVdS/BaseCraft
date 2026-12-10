@@ -53,8 +53,8 @@ export function ImportBusy({ progress }: { progress: ImportProgress | null }) {
   const hold = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } };
   return (
     <div ref={ref} tabIndex={-1} data-testid="import-progress" className="migrate-progress" onKeyDown={hold}>
-      <p className="modal-message" role="status">{progress?.label?.startsWith('import.') ? t(progress.label, { done: progress.done, total: progress.total }) // E2: the label is a text key (the export's steps)
-          : progress?.label ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total }) : t('migrate.connecting')}</p>
+      <p className="modal-message" role="status">{progress?.label?.startsWith('import.') ? t(progress.label, { done: progress.done, total: progress.total, count: progress.total }) // E2: the label is a text key (the export's steps)
+          : progress?.label ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total, count: progress.total }) : t('migrate.connecting')}</p>
       <progress max={progress?.total || 1} value={progress?.done ?? 0} />
       <div className="modal-buttons">
         <button type="button" className="btn" data-testid="import-stop" disabled={stopping}
@@ -123,6 +123,10 @@ export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClo
     return (
       <div data-testid="import-result" className="link-dialog">
         <p className="modal-message">{t('import.server.done', { names: done.tables.map((x) => x.name).join(', ') })}</p>
+        {done.tables.map((x) => (
+          <p key={x.name} className="muted" data-testid={`import-counts-${x.name}`}>{t('import.server.counts', { table: x.name, read: x.read, rows: x.rows, refused: x.refused, changed: x.changed })}
+            {x.errorTable ? ` ${t('importText.finish.errors', { count: x.errors, table: x.errorTable })}` : ''}</p>
+        ))}
         {done.tables.filter((x) => x.skipped.length).map((x) => (
           <p key={x.name} className="muted" data-testid={`import-skipped-${x.name}`}>{t('import.server.skipped', { table: x.name, names: x.skipped.join(', ') })}</p>
         ))}

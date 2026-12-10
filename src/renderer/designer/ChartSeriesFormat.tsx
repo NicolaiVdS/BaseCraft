@@ -6,17 +6,17 @@ import { chartFamily, DASHES, ignoresLegend, GAPS, LINE_WIDTH, SERIES_TYPES, ser
 import { TRENDLINES } from '../../shared/chart/trend';
 import { seriesFormatApplies, setSeries } from './chart-settings-model';
 import { ColorEditor } from './ColorEditor';
+import { sameName } from '../../shared/field-types';
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function ChartSeriesFormat(p: { spec: ChartSpec; readOnly: boolean; idPrefix: string; onSeries(series: ChartSeries[]): void; props?: Record<string, unknown>; onProps?(patch: Record<string, unknown>): void }) {
   const { t } = useTranslation();
   const uid = useId();
   const { spec, readOnly } = p;
   const [pick, setPick] = useState('');
-  const value = spec.values.find((v) => same(v.field, pick)) ?? spec.values[0];
+  const value = spec.values.find((v) => sameName(v.field, pick)) ?? spec.values[0];
   if (!value) return <p className="cs-hint muted" data-testid="chart-series-none">{t('chart.settings.format.noValues')}</p>;
-  const cfgOf = (field: string): ChartSeries | undefined => (spec.series ?? []).find((s) => same(s.field, field));
+  const cfgOf = (field: string): ChartSeries | undefined => (spec.series ?? []).find((s) => sameName(s.field, field));
   const cfg: ChartSeries = cfgOf(value.field) ?? { field: value.field };
   const set = (patch: Partial<ChartSeries>) => { if (!readOnly) p.onSeries(setSeries(spec.series ?? [], value.field, patch)); };
   const fallback = seriesName(value);

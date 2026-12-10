@@ -27,10 +27,10 @@ describe('layoutNoticeKey (L3)', () => {
     for (const n of all) {
       const key = layoutNoticeKey(n, false)!;
       expect(key, n).toMatch(/^layoutView\.notice\./);
-      for (const l of UI_LANGUAGES) expect(typeof get(catalogs[l], key), `${l} ${key}`).toBe('string');
+      for (const l of UI_LANGUAGES) expect(typeof (get(catalogs[l], key) ?? get(catalogs[l], `${key}_other`)), `${l} ${key}`).toBe('string');
     }
     expect(layoutNoticeKey('truncated', false)).toBe('layoutView.notice.truncated');
-    for (const l of UI_LANGUAGES) expect(get(catalogs[l], 'layoutView.notice.truncated'), l).toContain('{{count}}');
+    for (const l of UI_LANGUAGES) expect(get(catalogs[l], 'layoutView.notice.truncated') ?? get(catalogs[l], 'layoutView.notice.truncated_other'), l).toContain('{{count}}');
   });
   it('report texts, not the form ones ("this form")', () => {
     for (const n of ['noSource', 'empty', 'unreadable', 'parameters', 'layoutFailed'] as const) expect(layoutNoticeKey(n, false)).toBe(`layoutView.notice.report.${n}`);

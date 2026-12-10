@@ -117,11 +117,6 @@ export function renderMask(mask: Mask, fills: readonly string[]): string {
 
 const complete = (mask: Mask, fills: readonly string[]) => mask.slots.filter((s) => s.kind === 'input').every((s, k) => !s.required || fills[k] !== '');
 
-export function applyMask(mask: Mask, typed: string): { display: string; complete: boolean } {
-  const fills = maskFills(mask, typed);
-  return { display: renderMask(mask, fills), complete: complete(mask, fills) };
-}
-
 /** `value` matches the mask: the text to store, with or without literals per the mask. An empty optional slot is stored as a
  *  space, as in Access, so that positions survive when literals are not stored (A2-R11). */
 export function checkMasked(mask: Mask, value: string): { ok: true; stored: string } | { ok: false } {

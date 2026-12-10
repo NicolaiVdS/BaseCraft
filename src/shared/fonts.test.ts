@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMBEDDED_FONTS, FONT_FILES, cssFamily, fontFaceCss, fontFile, isThemeFontRef, resolveFont, resolveThemeFont } from './fonts';
+import { EMBEDDED_FONTS, FONT_FILES, clearLocalFaces, cssFamily, fontFaceCss, fontFile, genericOf, hasLocalFont, isFontName, isThemeFontRef, localMetrics, registerLocalFace, reportFontFamily, resolveFont, resolveThemeFont } from './fonts';
 import { BUILTIN_THEMES, DEFAULT_THEME } from './design/theme';
 import { PROPERTY_CATALOG } from './design/properties';
 
@@ -82,5 +82,40 @@ describe('embedded font files (A5)', () => {
     const hostile = fontFaceCss([{ family: 'Carlito', bold: false, italic: false }], 'a") ;}*{color:red} x("\\\n/');
     expect(hostile).toContain('src:url("a\\22 ) ;}*{color:red} x(\\22 \\5c \\a /Carlito-Regular.ttf")');
     expect(hostile.match(/@font-face/g)).toHaveLength(1);
+  });
+});
+
+describe('installed fonts (batch 25)', () => {
+  const m = { upm: 1000, ascender: 900, descender: -250, lineGap: 0, underlinePos: -100, underlineThickness: 50, runs: [[65, [500, 700]]] } as never;
+  it('a font the computer lacks stands for the bundled family of its generic kind', () => {
+    expect(fontFile('Georgia', false, false)).toBe('LiberationSerif-Regular.ttf');
+    expect(fontFile('Consolas', true, false)).toBe('LiberationMono-Bold.ttf');
+    expect(fontFile('Noto Sans Mono', false, false)).toBe('LiberationMono-Regular.ttf');
+    expect(fontFile('Segoe UI', false, true)).toBe('LiberationSans-Italic.ttf');
+    expect(genericOf('Comic Sans MS')).toBe('sans-serif');
+    expect(genericOf('Garamond')).toBe('serif');
+  });
+  it('an installed font reports its metrics and draws as itself, then as its bundled stand-in', () => {
+    expect(reportFontFamily('Segoe UI')).toBe('"BC Liberation Sans"');
+    registerLocalFace('Segoe UI', 'regular', m);
+    try {
+      expect(hasLocalFont('segoe ui')).toBe(true);
+      expect(localMetrics('Segoe UI', true, false)).toBe(m); // no bold face: the regular one measures
+      expect(reportFontFamily('Segoe UI')).toBe('"Segoe UI","BC Liberation Sans"');
+    } finally { clearLocalFaces(); }
+    expect(hasLocalFont('Segoe UI')).toBe(false);
+  });
+  it('an embedded font or an Office alias never uses an installed face', () => {
+    registerLocalFace('Arial', 'regular', m); registerLocalFace('Carlito', 'regular', m);
+    expect(hasLocalFont('Arial')).toBe(false);
+    expect(localMetrics('Carlito', false, false)).toBeUndefined();
+    expect(reportFontFamily('Arial')).toBe('"BC Liberation Sans"');
+  });
+});
+
+describe('isFontName', () => {
+  it('accepts real family names and refuses what could break a CSS family or a stored value', () => {
+    for (const ok of ['Segoe UI', 'Source Sans 3', 'MS Gothic (日本語)', "Bahnschrift SemiLight"]) expect(isFontName(ok)).toBe(true);
+    for (const bad of ['', '  ', 'a"b', 'a\b', 'a;b', 'a<b', 'a{b', 'ab', 'x'.repeat(256), 3, null]) expect(isFontName(bad)).toBe(false);
   });
 });

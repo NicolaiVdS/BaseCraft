@@ -109,7 +109,7 @@ test('Publish for web: many findings, the first groups open, the shared advice s
     await expect(page.getByTestId('pw-group-hint-BMixed')).toHaveCount(0);
     await expect(page.getByTestId('pw-report-network-BMixed')).toBeVisible();
     // the long excerpt is kept to the dialog: no horizontal overflow of the dialog
-    const wide = await page.getByTestId('publish-web-dialog').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    const wide = await page.getByTestId('publish-web-dialog').evaluate((el) => { const m = el.closest('.modal') ?? el; return m.scrollWidth > m.clientWidth + 1 || el.scrollWidth > el.clientWidth + 21; });   // the sticky button row bleeds 20px past the inner block, up to the frame of the dialog
     expect(wide).toBe(false);
   } finally {
     await app.close();

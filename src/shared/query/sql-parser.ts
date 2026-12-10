@@ -42,6 +42,8 @@ const MAX_QUERY_NESTING = 50;
 let level = 0;
 /** True while parsing an action query (INSERT, UPDATE, DELETE): nothing in it, subqueries included, may name a system table. */
 let writing = false;
+/** Unnamed derived tables of the statement being read (`Subquery1`, …): Access gives them a name of its own. */
+let derivedCount = 0;
 
 class SqlParser {
   /** INTO of the SELECT just read (refused in a UNION). */
@@ -167,15 +169,20 @@ class SqlParser {
   /** SELECT … {UNION [ALL] SELECT …} [ORDER BY …], at the top of a statement: the only place INTO is read. */
   private selectStatement(): Query['body'] {
     const first = this.selectCore(true);
-    if (!this.isWord('union')) return { ...first, orderBy: this.orderBy() };
+    if (!this.unionAhead()) return { ...first, orderBy: ordinals(first.items, this.orderBy()) };
     if (this.into) this.fail(this.into);
     const parts = [first], all: boolean[] = [];
-    while (this.eatWord('union')) {
+    while (this.unionAhead()) {
+      this.eatOp(';');   // Access saves `SELECT … ;` before a UNION
+      this.expectWord('union');
       all.push(this.eatWord('all'));
       parts.push(this.selectCore(false));
     }
-    return { k: 'union', parts, all, orderBy: this.orderBy() };
+    return { k: 'union', parts, all, orderBy: ordinals(first.items, this.orderBy(), true) };
   }
+
+  /** At UNION, or at the `;` Access writes before one. */
+  private unionAhead(): boolean { return this.isWord('union') || (this.isOp(';') && this.isWord('union', this.at(1))); }
 
   /** TRANSFORM (read) value [AS a] SELECT … [ORDER BY …] PIVOT e [AS a] [IN (literal, …)]; any other SELECT form is
    *  badCrosstab (B4 R8). */
@@ -219,12 +226,14 @@ class SqlParser {
   /** A subquery, a derived table or INSERT's source: one SELECT with its ORDER BY, without INTO. */
   private select(): SelectQuery {
     const q = this.selectCore(false);
-    return { ...q, orderBy: this.orderBy() };
+    return { ...q, orderBy: ordinals(q.items, this.orderBy()) };
   }
 
   private selectCore(allowInto: boolean): SelectQuery {
     this.expectWord('select');
-    const distinct = this.eatWord('distinct') || this.eatWord('distinctrow');
+    const distinct = this.eatWord('distinct');
+    const distinctRow = !distinct && this.eatWord('distinctrow');   // Access: one of the two, never both
+    if (!distinct && !distinctRow) this.eatWord('all');   // SELECT ALL: the default
     let top: SelectQuery['top'];
     if (this.eatWord('top')) {
       const n = this.tok;
@@ -240,7 +249,7 @@ class SqlParser {
     this.expectWord('from');
     const from = [this.from()];
     while (this.eatOp(',')) from.push(this.from());
-    const q: SelectQuery = { k: 'select', distinct, ...(top && { top }), items, from, groupBy: [], orderBy: [] };
+    const q: SelectQuery = { k: 'select', distinct, ...(distinctRow && { distinctRow: true as const }), ...(top && { top }), items, from, groupBy: [], orderBy: [] };
     if (into !== undefined) q.into = into;
     if (this.eatWord('where')) q.where = this.expr();
     if (this.eatWord('group')) { this.expectWord('by'); q.groupBy = this.exprList(); }
@@ -296,8 +305,9 @@ class SqlParser {
         if (this.isWord('select')) {
           const q = this.select();
           this.expectOp(')');
-          this.eatWord('as');
-          return { k: 'derived', q, alias: this.table(this.name(), false) };
+          const as = this.eatWord('as');
+          const named = as || (this.tok.t === 'id' && !(this.tok.bare && SQL_WORDS.has(asciiLower(this.tok.v))));
+          return { k: 'derived', q, alias: named ? this.table(this.name(), false) : `Subquery${++derivedCount}` };   // Access names an unnamed derived table itself
         }
         const f = this.from();
         this.expectOp(')');
@@ -326,7 +336,9 @@ class SqlParser {
   }
 
   private update(): Query['body'] {
-    const from = this.from();
+    const distinctRow = this.eatWord('distinctrow');
+    let from = this.from();
+    while (this.eatOp(',')) from = { k: 'join', kind: 'inner', l: from, r: this.from(), on: { k: 'bool', v: true } };   // Access: tables separated by commas, joined by the WHERE
     this.expectWord('set');
     const set: { target: Expr; value: Expr }[] = [];
     do {
@@ -341,22 +353,43 @@ class SqlParser {
       this.expectOp('=');
       set.push({ target, value: this.expr() });
     } while (this.eatOp(','));
-    return this.eatWord('where') ? { k: 'update', from, set, where: this.expr() } : { k: 'update', from, set };
+    const dr = distinctRow ? { distinctRow: true as const } : {};
+    return this.eatWord('where') ? { k: 'update', ...dr, from, set, where: this.expr() } : { k: 'update', ...dr, from, set };
   }
 
   private delete(): Query['body'] {
+    const distinctRow = this.eatWord('distinctrow');
     let target: string | undefined;
-    if (!this.eatOp('*') && this.isAllOf()) target = this.allOf();
+    if (!this.isWord('from')) {   // DELETE *, DELETE T.*, DELETE T.f1, T.f2 (the Query Builder's form: the whole record goes, the fields are not read)
+      do {
+        if (this.eatOp('*')) continue;
+        if (this.isAllOf()) { target ??= this.allOf(); continue; }
+        const n = this.name();
+        if (this.eatOp('.') || this.eatOp('!')) this.name();   // T.f1, T.f2: the fields are not read; they name no table to delete from
+      } while (this.eatOp(','));
+    }
     this.expectWord('from');
     const from = this.from();
-    const q: Query['body'] = { k: 'delete', ...(target !== undefined && { target }), from };
+    const q: Query['body'] = { k: 'delete', ...(distinctRow && { distinctRow: true as const }), ...(target !== undefined && { target }), from };
     return this.eatWord('where') ? { ...q, where: this.expr() } : q;
   }
 }
 
+/** ORDER BY 2: the number of an output column (Access, in a UNION too). Taken as the column's expression, or in a UNION its name; a number that names no column, or a `*`, stays as written. */
+function ordinals(items: SelectItem[], order: OrderItem[], union = false): OrderItem[] {
+  return order.map((o) => {
+    if (o.e.k !== 'num' || !/^\d+$/.test(o.e.v)) return o;
+    const it = items[Number(o.e.v) - 1];
+    if (!it || 'all' in it || it.e.k === 'num' && !union) return o;   // a number put here would be read again as a position (bind.ts)
+    const name = it.alias ?? (it.e.k === 'id' ? it.e.name : undefined);
+    if (union) return name === undefined ? o : { ...o, e: { k: 'id', name } };
+    return { ...o, e: structuredClone(it.e) };
+  });
+}
+
 const LITERALS = new Set<Expr['k']>(['num', 'str', 'date', 'bool', 'null']);
 /** A column heading of PIVOT … IN (B4 R8): a literal, or `-` on a number (-1: literalOf's form). */
-export const isHeadingLiteral = (h: Expr): boolean => LITERALS.has(h.k) || (h.k === 'un' && h.op === '-' && h.e.k === 'num');
+export const isHeadingLiteral = (h: Expr): boolean => LITERALS.has(h.k) || (h.k === 'un' && h.op === '-' && h.e.k === 'num' && !h.e.v.startsWith('-'));
 
 /** Position of the first `In` at parenthesis depth 0 from `pos` to the statement's end (`;`), or -1: after PIVOT, its column headings list (Access
  *  reads `PIVOT x In (…)` so; the printer parenthesises a pivot expression that would read so). */
@@ -394,5 +427,5 @@ function noComments(toks: Token[]): Token[] {
 export function parseSql(text: string): Query {
   try {
     return new SqlParser(noComments(tokenize(text)), 0).query();
-  } finally { writing = false; }
+  } finally { writing = false; derivedCount = 0; }
 }

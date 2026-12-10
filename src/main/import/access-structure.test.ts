@@ -74,6 +74,14 @@ describe('withStructure', () => {
     expect(design.fields[1].props.indexed).toBe('yesDuplicates');
   });
 
+  it('a descending index of one field keeps its direction as an index of its own', () => {
+    const { design, lines } = withStructure(base, table({ indexes: [ix({ name: 'NomDesc', unique: true, fields: [f('Nom', true)] }), ix({ name: 'ClientAsc', fields: [f('Client')] })] }));
+    expect(design.indexes).toEqual([{ name: 'NomDesc', unique: true, fields: [{ name: 'Nom', desc: true }] }]);
+    expect(design.fields[1].props.indexed).toBe('no');
+    expect(design.fields[2].props.indexed).toBe('yesDuplicates');
+    expect(lines).toEqual([]);
+  });
+
   it('a key that is not the AutoNumber: the AutoNumber stays the key, the Access key is a unique index', () => {
     const { design, lines } = withStructure(base, table({ indexes: [ix({ name: 'PrimaryKey', primary: true, unique: true, fields: [f('Nom')] })] }));
     expect(design.fields.map((x) => x.props.primaryKey)).toEqual([true, false, false]);

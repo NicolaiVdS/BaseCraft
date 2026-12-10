@@ -144,7 +144,8 @@ describe('event stack', () => {
     expect(e.args).toEqual({ new_data: 'z', response: 2 })
     pop()
     const popKey = pushEvent(ctx({ event: 'OnKeyDown', args: { key_code: 13, shift: 0 } }))
-    expect(await o['event.setArg']!(['key_code', 0])).toBe(false)   // a key cannot be changed
+    expect(await o['event.setArg']!(['key_code', 0])).toBe(true)   // KeyCode = 0 swallows the key
+    expect(await o['event.setArg']!(['shift', 1])).toBe(false)
     popKey()
   })
   it('me, cancel, report band, screen', async () => {
@@ -188,9 +189,9 @@ describe('event stack', () => {
     fake('Clients')
     const o = h()
     vi.spyOn(i18n, 'exists').mockReturnValue(true)
-    vi.spyOn(i18n, 't').mockImplementation(((k: string, p?: { name?: string }) => `${k}:${p?.name}`) as never)
+    vi.spyOn(i18n, 't').mockImplementation(((k: string, p?: { name?: string; first?: string; list?: string }) => `${k}:${p?.name}:${p?.first}:${p?.list}`) as never)
     await expect(o['form.do']!(['Clients', 'nope', []])).rejects.toThrow(':nope')
-    await expect(o['form.get']!(['Clients', 'Nom', 'zzz'])).rejects.toThrow(':zzz')
+    await expect(o['form.get']!(['Clients', 'Nom', 'zzz'])).rejects.toThrow(':property: zzz:enabled, visible,')   // the word refused and the known ones
     vi.restoreAllMocks()
   })
   it('screen.active falls back to the active tab', async () => {
@@ -212,5 +213,18 @@ describe('tempvars and app', () => {
     await o['tempvars.clear']!([])
     expect(await o['tempvars.names']!([])).toEqual([])
     expect(await o['app.project']!([])).toEqual({ name: 'Base' })
+  })
+})
+
+describe('words that are not known (python-V03)', () => {
+  it('go_to_record, a control property and a form property refuse an unknown word and go nowhere', async () => {
+    const f = fake('Clients')
+    const o = h()
+    await expect(o['form.do']!(['Clients', 'goToRecord', ['nxet', 1]])).rejects.toMatchObject({ code: 'badArgument' })
+    await expect(o['form.get']!(['Clients', 'Nom', 'colour'])).rejects.toMatchObject({ code: 'badArgument' })
+    await expect(o['form.prop.get']!(['Clients', 'bogus'])).rejects.toMatchObject({ code: 'badArgument' })
+    expect(f.goToRecord).not.toHaveBeenCalled()
+    await o['form.do']!(['Clients', 'goToRecord', ['GO_TO', 3]])
+    expect(f.goToRecord).toHaveBeenCalledWith('goTo', 3)
   })
 })

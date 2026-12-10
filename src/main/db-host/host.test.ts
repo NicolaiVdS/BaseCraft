@@ -130,6 +130,10 @@ describe('R16: a transient malformed read', () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(pause).not.toHaveBeenCalled();
   });
+  it('a locked file (SQLITE_BUSY, a linked file held by another workstation) is reported bc:busy, whatever the call', async () => {
+    const locked = () => Object.assign(new Error('database is locked'), { errcode: 5 });
+    for (const m of ['page', 'update']) expect(await call(dispatcher({ [m]: vi.fn(() => { throw locked(); }) }, pause), m)).toEqual({ ok: false, message: 'bc:busy' });
+  });
   it('READ_METHODS are HOST_METHODS', () => {
     for (const m of READ_METHODS) expect(HOST_METHODS.has(m), m).toBe(true);
   });
@@ -258,5 +262,21 @@ describe('with a real session', () => {
     await d(req(1, 'tick'));
     await d(req(2, 'takeOverLock'));
     expect(value(2)).toMatchObject({ readOnly: false });
+  });
+});
+
+describe('exports run beside the queue', () => {
+  it('an export is answered while an earlier call is still running', async () => {
+    let release!: () => void;
+    const target = { page: () => new Promise<void>((r) => { release = r; }), exportText: async () => 'written' };
+    const { d, out, ready } = opened(target);
+    await ready;
+    const slow = d(req(1, 'page'));
+    await d(req(2, 'exportText'));
+    expect(reply(out, 2)).toEqual({ id: 2, ok: true, value: 'written' });
+    expect(reply(out, 1)).toBeUndefined();
+    release();
+    await slow;
+    expect(reply(out, 1)).toMatchObject({ ok: true });
   });
 });

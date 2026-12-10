@@ -26,7 +26,7 @@ registerNavMenuItems('report', [
   { id: 'design', group: 'open', order: 20, labelKey: 'nav.menu.design', icon: PencilRuler, visible: (c) => !c.runtime,
     run: (c) => { void c.dispatch({ type: 'open', kind: 'report', name: c.name, mode: 'design' }); } },   // read-only base: the designer opens read-only
   { id: 'export', group: 'transfer', order: 20, labelKey: 'nav.menu.export', icon: FolderOutput, submenu: [
-    { id: 'pdf', group: 'transfer', order: 10, labelKey: 'nav.menu.exportPdf', icon: FileType, enabled: idle, run: output('pdf') },
+    { id: 'pdf', group: 'transfer', order: 50, labelKey: 'nav.menu.exportPdf', icon: FileType, enabled: idle, run: output('pdf') },
   ] },
   { id: 'print', group: 'print', order: 10, labelKey: 'nav.menu.print', icon: Printer, enabled: idle, run: output('printer') },
   { id: 'printPreview', group: 'print', order: 20, labelKey: 'nav.menu.printPreview', icon: Eye, run: preview },

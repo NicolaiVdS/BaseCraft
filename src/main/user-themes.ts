@@ -1,7 +1,8 @@
 // The user's own themes: <userData>/themes.json, `{ themes: Theme[] }`. Per-user, not in the base (applying a theme copies it).
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILTIN_THEMES, deriveDark, isTheme, type Theme } from '../shared/design/theme';
+import { replaceFile } from './replace-file';
 
 const file = (dir: string) => join(dir, 'themes.json');
 // eslint-disable-next-line no-control-regex
@@ -34,7 +35,7 @@ export function readUserThemes(dir: string): Theme[] {
 export function writeUserThemes(dir: string, themes: Theme[]): void {
   const tmp = `${file(dir)}.tmp`;
   writeFileSync(tmp, JSON.stringify({ themes }, null, 2), 'utf8');
-  renameSync(tmp, file(dir));
+  replaceFile(tmp, file(dir));
 }
 
 const validName = (n: string) => n === n.trim() && n.length >= 1 && n.length <= 60 && !CONTROL.test(n);

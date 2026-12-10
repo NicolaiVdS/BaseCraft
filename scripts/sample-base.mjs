@@ -203,7 +203,7 @@ ops.push({ op: 'form.create', name: 'frmCustomers', layout: 'doc', description: 
 ops.push({ op: 'form.create', name: 'frmProducts', layout: 'doc', description: 'Product list', doc: formDoc(table('Products'), W, [
   header(3.1, [...title('Products', W, 'Beans, blends and brewing gear'),
     ...[['Product', 0.6], ['Origin', 6.8], ['Price', 10.4], ['Stock', 12.9], ['Disc.', 15.1]].map(([c, l], i) =>
-      ctl('label', `hdr${i}`, l, 2.35, 2.5, 0.6, { Caption: c, FontName: FONT, FontSize: 9, FontWeight: 'bold', ForeColor: C.latte, ...(c === 'Price' || c === 'Stock' ? { TextAlign: 'right', width: 2.3 } : {}) }))]),
+      ctl('label', `hdr${i}`, l, 2.35, 2.5, 0.6, { Caption: c, FontName: FONT, FontSize: 9, FontWeight: 'bold', ForeColor: C.latte, ...(c === 'Price' || c === 'Stock' ? { TextAlign: 'right' } : {}) }))]),
   detail(0.85, [
     ctl('textBox', 'txtProductName', 0.6, 0.1, 6, 0.65, { ControlSource: 'ProductName', ...box, FontWeight: 'bold' }),
     ctl('textBox', 'txtOrigin', 6.8, 0.1, 3.4, 0.65, { ControlSource: 'Origin', ...box }),

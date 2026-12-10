@@ -4,7 +4,7 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, type LucideIcon }
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DesignDoc } from '../../shared/design/model';
-import { cssFamily, resolveFont } from '../../shared/fonts';
+import { cssFamily, embeddedFamily } from '../../shared/fonts';
 import { DEFAULT_THEME, effectiveTheme } from '../../shared/design/theme';
 import { TYPE_HINT_KEYS } from '../../shared/chart/spec';
 import { trendLabels } from '../../shared/chart/trend';
@@ -23,16 +23,17 @@ import { onResourcesChanged } from '../design/resources';
 import { useBaseTheme } from '../design/theme-context';
 import { errorMessage as dialogError, useModal, type ModalApi } from '../shell/Modal';
 import { RibbonPopup } from '../designer/RibbonPopup';
-import { chooseMoreExport, exportSource, exportTitleKey } from '../exchange/export';
+import { exportSource, exportTitleKey, moreExport, reportNote } from '../exchange/export';
 import type { ExportFormat } from '../../shared/exchange';
 import { registerCommandStates, registerCommands } from '../shell/ribbon-model';
 import { localeInfo } from '../../shared/locale-format';
 import { promptParameters } from '../query/prompt-parameters';
 import { callUserFunction } from '../python/expr-call';
+import { invalidateDomain, withDomainCache } from '../expr/domain-cache';
 import { onUserFunctionsChanged } from '../python/user-function-names';
 import { memberValue } from '../form/form-instances';
 import type { CellInput } from '../../shared/coerce';
-import { docParameters, layoutSavedReport, loadDocCharts, loadDocResources, loadDocData, loadReportDoc, printRequestFor, ReportLoadError, subreportLoader, zoomFor, type AskParameters } from './load';
+import { docParameters, layoutSavedReport, loadDocCharts, loadDocResources, loadDocData, loadReportDoc, printRequestFor, ReportLoadError, reportWhere, subreportLoader, zoomFor, type AskParameters } from './load';
 import { unsavedDesignSave, unsavedRunDoc } from '../query/unsaved-run';
 import { reportEvents, reportShown, type ReportEvents } from './report-events';
 import { orientationStates, setupInput, withPageSetup, withSetup, type PageSetupChoice, type PageSetupInput } from './page-setup';
@@ -82,19 +83,19 @@ export const faces = (r: LaidOutReport) => new Set(r.pages.flatMap((p) => p.band
   // chart text: plain, and the bold title; the title font (TitleFontName) in both weights
   if (i.kind === 'chart') return [`400 12px "${i.fontFamily}"`, ...(i.format.hasTitle ? [`700 12px "${i.fontFamily}"`] : []), `400 12px "${i.titleFamily}"`, `700 12px "${i.titleFamily}"`];
   if (i.kind !== 'text') return [];
-  const f = resolveFont(i.font.name);
-  return [`${i.font.italic ? 'italic ' : ''}${i.font.bold ? 700 : 400} 12px "${cssFamily(f.portable ? f.family : 'Liberation Sans')}"`];
+  return [`${i.font.italic ? 'italic ' : ''}${i.font.bold ? 700 : 400} 12px "${cssFamily(embeddedFamily(i.font.name))}"`];
 }))));
 
 /** The layout environment of the preview, the print and the export: region and language of the settings, messages in the UI's. */
 export async function layoutEnv(): Promise<LayoutEnv> {
   const s = await api.app.getSettings();
+  const chartLabels = { locale: s.region, lang: formulaLang(s.uiLanguage), ...(fourDigitYear() ? { fourDigitYear: true } : {}), title: i18n.t('chart.defaultTitle'), empty: i18n.t('chart.emptyCategory'), trends: trendLabels(i18n.t), total: i18n.t('chart.waterfall.total'), increase: i18n.t('chart.waterfall.increase'), decrease: i18n.t('chart.waterfall.decrease'), cumulative: i18n.t('chart.pareto.cumulative'),
+      hints: Object.fromEntries(TYPE_HINT_KEYS.map((k) => [k, i18n.t(k)])) };
   return {
     locale: s.region, lang: formulaLang(s.uiLanguage), fourDigitYear: fourDigitYear(), now: () => new Date(), errorText: { error: i18n.t('report.error'), name: i18n.t('report.name') },
-    chartLabels: { title: i18n.t('chart.defaultTitle'), empty: i18n.t('chart.emptyCategory'), trends: trendLabels(i18n.t), total: i18n.t('chart.waterfall.total'), increase: i18n.t('chart.waterfall.increase'), decrease: i18n.t('chart.waterfall.decrease'), cumulative: i18n.t('chart.pareto.cumulative'),
-      hints: Object.fromEntries(TYPE_HINT_KEYS.map((k) => [k, i18n.t(k)])) },
+    chartLabels,
     tick: () => new Promise((r) => setTimeout(r)), member: memberValue, callUser: callUserFunction,   // D3: Python functions; [Forms]!, [Reports]!, [TempVars]! (R11)
-    subreport: subreportLoader(api),   // ponytail: read again by every layout (Layout view: every edit); kept per source when that is slow
+    subreport: subreportLoader(api, chartLabels),   // ponytail: read again by every layout (Layout view: every edit); kept per source when that is slow
   };
 }
 
@@ -157,8 +158,9 @@ export async function outputReport(modal: ModalApi, name: string,
   } catch (e) {
     if ((e as Error | null)?.name === 'AbortError') return;   // canceled in the progress box
     if (typeof to === 'object') throw e;   // a macro (EMailDatabaseObject): the action fails with it
+    if (e instanceof ReportLoadError && (e.code === 'unknownWhereField' || e.code === 'badWhere')) throw new Error(i18n.t(`report.${e.code}`, { field: e.list?.[0], where: e.list?.[1] }));   // OpenReport's condition: the action fails with the cause
     // bc:fontMissing, bc:writeFailed, bc:printFailed; bc:notFound… for a report laid out here; tooLarge, tooManyPages
-    const m = e instanceof ReportLoadError ? { key: `report.${e.code}`, params: {} } : dialogError(e);
+    const m = e instanceof ReportLoadError ? { key: `report.${e.code}`, params: { field: e.list?.[0], where: e.list?.[1] } } : dialogError(e);
     await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: m.key, params: m.params, buttons: ['ok'] });
   } finally {
     outputting = false;
@@ -205,6 +207,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
 
   /** Loads from `from` on: the definition, then the data, then the layout. A newer run (or closing the tab) aborts it. */
   const run = async (from: Step) => {
+    invalidateDomain();   // a run reads the domain functions anew
     ctl.current?.abort();
     const ac = new AbortController();
     ctl.current = ac;
@@ -266,8 +269,8 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         shownAt = Date.now();
         setPhase({ k: 'ready', report: { width, height, pages: pages.slice(), issues: [], ...(spec.background ? { background: spec.background } : {}) }, partial: true });
       };
-      const report = await layoutReport(spec, data.current, { ...env, signal: ac.signal, subPath: [tab.name], onPage: (p) => live() && onPage(p),
-        ...(events.current ? { hooks: events.current.hooks } : {}) });
+      const report = await withDomainCache(() => layoutReport(spec, data.current!, { ...env, signal: ac.signal, subPath: [tab.name], onPage: (p) => live() && onPage(p),
+        ...(events.current ? { hooks: events.current.hooks } : {}) }));
       if (!live()) return;
       setFirst((f) => Math.max(0, Math.min(f, report.pages.length - 1)));
       setPhase({ k: 'ready', report });
@@ -277,6 +280,15 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
       if ((e as Error | null)?.name === 'AbortError') {   // Cancel on a parameter prompt: opening, the preview closes; else it stays as it was
         if (from === 'object') refused();
         else if (cleared) { data.current = before.data; setPhase(before.phase); }
+        return;
+      }
+      if (e instanceof ReportLoadError && (e.code === 'unknownWhereField' || e.code === 'badWhere') && from === 'object') {   // an OpenReport condition that cannot be read: On Error, then the report does not open (Access)
+        const m = t(`report.${e.code}`, { field: e.list?.[0], where: e.list?.[1] });
+        const show = (await events.current?.error(2465)) !== false;   // Access: « can't find the field »
+        if (!live()) return;
+        const told = reportShown(tab.name, false, new Error(m));   // a macro or code that opened it fails with the cause
+        if (show && !told) await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: 'report.failedWith', params: { message: m }, buttons: ['ok'] });
+        if (live()) closePreview();
         return;
       }
       if (e instanceof ReportLoadError) setPhase({ k: 'error', message: t(`report.${e.code}`), list: e.list });
@@ -336,8 +348,8 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
       if (doc.current) await modal.confirm({ titleKey: exportTitleKey(format), messageKey: 'exchange.noSource', buttons: ['ok'] });
       return;
     }
-    const where = tab.openArgs?.where;   // OpenReport's Where Condition: the export has the preview's rows
-    await exportSource(modal, { ref: src, ...(where !== undefined ? { where } : {}) }, tab.name, format);
+    const where = doc.current ? reportWhere(doc.current, tab.openArgs?.where) : tab.openArgs?.where;   // OpenReport's Where Condition and the report's Filter: the export has the preview's rows
+    await exportSource(modal, { ref: src, ...(where !== undefined ? { where } : {}) }, tab.name, format, reportNote('report'));
   };
 
   const baseTheme = useBaseTheme();
@@ -374,7 +386,8 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
     pageSize: () => setMenu((m) => (m === 'pageSize' ? null : 'pageSize')),
     exportText: () => cmds.current.exportData('text'), // always registered: the shell's handler would export the pane's selection
     exportExcel: () => cmds.current.exportData('excel'),
-    exportMore: async () => { const f = await chooseMoreExport(modal); if (f) await cmds.current.exportData(f); },
+    exportXml: () => cmds.current.exportData('xml'),
+    exportMore: () => moreExport(modal, 'report', tab.name, cmds.current.exportData),
     closePreview: () => cmds.current.closePreview(),
     ...(unsavedDesignSave.has(tab.id) ? { save: async () => { await unsavedDesignSave.get(tab.id)?.(); } } : {}),   // a new or modified report: Save saves its design (a new one's name asked)
     // only once laid out: until then the two commands show disabled

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { complete, highlight, wordAt } from './sql-highlight';
+import { complete, fromContext, highlight, wordAt } from './sql-highlight';
 
 describe('SQL view helpers', () => {
   it('colours runs and gives the text back', () => {
@@ -19,5 +19,15 @@ describe('SQL view helpers', () => {
     expect(complete('cl', ['Clients', 'Ma commande'])).toEqual(['Clients']);
     expect(complete('ma', ['Ma commande'])).toEqual(['MAX', '[Ma commande]']);
     expect(complete('[ma', ['Ma commande'])).toEqual(['[Ma commande]']);
+  });
+  it('offers tables and queries first after FROM, JOIN, INTO or UPDATE', () => {
+    const names = ['Client', 'Clients', 'QClients'];
+    expect(complete('cl', names)).toEqual(['Client', 'Clients']);
+    expect(complete('cl', names, 8, ['Clients', 'QClients'])).toEqual(['Clients', 'Client']);
+    expect(fromContext('SELECT * FROM Cl', 16)).toBe(true);
+    expect(fromContext('SELECT * FROM A INNER JOIN Cl', 29)).toBe(true);
+    expect(fromContext('SELECT * FROM A, Cl', 19)).toBe(true);
+    expect(fromContext('SELECT Cl', 9)).toBe(false);
+    expect(fromContext('SELECT * FROM A WHERE Cl', 24)).toBe(false);
   });
 });

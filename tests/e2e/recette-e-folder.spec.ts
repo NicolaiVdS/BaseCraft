@@ -19,7 +19,7 @@ test('recette E (folder): the macro, the module ModOutils and the code-behind of
     for (const code of ['macroImported', 'moduleConverted', 'codeBehindConverted', 'designEventProcedure']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
-    await expect(page.getByTestId('report-line-fieldSkipped').first()).toContainText('Photo');
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-filesImported').first()).toContainText('Photo'); // the OLE column arrives as an Attachment field
     await expect(page.getByTestId('report-line-moduleConverted').first()).toContainText('ModOutils');
     await expect(page.getByTestId('report-line-macroImported')).toContainText('MOuvrirEtat');
     await expect(page.getByTestId('report-line-macrosOnly')).toHaveCount(0);

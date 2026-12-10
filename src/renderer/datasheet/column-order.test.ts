@@ -1,6 +1,6 @@
 import { CompactSelection, type GridSelection } from '@glideapps/glide-data-grid';
 import { describe, expect, it } from 'vitest';
-import { columnOrder, mapSelection, orderedNames } from './column-order';
+import { columnOrder, mapSelection, movedColumns, orderedNames } from './column-order';
 
 const names = ['Id', 'Nom', 'Ville', 'Solde'];
 const cell = (col: number, row: number, width = 1): GridSelection =>
@@ -33,5 +33,19 @@ describe('column-order', () => {
   it('mapSelection: a cell of a hidden field is dropped', () => {
     const { order } = columnOrder(names, new Set(['Nom']), []);
     expect(mapSelection(cell(1, 0), (c) => order.indexOf(c)).current).toBeUndefined();
+  });
+});
+
+describe('movedColumns', () => {
+  const names5 = ['A', 'B', 'C', 'D', 'E'];
+  it('moves one column, or the selected block', () => {
+    expect(movedColumns(names5, new Set(), [], [], 0, 2)?.order).toEqual(['B', 'C', 'A', 'D', 'E']);
+    expect(movedColumns(names5, new Set(), [], [], 3, 0)?.order).toEqual(['D', 'A', 'B', 'C', 'E']);
+    expect(movedColumns(names5, new Set(), [], [], 0, 4, new Set([0, 1]))?.order).toEqual(['C', 'D', 'E', 'A', 'B']);
+  });
+  it('keeps hidden fields in their slots and never crosses the frozen edge', () => {
+    expect(movedColumns(names5, new Set(['B']), [], [], 0, 1)?.order).toEqual(['C', 'B', 'A', 'D', 'E']);
+    expect(movedColumns(names5, new Set(), ['A', 'B'], [], 0, 3)).toBeNull();
+    expect(movedColumns(names5, new Set(), ['A', 'B'], [], 0, 1)).toEqual({ order: ['B', 'A', 'C', 'D', 'E'], frozen: ['B', 'A'] });
   });
 });

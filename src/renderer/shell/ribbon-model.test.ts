@@ -394,7 +394,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
     expect(cmd('linkPostgreSql').planned).toBeUndefined();
     expect(cmd('linkPostgreSql').enabled(ctx({ readOnly: true }))).toBe(false);
     expect(cmd('linkPostgreSql').enabled(ctx({ mode: null }))).toBe(true);
-    expect(cmd('linkPostgreSql')).toMatchObject({ labelKey: 'ribbon.cmd.linkPostgreSql', size: 'lg' });
+    expect(cmd('linkPostgreSql')).toMatchObject({ labelKey: 'ribbon.cmd.linkPostgreSql', size: 'sm' });
     expect(commands.filter((c) => c.planned === 'C').map((c) => c.id)).toEqual([]);
   });
 
@@ -411,7 +411,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
     expect(cmd('linkSqlServer').planned).toBeUndefined();
     expect(cmd('linkSqlServer').enabled(ctx({ readOnly: true }))).toBe(false);
     expect(cmd('linkSqlServer').enabled(ctx({ mode: null }))).toBe(true);
-    expect(cmd('linkSqlServer')).toMatchObject({ labelKey: 'ribbon.cmd.linkSqlServer', size: 'lg' });
+    expect(cmd('linkSqlServer')).toMatchObject({ labelKey: 'ribbon.cmd.linkSqlServer', size: 'sm' });
     expect(commands.filter((c) => c.planned === 'C').map((c) => c.id)).toEqual([]);
   });
 
@@ -437,7 +437,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
 
   it('a placeholder has a valid batch and is never enabled; the implemented commands are not placeholders', () => {
     const planned = commands.filter((c) => c.planned !== undefined);
-    expect(planned.length).toBeGreaterThanOrEqual(12); // exact count: 12 after Export to Access; 13 after the backlog batch C5b (the report gallery Attachment); 14 after the backlog batches C4 (ODBC import) and C5 (Attachment); before: after merging main and Access import (E1) (18); 12 Arrange layout commands delivered (dispositions L1); Insert Image, Data Only (report designer), Replace, More (datasheet), the report's Subreport, the form's Insert Image, the datasheet's Totals and text formatting (bold, italic, underline, size, alignment, font, font colour, background colour, Datasheet Formatting), the five Help tab commands, the Clipboard launcher, Subform and Subreport in New Window, Format Painter since; Background Image and Conditional Formatting (E1, E2); the report gallery's Button, Tab Control, Option Group and List Box (D1); the Toggle Button of both galleries (D2); the Hyperlink of both galleries (D3); the form's Navigation Control (D4); Table Fields' Modify Lookups (T1); Spelling (C2); Import XML, Export XML, Saved Exports and Export More (the last one in two places) (F1, F4, F5); Query, Form and Report Wizards (H1, H2, H3); Labels (H4), Navigation and More Forms (H5); Relationship Report (K3); Object Dependencies (K2, three places); Database Documenter (K1); Analyze Performance (K4); the data macros' eight (five table events, Named Macro, Create Data Macros, Rename/Delete Macro) (T2); the rich text commands, Bullets, Numbering, the two indents, Text Direction and Text Highlight Color (A6); ODBC Database import (backlog C4)
+    expect(planned.length).toBeGreaterThanOrEqual(10); // exact count: 10 after Alternate Row Color (form and report designers; the datasheet's own stays disabled); 12 after Export to Access; 13 after the backlog batch C5b (the report gallery Attachment); 14 after the backlog batches C4 (ODBC import) and C5 (Attachment); before: after merging main and Access import (E1) (18); 12 Arrange layout commands delivered (dispositions L1); Insert Image, Data Only (report designer), Replace, More (datasheet), the report's Subreport, the form's Insert Image, the datasheet's Totals and text formatting (bold, italic, underline, size, alignment, font, font colour, background colour, Datasheet Formatting), the five Help tab commands, the Clipboard launcher, Subform and Subreport in New Window, Format Painter since; Background Image and Conditional Formatting (E1, E2); the report gallery's Button, Tab Control, Option Group and List Box (D1); the Toggle Button of both galleries (D2); the Hyperlink of both galleries (D3); the form's Navigation Control (D4); Table Fields' Modify Lookups (T1); Spelling (C2); Import XML, Export XML, Saved Exports and Export More (the last one in two places) (F1, F4, F5); Query, Form and Report Wizards (H1, H2, H3); Labels (H4), Navigation and More Forms (H5); Relationship Report (K3); Object Dependencies (K2, three places); Database Documenter (K1); Analyze Performance (K4); the data macros' eight (five table events, Named Macro, Create Data Macros, Rename/Delete Macro) (T2); the rich text commands, Bullets, Numbering, the two indents, Text Direction and Text Highlight Color (A6); ODBC Database import (backlog C4)
     for (const c of planned) {
       expect(PLANNED, c.id).toContain(c.planned);
       for (const x of contexts) expect(c.enabled(x), c.id).toBe(false);
@@ -1114,8 +1114,8 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
           "relationships: relationships objectDependencies",
         ],
         "externalData": [
-          "import: importExcel importXml importText linkBaseCraft linkAccess linkPostgreSql linkSqlServer importAccess importSqlServer importPostgreSql importOdbc savedImports linkedTableManager",
-          "export: savedExports exportExcel exportText exportPdf exportAccess exportXml exportMore",
+          "import: importExcel importXml importText linkBaseCraft linkAccess linkPostgreSql linkSqlServer importAccess importBaseCraft importSqlServer importPostgreSql importOdbc newDataSource savedImports linkedTableManager",
+          "export: savedExports exportExcel exportText exportPdf exportAccess exportMerge exportXml exportMore",
         ],
         "formDesign": [
           "view: viewForm viewDatasheet viewLayout viewDesign",
@@ -1136,7 +1136,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
         ],
         "home": [
           "view: viewForm viewState viewPrintPreview viewDatasheet viewLayout viewSql viewDesign",
-          "clipboard: paste cut copy formatPainter showClipboard",
+          "clipboard: paste pasteAppend cut copy formatPainter showClipboard",
           "sort: filter sortAsc sortDesc sortClear filterSelection filterAdvanced filterToggle",
           "records: refresh newRecord save deleteRecord recordsTotals spelling moreRecords",
           "find: find replace goTo selectMenu",
@@ -1150,7 +1150,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
           "showHide: actionCatalog showAllActions",
         ],
         "moduleDesign": [
-          "tools: convertVba",
+          "tools: moduleRun moduleStop moduleCompile moduleFind convertVba",
         ],
         "pageSetup": [
           "pageSize: pageSize margins showMargins printDataOnly",

@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,12 +15,12 @@ test('D1: an ODBC table linked read-only, its login asked again after a restart'
   let { app, page, userDataDir } = await launchApp({ args: [front], env: ENV });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importOdbc').click();
+    await clickDataSource(page, 'cmd-importOdbc');
     await expect(page.getByTestId('odbc-mode-link')).toBeVisible();
     await page.getByTestId('odbc-mode-link').check();
     await page.getByTestId('odbc-connection').fill('Driver=fake');
     await page.getByTestId('odbc-password').fill('secret');
-    await page.getByTestId('odbc-remember').uncheck({ force: true }).catch(() => undefined); // this test keeps nothing (a keyring may be there): the restart asks the login
+    await page.getByTestId('odbc-remember').uncheck({ force: true, timeout: 2000 }).catch(() => undefined); // this test keeps nothing (a keyring may be there): the restart asks the login
     await page.getByTestId('odbc-connect').click();
     await expect(page.getByTestId('link-ok')).toHaveText(fr.link.ok);
     await page.getByTestId('link-table-Pays').check();
@@ -35,7 +36,7 @@ test('D1: an ODBC table linked read-only, its login asked again after a restart'
     ({ app, page } = await launchApp({ args: [front], env: ENV, userDataDir }));
     await page.getByTestId('nav-item-Pays').dblclick();
     await expect(page.getByTestId('login-dialog')).toBeVisible();
-    await page.getByTestId('login-remember').uncheck({ force: true }).catch(() => undefined); // this test keeps nothing (a keyring may be there); remembering is odbc-pass-through.spec.ts's
+    await page.getByTestId('login-remember').uncheck({ force: true, timeout: 2000 }).catch(() => undefined); // this test keeps nothing (a keyring may be there); remembering is odbc-pass-through.spec.ts's
     await page.getByTestId('login-user').fill('u');
     await page.getByTestId('login-password').fill('faux');
     await page.getByTestId('login-ok').click();

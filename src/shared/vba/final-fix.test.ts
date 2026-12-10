@@ -25,7 +25,7 @@ describe('final fix wave', () => {
     const l = lines('Sub T()\n  Dim db As Database, rs As Recordset\n  Set db = CurrentDb()\n  CurrentDb().Execute "DELETE FROM T"\n  Set rs = CurrentDb().OpenRecordset("T")\nEnd Sub')
     expect(l.filter((x) => x.includes('TODO'))).toEqual([])
     expect(l).toContain('    db_ = db')
-    expect(l).toContain('    db.execute("DELETE FROM T")')
+    expect(l).toContain('    db.execute("DELETE FROM T", fail_on_error=False)')
     expect(l).toContain('    rs = db.open_recordset("T")')
   })
   it('I5: classic handler converts with On Error Resume Next before the GoTo, and Resume Next / GoTo 0 in the handler', () => {

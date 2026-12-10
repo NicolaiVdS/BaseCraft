@@ -5,14 +5,14 @@
 // `MenuCtx.act` (the designer's reducer) or through the host view's `DesignMenuApi`; enabled states are computed from the
 // selection as it will be once the clicked object is selected (the canvas builds the context after selecting it).
 import { Anchor, ArrowDownAZ, ArrowDownZA, BetweenHorizontalEnd, Baseline, ClipboardPaste, Code2, Columns3, Copy, FilterX, Grid3x3, Layers, ListChecks, ListOrdered,
-  PaintBucket, PanelBottom, Paintbrush, Rows3, Ruler, Scissors, Settings2, Sigma, SlidersHorizontal, Sparkles, Table, TableColumnsSplit, TableRowsSplit, Wand2, X } from 'lucide-react';
+  ExternalLink, PaintBucket, PanelBottom, Paintbrush, Rows3, Ruler, Scissors, Settings2, Sigma, SlidersHorizontal, Sparkles, Table, TableColumnsSplit, TableRowsSplit, Wand2, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { updateControl } from '../../shared/design/control-tree';
 import type { ControlKind, DesignDoc } from '../../shared/design/model';
 import { defaultFor, PROPERTY_CATALOG } from '../../shared/design/properties';
 import type { NavMenuItem } from '../shell/nav-menu';
 import type { ToolDef } from './Designer';
-import { ARRANGE_MENUS, arrangeItemEnabled, selectedCount } from './designer-commands';
+import { ARRANGE_MENUS, arrangeItemEnabled, selectedCount, subObjectOf } from './designer-commands';
 import { pasteFormatAction, type ClipCommand } from './designer-clipboard';
 import { documentKind, findControl, type DesignerAction, type DesignerState } from './designer-model';
 import { currentValue, selectionSet, targetsFor } from './format-commands';
@@ -48,6 +48,8 @@ export interface DesignMenuApi {
   /** Create Event Code: binds the clicked object's default event to an event procedure and opens it. */
   eventCode?(at: { control: string } | { section: number } | { doc: true }): void;
   tabOrder?(): void;
+  /** Subform / Subreport in New Window: opens the Source Object of the one selected subform control (its tab comes to the front when open). */
+  subObject?(): void;
   conditions?(): void;
   showSheet(): void;
   report?: ReportMenuApi;
@@ -201,6 +203,8 @@ export function controlMenu(c: MenuCtx): NavMenuItem[][] {
   ], (['equals', 'notEquals', 'contains', 'notContains'] as const).map((op) =>
     top(op, { labelValues: { value: rec?.value ?? '' }, enabled: () => !!rec, run: () => api.records!.filter(rec!.field, op, 'current') }))] : [];
 
+  const isSub = !c.layout && sel.length === 1 && findControl(state.doc, first!)?.control.kind === 'subform';
+  const subInLayout = c.layout && sel.length === 1 && findControl(state.doc, first!)?.control.kind === 'subform';   // Access greys Gridlines and the fill colour for it
   const n = selectedCount(state);
   const arrange = [
     parent('align', ARRANGE_MENUS.align.filter((op) => op !== 'toggleSnap').map((op) =>
@@ -216,7 +220,7 @@ export function controlMenu(c: MenuCtx): NavMenuItem[][] {
     sub('back', 'position', 'ribbon.cmd.sendToBack', { enabled: () => !ro && n > 0, run: () => c.act({ type: 'arrange', op: 'sendToBack' }) }),
   ], { enabled: () => !ro && n > 0 });
   const gridlines = parent('gridlines', GRID.map((k) => sub(k, 'gridlines', `ribbon.layoutMenu.layoutGridlines.${k}`, { enabled: () => !ro && can(gridlinesAction(state, k)), run: () => c.act(gridlinesAction(state, k)) })),
-    { enabled: () => !ro && can(gridlinesAction(state, 'both')) });
+    { enabled: () => !ro && !isSub && can(gridlinesAction(state, 'both')) });
   const anchoring = parent('anchoring', ANCHORS.map(([k, h, v]) => sub(k, 'anchoring', `ribbon.layoutMenu.anchoring.${k}`, { enabled: () => !ro && can(anchorAction(state, h, v)), run: () => c.act(anchorAction(state, h, v)) })),
     { icon: Anchor, enabled: () => !ro && can(anchorAction(state, 'left', 'top')) });
   const rowOrColumn = (cmd: 'selectRow' | 'selectColumn') => () => {
@@ -230,7 +234,7 @@ export function controlMenu(c: MenuCtx): NavMenuItem[][] {
   ];
   const colorOk = (p: string) => () => !ro && targetsFor(state.doc, state.selection, p).length > 0;
   const colors = [
-    top('backColor', { icon: PaintBucket, chevron: true, enabled: colorOk('BackColor'), run: () => c.colors('BackColor') }),
+    top('backColor', { icon: PaintBucket, chevron: true, enabled: () => !isSub && colorOk('BackColor')(), run: () => c.colors('BackColor') }),
     top('foreColor', { icon: Baseline, chevron: true, enabled: colorOk('ForeColor'), run: () => c.colors('ForeColor') }),
     top('specialEffect', { icon: Sparkles, enabled: colorOk('SpecialEffect'), submenu: EFFECTS.map((e) => sub(e, 'specialEffect', `propValue.SpecialEffect.${e}`, {
       toggle: false, checked: () => currentValue(state.doc, kind, state.selection, 'SpecialEffect') === e, run: () => c.act(selectionSet(state.doc, kind, state.selection, { SpecialEffect: e })) })) }),
@@ -240,11 +244,16 @@ export function controlMenu(c: MenuCtx): NavMenuItem[][] {
     top(c.kind === 'form' ? 'formProps' : 'reportProps', { icon: Table, run: () => { c.act({ type: 'select', selection: { kind: 'doc' } }); api.showSheet(); } }),
     top('props', { icon: SlidersHorizontal, run: () => api.showSheet() }),
   ];
+  // a subform or subreport control (Access's own menu): Anchoring leads the colours' group, no Conditional Formatting, then the new-window item
+  const newWindow = top(c.kind === 'form' ? 'subformNewWindow' : 'subreportNewWindow', { icon: ExternalLink, enabled: () => subObjectOf(state) !== null, run: () => api.subObject?.() });
   const groups: (NavMenuItem[] | false)[] = c.layout
     ? [clipboard, layoutGroup, lines, ...reportGroup, ...records, [...deletes, top('replaceWith', {
         submenu: commonTargets(state.doc, sel).map((k) => sub(k, 'replaceWith', c.tools.find((t) => t.kind === k)?.labelKey ?? `designer.ctlPrefix.${k}`,
           { icon: c.tools.find((t) => t.kind === k)?.icon, run: () => c.act({ type: 'edit', apply: (d) => sel.reduce((x, nm) => replaceKind(x, nm, k, c.kind), d) }) })),
-        enabled: () => !ro && commonTargets(state.doc, sel).length > 0 }), positionGroup, gridlines, ...(c.kind === 'form' ? [anchoring] : [])], props]
+        enabled: () => !ro && commonTargets(state.doc, sel).length > 0 }), positionGroup, gridlines, ...(c.kind === 'form' ? [anchoring] : [])],
+        ...(subInLayout && api.subObject ? [[newWindow]] : []), props]   // Layout view offers it too, as Access
+    : isSub ? [eventItems, clipboard, layoutGroup, lines, ...reportGroup, [...arrange, positionGroup, gridlines, ...deletes],
+      [...(c.kind === 'form' ? [anchoring] : []), ...colors.filter((x) => x.id !== 'conditional'), ...(api.subObject ? [newWindow] : [])], props]
     : [eventItems, clipboard, layoutGroup, lines, ...reportGroup, [...arrange, positionGroup, gridlines, ...deletes, ...(c.kind === 'form' ? [anchoring] : [])], colors, props];
   return groups.filter((g): g is NavMenuItem[] => !!g && g.length > 0);
 }

@@ -22,7 +22,7 @@ test('no base: defaults, every change written at once and kept after a relaunch'
 
     // the datasheet defaults
     await page.getByTestId('opt-cat-datasheet').click();
-    await expect(page.getByTestId('opt-panel')).toContainText("Personnalisez l'apparence des feuilles de données dans BaseCraft.");
+    await expect(page.getByTestId('opt-panel')).toContainText("Personnalisez l’apparence des feuilles de données dans BaseCraft.");
     await expect(page.getByTestId('opt-grid-h')).toBeChecked();
     await expect(page.getByTestId('opt-grid-v')).toBeChecked();
     await expect(page.getByTestId('opt-col-width')).toHaveValue('2,50 cm');

@@ -13,6 +13,9 @@ import type { FieldType } from '../../shared/field-types';
 import { currentSettings } from '../settings-store';
 import { editKey, nextCell, type EditMove } from './edit-keys';
 import { editCellFrom, isDrivenEntry, isNonAsciiChar, openEditorWith, openEntry } from './glide-keyboard';
+import { recordKey, type RecordKeyAction } from './record-keys';
+import { gateKeys, registerGrid } from '../form/typing-gate';
+import { nextFrame } from '../form/gesture';
 
 export const ROW_HEIGHT = 30;
 export const HEADER_HEIGHT = 34;
@@ -99,11 +102,22 @@ export function scrollGridToRow(wrap: HTMLElement | null, row: number, rowHeight
   else if (top + rowHeight > sc.scrollTop + view) sc.scrollTop = top + rowHeight - view;
 }
 
+/** Page Up / Page Down: the same whole-page step both ways (Glide's depends on the partly shown row, so the Page Up that follows a Page Down
+ *  did not come back to where the Page Down started), clamped to the `rows` of the grid. */
+export function pageTarget(wrap: HTMLElement | null, row: number, dir: 1 | -1, rows: number, rowHeight = ROW_HEIGHT): number {
+  const sc = wrap?.querySelector<HTMLElement>('.dvn-scroller');
+  const step = Math.max(1, (sc ? Math.floor((sc.clientHeight - HEADER_HEIGHT) / rowHeight) : 10) - 1);
+  return Math.max(0, Math.min(rows - 1, row + dir * step));
+}
+
 export interface EditKeysEnv {
   cellAt(item: Item): GridCell; selected(): GridSelection['current'];
   cols(): number; rows(): number;            // rows: the new record's row included when it can be added
   moveTo(item: Item): void;                  // the grid's own selection path (a row change saves the row first)
   pastEnd?(dir: 1 | -1): boolean;            // FormDatasheet in a subform: onTabOut
+  listAt?(item: Item): boolean;              // the cell has a list (a list column, the check list of a multivalued one): Alt+Down opens it, as F2 does
+  newlineAt?(item: Item): boolean;           // Ctrl+Enter makes a new line in this cell (Short Text and Long Text); any other cell: the key does nothing
+  focus?(): void;                            // gives the focus to the selected cell (Glide's DataEditorRef.focus)
   busy?(): boolean;                          // a row is being saved: the cells are read-only, the keys typed meanwhile are kept (the returned `release` sends them)
 }
 let owner: HTMLElement | null = null; // the grid that had the focus or a click last: its editor's keys are its own (#portal is shared)
@@ -112,71 +126,131 @@ let owner: HTMLElement | null = null; // the grid that had the focus or a click 
  *  selected cell; through editKey / nextCell. Glide's selected cell is navigation mode, its open editor edit mode. Not taken:
  *  keys while an IME composes, the lookup editor's but plain Enter and Tab (F2 and its list's), Up / Down (Glide's records), Space (opens the editor). Typing
  *  with « Champ entier » is Glide's; « é » and the like open the editor through openEditorWith (Glide's types ASCII only). */
-export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKeysEnv>): () => void {
-  const held = useRef<KeyboardEvent[]>([]), releasing = useRef(false), replayed = useRef(new WeakSet<Event>()), moving = useRef(false);
-  // the cell a key move has just left: the selection is React state, read back one render later; until it has changed the held keys wait
-  // (typed at once they went, now and then, into the cell left)
-  const left = useRef<Item | null>(null);
-  // the cell a key move within the row asked for (another row: its save holds the keys, `busy`; it can be refused): moveTo sets the selection at once, but a render already under way can write the old one back and
-  // Glide shows it a few ms more; a key typed then (the editor closed, nothing busy) went into the cell left: it waits until the
-  // selection is the cell asked for, 300 ms at most
-  const asked = useRef<{ cell: Item; at: number } | null>(null);
-  const behind = (): boolean => {
-    const a = asked.current, c = env.current?.selected()?.cell;
-    if (a && c && (c[0] !== a.cell[0] || c[1] !== a.cell[1]) && performance.now() - a.at < 300) return true;   // ponytail: a fixed bound, Glide gives no event when it has rendered a move
-    asked.current = null;
-    return false;
+export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKeysEnv>): void {
+  // What the grid is waiting for is state, read by the typing gate (typing-gate.ts) at every frame: nothing here waits by itself. The gate holds
+  // every key and click while `ready` says no, and plays them in order, in the editor that is really there, when it says yes.
+  /** The focus is due on the selected cell (or on this one) after a click, a move or the opening of the tab: Glide gives it a few frames later. */
+  const expect = useRef<{ cell: Item | null; clicks?: boolean; closing?: boolean; was?: string } | null>({ cell: null });   // `clicks`: a click waits for it too (Glide is closing an editor or moving: it ignores a press meanwhile)
+  /** An editor a typed key is opening: its first character is not in it yet. */
+  const opening = useRef(false);
+  const wasVisible = useRef(false);
+  const stayed = useRef(0);
+  const offCell = useRef(0);
+  const bodySince = useRef(0);
+  const dbg = useRef('');
+  const seen = useRef<object | null>(null);   // the expectation `stayed` and `offCell` count for: a new one starts from nothing (a finished chain of an earlier one must not pass it)
+  const hadModal = useRef(false);
+  const hadBackstage = useRef(false);
+  /** An open editor is being committed before the move a key asked for. */
+  const committing = useRef(false);
+  /** Nothing has the focus (a page or a tab came and went over this grid, which was never unmounted): the grid that had it last takes it back, as Access gives it back to where it was. */
+  const takeFocus = (): boolean => {
+    const x = document.activeElement, w = wrap.current;
+    if (!w || w.offsetParent === null || owner !== w || (x && x !== document.body) || cellEditorOpen() || !env.current?.focus) return false;
+    env.current.focus(); return true;
   };
-  /** Once the row is saved: the characters held go to the selected cell in one go (its editor opened by them), then Enter or Tab as typed. */
-  const release = () => {
-    const w = wrap.current, keys = held.current;
-    if (!w || !keys.length || releasing.current) { if (!keys.length) left.current = null; return; }
-    if (document.querySelector('[aria-modal="true"]')) { keys.length = 0; return; }
-    releasing.current = true;   // the keys typed from now on queue behind these   // the save was refused: nothing is typed on the row back
-    const inGrid = (a: Element | null): a is Element => !!a && w.contains(a) && a.closest('[data-testid="data-grid-canvas"]') !== null;
-    const rest = (opens: boolean, tries = 0) => {   // Enter, Tab: to the editor the characters opened
-      const k = keys[0];
-      if (!k) { releasing.current = false; return; }
-      const at = openEntry() ?? (opens ? null : inGrid(document.activeElement) ? document.activeElement : null);
-      if (!at && tries < 40) { setTimeout(() => rest(opens, tries + 1), 5); return; }
-      keys.shift();
-      const again = new KeyboardEvent('keydown', { key: k.key, code: k.code, shiftKey: k.shiftKey, bubbles: true, cancelable: true });
-      replayed.current.add(again);
-      (at ?? document.body).dispatchEvent(again);
-      setTimeout(() => go(), 20);   // ponytail: a fixed gap; Glide gives no event when a move is done; then wait for the cell reached
-    };
-    const go = (tries = 0) => {   // tries: up to 2 s (a row save, then Glide's focus)   // the grid renders unlocked, then Glide focuses the cell
-      const at = document.activeElement, c = env.current?.selected()?.cell, from = left.current;
-      if (from && c && c[0] === from[0] && c[1] === from[1]) {   // the move is not there yet; never there (the row's save was refused): the keys are dropped, not typed in the cell left
-        if (tries < 400) setTimeout(() => go(tries + 1), 5); else { keys.length = 0; left.current = null; releasing.current = false; }
-        return;
+  const ready = (click = false): boolean => {
+    const w = wrap.current;
+    const visible = !!w && w.offsetParent !== null;
+    if (!visible) { wasVisible.current = false; return true; }   // a grid that is not shown never holds keys
+    if (!wasVisible.current) { wasVisible.current = true; expect.current = { cell: null }; if (takeFocus()) expect.current = null; }   // its tab has just opened: the grid takes the focus
+    if (document.querySelector('[aria-modal="true"]')) { hadModal.current = true; if (document.querySelector('[data-testid="backstage"]')) hadBackstage.current = true; return true; }
+    if (hadModal.current) {
+      hadModal.current = false;
+      if (hadBackstage.current) { hadBackstage.current = false; expect.current = null; takeFocus(); }   // the File page closed: no editor of Glide's is closing, nothing gives the focus back: the grid takes it
+      else expect.current = { cell: null, clicks: true, closing: true };
+    }   // a box has just closed (a refused mask): Glide closes its editor and takes the focus back, ignoring a press meanwhile
+    const why = (t: string): false => { (window as unknown as { __bcWhy?: string }).__bcWhy = t; return false; };
+    if (env.current?.busy?.() || committing.current) return why('busy ' + env.current?.busy?.() + ' commit ' + committing.current);   // a row is being saved or reached, an editor committed
+    const a = document.activeElement, o = openEntry();
+    if (opening.current) {
+      if (o && a === o && o.value !== '' && (o.selectionStart ?? 0) > 0) opening.current = false;
+      else if (!o && !(a instanceof Element && w.contains(a) && a.closest('[data-testid="data-grid-canvas"]'))) opening.current = false;   // no editor and the focus is not on a cell: none is coming
+      else if (a && a !== document.body && a !== o && !w.contains(a) && !(o && o.contains(a))) opening.current = false;   // the focus went elsewhere: not this grid's
+      else return why('opening o=' + !!o + ' a=' + (a as HTMLElement | null)?.tagName + (a as HTMLElement | null)?.id);
+    }
+    const e = click && !expect.current?.clicks ? null : expect.current;   // a click is what gives the grid its focus: it never waits for it
+    if (e) {
+      if (seen.current !== e) { seen.current = e; stayed.current = 0; offCell.current = 0; bodySince.current = 0; }
+      if (cellEditorOpen() && !e.closing) { expect.current = null; return true; }
+      if (a && a !== document.body && !(w.contains(a) && a.closest('[data-testid="data-grid-canvas"]')) && !(e.closing && a.closest('#portal .gdg-clip-region'))) { expect.current = null; return true; }   // a field, a box or the ribbon has it: its own keys
+      // Glide gives the cell the focus, takes it for a frame and gives it back: it counts once it has stayed through two frames
+      const onCell = (): boolean => {
+        const x = document.activeElement, c = e.cell ?? env.current?.selected()?.cell;
+        return !!x && w.contains(x) && x.closest('[data-testid="data-grid-canvas"]') !== null && (!c || x.getAttribute('data-testid') === `glide-cell-${c[0] + 1}-${c[1]}`);
+      };
+      if (!onCell()) {
+        stayed.current = 0;
+        // Glide left the focus on a cell that is not the selected one (it ignored a press while closing an editor): it will not move by itself, the keys go by the selection
+        const x = document.activeElement;
+        if (x instanceof Element && w.contains(x) && x.closest('[data-testid="data-grid-canvas"]')) {
+          bodySince.current = 0;
+          if (!offCell.current) offCell.current = performance.now();
+          else if (performance.now() - offCell.current > (e.was !== undefined && JSON.stringify(env.current?.selected()?.cell ?? null) === e.was ? 700 : 150)) {   // (the selection still where the press found it: the press may be being handled on a loaded machine, so it gets longer; a press on the selected cell moves nothing and Glide leaves the focus on its canvas: the 2 s bound was reached)
+             offCell.current = 0; expect.current = null; return true; }
+        } else {
+          offCell.current = 0;
+          // nobody has the focus (the user clicked elsewhere before the grid took it, a box closed, a replayed click landed on nothing), or an editor that was to close stays open
+          // with the focus (an Escape it did not take): the cell is not coming. After 400 ms none is: the held gestures go on at once, not after the 2 s bound
+          if (!a || a === document.body || (e.closing && a.closest('#portal'))) {
+            if (!bodySince.current) bodySince.current = performance.now();
+            else if (performance.now() - bodySince.current > 400) {
+              bodySince.current = 0; expect.current = null;
+              // a cell was expected (a move, a click on a cell): the grid takes the focus itself, so the held keys go to the selected cell and are never lost on the page
+              if (e.cell !== null && (!a || a === document.body)) w.querySelector<HTMLElement>('[data-testid="data-grid-canvas"]')?.focus();
+              return true; }
+          } else bodySince.current = 0;
+        }
+        return why('expect ' + JSON.stringify(e.cell) + ' a=' + (a as HTMLElement | null)?.getAttribute('data-testid') + ' tag=' + (a as HTMLElement | null)?.tagName + ' clicks=' + !!e.clicks + ' closing=' + !!e.closing + ' was=' + e.was + ' sel=' + JSON.stringify(env.current?.selected()?.cell)); }
+      if (stayed.current >= 2) { expect.current = null; stayed.current = 0; return true; }
+      if (stayed.current === 0) {
+        stayed.current = 1;
+        // after an editor closed Glide ignores a press for a while longer: the cell has to hold the focus for ten frames
+        let n = e.clicks ? 10 : 2;
+        const step = () => { if (seen.current !== e) { dbg.current = 'seen'; return; } if (!onCell()) { dbg.current = 'off'; stayed.current = 0; return; } if (--n > 0) { dbg.current = 'n' + n; nextFrame(step); } else { dbg.current = 'done'; stayed.current = 2; } };
+        nextFrame(step);
       }
-      left.current = null;
-      if (behind() && tries < 400) { setTimeout(() => go(tries + 1), 5); return; }
-      if (!(inGrid(at) && !env.current?.busy?.() && (!c || at.getAttribute('data-testid') === `glide-cell-${c[0] + 1}-${c[1]}`)) && tries < 400) { setTimeout(() => go(tries + 1), 5); return; }   // the selected cell focused
-      let text = '';
-      while (keys[0]?.key.length === 1) text += keys.shift()!.key;
-      if (!text && !keys.length) { releasing.current = false; return; }
-      if (text && at) { const b = currentSettings().enterFieldBehavior; editCellFrom(at, b === 'selectAll' ? 'all' : b, text); }
-      rest(!!text);
-    };
-    go();
+      return why('settling st=' + stayed.current + ' step=' + dbg.current + ' a=' + (a as HTMLElement | null)?.getAttribute('data-testid') + ' sel=' + JSON.stringify(env.current?.selected()?.cell) + ' e=' + JSON.stringify(e.cell) + (e.clicks ? ' clicks' : '') + (e.closing ? ' closing' : ''));
+    }
+    return true;
   };
+  useEffect(() => registerGrid(ready, (t) => !t || t === document.body || t === document.documentElement || !!wrap.current?.contains(t) || !!t.closest('#portal'), () => !!env.current?.busy?.()), []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {   // the File page closes: the focus comes back to the cell now, not at the next gesture
+    let shown = false;
+    const look = () => {
+      const now = !!document.querySelector('[data-testid="backstage"]');
+      if (shown && !now) { hadBackstage.current = false; hadModal.current = false; expect.current = null; requestAnimationFrame(() => { takeFocus(); }); }
+      shown = now;
+    };
+    const mo = new MutationObserver(look);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // a click too: a click on the selected cell opens its editor, the focus going straight to it
     const onFocus = (e: Event) => { if (wrap.current?.contains(e.target as Node)) owner = wrap.current; };
+    const onPress = (e: Event) => {
+      // a press elsewhere (the pane, a ribbon box) is the user's own choice of focus: what this grid waited for (its tab has just opened) is not coming
+      if (!wrap.current?.contains(e.target as Node)) { if (e.isTrusted && !(e.target instanceof Element && e.target.closest('#portal')) && expect.current && !expect.current.closing) expect.current = null; return; }
+      owner = wrap.current;
+      // the grid takes the focus on the cell the press selects; a press that selects nothing (a column header dragged, a menu) gives it none: after four frames with
+      // the selection where it was and no cell focused, nothing is coming
+      const was = JSON.stringify(env.current?.selected()?.cell ?? null);
+      expect.current = { cell: null, was };
+      let n = 0;
+      const tick = () => {
+        if (!expect.current) return;
+        if (++n < 4) { nextFrame(tick); return; }
+        const x = document.activeElement;
+        if (JSON.stringify(env.current?.selected()?.cell ?? null) === was && !(x instanceof Element && x.closest('[data-testid="data-grid-canvas"]'))) expect.current = null;
+      };
+      nextFrame(tick);
+    };
     const onKey = (e: KeyboardEvent) => {
       const w = wrap.current, g = env.current, target = e.target;
-      // untrusted: our own synthetic keys (openEditorWith, editCellFrom, the commit fix's)
-      if (!(e.isTrusted || replayed.current.has(e)) || e.defaultPrevented || e.isComposing || e.keyCode === 229 || !w || !g || !(target instanceof Element)) return;
-      // the grid took the focus back while its editor stays open (a late focus() after a click opened it): the key is the
-      // editor's, never Glide's type-to-edit (which keeps the editor's first text and drops this key)
-      if (!replayed.current.has(e) && (g.busy?.() || releasing.current || moving.current || held.current.length > 0 || behind()) && (moving.current || target.closest('[data-testid="data-grid-canvas"]')) && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || (moving.current && e.key.startsWith('Arrow'))) && e.ctrlKey === e.altKey && !e.metaKey) {
-        e.preventDefault(); e.stopImmediatePropagation(); held.current.push(e);   // a row being saved: kept, sent when it is done
-        // held by behind() alone, or behind keys a save held that is just done (its release not run yet: a key typed then went first)
-        if (!releasing.current && !moving.current && !g.busy?.()) release();   // nothing else sends them
-        return;
-      }
+      if (e.key === 'Escape' && (e.isTrusted || gateKeys.has(e)) && w?.offsetParent && (e.target === document.body || (e.target instanceof Element && (w.contains(e.target) || e.target.closest('#portal'))))) expect.current = { cell: null, clicks: true, closing: true };   // Glide closes its editor (Escape is its own) and gives the cell the focus back a few frames later
+      // untrusted: our own synthetic keys (openEditorWith, editCellFrom, the commit fix's), and those the typing gate plays back in their turn
+      if (!(e.isTrusted || gateKeys.has(e)) || e.defaultPrevented || e.isComposing || e.keyCode === 229 || !w || !g || !(target instanceof Element)) return;
       const stray = owner === w && w.contains(target) && target.closest('[data-testid="data-grid-canvas"]') ? openEntry() : null;
       const t: Element = stray ?? target;
       if (stray) {
@@ -191,6 +265,15 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
       const cell = g.cellAt(at);
       const text = cell.kind === GridCellKind.Text && !cell.readonly ? cell.data : null;
       const entry = editing ? (t as HTMLInputElement | HTMLTextAreaElement) : null;
+      if (!editing && e.key === 'ArrowDown' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && g.listAt?.([at[0], at[1]])) {   // Access: Alt+Down opens the list
+        e.preventDefault(); e.stopImmediatePropagation(); editCellFrom(t, 'end'); return;
+      }
+      // Access: Ctrl+Enter is a new line in a text being edited (Enter would save it and move; Shift+Enter saves the record, useRecordKeys)
+      if (entry instanceof HTMLTextAreaElement && e.key === 'Enter' && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (g.newlineAt?.([at[0], at[1]])) document.execCommand('insertText', false, '\n');   // a number, a date, a list...: Access beeps, the editor stays as it is
+        return;
+      }
       const s = currentSettings();
       const m: EditMove = e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey ? { to: 'field', dir: e.shiftKey ? -1 : 1, stopAtEnds: false } // Access's Tab wraps
         : editKey({
@@ -210,45 +293,73 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
           e.preventDefault();
           e.stopImmediatePropagation();
           editCellFrom(t, s.enterFieldBehavior, e.key);
+          if (typed) opening.current = true;
         } else if (isNonAsciiChar(e)) {
           e.preventDefault();
           e.stopImmediatePropagation();
           openEditorWith(t, e.key);
-        }
+          opening.current = true;
+        } else if (typed) opening.current = true;   // Glide opens its editor on this key: the next ones wait for it (the gate reads `ready`)
         return;
       }
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (m.to === 'caret') { if (editing || text !== null) editCellFrom(t, m.at); return; } // a Yes/No cell: F2 does nothing
+      if (m.to === 'caret') { if (editing || text !== null || g.listAt?.([at[0], at[1]])) editCellFrom(t, m.at); return; } // a Yes/No cell: F2 does nothing; a list opens even read-only (its boxes are then off)
       const move = (): void => {
         if (m.to === 'field') {
           const n = nextCell([at[0], at[1]], m.dir, g.cols(), g.rows(), m.stopAtEnds);
-          if (n) { if (n[0] !== at[0] || n[1] !== at[1]) left.current = [at[0], at[1]]; if (n[1] === at[1]) asked.current = { cell: n, at: performance.now() }; g.moveTo(n); } else if (!m.stopAtEnds) g.pastEnd?.(m.dir);
+          if (n) { expect.current = { cell: n, clicks: true }; g.moveTo(n); } else if (!m.stopAtEnds) g.pastEnd?.(m.dir);
         } else if (m.to === 'record') {
           const row = at[1] + m.dir;
-          if (row >= 0 && row < g.rows()) { left.current = [at[0], at[1]]; g.moveTo([at[0], row]); }
+          if (row >= 0 && row < g.rows()) { expect.current = { cell: [at[0], row], clicks: true }; g.moveTo([at[0], row]); }
         }
       };
-      // an open editor: saved first, one timeout later (after the timeouts of the keys typed just before, as the commit fix);
-      // closed meanwhile (a click on another cell came first), the click has moved: not this key
-      // one queue for every pending move: the keys typed meanwhile (a scanner) are held and typed, in order, in the cell reached
-      if (editing) {
-        moving.current = true;
-        setTimeout(() => { moving.current = false; if (cellEditorOpen()) { flushCellEditor(); move(); } release(); }, 0);
-      }
-      else move();
+      // an open editor: its text goes to the cell first; the keys typed before this one have all been played (the gate plays them in order)
+      // (its commit is Glide's, a task later: the move follows it, and the gate holds what is typed meanwhile)
+      if (editing) { committing.current = true; setTimeout(() => { committing.current = false; if (cellEditorOpen()) flushCellEditor(); move(); }, 0); } else move();
     };
     document.addEventListener('focusin', onFocus);
-    document.addEventListener('pointerdown', onFocus, true);
+    document.addEventListener('pointerdown', onPress, true);
     window.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('focusin', onFocus);
-      document.removeEventListener('pointerdown', onFocus, true);
+      document.removeEventListener('pointerdown', onPress, true);
       window.removeEventListener('keydown', onKey, true);
       if (owner === wrap.current) owner = null;
     };
   }, []);
-  return release;
+}
+
+/** Access's record keys (record-keys.ts) on a Glide grid: `act` gets the action and whether a cell editor is open; true: taken. F8 (extend mode) is
+ *  the grid's own: until Esc or F8 again the arrows extend the selection, as with Shift. */
+export function useRecordKeys(wrap: RefObject<HTMLElement>, act: (a: RecordKeyAction, e: KeyboardEvent, editing: boolean) => boolean): void {
+  const actRef = useRef(act);
+  actRef.current = act;
+  const extending = useRef(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const w = wrap.current, t = e.target;
+      if (!w || !(t instanceof Element) || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const inGrid = w.contains(t) && t.closest('[data-testid="data-grid-canvas"]') !== null;
+      const editing = owner === w && t.closest('#portal .gdg-clip-region') !== null;
+      if (!inGrid && !editing) { extending.current = false; return; }
+      const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+      if (extending.current && inGrid) {
+        if (e.key === 'Escape') { extending.current = false; take(); return; }
+        if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          take();
+          t.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: true, bubbles: true, cancelable: true }));
+          return;
+        }
+      }
+      const a = recordKey(e);
+      if (!a) return;
+      if (a === 'extend') { if (inGrid) { extending.current = !extending.current; take(); } return; }
+      if (actRef.current(a, e, editing)) take();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** A character, Backspace or Delete applied to the focused entry as typed there (execCommand, as editCellFrom); other keys left. */

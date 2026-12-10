@@ -1,11 +1,12 @@
 // Linked text files and Excel sheets: read-only, read into an in-memory SQLite copy (like the Access link). Nothing is written
 // to the file or beside it. A value that does not convert is Null; a short text longer than its size is cut, as the import does.
 import { statSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+import { openMemory } from '../db/memory-db';
 import { coerce } from '../../shared/coerce';
 import { MAX_EXCEL_BYTES, EXCEL_SPEC } from '../../shared/exchange';
 import { quoteIdent, sameName, type FieldDef, type TableDesign } from '../../shared/field-types';
-import { IMPORT_TYPES, importFieldProps, normalizeValue, specLocale, type ImportField, type ImportSpec } from '../../shared/import-text';
+import { checkFieldCount, IMPORT_TYPES, importFieldProps, normalizeValue, specLocale, type ImportField, type ImportSpec } from '../../shared/import-text';
 import type { LocaleInfo } from '../../shared/locale-format';
 import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { createTable } from '../db/schema';
@@ -28,6 +29,7 @@ const validFields = (fields: unknown): fields is ImportField[] =>
 /** Creates the link's table in `db` and fills it from `records` (first one the header when `hasHeader`). */
 function fill(db: DatabaseSync, path: string, name: string, spec: ImportSpec, columns: string[] | undefined, records: Iterable<string[]>, region: LocaleInfo): void {
   if (!validFields(spec.fields)) throw cannotOpen(path);
+  checkFieldCount(spec.fields.length); // a stored link may list any number: refused before the table is made
   const design = fileLinkDesign(name.normalize('NFC'), spec.fields);
   createTable(db, design);
   const info = specLocale(spec, region);
@@ -62,7 +64,7 @@ function fill(db: DatabaseSync, path: string, name: string, spec: ImportSpec, co
 }
 
 function newCache(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
+  const db = openMemory();
   registerFunctions(db);
   for (const ddl of SYSTEM_DDL) db.exec(ddl);
   return db;

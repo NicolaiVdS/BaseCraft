@@ -7,6 +7,13 @@ const names = (items: MacroItem[]) => items.map((i) => (i.k === 'action' ? i.act
 const s0 = initialEdit({ formatVersion: '1.0', items: [act('Beep'), { k: 'submacro', name: 'S', items: [] }] });
 
 describe('macroEdit', () => {
+  it('saved keeps the mark when the macro changed while it was being written', () => {
+    const written = macroEdit(s0, { type: 'add', at: [0], item: act('Quit') });
+    const typedMeanwhile = macroEdit(written, { type: 'add', at: [0], item: act('StopMacro') });
+    expect(macroEdit(typedMeanwhile, { type: 'saved', def: written.def })).toMatchObject({ def: typedMeanwhile.def, dirty: true, saved: written.def });   // still modified: the question at close
+    expect(macroEdit(written, { type: 'saved', def: written.def }).dirty).toBe(false);
+  });
+
   it('adds before the submacros and keeps them last', () => {
     const s = macroEdit(s0, { type: 'add', at: [2], item: act('Quit') });
     expect(names(s.def.items)).toEqual(['Beep', 'Quit', 'submacro']);
@@ -96,7 +103,8 @@ describe('macroEdit', () => {
     s = macroEdit(s, { type: 'toggleShowAll' });
     s = macroEdit(s, { type: 'select', path: [1] });
     expect([s.catalog, s.showAll, s.selected]).toEqual([true, true, [1]]);
-    s = macroEdit(macroEdit(s, { type: 'remove', path: [1] }), { type: 'saved' });
+    s = macroEdit(s, { type: 'remove', path: [1] });
+    s = macroEdit(s, { type: 'saved', def: s.def });
     expect(s.dirty).toBe(false);
   });
 });
@@ -128,9 +136,61 @@ describe('addableActions (T2)', () => {
   const of = (...a: Parameters<typeof addableActions>) => addableActions(...a).map((x) => x.name).sort();
   it('a UI macro is offered no data action; a data macro only its event\'s', () => {
     expect(of(true)).not.toContain('RaiseError');
-    expect(of(false, 'beforeChange')).toEqual(['RaiseError', 'RunDataMacro', 'SetField', 'SetLocalVar', 'StopMacro']);
-    expect(of(false, 'beforeDelete')).toEqual(['RaiseError', 'RunDataMacro', 'SetLocalVar', 'StopMacro']);
-    expect(of(false, 'afterInsert')).toEqual(['CreateRecord', 'RaiseError', 'RunDataMacro', 'SetLocalVar', 'StopMacro']);
-    expect(of(false, 'named')).toEqual(['CreateRecord', 'RaiseError', 'RunDataMacro', 'SetField', 'SetLocalVar', 'StopMacro']);
+    // Before events only look up, set the record and refuse (Access: the others fail with error 3873); SetField only in Before Change
+    expect(of(false, 'beforeChange')).toEqual(['ClearMacroError', 'LogEvent', 'LookUpRecord', 'OnError', 'RaiseError', 'SetField', 'SetLocalVar', 'SetReturnVar', 'StopAllMacros', 'StopMacro']);
+    expect(of(false, 'beforeDelete')).toEqual(['ClearMacroError', 'LogEvent', 'LookUpRecord', 'OnError', 'RaiseError', 'SetLocalVar', 'SetReturnVar', 'StopAllMacros', 'StopMacro']);
+    expect(of(false, 'afterInsert')).toEqual(['CancelRecordChange', 'ClearMacroError', 'CreateRecord', 'DeleteRecord', 'EditRecord', 'ExitForEachRecord', 'ForEachRecord', 'LogEvent', 'LookUpRecord', 'OnError', 'RaiseError', 'RunDataMacro', 'SetField', 'SetLocalVar', 'SetReturnVar', 'StopAllMacros', 'StopMacro']);
+    expect(of(false, 'named')).toEqual(of(false, 'afterInsert'));
+  });
+});
+
+describe('history, duplicate, paste, drag (macros-04)', () => {
+  const sub = (name: string): MacroItem => ({ k: 'submacro', name, items: [] });
+  const base = initialEdit({ formatVersion: '1.0', items: [act('Beep'), act('Quit'), act('StopMacro'), sub('S')] });
+  it('undo and redo walk the changes; getting back to the saved definition is clean; a new change drops the redo', () => {
+    const a = macroEdit(base, { type: 'remove', path: [0] }), b = macroEdit(a, { type: 'remove', path: [0] });
+    expect(names(b.def.items)).toEqual(['StopMacro', 'submacro']);
+    const u1 = macroEdit(b, { type: 'undo' }), u2 = macroEdit(u1, { type: 'undo' });
+    expect(names(u1.def.items)).toEqual(['Quit', 'StopMacro', 'submacro']);
+    expect(u2.def).toBe(base.def); expect(u2.dirty).toBe(false);
+    expect(macroEdit(u2, { type: 'undo' })).toBe(u2);   // nothing before
+    const r = macroEdit(u2, { type: 'redo' });
+    expect(names(r.def.items)).toEqual(['Quit', 'StopMacro', 'submacro']); expect(r.dirty).toBe(true);
+    expect(macroEdit(macroEdit(r, { type: 'add', at: [0], item: act('Beep') }), { type: 'redo' }).future).toEqual([]);
+  });
+  it('a save in the middle of the history: undo past it is modified again, back to it is clean', () => {
+    const a = macroEdit(base, { type: 'remove', path: [0] });
+    const saved = macroEdit(a, { type: 'saved', def: a.def });
+    expect(saved.dirty).toBe(false);
+    const u = macroEdit(saved, { type: 'undo' });
+    expect(u.dirty).toBe(true);
+    expect(macroEdit(u, { type: 'redo' }).dirty).toBe(false);
+  });
+  it('duplicate puts a copy after the item; a submacro copy gets a free name', () => {
+    expect(names(macroEdit(base, { type: 'duplicate', path: [1] }).def.items)).toEqual(['Beep', 'Quit', 'Quit', 'StopMacro', 'submacro']);
+    const d = macroEdit(base, { type: 'duplicate', path: [3] });
+    expect(d.def.items.map((i) => (i.k === 'submacro' ? i.name : i.k))).toEqual(['action', 'action', 'action', 'S', 'S2']);
+    expect(macroEdit(base, { type: 'duplicate', path: [9] })).toBe(base);
+  });
+  it('paste goes after the selected item, before the submacros; pasted submacros go last under a free name', () => {
+    const p = macroEdit(base, { type: 'paste', at: [0], items: [act('Requery'), act('RefreshRecord')] });
+    expect(names(p.def.items)).toEqual(['Beep', 'Requery', 'RefreshRecord', 'Quit', 'StopMacro', 'submacro']);
+    expect(p.selected).toEqual([2]);
+    const q = macroEdit(base, { type: 'paste', at: [2], items: [act('Requery'), sub('S')] });
+    expect(q.def.items.map((i) => (i.k === 'submacro' ? i.name : i.k === 'action' ? i.action : i.k))).toEqual(['Beep', 'Quit', 'StopMacro', 'Requery', 'S', 'S2']);
+    expect(macroEdit(base, { type: 'paste', at: [0], items: [] })).toBe(base);
+  });
+  it('a drag moves the item before the target, in or out of a block, never into itself, submacros stay at the top', () => {
+    const g = macroEdit(base, { type: 'add', at: [0], item: { k: 'group', name: 'G', items: [act('Beep')] } });
+    // items: group[Beep], Beep, Quit, StopMacro, S
+    const into = macroEdit(g, { type: 'moveTo', from: [2], to: [0, 0] });
+    expect(names(into.def.items)).toEqual(['group', 'Beep', 'StopMacro', 'submacro']);
+    expect(names((into.def.items[0] as { items: MacroItem[] }).items)).toEqual(['Quit', 'Beep']);
+    const down = macroEdit(base, { type: 'moveTo', from: [0], to: [2] });   // before the item at 2 once it has gone: Quit, Beep, StopMacro
+    expect(names(down.def.items)).toEqual(['Quit', 'Beep', 'StopMacro', 'submacro']);
+    expect(macroEdit(g, { type: 'moveTo', from: [0], to: [0, 0, 0] })).toBe(g);   // into itself
+    expect(macroEdit(g, { type: 'moveTo', from: [4], to: [0, 0] })).toBe(g);   // a submacro inside a group
+    const last = macroEdit(base, { type: 'moveTo', from: [0], to: [9] });   // past the end: before the submacros
+    expect(names(last.def.items)).toEqual(['Quit', 'StopMacro', 'Beep', 'submacro']);
   });
 });

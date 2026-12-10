@@ -87,7 +87,7 @@ test('recette O4: Name AutoCorrect options, a field rename corrects the query, f
     await first.app.close();
   }
   type Row = { o: string; c: string | null; p: string; a: string; n: string };
-  const rows = () => inFile<Row>(path, `SELECT "Nom de l'objet" AS o, "Nom du contrôle" AS c, "Nom de la propriété" AS p, "Ancienne valeur" AS a, "Nouvelle valeur" AS n FROM "${LOG}"`);
+  const rows = () => inFile<Row>(path, `SELECT "Nom de l’objet" AS o, "Nom du contrôle" AS c, "Nom de la propriété" AS p, "Ancienne valeur" AS a, "Nouvelle valeur" AS n FROM "${LOG}"`);
   const logged = (o: string, c: string | null, p: string) => rows().find((r) => r.o === o && r.c === c && r.p === p);
   expect(logged('QVentes', null, 'SQL')).toMatchObject({ a: expect.stringContaining('Clients.Nom'), n: expect.stringContaining('[Clients].[NomClient]') });
   expect(logged('QClientsLyon', null, 'SQL')?.n).toContain('Cité');

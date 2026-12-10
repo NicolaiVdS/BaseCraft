@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TableSummary } from '../../shared/api';
-import { EXCEL_SPEC, type ExcelPreview, type SavedImport } from '../../shared/exchange';
-import type { TableDesign } from '../../shared/field-types';
+import { EXCEL_SPEC, MAX_EXCEL_BYTES, type ExcelPreview, type SavedImport } from '../../shared/exchange';
+import { MAX_TABLE_FIELDS, type TableDesign } from '../../shared/field-types';
 import { IMPORT_TYPES, type ImportField, type ImportProgress, type ImportResult, type ImportSpec, type PrimaryKeyChoice, type TextPreview } from '../../shared/import-text';
 import { autoIndexed, withAutoIndex } from '../../shared/auto-index';
 import { api } from '../bridge';
+import { useJobs, useNumberFormat } from '../exchange/ExportStatus';
 import { bcErrorCode, trapFocus, useErrorDialog } from '../shell/Modal';
 import { autoIndexList } from '../settings-store';
 import { nameErrorKey } from '../shell/NavPane';
@@ -27,7 +28,7 @@ interface Props { source?: 'text' | 'excel' | 'xml'; tables: TableSummary[]; que
 
 const DELIMS: [string, string][] = [['\t', 'tab'], [';', 'semicolon'], [',', 'comma'], [' ', 'space']];
 const INDEXED = ['no', 'yesDuplicates', 'yesNoDuplicates'] as const;
-const ENCODING_LABEL: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16 LE' };
+const ENCODING_LABEL: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16 LE', 'utf-16be': 'UTF-16 BE' };
 
 export function ImportTextWizard({ source = 'text', tables: all, queries, pendingRow, onClose, onImported, appendTo, file: given }: Props) {
   const tables = all.filter((x) => !x.link); // appended to: local tables only (C1); a new table's name is checked against all
@@ -64,11 +65,17 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
   const steps = stepsFor(excel ? 'excel' : spec?.format ?? 'delimited', mode);
   const index = steps.indexOf(step);
   const running = progress !== null;
+  const jobs = useJobs();
+  const nf = useNumberFormat();
+  const runningJob = running ? jobs.find((j) => j.blocking === true && j.cancellable === true) : undefined; // Cancel rolls the import back
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     return () => before?.focus?.();
   }, []);
+  useEffect(() => { // a file of as many columns as a table holds takes no key of ours
+    if (spec && pk.kind === 'auto' && spec.fields.filter((f) => !f.skip).length >= MAX_TABLE_FIELDS) setPk({ kind: 'none' });
+  }, [spec, pk]);
   useEffect(() => { body.current?.querySelector<HTMLElement>('input:not([disabled]), select, button')?.focus(); }, [step, result, linked]);
 
   /** New preview for `next`; a change of cutting takes the fields deduced again (unless they still fit a saved spec). */
@@ -98,7 +105,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
     const s: ImportSpec = { ...EXCEL_SPEC, hasHeader: x.hasHeader, fields };
     touched.current.clear();
     setXl(x); setSpec(s); setCol(0);
-    setPv({ encoding: 'utf-8', spec: s, inferred: x.fields, lines: [], header: x.header, rows: x.rows, columns: x.columns, assumedDecimal: false });
+    setPv({ encoding: 'utf-8', spec: s, inferred: x.fields, lines: [], header: x.header, rows: x.rows, columns: x.columns, bytes: 0, assumedDecimal: false });
     setTable(defaultTableName(x.sheet, [...all.map((y) => y.name), ...queries], t('designer.newTableName', { n: 1 })));
     if (appendDesign) setMapping(mapByName(fields.map((f) => f.name), appendDesign));
   };
@@ -138,7 +145,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
   const loadSource = async (): Promise<boolean> => {
     const p = path.trim();
     if (!p) { setError(t('importText.error.noFile')); return false; }
-    let fields = spec?.fields ?? [];
+    let fields = spec?.fields ?? [], bytes = pv?.bytes ?? 0;
     if (p !== loaded && excel) {
       try {
         const x = await api.importExcel.preview(p, null, null);
@@ -148,13 +155,14 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
       } catch (e) {
         const code = bcErrorCode(e);
         if (code === 'invalidArgument') setError(t('importText.error.fileNotFound'));
-        else if (code === 'excelUnsupported' || code === 'fileTooLarge' || code === 'xmlUnsupported') setError(t(xml ? 'importText.error.xmlUnsupported' : `importText.error.${code}`));
+        else if (code === 'excelUnsupported' || code === 'fileTooLarge' || code === 'excelBeyondLimits' || code === 'xmlUnsupported') setError(t(xml ? 'importText.error.xmlUnsupported' : `importText.error.${code}`));
         else void showError(e);
         return false;
       }
     } else if (p !== loaded) {
       try {
         const r = await api.importText.preview(p, null);
+        bytes = r.bytes;
         // a saved specification (fields differing from the deduced ones) is kept as it is
         const fresh = JSON.stringify(r.spec.fields) === JSON.stringify(r.inferred);
         fields = fresh ? withAutoIndex(r.spec.fields, autoIndexList()) : r.spec.fields;
@@ -169,6 +177,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
         return false;
       }
     }
+    if (mode === 'link' && !excel && bytes > MAX_EXCEL_BYTES) { setError(t('importText.error.linkTooLarge')); return false; }   // here, not after five steps
     if (mode === 'append') {
       if (!appendTable) { setError(t('importText.error.noTable')); return false; }
       try {
@@ -234,7 +243,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
       else if (r.reason === 'danglingKey') { setStep('finish'); setError(t('importText.error.danglingKey', { name: table, table: r.table })); }
       else { setStep('fields'); setError(r.errors.map((x) => t(`designError.${x.code}`, { field: x.field ?? '' })).join('\n')); }
     } catch (e) {
-      void showError(e);
+      if (!/bc:cancelled/.test(String((e as Error | undefined)?.message))) void showError(e); // Cancel: the base is as it was, the box stays
     } finally {
       off();
       setProgress(null);
@@ -482,7 +491,8 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
             {running && (
               <div className="iw-progress">
                 <span>{t('importText.finish.running')}</span>
-                <progress data-testid="import-progress" max={progress!.total || 1} value={progress!.done} />
+                <progress data-testid="import-progress" max={progress!.total || undefined} value={progress!.total ? progress!.done : undefined} />
+                {progress!.total > 1 && <span data-testid="import-progress-count">{t('exchange.jobs.of', { done: nf.format(progress!.done), total: nf.format(progress!.total) })}</span>}
               </div>
             )}
           </>
@@ -509,6 +519,8 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
           ) : result ? (
             <div className="iw-summary" data-testid="import-summary" role="status">
               <p data-testid="import-summary-imported">{t('importText.finish.imported', { count: result.imported, table: result.table })}</p>
+              <p data-testid="import-summary-read">{t('importText.finish.read', { read: result.read, refused: result.refused })}</p>
+              {result.changed > 0 && <p data-testid="import-summary-changed">{t('importText.finish.changed', { count: result.changed })}</p>}
               <p data-testid="import-summary-errors">{result.errors > 0
                 ? t('importText.finish.errors', { count: result.errors, table: result.errorTable })
                 : t('importText.finish.noErrors')}</p>
@@ -534,7 +546,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
             <>
               <button className="btn" data-testid="import-btn-advanced" disabled={!spec || running || excel} onClick={() => setAdvanced(true)}>{t('importText.button.advanced')}</button>
               <span className="iw-spacer" />
-              <button className="btn" data-testid="import-btn-cancel" disabled={running} onClick={onClose}>{t('importText.button.cancel')}</button>
+              <button className="btn" data-testid="import-btn-cancel" disabled={running && (!runningJob || runningJob.cancelling)} onClick={() => (runningJob ? void api.exchange.cancelExport(runningJob.id) : onClose())}>{t('importText.button.cancel')}</button>
               <button className="btn" data-testid="import-btn-back" disabled={index === 0 || running || busy} onClick={back}>{t('importText.button.back')}</button>
               <button className={step === 'finish' ? 'btn' : 'btn btn-primary'} data-testid="import-btn-next" disabled={index === steps.length - 1 || running || busy}
                 onClick={() => void next()}>{t('importText.button.next')}</button>

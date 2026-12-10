@@ -6,9 +6,9 @@ import { SortOrderSelect } from './SortOrderSelect';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Info, LayoutPanelTop, type LucideIcon } from 'lucide-react';
 import { accessKey } from './nav-menu';
-import type { AppSettings, SettingKey, TrustedLocation, TrustInfo } from '../../shared/api';
+import type { AppSettings, SettingKey, TrustedLocation, TrustInfo, UpdateState } from '../../shared/api';
 import { autoIndexDefault } from '../../shared/auto-index';
-import { EMBEDDED_FONTS, FONT_ALIASES } from '../../shared/fonts';
+import { FontBox } from './FontBox';
 import { isUiLanguage, UI_LANGUAGES, type LanguagePack } from '../../shared/i18n';
 import { localeInfo } from '../../shared/locale-format';
 import { PRODUCT_TITLE_KEY } from '../../shared/product';
@@ -16,7 +16,7 @@ import { api } from '../bridge';
 import { FONT_SIZES, formatCm, parseCm } from '../designer/units';
 import { applyTheme, applyUi } from '../i18n';
 import type { Settings } from './Backstage';
-import { useErrorDialog } from './Modal';
+import { useErrorDialog, useModal } from './Modal';
 import { currentBaseOptions } from './startup';
 import { zoomLocked } from '../settings-store';
 import { builtInGroups, commandPlaces, mainTabsForOptions, quickAccessChoices, toolTabsForOptions } from './ribbon-model';
@@ -30,12 +30,17 @@ const NUMBER_SIZES = ['byte', 'integer', 'longInteger', 'single', 'double', 'dec
 const SHEET_FONT_SIZES = [8, 9, 10, 11, 12, 14] as const;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
-const QUERY_FONTS = ['Segoe UI', ...EMBEDDED_FONTS.map((f) => f.family), ...Object.keys(FONT_ALIASES)];
 
 /** Unreadable or out-of-range text: ONE error dialog (the same refusal as the main process's); the caller sends nothing. */
 function useRefuse() {
+  const modal = useModal();
   const showError = useErrorDialog();
-  return (): null => { void showError(new TypeError('bc:invalidArgument')); return null; };
+  // options-V01: the message says the range or the reason (`options.refused.<reason>`), not « The request is not valid »
+  return (reason?: 'range' | 'number' | 'folder' | 'fontName' | 'text' | 'template', params?: Record<string, unknown>): null => {
+    if (reason) void modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: `options.refused${reason[0]!.toUpperCase()}${reason.slice(1)}`, ...(params ? { params } : {}), buttons: ['ok'] });
+    else void showError(new TypeError('bc:invalidArgument'));
+    return null;
+  };
 }
 
 /** A text field written on blur or Enter; a refused value shows the error and the stored value again. The broadcast that only
@@ -94,10 +99,10 @@ function RadioGroup<K extends SettingKey>(p: { id: string; label: string; k: K; 
 }
 
 function BoxRow<K extends 'propertyUpdateOptions' | 'showTableNames' | 'outputAllFields' | 'autoJoin' | 'cursorStopsAtEnds' | 'fourDigitYearAll' | 'gridlinesHorizontal' | 'gridlinesVertical' | 'datasheetFontUnderline' | 'datasheetFontItalic' | 'screenTips' | 'screenTipShortcuts' | 'errorChecking' | 'errorUnassociated' | 'errorNewLabels' | 'errorProperties' | 'errorReport' | 'errorShortcut'>(
-  p: { k: K; testid: string; label: string; s: Settings; put(k: K, v: boolean): void }) {
+  p: { k: K; testid: string; label: string; s: Settings; put(k: K, v: boolean): void; disabled?: boolean }) {
   return (
     <label className="bs-check">
-      <input type="checkbox" data-testid={p.testid} checked={p.s[p.k]} onChange={(e) => p.put(p.k, e.target.checked)} />
+      <input type="checkbox" data-testid={p.testid} checked={p.s[p.k]} disabled={p.disabled} onChange={(e) => p.put(p.k, e.target.checked)} />
       <span>{p.label}</span>
     </label>
   );
@@ -136,8 +141,9 @@ function General({ s: stored }: { s: Settings }) {
   const { t } = useTranslation();
   const { s, put } = useLocal(stored);
   const showError = useErrorDialog();
-  const folder = useCommit('defaultFolder', s.defaultFolder, (v) => v.trim());
-  const zoom = useCommit('interfaceZoom', s.interfaceZoom, (v) => { const n = Number(v.trim()); return Number.isInteger(n) && n >= 25 && n <= 300 ? n : null; });
+  const refuse = useRefuse();
+  const folder = useCommit('defaultFolder', s.defaultFolder, (v) => { const f = v.trim(); return f === '' || /^([A-Za-z]:[\\/]|\\\\|\/)/.test(f) ? f : refuse('folder'); });   // an absolute path only (settings.ts)
+  const zoom = useCommit('interfaceZoom', s.interfaceZoom, (v) => { const n = Number(v.trim()); return Number.isInteger(n) && n >= 25 && n <= 300 ? n : refuse('range', { min: 25, max: 300 }); });
   const browse = async () => {
     const dir = await api.app.pickFolder();
     if (dir) await api.app.setSetting('defaultFolder', dir);
@@ -170,7 +176,7 @@ function General({ s: stored }: { s: Settings }) {
       <RadioGroup id="opt-previewzoom" label={t('options.general.previewZoom')} k="previewZoom" value={s.previewZoom} put={put}
         opts={[['fitPage', 'opt-previewzoom-fit', t('options.general.previewFit')], ['actual', 'opt-previewzoom-actual', t('options.general.previewActual')]]} />
     </div>
-    <div className="bs-options">
+    <div className="bs-options bs-options-after">
       <RadioGroup id="opt-screentips" label={t('options.general.screenTipStyle')} k="screenTips" value={s.screenTips} put={put}
         opts={[[true, 'opt-screentips-on', t('options.general.screenTipsOn')], [false, 'opt-screentips-off', t('options.general.screenTipsOff')]]} />
       <BoxRow k="screenTipShortcuts" testid="opt-screentip-keys" label={t('options.general.screenTipShortcuts')} s={s} put={put} />
@@ -189,6 +195,44 @@ function General({ s: stored }: { s: Settings }) {
         </div>
       </div>
     </div>
+    <UpdateOptions />
+  </>);
+}
+
+/** Options › General: the notice of a newer version (batch 30). Off until the user says yes; « Check now » is the one request asked for by hand. */
+function UpdateOptions() {
+  const { t, i18n } = useTranslation();
+  const [st, setSt] = useState<UpdateState | null>(null);
+  const [msg, setMsg] = useState<'checking' | 'failed' | 'upToDate' | 'found' | null>(null);
+  useEffect(() => {
+    let live = true;
+    void api.app.updateState().then((x) => { if (live) setSt(x); }, () => undefined);
+    const off = api.app.onUpdateChanged((x) => { if (live) setSt(x); });
+    return () => { live = false; off(); };
+  }, []);
+  if (!st?.available) return null;
+  const on = st.choice === 'yes';
+  const when = st.lastCheck === null ? t('update.options.never') : new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(st.lastCheck);
+  const check = async () => {
+    setMsg('checking');
+    const r = await api.app.updateCheckNow().catch(() => null);
+    setSt(r?.state ?? st);
+    setMsg(!r?.ok ? 'failed' : r.state.newer ? 'found' : 'upToDate');
+  };
+  return (<>
+    <h2>{t('update.options.title')}</h2>
+    <div className="bs-options" data-testid="opt-update">
+      <label className="bs-check">
+        <input type="checkbox" data-testid="opt-update-on" checked={on} onChange={(e) => void api.app.updateAnswer(e.target.checked ? 'yes' : 'no')} />
+        <span>{t('update.options.on')}</span>
+      </label>
+      <p className="muted">{t('update.explain')}</p>
+      <div className="bs-icon-row">
+        <span data-testid="opt-update-last">{t('update.options.last', { date: when })}</span>
+        <button type="button" className="btn btn-sm" data-testid="opt-update-check" disabled={!on || msg === 'checking'} onClick={() => void check()}>{t('update.options.checkNow')}</button>
+      </div>
+      {msg && <p className="muted" role="status" data-testid="opt-update-msg">{msg === 'found' ? t('update.available', { version: st.newer?.version ?? '' }) : t(`update.options.${msg}`)}</p>}
+    </div>
   </>);
 }
 
@@ -199,7 +243,7 @@ function Client({ s: stored, thisDb, designers }: { s: Settings; thisDb: ThisDb 
   const info = localeInfo(stored.region);
   const margin = (v: string) => {
     const tw = parseCm(v, info);
-    return tw === null || tw > MAX_MARGIN ? refuse() : tw;
+    return tw === null ? refuse('number') : tw > MAX_MARGIN ? refuse('range', { min: formatCm(0, info, 3), max: formatCm(MAX_MARGIN, info, 3) }) : tw;
   };
   const showMargin = (tw: number) => formatCm(tw, info, 3);   // R9: « 0,635 cm »
   const marginLeft = useCommit('printMarginLeft', stored.printMarginLeft, margin, showMargin);
@@ -341,14 +385,14 @@ function Datasheet({ stored }: { stored: Settings }) {
   const info = localeInfo(stored.region);
   const showError = useErrorDialog();
   // Unreadable or out-of-range text: the error shows here, nothing is sent and the stored value comes back (the same refusal as the main process's).
-  const refuse = (): null => { void showError(new TypeError('bc:invalidArgument')); return null; };
+  const refuse = useRefuse();
   const width = useCommit('columnWidth', stored.columnWidth, (v) => {
     const tw = parseCm(v, info);
-    return tw === null || tw < 300 ? refuse() : tw;   // 300 twips: settings.ts's lower bound
+    return tw === null ? refuse('number') : tw < 300 || tw > 31680 ? refuse('range', { min: formatCm(300, info), max: formatCm(31680, info) }) : tw;   // settings.ts's bounds, in twips
   }, (tw) => formatCm(tw, info));
   const size = useCommit('datasheetFontSize', stored.datasheetFontSize, (v) => {
     const n = Number(v);
-    return Number.isInteger(n) && n >= 1 && n <= 127 ? n : refuse();
+    return Number.isInteger(n) && n >= 1 && n <= 127 ? n : refuse('range', { min: 1, max: 127 });
   });
   return (<>
     <p className="bs-opthead">{t('options.datasheet.header', { product: t(PRODUCT_TITLE_KEY) })}</p>
@@ -387,6 +431,20 @@ function Datasheet({ stored }: { stored: Settings }) {
       </label>
       <BoxRow k="datasheetFontUnderline" testid="opt-font-underline" label={t('options.datasheet.underline')} s={s} put={put} />
       <BoxRow k="datasheetFontItalic" testid="opt-font-italic" label={t('options.datasheet.italic')} s={s} put={put} />
+      <label className="bs-inline">
+        <span>{t('options.datasheet.defaultFontName')}</span>
+        <FontBox testId="opt-font-name" label={t('options.datasheet.defaultFontName')} value={s.datasheetFontName} auto={t('options.datasheet.autoColor')} onCommit={(f) => put('datasheetFontName', f)} />
+      </label>
+    </div>
+    <h2>{t('options.datasheet.colorsSection')}</h2>
+    <div className="bs-options">
+      {([['datasheetFontColor', 'defFontColor', 'font'], ['datasheetBackColor', 'defBackColor', 'back'], ['datasheetAltBackColor', 'defAltBackColor', 'alt'], ['datasheetGridColor', 'defGridColor', 'grid']] as const).map(([k, label, id]) => (
+        <div key={k} className="bs-inline" style={{ gap: 8, alignItems: 'center' }} role="group" aria-label={t(`options.datasheet.${label}`)}>
+          <span>{t(`options.datasheet.${label}`)}</span>
+          <input type="color" className="bs-colorbtn" data-testid={`opt-color-${id}`} value={s[k] || '#808080'} onChange={(e) => put(k, e.target.value.toLowerCase())} />
+          <button type="button" className="btn" data-testid={`opt-color-${id}-auto`} disabled={!s[k]} onClick={() => put(k, '')}>{t('options.datasheet.autoColor')}</button>
+        </div>
+      ))}
     </div>
   </>);
 }
@@ -397,24 +455,24 @@ function Designers({ stored }: { stored: Settings }) {
   const refuse = useRefuse();
   const textSize = useCommit('defaultTextSize', stored.defaultTextSize, (v) => {
     const n = Number(v);
-    return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 255 ? n : refuse();
+    return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 255 ? n : refuse('range', { min: 1, max: 255 });
   });
   const shown = (v: string | null) => v ?? autoIndexDefault(stored.uiLanguage);
   // A blur on the untouched default list stays null (the language's default), not a stored copy of it.
   const autoIndex = useCommit('autoIndex', stored.autoIndex, (v) => {
     if (v === shown(stored.autoIndex)) return stored.autoIndex;
-    return v.length > 255 || CONTROL.test(v) ? refuse() : v;
+    return v.length > 255 || CONTROL.test(v) ? refuse('text') : v;
   }, shown);
   const fontName = useCommit('queryFontName', stored.queryFontName, (v) => {
     const n = v.trim();   // it goes into a CSS font-family (settings.ts refuses the same characters)
-    return n.length >= 1 && n.length <= 64 && !/["\\;{}<>]/.test(n) && !CONTROL.test(n) ? n : refuse();
+    return n.length >= 1 && n.length <= 64 && !/["\\;{}<>]/.test(n) && !CONTROL.test(n) ? n : refuse('fontName');
   });
-  const template = (v: string) => (v.trim().length <= 64 && !CONTROL.test(v) ? v.trim() : refuse());
+  const template = (v: string) => (v.trim().length <= 64 && !CONTROL.test(v) ? v.trim() : refuse('template'));
   const formTemplate = useCommit('formTemplate', stored.formTemplate, template);
   const reportTemplate = useCommit('reportTemplate', stored.reportTemplate, template);
   const fontSize = useCommit('queryFontSize', stored.queryFontSize, (v) => {
     const n = Number(v);
-    return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 127 ? n : refuse();
+    return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 127 ? n : refuse('range', { min: 1, max: 127 });
   });
   return (<>
     <p className="bs-opthead">{t('options.designers.header')}</p>
@@ -461,8 +519,8 @@ function Designers({ stored }: { stored: Settings }) {
         <div className="bs-indent">
           <label className="bs-inline">
             <span>{t('options.designers.fontName')}</span>
-            <input type="text" list="opt-query-fonts" data-testid="opt-query-font" {...fontName} />
-            <datalist id="opt-query-fonts">{QUERY_FONTS.map((n) => <option key={n} value={n} />)}</datalist>
+            <FontBox testId="opt-query-font" label={t('options.designers.fontName')} value={fontName.value} onCommit={(f) => { fontName.onChange({ target: { value: f } }); fontName.onBlur({ currentTarget: { value: f } }); }}
+              onRefuse={(f) => { fontName.onChange({ target: { value: f } }); fontName.onBlur({ currentTarget: { value: f } }); }} />
           </label>
           <label className="bs-inline">
             <span>{t('options.designers.fontSize')}</span>
@@ -490,15 +548,15 @@ function Designers({ stored }: { stored: Settings }) {
     <div className="bs-options">
       <BoxRow k="errorChecking" testid="opt-err-enable" label={t('customize.errorEnable')} s={s} put={put} />
       <div className="bs-indent">
-        <BoxRow k="errorUnassociated" testid="opt-err-unassociated" label={t('customize.errorUnassociated')} s={s} put={put} />
-        <BoxRow k="errorNewLabels" testid="opt-err-newlabels" label={t('customize.errorNewLabels')} s={s} put={put} />
-        <BoxRow k="errorProperties" testid="opt-err-properties" label={t('customize.errorProperties')} s={s} put={put} />
-        <BoxRow k="errorReport" testid="opt-err-report" label={t('customize.errorReport')} s={s} put={put} />
-        <BoxRow k="errorShortcut" testid="opt-err-shortcut" label={t('customize.errorShortcut')} s={s} put={put} />
+        <BoxRow disabled={!s.errorChecking} k="errorUnassociated" testid="opt-err-unassociated" label={t('customize.errorUnassociated')} s={s} put={put} />
+        <BoxRow disabled={!s.errorChecking} k="errorNewLabels" testid="opt-err-newlabels" label={t('customize.errorNewLabels')} s={s} put={put} />
+        <BoxRow disabled={!s.errorChecking} k="errorProperties" testid="opt-err-properties" label={t('customize.errorProperties')} s={s} put={put} />
+        <BoxRow disabled={!s.errorChecking} k="errorReport" testid="opt-err-report" label={t('customize.errorReport')} s={s} put={put} />
+        <BoxRow disabled={!s.errorChecking} k="errorShortcut" testid="opt-err-shortcut" label={t('customize.errorShortcut')} s={s} put={put} />
       </div>
       <label className="bs-inline">
         <span>{t('customize.errorColor')}</span>
-        <input type="color" data-testid="opt-err-color" value={s.errorColor} onChange={(e) => put('errorColor', e.target.value)} />
+        <input type="color" data-testid="opt-err-color" disabled={!s.errorChecking} value={s.errorColor} onChange={(e) => put('errorColor', e.target.value)} />
       </label>
     </div>
   </>);
@@ -532,12 +590,13 @@ function QuickAccess({ s }: { s: Settings }) {
         </select>
       </label>
       <div className="bs-icon-row">
-        <button type="button" className="btn btn-sm" data-testid="opt-qat-add" disabled={!pick} onClick={() => { write([...list, pick]); setPick(''); }}>{t('options.qat.add')}</button>
+        <button type="button" className="btn btn-sm" data-testid="opt-qat-add" disabled={!pick || list.length >= QAT_MAX} onClick={() => { write([...list, pick]); setPick(''); }}>{t('options.qat.add')}</button>
         <button type="button" className="btn btn-sm" data-testid="opt-qat-remove" disabled={!sel} onClick={() => { write(list.filter((id) => id !== sel)); setSel(''); }}>{t('options.qat.remove')}</button>
         <button type="button" className="btn btn-sm" data-testid="opt-qat-up" disabled={!sel || list.indexOf(sel) <= 0} onClick={() => move(-1)}>{t('options.qat.up')}</button>
         <button type="button" className="btn btn-sm" data-testid="opt-qat-down" disabled={!sel || list.indexOf(sel) === list.length - 1} onClick={() => move(1)}>{t('options.qat.down')}</button>
         <button type="button" className="btn btn-sm" data-testid="opt-qat-reset" onClick={() => { write(DEFAULT_QAT); setSel(''); }}>{t('options.qat.reset')}</button>
       </div>
+      {list.length >= QAT_MAX && <p className="muted" role="status" data-testid="opt-qat-full">{t('options.qat.full')}</p>}
       <div className="bs-field" role="listbox" aria-label={t('options.qat.current')} data-testid="opt-qat-list">
         {list.map((id) => (
           <button key={id} type="button" role="option" aria-selected={id === sel} data-testid={`opt-qat-item-${id}`} className={`bs-item${id === sel ? ' is-active' : ''}`}
@@ -548,6 +607,7 @@ function QuickAccess({ s }: { s: Settings }) {
   </>);
 }
 const DEFAULT_QAT = ['save', 'undo', 'redo'];
+const QAT_MAX = 30;   // settings.ts's bound: a toolbar of more commands would not fit the window's width
 
 type RibSel = { k: 'tab'; tab: string } | { k: 'group'; tab: string; group: string } | { k: 'cmd'; tab: string; group: string; cmd: string };
 const swap = <T,>(a: T[], i: number, d: -1 | 1): T[] => { const j = i + d; if (i < 0 || j < 0 || j >= a.length) return a; const n = [...a]; [n[i], n[j]] = [n[j]!, n[i]!]; return n; };

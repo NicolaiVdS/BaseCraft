@@ -3,6 +3,7 @@
 // code-behind of each form and report. Format notes: docs/analyse-access/form-blobs-vba.md.
 // A project locked for viewing is never read (`locked`), and a module whose bytes are not understood is "not read" (null).
 import type MDBReader from 'mdb-reader';
+import { noteUnread } from '../links/access-guard';
 import type { ExportModule, FileReadFailure } from '../../shared/access-export';
 import { MAX_ACCESS_TEXT } from '../../shared/access-text';
 import { readStorage } from './access-storage';
@@ -208,7 +209,7 @@ export function codePageDecoder(codePage: number): ((b: Uint8Array) => string) |
  *  protected (`locked`) or whose streams are not understood: no code-behind, and the standalone modules the project names each
  *  with a text of null, so that the import says they were not read. */
 export function readVbaStorage(r: MDBReader): VbaStorage {
-  try { return read(r); } catch { return NONE; }
+  try { return read(r); } catch (e) { noteUnread(e, 'MSysAccessStorage'); return NONE; }
 }
 
 function read(r: MDBReader): VbaStorage {

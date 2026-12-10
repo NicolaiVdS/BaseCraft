@@ -61,7 +61,7 @@ export function RibbonBox(p: { c: RibbonCommand; label: string; enabled: boolean
       }}
       onBlur={() => { leave(); }}>
       <ComboBox id={id} testId={`cmd-${c.id}`} label={label} named disabled={!p.enabled} value={draft ?? state?.value ?? ''}
-        options={(state?.options ?? []).map((o, i) => ({ id: `o${i}`, label: o }))} describedBy={note ? `${id}-note` : undefined}
+        options={state?.optionList ?? (state?.options ?? []).map((o, i) => ({ id: `o${i}`, label: o }))} describedBy={note ? `${id}-note` : undefined}
         onChange={(s) => { if (typing.current) { typing.current = false; setDraft(s); } else { state?.apply?.(s); done(); } }} />
       {note && r && createPortal(<div id={`${id}-note`} role="status" className="rbox-note" data-testid={`cmd-${c.id}-note`} style={{ left: r.left, top: r.bottom + 2 }}>{t(note.key, note.params)}</div>, document.body)}
     </div>

@@ -81,8 +81,9 @@ export interface Connection {
   delete(t: RemoteTable, refs: string[]): Promise<DeleteResult>;
   /** C5 R16: rows of `t` whose fields equal `where` (compared as the engine's generator compares: Access semantics), at most
    *  `limit`, values in design order (stored form) with their token; `lock` (inside transaction()): FOR UPDATE /
-   *  WITH (UPDLOCK, ROWLOCK) until it ends. */
-  find(t: RemoteTable, where: Record<string, SqlValue>, limit: number, lock: boolean): Promise<{ values: SqlValue[]; ref: string | null }[]>;
+   *  WITH (UPDLOCK, ROWLOCK) until it ends. `exact`: the server's own equality of each key column's type (a text key: its collation, never a
+   *  comparison without case or trailing spaces, a type without lower() such as uuid is no problem), for finding again the row a key was read from. */
+  find(t: RemoteTable, where: Record<string, SqlValue>, limit: number, lock: boolean, exact?: boolean): Promise<{ values: SqlValue[]; ref: string | null }[]>;
   /** fn in one server transaction: committed when it resolves, rolled back when it throws (capabilities.transactions). A
    *  connection lost inside it is never `unsent`: RemoteSources never runs it again. */
   transaction<T>(fn: () => Promise<T>): Promise<T>;

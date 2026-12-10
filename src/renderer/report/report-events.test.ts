@@ -238,4 +238,24 @@ describe('report events', () => {
     const { resolveObjectMember } = await import('../form/form-instances');
     await expect(resolveObjectMember(['Reports', 'F', 'Client'])).rejects.toThrow(/notOpen/);
   });
+
+  it('On Page runs once per page, after the sections of the page; On Retreat when a band is formatted again', async () => {
+    const msg = (t: string) => ({ embedded: m([act('MessageBox', { Message: t })]) });
+    const doc = withSectionProp(withReportProp(FACTURES_REPORT, 'OnPage', msg('page')), 'detail', 'OnRetreat', msg('retreat'));
+    const r = await lay(doc);
+    expect(showMessageBox.mock.calls.filter((c) => c[1].message === 'page')).toHaveLength(r.pages.length);
+    expect(Object.keys(reportEvents(doc, 'F').hooks).sort()).toEqual(['onBand', 'onPage', 'onRetreat']);
+    // a Keep Together group measured before it is placed formats its Detail bands again: On Retreat
+    const keep = { ...doc, props: { ...doc.props, grouping: (doc.props.grouping as { keepTogether: string }[]).map((g) => ({ ...g, keepTogether: 'wholeGroup' })) } } as DesignDoc;
+    showMessageBox.mockClear();
+    await lay(keep);
+    expect(showMessageBox.mock.calls.some((c) => c[1].message === 'retreat')).toBe(true);
+  });
+
+  it('On Error runs with the error number and may switch the message off (Response 0)', async () => {
+    const quiet = withReportProp(FACTURES_REPORT, 'OnError', { embedded: m([act('MessageBox', { Message: 'erreur' })]) });
+    expect(await reportEvents(quiet, 'F').error(2465)).toBe(true);   // the macro does not set Response: the message shows
+    expect(showMessageBox.mock.calls.map((c) => c[1].message)).toEqual(['erreur']);
+    expect(await reportEvents(FACTURES_REPORT, 'F').error(2465)).toBe(true);   // no event: the message shows
+  });
 });

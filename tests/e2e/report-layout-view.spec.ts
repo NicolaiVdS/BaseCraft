@@ -276,7 +276,7 @@ test('Report Layout view: names compared without case; AllowLayoutView = false; 
 
     // plus de 100 lignes : les 100 premières, l'avis de troncature
     await openLayout(page, 'Longue');
-    await expect(cur(page).getByTestId('layout-notice')).toHaveText(fr.layoutView.notice.truncated.replace('{{count}}', '100'));
+    await expect(cur(page).getByTestId('layout-notice')).toHaveText(fr.layoutView.notice.truncated_other.replace('{{count}}', '100'));
     await expect(bands(page, 'detail')).toHaveCount(100);
     await expect(items(page, 'Nombre_Factures')).toHaveText('100');
   } finally {

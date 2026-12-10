@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette du lot C1 (fichiers liés) : une base frontale lie les tables d'un fichier de données BaseCraft, les lit et les modifie
 // par une feuille de données, un formulaire et son sous-formulaire, une requête paramétrée ; une requête sur deux sources est
 // refusée ; le fichier de données déplacé est retrouvé par le Gestionnaire de tables liées ; un .basecraftr ouvre la frontale.
@@ -115,7 +116,7 @@ test('recette C1: a front-end links a BaseCraft data file — datasheet, form an
     // 1. External Data › BaseCraft or SQLite Database: Clients and Commandes linked, shown with the link icon
     await expect(page.getByTestId('ribbon-tab-externalData')).toBeVisible(); // the full app's tab, absent from the Runtime (step 8)
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-linkBaseCraft').click();
+    await clickDataSource(page, 'cmd-linkBaseCraft');
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     await expect(page.getByTestId('link-kind')).toHaveText(fr.link.kind.basecraft);
     await page.getByTestId('link-table-Clients').check();
@@ -189,7 +190,7 @@ test('recette C1: a front-end links a BaseCraft data file — datasheet, form an
     expect(lyonFromFile(data)).toEqual(lyon);
     expect(await runParVille(page)).toEqual(lyon);
 
-    // 6. a query over a local table and a link: refused at save, with its reason; not saved
+    // 6. a query over a local table and a link is saved, as in Access (batch 20); it is dropped again to leave the next steps as they were
     await page.getByTestId('ribbon-tab-create').click();
     await page.getByTestId('cmd-createQueryDesign').click();
     await page.getByTestId('show-table-close').click();
@@ -198,9 +199,13 @@ test('recette C1: a front-end links a BaseCraft data file — datasheet, form an
     await page.keyboard.press('Control+s');
     await page.getByTestId('modal-input').fill('QMelange');
     await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.queryBind_mixedSources.replace('{{detail}}', 'Clients'));
-    await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('modal')).toHaveCount(0);
+    await expect(page.getByTestId('nav-item-query-QMelange')).toBeVisible();
+    expect(await queries(page)).toEqual(['QMelange', 'QParVille']);
+    await page.getByTestId('doc-tab-close-query-QMelange').click();
+    await page.getByTestId('nav-item-query-QMelange').click({ button: 'right' });
+    await page.getByTestId('nav-menu-delete').click();
+    await page.getByTestId('modal-btn-yes').click();
+    await expect(page.getByTestId('nav-item-query-QMelange')).toHaveCount(0);
     expect(await queries(page)).toEqual(['QParVille']);
   } finally {
     await app.close();

@@ -33,14 +33,14 @@ describe('query.create', () => {
     const p = tmp(); newBase(p, '0.3.1'); const before = fs.readFileSync(p);
     const r = await applyScript(p, [{ op: 'query.create', name: 'Q', sql: 'SELECT FROM' }], CANON);
     expect(r).toMatchObject({ ok: false, index: 0, op: 'query.create' });
-    expect(r.ok === false && r.message).toMatch(/^invalidQuery\|\w+\|\d+$/);
+    expect(r).toMatchObject({ code: expect.stringMatching(/^invalidQuery\.\w+$/), message: expect.stringMatching(/^This query is not valid\. \S/) });
     expect(fs.readFileSync(p).equals(before)).toBe(true);
   });
   it('refuses a query over a missing table, file unchanged', async () => {
     const p = tmp(); newBase(p, '0.3.1'); const before = fs.readFileSync(p);
     const r = await applyScript(p, [{ op: 'query.create', name: 'Q', sql: 'SELECT * FROM Nope' }], CANON);
     expect(r).toMatchObject({ ok: false, index: 0 });
-    expect(r.ok === false && r.message).toMatch(/^queryBind\|/);
+    expect(r).toMatchObject({ code: 'queryBind.unknownSource', message: 'The table or query "Nope" does not exist: it may have been renamed or deleted.' });
     expect(fs.readFileSync(p).equals(before)).toBe(true);
   });
   it('refuses a query named like an existing table', async () => {
@@ -51,7 +51,7 @@ describe('query.create', () => {
   it('refuses a query that refers to itself', async () => {
     const p = tmp(); newBase(p, '0.3.1');
     const r = await applyScript(p, [clients, { op: 'query.create', name: 'A', sql: 'SELECT * FROM A' }], CANON);
-    expect(r).toMatchObject({ ok: false, index: 1, message: expect.stringMatching(/^queryBind\|/) });
+    expect(r).toMatchObject({ ok: false, index: 1, code: expect.stringMatching(/^queryBind\./) });
   });
   it('refuses an action query before validation, file unchanged', async () => {
     const p = tmp(); newBase(p, '0.3.1'); const before = fs.readFileSync(p);
@@ -67,9 +67,9 @@ describe('query.create', () => {
   });
   it('refuses bad argument shapes', async () => {
     const p = tmp(); newBase(p, '0.3.1');
-    expect(await applyScript(p, [{ op: 'query.create', name: 1, sql: 'SELECT 1' }], CANON)).toMatchObject({ ok: false, message: '"name" must be a string' });
-    expect(await applyScript(p, [{ op: 'query.create', name: 'Q', sql: 1 }], CANON)).toMatchObject({ ok: false, message: '"sql" must be a string' });
-    expect(await applyScript(p, [{ op: 'query.create', name: 'Q', sql: 'SELECT 1', description: 2 }], CANON)).toMatchObject({ ok: false, message: '"description" must be a string' });
+    expect(await applyScript(p, [{ op: 'query.create', name: 1, sql: 'SELECT 1' }], CANON)).toMatchObject({ ok: false, message: '"name" must be a string, not 1' });
+    expect(await applyScript(p, [{ op: 'query.create', name: 'Q', sql: 1 }], CANON)).toMatchObject({ ok: false, message: '"sql" must be a string, not 1' });
+    expect(await applyScript(p, [{ op: 'query.create', name: 'Q', sql: 'SELECT 1', description: 2 }], CANON)).toMatchObject({ ok: false, message: '"description" must be a string, not 2' });
   });
   it('stores the description and an NFD name in NFC', async () => {
     const p = tmp(); newBase(p, '0.3.1');

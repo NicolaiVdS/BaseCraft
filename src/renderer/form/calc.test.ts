@@ -7,7 +7,7 @@ import type { Value } from '../../shared/expr/ast'
 import { ExprRuntimeError } from '../../shared/expr/ast'
 import { i18n } from '../i18n'
 import { setUserFunctions } from '../../shared/expr/user-functions';
-import { buildCalcEnv, checkControlRule, controlDefaults, evalControlSource, FAILED, Latest, parseExpr, typedValue, unboundDefaults } from './calc';
+import { buildCalcEnv, checkControlRule, controlDefaults, controlValues, evalControlSource, FAILED, Latest, parseExpr, typedValue, unboundDefaults } from './calc';
 
 const ctl = (props: Record<string, unknown>): ControlDef => ({ kind: 'textBox', name: 'T', left: 0, top: 0, width: 1000, height: 300, props });
 const calcCtl = (src: string, props: Record<string, unknown> = {}): ControlDef => ctl({ ControlSource: src, ...props });
@@ -129,9 +129,9 @@ describe('buildCalcEnv', () => {
 
   it('fields from the stored values, bound controls take their field value, calculated controls their result', async () => {
     const r = await buildCalcEnv([bound('qté'), { ...bound('Prix'), name: 'PrixU' }, { ...calcCtl('=[qté] * [PrixU]'), name: 'Total' }], info, stored, {}, base);
-    expect(r.fields).toEqual({ Qté: num(3), Prix: num(2.5), Nom: str('Dupont'), Quand: { t: 'date', v: 46316 } });
-    expect(r.controls).toEqual({ qté: num(3), PrixU: num(2.5), Total: num(7.5) });
-    expect(r.results.Total).toEqual({ ok: true, value: num(7.5), text: '7,5' });
+    expect(r.fields).toEqual({ Qté: num(3), Prix: num(2.5, 'dbl'), Nom: str('Dupont'), Quand: { t: 'date', v: 46316 } });
+    expect(r.controls).toEqual({ qté: num(3), PrixU: num(2.5, 'dbl'), Total: num(7.5, 'dbl') });
+    expect(r.results.Total).toEqual({ ok: true, value: num(7.5, 'dbl'), text: '7,5' });
   });
   it('a pending edit beats the stored value, whatever the case of its key; a blank one is Null', async () => {
     const r = await buildCalcEnv([{ ...calcCtl('=[Qté] * [Prix]'), name: 'Total' }, { ...calcCtl('=IsNull([Nom])'), name: 'Vide' }],
@@ -279,5 +279,14 @@ describe('Python failures (D3 R3)', () => {
       const out = await controlDefaults([bound('Qté', { DefaultValue: '=remise(1)' })], info, { ...env(), callUser: failWith('contentDisabled') });
       expect(out.Qté).toBeNull();
     } finally { setUserFunctions([]); }
+  });
+});
+
+describe('controlValues', () => {
+  it('a multi-select list box has no single value: Null, whatever its field holds', () => {
+    const lst = (n: string, p: Record<string, unknown>): ControlDef => ({ ...bound(n, p), kind: 'listBox' });
+    const out = controlValues([lst('A', { MultiSelect: 'simple' }), lst('B', {})], infoWith(sf('A', 'text'), sf('B', 'text')), { A: str('x'), B: str('y') }, {});
+    expect(out.A).toBeNull();
+    expect(out.B).toEqual(str('y'));
   });
 });

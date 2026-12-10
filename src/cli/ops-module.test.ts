@@ -73,9 +73,9 @@ describe('module.create', () => {
       expect(read(p, bad)).toBeNull();
     }
     expect(message((await run([mod('M', ''), mod('m', '')])).r)).toBe('module name already used: m');
-    expect(message((await run([{ op: 'module.create', name: 'M', code: 3 }])).r)).toBe('"code" must be a string');
-    expect(message((await run([{ op: 'module.create', name: 3, code: '' }])).r)).toBe('"name" must be a string');
-    expect(message((await run([{ ...mod('M', ''), description: 1 }])).r)).toBe('"description" must be a string');
+    expect(message((await run([{ op: 'module.create', name: 'M', code: 3 }])).r)).toBe('"code" must be a string, not 3');
+    expect(message((await run([{ op: 'module.create', name: 3, code: '' }])).r)).toBe('"name" must be a string, not 3');
+    expect(message((await run([{ ...mod('M', ''), description: 1 }])).r)).toBe('"description" must be a string, not 1');
   });
   it('leaves the file byte-identical when a later op fails', async () => {
     const p = tmp(); newBase(p, '0.3.1');
@@ -130,8 +130,8 @@ describe('Python event handlers', () => {
     expect(m).toBe('design.props.OnOpen: python function is ambiguous: f (A, A)');
   });
   it('keeps refusing a built-in function name and a malformed call', async () => {
-    expect(message((await run([mod('M', 'def Len(x): pass'), form({ OnOpen: '=Len("a")' })])).r)).toMatch(/OnOpen: badFunctionCall/);
-    expect(message((await run([form({ OnOpen: '=Foo(' })])).r)).toMatch(/OnOpen: badFunctionCall/);
+    expect(message((await run([mod('M', 'def Len(x): pass'), form({ OnOpen: '=Len("a")' })])).r)).toMatch(/OnOpen: .*badFunctionCall/);
+    expect(message((await run([form({ OnOpen: '=Foo(' })])).r)).toMatch(/OnOpen: .*badFunctionCall/);
   });
 });
 

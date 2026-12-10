@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft retrouve la manière Access de construire de petites applications de données — tables, requêtes, formulaires, états, macros et code — avec une interface moderne, sans être lié à Windows. Tout ce qu'une base contient vit dans **un seul fichier**, une simple base SQLite que n'importe quel outil SQLite peut encore ouvrir.
 
-> **État : développement précoce.** Les étapes A à F sont terminées dans la préversion 0.9.2, import Access compris. Attendez-vous à des changements incompatibles avant la 1.0.
+> **État : développement précoce.** Les étapes A à F sont terminées dans la préversion 0.9.3, import Access compris. Attendez-vous à des changements incompatibles avant la 1.0.
 
 ## Captures d'écran
 
@@ -65,15 +65,16 @@ L'objectif : un bon utilisateur d'Excel, sans écrire de code, construit en un a
 - Feuille de données : saisie, tri, filtres, Rechercher, suppression, enregistrement par ligne
 - Propriétés de champ : Format, Valeur par défaut, Règle de validation et Message si erreur, Masque de saisie, champs de liste de choix
 - Fenêtre Relations avec intégrité référentielle et cascades ; Générateur d'expressions
-- Moteur d'expressions à la sémantique Access (analyseur, évaluateur, générateur SQLite)
+- Moteur d'expressions à la sémantique Access (analyseur, évaluateur, générateur SQLite, fonctions de domaine RechDom, CpteDom, SomDom…)
 - Requêtes : grille QBE et mode SQL, requêtes Sélection, Regroupement, Paramètres et Action
 - Formulaires : mode Création, Feuille de propriétés, contrôles, Formulaire simple, Formulaires continus, Feuille de données, sous-formulaires maître/détail, Formulaire automatique
-- États : concepteur par sections, regroupements et totaux, Aperçu avant impression, export PDF et impression, État automatique
-- Import : fichiers texte (délimités et à largeur fixe) et Excel ; export : fichiers texte et Excel ; Couper, Copier et Coller des objets
+- États : concepteur par sections, regroupements et totaux, Aperçu avant impression, export PDF et impression, État automatique ; noms de contrôles dans les expressions, Cumul, Masquer les doublons, Filtre, Trier par, règles des en-têtes et pieds de page et événements Sur page, Sur retour et Sur erreur comme dans Access (voir [Reports](../reports.md))
+- Import : fichiers texte (délimités et à largeur fixe) et Excel ; export : fichiers texte, Excel, XML, PDF, RTF Word, HTML, dBASE, publipostage Word, base de données ODBC et un objet vers Access ; Importations enregistrées et Exportations enregistrées ; Couper, Copier et Coller des objets
 - Tables liées : lier les tables d'un autre fichier BaseCraft ou d'un fichier SQLite, Gestionnaire de tables liées
 - Fichiers texte liés (CSV, délimités, largeur fixe) et feuilles Excel (`.xlsx`) : en lecture seule, actualisés quand le fichier change (voir [docs/linked-files.md](../linked-files.md))
 - Export vers Access : Fichier › Enregistrer sous › Base de données Access (`.accdb`) écrit les tables, les données, les relations, les requêtes, les formulaires, les états, les macros et le code VBA. Il faut Windows avec Microsoft Access ; les autres systèmes écrivent un dossier à terminer sur un tel PC
 - Dans un navigateur web (expérimental) : formulaires et états utilisés dans Chrome ou Edge, servis par votre PC (Fichier › Servir sur le réseau) ou par un serveur avec Docker ou Node.js (voir [docs/web.md](../web.md))
+- Ligne de commande : `basecraft-cli` crée et modifie des bases à partir d'un script JSON, pour les scripts et les agents d'IA (voir [docs/command-line.md](../command-line.md), en anglais)
 - Enregistrer sous, Compacter et réparer ; association du type de fichier `.basecraft`
 - Ruban, volet de navigation, onglets, thèmes clair et sombre
 - Fichier › Options : paramètres du poste de travail (confirmations, bases récentes, dernière base au démarrage, dossier par défaut) et options de la base (menus, menus contextuels, touches spéciales, barre d'état, onglets, compactage à la fermeture), ainsi que les touches Entrée et de direction, le quadrillage, la largeur et la police des feuilles de données, les années sur quatre chiffres et les valeurs par défaut de Rechercher, les valeurs par défaut des concepteurs d'objets (type et taille des nouveaux champs, index automatique, jointure automatique, polices des concepteurs, mode de sélection) et les marges d'impression par défaut, la correction automatique de nom (suivi, exécution et historique des renommages) et les options de mise à jour des propriétés
@@ -117,7 +118,7 @@ Le mode exécution empêche les modifications de conception ; il ne protège pas
 
 ### Macros, requêtes Action et dossiers approuvés
 
-Les macros et les requêtes Action d'une base que vous ouvrez sont désactivées tant que vous n'avez pas cliqué sur **Activer le contenu** (« Activer le contenu ») dans la barre de sécurité, ou que le fichier ne se trouve pas dans un dossier qu'un administrateur a approuvé. Les bases créées avant la 0.3 qui contiennent déjà des requêtes Action enregistrées demandent une fois.
+Les requêtes Action, Python et les actions de macro qui écrivent ou sortent de la base (DéfinirValeur, ExécuterSQL, ExécuterCode, Avertissements, Écho, importations et exportations, courrier, impression, ouverture d'un module, copie, suppression, renommage ou enregistrement d'objets) d'une base que vous ouvrez sont bloquées tant que vous n'avez pas cliqué sur **Activer le contenu** (« Activer le contenu ») dans la barre de sécurité, ou que le fichier ne se trouve pas dans un dossier qu'un administrateur a approuvé. Comme dans Access, une macro qui n'utilise que des actions sûres (ouvrir un formulaire ou un état, boîte de message, filtres, variables temporaires…) s'exécute tout de suite, AutoExec comprise. Les bases créées avant la 0.3 qui contiennent déjà des requêtes Action enregistrées demandent une fois.
 
 Les administrateurs listent les dossiers approuvés dans un fichier système que BaseCraft ne fait que lire :
 
@@ -130,6 +131,10 @@ Les administrateurs listent les dossiers approuvés dans un fichier système que
 ```
 
 Créez le dossier contenant ce fichier avec un droit d'écriture réservé aux administrateurs, sinon n'importe quel utilisateur pourrait approuver ses propres dossiers.
+
+### Avis de nouvelle version
+
+BaseCraft ne contacte jamais le réseau de lui-même. Au premier démarrage, il demande une fois, sans obligation, si vous voulez être averti quand une nouvelle version est disponible. La réponse est Non tant que vous n'avez pas dit Oui ; vous pouvez la changer dans Fichier › Options › Générales › Nouvelles versions, où se trouve aussi **Vérifier maintenant**. Quand c'est activé, BaseCraft demande à GitHub la liste publique des versions de ce dépôt (`api.github.com/repos/gdsolutions-dev/BaseCraft/releases`), une fois par jour au plus, depuis son processus principal : aucun cookie, aucun identifiant, un `User-Agent` générique, 10 secondes et 1 Mo au plus. Rien sur vous ni sur vos bases de données n'est envoyé ; GitHub voit votre adresse IP, comme pour toute page web. Un échec est silencieux. Quand une version plus récente existe, un bandeau discret l'indique, avec **Nouveautés** (ouvre la page de cette version dans votre navigateur), **Plus tard** et **Ignorer cette version**. BaseCraft ne télécharge ni n'installe rien. Une version dont les notes contiennent le repère `<!-- basecraft:important -->` (perte de données ou sécurité) reçoit un bandeau plus visible, qu'on ne peut pas ignorer définitivement. Les bases runtime (`.basecraftr`), la ligne de commande, le serveur web et les navigateurs ne vérifient jamais. Un administrateur désactive l'avis pour tous avec `"updateCheck": false` dans le fichier des dossiers approuvés ci-dessus.
 
 ## Compiler depuis les sources
 

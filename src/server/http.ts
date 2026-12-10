@@ -1,6 +1,7 @@
 // The web server: static files of the web renderer and the Python runtime, a dev token that becomes a session cookie, and one WebSocket per
 // tab carrying the calls of window.basecraft to the browser session's data process. Plain Node, no Electron. Accounts, roles and the published
 // whitelist are G2: here the token is the whole login (a shared secret of the administrator).
+import { failure } from './failure';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -614,19 +615,4 @@ export function browserRegion(acceptLanguage: string | undefined, fallback: stri
   const tag = acceptLanguage?.split(',')[0]?.split(';')[0]?.trim();
   return tag && tag !== '*' ? regionTag(tag) : fallback;
 }
-
-/** What the browser reads of an error: a `bc:` code as it is (the renderer parses it), the desktop's read-only message, and for anything else a code with no detail
- *  (SQL, paths and driver messages stay in the server's log). */
-const SAFE_DETAIL = new Set(['rateLimited', 'busy', 'internal']);
-export function failure(e: unknown): string {
-  const m = e instanceof Error ? e.message : '';
-  if (m.startsWith('bc:serverError|')) { // driver messages carry hosts, tables and constraint names: the code goes to the browser, the rest stays in the log
-    const [, code = '', ...rest] = m.split('|');
-    if (SAFE_DETAIL.has(code)) return m;
-    console.error(m);
-    return `bc:serverError|${code}|${rest.length ? 'see the server log' : ''}`;
-  }
-  if (m.startsWith('bc:') || (e instanceof Error && e.name === 'ReadOnlyError')) return m.split('|').map((p, i) => (i > 0 && /[\\/]/.test(p) ? '' : p)).join('|'); // a path of the server never reaches a browser
-  console.error(e);
-  return 'bc:serverError|internal|Internal server error';
-}
+export { failure };

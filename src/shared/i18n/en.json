@@ -27,6 +27,9 @@
       "dark": "Dark"
     },
     "showList": "Show list",
+    "fontsTheme": "Theme fonts",
+    "fontsBundled": "Same on every computer",
+    "fontsSystem": "Fonts of this computer",
     "showCalendar": "Show calendar"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "Text File",
       "refresh": "Refresh",
       "paste": "Paste",
+      "pasteAppend": "Paste Append",
       "cut": "Cut",
       "copy": "Copy",
       "formatPainter": "Format Painter",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "XML File",
       "importAccess": "Access",
+      "importBaseCraft": "Objects from BaseCraft",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "ODBC Database",
+      "newDataSource": "New Data Source",
+      "importModeImport": "Import",
+      "importModeLink": "Link",
+      "importFromFile": "From File",
+      "importFromDatabase": "From Database",
+      "importFromOnline": "From Online Services",
+      "importFromOther": "From Other Sources",
+      "importHtml": "HTML Document",
+      "importHtmlWhy": "Not available yet: BaseCraft has no reader for the tables of an HTML document.",
+      "exportMerge": "Word Merge",
       "savedImports": "Saved Imports",
       "linkedTableManager": "Linked Table Manager",
       "savedExports": "Saved Exports",
@@ -372,6 +387,10 @@
       "singleStep": "Single Step",
       "convertMacros": "Convert Macros to Python",
       "convertVba": "Convert VBA to Python",
+      "moduleRun": "Run",
+      "moduleStop": "Stop",
+      "moduleCompile": "Compile",
+      "moduleFind": "Find in All Modules",
       "expandActions": "Expand Actions",
       "collapseActions": "Collapse Actions",
       "expandAll": "Expand All",
@@ -413,7 +432,6 @@
     "new": "New",
     "open": "Open",
     "saveAs": "Save As",
-    "saveRuntime": "Save for runtime (.basecraftr)",
     "saveRuntimeDone": "Saved for runtime: {{path}}. Give this file to your users: they open it with BaseCraft, in runtime mode (no design). Your own base stays open.",
     "saveAsPage": {
       "fileTypes": "File Types",
@@ -444,8 +462,36 @@
     "options": "Options",
     "recent": "Recent",
     "noRecent": "No recent files. Create a database or open one.",
+    "removeRecent": "Remove from list",
+    "removeRecentOf": "Remove {{name}} from the list",
     "optionsTitle": "Options",
-    "about": "About"
+    "about": "About",
+    "info": "Info",
+    "infoPage": {
+      "title": "Info",
+      "copyPath": "Copy path",
+      "copyFolder": "Copy folder path",
+      "copyNetwork": "Copy network path",
+      "showInFolder": "Open file location",
+      "copied": "Path copied to the clipboard.",
+      "security": "Security information",
+      "secNone": "This database has no active content (macros, action queries, code): there is nothing to block.",
+      "secTrusted": "The active content of this database is allowed to run: the file is in a trusted folder.",
+      "secApproved": "The active content of this database is allowed to run: you approved it. Active content can contain malware and other security risks.",
+      "secBlocked": "The active content of this database is blocked: macros, action queries and code do not run until you enable it.",
+      "trustSettings": "Trust Center settings",
+      "compactButton": "Compact and repair the database",
+      "compactDesc": "Limit and fix any problem with the database file by using Compact and Repair.",
+      "compactReadOnly": "Not available: this database is open read-only.",
+      "facts": "File properties",
+      "size": "Size",
+      "created": "Created",
+      "modified": "Last modified",
+      "readOnly": "Read-only",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "viewLog": "View Application Log Table"
   },
   "nav": {
     "options": {
@@ -518,7 +564,6 @@
       "custom1": "Custom Group 1"
     },
     "title": "Navigation pane",
-    "allObjects": "All objects",
     "search": "Search…",
     "hide": "Hide navigation pane (F11)",
     "show": "Show navigation pane (F11)",
@@ -526,6 +571,7 @@
     "noMatch": "No matching objects.",
     "openHint": "Double-click an object in the navigation pane to open it.",
     "menu": {
+      "oneOnly": "One object only",
       "open": "&Open",
       "run": "&Run",
       "design": "&Design View",
@@ -536,6 +582,19 @@
       "importText": "&Text File",
       "exportText": "&Text File",
       "exportExcel": "&Excel",
+      "exportBaseCraft": "&BaseCraft Database",
+      "exportDataverse": "Data&verse",
+      "exportSharePoint": "&SharePoint List",
+      "exportRtf": "&Word RTF File",
+      "exportAccess": "&Access",
+      "exportXml": "&XML File",
+      "exportOdbc": "&ODBC Database",
+      "exportHtml": "&HTML Document",
+      "exportDbf": "dBASE &File",
+      "exportMerge": "Word &Merge",
+      "exportOnline": "BaseCraft does not use Microsoft's online services (Dataverse, SharePoint).",
+      "exportNotYet": "This export is not available in BaseCraft yet.",
+      "exportTableOnly": "Access offers this export for tables and queries only.",
       "importExcel": "&Excel",
       "export": "E&xport",
       "hide": "&Hide in this Group",
@@ -568,6 +627,8 @@
     "macros": "Macros",
     "modules": "Modules",
     "renameObjectTitle": "Rename object",
+    "renameOpen": "You can't rename the database object “{{name}}” while it's open. Close it, then rename it.",
+    "deleteOpen": "You can't delete the database object “{{name}}” while it's open. Close it, then delete it.",
     "deleteObjectTitle": "Delete object",
     "deleteObjectMessage": "Delete “{{name}}”? This cannot be undone.",
     "paste": {
@@ -581,6 +642,24 @@
       "appended": "{{appended}} records appended, {{refused}} refused.",
       "mode": { "structure": "Structure only", "data": "Structure and data", "append": "Append data to existing table" }
     },
+    "multi": {
+      "selected_one": "{{count}} object selected",
+      "selected_other": "{{count}} objects selected",
+      "deleteTitle": "Delete objects",
+      "deleteMessage_one": "Delete this object? This cannot be undone.\n\n{{list}}{{notes}}",
+      "deleteMessage_other": "Delete these {{count}} objects? This cannot be undone.\n\n{{list}}{{notes}}",
+      "andOthers_one": "and {{count}} other object",
+      "andOthers_other": "and {{count}} other objects",
+      "leftOpen": "Left out, because they are open: {{list}}.",
+      "usedBy": "Used by other objects: {{list}}. These objects will no longer work.",
+      "deleteReport": "Deleted: {{done}} of {{total}}.\n\nNot deleted:\n{{list}}",
+      "openTitle": "Open objects",
+      "openMessage_one": "Open this object?",
+      "openMessage_other": "Open these {{count}} objects?",
+      "pasteMessage_one": "Paste this object as:",
+      "pasteMessage_other": "Paste these {{count}} objects as:",
+      "pasteReport": "Pasted: {{done}} of {{total}}.\n\nNot pasted:\n{{list}}"
+    },
     "copyTitle": "Copy object",
     "copyLabel": "Name of the copy",
     "copyDefault": "Copy of {{name}}"
@@ -590,10 +669,8 @@
     "maximize": "Maximize",
     "restore": "Restore",
     "switch": "Switch Windows",
-    "sizeToFit": "Size to Fit Form",
     "cascade": "Cascade",
-    "tile": "Tile",
-    "none": "No open window"
+    "tile": "Tile"
   },
   "tabs": {
     "close": "Close “{{name}}” ({{kind}})",
@@ -621,6 +698,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "A script is saving its changes: your change waits until it ends.",
     "ready": "Ready",
     "views": "Views",
     "mode": {
@@ -631,6 +709,27 @@
       "layout": "Layout View",
       "state": "Report View",
       "sql": "SQL View"
+    }
+  },
+  "update": {
+    "question": "Be told when a new version of BaseCraft is available?",
+    "explain": "BaseCraft will look at the public list of versions on GitHub, once a day at most. Nothing about you or your databases is sent; GitHub sees your IP address, as with any web page.",
+    "yes": "Yes",
+    "no": "No",
+    "available": "BaseCraft {{version}} is available.",
+    "importantWhy": "This version contains an important fix (data or security).",
+    "whatsNew": "What's new",
+    "later": "Later",
+    "skip": "Skip this version",
+    "options": {
+      "title": "New versions",
+      "on": "Tell me when a new version of BaseCraft is available",
+      "last": "Last check: {{date}}",
+      "never": "never",
+      "checkNow": "Check now",
+      "checking": "Checking…",
+      "failed": "The check failed (no connection, or GitHub did not answer).",
+      "upToDate": "BaseCraft is up to date."
     }
   },
   "banner": {
@@ -672,11 +771,18 @@
       "ignore": "Ignore"
     },
     "error": {
+      "repairInUse": "The database is open in another window or by another user ({{name}}): close it there, then repair it.",
+      "notDatabase": "This file is not a database: there is nothing to repair.",
       "badLanguageFile_name": "The name of a language file is its language code, for example uz.json for Uzbek.",
       "badLanguageFile_builtIn": "BaseCraft already has this language.",
       "badLanguageFile_content": "This file is damaged or holds no translation BaseCraft can use. Nothing was added.",
       "busy": "The data file is busy on another workstation. Try again in a moment.",
-      "fileDamaged": "The data file could not be read correctly. Try again; if it happens again, have the share checked (opportunistic locks off) or run Compact and Repair from a workstation that has it open alone.",
+      "diskFull": "The disk is full: the change was not saved. Free some space, then try again.",
+      "fileDamaged": "The database file is damaged: some of its pages cannot be read. Restore a backup copy of the database. If the file is on a network share, also have the share checked (opportunistic locks off).",
+      "repairNoSpace": "There is not enough free space to repair this database: about {{name}} MB are needed and {{detail}} MB are free. Free some space and try again.",
+      "repairFailed": "The database could not be repaired: its content could not be read back reliably. The damaged file was not changed.",
+      "runtimeSource": "This is a runtime database (.basecraftr): its design is closed and its objects cannot be copied.",
+      "sameBase": "This is the open database itself: choose another one.",
       "dataFileInUse": "The structure cannot be changed: the data file is in use by {{detail}}. Ask them to close it, then try again.",
       "notBasecraft": "This file is not a BaseCraft database.",
       "newerMajor": "This database was created by a newer version of BaseCraft. Update BaseCraft to open it.",
@@ -690,6 +796,11 @@
       "webRefused_sql": "The web version does not run SQL text: use a saved query.",
       "webRefused_tooMany": "Too many rows in one call (at most 1000).",
       "cannotOpen": "This file cannot be opened.",
+      "fileMissing": "The file “{{name}}” was not found. It may have been moved, renamed or deleted. Use Open to look for it, or remove it from the list of recent files (the ✕ next to it).",
+      "fileInUse": "The file “{{name}}” cannot be read now: another window or program is using it. Close it there, then try again.",
+      "pathTooLong": "The path of this file is too long for Windows (260 characters at most, and SQLite adds a few for its own files). Move the file to a shorter path, closer to the root of a drive, then open it again.",
+      "fileDenied": "Access to the file “{{name}}” was refused: you are not allowed to read it. Check its permissions, or ask whoever manages it.",
+      "damaged": "The file “{{name}}” is damaged or incomplete (a copy cut short, for instance): BaseCraft cannot read it. Restore a backup copy, or open an earlier copy of the database.",
       "exists": "A file with this name already exists.",
       "invalidArgument": "The request is not valid.",
       "readOnly": "The database is open read-only.",
@@ -721,6 +832,37 @@
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "The argument “{{name}}” is required.",
+      "recordDeleted": "The record has been deleted.",
+      "updateWithoutEdit": "Update or CancelUpdate without AddNew or Edit: call edit() or add_new() first.",
+      "editOpen": "An edit is open: finish it with update() or cancel_update() first.",
+      "badBookmark": "Not a valid bookmark: the record is gone.",
+      "recordsetClosed": "The recordset is closed.",
+      "readOnlyType": "A {{detail}} recordset cannot be changed: open it as a dynaset or a table.",
+      "forwardOnly": "A forward-only recordset only moves forward.",
+      "tableNeedsTable": "A table-type recordset opens a table, not a query.",
+      "noSource": "This recordset was not opened from a table or a query: it has no source to filter, sort or clone.",
+      "noIndex": "“{{detail}}” is not an index of this table.",
+      "seekNeedsIndex": "Seek needs a table-type recordset with its index set.",
+      "seekArgs": "Seek takes one value for each of the first fields of an ascending index.",
+      "badParameters": "The parameters are a dict of name: value.",
+      "unsupportedStatement": "This statement cannot be run here: {{detail}}.",
+      "transactionLost": "The transaction was rolled back (its time was up, or the work it ran in was cancelled): nothing more is written until the script calls rollback() or ends.",
+      "linkedNoTransaction": "This table is in a linked file or a server: a transaction cannot undo writes there.",
+      "transactionDepth": "Transactions can be nested up to {{detail}} levels.",
+      "transactionOpen": "A transaction was still open when the script ended: it was rolled back.",
+      "readOnly_control": "“{{detail}}” is a calculated control (its value comes from an expression) or a label: it cannot be written.",
+      "readOnly_calculated": "“{{detail}}” is a calculated field: its value comes from an expression and cannot be written.",
+      "readOnly_readOnly": "“{{detail}}” cannot be written: the form's records are read-only (editing not allowed, a query that cannot be updated, or a database opened read-only).",
+      "readOnly_autoNumber": "“{{detail}}” is an AutoNumber field: its value is given by the database.",
+      "readOnly_busy": "“{{detail}}” cannot be written just now: the form is moving to another record. Try again.",
+      "badArgument_choice": "Invalid argument ({{first}}). The known values are: {{list}}.",
+      "noTransaction": "Commit or rollback without a transaction begun (begin_trans comes first).",
+      "transactionTooLong": "The transaction was rolled back: it stayed open for more than {{detail}} seconds, and the database file is locked for other users while it is.",
+      "transactionWait": "A script's transaction is still open: your change waited more than {{detail}} seconds for it and was not made. Try again when the script ends.",
+      "pythonRestarted": "Python was restarted: the script was stopped.",
+      "noRecords": "There is no record to read here.",
+      "tooManyRows": "Too many rows for this operation (the limit is {{detail}}).",
+      "multiNoKey": "This record has no key to follow: save it first.",
       "noSuchDocmd": "docmd.{{name}} does not exist.",
       "refusedDocmd": "docmd.{{name}} is not available in Python: use {{detail}}.",
       "corruptObject": "This object's definition cannot be read.",
@@ -739,7 +881,13 @@
       "newOverOpen": "A new database cannot replace the open database. Choose another name or folder.",
       "copyCorrupt": "The copy of the database failed the integrity check: it was deleted. The original file was not changed.",
       "copyFailed": "Copying the database failed; the original file was not changed. ({{detail}})",
+      "copyFailed_ENOENT": "The folder does not exist. Create it, or choose another folder. The original file was not changed.",
+      "copyFailed_ENAMETOOLONG": "The path is too long (260 characters at most on Windows). Choose a shorter folder or file name. The original file was not changed.",
+      "copyFailed_EBUSY": "The file is in use by another window or program, or you are not allowed to change it. Close the other windows that have this database open, then try again. The original file was not changed.",
+      "copyFailed_ENOSPC": "The disk is full. Free some space, or choose another disk. The original file was not changed.",
+      "copyFailed_CORRUPT": "The database file is damaged: some pages cannot be read. Restore a backup copy of the database. The original file was not changed.",
       "targetInUse": "This file is open by another user or another BaseCraft window: it cannot be replaced. Choose another name.",
+      "targetInUse_copy": "The database is open in another window or by another user: close it there, then try again.",
       "reopenFailed": "The database was compacted but could not be reopened; it was closed. Open it again (a backup was made before compacting). ({{detail}})",
       "linkedTable": "The structure of a linked table cannot be changed. Open the database that holds it to change it.",
       "linkUnavailable_missingFile": "The linked table's file cannot be found: {{detail}}. Give its new location in the Linked Table Manager.",
@@ -747,8 +895,17 @@
       "linkUnavailable_needsMigration": "The linked file {{detail}} was saved by an earlier version of BaseCraft. Open it once with BaseCraft to upgrade it.",
       "linkUnavailable_newerMajor": "The linked file {{detail}} was created by a newer version of BaseCraft.",
       "linkUnavailable_cannotOpen": "The linked file {{detail}} cannot be opened.",
+      "linkUnavailable_fileEmpty": "The file {{detail}} is empty (0 bytes). It was probably not saved completely: restore it from a copy.",
+      "linkUnavailable_fileNotAccess": "The file {{detail}} is not a Microsoft Access database.",
+      "linkUnavailable_fileNewer": "The file {{detail}} was saved in an Access format newer than this version of BaseCraft reads.",
+      "linkUnavailable_fileTruncated": "The file {{detail}} is incomplete: it is shorter than the database it holds (a copy that did not finish, or an interrupted download). Copy it again.",
+      "linkUnavailable_fileDamaged": "The file {{detail}} is damaged: some of its pages cannot be read. Repair it with Access (Compact and Repair) or restore a copy.",
+      "linkUnavailable_fileProtectionHeavy": "The file {{detail}} asks for an unusually long computation before its password can be tried, and BaseCraft will not run it. Open it with Access, or ask who sent it for a copy.",
+      "linkUnavailable_fileInUse": "The file {{detail}} is in use: Microsoft Access or another program holds it open exclusively. Close it there, then try again.",
+      "linkUnavailable_fileDenied": "You have no right to read the file {{detail}}.",
       "linkUnavailable_unsupportedKind": "This version of BaseCraft cannot open this source: {{detail}}.",
       "linkUnavailable_readOnly": "The linked file {{detail}} is open by another user or another BaseCraft window: its linked tables stay read-only.",
+      "linkUnavailable_structureChanged": "The structure of the linked table “{{detail}}” changed in its file. Refresh the link in the Linked Table Manager.",
       "linkUnavailable_self": "{{detail}} is the open database: a database cannot be linked to itself.",
       "linkUnavailable_needsPassword": "This Access database is password-protected: {{detail}}",
       "linkUnavailable_contentDisabled": "The linked file {{detail}} is on another computer. Click \"Enable Content\" in the security bar to open it.",
@@ -765,6 +922,9 @@
       "serverNotSupported_makeTable": "Make-Table queries do not run on a {{detail}} source: create the table on the server, then fill it with an Append query.",
       "serverNotSupported_appendAutoNumber": "An append query cannot supply the AutoNumber values of a table on a server ({{detail}}). Remove that field from the query: the server numbers the new records.",
       "serverNotSupported_joinSave": "Data entry through a multi-table query is not possible on a {{detail}} source yet.",
+      "serverNotSupported_updateJoin": "An UPDATE through a join that reaches the same record of a {{detail}} table with different values is not run on the server yet: it would write a wrong total.",
+      "serverNotSupported_updateTwoFiles": "This query changes tables of two different database files at once; run one query for each file.",
+      "serverNotSupported_noKey": "The server table {{detail}} has no primary key: its rows cannot be updated or deleted from another source.",
       "serverNotSupported_crosstab": "Crosstab queries do not run on a {{detail}} source yet.",
       "serverNotSupported_passThrough": "Pass-through queries are not available on a {{detail}} source.",
       "serverNotSupported_topPercent": "TOP … PERCENT is not supported on a {{detail}} source yet.",
@@ -777,10 +937,15 @@
       "serverError_connection": "The connection to the server was lost while saving; it is not known whether the save went through. Refresh (Home › Refresh) before trying again.",
       "serverError_notWritten": "The server did not save the record in “{{detail}}”: a trigger, rule or security policy on the table ignored it.",
       "serverError": "The server refused the operation: {{detail}}",
+      "invalidQuery_unknownFunction": "This query is not valid: the function {{name}} does not exist.",
       "invalidQuery_subqueryRows": "A subquery returns more than one record where a single value is expected.",
       "invalidQuery_tooComplex": "This query is too complex (too many tables, columns or nesting levels).",
       "invalidQuery_storedQuery": "The query \"{{detail}}\" cannot be read: its SQL is not valid.",
       "invalidQuery_badCrosstab": "Invalid crosstab query: TRANSFORM, a plain SELECT with GROUP BY, then PIVOT.",
+      "queryBind_orderPosition": "The database engine does not recognize “{{detail}}” as a valid field name or expression.",
+      "queryBind_deleteTable": "Specify the table containing the records you want to delete: write Table.* after DELETE.",
+      "queryBind_notUpdatableQuery": "The operation must use a query that can be updated: \"{{detail}}\" is a totals, DISTINCT or UNION query.",
+      "queryBind_joinExpression": "This UPDATE joins its tables in a way the engine does not support: write the nested joins as (A INNER JOIN B) LEFT JOIN C, or reorder them.",
       "queryBind_unknownSource": "The table or query \"{{detail}}\" does not exist: it may have been renamed or deleted.",
       "queryBind_ambiguousField": "The name \"{{detail}}\" can refer to more than one field or source: name the table, for example [Table].[Field].",
       "queryBind_circular": "These queries call each other in a loop: {{detail}}.",
@@ -801,11 +966,27 @@
       "queryBind_tooManyColumns": "This crosstab query would give {{detail}} columns: 255 at most, 254 of them column headings. Restrict the data or fix the column headings (IN).",
       "queryBind_crosstabAsSource": "The crosstab query \"{{detail}}\" cannot be the source of another query or of a lookup list.",
       "queryBind_passThroughAsSource": "The pass-through query “{{detail}}” cannot be the source of another query or of a list. Put the filter or the grouping in its SQL text.",
-      "queryBind_mixedSources": "A query covers a single data source: “{{detail}}” does not come from the same source as the query's other tables.",
+      "queryBind_mixedSources": "This kind of query cannot mix “{{detail}}”, a server table, with another data source: use a Select or Append query, or put the data in one source.",
+      "queryBind_serverTooLarge": "Too many rows would be read from the server table {{detail}} for a query that mixes data sources. Add a criterion that sends fewer rows.",
+      "queryBind_tooManySources": "A query can read at most {{detail}} linked data sources besides this database.",
+      "queryBind_multiWhere": "The multivalued field “{{detail}}” cannot be used in WHERE or HAVING: write {{detail}}.Value to compare its values.",
+      "queryBind_multiOrder": "The multivalued field “{{detail}}” cannot be sorted: select {{detail}}.Value too, and sort by {{detail}}.Value.",
+      "queryBind_multiGroup": "The multivalued field “{{detail}}” cannot be grouped or used in a total: group by {{detail}}.Value.",
+      "queryBind_multiDistinct": "DISTINCT cannot be used with the multivalued field “{{detail}}”: select {{detail}}.Value instead.",
+      "queryBind_multiUnion": "The multivalued field “{{detail}}” cannot be used in a UNION query: select {{detail}}.Value instead.",
+      "queryBind_multiInto": "The multivalued field “{{detail}}” cannot be used in SELECT INTO or in INSERT INTO … SELECT: select {{detail}}.Value instead.",
+      "queryBind_multiExpression": "The multivalued field “{{detail}}” is not valid in an expression: write {{detail}}.Value for one of its values.",
+      "queryBind_multiAction": "An UPDATE, DELETE or INSERT query cannot name the multivalued field {{detail}}: its values are the rows of the table in brackets, which a query changes like any table.",
+      "queryBind_multiStar": "INSERT INTO … SELECT * cannot be used when the source table has the multivalued field “{{detail}}”: name the columns instead.",
       "fontMissing": "An embedded font could not be loaded: the report was neither printed nor exported.",
       "printFailed": "Printing failed.",
       "writeFailed": "The file could not be saved to this location.",
       "invalidFilter": "This filter criteria cannot be applied: it is invalid or names an unknown field.",
+      "invalidFileName": "This file name cannot be used: it holds a character Windows does not allow in a name (: < > \" | ? *), ends with a dot or a space, or is a name Windows keeps for itself (CON, PRN, AUX, NUL, COM1, LPT1…).",
+      "writeShare": "A file cannot be written without a dialog through an administrative share (such as C$) or through a share of this computer. Use the local path of the folder, or a share of another computer.",
+      "dbtExists": "The memo file “{{detail}}” already exists beside this file and is not part of a dBASE file that is being replaced. Choose another file name, or move or rename that file first.",
+      "tooManyColumns": "This sheet has {{detail}} columns, and a table holds at most {{name}} fields. Delete columns in the source, then import it again.",
+      "tooManyFileColumns": "This file or table has {{detail}} columns, and an import or a link takes {{name}} fields at most. Delete columns in the source, then try again.",
       "tooManyFilters": "A filter applies to at most 20 fields.",
       "unsupportedValue": "Cannot filter on this value: it is binary data, stored by another tool.",
       "notFound_unknownSource": "The table or query '{{detail}}' does not exist: it may have been renamed or deleted.",
@@ -835,6 +1016,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "“{{name}}” cannot be found: no form, report, table or query has this name.", "recursive": "“{{name}}” contains this object: it is not drawn again.", "unreadable": "“{{name}}” cannot be read." },
     "newTableName": "Table{{n}}",
     "defaultIdName": "ID",
     "grid": "Table fields",
@@ -860,6 +1042,30 @@
     "lossyTitle": "Data loss",
     "lossy_one": "{{count}} row has a value that this design change will lose or alter. Continue?",
     "lossy": "{{count}} rows have values that this design change will lose or alter. Continue?",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "For example:",
+    "lossyItem": "{{field}}, record {{row}}: “{{from}}” → {{to}}",
+    "lossyEmpty": "(empty)",
+    "convertErrorsDone": "Values lost or altered: {{count}}. They are listed in the table “{{table}}”.",
+    "textKeyTitle": "Text keys",
+    "textKeyCollisions": "These values are the same key as Access reads them (case, accents such as É and é, spaces at the end, ß and ss are not told apart):\n{{list}}\nUntil they are corrected, this key compares texts exactly. When they are, the rule comes back by itself at the next design save or Compact and Repair.",
+    "keyCollision": "The key cannot be created: these values are the same key as Access reads them (case, accents such as É and é, spaces at the end, ß and ss are not told apart):\n{{list}}\nCorrect them first.",
+    "convert": {
+      "table": "Convert Errors",
+      "error": "Error",
+      "field": "Field",
+      "row": "Record",
+      "value": "Value",
+      "why": {
+        "unreadable": "Type conversion failure",
+        "range": "Value out of range",
+        "rounded": "Value rounded",
+        "cut": "Value cut",
+        "yesNo": "Value changed to Yes or No",
+        "zeroLength": "Empty text not allowed",
+        "format": "Formatting lost"
+      }
+    },
     "required_one": "{{count}} row has no valid value for “{{field}}”.",
     "required": "{{count}} rows have no valid value for “{{field}}”.",
     "duplicate": "The field “{{field}}” contains duplicate values: it cannot be indexed without duplicates or be the primary key.",
@@ -890,6 +1096,10 @@
     "tableErrors": "Table properties: {{message}}",
     "tableProperties": "Table Properties",
     "tableDescription": "Description",
+    "tableOrderBy": "Order By",
+    "tableFilter": "Filter",
+    "tableOrderByOnLoad": "Order By On Load",
+    "tableFilterOnLoad": "Filter On Load",
     "section": {
       "formHeader": "Form Header",
       "detail": "Detail",
@@ -970,16 +1180,31 @@
       "remove": "Delete",
       "add": "New Rule",
       "invalid": "Rule {{n}}: the expression cannot be read.",
+      "incomplete": "Rule {{n}}: fill in the value.",
+      "bar": {
+        "shortest": "Shortest bar",
+        "longest": "Longest bar",
+        "only": "Show bar only",
+        "color": "Bar colour",
+        "limit": { "auto": "Automatic", "number": "Number", "percent": "Percent" }
+      },
       "noColor": "No colour",
-"needOne": "Select exactly one text box or combo box to set its conditional formatting.",
+      "enabled": "Enabled",
+      "moveUp": "Move Up",
+      "moveDown": "Move Down",
+      "multiple": "Several controls are selected: the rules shown are those of {{name}}; OK replaces the rules of all of them.",
+      "needOne": "Select text boxes or combo boxes to set their conditional formatting.",
       "op": {
         "between": "Field value is between",
+        "notBetween": "Field value is not between",
         "equal": "Field value is equal to",
         "notEqual": "Field value is not equal to",
         "greater": "Field value is greater than",
         "less": "Field value is less than",
         "greaterEqual": "Field value is greater than or equal to",
         "lessEqual": "Field value is less than or equal to",
+        "hasFocus": "Field has focus",
+        "dataBar": "Compare to other records",
         "expression": "Expression is"
       }
     }
@@ -1093,11 +1318,14 @@
     "nameDuplicate": "Another field already has this name.",
     "noFields": "The table must have at least one field.",
     "autoNumberMultiple": "A table can have only one AutoNumber field.",
+    "tooManyFields": "A table can have at most 1,999 fields.",
+    "tableDamaged": "its definition cannot be read: the file looks damaged",
     "autoNumberNotPrimaryKey": "An AutoNumber field must be the table's only primary key.",
     "shortTextSize": "The size of a Short Text field is a whole number from 1 to 255.",
     "decimalPrecision": "The precision of a Decimal is a whole number from 1 to 28, and its scale a whole number from 0 to the precision.",
     "reservedFieldName": "The field names rowid, oid and _rowid_ are reserved.",
     "invalidExpression": "the {{prop}} expression is invalid or refers to another field.",
+    "domainFunction": "Undefined function “{{name}}” in the validation expression, default value or calculated field.",
     "invalidMask": "the input mask is invalid.",
     "nameTooLong": "A name has at most 64 characters.",
     "validationTextSize": "the validation text has at most 255 characters.",
@@ -1105,6 +1333,7 @@
   },
   "fieldError": {
     "invalidNumber": "This is not a valid number.",
+    "invalidYesNo": "This is not a valid Yes/No value.",
     "outOfRange": "The value is out of range for this field.",
     "invalidDate": "This is not a valid date.",
     "tooLong": "The text is too long for this field.",
@@ -1121,7 +1350,9 @@
     "related_unnamed": "This record has related records: its key cannot be changed.",
     "tableRuleError": "The validation rule of the table “{{table}}” could not be computed.",
     "tableRule": "One or more values are prohibited by the validation rule “{{rule}}” set for “{{table}}”.",
-    "tableRule_short": "One or more values are prohibited by the validation rule set for “{{table}}”."
+    "tableRule_short": "One or more values are prohibited by the validation rule set for “{{table}}”.",
+    "macroRunaway": "A data macro of the table “{{table}}” ran for too long and was stopped. Nothing was written.",
+    "macroFail": {"limit":"A resource limit was reached for data macros. This can be caused by a data macro that calls itself recursively. Use Updated(<Field>) to find out which fields changed in a record, to avoid recursive calls.","notInEvent":"The action cannot run in this event.","queryNotFound":"The data macro could not run a query because a name was not found.","cannotModify":"The data macro cannot change this record now."}
   },
   "datasheet": {
     "more": { "rowHeight": "Row Height…", "columnWidth": "Field Width…", "rowHeightLabel": "Row height (points):", "columnWidthLabel": "Column width:", "standardHeight": "Standard height", "standardWidth": "Standard width", "bestFit": "Best Fit", "hide": "Hide Fields", "unhide": "Unhide Fields…", "freeze": "Freeze Fields", "unfreeze": "Unfreeze All Fields", "unhideTitle": "Unhide Columns" },
@@ -1146,8 +1377,64 @@
     "spellDone": "The spelling check is complete.",
     "spellUnavailable": "No spelling dictionary is available for the interface language. It is downloaded the first time, which needs an Internet connection.",
     "pasteOneRow": "Pasting is limited to one row at a time.",
+    "paste": {
+      "about_one": "You are about to paste {{count}} record.",
+      "about_other": "You are about to paste {{count}} records.",
+      "summary": "Records pasted: {{count}}. Records refused: {{failed}}. The rows below could not be pasted.",
+      "errorsTitle": "Paste Errors",
+      "colRow": "Row",
+      "colField": "Field",
+      "colReason": "Reason",
+      "nothing": "None of the pasted values can be written to the fields here.",
+      "noRecord": "This record cannot be changed here (it has no key record).",
+      "deleted": "The record was deleted by another user.",
+      "changed": "The record was changed by another user.",
+      "progress": "Pasting… {{done}} of {{total}}",
+      "webLimit": "A paste in the browser is limited to {{count}} records at a time: the server is asked for each record. Nothing was pasted.",
+      "undoTitle": "Undo Paste",
+      "undoSummary": "Records put back: {{count}}. Records left as they are: {{failed}}. They were changed or deleted since the paste (record reference in the first column):",
+      "undoRefused": "The record refuses the old values.",
+      "undoGone": "Deleted since the paste.",
+      "undoEdited": "Changed since the paste.",
+      "ignored": "This column cannot be written (AutoNumber, calculated, attachment or multivalued): the pasted values were not used."
+    },
     "discardTitle": "Cannot save the record",
     "saveTableLayout": "Do you want to save changes to the layout of table '{{name}}'?",
+    "clickToAdd": "Click to Add",
+    "clickToAddLookup": "Lookup & Relationship",
+    "clickToAddValue": "Type the value for the new field (its type is guessed from it)",
+    "clickToAddPaste": "Paste as Fields",
+    "filterForm": {
+      "title": "Filter by Form",
+      "advancedTitle": "Advanced Filter/Sort",
+      "lookFor": "Look for",
+      "or": "Or",
+      "apply": "Apply Filter",
+      "clearGrid": "Clear Grid",
+      "deleteTab": "Delete Tab",
+      "subTooMany": "More than {{count}} records of the subform “{{name}}” match: narrow its criteria.",
+      "tabName": "{{source}}: Filter{{n}}",
+      "subLink": "The subform “{{name}}” is linked by more than one field: its criteria cannot filter this form.",
+      "loadFromQuery": "Load from Query",
+      "closeView": "Close",
+      "loadRefused": "The query “{{name}}” has no filter this grid can hold (totals, joins or another source).",
+      "badGrid": "A criterion of the grid cannot be read: correct it first.",
+      "noQueries": "No query on this source can be loaded.",
+      "saveAsQuery": "Save as Query",
+      "field": "Field",
+      "sort": "Sort",
+      "sortAsc": "Ascending",
+      "sortDesc": "Descending",
+      "criteria": "Criteria",
+      "badCriterion": "The criterion of “{{field}}” cannot be read: {{message}}",
+      "noSource": "This source has no name to build a query on.",
+      "menu": {
+        "byForm": "Filter by Form",
+        "applyFilter": "Apply Filter/Sort",
+        "advanced": "Advanced Filter/Sort...",
+        "saveAsQuery": "Save as Query..."
+      }
+    },
     "saveQueryLayout": "Do you want to save changes to the layout of query '{{name}}'?",
     "discard": "The record being edited in “{{name}}” cannot be saved. Discard the changes?",
     "shapeChanged": "The structure of “{{name}}” has changed: the record being edited cannot be saved and is discarded.",
@@ -1162,6 +1449,7 @@
       "next": "Next record",
       "last": "Last record",
       "new": "New record",
+      "newHint": "New",
       "current": "Current record number",
       "of": "of",
       "position": "Record {{current}} of {{count}}",
@@ -1298,7 +1586,9 @@
       "date": "Date and time",
       "logic": "Logic",
       "conversion": "Conversion",
-      "aggregate": "Aggregate"
+      "finance": "Finance",
+      "aggregate": "Aggregate",
+      "domain": "Domain aggregate"
     },
     "error": {
       "unexpectedToken": "Unexpected item in the expression.",
@@ -1308,6 +1598,7 @@
       "badDate": "Invalid date between # signs.",
       "badNumber": "Invalid number.",
       "unknownFunction": "Unknown function.",
+      "unknownFunctionNamed": "Unknown function: {{name}}.",
       "pythonNotAllowed": "The Python function {{name}} cannot be used here: queries, filters and table rules are computed by the data engine.",
       "contentDisabled": "Python code is blocked until the content is enabled.",
       "pythonError": "Python error: {{detail}}",
@@ -1393,7 +1684,70 @@
       "StDev": "Returns the standard deviation of the values in the group (sample).",
       "StDevP": "Returns the standard deviation of the values in the group (population).",
       "Var": "Returns the variance of the values in the group (sample).",
-      "VarP": "Returns the variance of the values in the group (population)."
+      "VarP": "Returns the variance of the values in the group (population).",
+      "DLookup": "Returns the value of a field from the first record of a table or query that meets the criterion.",
+      "DCount": "Counts the records of a table or query that meet the criterion.",
+      "DSum": "Returns the sum of the values of a field over a table or query, for the records that meet the criterion.",
+      "DAvg": "Returns the average of the values of a field over a table or query, for the records that meet the criterion.",
+      "DMin": "Returns the smallest value of a field over a table or query, for the records that meet the criterion.",
+      "DMax": "Returns the largest value of a field over a table or query, for the records that meet the criterion.",
+      "DFirst": "Returns the value of a field from the first record of a table or query that meets the criterion.",
+      "DLast": "Returns the value of a field from the last record of a table or query that meets the criterion.",
+      "DStDev": "Returns the standard deviation (sample) of the values of a field over a table or query, for the records that meet the criterion.",
+      "DStDevP": "Returns the standard deviation (population) of the values of a field over a table or query, for the records that meet the criterion.",
+      "DVar": "Returns the variance (sample) of the values of a field over a table or query, for the records that meet the criterion.",
+      "DVarP": "Returns the variance (population) of the values of a field over a table or query, for the records that meet the criterion.",
+      "IsEmpty": "Tells whether the value is Empty (no value given).",
+      "IsError": "Tells whether the value is an error value.",
+      "IsMissing": "Tells whether an optional argument was left out.",
+      "IsObject": "Tells whether the value is an object.",
+      "Switch": "Returns the value that goes with the first true condition, or Null if none is true.",
+      "Choose": "Returns the item at the given position in a list of choices, or Null if there is none there.",
+      "InStrRev": "Returns the position of one text inside another, searching from the end.",
+      "StrReverse": "Reverses the characters of a text.",
+      "StrConv": "Converts a text to upper case, lower case or proper case (the first letter of each word in capitals).",
+      "Chr": "Returns the character of a code (0 to 255).",
+      "ChrW": "Returns the Unicode character of a code.",
+      "Asc": "Returns the code of the first character of a text.",
+      "AscB": "Returns the first byte of a text.",
+      "AscW": "Returns the Unicode code of the first character of a text.",
+      "Hex": "Returns a number written in hexadecimal.",
+      "Oct": "Returns a number written in octal.",
+      "LenB": "Returns the number of bytes a text takes.",
+      "Partition": "Tells in which range of a series a number falls, as a text such as \" 10: 19\".",
+      "FormatNumber": "Formats a number with a fixed number of decimals.",
+      "FormatCurrency": "Formats a number as an amount of money.",
+      "FormatPercent": "Formats a number as a percentage (multiplied by 100, with a % sign).",
+      "FormatDateTime": "Formats a date or a time in one of the region's standard forms (general, long date, short date, long time, short time).",
+      "Exp": "Returns e raised to a power.",
+      "Log": "Returns the natural logarithm of a number.",
+      "Sin": "Returns the sine of an angle in radians.",
+      "Cos": "Returns the cosine of an angle in radians.",
+      "Tan": "Returns the tangent of an angle in radians.",
+      "Atn": "Returns the arctangent of a number, as an angle in radians.",
+      "Rnd": "Returns a random number between 0 and 1.",
+      "CSng": "Converts a value to a single-precision number.",
+      "CByte": "Converts a value to a byte (0 to 255).",
+      "CVar": "Converts a value to a Variant.",
+      "TypeName": "Returns the name of the type of a value (Long, Double, String, Date, Null...).",
+      "RGB": "Returns a color number from its red, green and blue parts (0 to 255).",
+      "QBColor": "Returns the color number of one of the 16 QuickBasic colors (0 to 15).",
+      "VarType": "Returns a number telling the type of a value (3 Long, 5 Double, 8 String, 7 Date, 1 Null...).",
+      "DateValue": "Returns the date part of a text that is a date.",
+      "TimeValue": "Returns the time part of a text that is a time.",
+      "Timer": "Returns the number of seconds since midnight.",
+      "MonthName": "Returns the name of a month (1 to 12), in full or abbreviated.",
+      "WeekdayName": "Returns the name of a day of the week, in full or abbreviated.",
+      "Pmt": "Returns the payment of a loan or an annuity at a constant rate.",
+      "IPmt": "Returns the interest part of a payment of a loan or an annuity.",
+      "PPmt": "Returns the principal part of a payment of a loan or an annuity.",
+      "NPer": "Returns the number of periods of a loan or an annuity.",
+      "Rate": "Returns the interest rate per period of a loan or an annuity.",
+      "FV": "Returns the future value of an annuity at a constant rate.",
+      "PV": "Returns the present value of an annuity at a constant rate.",
+      "SLN": "Returns the straight-line depreciation of an asset for one period.",
+      "SYD": "Returns the sum-of-years' digits depreciation of an asset for a period.",
+      "DDB": "Returns the declining-balance depreciation of an asset for a period."
     },
     "args": {
       "IIf": [
@@ -1449,11 +1803,17 @@
         "start",
         "string1",
         "string2"
+,
+        "compare"
       ],
       "Replace": [
         "expression",
         "find",
         "replace"
+,
+        "start",
+        "count",
+        "compare"
       ],
       "Space": [
         "number"
@@ -1470,6 +1830,9 @@
       "Format": [
         "expr",
         "format"
+,
+        "firstdayofweek",
+        "firstweekofyear"
       ],
       "Round": [
         "number",
@@ -1551,10 +1914,16 @@
         "interval",
         "date1",
         "date2"
+,
+        "firstdayofweek",
+        "firstweekofyear"
       ],
       "DatePart": [
         "interval",
         "date"
+,
+        "firstdayofweek",
+        "firstweekofyear"
       ],
       "DateSerial": [
         "year",
@@ -1598,6 +1967,288 @@
       ],
       "VarP": [
         "expr"
+      ],
+      "DLookup": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DCount": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DSum": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DAvg": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DMin": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DMax": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DFirst": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DLast": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DStDev": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DStDevP": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DVar": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "DVarP": [
+        "expr",
+        "domain",
+        "criteria"
+      ],
+      "IsEmpty": [
+        "value"
+      ],
+      "IsError": [
+        "value"
+      ],
+      "IsMissing": [
+        "argument"
+      ],
+      "IsObject": [
+        "value"
+      ],
+      "Switch": [
+        "condition",
+        "value",
+        "condition",
+        "value"
+      ],
+      "Choose": [
+        "index",
+        "choice",
+        "choice"
+      ],
+      "InStrRev": [
+        "string",
+        "find",
+        "start",
+        "compare"
+      ],
+      "StrReverse": [
+        "string"
+      ],
+      "StrConv": [
+        "string",
+        "conversion",
+        "locale"
+      ],
+      "Chr": [
+        "code"
+      ],
+      "ChrW": [
+        "code"
+      ],
+      "Asc": [
+        "string"
+      ],
+      "AscB": [
+        "string"
+      ],
+      "AscW": [
+        "string"
+      ],
+      "Hex": [
+        "number"
+      ],
+      "Oct": [
+        "number"
+      ],
+      "LenB": [
+        "string"
+      ],
+      "Partition": [
+        "number",
+        "start",
+        "stop",
+        "interval"
+      ],
+      "FormatNumber": [
+        "expr",
+        "numdecimalplaces",
+        "leadingdigit",
+        "parens",
+        "group"
+      ],
+      "FormatCurrency": [
+        "expr",
+        "numdecimalplaces",
+        "leadingdigit",
+        "parens",
+        "group"
+      ],
+      "FormatPercent": [
+        "expr",
+        "numdecimalplaces",
+        "leadingdigit",
+        "parens",
+        "group"
+      ],
+      "FormatDateTime": [
+        "date",
+        "format"
+      ],
+      "Exp": [
+        "number"
+      ],
+      "Log": [
+        "number"
+      ],
+      "Sin": [
+        "number"
+      ],
+      "Cos": [
+        "number"
+      ],
+      "Tan": [
+        "number"
+      ],
+      "Atn": [
+        "number"
+      ],
+      "Rnd": [
+        "number"
+      ],
+      "CSng": [
+        "expr"
+      ],
+      "CByte": [
+        "expr"
+      ],
+      "CVar": [
+        "expr"
+      ],
+      "TypeName": [
+        "value"
+      ],
+      "RGB": [
+        "red",
+        "green",
+        "blue"
+      ],
+      "QBColor": [
+        "color"
+      ],
+      "VarType": [
+        "value"
+      ],
+      "DateValue": [
+        "date"
+      ],
+      "TimeValue": [
+        "time"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "month",
+        "abbreviate"
+      ],
+      "WeekdayName": [
+        "weekday",
+        "abbreviate",
+        "firstdayofweek"
+      ],
+      "Pmt": [
+        "rate",
+        "nper",
+        "pv",
+        "fv",
+        "type"
+      ],
+      "IPmt": [
+        "rate",
+        "per",
+        "nper",
+        "pv",
+        "fv",
+        "type"
+      ],
+      "PPmt": [
+        "rate",
+        "per",
+        "nper",
+        "pv",
+        "fv",
+        "type"
+      ],
+      "NPer": [
+        "rate",
+        "pmt",
+        "pv",
+        "fv",
+        "type"
+      ],
+      "Rate": [
+        "nper",
+        "pmt",
+        "pv",
+        "fv",
+        "type",
+        "guess"
+      ],
+      "FV": [
+        "rate",
+        "nper",
+        "pmt",
+        "pv",
+        "type"
+      ],
+      "PV": [
+        "rate",
+        "nper",
+        "pmt",
+        "fv",
+        "type"
+      ],
+      "SLN": [
+        "cost",
+        "salvage",
+        "life"
+      ],
+      "SYD": [
+        "cost",
+        "salvage",
+        "life",
+        "period"
+      ],
+      "DDB": [
+        "cost",
+        "salvage",
+        "life",
+        "period",
+        "factor"
       ]
     }
   },
@@ -1703,6 +2354,8 @@
       "errors_one": "{{count}} error: details are in table {{table}}.",
       "errors": "{{count}} errors: details are in table {{table}}.",
       "noErrors": "No errors.",
+      "changed": "Values left empty or cut: {{count}}.",
+      "read": "Rows read: {{read}}, refused: {{refused}}.",
       "linked": "Linked table {{name}} created."
     },
     "button": {
@@ -1721,7 +2374,8 @@
         "auto": "Automatic detection",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252 (Western European)",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "Dates, times and numbers",
       "dateOrder": "Date order",
@@ -1745,14 +2399,14 @@
       "delete": "Delete",
       "noSpecs": "No specification saved in this database.",
       "specList": "Saved specifications",
-      "saved": "Specification \"{{name}}\" saved.",
       "thousandsSep": "Thousands separator"
     },
     "error": {
       "excelUnsupported": "This file is not a readable Excel workbook (.xlsx or .xlsm).",
       "xmlUnsupported": "This file is not an XML data file BaseCraft can read (a root element holding repeated record elements, each with simple field elements; 100 MB at most; no DTD).",
+      "excelBeyondLimits": "This workbook holds more than Excel itself allows (a cell of far more than 32,767 characters, far more than 1,048,576 rows or 16,384 columns): it cannot be imported.",
       "fileTooLarge": "This workbook is larger than 100 MB.",
-      "linkTooLarge": "This file is larger than 100 MB: it cannot be linked.",
+      "linkTooLarge": "This file is larger than 100 MB: it cannot be linked. You can import it into a table instead.",
       "noFile": "Specify the file to import.",
       "fileNotFound": "The file cannot be found or read.",
       "noTable": "Choose the table that receives the records.",
@@ -1778,6 +2432,8 @@
     "filterAll": "All files",
     "log": {
       "unclosed": "Unclosed text qualifier: the row was read with the qualifier as text",
+      "emptied": "The value was left empty.",
+      "nullToNo": "Empty values stored as No (a Yes/No field cannot hold Null): {{count}}.",
       "truncated": "Field truncation"
     }
   },
@@ -1844,6 +2500,15 @@
     "CanShrink": "Can Shrink",
     "KeepTogether": "Keep Together",
     "RepeatSection": "Repeat Section",
+    "RunningSum": "Running Sum",
+    "HideDuplicates": "Hide Duplicates",
+    "PageHeader": "Page Header",
+    "PageFooter": "Page Footer",
+    "NewRowOrCol": "New Row Or Col",
+    "GrpKeepTogether": "Grp Keep Together",
+    "Filter": "Filter",
+    "FilterOnLoad": "Filter On Load",
+    "OrderByOnLoad": "Order By On Load",
     "ForceNewPage": "Force New Page",
     "RecordSource": "Record Source",
     "AllowAdditions": "Allow Additions",
@@ -1861,6 +2526,7 @@
     "ControlSource": "Control Source",
     "RowSourceType": "Row Source Type",
     "RowSource": "Row Source",
+    "InheritValueList": "Inherit Value List",
     "BoundColumn": "Bound Column",
     "LimitToList": "Limit To List",
     "DefaultValue": "Default Value",
@@ -1899,7 +2565,9 @@
     "NavigationTargets": "Navigation Targets",
     "Pages": "Pages",
     "Name": "Name",
+    "PageIndex": "Page Index",
     "Tag": "Tag",
+    "LabelName": "Label Name",
     "TabStop": "Tab Stop",
     "TabIndex": "Tab Index",
     "ControlTipText": "Control Tip Text",
@@ -1925,9 +2593,45 @@
     "AfterDelConfirm": "After Del Confirm",
     "OnNotInList": "On Not in List",
     "OnKeyDown": "On Key Down",
+    "MultiSelect": "Multi Select",
+    "HyperlinkSubAddress": "Hyperlink SubAddress",
+    "Moveable": "Moveable",
+    "FitToScreen": "Fit to Screen",
+    "NavigationCaption": "Navigation Caption",
+    "DividingLines": "Dividing Lines",
+    "SeparatorCharacters": "Separator Characters",
+    "TripleState": "Triple State",
+    "OnFilter": "On Filter",
+    "Style": "Style",
+    "MultiRow": "Multiple Rows",
+    "TabFixedWidth": "Tab Fixed Width",
+    "TabFixedHeight": "Tab Fixed Height",
+    "RecordsetType": "Recordset Type",
+    "KeyPreview": "Key Preview",
+    "TimerInterval": "Timer Interval",
+    "OnTimer": "On Timer",
+    "OnResize": "On Resize",
+    "OnUnload": "On Unload",
+    "OnActivate": "On Activate",
+    "OnDeactivate": "On Deactivate",
+    "OnApplyFilter": "On Apply Filter",
+    "OnKeyUp": "On Key Up",
+    "OnKeyPress": "On Key Press",
+    "OnMouseDown": "On Mouse Down",
+    "OnMouseUp": "On Mouse Up",
+    "OnMouseMove": "On Mouse Move",
+    "OnMouseWheel": "On Mouse Wheel",
+    "OnUndo": "On Undo",
+    "ListRows": "List Rows",
+    "ListWidth": "List Width",
+    "AutoExpand": "Auto Expand",
+    "AutoTab": "Auto Tab",
     "OnNoData": "On No Data",
     "OnFormat": "On Format",
     "OnPrint": "On Print",
+    "OnPage": "On Page",
+    "OnRetreat": "On Retreat",
+    "OnError": "On Error",
     "HasTitle": "Has title",
     "ChartTitle": "Chart title",
     "HasLegend": "Has legend",
@@ -1938,6 +2642,7 @@
     "AxisSecTitle": "Secondary value axis title",
     "ChartType": "Chart type",
     "ChartSource": "Data source",
+    "MultiValues": "Multiple values (table)",
     "ChartAxis": "Axis (category)",
     "ChartDateGroup": "Date grouping",
     "ChartLegend": "Legend (series)",
@@ -1973,6 +2678,13 @@
     "AxisSecFontColor": "Secondary value axis font color",
     "AxisFontSize": "Value axis font size",
     "AxisSecFontSize": "Secondary value axis font size",
+    "ChartGridlines": "Gridlines",
+    "ChartSort": "Sort categories by",
+    "ChartTop": "First categories only (0 = all)",
+    "LegendFontName": "Legend font name",
+    "AxisXFontName": "Horizontal axis font name",
+    "AxisFontName": "Value axis font name",
+    "AxisSecFontName": "Secondary value axis font name",
     "DoughnutHoleSize": "Doughnut hole size (%)",
     "BubbleMaxSize": "Largest bubble size (px)",
     "WaterfallIncreaseColor": "Waterfall increase color",
@@ -1991,9 +2703,13 @@
     "MinMaxButtons": {"none": "None", "min": "Min Enabled", "max": "Max Enabled", "both": "Both Enabled"},
     "ScrollBars": {"neither": "Neither", "horizontal": "Horizontal Only", "vertical": "Vertical Only", "both": "Both"},
     "Cycle": {"allRecords": "All Records", "currentRecord": "Current Record", "currentPage": "Current Page"},
+    "MultiSelect": {"none": "None", "simple": "Simple", "extended": "Extended"},
+    "Style": {"tabs": "Tabs", "buttons": "Buttons", "none": "None"},
+    "RecordsetType": {"dynaset": "Dynaset", "dynasetInconsistent": "Dynaset (Inconsistent Updates)", "snapshot": "Snapshot"},
     "LegendPosition": {"top": "Top", "bottom": "Bottom", "left": "Left", "right": "Right"},
     "ChartType": {"columnClustered": "Clustered column", "columnStacked": "Stacked column", "columnStacked100": "100% stacked column", "barClustered": "Clustered bar", "barStacked": "Stacked bar", "barStacked100": "100% stacked bar", "line": "Line", "lineStacked": "Stacked line", "lineStacked100": "100% stacked line", "area": "Clustered area", "areaStacked": "Stacked area", "areaStacked100": "100% stacked area", "pie": "Pie", "radar": "Radar", "radarFilled": "Filled radar", "combo": "Combo", "doughnut": "Doughnut", "arc": "Arc", "scatter": "Scatter", "bubble": "Bubble", "boxWhisker": "Box and whisker", "funnel": "Funnel", "pareto": "Pareto", "waterfall": "Waterfall", "wordCloud": "Word Cloud"},
     "ChartDateGroup": {"none": "None", "year": "Year", "quarter": "Quarter", "month": "Month", "day": "Day"},
+    "ChartSort": {"none": "As the source gives them", "valueDesc": "Value, largest first", "valueAsc": "Value, smallest first", "nameAsc": "Name, A to Z", "nameDesc": "Name, Z to A"},
     "ChartBackStyle": {"normal": "Normal", "transparent": "Transparent"},
     "ChartBorderStyle": {"transparent": "Transparent", "solid": "Solid", "dashed": "Dashes", "dotted": "Dots"},
     "AxisRange": {"auto": "Auto", "manual": "Manual"},
@@ -2048,6 +2764,33 @@
       "before": "Before Section",
       "after": "After Section",
       "beforeAndAfter": "Before & After"
+    },
+    "NewRowOrCol": {
+      "none": "None",
+      "before": "Before Section",
+      "after": "After Section",
+      "beforeAndAfter": "Before & After"
+    },
+    "RunningSum": {
+      "no": "No",
+      "overGroup": "Over Group",
+      "overAll": "Over All"
+    },
+    "PageHeader": {
+      "allPages": "All Pages",
+      "notWithReportHeader": "Not with Rpt Hdr",
+      "notWithReportFooter": "Not with Rpt Ftr",
+      "notWithBoth": "Not with Rpt Hdr/Ftr"
+    },
+    "PageFooter": {
+      "allPages": "All Pages",
+      "notWithReportHeader": "Not with Rpt Hdr",
+      "notWithReportFooter": "Not with Rpt Ftr",
+      "notWithBoth": "Not with Rpt Hdr/Ftr"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "Per Column",
+      "perPage": "Per Page"
     },
     "RowSourceType": {
       "tableQuery": "Table/Query",
@@ -2150,7 +2893,7 @@
       "groupingInvalid": "Grouping on \"{{detail}}\" is not valid.",
       "widthExceedsPage": "The report is wider than the page's printable area.",
       "glyphMissing": "The character \"{{detail}}\" is missing from the font.",
-      "fontNotPortable": "The font \"{{detail}}\" is not embedded: text is measured and printed in Liberation Sans.",
+      "fontNotPortable": "The font \"{{detail}}\" is not bundled with BaseCraft: it is used as is where it is installed, and a close bundled font stands in for it on any other computer.",
       "unsupportedControl": "This kind of control is not printed.",
       "pictureMissing": "The shared image \"{{detail}}\" is no longer in the gallery: the image is neither shown nor printed.",
       "subreportMissing": "The subreport “{{detail}}” cannot be found or read.",
@@ -2164,6 +2907,9 @@
     "error": "#Error",
     "name": "#Name?",
     "invalidDefinition": "This report's definition is not valid:",
+    "unknownWhereField": "The condition “{{where}}” names a field that this report does not have: {{field}}.",
+    "badWhere": "The condition “{{where}}” cannot be read.",
+    "failedWith": "{{message}}",
     "pdfSaved": "The PDF file was saved.",
     "pdfFilter": "PDF files",
     "paper": {
@@ -2254,7 +3000,8 @@
     "pageSize": {
       "a4": "A4 (21 × 29.7 cm)"
     },
-    "perView": "{{count}} pages",
+    "perView_one": "{{count}} page",
+    "perView_other": "{{count}} pages",
     "sourceError": "The record source '{{name}}' cannot be read: {{message}}",
     "unbound": "Unbound",
     "grouping": {
@@ -2387,7 +3134,7 @@
       "readOnly": "The database is open read-only.",
       "nameExists": "A relationship already has this name.",
       "nameInvalid": "This relationship name is not valid.",
-      "sameTable": "A relationship joins two different tables.",
+      "rewrite": "Values to rewrite: {{count}} text(s) of “{{child}}” are the key of “{{parent}}” written otherwise (case, accents, trailing spaces). They will be written as in “{{parent}}”. Click Save again to confirm.",
       "external": "The table “{{table}}” was changed outside BaseCraft; its relationships cannot be changed here.",
       "violations_one": "Referential integrity cannot be enforced: 1 record of “{{child}}” has no matching record in “{{parent}}”.",
       "violations_other": "Referential integrity cannot be enforced: {{count}} records of “{{child}}” have no matching record in “{{parent}}”.",
@@ -2433,6 +3180,7 @@
     "multiple": "Multiple selection",
     "section": "Section",
     "kind": {
+      "page": "Page",
       "label": "Label",
       "textBox": "Text Box",
       "checkBox": "Check Box",
@@ -2500,7 +3248,7 @@
     "saveFirstTitle": "Save Form",
     "saveFirst": "Do you want to save the changes to the form “{{name}}”?",
     "saveLayout": "Do you want to save changes to the layout of form '{{name}}'?",
-    "mustSaveFirst": "You must save the form “{{name}}” first. Save it now?",
+    "saveViewDesign": "Do you want to save changes to the design of form '{{name}}'?",
     "sourceError": "Record source “{{name}}”: {{message}}",
     "tabOrder": {
       "up": "Move Up",
@@ -2514,6 +3262,7 @@
       "pageMenu": "Tab page"
     },
     "headerFooterConfirm": "Delete the form header and footer? The controls they contain will be deleted.",
+    "pageEdit": {"insert": "Insert Page", "delete": "Delete Page", "moveLeft": "Move Page Left", "moveRight": "Move Page Right", "rename": "Rename Page", "renameLabel": "Caption of the page:", "deleteConfirm": "Delete this page and the controls on it?"},
     "calc": {
       "error": "#Error",
       "name": "#Name?"
@@ -2522,11 +3271,16 @@
     "message": "Form messages",
     "controlValidation": "The value does not satisfy the validation rule of this control.",
     "invalidDefinition": "This form's definition cannot be read: the form cannot be opened.",
+    "sourceMissing": "The record source “{{name}}” specified on this form does not exist: the table or query was deleted or renamed. Open the form in Design view and choose another record source.",
     "closeDiscard": "The current record in “{{name}}” cannot be saved. Close anyway? The entry will be lost.",
     "closeUnsaved": "You can't save this record at this time. Do you want to close anyway (your changes will be lost)?",
     "list": {
-      "truncated": "List limited to the first {{count}} rows.",
+      "truncated_one": "List limited to the first row.",
+      "truncated_other": "List limited to the first {{count}} rows.",
       "sourceError": "The list's row source cannot be read: {{message}}"
+    },
+    "multi": {
+      "left": "This value is no longer in the list; it stays on the record until it is unticked."
     },
     "subform": {
       "missing": "The subform “{{name}}” cannot be found or read.",
@@ -2538,6 +3292,7 @@
     },
     "autoFormSource": "Form: choose a table or query",
     "readOnlySource": "This Recordset is not updatable.",
+    "savingWait": "Saving the record: what you type waits for it.",
     "typeAheadDropped": "The characters typed while the record changed were dropped."
   },
   "query": {
@@ -2705,6 +3460,7 @@
       "badTop": "Enter \"All\", a positive whole number or a percentage from 1 to 100 (for example 25 or 5%).",
       "outputAll": "Output All Fields",
       "distinct": "Unique Values",
+      "distinctRow": "Unique Records",
       "columnHeadings": "Column Headings",
       "badHeadings": "Each heading must be a value (number, quoted text, date)."
     },
@@ -2733,13 +3489,71 @@
       "fields_other": "{{count}} fields set to Null",
       "inUse": "The database engine could not lock table \"{{table}}\" because it is already in use by another person or process. Save or undo the record being edited in it, or save its design, then run the query again.",
       "contentDisabled": "This action query is blocked: the database's content is not enabled. Click \"Enable Content\" in the security bar."
-    },
-    "run": {
-      "running": "Running…",
-      "stop": "Stop"
     }
   },
   "exchange": {
+    "serverIntro": "The result is written as a new table on a PostgreSQL or SQL Server server, in one transaction: if anything fails, nothing is left on the server.",
+    "serverTable": "Table name on the server",
+    "serverStart": "Export",
+    "serverExists": "The table {{name}} already exists in {{schema}} on the server. Replace it? Its data is lost, and so are the foreign keys that refer to it.",
+    "serverDone": "{{formatted}} records written to {{schema}}.{{table}} on {{server}}.",
+    "serverSkipped": "Left out, because a server column cannot hold them: {{names}}.",
+    "serverNoSchema": "The schema {{schema}} does not exist on the server.",
+    "serverNameTooLong": "The server cannot hold these names (too long): {{names}}.",
+    "serverNoColumns": "Nothing to write: every column is an attachment or a multivalued field.",
+    "rtfFilter": "Word RTF files",
+    "dbfFilter": "dBASE files",
+    "mergeFilter": "Word mail merge data files (text)",
+    "pdfTooManyRows": "A PDF of this source would hold more than {{limit}} records. Filter it first, or export it to Excel or a text file.",
+    "mergeHowTo": "In Word, open Mailings > Select Recipients > Use an Existing List and pick this file: its first line holds the field names.",
+    "dbfNote": "dBASE limits: field names are cut to 10 characters (A-Z, 0-9, _), texts to 254 characters, dates carry no time, and long texts go to a .dbt file beside the .dbf.",
+    "accessExists": "The file already exists. Nothing was exported: an existing Access file is never changed. Choose a new file name.",
+    "reportRecordsOnly": "Only the records are exported, not the layout of the report.",
+    "fmtRtf": "Word RTF file",
+    "fmtPdf": "PDF document",
+    "fmtDbf": "dBASE file",
+    "fmtMerge": "Word mail merge",
+    "running": "Exporting {{object}} to {{file}}",
+    "cancel": "Cancel",
+    "stopped": "Export cancelled. No partial file was left; the file that was there, if any, is kept.",
+    "stopExportsAsk": "An export is still running. If you close now it is cancelled: no partial file is left and the file that was there is kept.",
+    "stopExportsStop": "Cancel the export and close",
+    "stopExportsKeep": "Keep exporting",
+    "progressOf": "{{done}} of {{total}} records",
+    "progressDone": "{{done}} records",
+    "cancelling": "Cancelling…",
+    "jobs": {
+      "of": "{{done}} of {{total}}",
+      "elapsed": "Elapsed time: {{time}}",
+      "started": "{{label}}: started",
+      "percent": "{{label}}: {{percent}}%",
+      "ended": "{{label}}: finished",
+      "accdb": "Exporting to Access: {{object}}",
+      "import": "Importing: {{object}}",
+      "migrate": "Migrating to a server",
+      "split": "Splitting the database into {{object}}",
+      "compact": "Compacting and repairing {{object}}",
+      "repair": "Repairing {{object}}",
+      "backup": "Backing up the database to {{object}}",
+      "saveAs": "Saving a copy as {{object}}",
+      "copyObjects": "Copying objects: {{object}}",
+      "actionQuery": "Running the action query {{object}}",
+      "structure": "Changing the structure of the table {{object}}",
+      "open": "Opening {{object}}",
+      "refreshLinks": "Refreshing linked tables: {{object}}",
+      "serve": "Preparing to serve on the network",
+      "print": "Preparing the report {{object}}",
+      "query": "Running the query {{object}}",
+      "read": "Reading the table {{object}}",
+      "write": "Saving a record in {{object}}"
+    },
+    "keptNote": "No partial file was left; the file that was there, if any, is kept.",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "Show in folder",
+    "doneFile": "File: {{file}}",
+    "alreadyRunning": "This object is already being exported to this file, or another export is writing to it.",
+    "changedByOthers": "The database was changed by another user during the export: the file may mix records from before and after.",
+    "exportAgain": "Export again",
     "message": "{{text}}",
     "saveImportSteps": "Save import steps",
     "savedImportDefault": "Import - {{name}}",
@@ -2756,6 +3570,11 @@
     "savedEmpty": "No saved export.",
     "savedRun": "Run",
     "savedDelete": "Delete",
+    "savedExists": "A saved task with this name already exists.",
+    "savedSave": "Save",
+    "savedDescription": "Description",
+    "savedName": "Name",
+    "savedEdit": "Edit",
     "fmtText": "Text file",
     "fmtExcel": "Excel workbook",
     "fmtXml": "XML file",
@@ -2766,10 +3585,15 @@
     "noSource": "This report has no record source: there is nothing to export.",
     "selectObject": "Select a table or a query in the Navigation Pane first.",
     "summary": "{{text}}",
-    "done_one": "{{count}} record exported.",
-    "done_other": "{{count}} records exported.",
+    "done_one": "{{formatted}} record exported.",
+    "done_other": "{{formatted}} records exported.",
     "warnUnmappable_one": "{{count}} character missing from the chosen encoding was replaced by “?”.",
     "warnUnmappable_other": "{{count}} characters missing from the chosen encoding were replaced by “?”.",
+    "warnRemoved_one": "{{count}} control character that XML cannot hold was left out.",
+    "warnRemoved_other": "{{count}} control characters that XML cannot hold were left out.",
+    "warnRenamed": "Field names changed to fit the format: {{count}}.",
+    "warnTimes": "Times of day dropped (dBASE dates have none): {{count}}.",
+    "warnRounded": "Numbers rounded or left empty (too long for the field): {{count}}.",
     "warnAmbiguous_one": "{{count}} value contains the delimiter or a line break without a text qualifier: the file may be read back wrongly.",
     "warnAmbiguous_other": "{{count}} values contain the delimiter or a line break without a text qualifier: the file may be read back wrongly.",
     "truncated_one": "{{count}} text was longer than 32,767 characters (the limit of an Excel cell) and was cut.",
@@ -2782,6 +3606,8 @@
       "semicolon": "Semicolon",
       "tab": "Tab",
       "pipe": "Vertical bar",
+      "protectFormulas": "Protect text that a spreadsheet would run as a formula (an apostrophe is written in front)",
+      "protectFormulasHint": "Tick it when the file will be opened in Excel by someone else.",
       "qualifier": "Text qualifier",
       "qualifierNone": "(none)",
       "header": "First row contains field names",
@@ -2817,11 +3643,13 @@
   "tableFields": {
     "calculatedLabel": "Expression of \"{{field}}\" (calculated field; empty: a stored field)",
     "newField": "Field",
+    "renameFieldTitle": "Rename Field",
+    "renameFieldLabel": "Field name:",
+    "renameFieldEmpty": "A field needs a name.",
     "newTable": "Table",
     "designOpen": "Table \"{{name}}\" is open in Design view. Close or save it before changing its fields here.",
     "confirmDeleteTitle": "Delete field",
     "confirmDelete": "Permanently delete the field \"{{name}}\" and all its data?",
-    "moreFields": "More Fields",
     "nameCaptionTitle": "Enter Field Properties",
     "name": "Name",
     "caption": "Caption",
@@ -2843,9 +3671,132 @@
   "compact": {
     "title": "Compact and Repair",
     "done": "Database compacted: {{before}} → {{after}}. Backup: {{backup}}",
-    "repaired": "Database compacted: {{before}} → {{after}}. Backup: {{backup}}\n{{count}} problem(s) found by the integrity check were repaired:\n{{problems}}",
-    "corrupt": "The database is damaged and could not be repaired. The original file was not changed.\nProblems found:\n{{problems}}\nBackup: {{backup}}",
+    "repaired_one": "Database compacted: {{before}} → {{after}}. Backup: {{backup}}\n{{count}} problem found by the integrity check was repaired:\n{{problems}}",
+    "repaired_other": "Database compacted: {{before}} → {{after}}. Backup: {{backup}}\n{{count}} problems found by the integrity check were repaired:\n{{problems}}",
+    "corrupt": "The database is damaged and could not be compacted. The original file was not changed.\nProblems found:\n{{problems}}\nBackup: {{backup}}\nBaseCraft can save what can still be read into a new database and tell you what is lost. Do it now?",
     "more": "… and {{count}} more"
+  },
+  "repair": {
+    "doneRebuilt": "Nothing was lost, but parts of the file were rebuilt (listed below). New database: {{target}}",
+    "title": "Repair the database",
+    "offer": "The database “{{name}}” is damaged. BaseCraft can save everything that can still be read into a new database and tell you exactly what was lost. The damaged file is not changed. Save what can be read?",
+    "working": "Saving what can be read…",
+    "errorsTable": "Recovery Errors",
+    "reportTitle": "Recovery report",
+    "doneComplete": "Everything could be read. The new database is a complete copy: {{target}}",
+    "doneLost": "The database could not be repaired completely: part of its data is lost (listed below). The damaged file was not changed. New database: {{target}}",
+    "colTable": "Table",
+    "colSaved": "Rows saved",
+    "colLost": "Rows lost",
+    "lostUnknown": "unknown (row numbers {{where}})",
+    "objects": "Objects saved: {{objects}}. Pictures saved: {{pictures}}.",
+    "problems": "What was lost or changed",
+    "openNow": "Open the new database now?",
+    "entry": {
+      "sourceCheck": "The integrity check of the damaged file lists problems: rows read from damaged areas cannot be told from the table’s own where no index can check them.",
+      "typesMayChange": "The design of some tables was lost: their column types were guessed from the data and may have changed.",
+      "walRecovered": "A write-ahead log was found beside the file and was applied on the copy.",
+      "journalIgnored": "A {{detail}} was found beside the file but does not belong to it or is damaged: it was ignored, some values may not be the last committed ones.",
+      "journalRolledBack": "A journal of unfinished changes was found beside the file: those changes were rolled back on the copy, as when the base is opened.",
+      "rowRejected": "Table “{{name}}”: row {{n}} does not fit the table ({{why}}) and was not saved. Content: {{detail}}",
+      "tableUnreadable": "Table “{{name}}”: it could not be read, none of its rows was saved.",
+      "rowsLost": "Table “{{name}}”: {{count}} rows were lost (row numbers {{where}}); {{saved}} rows were saved.",
+      "rowsLostRange": "Table “{{name}}”: some rows were lost, their number is not known (row numbers {{where}}); {{saved}} rows were saved.",
+      "rowsRefused": "Table “{{name}}”: {{count}} rows were read but refused by the rules of the table.",
+      "rowsSuspect": "Table “{{name}}”: {{count}} rows were saved with a value that looks damaged (row numbers {{where}}).",
+      "objectLost": "The {{kind}} “{{name}}” could not be read and was not saved.",
+      "objectsLost": "Some objects of the kind “{{kind}}” could not be read, and their names are lost.",
+      "headerRebuilt": "The header of the file was damaged and was rebuilt.",
+      "schemaScanned": "The list of tables could not be read and was rebuilt by scanning the file.",
+      "tableFromDesign": "Table “{{name}}”: its definition was lost and was made again from the design kept by BaseCraft.",
+      "tableNotLocated": "Table “{{name}}”: its rows could not be found in the file and are lost.",
+      "indexNotRebuilt": "Table “{{name}}”: an index could not be made again ({{detail}}).",
+      "orphans": "Table “{{name}}”: {{n}} rows refer to rows of “{{detail}}” that were lost. They were kept.",
+      "attachmentsEmptied": "Table “{{name}}”: {{n}} attachment cells pointed to files that were lost; they were emptied.",
+      "metaLost": "The properties of the database were lost and are back to their defaults.",
+      "designRebuilt": "{{n}} field descriptions were lost and were rebuilt from the tables.",
+      "relationDowngraded": "A relation lost its referential integrity: {{detail}}"
+    },
+    "kind": {
+      "query": "query",
+      "form": "form",
+      "report": "report",
+      "macro": "macro",
+      "module": "module",
+      "picture": "picture",
+      "attachment": "attachment",
+      "table": "table",
+      "relation": "relation",
+      "link": "link",
+      "source": "source"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}} “{{name}}”",
+    "importTitle": "Import Objects",
+    "exportTitle": "Export Objects",
+    "source": "Source: {{file}}",
+    "target": "Target: {{file}}",
+    "tab": {
+      "tables": "Tables",
+      "queries": "Queries",
+      "forms": "Forms",
+      "reports": "Reports",
+      "macros": "Macros",
+      "modules": "Modules"
+    },
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "options": "Options",
+    "optRelations": "Relationships",
+    "optTables": "Tables",
+    "optDefData": "Definition and Data",
+    "optDefOnly": "Definition Only",
+    "optQueries": "Queries",
+    "optAsQueries": "As Queries",
+    "optAsTables": "As Tables",
+    "optGroups": "Navigation Pane groups",
+    "empty": "Nothing in this tab.",
+    "linked": "The linked table “{{name}}” is not offered: it points to a file, not to data of this database.",
+    "unsupported": "The table “{{name}}” cannot be copied by BaseCraft.",
+    "upgraded": "This database is of an older format: it is read through an upgraded copy, the file itself is not changed.",
+    "needsTitle": "Objects needed",
+    "needsQuestion": "The selected objects use other objects that the target database does not have and the source has: {{list}}. Copy them too?",
+    "resultTitle": "Objects copied",
+    "resultSummary": "Objects copied: {{count}}.",
+    "busy": "Copying…",
+    "line": {
+      "renamed": "The {{kind}} “{{name}}” was copied as “{{as}}”: the name was taken.",
+      "tableUnsupported": "The table “{{name}}” cannot be copied.",
+      "nameInvalid": "The {{kind}} “{{name}}” has a name that BaseCraft does not accept and was not copied.",
+      "objectInvalid": "The {{kind}} “{{name}}” could not be read and was not copied.",
+      "rowsRefused": "Table “{{name}}”: {{n}} rows were refused by its rules and were not copied.",
+      "relationCopied": "The relationship “{{name}}” was copied.",
+      "relationSkipped": "The relationship “{{name}}” was not copied ({{detail}}).",
+      "needsMissing": "The {{kind}} “{{name}}” uses {{what}}, which the target database does not have.",
+      "pictureCopied": "The picture “{{name}}” of the gallery was copied.",
+      "pictureRenamed": "The picture “{{name}}” of the gallery was copied as “{{as}}”: the target has another picture of that name.",
+      "pictureMissing": "The {{kind}} “{{name}}” uses the picture “{{detail}}”, which the source does not have.",
+      "themeCarried": "The {{kind}} “{{name}}” keeps the theme “{{detail}}” of its database.",
+      "groupCopied": "The group “{{name}}” of the Navigation Pane was copied.",
+      "notFound": "The {{kind}} “{{name}}” is no longer in the source.",
+      "companion": "The table “{{name}}” holds the values of a multivalued field and was copied with its table."
+    },
+    "kind": {
+      "table": "table",
+      "query": "query",
+      "form": "form",
+      "report": "report",
+      "macro": "macro",
+      "module": "module",
+      "picture": "picture"
+    },
+    "queryNotRun": {
+      "tooLarge": "The query “{{name}}” was kept as a table only in part: it gives more rows than a copy takes (one million).",
+      "parameters": "The query “{{name}}” was not kept as a table: it asks for parameters.",
+      "passThrough": "The query “{{name}}” was not kept as a table: it is a pass-through query, never run from here.",
+      "invalid": "The query “{{name}}” was not kept as a table: it cannot be run."
+    }
   },
   "split": {
     "title": "Database Splitter",
@@ -2867,7 +3818,8 @@
     "schema": "Schema",
     "start": "Move",
     "connecting": "Connecting to the server and making the backup copy of the database…",
-    "progress": "Copying {{table}}: {{done}} of {{total}} records",
+    "progress_one": "Copying {{table}}: {{done}} of {{total}} record",
+    "progress_other": "Copying {{table}}: {{done}} of {{total}} records",
     "finishing": "Finishing…",
     "stop": "Stop",
     "done": "Move complete. Backup copy: {{backup}}.",
@@ -2876,7 +3828,8 @@
     "copy": "Copy to Clipboard",
     "report": {
       "tables": "Tables moved",
-      "table": "{{name}}: {{rows}} record(s)",
+      "table_one": "{{name}}: {{rows}} record",
+      "table_other": "{{name}}: {{rows}} records",
       "nextId": "next AutoNumber: {{next}}",
       "version": "version column: {{column}}",
       "sep": ", ",
@@ -2890,6 +3843,7 @@
       "frontEndOnly": "Enforced by the application only (not by the server)",
       "rule": "{{name}}: {{what}}",
       "approximated": "Stored as another type on the server",
+      "textKey": "Text key as Access (case, accents, trailing spaces, ß/ss are one key): checked by BaseCraft only; the server compares its own way",
       "approx": "{{name}}: {{type}}",
       "queries": "Queries the server refuses",
       "query": "{{name}}: {{error}}",
@@ -2928,6 +3882,33 @@
     "badName": "A module name must be a Python name: letters, digits and _, not starting with a digit, and not a Python keyword.",
     "syntaxError": "Syntax error, line {{line}}: {{message}}",
     "exportsUnavailable": "The module was saved, but its functions could not be read: Python did not start.",
+    "findMatchCase": "Match case",
+    "findWholeWord": "Whole word",
+    "findConfirm": "Replace {{count}} occurrence(s) in {{modules}} module(s)? You can undo them all together.",
+    "findUndo": "Undo Replace All",
+    "findUndone": "Undone: {{modules}} module(s) restored.",
+    "findFailed": "Not saved: {{names}}.",
+    "procedures": "Procedures",
+    "declarations": "(Declarations)",
+    "runTitle": "Run Procedure",
+    "runPick": "Procedure to run:",
+    "runNone": "This module has no procedure that can be run without arguments: add one, or call the function from the Immediate window.",
+    "runEnded": "{{name}} ended.",
+    "runReturned": "{{name}} returned {{value}}.",
+    "variables": "Variables: {{vars}}",
+    "compileTitle": "Compile",
+    "compileOk": "Modules checked: {{count}}. No error found.",
+    "compileErrors": "Modules checked: {{count}}. Errors found:",
+    "compileGo": "Go to the first error",
+    "findTitle": "Find in All Modules",
+    "findWhat": "Find what",
+    "findWith": "Replace with",
+    "findGo": "Find",
+    "findReplaceAll": "Replace All",
+    "findNone": "No match.",
+    "findCount": "Matches: {{count}}. Modules: {{modules}}.",
+    "findReplaced": "Replaced: {{count}}. Modules changed: {{modules}}.",
+    "findSkipped": "Not changed, open in an editor: {{names}}. Save and close them, then replace again.",
     "convertVba": { "title": "Convert VBA to Python", "confirm": "The commented VBA is replaced by Python. Undo with Ctrl+Z in the editor.", "confirmSaved": "The commented VBA is replaced by Python.", "notCommented": "This module was edited; only an untouched imported VBA module can be converted.", "changed": "The module changed while converting: nothing was replaced. Run the command again." },
     "saveFirstTitle": "Save Module",
     "saveFirst": "Do you want to save changes to the module '{{name}}'?"
@@ -2947,7 +3928,14 @@
     "nameLabel": "Macro name",
     "nameExists": "A named macro with this name already exists.",
     "deleteAsk": "Delete the data macro “{{name}}” of “{{table}}”?",
-    "saveFailed": "The data macros could not be saved:\n{{detail}}"
+    "saveFailed": "The data macros could not be saved:\n{{detail}}",
+    "params": "Parameters…",
+    "paramsTitle": "Parameters of “{{name}}”",
+    "noParams": "No parameter.",
+    "paramName": "Parameter name",
+    "paramDescription": "Description",
+    "paramAdd": "Add a parameter",
+    "paramRemove": "Remove"
   },
   "macro": {
     "convert": {
@@ -2956,9 +3944,10 @@
       "comments": "Include macro comments",
       "saveFirst": "The macro must be saved before it is converted. Save it now?",
       "done": "Finished converting macro '{{macro}}': module '{{module}}' created.",
-      "todo": "{{count}} item(s) need your attention: search the module for TODO."
+      "todo_one": "{{count}} item needs your attention: search the module for TODO.",
+      "todo_other": "{{count}} items need your attention: search the module for TODO."
     },
-    "convertEvents": { "none": "There is no embedded macro to convert.", "done": "Finished converting the embedded macros of '{{object}}': {{count}} event(s) now run the procedures of module '{{module}}'." },
+    "convertEvents": { "none": "There is no embedded macro to convert.", "done_one": "Finished converting the embedded macros of '{{object}}': {{count}} event now runs the procedures of module '{{module}}'.", "done_other": "Finished converting the embedded macros of '{{object}}': {{count}} events now run the procedures of module '{{module}}'." },
     "embedded": {
       "title": "{{object}} : {{control}} : {{event}}",
       "deleteAsk": "Delete the embedded macro?",
@@ -2999,6 +3988,7 @@
       "EMailDatabaseObject": "EMailDatabaseObject",
       "FindRecord": "FindRecord",
       "GoToControl": "GoToControl",
+      "GoToPage": "GoToPage",
       "GoToRecord": "GoToRecord",
       "RefreshRecord": "RefreshRecord",
       "Requery": "Requery",
@@ -3007,7 +3997,41 @@
       "SetProperty": "SetProperty",
       "SetValue": "SetValue",
       "ShowAllRecords": "ShowAllRecords",
-      "UndoRecord": "UndoRecord"
+      "UndoRecord": "UndoRecord",
+      "CopyObject": "CopyObject",
+      "DeleteObject": "DeleteObject",
+      "DisplayHourglassPointer": "DisplayHourglassPointer",
+      "Echo": "Echo",
+      "FindNextRecord": "FindNextRecord",
+      "ImportExportSpreadsheet": "ImportExportSpreadsheet",
+      "LockNavigationPane": "LockNavigationPane",
+      "MaximizeWindow": "MaximizeWindow",
+      "MinimizeWindow": "MinimizeWindow",
+      "MoveAndSizeWindow": "MoveAndSizeWindow",
+      "NavigateTo": "NavigateTo",
+      "OpenModule": "OpenModule",
+      "PrintObject": "PrintObject",
+      "PrintOut": "PrintOut",
+      "PrintPreview": "PrintPreview",
+      "RemoveFilterSort": "RemoveFilterSort",
+      "RenameObject": "RenameObject",
+      "RepaintObject": "RepaintObject",
+      "RestoreWindow": "RestoreWindow",
+      "SaveObject": "SaveObject",
+      "SelectObject": "SelectObject",
+      "SetFilter": "SetFilter",
+      "SetOrderBy": "SetOrderBy",
+      "SingleStep": "SingleStep",
+      "ImportExportText": "ImportExportText",
+      "RunSavedImportExport": "RunSavedImportExport",
+      "SetDisplayedCategories": "SetDisplayedCategories",
+      "CancelRecordChange": "CancelRecordChange",
+      "EditRecord": "EditRecord",
+      "ExitForEachRecord": "ExitForEachRecord",
+      "ForEachRecord": "ForEachRecord",
+      "LogEvent": "LogEvent",
+      "LookUpRecord": "LookUpRecord",
+      "SetReturnVar": "SetReturnVar"
     },
     "arg": {
       "Values": "Values (Field = expression, one per line)",
@@ -3043,6 +4067,7 @@
       "OnlyCurrentField": "Search Only Current Field",
       "FindFirst": "Find First",
       "ControlName": "Control Name",
+      "PageNumber": "Page Number",
       "Command": "Command",
       "OutputFormat": "Output Format",
       "OutputFile": "Output File",
@@ -3056,7 +4081,42 @@
       "Property": "Property",
       "Value": "Value",
       "Item": "Item",
-      "WindowMode": "Window Mode"
+      "WindowMode": "Window Mode",
+      "HourglassOn": "Hourglass On",
+      "EchoOn": "Echo On",
+      "StatusBarText": "Status Bar Text",
+      "Right": "Right",
+      "Down": "Down",
+      "Width": "Width",
+      "Height": "Height",
+      "OrderBy": "Order By",
+      "InDatabaseWindow": "In Navigation Pane",
+      "SourceObjectType": "Source Object Type",
+      "SourceObjectName": "Source Object Name",
+      "DestinationDatabase": "Destination Database",
+      "NewName": "New Name",
+      "OldName": "Old Name",
+      "ModuleName": "Module Name",
+      "ProcedureName": "Procedure Name",
+      "TransferType": "Transfer Type",
+      "SpreadsheetType": "Spreadsheet Type",
+      "FileName": "File Name",
+      "HasFieldNames": "Has Field Names",
+      "PrintRange": "Print Range",
+      "PageFrom": "Page From",
+      "PageTo": "Page To",
+      "PrintQuality": "Print Quality",
+      "Copies": "Copies",
+      "CollateCopies": "Collate Copies",
+      "Category": "Category",
+      "Group": "Group",
+      "Lock": "Lock",
+      "SpecificationName": "Specification Name",
+      "SavedImportExportName": "Saved Import/Export Name",
+      "Show": "Show",
+      "Alias": "Alias",
+      "Parameters": "Parameters (name = expression, one per line)",
+      "Description": "Description"
     },
     "argValue": {
       "View": { "form": "Form", "datasheet": "Datasheet", "design": "Design", "preview": "Preview", "print": "Print" },
@@ -3068,14 +4128,26 @@
       "WarningsOn": { "yes": "Yes", "no": "No" },
       "Record": { "previous": "Previous", "next": "Next", "first": "First", "last": "Last", "goTo": "Go To", "new": "New" },
       "OutputFormat": { "excel": "Excel Workbook (*.xlsx)", "pdf": "PDF Format (*.pdf)" },
-      "Command": { "selectRecord": "Select Record", "copy": "Copy", "paste": "Paste", "print": "Print", "printSelection": "Print Selection" },
+      "Command": { "selectRecord": "Select Record", "copy": "Copy", "paste": "Paste", "print": "Print", "printSelection": "Print Selection", "undo": "Undo", "saveRecord": "Save Record", "deleteRecord": "Delete Record", "removeFilterSort": "Remove Filter/Sort", "findNext": "Find Next", "goToFirst": "Go To First Record", "goToLast": "Go To Last Record", "goToNext": "Go To Next Record", "goToPrevious": "Go To Previous Record", "goToNew": "Go To New Record" },
       "Match": { "anywhere": "Any Part of Field", "whole": "Whole Field", "start": "Start of Field" },
       "MatchCase": { "yes": "Yes", "no": "No" },
       "Search": { "up": "Up", "down": "Down", "all": "All" },
       "OnlyCurrentField": { "yes": "Yes", "no": "No" },
       "FindFirst": { "yes": "Yes", "no": "No" },
       "Property": { "enabled": "Enabled", "visible": "Visible", "locked": "Locked", "left": "Left", "top": "Top", "width": "Width", "height": "Height", "foreColor": "Fore Color", "backColor": "Back Color", "caption": "Caption", "value": "Value" },
-      "WindowMode": { "normal": "Normal", "dialog": "Dialog" }
+      "WindowMode": { "normal": "Normal", "dialog": "Dialog" },
+      "HourglassOn": {"yes": "Yes", "no": "No"},
+      "EchoOn": {"yes": "Yes", "no": "No"},
+      "InDatabaseWindow": {"yes": "Yes", "no": "No"},
+      "HasFieldNames": {"yes": "Yes", "no": "No"},
+      "CollateCopies": {"yes": "Yes", "no": "No"},
+      "Lock": {"yes": "Yes", "no": "No"},
+      "TransferType": {"export": "Export", "import": "Import"},
+      "SpreadsheetType": {"excel": "Excel Workbook (*.xlsx)"},
+      "PrintRange": {"all": "All", "selection": "Selection", "pages": "Pages"},
+      "PrintQuality": {"high": "High", "medium": "Medium", "low": "Low", "draft": "Draft"},
+      "SourceObjectType": {"empty": "(Active window)", "table": "Table", "query": "Query", "form": "Form", "report": "Report", "macro": "Macro"},
+      "Show": {"yes": "Yes", "no": "No"}
     },
     "category": {
       "dataMacro": "Data Macro Actions",
@@ -3132,7 +4204,20 @@
       "folderMissing": "The folder of the output file does not exist.",
       "writeFailed": "The output file could not be written. It may be open in another program.",
       "mailUnavailable": "No mail program could be opened. The PDF is in the folder shown.",
-      "readOnly": "The form or the record is read-only."
+      "readOnly": "The form or the record is read-only.",
+      "notFoundForm": "The form name “{{name}}” is misspelled or refers to a form that doesn't exist.",
+      "notFoundReport": "The report name “{{name}}” entered in the property sheet or in a macro is misspelled or refers to a report that doesn't exist.",
+      "notAvailable": "The command or action “{{action}}” isn't available now.",
+      "noRecordForm": "You can't use the GoToRecord or SearchForRecord action in Design view.",
+      "repeatCount": "The value of a Repeat Count argument must be greater than zero.",
+      "unknownFilterField": "The database engine does not recognize “{{name}}” as a valid field name or expression.",
+      "expr": {"divByZero": "Division by zero", "overflow": "Overflow", "typeMismatch": "Type mismatch", "badArgument": "Invalid procedure call or argument", "unknownField": "The expression refers to a field, control or function that doesn't exist.", "unknownFunction": "The expression refers to a field, control or function that doesn't exist."},
+      "objectNotOpen": "The object “{{name}}” isn't open.",
+      "objectInUseDelete": "You can't delete the database object “{{name}}” while it's open.",
+      "objectInUseRename": "You can't rename the database object “{{name}}” while it's open.",
+      "fileNotFound": "The file “{{name}}” was not found.",
+      "busy": "Another import or export is running: try again when it has ended.",
+      "atLeastOneValue": "You must enter a value for at least one argument."
     },
     "findRecord": {
       "notFound": "The search item was not found."
@@ -3151,6 +4236,7 @@
     "saveFirstTitle": "Save Macro",
     "saveFirst": "Do you want to save changes to the macro '{{name}}'?",
     "issues": "The macro cannot be saved:\n{{list}}",
+    "dataProblem": {"shape":"its definition is not valid","unknownAction":"this action is not available here","badExpression":"an expression cannot be read","badCondition":"the condition cannot be read","setFieldPlace":"SetField only works inside CreateRecord or EditRecord (or at the top of Before Change)","needsRecord":"it needs a LookUpRecord or ForEachRecord around it","needsForEach":"it needs a ForEachRecord around it","needsWriter":"it only works inside CreateRecord or EditRecord","createInForEach":"CreateRecord cannot be used inside ForEachRecord","noStatements":"this action holds no statements","noGroup":"a data macro has no Group","sameParam":"two parameters have the same name","at":"{{what}} (position {{place}}): {{reason}}","ifBlock":"If"},
     "issue": {
       "shape": "{{path}}: invalid definition",
       "tooMany": "{{path}}: too many items (10,000 at most)",
@@ -3181,7 +4267,9 @@
       "title": "Action Catalog",
       "search": "Search",
       "flow": "Program Flow"
-    }
+    },
+    "duplicate": "Duplicate",
+    "paste": {"tooMany": "The text holds more than {{max}} blocks: nothing was pasted.", "badReference": "The text holds a character reference that is no character: nothing was pasted."}
   },
   "options": {
     "qat": {
@@ -3192,12 +4280,12 @@
       "up": "Move up",
       "down": "Move down",
       "reset": "Reset",
+      "full": "The Quick Access Toolbar holds 30 commands at most: remove one to add another.",
       "current": "Commands on the toolbar"
     },
     "trust": {
       "header": "Trust Center: where this computer trusts the active content of a database.",
       "locations": "Trusted locations",
-      "locationsNote": "Set by the administrator in a system file; BaseCraft only reads it.",
       "none": "No trusted location.",
       "subfolders": "with subfolders",
       "approvalsTitle": "Approvals",
@@ -3392,6 +4480,13 @@
       "header": "Customize the appearance of datasheets in {{product}}.",
       "gridSection": "Gridlines and cell effects",
       "defaultCellEffect": "Default cell effect",
+      "defaultFontName": "Font:",
+      "autoColor": "Automatic",
+      "colorsSection": "Default colors",
+      "defFontColor": "Font color:",
+      "defBackColor": "Background color:",
+      "defAltBackColor": "Alternate background color:",
+      "defGridColor": "Gridlines color:",
       "gridlines": "Default gridlines showing",
       "horizontal": "Horizontal",
       "vertical": "Vertical",
@@ -3412,7 +4507,13 @@
         "800": "Extra-bold",
         "900": "Heavy"
       }
-    }
+    },
+    "refusedRange": "Enter a value between {{min}} and {{max}}.",
+    "refusedNumber": "Enter a number.",
+    "refusedFolder": "Enter the full path of a folder, starting with a drive letter (C:\\…) or a network name (\\\\server\\…): a relative path is not accepted.",
+    "refusedFontName": "A font name has 1 to 64 characters and none of these: \" \\ ; { } < >.",
+    "refusedText": "This text is too long (255 characters at most) or contains a control character.",
+    "refusedTemplate": "A template name has 64 characters at most and no control character."
   },
   "startup": {
     "formNotFound": "The display form “{{name}}” cannot be found."
@@ -3432,13 +4533,15 @@
         "ignored": "Not exported"
       },
       "line": {
-        "tableExported": "Table “{{object}}”: {{n}} rows exported.",
+        "tableExported_one": "Table “{{object}}”: {{n}} row exported.",
+        "tableExported_other": "Table “{{object}}”: {{n}} rows exported.",
         "relationExported": "Relation “{{object}}” exported.",
         "queryExported": "Query “{{object}}” exported.",
         "linkExported": "Linked table “{{object}}” exported.",
         "startupExported": "The startup options were exported.",
         "fieldApproximated": "Table “{{object}}”, field “{{part}}”: exported with a difference ({{reason}}).",
-        "valuesLost": "Table “{{object}}”, field “{{part}}”: {{n}} values were left empty ({{reason}}).",
+        "valuesLost_one": "Table “{{object}}”, field “{{part}}”: {{n}} value was left empty ({{reason}}).",
+        "valuesLost_other": "Table “{{object}}”, field “{{part}}”: {{n}} values were left empty ({{reason}}).",
         "propertyNotCarried": "Table “{{object}}”: a property was not carried over ({{reason}}).",
         "indexNotCarried": "Table “{{object}}”: the index “{{part}}” was not carried over.",
         "tableNotExported": "Table “{{object}}” was not exported ({{reason}}).",
@@ -3454,7 +4557,8 @@
         "macroExported": "Macro “{{object}}” exported.",
         "moduleExported": "Module “{{object}}” exported.",
         "codeFromPython": "“{{object}}”: its code was written in Python, so it is in the file as VBA comments, to be rewritten in VBA.",
-        "layoutNotCarried": "“{{object}}”: {{n}} control layouts were not carried over; the controls keep their positions.",
+        "layoutNotCarried_one": "“{{object}}”: {{n}} control layout was not carried over; the control keeps its position.",
+        "layoutNotCarried_other": "“{{object}}”: {{n}} control layouts were not carried over; the controls keep their positions.",
         "macroActionNotCarried": "Macro “{{object}}”: the action {{part}} has no Access equivalent; it is kept as a comment.",
         "eventNotCarried": "“{{object}}”, {{part}}: the event was not carried over ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” was not carried over ({{reason}}).",
@@ -3466,14 +4570,18 @@
         "codeNotLoaded": "“{{object}}”: Access did not take the VBA code ({{reason}}).",
         "designPropertyNotCarried": "“{{object}}”: the property {{part}} was not carried over ({{reason}}).",
         "embeddedActionNotCarried": "“{{object}}”, {{event}}: the action {{part}} has no Access equivalent; it is kept as a comment.",
+        "multiValuesNotCarried": "“{{object}}”: the control “{{part}}” holds several values kept in the table “{{reason}}”; it is exported as an unbound combo box, without its values.",
         "eventMacroMissing": "“{{object}}”, {{part}}: the event names a macro that was not exported; it is written as it is.",
-        "expressionRisky": "“{{object}}”: its expressions call {{part}}. Review them before trusting the file: Access only runs them from a trusted location."
+        "expressionRisky": "“{{object}}”: its expressions call {{part}}. Review them before trusting the file: Access only runs them from a trusted location.",
+        "dataMacrosExported": "Data macros of table “{{object}}” exported.",
+        "dataMacrosNotExported": "Data macros of table “{{object}}”: {{part}} not exported ({{reason}})."
       },
       "reason": {
         "refused": "Access refused it",
         "name": "the name is not allowed in Access",
         "unreadable": "it could not be read",
         "noCredentials": "no password is stored for its server",
+        "contentDisabled": "it is a file on another computer, and the content of the base is not enabled",
         "basecraft": "it links to a BaseCraft file, which Access cannot read",
         "sqlite": "it links to a SQLite file, which Access cannot read",
         "textSpec": "the import specification of the text file is not carried over",
@@ -3507,6 +4615,7 @@
       "ok": "Import",
       "done": "Tables imported: {{names}}.",
       "skippedInline": "columns not imported: {{names}}",
+      "counts": "{{table}}: rows read {{read}}, written {{rows}}, refused {{refused}}, values left empty or cut {{changed}}.",
 
       "skipped": "Columns not imported ({{table}}): {{names}}."
     },
@@ -3515,6 +4624,7 @@
     "access": {
       "title": "Import from Access",
       "fileOnly": "Everything is read from the file itself: tables and their data, keys, indexes, field rules, forms, reports, macros and modules. A file saved in the Access 97 format gives no keys, indexes or field rules this way: for those, use Microsoft Access (Windows with Access installed), or an export folder kept (“Keep the export folder”) from an import made on such a PC.",
+      "noTables": "This Access file contains no table to import.",
       "linked": "Linked tables of this file are not offered: {{names}}.",
       "warnSize": "This file is large: the import may take a while.",
       "missingTables": "The file no longer holds: {{names}}. Nothing was changed.",
@@ -3538,9 +4648,11 @@
       "backEndMigrateNote": "Tables, rows, keys, indexes and relationships are copied: the forms and queries keep working, on tables you can edit. This is a copy: what is entered later in the Access application will not appear here. Choose \"Relink the linked tables\" if others keep using it.",
       "backEndNone": "Leave the linked tables out",
       "backEndSplit": "Then keep the data in a separate BaseCraft data file",
-      "backEndRow": "Back-end “{{name}}” ({{n}} linked tables):",
+      "backEndRow_one": "Back-end “{{name}}” ({{n}} linked table):",
+      "backEndRow_other": "Back-end “{{name}}” ({{n}} linked tables):",
       "backEndFound": "found",
       "backEndMissing": "not found",
+      "backEndRemote": "on another computer (not looked up)",
       "backEndLocate": "Locate…",
       "backEndLarge": "Back-end “{{name}}” is over 1 GB: it is read whole and the import may take a while.",
       "keepExport": "Keep the export folder",
@@ -3565,6 +4677,9 @@
       },
       "reason": {
         "tableNotImported": "A table of this relation was not imported.",
+        "required": "The field is Required but this record has no value.",
+        "allowZeroLength": "The field refuses an empty string but this record holds one.",
+        "unique": "The field is indexed without duplicates but this value appears in several records.",
         "violations": "Some rows have no matching row in the main table.",
         "defaultValue": "BaseCraft cannot keep this default value.",
         "validationRule": "BaseCraft cannot keep this validation rule.",
@@ -3593,13 +4708,35 @@
         "keyAssumed": "Table “{{object}}”: the AutoNumber field “{{part}}” is taken as the primary key.",
         "keyNotRead": "Table “{{object}}”: no AutoNumber field, imported without a primary key.",
         "relationNotEnforced": "Relation “{{object}}” created without referential integrity. {{reason}}",
+        "valuesRewritten": "Relation “{{object}}”: {{n}} values written as in the parent table (same key, other case, accents or trailing spaces).",
         "structureNotRead": "Indexes, field rules, default values, captions and lookup lists are not read.",
         "fieldSkipped": "Table “{{object}}”: column “{{part}}” not imported (a type BaseCraft does not read).",
-        "valuesLost": "Table “{{object}}”, field “{{part}}”: {{n}} values did not fit and were left empty.",
+        "valuesLost_one": "Table “{{object}}”, field “{{part}}”: {{n}} value did not fit and was left empty.",
+        "valuesLost_other": "Table “{{object}}”, field “{{part}}”: {{n}} values did not fit and were left empty.",
+        "fractionsDropped_one": "Table “{{object}}”, field “{{part}}”: {{n}} value lost its fraction of a second (BaseCraft keeps whole seconds).",
+        "fractionsDropped_other": "Table “{{object}}”, field “{{part}}”: {{n}} values lost their fraction of a second (BaseCraft keeps whole seconds).",
+        "filesImported_one": "Table “{{object}}”, field “{{part}}”: {{n}} file imported as attachments.",
+        "filesImported_other": "Table “{{object}}”, field “{{part}}”: {{n}} files imported as attachments.",
+        "fieldToAttachment_one": "Table “{{object}}”, field “{{part}}”: OLE Object field imported as an Attachment field ({{n}} file).",
+        "fieldToAttachment_other": "Table “{{object}}”, field “{{part}}”: OLE Object field imported as an Attachment field ({{n}} files).",
+        "oleKept_one": "Table “{{object}}”, field “{{part}}”: {{n}} OLE object could not be turned into a file and is kept whole as an .ole file.",
+        "oleKept_other": "Table “{{object}}”, field “{{part}}”: {{n}} OLE objects could not be turned into a file and are kept whole as .ole files.",
+        "fileTooLarge": "Table “{{object}}”, file “{{part}}” not imported: {{n}} MB, over the limit of 25 MB per file.",
+        "fileDamaged_one": "Table “{{object}}”, field “{{part}}”: {{n}} file could not be read and was left out.",
+        "fileDamaged_other": "Table “{{object}}”, field “{{part}}”: {{n}} files could not be read and were left out.",
+        "fieldToTable": "Table “{{object}}”, field “{{part}}”: multiple-value field imported as the table “{{reason}}”, one row per value, joined to “{{object}}” by a relationship.",
+        "keyAdded": "Table “{{object}}” had no primary key: the AutoNumber field “{{part}}” was added to it, so that the values of its multiple-value fields can be told apart.",
+        "valuesWithoutKey_one": "Table “{{object}}”, field “{{part}}”: {{n}} value belongs to a record whose key is empty; it cannot be attached to a record and was not imported.",
+        "valuesWithoutKey_other": "Table “{{object}}”, field “{{part}}”: {{n}} values belong to records whose key is empty; they cannot be attached to a record and were not imported.",
+        "valuesLeftOut_one": "Table “{{object}}”, field “{{part}}”: {{n}} value was left out of its table (it does not fit the field, or the same record already holds it).",
+        "valuesLeftOut_other": "Table “{{object}}”, field “{{part}}”: {{n}} values were left out of its table (they do not fit the field, or the same record already holds them).",
+        "valuesUnattached_one": "Table “{{object}}”, field “{{part}}”: {{n}} value could not be attached to a record (no record uses it, or two records claim the same one) and was left out.",
+        "valuesUnattached_other": "Table “{{object}}”, field “{{part}}”: {{n}} values could not be attached to a record (no record uses them, or two records claim the same ones) and were left out.",
         "tableUnsupported": "Table “{{object}}” not imported. {{reason}}",
         "tableLinked": "Table “{{object}}” is a linked table of the Access file: it is not imported.",
         "tableRelinked": "Table “{{object}}” linked to {{part}}.",
-        "backEndMigrated": "Back-end “{{object}}” migrated: {{n}} tables copied into this base.",
+        "backEndMigrated_one": "Back-end “{{object}}” migrated: {{n}} table copied into this base.",
+        "backEndMigrated_other": "Back-end “{{object}}” migrated: {{n}} tables copied into this base.",
         "dataFileSplit": "The data moved to the BaseCraft data file “{{object}}”.",
         "splitRefused": "The data could not be moved to a separate file: it stays in this base.",
         "splitSkipped": "The documents could not be closed: the data stays in this base. Database Tools › Split Database moves it later.",
@@ -3615,6 +4752,7 @@
         "queryImportedAs": "Query “{{part}}” imported as “{{object}}”.",
         "queryKeptAsText": "Query “{{object}}”: kept as SQL text, it does not run: {{reason}}.",
         "querySourceMissing": "Query “{{object}}”: its source “{{part}}” was not imported with it; check what it reads.",
+        "queryUsesMulti": "Query “{{object}}” names the multiple-value field “{{part}}”, which is now the table “{{reason}}”: join that table to read its values. The query is kept as written.",
         "queryPassThrough": "Query “{{object}}” runs on a server ({{part}}): kept as SQL text, its source is to be chosen again.",
         "queryPassThroughPlain": "Query “{{object}}” runs on a server: kept as SQL text, its source is to be chosen again.",
         "querySkipped": "Query “{{object}}” not imported: {{reason}}.",
@@ -3626,7 +4764,10 @@
         "designSkipped": "Form or report “{{object}}” not imported: {{reason}}.",
         "designPropertiesIgnored": "“{{object}}”: property values not carried over ({{n}}): {{part}}.",
         "designControlReplaced": "“{{object}}”: control “{{part}}” ({{reason}}) has no equivalent; a label stands in its place.",
+        "designMultiValues": "“{{object}}”: control “{{part}}” now shows the values kept in the table “{{reason}}”, as a combo box with check boxes.",
+        "designMultiNoKey": "“{{object}}”: control “{{part}}” names a multiple-value field, but the source of “{{object}}” does not give the key of its records; the control is left as it is.",
         "designPivotChart": "“{{object}}”: the PivotChart view became a chart control ({{part}}). Not carried: {{reason}}.",
+        "designModernChart": "“{{object}}”: the modern chart became a chart control ({{part}}). Not carried: {{reason}}.",
         "designPivotChartNotRead": "“{{object}}”: the PivotChart view could not be read; the chart is not imported.",
         "pivotLost_otherType": "chart type {{a}} (a clustered column chart stands in)",
         "pivotLost_combined": "the other chart types of a combined chart",
@@ -3637,10 +4778,14 @@
         "pivotLost_filters": "the filter fields (the chart shows every record)",
         "pivotLost_yearsAdded": "months and quarters of every year added together (the chart groups by year and month)",
         "pivotLost_style": "the chart's colors, fonts, axis formats and titles",
+        "pivotLost_seriesFormat": "the series colors, data labels and trendlines",
+        "pivotLost_distinct": "the distinct count (summed instead)",
+        "pivotLost_units": "the display units ({{a}}) of an axis",
         "pivotLost_total": "the {{a}} total (summed instead)",
         "pivotLost_dataNoField": "a data field with no source field",
         "pivotLost_rawPoints": "the totals (the points are the records themselves)",
-        "designPivotHidden": "“{{object}}”: {{n}} controls bound to the pivot table’s fields were hidden behind the chart.",
+        "designPivotHidden_one": "“{{object}}”: {{n}} control bound to a pivot table field was hidden behind the chart.",
+        "designPivotHidden_other": "“{{object}}”: {{n}} controls bound to the pivot table’s fields were hidden behind the chart.",
         "designPivotTable": "“{{object}}”: the PivotTable view is not carried over (there is no PivotTable here).",
         "designEventDropped_procedure": "“{{object}}”: event procedure {{part}} is not converted; the event is left empty.",
         "designEventDropped_expression": "“{{object}}”: the event expression {{part}} is not converted; the event is left empty.",
@@ -3668,12 +4813,15 @@
         "macroConditionKeptIn": "“{{object}}”: condition {{part}} kept as written.",
         "macroArgumentDroppedIn": "“{{object}}”: argument {{part}} not carried.",
         "macroSkipped": "Macro “{{object}}” not imported: {{reason}}.",
-        "moduleConverted": "Module “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
-        "moduleConvertedAs": "Module “{{part}}” imported as “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
+        "moduleConverted_one": "Module “{{object}}”: VBA converted to Python ({{n}} line, {{todo}} to finish by hand, marked TODO).",
+        "moduleConverted_other": "Module “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
+        "moduleConvertedAs_one": "Module “{{part}}” imported as “{{object}}”: VBA converted to Python ({{n}} line, {{todo}} to finish by hand, marked TODO).",
+        "moduleConvertedAs_other": "Module “{{part}}” imported as “{{object}}”: VBA converted to Python ({{n}} lines, {{todo}} to finish by hand, marked TODO).",
         "moduleNotConverted": "Module “{{object}}”: VBA could not be converted, kept as comments.",
         "moduleSkipped": "Module “{{object}}” not imported: {{reason}}.",
         "vbaSkipped": "The VBA code of the file is not imported: {{reason}}.",
-        "codeBehindConverted": "“{{object}}”: code converted to Python in {{part}} ({{n}} lines, {{todo}} TODO).",
+        "codeBehindConverted_one": "“{{object}}”: code converted to Python in {{part}} ({{n}} line, {{todo}} TODO).",
+        "codeBehindConverted_other": "“{{object}}”: code converted to Python in {{part}} ({{n}} lines, {{todo}} TODO).",
         "codeBehindSkipped": "“{{object}}”: its VBA code is not imported: {{reason}}.",
         "designEventProcedure": "“{{object}}”: event procedure {{part}} to rewrite in Python.",
         "noQueries": "Queries are not imported.",
@@ -3685,7 +4833,17 @@
         "propertyDroppedTable": "Table “{{object}}”: a table property was not imported. {{reason}}",
         "indexDropped": "Table “{{object}}”: index “{{part}}” not imported (it covers a column that was not imported, or BaseCraft refuses it).",
         "indexDroppedTable": "Table “{{object}}”: other indexes were not imported (BaseCraft accepts no more).",
-        "structureNotReadTable": "Table “{{object}}”: its structure could not be applied. Indexes, field rules, default values, captions and lookup lists are not read."
+        "structureNotReadTable": "Table “{{object}}”: its structure could not be applied. Indexes, field rules, default values, captions and lookup lists are not read.",
+        "dataMacrosImported": "Table “{{object}}”: data macros imported ({{n}}).",
+        "dataMacrosNotImported": "Table “{{object}}”: its data macro {{part}} was not imported ({{reason}}).",
+        "dataMacroActionLeft": "Table “{{object}}”: the action {{part}} does not exist here; it was kept as a comment.",
+        "propertyRelaxed": "Table “{{object}}”, field “{{part}}”: record {{n}} of the file contradicts the field’s property. {{reason}} The property was relaxed so that the table keeps its key, indexes, rules and captions; correct the record, then set the property again.",
+        "currencyRounded": "Table “{{object}}”, field “{{part}}”: {{n}} value(s) lost their last decimals. A Currency field is stored as a number that keeps about 15 significant digits.",
+        "hyperlinkKept": "Table “{{object}}”, field “{{part}}”: a Hyperlink field imported as Long Text, with its address kept (text#address#subaddress#tip). Links will come in a later version.",
+        "relationsUnread": "The relationships of the file could not be read, so none was created. The file looks damaged.",
+        "fieldUnread": "Table “{{object}}”: the values of the field “{{part}}” could not be read. The file looks damaged.",
+        "rowsUnread": "Table “{{object}}”: part of its records could not be read ({{n}} were read). The file looks damaged and the other records are not in the copy. Restore a backup, or repair the file with Access (Compact and Repair), then import it again.",
+        "systemUnread": "The file is damaged: its system table {{object}} could not be read in full, so some of its queries, forms, reports, macros, code, themes or links may be missing from the copy."
       }
     }
   },
@@ -3710,7 +4868,7 @@
     "tables": "Tables",
     "selectAll": "Select All",
     "noTables": "This file has no tables.",
-    "skippedNote": "Columns not linked, of a type BaseCraft does not read (attachment, OLE object, multivalued field, binary, Date/Time Extended).",
+    "skippedNote": "Columns not linked, of a type BaseCraft does not read (attachment, OLE object, multivalued field, binary).",
     "unsupported": "Table not supported: {{reason}}",
     "password": { "title": "Database Password", "label": "Password for {{path}}:", "wrong": "Incorrect password." },
     "server": {
@@ -3758,6 +4916,7 @@
   },
   "ltm": {
     "title": "Linked Table Manager",
+  "unreadable": "{{count}} values could not be read",
     "col": { "name": "Table", "kind": "Type", "path": "Source", "state": "State" },
     "state": {
       "ok": "OK",
@@ -3801,7 +4960,8 @@
       "empty": "The record source has no records.",
       "unreadable": "The record source cannot be read: the controls show no data.",
       "parameters": "The parameters were not entered: the controls show no data.",
-      "truncated": "Preview of the first {{count}} records of the source; totals and groups cover these rows only.",
+      "truncated_one": "Preview of the first record of the source; totals and groups cover this row only.",
+      "truncated_other": "Preview of the first {{count}} records of the source; totals and groups cover these rows only.",
       "report": {
         "noSource": "This report has no record source: it is laid out without data.",
         "empty": "The record source has no records: the report is laid out without data.",
@@ -3819,7 +4979,8 @@
     "replace": "Replace",
     "replaceAll": "Replace All",
     "replaceAllWarning": "You won't be able to undo this Replace All operation. Continue?",
-    "replacedCount": "{{count}} replacements made.",
+    "replacedCount_one": "{{count}} replacement made.",
+    "replacedCount_other": "{{count}} replacements made.",
     "what": "Find What:",
     "lookIn": "Look In:",
     "lookInField": "Current field",
@@ -4000,13 +5161,51 @@
     "roles": "Roles",
     "rolesHint": "Comma-separated role names. Empty: nobody. *: any signed-in account.",
     "actionNote": "An action query runs with its designer's power, as in Access: its roles are the privilege to change what it targets.",
+    "actionBeyond": "An action query (or a data macro) changes what it targets whatever the Add, Change and Delete boxes and the column lists say: its own roles are the only limit.",
     "formats": "Export",
     "addRequired": "Add what is required",
+    "rights": {
+      "read": "Read",
+      "add": "Add",
+      "change": "Change",
+      "delete": "Delete",
+      "columns": "Writable columns",
+      "allColumns": "All columns",
+      "forms": "Rights",
+      "readOnly": "read only",
+      "asForms": "As the forms allow...",
+      "proposalForm": "Form “{{name}}”: {{rights}}.",
+      "proposalTable": "Table “{{name}}”: add for {{add}}; change for {{change}}; delete for {{delete}}.",
+      "proposalPublish": "The table is not published yet: it will be published, readable by {{roles}}.",
+      "accept": "Accept",
+      "dismiss": "Dismiss",
+      "whereServer": "Through this web server browsers write only into tables linked to PostgreSQL or SQL Server (and BaseCraft data files beside the base). A local table is read-only there: use Serve on the network to write it. Every table stays read-only until you tick Add, Change or Delete.",
+      "whereServe": "Serve on the network writes the tables of the open base, local tables too, as your own window does. Every table stays read-only until you tick Add, Change or Delete.",
+      "someColumns_one": "{{count}} of {{total}} columns",
+      "someColumns_other": "{{count}} of {{total}} columns",
+      "everyone": "everyone signed in",
+      "nobody": "nobody",
+      "noColumn": "no column",
+      "proposalTitle": "This is what the published forms use. Accept sets the Add / Change / Delete boxes of the forms and, for the tables listed here, the roles and the columns. It leaves every other table, and who may read, as it is.",
+      "proposalColumnsAdd": "Columns of a new record: {{columns}}.",
+      "proposalColumnsChange": "Columns of a change: {{columns}}.",
+      "proposalKept": "Not widened: the forms also write {{columns}}, which the column list of this table refuses. Tick them yourself if you want them.",
+      "skippedQuery": "Form “{{name}}”: its query is not one that can be written through, or is not known here, so it gets no right.",
+      "skippedReadOnly": "Form “{{name}}”: macros open it read only each time, so it gets no right.",
+      "unusedTitle": "These tables have write rights that no published form uses. Accept leaves them as they are:",
+      "unusedRemove": "Also remove these rights",
+      "noReader": "No right was given to “{{name}}”: nobody may read it yet. Name the roles that may read it, then tick again.",
+      "localNote": "Local tables with a write right: {{tables}}. A local table is read-only on the separate web server: link it to PostgreSQL or SQL Server, or use Serve on the network.",
+      "columnsSame": "Same columns for Add and Change",
+      "columnsSplit": "Different columns for Change",
+      "widerTitle": "Some tables can be read by more roles than the objects that need them:",
+      "widerLine": "“{{name}}”: read by {{roles}}; needed by {{needed}}.",
+      "narrow": "Narrow to what is needed"
+    },
     "checks": "Checks",
     "noIssues": "Nothing to report.",
     "publish": "Publish",
     "cancel": "Cancel",
-    "done": "Published for web: {{path}}. Your own base stays open and keeps this list.",
     "kind": {
       "form": "Forms",
       "report": "Reports",
@@ -4033,8 +5232,14 @@
       "dataFileOutside": "“{{name}}” reads {{detail}}, a table linked to a BaseCraft data file that is not beside the base: the web server reads a data file only in the folder of the served base or below it. Put the data file beside the base.",
       "dataFile": "“{{name}}” reads {{detail}}, a table linked to a BaseCraft data file: on the web server the data file must be in the folder of the published base or below it. Put it beside the base.",
       "actionRoles": "Action query “{{name}}” can be run by roles that may not write “{{detail}}” directly: its roles are the privilege.",
+      "actionColumns": "Action query “{{name}}” changes “{{detail}}” whatever the column lists of that table say: a query is not limited by them.",
       "actionPassThrough": "Action query “{{name}}” is a pass-through query: it runs native SQL as written, so its roles are the privilege.",
-      "pythonSql": "Module “{{name}}” seems to run SQL text, which the web refuses."
+      "pythonSql": "Module “{{name}}” seems to run SQL text, which the web refuses.",
+      "formNeedsAdd": "Form “{{name}}” lets a user add records, but the table “{{detail}}” does not let the form’s roles add: the browser shows the button and the server refuses.",
+      "formNeedsEdit": "Form “{{name}}” lets a user change records, but the table “{{detail}}” does not let the form’s roles change: the browser shows the field and the server refuses.",
+      "formNeedsDelete": "Form “{{name}}” lets a user delete records, but the table “{{detail}}” does not let the form’s roles delete: the browser shows the button and the server refuses.",
+      "writeBeyondRead": "Some roles that may write “{{name}}” may not read it: they are refused.",
+      "columnNotWritable": "Form “{{name}}” has controls bound to columns that a browser may not write ({{detail}}): the server refuses them."
     }
   },
   "dbtools": {
@@ -4070,7 +5275,8 @@
     "browse": "Browse...",
     "replace": "Replace image…",
     "delete": "Delete",
-    "deleteInUse": "This image is used by {{count}} saved form(s) or report(s): it cannot be deleted."
+    "deleteInUse_one": "This image is used by {{count}} saved form or report: it cannot be deleted.",
+    "deleteInUse_other": "This image is used by {{count}} saved forms or reports: it cannot be deleted."
   },
   "themeGallery": {
     "current": "In this database",
@@ -4112,12 +5318,12 @@
     "name": "Name:",
     "save": "Save"
   },
-  "themes": {
-    "browseLater": "Coming soon."
-  },
   "chart": {
     "noSource": "Data source not defined",
     "noData": "No data to display",
+    "sourceMissing": "The source of this chart, or one of its fields, was not found: it may have been deleted or renamed.",
+    "readError": "The data of this chart could not be read.",
+    "negativeOnly": "This chart type shows positive values only: here every value is zero or negative.",
     "waterfall": {"total": "Total", "increase": "Increase", "decrease": "Decrease"},
     "pareto": {"cumulative": "Cumulative %"},
     "badLink": "Link Master/Child fields do not match",
@@ -4130,6 +5336,9 @@
       "title": "Chart Settings",
       "tabData": "Data",
       "tabFormat": "Format",
+      "sortSection": "Sort and limit",
+      "sortBy": "Sort categories by",
+      "top": "Show only the first N categories (0 = all)",
       "noChart": "Select a chart to edit its settings.",
       "source": "Data Source",
       "sourceTables": "Tables",
@@ -4152,7 +5361,7 @@
       "collapse": "Collapse section",
       "expand": "Expand section",
       "close": "Close",
-      "format": {"series": "Data series", "heading": "Format data series: {{name}}", "fullName": "Full name", "seriesType": "Series type", "seriesTypes": {"column": "Column", "line": "Line", "area": "Area"}, "plotOn": "Plot series on", "primary": "Primary", "secondary": "Secondary", "fill": "Series fill color", "border": "Series border color", "labels": "Show data label", "trend": "Trendline options", "trendName": "Trendline name", "noValues": "First select a value on the Data tab.", "legendHint": "With a Legend field the format applies to all series together: disabled.", "roundHint": "No effect on this chart type (pie, radar).", "axisHint": "No secondary axis for bar or stacked charts.", "trendHint": "No trendline for bar or stacked charts.", "noEffect": "No effect for this chart type.", "noTrend": "No trendline for this chart type.", "noAxis": "No secondary axis for this chart type.", "waterfallColors": "Waterfall colors", "lineOptions": "Line options", "lineWidth": "Line width", "dash": "Line style", "marker": "Show markers", "gap": "Missing values", "trendKinds": {"none": "None", "linear": "Linear", "exponential": "Exponential", "logarithmic": "Logarithmic", "polynomial": "Polynomial", "power": "Power", "movingAverage": "Moving average"}, "dashes": {"solid": "Solid", "dashed": "Dashed", "dotted": "Dotted"}, "gaps": {"gap": "Leave a gap", "zero": "Plot as zero", "connect": "Connect points"}}
+      "format": {"gridlines": "Show gridlines", "series": "Data series", "heading": "Format data series: {{name}}", "fullName": "Full name", "seriesType": "Series type", "seriesTypes": {"column": "Column", "line": "Line", "area": "Area"}, "plotOn": "Plot series on", "primary": "Primary", "secondary": "Secondary", "fill": "Series fill color", "border": "Series border color", "labels": "Show data label", "trend": "Trendline options", "trendName": "Trendline name", "noValues": "First select a value on the Data tab.", "legendHint": "With a Legend field the format applies to all series together: disabled.", "roundHint": "No effect on this chart type (pie, radar).", "axisHint": "No secondary axis for bar or stacked charts.", "trendHint": "No trendline for bar or stacked charts.", "noEffect": "No effect for this chart type.", "noTrend": "No trendline for this chart type.", "noAxis": "No secondary axis for this chart type.", "waterfallColors": "Waterfall colors", "lineOptions": "Line options", "lineWidth": "Line width", "dash": "Line style", "marker": "Show markers", "gap": "Missing values", "trendKinds": {"none": "None", "linear": "Linear", "exponential": "Exponential", "logarithmic": "Logarithmic", "polynomial": "Polynomial", "power": "Power", "movingAverage": "Moving average"}, "dashes": {"solid": "Solid", "dashed": "Dashed", "dotted": "Dotted"}, "gaps": {"gap": "Leave a gap", "zero": "Plot as zero", "connect": "Connect points"}}
     }
   },
   "customize": {
@@ -4252,7 +5461,8 @@
       "export": "Writes an export file",
       "odbc": "Talks directly to another database",
       "menu": "Uses a menu command",
-      "localWrite": "Local table is read-only on the web",
+      "dataMacro": "Runs a data macro of a table",
+      "localWrite": "Local table is read-only on the separate web server",
       "attachUpload": "Attachment columns: no upload",
       "notPublished": "Uses an unpublished object",
       "exportColumns": "Export omits columns:"
@@ -4268,7 +5478,8 @@
       "export": "Publish the report with the export format instead.",
       "odbc": "Link the table through a server link instead.",
       "menu": "Remove it from the code the web runs.",
-      "localWrite": "Link the table to PostgreSQL or SQL Server to write it, or publish it read-only.",
+      "dataMacro": "Remove it: a data macro runs only in the desktop data engine.",
+      "localWrite": "Link the table to PostgreSQL or SQL Server to write it, put it in a Split Database data file beside the base, publish it read-only, or use Serve on the network.",
       "attachUpload": "Add the files in the desktop application.",
       "notPublished": "Publish that object, or remove the call.",
       "exportColumns": "Informational: add the columns to the report if the export needs them."
@@ -4280,8 +5491,10 @@
     "intro": "Python and macros run in the browser and can be bypassed. This script copies the rules BaseCraft keeps (required, validation rules, unique indexes, lookup lists, defaults) into the database. Review it, then run it yourself: BaseCraft never runs it.",
     "dialect": "Server:",
     "none": "This base has no table linked to this kind of server.",
-    "statements": "{{count}} statement(s).",
-    "untranslated": "{{count}} rule(s) could not be translated; they are listed at the end of the script.",
+    "statements_one": "{{count}} statement.",
+    "statements_other": "{{count}} statements.",
+    "untranslated_one": "{{count}} rule could not be translated; it is listed at the end of the script.",
+    "untranslated_other": "{{count}} rules could not be translated; they are listed at the end of the script.",
     "copy": "Copy",
     "copied": "Copied",
     "save": "Save as...",
@@ -4321,6 +5534,8 @@
     "formProps": "&Form Properties",
     "reportProps": "&Report Properties",
     "props": "&Properties",
+    "subformNewWindow": "&Subform in New Window",
+    "subreportNewWindow": "&Subreport in New Window",
     "altBack": "&Alternate Back/Fill Color",
     "ruler": "R&uler",
     "grid": "&Grid",
@@ -4381,7 +5596,6 @@
     "audit": "Audit log (last lines)",
     "auditNone": "Nothing logged yet.",
     "refresh": "Refresh",
-    "close": "Close",
     "networkChanged": "This PC's network addresses changed since serving started. Stop and start serving again to give the new addresses.",
     "stopNote": "Stopping a running query on this PC (Stop) restarts the data engine and also stops serving: browsers are disconnected.",
     "serverTables": "Browser users reach these tables with this PC's connection and your rights on the server; the server's per-user restrictions do not apply: {{tables}}. Publish only what every account may see, or use the separate web server with database accounts.",

@@ -3,6 +3,7 @@ import { copyFileSync, linkSync, mkdtempSync, readFileSync, realpathSync, rmdirS
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { installDialogCheck } from './dialog-check';
 import { createBaseFile, FILE_EXTENSION, openBaseFile } from '../../src/main/db/file-format';
 import { saveObject } from '../../src/main/db/objects';
 import type { BasecraftApi } from '../../src/shared/api';
@@ -106,6 +107,21 @@ export async function launchApp(
     await expect.poll(() => page.evaluate(() => (window as unknown as { basecraft: BasecraftApi }).basecraft.base.state()),
       { timeout: 20_000, message: 'the base given on the command line opens' }).not.toBeNull();
   }
+  // Batch 27: BASECRAFT_DIALOG_CHECK = a file, every dialog the specs open is checked (dialog-check.ts); BASECRAFT_DIALOG_SIZE = 1000x620 resizes the window.
+  if (process.env.BASECRAFT_DIALOG_CHECK && page) {
+    const size = /^(\d+)x(\d+)$/.exec(process.env.BASECRAFT_DIALOG_SIZE ?? '');
+    if (size) await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.setMinimumSize(300, 300); b.setSize(w, h); }, [Number(size[1]), Number(size[2])]);
+    const flush = await installDialogCheck(page, process.env.BASECRAFT_DIALOG_CHECK);
+    const close = app.close.bind(app);
+    app.close = async () => { await flush(); await close(); };
+  }
+  // The end of every spec: the typing gate's 2 s bound (typing-gate.ts) must never have expired. Each expiry is a gesture held for nothing; the spec fails on it.
+  const close = app.close.bind(app);
+  app.close = async () => {
+    const expired = page && !page.isClosed() ? await page.evaluate(() => (window as unknown as { __bcValve?: () => string[] }).__bcValve?.() ?? []).catch(() => [] as string[]) : [];
+    await close();
+    if (expired.length && !process.env.BC_VALVE_OK) throw new Error(`the typing gate's 2 s bound expired ${expired.length} time(s) (last reason: ${expired.at(-1)}; all: ${expired.map((x) => (process.env.BC_VALVE_FULL ? x : x.split(" | ")[0])).join(" ;; ")})`);
+  };
   return { app, page, userDataDir };
 }
 
@@ -163,7 +179,7 @@ export function seedCrashed(name: string, setup?: (db: DatabaseSync) => void): s
   } finally {
     w.close();
   }
-  writeFileSync(`${p}.lock`, JSON.stringify({ user: 'u', host: hostname(), pid: 1, sessionId: 'dead', heartbeatAt: new Date(0).toISOString() }), 'utf8');
+  writeFileSync(`${p}.lock`, JSON.stringify({ user: 'u', host: hostname(), pid: process.pid, sessionId: 'dead', heartbeatAt: new Date(0).toISOString() }), 'utf8');
   return p;
 }
 
@@ -310,3 +326,14 @@ export const editorText = (box: Locator): Promise<string> => box.evaluate((el) =
 /** `expect(box).toHaveValue(want)` for a CodeMirror editor. */
 export const expectSql = (box: Locator, want: string | RegExp) =>
   want instanceof RegExp ? expect.poll(() => editorText(box)).toMatch(want) : expect.poll(() => editorText(box)).toBe(want);
+
+/** External Data > New Data Source: opens the menu and its side list, then clicks the entry (`cmd-importExcel`, `cmd-linkAccess`...). */
+export async function clickDataSource(page: Page, testId: string): Promise<void> {
+  const group = /^cmd-import(Excel|Xml|Text)$/.test(testId) ? 'file' : testId === 'cmd-importOdbc' ? 'other' : 'database';
+  await page.getByTestId('cmd-newDataSource').click();
+  await page.getByTestId(`nds-${group}`).click();
+  await page.getByTestId(testId).click();
+}
+
+/** The text of a job of the status bar (exchange.jobs.<kind>) with its object put in, as the line shows it. */
+export const jobText = (text: string, object = ''): string => text.replace('{{object}}', object).replace(/\s+/g, ' ').replace(/\s*[:：]\s*$/, '').trim();

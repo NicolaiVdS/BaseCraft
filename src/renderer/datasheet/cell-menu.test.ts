@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import { f } from '../../shared/test-fixtures';
 import { cellMenuGroups, type CellMenuInput } from './cell-menu';
-import { lookupTextCriteria, selectionCriteria, typedCriteria } from './filter-model';
+import { lookupTextCriteria, pickCriteria, selectionCriteria, typedCriteria } from './filter-model';
 
 const t = ((k: string) => k) as unknown as TFunction;
 const run = { clip() {}, sort() {}, clearField() {}, pick() {}, typed() {}, deleteText() {}, selText() {} };
@@ -93,6 +93,12 @@ describe('filter criteria: escaping, dates, lookups', () => {
     expect(typedCriteria('between', d, '2020-01-01', '2020-01-05 10:00:00')).toBe('>= #2020-01-01# And < #2020-01-06#');
     expect(typedCriteria('between', d, '2020-01-01', '2020-12-31')).toBe('>= #2020-01-01# And < #2021-01-01#');
     expect(typedCriteria('between', num, 1, 9)).toBe('Between 1 And 9');   // a number: both ends in
+  });
+  it('Filter By Selection on a Lookup field: Contains compares the text shown, wherever the menu was opened; Equals the stored value', () => {
+    expect(pickCriteria('contains', num, 1, 'Paris', places)).toBe(lookupTextCriteria('contains', num, 'Paris', places));
+    expect(pickCriteria('notContains', num, 1, 'Paris', places)).toBe(lookupTextCriteria('notContains', num, 'Paris', places));
+    expect(pickCriteria('equals', num, 1, 'Paris', places)).toBe(selectionCriteria('equals', num, 1));
+    expect(pickCriteria('contains', num, 1, 'Paris')).toBe(selectionCriteria('contains', num, 1));   // not a Lookup: the stored value
   });
   it('a text filter on a Lookup field compares the text shown', () => {
     expect(lookupTextCriteria('contains', num, 'AR', places)).toBe('1 Or 3');

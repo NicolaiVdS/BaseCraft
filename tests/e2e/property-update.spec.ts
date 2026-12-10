@@ -46,7 +46,7 @@ test('Format changed in Table Design: Oui updates the control, Non leaves it; th
     await page.getByTestId('nav-item-form-FCommandes').click({ button: 'right' });
     await page.getByTestId('nav-menu-design').click();
     await vis(page, 'ctl-Montant').click();
-    await expect(vis(page, 'prop-Format')).toHaveValue('currency'); // the Property Sheet shows the named format's id
+    await expect(vis(page, 'prop-Format')).toHaveValue('Monétaire'); // the Property Sheet shows the named format's translated name (stored as `currency`)
 
     // option off (Options › Concepteurs d'objets): nothing is offered
     await page.getByTestId('ribbon-tab-file').click();

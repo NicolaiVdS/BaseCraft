@@ -43,10 +43,10 @@ export const draftOf = (r: Relation): RelationDraft => {
   return { ...rest, pairs: parentFields.map((p, i) => [p, childFields[i] ?? '']) };
 };
 
-interface Props { tables: string[]; draft: RelationDraft; original: string | null; onCancel(): void; onSaved(r: Relation): void }
+interface Props { tables: string[]; /** tables linked from a file or a server: a relation to one is never enforced */ linked?: string[]; draft: RelationDraft; original: string | null; onCancel(): void; onSaved(r: Relation): void }
 
 /** Edit Relationships, as in Access: an existing relation keeps its tables; a new one chooses them. */
-export function RelationDialog({ tables, draft, original, onCancel, onSaved }: Props) {
+export function RelationDialog({ tables, linked = [], draft, original, onCancel, onSaved }: Props) {
   const { t } = useTranslation();
   const showError = useErrorDialog();
   const [d, setD] = useState(draft);
@@ -63,6 +63,8 @@ export function RelationDialog({ tables, draft, original, onCancel, onSaved }: P
     }
   }, [d.parentTable, d.childTable]);
 
+  const toLink = linked.some((n) => n === d.parentTable || n === d.childTable);   // Access: a relationship with a linked table is shown, never enforced
+  useEffect(() => { if (toLink && d.enforce) set({ enforce: false, cascadeUpdate: false, cascadeDelete: false }); }, [toLink]);
   const rows: [string, string][] = d.pairs.length < MAX_PAIRS ? [...d.pairs, ['', '']] : d.pairs;
   const setCell = (i: number, side: 0 | 1, v: string) => {
     const next = rows.map((r) => [...r] as [string, string]);
@@ -73,6 +75,7 @@ export function RelationDialog({ tables, draft, original, onCancel, onSaved }: P
   const incomplete = 'incomplete' in fieldsOf ? fieldsOf.incomplete : [];
   const ready = !!d.parentTable && !!d.childTable && d.pairs.length > 0;
 
+  const confirmRewrite = useRef(false);
   const save = async () => {
     if (!ready || busy) return;
     if ('incomplete' in fieldsOf) { setTried(true); return; }
@@ -80,9 +83,10 @@ export function RelationDialog({ tables, draft, original, onCancel, onSaved }: P
     const rel: Relation = { ...rest, ...fieldsOf, cascadeUpdate: d.enforce && d.cascadeUpdate, cascadeDelete: d.enforce && d.cascadeDelete };
     setBusy(true);
     try {
-      const r = await api.relations.save(rel, original);
+      const r = await api.relations.save(rel, original, confirmRewrite.current);
       if (r.ok) onSaved(r.relation);
       else {
+        confirmRewrite.current = r.reason === 'rewrite'; // the next Save is the answer yes
         setError(t(`relations.error.${r.reason}`, {
           parent: d.parentTable, child: d.childTable, table: 'table' in r ? r.table : '', relation: 'relation' in r ? r.relation : '',
           count: 'rows' in r ? r.rows : 0,
@@ -137,10 +141,10 @@ export function RelationDialog({ tables, draft, original, onCancel, onSaved }: P
           </Fragment>
         ))}
       </div>
-      {check('enforce')}
+      {check('enforce', toLink)}
       <div className="rel-dialog-cascades">
-        {check('cascadeUpdate', !d.enforce)}
-        {check('cascadeDelete', !d.enforce)}
+        {check('cascadeUpdate', !d.enforce || toLink)}
+        {check('cascadeDelete', !d.enforce || toLink)}
       </div>
       <fieldset className="rel-dialog-join">
         <legend>{t('relations.dialog.join')}</legend>

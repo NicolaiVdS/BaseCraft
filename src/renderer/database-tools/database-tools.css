@@ -56,3 +56,4 @@
 .wr-plan h3 { margin: var(--bc-space-2) 0 4px; font-size: 13px; }
 .wr-skipped { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid var(--bc-border); overflow-wrap: anywhere; }
 .wr-skipped:first-child { border-top: 0; }
+.dbt-table .dbt-split { min-width: 0; padding: 0 12px; margin-top: 2px; }   /* « Different columns » on one line, whole */

@@ -6,7 +6,7 @@ import { mdbReaderAlias } from './mdb-reader.mjs';
 const [script, ...args] = process.argv.slice(2);
 if (!script) { console.error('usage: node scripts/run-ts.mjs <script.ts> [args]'); process.exit(2); }
 const server = await createServer({ configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  resolve: { alias: mdbReaderAlias }, optimizeDeps: { noDiscovery: true, include: [] } });
+  resolve: { alias: mdbReaderAlias }, ssr: { noExternal: ['mdb-reader'] }, optimizeDeps: { noDiscovery: true, include: [] } });
 try {
   const mod = await server.ssrLoadModule(resolve(script));
   if (typeof mod.default === 'function') process.exitCode = (await mod.default(args)) ?? 0;

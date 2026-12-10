@@ -10,12 +10,14 @@ import { isServerKind } from '../main/connectors/connector';
 import { webDataFile } from '../main/db/web-data-file';
 import { refsOf } from '../renderer/database-tools/dependencies';
 import { readiness, type WebWorld } from '../renderer/database-tools/web-publish';
+import { rightsIssues } from '../renderer/database-tools/web-rights';
 import { itemText, webReport, type ReadyItem, type ReadyWorld } from '../renderer/database-tools/web-ready';
 import type { DepObject } from '../renderer/database-tools/dependencies';
 import { reportColumns } from '../shared/web-ready/report-columns';
+import { isMultiValues } from '../shared/multi-values';
 import { foldName } from '../shared/field-types';
 import type { ExportFormat, WebApp } from '../shared/web-app';
-import { boundKey, UNRESOLVED, type Bound, type Exports } from './authorize';
+import { boundKey, valuesKey, UNRESOLVED, type Bound, type Exports } from './authorize';
 
 const ADVICE: Record<string, string> = { fileLink: 'the web server reads no linked file: convert the table to a local table (Convert to Local Table) or serve from the desktop with Serve on the network',
   dataFileOutside: 'put the data file beside the base (in its folder or below it): the web server reads no other BaseCraft file' };
@@ -35,6 +37,9 @@ export function boundForms(world: { tables: string[]; objects: DepObject[] }, ap
   };
   for (const f of app.forms) {
     const rs = (objects.find((o) => o.kind === 'form' && foldName(o.name) === foldName(f.name))?.definition as { recordSource?: { kind?: string; name?: unknown } } | null | undefined)?.recordSource;
+    const def = objects.find((o) => o.kind === 'form' && foldName(o.name) === foldName(f.name))?.definition as { sections?: { controls?: unknown[] }[] } | null | undefined;
+    const multi = (cs: unknown[] | undefined): void => { for (const c of cs ?? []) { const k = c as { props?: { MultiValues?: unknown }; children?: unknown[] }; if (isMultiValues(k?.props?.MultiValues)) add(valuesKey(k.props!.MultiValues.table), f.name); multi(k?.children); } };   // the table of the values of a multivalued field: the form's rights bound its writes
+    for (const sec of def?.sections ?? []) multi(sec?.controls);
     if ((rs?.kind === 'table' || rs?.kind === 'query') && typeof rs.name === 'string') { add(boundKey(rs.kind, rs.name), f.name); if (rs.kind === 'query') { const ts = tablesOf(rs.name); for (const t of ts) add(boundKey('table', t), f.name); if (!ts.length) add(UNRESOLVED, f.name); } }
   }
   return out;
@@ -85,11 +90,11 @@ export function serverLinkedNames(path: string): string[] {
   try { return linkRows(db).filter((l) => l.server || l.odbc).map((l) => l.name); } finally { db.close(); }
 }
 
-export function readyOfFile(path: string, app?: WebApp): { items: ReadyItem[]; text: string[] } {
+export function readyOfFile(path: string, app?: WebApp, serve = false): { items: ReadyItem[]; text: string[] } {
   checkBaseFile(path);
   const db = new DatabaseSync(path, { readOnly: true });
   registerFunctions(db);
-  try { const items = webReport(readWorld(db), app); return { items, text: items.map(itemText) }; } finally { db.close(); }
+  try { const items = webReport(readWorld(db), app, serve); return { items, text: items.map(itemText) }; } finally { db.close(); }
 }
 
 /** `serve`: for the desktop's Serve on the network, where linked files are read as on the desktop; the separate server refuses them (web-publish.ts readiness). */
@@ -100,8 +105,8 @@ export function checkWhitelist(path: string, app: WebApp, serve = false): Whitel
   try {
     const world = readWorld(db, path);
     const { objects } = world;
-    const issues = readiness(world, app, serve);
-    const items = webReport(world, app);
+    const issues = [...readiness(world, app, serve), ...rightsIssues(world, app)];
+    const items = webReport(world, app, serve);
     const bound = boundForms(world, app), unresolved = [...(bound.get(UNRESOLVED) ?? [])].map((f) => `form ${f}: its record source query names no table the server can resolve (Query Design 2.x?): writes to tables no other form governs are refused for accounts it restricts`);
     const text = (i: (typeof issues)[number]) => `${i.object.kind} ${i.object.name}: ${i.code}${i.detail ? ` (${i.detail})` : ''}${ADVICE[i.code] ? ` - ${ADVICE[i.code]}` : ''}`;
     // pictures: the resources a published form or report names in any text of its definition

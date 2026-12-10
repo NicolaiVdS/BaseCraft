@@ -2,6 +2,7 @@
 import { fieldNames, normalizeValue, parseFileNumber, type ImportField, type ImportFieldType, type ImportSpec } from '../../shared/import-text';
 import { NO_TOKENS, YES_TOKENS } from '../../shared/coerce';
 import { parseDateTime, type LocaleInfo } from '../../shared/locale-format';
+import { trimEndOf } from '../../shared/trim-end';
 
 export const SAMPLE = 1000;
 const LONG = [-2147483648, 2147483647];
@@ -16,7 +17,9 @@ export function inferType(values: readonly string[], spec: ImportSpec, info: Loc
     // 007 reste du texte (codes postaux, références) : un nombre perdrait le zéro de tête
     const leadingZero = v.some((x) => /^[+-]?0\d/.test(x));
     const ints = dec.every((d) => /^-?\d+$/.test(d!) && Number(d) >= LONG[0] && Number(d) <= LONG[1]);
-    const precise = dec.every((d) => d!.replace(/[-.]/g, '').replace(/^0+/, '').length <= 15); // a double keeps 15 digits
+    const digitsOf = (t: string): string => trimEndOf(t.replace(/[-+.]/g, '').replace(/^0+/, ''), '0');
+    // a double keeps 15 digits, and more when it reads back as the same number (0.3333333333333333, a Double written to a file)
+    const precise = dec.every((d) => digitsOf(d!).length <= 15 || digitsOf(String(Number(d))) === digitsOf(d!));
     if (!leadingZero && precise) return { type: ints ? 'longInteger' : 'double' };
   } else if (v.every((x) => parseDateTime(normalizeValue(x, 'dateTime', spec)!, info) !== null)) return { type: 'dateTime' };
   else if (v.every((x) => YES_NO.includes(x.toLowerCase()))) return { type: 'yesNo' };

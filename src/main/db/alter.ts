@@ -1,27 +1,34 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { coerce, numberToText, toDecimal, type CellInput, type SqlValue } from '../../shared/coerce';
-import { isCalculated, renamedIndexes, renamedRule, sameName, validateDesign, type FieldDef, type TableDesign } from '../../shared/field-types';
-import { parseDecimal, type LocaleInfo } from '../../shared/locale-format';
+import type { SqlValue } from '../../shared/coerce';
+import { convertValue, sameStorage, type Why } from '../../shared/convert-value';
+import { defaultProps, isCalculated, type FieldProps, renamedIndexes, renamedRule, sameName, validateDesign, type FieldDef, type TableDesign } from '../../shared/field-types';
+import type { LocaleInfo } from '../../shared/locale-format';
 import {
-  brokenObject, createTableStatements, DanglingKeyError, foreignKeyClauses, foreignKeys, isExternal, isQueryName, listTables, metadataNames, NameExistsError,
+  brokenObject, createTable, createTableStatements, DanglingKeyError, foreignKeyClauses, foreignKeys, isExternal, isQueryName, listTables, metadataNames, NameExistsError,
   purgeMetadata, quoteIdent, refColumns, relationsOf, renameTable, sameColumns, sqliteSameName, tableDesign, usableProps, ViewBrokenError, writeTableMetadata,
 } from './schema';
-import type { AlterResult, FieldMapping, Relation } from '../../shared/api';
+import type { AlterResult, ConvertIssue, ConvertTexts, FieldMapping, Relation } from '../../shared/api';
 import { countViolations } from './rules';
 import { recomputeCalculated } from './calculated';
 import { purgeOrphanSets } from './attachments';
 import { isLinkName } from '../links/store';
+import { busyOr, notifyRollback } from './tx';
+import { applyTextKeys, dropTextKeyRule, keySpecs, moveTextKeys } from './text-keys';
 export type { AlterResult, FieldMapping };
 export { isExternal, sqlTokens } from './schema';
 
 /** beforeCommit (O4 R1): more writes in the alteration's transaction, awaited once it succeeded; a throw rolls all back. */
-interface AlterOptions { allowDataLoss: boolean; info: LocaleInfo; acceptExistingViolations?: boolean; beforeCommit?: (db: DatabaseSync) => Promise<void> }
+interface AlterOptions { allowDataLoss: boolean; info: LocaleInfo; acceptExistingViolations?: boolean; beforeCommit?: (db: DatabaseSync) => Promise<void>; convertTexts?: ConvertTexts }
+/** What a conversion that was allowed to lose values leaves: the issues, for the Convert Errors table. */
+type Rebuilt = AlterResult & { issues?: ConvertIssue[] }
 
-/** The fields form the primary key, or are one field with a "no duplicates" index: what a foreign key needs in its parent. */
+/** The fields form the primary key, or are one field with a "no duplicates" index, or are exactly the fields of a unique index of several (in any order, ascending or not):
+ *  what a foreign key needs in its parent. */
 export function uniqueKey(design: TableDesign, fields: string[]): boolean {
   const pk = design.fields.filter((x) => x.props.primaryKey).map((x) => x.name);
   if (pk.length > 0 && pk.length === fields.length && pk.every((x) => fields.includes(x))) return true;
+  if ((design.indexes ?? []).some((ix) => ix.unique && ix.fields.length === fields.length && ix.fields.every((x) => fields.some((f) => sameName(f, x.name))))) return true;
   return fields.length === 1 && design.fields.some((x) => x.name === fields[0] && x.props.indexed === 'yesNoDuplicates');
 }
 
@@ -89,15 +96,15 @@ export function withForeignKeysOff<T extends { ok: boolean }>(db: DatabaseSync, 
   const fk = (db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys;
   db.exec('PRAGMA foreign_keys=OFF');
   try {
-    db.exec('BEGIN');
+    db.exec('BEGIN IMMEDIATE');
     const r = fn();
     if (r.ok) {
       checkForeignKeys(db, checked());
       db.exec('COMMIT');
-    } else db.exec('ROLLBACK');
+    } else { notifyRollback(db); db.exec('ROLLBACK'); }
     return r;
   } catch (e) {
-    if (db.isTransaction) db.exec('ROLLBACK');
+    if (db.isTransaction) { notifyRollback(db); db.exec('ROLLBACK'); }
     throw e;
   } finally {
     db.exec(`PRAGMA foreign_keys=${fk ? 'ON' : 'OFF'}`);
@@ -130,6 +137,11 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
   design = { ...design, name: design.name.normalize('NFC') }; // names are stored in NFC
   // The table's rule names fields by their source names: renamed fields are followed here, for every caller of saveTable.
   if (design.validationRule) design.validationRule = renamedRule(design.validationRule, mapping);
+  // So does a Calculated field's expression (it names the table's other fields by their source names, as the rule does): renaming a
+  // field it uses is followed, never refused.
+  if (design.fields.some((fd) => fd.props.calculated)) {
+    design = { ...design, fields: design.fields.map((fd) => (fd.props.calculated ? { ...fd, props: { ...fd.props, calculated: renamedRule(fd.props.calculated, mapping) } } : fd)) };
+  }
   const old = tableDesign(db, oldName);
   // So do the indexes; a deleted field leaves them, as in Access, and an index left without a field goes.
   if (design.indexes) {
@@ -164,7 +176,7 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
   const fk = (db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys;
   db.exec('PRAGMA foreign_keys=OFF'); // no effect inside a transaction: must come first (a dropped parent must not cascade)
   try {
-    db.exec('BEGIN');
+    db.exec('BEGIN IMMEDIATE');
     const viewsBroken = brokenViews(db); // already broken (another tool's): not this alteration's doing
     let from = old;
     // A renamed table is renamed first: SQLite rewrites every REFERENCES to it (relations and other tools' keys alike), and
@@ -173,7 +185,8 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
       renameTable(db, old.name, design.name);
       from = { ...old, name: design.name };
     }
-    let r = rebuild(db, from, design, sources, opts);
+    let r: AlterResult = rebuild(db, from, design, sources, opts);
+    const issues = (r as Rebuilt).issues;
     if (r.ok) await recomputeCalculated(db, design, opts.info); // a calculated field's expression, source field or type may have changed
     // ponytail: awaited inside the open transaction; the evaluator only awaits settled promises (microtasks), so no other
     // IPC call can run on this connection meanwhile. A truly asynchronous function in a rule would need a lock here.
@@ -181,21 +194,36 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
     // A view (of another tool) reading a field this alteration removes or renames would no longer parse: refused, named.
     const view = r.ok ? brokenViews(db).find((v) => !viewsBroken.includes(v)) : undefined;
     if (view !== undefined) r = { ok: false, reason: 'viewBroken', view };
+    // The text keys of Access (« abc » is « ABC »): the table comes under the rule only if no two of its values collide. A key asked
+    // now over such data is refused, with the values, as Access does; an old table that already had its key keeps its old rule, told.
+    let keyNote: { field: string; values: string[] }[] | undefined;
+    if (r.ok) {
+      if (old.name !== design.name) moveTextKeys(db, old.name, design.name);
+      const tk = applyTextKeys(db, tableDesign(db, design.name));
+      if (!tk.ok) {
+        const olds = new Set(keySpecs(old).map((k) => k.id));
+        const fresh = tk.collisions.filter((c) => !olds.has(c.id));
+        if (fresh.length) r = { ok: false, reason: 'keyCollision', collisions: fresh.map(({ field, values }) => ({ field, values })) };
+        else { dropTextKeyRule(db, design.name); keyNote = tk.collisions.map(({ field, values }) => ({ field, values })); }
+      }
+    }
     if (r.ok) {
       checkForeignKeys(db, keyedTables(db, design.name));
+      if (issues?.length) r = { ok: true, convertErrors: writeConvertErrors(db, issues, opts.convertTexts) };
+      if (keyNote) r = { ...r, ok: true, textKeyCollisions: keyNote } as AlterResult;
       await opts.beforeCommit?.(db);
       db.exec('COMMIT');
-    } else db.exec('ROLLBACK');
-    return r;
+    } else { notifyRollback(db); db.exec('ROLLBACK'); }
+    return r.ok ? { ok: true, ...(r.convertErrors && { convertErrors: r.convertErrors }), ...(r.textKeyCollisions && { textKeyCollisions: r.textKeyCollisions }) } : r;
   } catch (e) {
-    if (db.isTransaction) db.exec('ROLLBACK');
+    if (db.isTransaction) { notifyRollback(db); db.exec('ROLLBACK'); }
     const field = duplicateField(e, design.fields);
     if (field !== undefined) return { ok: false, reason: 'duplicate', field };
     if (e instanceof DanglingKeyError) return { ok: false, reason: 'danglingKey', table: e.table };
     if (e instanceof ViewBrokenError) return { ok: false, reason: 'viewBroken', view: e.view };
     const view = brokenObject(e);
     if (view !== undefined) return { ok: false, reason: 'viewBroken', view };
-    throw e;
+    throw busyOr(e);
   } finally {
     db.exec(`PRAGMA foreign_keys=${fk ? 'ON' : 'OFF'}`);
   }
@@ -203,11 +231,13 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
 
 // ponytail: copie ligne à ligne en JS (environ 200 000 lignes/s) ; un INSERT … SELECT direct serait plus rapide
 // quand aucun type ne change, à faire si une mesure le demande.
-function rebuild(db: DatabaseSync, old: TableDesign, design: TableDesign, sources: (string | null)[], opts: AlterOptions, verbatim = false): AlterResult {
+function rebuild(db: DatabaseSync, old: TableDesign, design: TableDesign, sources: (string | null)[], opts: AlterOptions, verbatim = false): Rebuilt {
   const tmp = `bcx_tmp_${crypto.randomUUID().replace(/-/g, '')}`;
   db.exec(createTableStatements({ ...design, name: tmp }, foreignKeyClauses(db, design.name))[0]!);
   const r = verbatim ? copyVerbatim(db, old, tmp) : copyConverted(db, old, design, sources, opts, tmp);
-  return r.ok ? replaceTable(db, old, design, sources, tmp) : r;
+  if (!r.ok) return r;
+  const done = replaceTable(db, old, design, sources, tmp);
+  return done.ok && (r as Rebuilt).issues ? { ok: true, issues: (r as Rebuilt).issues } : done;
 }
 
 /** Same design: INSERT … SELECT, rowids kept (a constraint the old rows break: see rebuildSame). */
@@ -218,12 +248,10 @@ function copyVerbatim(db: DatabaseSync, d: TableDesign, tmp: string): AlterResul
   return { ok: true };
 }
 
-function copyConverted(db: DatabaseSync, old: TableDesign, design: TableDesign, sources: (string | null)[], opts: AlterOptions, tmp: string): AlterResult {
-  const canon: LocaleInfo = { ...opts.info, decimalSep: '.', groupSep: '' };
-  const decimals = sources.map((s) => {
-    const p = old.fields.find((x) => x.name === s)?.props;
-    return p?.type === 'number' && p.numberSize === 'decimal';
-  });
+function copyConverted(db: DatabaseSync, old: TableDesign, design: TableDesign, sources: (string | null)[], opts: AlterOptions, tmp: string): Rebuilt {
+  // A column whose type and size stay is copied as it is: nothing is read, trimmed or rewritten (Access never touches those values).
+  const froms = sources.map((s) => old.fields.find((x) => x.name === s)?.props);
+  const verbatim = design.fields.map((fd, i) => froms[i] !== undefined && froms[i]!.type !== 'attachment' && sameStorage(froms[i]!, fd.props));
   // The autoNumber column is the rowid alias; without one, the rowid is written explicitly. Rowids are kept.
   const auto = design.fields.findIndex((x) => x.props.type === 'autoNumber');
   const cols = [auto >= 0 ? quoteIdent(design.fields[auto]!.name) : 'rowid', ...design.fields.filter((_, i) => i !== auto).map((x) => quoteIdent(x.name))];
@@ -233,6 +261,10 @@ function copyConverted(db: DatabaseSync, old: TableDesign, design: TableDesign, 
   );
 
   let lossyRows = 0;
+  const issues: ConvertIssue[] = []; // all of them once the loss is accepted (Convert Errors), else the first ones (the question lists them)
+  const note = (row: number, field: string, from: unknown, to: SqlValue, why: Why, fromProps?: FieldProps, toProps?: FieldProps) => {
+    if (opts.allowDataLoss || issues.length < SAMPLES) issues.push({ row, field, from: shown(from, fromProps, opts.info), to: to === null ? null : shown(to, toProps, opts.info), why });
+  };
   const missing = design.fields.map(() => 0); // rows left without a value, per required field
   for (const row of select.iterate() as Iterable<Record<string, unknown>>) {
     let rowid = row.r as SqlValue;
@@ -245,28 +277,64 @@ function copyConverted(db: DatabaseSync, old: TableDesign, design: TableDesign, 
         // The source value becomes the number; anything but an integer is lost and gets a fresh number.
         if (sources[i] !== null) {
           if (Number.isInteger(src)) rowid = src as number;
-          else [rowid, lossy] = [null, true];
+          else {
+            rowid = null;
+            if (src !== null) { lossy = true; note(Number(row.r), fd.name, src, null, 'unreadable'); }
+          }
         }
         return;
       }
-      const was = old.fields.find((x) => x.name === sources[i])?.props.type === 'attachment';
-      // An Attachment cell is its set's id: kept as it is by an Attachment column, lost (a number means nothing) by any other.
-      const c = fd.props.type === 'attachment' ? { value: was ? (src as SqlValue) : null, lossy: false }
-        : was ? { value: null, lossy: src !== null } : convert(fd, src, decimals[i]!, opts.info, canon);
-      lossy ||= c.lossy;
-      if (c.value === null && (fd.props.required || fd.props.primaryKey) && !isCalculated(fd.props)) {
+      let value: SqlValue;
+      if (verbatim[i]) value = src as SqlValue;
+      else if (fd.props.type === 'attachment') { // an Attachment cell is its set's id: a number means nothing to another type
+        value = froms[i]?.type === 'attachment' ? (src as SqlValue) : null;
+        if (froms[i]?.type !== 'attachment' && src !== null && src !== '') { lossy = true; note(Number(row.r), fd.name, src, null, 'unreadable', froms[i]); }
+      }
+      else if (froms[i]?.type === 'attachment') { value = null; if (src !== null) { lossy = true; note(Number(row.r), fd.name, '(attachments)', null, 'unreadable'); } }
+      else {
+        const c = convertValue(froms[i] ?? fd.props, fd.props, src, opts.info);
+        value = c.value;
+        if (c.fate !== 'exact' && !isCalculated(fd.props)) { lossy = true; note(Number(row.r), fd.name, src, c.value, c.why!, froms[i] ?? fd.props, fd.props); }
+      }
+      if (value === null && (fd.props.required || fd.props.primaryKey) && !isCalculated(fd.props)) {
         missing[i]!++;
         skip = true;
       }
-      values.push(c.value);
+      values.push(value);
     });
     if (lossy) lossyRows++;
     if (!skip) insert.run(rowid, ...values);
   }
   const req = missing.findIndex((n) => n > 0);
   if (req >= 0) return { ok: false, reason: 'required', field: design.fields[req]!.name, rows: missing[req]! };
-  if (lossyRows > 0 && !opts.allowDataLoss) return { ok: false, reason: 'lossy', lossyRows };
-  return { ok: true };
+  if (lossyRows > 0 && !opts.allowDataLoss) return { ok: false, reason: 'lossy', lossyRows, samples: issues };
+  return { ok: true, issues };
+}
+
+const SAMPLES = 10;
+/** A value as the user's region writes it (a date by its General Date, a number with the region's separator, a Yes as -1). */
+const shown = (v: unknown, p: FieldProps | undefined, info: LocaleInfo): string => {
+  if (v instanceof Uint8Array) return '(binary)';
+  if (p === undefined || typeof v === 'bigint' || v === null) return String(v);
+  const r = convertValue(p, { ...defaultProps('longText'), allowZeroLength: true }, v, info);
+  return typeof r.value === 'string' ? r.value : String(v);
+};
+
+/** The Convert Errors table (Access's): a line per value the change of type lost or altered, in a table of its own name (never replaced). */
+function writeConvertErrors(db: DatabaseSync, issues: ConvertIssue[], texts?: ConvertTexts): { table: string; rows: number } {
+  const english: ConvertTexts = { table: 'Convert Errors', error: 'Error', field: 'Field', row: 'Record', value: 'Value',
+    why: { unreadable: 'Type conversion failure', range: 'Value out of range', rounded: 'Value rounded', cut: 'Value cut', yesNo: 'Value changed to Yes or No', format: 'Formatting lost', zeroLength: 'Empty text not allowed' } };
+  const t: ConvertTexts = { ...english, ...texts, why: { ...english.why, ...texts?.why } }; // a language file may lack them
+  let name = t.table;
+  for (let n = 1; listTables(db).some((x) => sameName(x.name, name)) || isQueryName(db, name) || isLinkName(db, name); n++) name = `${t.table}${n}`;
+  const prop = (type: FieldDef['props']['type'], extra: Partial<FieldDef['props']> = {}) => ({ ...defaultProps(type), ...extra });
+  createTable(db, { name, fields: [
+    { name: t.error, props: prop('shortText') }, { name: t.field, props: prop('shortText') },
+    { name: t.row, props: prop('number', { numberSize: 'longInteger' }) }, { name: t.value, props: prop('longText') },
+  ] });
+  const put = db.prepare(`INSERT INTO ${quoteIdent(name)} (${[t.error, t.field, t.row, t.value].map(quoteIdent).join(', ')}) VALUES (?, ?, ?, ?)`);
+  for (const i of issues) put.run(t.why[i.why], i.field, i.row, i.from);
+  return { table: name, rows: issues.length };
 }
 
 /** The copy `tmp` replaces `old` under the design's name, with its indexes, AutoNumber sequence and metadata. */
@@ -323,38 +391,6 @@ async function existingViolations(db: DatabaseSync, old: TableDesign, design: Ta
     if (rows > 0) return { ok: false, reason: 'validationExisting', field: '', rows };
   }
   return { ok: true };
-}
-
-const TEXT_TYPES: readonly string[] = ['shortText', 'longText', 'hyperlink'];
-
-/**
- * Converted value; `lossy` when the source value cannot be kept exactly (the value is then the fallback, or the
- * rounded / locale-read value). `decimal`: the source is a stored decimal, i.e. canonical text ('12.50').
- */
-function convert(fd: FieldDef, src: unknown, decimal: boolean, info: LocaleInfo, canon: LocaleInfo): { value: SqlValue; lossy: boolean } {
-  const toText = TEXT_TYPES.includes(fd.props.type);
-  let input = src as CellInput;
-  if (toText && typeof src === 'number') input = numberToText(src, info); // CStr: '12,5' in de-DE and fr-FR
-  else if (toText && decimal && typeof src === 'string') input = src.replace('.', info.decimalSep);
-  const srcInfo = decimal ? canon : info; // a stored decimal read with the locale ('.' = group in de-DE) would be corrupted
-  const r = src instanceof Uint8Array ? undefined : coerce(fd, input, srcInfo); // a BLOB never converts
-  if (r?.ok) {
-    let lossy = false;
-    // Trimmed or emptied text: never happens to text written by BaseCraft.
-    if (toText) lossy = typeof input === 'string' && r.value !== input;
-    else if ((fd.props.type === 'number' || fd.props.type === 'currency') && r.value !== null) {
-      // Rounding loses digits; text read differently by the locale and canonically is ambiguous (de-DE '1.234').
-      const loc = typeof input === 'string' && !decimal ? parseDecimal(input, info) : null;
-      const can = typeof input === 'string' && !decimal ? parseDecimal(input, canon) : null;
-      lossy = toDecimal(input as string | number, srcInfo) !== toDecimal(r.value, canon) || (loc !== null && can !== null && loc !== can);
-    }
-    return { value: r.value, lossy };
-  }
-  if (r?.error === 'required') return { value: null, lossy: false };
-  const fb = r?.error === 'tooLong'
-    ? coerce(fd, [...String(input).trim()].slice(0, fd.props.size ?? 255).join(''), info)
-    : coerce(fd, null, info); // empty value of the field: null, or 0 for yesNo
-  return { value: fb.ok ? fb.value : null, lossy: true };
 }
 
 /** Field named by `UNIQUE constraint failed: <table>.<col>[, …]` (table names never contain '.'). */

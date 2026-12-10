@@ -3,6 +3,7 @@
 // pont par défaut, chargé à la demande : les tests n'ont pas de window).
 import type { BasecraftApi, CellInput } from '../../shared/api';
 import type { DesignDoc } from '../../shared/design/model';
+import { withDomainCache } from '../expr/domain-cache';
 import { layoutReport } from '../../shared/report/layout';
 import type { Theme } from '../../shared/design/theme';
 import type { ResourceMap } from '../../shared/pictures';
@@ -50,7 +51,7 @@ export async function loadFlowData(doc: DesignDoc, ask: AskParameters, api?: Flo
  *  `onPage` de `env` sont écartés : le mode Page n'exécute ni Sur formatage ni Sur impression. */
 export async function layoutFlow(doc: DesignDoc, source: FlowSource, env: LayoutEnv, signal: AbortSignal, theme?: Theme, resources?: ResourceMap, charts?: ChartDataMap): Promise<LaidOutReport> {
   const { hooks: _hooks, onPage: _onPage, ...rest } = env;
-  return layoutReport(readReport(doc, source.data.fields, { allCells: true, theme, resources, ...(charts ? { charts } : {}), ...(env.chartLabels ? { chartLabels: env.chartLabels } : {}) }), source.data, { ...rest, signal }, { flow: true });
+  return withDomainCache(() => layoutReport(readReport(doc, source.data.fields, { allCells: true, theme, resources, ...(charts ? { charts } : {}), ...(env.chartLabels ? { chartLabels: env.chartLabels } : {}) }), source.data, { ...rest, signal }, { flow: true }));
 }
 
 /** Une seule mise en page à la fois : `schedule` lance `job` `delay` ms après le dernier appel, annule la précédente (son

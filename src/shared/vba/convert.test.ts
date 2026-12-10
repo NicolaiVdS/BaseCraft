@@ -65,4 +65,26 @@ describe('convertVba', () => {
     const r = conv('Sub T()\nEnd Sub')
     expect(r.lines).toBe(r.source.split('\n').length - 1)
   })
+
+  it('a module name with a line end or another separator stays in the header comment', () => {
+    for (const name of ['Mod1\rx_injected = 1\r#', 'Mod2\nx_injected = 1\n#', 'M'+String.fromCharCode(0x2028)+'x = 1', 'M\v\f\u0085x = 1\0y = 2']) {
+      const r = convertVba('Sub A()\nEnd Sub', { kind: 'module', name, env })
+      const lines = r.source.split('\n')
+      expect(lines[0]).toMatch(/^# Converted from VBA ".*" by BaseCraft\. Lines marked TODO need your attention\.$/)
+      expect(lines[0]).not.toMatch(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/)
+      expect(lines.slice(1)).toEqual(['def A():', '    pass', ''])
+    }
+  })
+})
+
+describe('a long procedure', () => {
+  it('is converted in time proportional to its lines (a search of the whole body per assignment was quadratic)', () => {
+    const time = (body: string, n: number) => { const t = performance.now(); conv('Sub A()\n' + body.repeat(n) + 'End Sub'); return performance.now() - t }
+    for (const body of [' x = 1\n', " x = 1 ' c\n"]) {
+      time(body, 2000) // warm-up
+      const small = time(body, 20000), big = time(body, 80000)
+      expect(big, body).toBeLessThan(small * 8 + 300) // four times the lines: about four times the time (quadratic: sixteen)
+      expect(big, body).toBeLessThan(4000)
+    }
+  })
 })

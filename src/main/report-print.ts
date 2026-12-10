@@ -3,7 +3,8 @@
 // aucune requête hors bc-print. Une police embarquée qui ne se charge pas arrête tout (bc:fontMissing) : jamais de repli.
 import { app, BrowserWindow, session, shell, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { renameOver } from './exchange/atomic-file';
 import { join } from 'node:path';
 import type { PrintRequest } from '../shared/api';
 import { mailtoUrl, type MailDraft } from './mailto';
@@ -30,7 +31,7 @@ export async function replaceFile(path: string, data: Uint8Array, write: typeof 
   const tmp = `${path}.${randomUUID()}.tmp`;
   try {
     await write(tmp, data);
-    await rename(tmp, path);
+    await renameOver(tmp, path);
   } catch (e) {
     await rm(tmp, { force: true }).catch(() => {});
     throw e;
@@ -81,7 +82,7 @@ export function closePrintWindows(): void {
 
 /** Runs `job` on the document loaded in a hidden work window, once every embedded face is loaded; destroys the window.
  *  A renderer that dies, hangs, fails to load or is destroyed rejects bc:printFailed. */
-async function withPrintWindow<T>(req: PrintRequest, job: (wc: WebContents) => Promise<T>): Promise<T> {
+async function withPrintWindow<T>(req: PrintRequest, job: (wc: WebContents) => Promise<T>, ready?: () => void, signal?: AbortSignal): Promise<T> {
   const id = randomUUID();
   docs.set(id, req.html);
   if (e2e()) e2eLog.html = req.html;
@@ -102,12 +103,15 @@ async function withPrintWindow<T>(req: PrintRequest, job: (wc: WebContents) => P
       wc.once('unresponsive', fail('unresponsive'));
       wc.once('did-fail-load', fail('load failed'));
       win.once('closed', fail('destroyed'));
+      // Cancel of an export: the work window goes at once (loading, fonts or the PDF in the making), whatever it was doing
+      if (signal?.aborted) reject(new Error('bc:exportCancelled')); else signal?.addEventListener('abort', () => reject(new Error('bc:exportCancelled')), { once: true });
     });
     const hung = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('bc:printFailed')), LOAD_TIMEOUT_MS); });
     const missing: unknown = await Promise.race([dead, hung, win.loadURL(PREFIX + id).catch(() => { throw new Error('bc:printFailed'); })
       .then(() => wc.executeJavaScript(FONT_CHECK))]);
     clearTimeout(timer);
     if (!Array.isArray(missing) || missing.length) throw new Error('bc:fontMissing');
+    ready?.();
     return await Promise.race([dead, job(wc)]);
   } finally {
     over = true;
@@ -119,10 +123,17 @@ async function withPrintWindow<T>(req: PrintRequest, job: (wc: WebContents) => P
 }
 
 /** A4 pages, sized by the document's @page, no margin (the report's margins are in the pages). Rejects bc:fontMissing. */
-export function renderToPdf(req: PrintRequest): Promise<Buffer> {
+export function renderToPdf(req: PrintRequest, signal?: AbortSignal): Promise<Buffer> {
   return withPrintWindow(req, (wc) => wc.printToPDF({
     pageSize: 'A4', landscape: req.landscape, printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 },
-  }));
+  }), undefined, signal);
+}
+
+/** A table's PDF: A4, the margins and the "page / pages" footer of the print job (the style carries no @page). */
+export function renderTablePdf(req: PrintRequest, margins: { top: number; bottom: number; left: number; right: number }, footer: string, signal?: AbortSignal): Promise<Buffer> {
+  return withPrintWindow(req, (wc) => wc.printToPDF({
+    pageSize: 'A4', landscape: req.landscape, printBackground: true, margins, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer,
+  }), undefined, signal);
 }
 
 /** E6d (macro EMailDatabaseObject): the report as a PDF in <temp>/BaseCraft-mail/<random folder>/<report name>.pdf, then a new message in the user's
@@ -162,7 +173,8 @@ export async function clearMailDrafts(temp = app.getPath('temp'), now = Date.now
 }
 
 /** The system print dialog. E2E: the document is loaded and its fonts checked, then 'printed' without any dialog. */
-export function printDocument(req: PrintRequest): Promise<'printed' | 'canceled'> {
+/** `ready`: the document is laid out and the dialog is about to open (the status bar's job of a long report ends here). */
+export function printDocument(req: PrintRequest, ready?: () => void): Promise<'printed' | 'canceled'> {
   return withPrintWindow(req, (wc) => {
     if (e2e()) { e2eLog.printed++; return Promise.resolve('printed'); }
     return new Promise((resolve, reject) => {
@@ -178,7 +190,7 @@ export function printDocument(req: PrintRequest): Promise<'printed' | 'canceled'
         reject(new Error('bc:printFailed'));
       }
     });
-  });
+  }, ready);
 }
 
 /** A form's current record: the main window itself, which the renderer has marked for print (print CSS shows only the form).

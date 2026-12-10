@@ -20,7 +20,9 @@ const shape: Plugin = {
 /** The page loads the web entry instead of the desktop's main.tsx. */
 const entry: Plugin = {
   name: 'bc-web-entry',
-  transformIndexHtml: { order: 'pre', handler: (html) => html.replace('src="./main.tsx"', 'src="../web/entry.ts"') },
+  transformIndexHtml: { order: 'pre', handler: (html) => html.replace('src="./main.tsx"', 'src="../web/entry.ts"')
+    // a phone shows the page at its own width (web-03); the keyboard resizes the page, so it never covers the field
+    .replace('<title>', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" /><title>') },
 };
 /** build/python (Pyodide, numpy, pandas) is the desktop build's: prepared once, served by the web server at /python/. */
 const python: Plugin = { name: 'python-assets', async buildStart() { await preparePythonAssets({ out: 'build/python', cache: 'build/python-cache' }); } };

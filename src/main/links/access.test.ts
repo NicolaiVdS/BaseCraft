@@ -79,15 +79,15 @@ describe('Access file to design and rows', () => {
     const guid = '{3F2504E0-4F89-11D3-9A0C-0305E82C3301}';
     const big = 2n ** 53n + 1n; // a double would round it to 2^53
     const t = fakeTable('Big', [col('Id', 'repid', 16), col('Grand', 'bigint', 8), col('Étendue', 'datetimextended', 42)],
-      [{ Id: guid, Grand: big }, { Id: null, Grand: -(2n ** 63n) }, { Id: guid, Grand: 2n ** 63n - 1n }]);
+      [{ Id: guid, Grand: big, Étendue: '2026-12-17 13:45:30.1234567' }, { Id: null, Grand: -(2n ** 63n), Étendue: null }, { Id: guid, Grand: 2n ** 63n - 1n, Étendue: '0099-01-01 00:00:00.0000000' }]);
     const { design, skipped } = accessDesign(t);
-    expect(skipped).toEqual(['Étendue']); // Ruling F1
-    expect(design.fields.map((f) => f.props)).toMatchObject([{ type: 'shortText', size: 38 }, { type: 'number', numberSize: 'decimal', precision: 19, scale: 0 }]);
+    expect(skipped).toEqual([]); // a Date/Time Extended column is a Date/Time one (its text comes from access-columns.ts)
+    expect(design.fields.map((f) => f.props)).toMatchObject([{ type: 'shortText', size: 38 }, { type: 'number', numberSize: 'decimal', precision: 19, scale: 0 }, { type: 'dateTime' }]);
     const r = { getTableNames: () => ['Big'], getTable: () => t } as unknown as MDBReader;
-    expect(inspectAccess(r)).toEqual([{ name: 'Big', skipped: ['Étendue'] }]); // validateDesign accepts precision 19
+    expect(inspectAccess(r)).toEqual([{ name: 'Big', skipped: [] }]); // validateDesign accepts precision 19
     const db = loadAccessCache(r, ['Big']).db;
-    expect(db.prepare('SELECT "Id", "Grand", typeof("Grand") AS t FROM "Big" ORDER BY rowid').all().map(Object.values)).toEqual([
-      [guid, '9007199254740993', 'text'], [null, '-9223372036854775808', 'text'], [guid, '9223372036854775807', 'text']]);
+    expect(db.prepare('SELECT "Id", "Grand", typeof("Grand") AS t, "Étendue" AS e FROM "Big" ORDER BY rowid').all().map(Object.values)).toEqual([
+      [guid, '9007199254740993', 'text', '2026-12-17 13:45:30'], [null, '-9223372036854775808', 'text', null], [guid, '9223372036854775807', 'text', null]]); // whole seconds; year 99 does not fit
   });
 
   it('a Jet 3 text size is in characters, a later one in bytes (m2)', () => {
@@ -106,8 +106,8 @@ describe('Access file to design and rows', () => {
     expect(() => load('Ventes.accdb').exec('DELETE FROM "Clients"')).toThrow();
   });
 
-  it('a file that is not Access fails cannotOpen', () => {
-    expect(() => openAccess(textFile)).toThrow('|cannotOpen|');
+  it('a file that is not Access says so; an absent one fails cannotOpen', () => {
+    expect(() => openAccess(textFile)).toThrow('|fileNotAccess|');
     expect(() => openAccess(join(tmp, 'absent.accdb'))).toThrow('|cannotOpen|');
   });
 
@@ -152,4 +152,24 @@ describe('opened protected files are kept (the key derivation costs about 2 s)',
     fs.writeFileSync(p, buf); fs.utimesSync(p, new Date(), new Date(Date.now() + 5000));
     expect(openAccess(p, ACCESS_PASSWORD)).not.toBe(a);
   }, 60_000);
+});
+
+describe('a file that cannot be read says why', () => {
+  const state = (path: string): string => { try { openAccess(path); return 'opened'; } catch (e) { return (e as Error).message.split('|')[1]!; } };
+  const good = fs.readFileSync(fixture('Ventes.accdb'));
+  const made = (name: string, bytes: Buffer): string => { const p = join(tmp, name); fs.writeFileSync(p, bytes); return p; };
+  it('empty, not an Access file, cut short, a newer format, damaged', () => {
+    expect(state(made('empty.accdb', Buffer.alloc(0)))).toBe('fileEmpty');
+    expect(state(textFile)).toBe('fileNotAccess');
+    expect(state(made('cut.accdb', good.subarray(0, 100000)))).toBe('fileTruncated');
+    expect(state(made('cut2.accdb', good.subarray(0, 100)))).toBe('fileTruncated');
+    const newer = Buffer.from(good); newer[0x14] = 9;
+    expect(state(made('newer.accdb', newer))).toBe('fileNewer');
+    const damaged = Buffer.from(good); for (let i = 8192; i < damaged.length; i += 7) damaged[i] = damaged[i]! ^ 0xff;
+    expect(state(made('damaged.accdb', damaged))).toBe('fileDamaged');
+  });
+  it('a missing file and a good one keep their states', () => {
+    expect(state(join(tmp, 'nothing.accdb'))).toBe('cannotOpen');
+    expect(state(fixture('Ventes.accdb'))).toBe('opened');
+  });
 });

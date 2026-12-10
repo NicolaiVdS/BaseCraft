@@ -33,8 +33,8 @@ const modalText = (page: Page) => page.getByTestId('modal');
 const renameInPane = async (page: Page, item: string, to: string) => {
   await page.getByTestId(item).click({ button: 'right' });
   await page.getByTestId('nav-menu-rename').click();
-  await page.getByTestId('modal-input').fill(to);
-  await page.getByTestId('modal-btn-ok').click();
+  await page.getByTestId('nav-rename').fill(to);
+  await page.keyboard.press('Enter');
 };
 const designOfClients = async (page: Page) => {
   await page.getByTestId('nav-item-Clients').click({ button: 'right' });
@@ -82,7 +82,7 @@ test('a form open in Design with unsaved changes refuses the table rename; saved
     await vis(page, 'prop-Name').press('Enter');
     await expect(page.getByTestId('doc-tab-form-FClients')).toContainText('•');
     await renameInPane(page, 'nav-item-Clients', 'Clientèle');
-    await expect(modalText(page)).toContainText("Enregistrez ou fermez d'abord");
+    await expect(modalText(page)).toContainText("Enregistrez ou fermez d’abord");
     await expect(modalText(page)).toContainText('Formulaire FClients');
     await page.getByTestId('modal-btn-ok').click();
     expect(inFile(path, "SELECT name FROM sqlite_master WHERE name = 'Clientèle'")).toHaveLength(0);
@@ -100,7 +100,7 @@ test('Effectuer off: the dependents are listed as still using the old name, unch
   const { app, page } = await launchApp({ args: [path], env: FR });
   try {
     await renameInPane(page, 'nav-item-Clients', 'Clientèle');
-    await expect(modalText(page)).toContainText("encore l'ancien nom");
+    await expect(modalText(page)).toContainText("encore l’ancien nom");
     await expect(modalText(page)).toContainText('Formulaire FClients');
     await expect(modalText(page)).toContainText('Requête QVentes');
     await page.getByTestId('modal-btn-ok').click();
@@ -117,7 +117,7 @@ test('a dependent that cannot be corrected is reported and left unchanged', asyn
     await designOfClients(page);
     await vis(page, 'design-row-2-name').fill('Commune');
     await page.keyboard.press('Control+s');
-    await expect(modalText(page)).toContainText("n'ont pas pu être corrigés");
+    await expect(modalText(page)).toContainText("n’ont pas pu être corrigés");
     await expect(modalText(page)).toContainText('Requête QCassée');
     await page.getByTestId('modal-btn-ok').click();
     expect(def(path, 'query', 'QCassée')).toBe(before);

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { applyMask, checkMasked, MaskSyntaxError, maskFills, parseMask, renderMask, skipToLiteral, typeInto } from './input-mask';
+import { checkMasked, MaskSyntaxError, maskFills, parseMask, renderMask, skipToLiteral, typeInto } from './input-mask';
+
+const show = (m: ReturnType<typeof parseMask>, typed: string) => renderMask(m, maskFills(m, typed));
 
 describe('input mask (brief)', () => {
   it('phone mask', () => {
     const m = parseMask('00\\ 00\\ 00\\ 00\\ 00;0;_');
-    expect(applyMask(m, '0612')).toEqual({ display: '06 12 __ __ __', complete: false });
+    expect(show(m, '0612')).toBe('06 12 __ __ __');
     expect(checkMasked(m, '06 12 34 56 78')).toEqual({ ok: true, stored: '06 12 34 56 78' });
     expect(checkMasked(m, '06 12 34')).toEqual({ ok: false });
   });
@@ -57,11 +59,11 @@ describe('input mask (extra)', () => {
     expect(checkMasked(m, '21102026')).toEqual({ ok: true, stored: '21102026' });
     expect(checkMasked(parseMask('00/00/0000;0'), '21102026')).toEqual({ ok: true, stored: '21/10/2026' });
   });
-  it('applyMask fills slots positionally and drops what does not fit', () => {
+  it('the slots are filled positionally and what does not fit is dropped', () => {
     const m = parseMask('>LL-00');
-    expect(applyMask(m, 'ab1x2')).toEqual({ display: 'AB-12', complete: true });
-    expect(applyMask(m, '')).toEqual({ display: '__-__', complete: false });
-    expect(applyMask(parseMask('00/00/0000'), '21/10')).toEqual({ display: '21/10/____', complete: false });
+    expect(show(m, 'ab1x2')).toBe('AB-12');
+    expect(show(m, '')).toBe('__-__');
+    expect(show(parseMask('00/00/0000'), '21/10')).toBe('21/10/____');
   });
   it('maskFills gives each input slot its character, as far as the value fits (editor prefill)', () => {
     const m = parseMask('00\\ 00\\ 00\\ 00\\ 00;0;_');
@@ -97,7 +99,7 @@ describe('input mask (fix round 1)', () => {
   });
   it('ß with > stays one character (never SS)', () => {
     expect(checkMasked(parseMask('>LL'), 'ßa')).toEqual({ ok: true, stored: 'ßA' });
-    expect(applyMask(parseMask('>LL'), 'ß').display).toBe('ß_');
+    expect(show(parseMask('>LL'), 'ß')).toBe('ß_');
   });
   it('typing the literal of a later position skips the optional slots before it', () => {
     const m = parseMask('99-00');

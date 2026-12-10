@@ -48,6 +48,13 @@ describe('form to SaveAsText', () => {
     expect(back.doc.sections[0]!.controls[0]!.props).toMatchObject({ Caption: 'Hello "world"', FontWeight: 'bold', FontSize: 16, ForeColor: '#ff0000' });
     expect(out.lines.filter((l) => l.code === 'controlNotCarried')).toEqual([{ code: 'controlNotCarried', object: 'F', part: 'Ch', reason: 'chart' }]);
   });
+  it('says so when a control with multiple values is written as an unbound combo box', () => {
+    const d = form();
+    d.sections[1]!.controls.push(k('comboBox', 'Colors', 1200, 2600, { MultiValues: { table: 'Customers_Colors', keys: [{ parent: 'Id', child: 'Id' }], value: 'Colors' }, RowSourceType: 'valueList', RowSource: '"a";"b"' }));
+    const out = designToAccessText(d, ctx(), 'Customers', null);
+    expect(out.lines.filter((l) => l.code === 'multiValuesNotCarried')).toEqual([{ code: 'multiValuesNotCarried', object: 'F', part: 'Colors', reason: 'Customers_Colors' }]);
+    expect(designToAccessText(form(), ctx(), 'Customers', null).lines.some((l) => l.code === 'multiValuesNotCarried')).toBe(false);
+  });
   it('drops an event procedure when there is no code, and gives stubs for code that is not VBA', () => {
     const d = form();
     expect(designToAccessText(d, ctx(), 'Customers', null).lines.filter((l) => l.code === 'eventNotCarried').length).toBe(2);
@@ -105,5 +112,17 @@ describe('form to SaveAsText: texts and pictures', () => {
     const r = convertAccessDesign(t, 'report');
     expect(r.doc.props.grouping).toMatchObject([{ expression: 'A', order: 'asc', header: true, footer: true }, { expression: 'B', order: 'desc', header: true, footer: true }]);
     expect(r.doc.sections.map((s) => `${s.kind}${s.groupLevel ?? ''}:${s.height}`)).toEqual(['groupHeader0:5', 'groupHeader1:4', 'detail:3', 'groupFooter1:2', 'groupFooter0:1']);
+  });
+  it('writes and reads back the report properties of Access parity (Running Sum, Hide Duplicates, page rules, filter)', () => {
+    const doc: DesignDoc = { formatVersion: '1.0', recordSource: { kind: 'table', name: 'T' },
+      props: { grouping: [], PageHeader: 'notWithReportHeader', PageFooter: 'notWithBoth', GrpKeepTogether: 'perPage', Filter: '[Cat] = "A"', FilterOnLoad: true, OrderByOnLoad: false },
+      sections: [{ kind: 'detail', height: 400, props: { NewRowOrCol: 'before' }, controls: [k('textBox', 'Run', 0, 0, { ControlSource: '=[Amt]', RunningSum: 'overGroup' }), k('textBox', 'Dup', 2000, 0, { ControlSource: 'Cat', HideDuplicates: true })] }] };
+    const t = designToAccessText(doc, ctx({ kind: 'report' }), 'T', null).text;
+    const r = convertAccessDesign(t, 'report');
+    expect(r.doc.props).toMatchObject({ PageHeader: 'notWithReportHeader', PageFooter: 'notWithBoth', GrpKeepTogether: 'perPage', Filter: '[Cat] = "A"', FilterOnLoad: true, OrderByOnLoad: false });
+    expect(r.doc.sections[0]!.props).toMatchObject({ NewRowOrCol: 'before' });
+    const c = Object.fromEntries(r.doc.sections[0]!.controls.map((x) => [x.name, x]));
+    expect(c.Run!.props).toMatchObject({ RunningSum: 'overGroup' });
+    expect(c.Dup!.props).toMatchObject({ HideDuplicates: true });
   });
 });

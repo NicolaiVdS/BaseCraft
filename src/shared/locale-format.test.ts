@@ -44,8 +44,8 @@ describe('locale-format', () => {
     expect(parseDateTime('10/21/2026', en)).toBe('2026-10-21 00:00:00');
     expect(parseDateTime('21/10/2026 14:05', fr)).toBe('2026-10-21 14:05:00');
     expect(parseDateTime('2026-10-21 08:30:15', fr)).toBe('2026-10-21 08:30:15');
-    expect(parseDateTime('21/10/29', fr)).toBe('2029-10-21 00:00:00');
-    expect(parseDateTime('21/10/30', fr)).toBe('1930-10-21 00:00:00');
+    expect(parseDateTime('21/10/49', fr)).toBe('2049-10-21 00:00:00'); // Windows' limit, measured: 00-49 are 20xx
+    expect(parseDateTime('21/10/50', fr)).toBe('1950-10-21 00:00:00');
     expect(parseDateTime('14:30', fr)).toBe('1899-12-30 14:30:00');
     expect(parseDateTime('31/02/2026', fr)).toBeNull();
   });

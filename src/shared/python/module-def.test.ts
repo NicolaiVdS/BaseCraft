@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isModuleName, moduleDefForSave, newModuleDef, parseModuleDef } from './module-def'
+import { isModuleName, moduleDefForSave, parseModuleDef } from './module-def'
 
 describe('isModuleName', () => {
   it('accepts Python identifiers', () => {
@@ -14,7 +14,6 @@ describe('parseModuleDef', () => {
   const ok = { formatVersion: '1.0', source: 'x', exports: [{ name: 'f', params: ['a'] }] }
   it('accepts a valid definition', () => {
     expect(parseModuleDef(ok)).toEqual(ok)
-    expect(newModuleDef()).toEqual({ formatVersion: '1.0', source: '', exports: [] })
   })
   it('keeps vba, refuses a malformed one', () => {
     const vba = { text: 'Sub A() End Sub', source: 'Module1' }

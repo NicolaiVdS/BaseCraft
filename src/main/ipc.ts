@@ -3,15 +3,15 @@ import { app, clipboard, ipcMain, nativeTheme, safeStorage, session, shell, type
 import { isSortOrder } from '../shared/sort-orders';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { accessSync, constants as fsConstants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { ATTACHMENT_MAX_BYTES, diskName, isRunnable } from '../shared/attachments';
-import { CH, type AppInfo, type ContentState, type LicenseEntry, type LinkResult, type OpResult, type RelationResult, type SaveTableResult, type SessionState, type SettingsView } from '../shared/api';
+import { CH, type AppInfo, type ContentState, type ExportAccdbResult, type LicenseEntry, type LinkResult, type OpResult, type RelationResult, type SaveTableResult, type SessionState, type SettingsView } from '../shared/api';
 import type { AccessImportResult } from '../shared/access-import';
 import { logLabels } from '../shared/autocorrect/labels';
-import { MAX_EXCEL_ROWS } from '../shared/exchange';
+import { MAX_EXCEL_ROWS, MAX_PDF_ROWS, isBoxed, type ExportResult, type LostExportResult, type LostJobEnd, type JobKind, type MarkupFormat, type ServerExportRequest } from '../shared/exchange';
 import { sheetName } from '../shared/export-format';
 import { isLanguageCode, isUiLanguage, resolveUiLanguage, type LanguagePack } from '../shared/i18n';
 import { fileCatalog } from '../shared/i18n/language-file';
@@ -19,30 +19,36 @@ import { catalogs } from '../shared/i18n/catalogs';
 import { regionTag } from '../shared/locale-format';
 import { readNavOptions } from '../shared/nav-view';
 import { RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
-import { FILE_EXTENSION, openBaseFile } from './db/file-format';
-import { exportToAccdb } from './export/access-build';
+import { COPY_KINDS, emptySelection, selectionKey, type CopyKind } from '../shared/copy-objects';
+import { repairInProcess } from './db/repair-run';
+import { FILE_EXTENSION, checkBaseFile, createBaseFile, openBaseFile } from './db/file-format';
+import { baseFileInfo } from './file-info';
+import { exportToAccdb, type ExportOutcome } from './export/access-build';
 import { credentialsFrom } from './export/credentials';
 import { backupName } from './backup-name';
 import { HEARTBEAT_MS, keepAlive, releaseIfOurs } from './db/lock';
 import { isDesignChannel } from './design-channels';
 import { WRITE_CHANNELS } from './write-channels';
+import { scriptGate } from './script-gate';
 import { pickSpellLanguage, startWinSpell, winSpellTags, type WinSpell } from './spellcheck';
-import { powershellPath } from './import/access-export';
+import { hasAccess, powershellPath } from './import/access-export';
 import { hasAccessSignature } from './links/access';
 import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type OpenSourceKind } from './open-formats';
-import { DbHost, type AsyncSession } from './db-host/client';
+import { DbHost, callOwner, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
 import { accessBuildScript, accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
-import { e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
+import { askStopExports, e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, fileIn, freeName, NAMED_FILE, bad, cells, definition, exportSource, exportSpec, markupFormat, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
-  relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint,
+  copyOptions, copySelection, basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, revealable, fileIn, freeName, NAMED_FILE, bad, cells, cellRows, updateItems, transactionOp, definition, exportSource, exportSpec, markupFormat, serverExportRequest, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
+  relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, domainRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint, textOutputPath, importReadPath,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
-import { viaTemp } from './exchange/atomic-file';
-import { clearMailDrafts, mailPdf, pdfFileName, printDocument, printMainWindow, renderToPdf, replaceFile } from './report-print';
+import { exportTargetProblem, viaTemp } from './exchange/atomic-file';
+import { ExportJobs, type JobOptions } from './exchange/export-jobs';
+import { PDF_FOOTER, PDF_MARGINS_IN, pdfDocument } from './exchange/export-pdf';
+import { clearMailDrafts, mailPdf, pdfFileName, printDocument, printMainWindow, renderTablePdf, renderToPdf, replaceFile } from './report-print';
 import { mailDraft } from './mailto';
 import { setWindowIcon } from './window-icon';
 import { addRecentFile, dialogDir, lastBaseToOpen, loadSettings, saveSettings, type AppSettings } from './settings';
@@ -53,7 +59,9 @@ import { readUserThemes, removeUserTheme, saveUserTheme } from './user-themes';
 import { CredentialStore, refusedKey } from './credentials';
 import { ServeManager } from './serve/serve-manager';
 import { serveArgs } from './serve/serve-args';
-import { ApprovalStore, contentState, effectiveTrust, enabledAfterOwnWrite, isNetworkPath, readTrustConfig, systemTrustPath, trustsFile, type TrustConfig } from './trust';
+import { UpdateChecker, getJson, releasesUrl } from './update-check';
+import { netOpen } from './update-net';
+import { isLocalAbsolute, ApprovalStore, contentState, effectiveTrust, enabledAfterOwnWrite, inTrustedFolder, isNetworkPath, readTrustConfig, systemTrustPath, trustsFile, type TrustConfig } from './trust';
 
 let mainWindow: () => BrowserWindow | null = () => null;
 let dir = '';
@@ -77,6 +85,7 @@ export const closeVeto = new CloseVeto();
 /** This user's approvals and the administrator's trusted folders (trust.ts), set up once in registerIpc. */
 let approvals: ApprovalStore;
 let trustConfig: TrustConfig = { trustedFolders: [] };
+let updates: UpdateChecker;
 /** The administrator's folders and this user's own (network ones only while allowed). */
 const trustCfg = (): TrustConfig => effectiveTrust(trustConfig, settings.trustedLocations, settings.trustNetwork, process.platform);
 /** Server credentials (C4 R10, G2), set up once in registerIpc. */
@@ -93,6 +102,136 @@ const importTexts = (): ImportTexts => {
   return { fieldPrefix: c.importText.fieldPrefix, idName: c.designer.defaultIdName, errorSuffix: c.importText.errorSuffix, errorFields: c.importText.errorFields, messages: c.fieldError, log: c.importText.log };
 };
 let importing = false;
+/** The exports that run (status bar), told to the window on each change; the files this session exported (the only ones `reveal` shows). */
+const exportJobs = new ExportJobs((list) => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.exportJobs, list); });
+const exportedFiles = new Set<string>();
+/** The data process's methods with the job id after the arguments the session's own signature does not know (host.ts). */
+const hostCall = (method: string, args: unknown[]): Promise<ExportResult> => ((need() as unknown as Record<string, (...a: unknown[]) => Promise<ExportResult>>)[method]!)(...args);
+/** Closing the base or the application while exports run asks first; « stop » cancels them (nothing partial is left) and waits for their end. */
+async function exportsMayStop(): Promise<boolean> {
+  if (exportJobs.size === 0) return true;
+  const x = catalog().exchange;
+  if (!(await askStopExports(exportJobs.size, { message: x.stopExportsAsk, stop: x.stopExportsStop, keep: x.stopExportsKeep }))) return false;
+  await Promise.all(exportJobs.list().filter(isBoxed).map((j) => cancelExport(j.id)));
+  while (exportJobs.size) await new Promise((r) => setTimeout(r, 20));
+  return true;
+}
+/** Cancel of a job (the status bar's button, Esc): only a job that can be undone; an export is interrupted by its id in the data process. */
+async function cancelExport(id: string): Promise<void> {
+  const j = exportJobs.list().find((x) => x.id === id);
+  if (!j || (j.kind !== undefined && j.kind !== 'export' && j.cancellable !== true) || !exportJobs.markCancelling(id)) return;
+  const c = exportJobs.cancelOf(id);
+  if (c) await c(); else await host?.interrupt(id);
+}
+/** The job the data process's importProgress events belong to (one import at a time). */
+let fedJob: string | null = null;
+/** Save As > Access Database and Export > Access: one job, with the steps the Access build tells (else the moving bar); Cancel ends the build (the target is built apart, so it is untouched). null: cancelled. */
+async function accdbJob(object: string, build: (tick: (done: number, total: number) => void, signal: AbortSignal) => Promise<ExportOutcome>): Promise<ExportOutcome | null> {
+  const ac = new AbortController();
+  const shown = (r: ExportOutcome): ExportOutcome | null => (ac.signal.aborted && !r.ok ? null : r);
+  const r = await inJob('accdb', object, (job) => build((done, total) => exportJobs.progress(job, done, total), ac.signal), { cancellable: hasAccess(), cancel: () => ac.abort(), ended: (x) => ({ kind: 'accdb', result: shown(x) as ExportAccdbResult | null }) });
+  return shown(r);
+}
+/** A job for what is usually quick (a page of records, a count, a PDF): registered only once it has run for LATE_JOB_MS, so a quick call costs nothing. `end` is idempotent. */
+const LATE_JOB_MS = 400;
+function lateJob(kind: JobKind, object: string, o: JobOptions = {}): { end(): void } {
+  // The reads of one object (a datasheet's pages, its count, its lists) are ONE work, one line in the status bar: shown once the
+  // first has run for LATE_JOB_MS, ended with the last. Never one for each page.
+  if (kind === 'query' || kind === 'read') return sharedLateJob(kind, object, o);
+  const since = Date.now();
+  let id: string | undefined; let over = false;
+  const timer = setTimeout(() => { if (!over) id = exportJobs.begin(object, '', { ...o, kind, since }).id; }, LATE_JOB_MS);
+  return { end() { over = true; clearTimeout(timer); if (id !== undefined) { exportJobs.end(id); id = undefined; } } };
+}
+const reading = new Map<string, { n: number; since: number; timer: ReturnType<typeof setTimeout>; id?: string }>();
+/** `read`: a slow read of a table says so (« Reading the table X »); `query`: a query's own text. */
+function sharedLateJob(kind: 'query' | 'read', object: string, o: JobOptions): { end(): void } {
+  const key = o.key ?? `${kind}:${object}`;
+  let w = reading.get(key);
+  if (!w) {
+    const made = { n: 0, since: Date.now(), id: undefined as string | undefined, timer: setTimeout(() => { made.id = exportJobs.begin(object, '', { ...o, kind, since: made.since }).id; }, LATE_JOB_MS) };
+    reading.set(key, (w = made));
+  }
+  w.n++;
+  const mine = w;
+  let over = false;
+  return { end() {
+    if (over) return;
+    over = true;
+    if (--mine.n > 0) return;
+    clearTimeout(mine.timer);
+    if (mine.id !== undefined) exportJobs.end(mine.id);
+    if (reading.get(key) === mine) reading.delete(key);
+  } };
+}
+/** The work a job stands for: its calls to the data process carry this key (callOwner), and the Cancel of the job ends those calls only, never another work's. */
+/** An ad-hoc SQL query has no name: its own text tells it from another's (the pages and the count of one same view are one work). */
+const sqlKey = (ref: { kind: string; sql?: string }): { key?: string } => (ref.kind === 'sql' ? { key: `sql:${ref.sql ?? ''}` } : {});
+function ownOf(kind: JobKind, object: string, o: JobOptions): { key: string; o: JobOptions } {
+  const key = o.key ?? `${kind}:${object}`;
+  return { key, o: o.cancel === cancelCall ? { ...o, cancel: () => cancelCall(key) } : o };
+}
+async function inJobLate<T>(kind: JobKind, object: string, run: () => Promise<T>, o: JobOptions = {}): Promise<T> {
+  const own = ownOf(kind, object, o);
+  const j = lateJob(kind, object, own.o);
+  try { return await callOwner.run(own.key, run); } finally { j.end(); }
+}
+/** A long operation in the status bar (batch 33): registered while `run` runs, shown after half a second. `fed`: the data process's importProgress events
+ *  are its progress; `cancel`: what Cancel does (absent: the data process stops the job by its id, and `run` must pass it); a job with no `cancellable` has no Cancel. */
+async function inJob<T>(kind: JobKind, object: string, run: (job: string) => Promise<T>, o: JobOptions & { fed?: boolean; ended?: (r: T) => LostJobEnd } = {}): Promise<T> {
+  const own = ownOf(kind, object, o);
+  const job = exportJobs.begin(object, '', { ...own.o, kind });
+  if (o.fed) fedJob = job.id;
+  try {
+    // e2e only (as an export): a Save As, backup, Compact, Split or Access export waits while this file exists, so that a test can reload the page meanwhile
+    const hold = e2e() && isBoxed({ kind }) ? process.env.BASECRAFT_E2E_EXPORT_HOLD_FILE : undefined;
+    while (hold && existsSync(hold) && !exportJobs.list().find((x) => x.id === job.id)?.cancelling) await new Promise((ok) => setTimeout(ok, 50));
+    const r = await callOwner.run(own.key, () => run(job.id));
+    if (o.ended) lostResult(job.id, { ended: o.ended(r) }); // a page reloaded meanwhile is told the end, as an export's
+    return r;
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    if (m === 'bc:exportCancelled') { lostResult(job.id, { error: 'bc:cancelled' }); throw new Error('bc:cancelled'); }
+    if (o.ended) lostResult(job.id, { error: m });
+    throw e;
+  } finally {
+    if (fedJob === job.id) fedJob = null;
+    exportJobs.end(job.id);
+  }
+}
+/** The page that started this export was reloaded (a crash of the page): the end is told to the new page, the old one's answer goes nowhere. */
+function lostResult(id: string, r: LostExportResult): void {
+  if (!exportJobs.isLost(id)) return;
+  const w = mainWindow();
+  if (w && !w.isDestroyed()) w.webContents.send(CH.exchangeLostResult, r);
+}
+/** One export: registered for the status bar from the file's choice to the end of the write. Not during an import (they share the data process's queue); the same file twice is refused (bc:exportRunning). */
+async function withExport(object: string, file: string, run: (job: string, signal: AbortSignal) => Promise<ExportResult>): Promise<ExportResult> {
+  if (importing) throw new Error('bc:invalidArgument');
+  // Cancel stops the data process's writer (by the job's id) and whatever the main process does after it (the PDF's work window): the signal
+  const ac = new AbortController();
+  let id = '';
+  const job = exportJobs.begin(object, file, { cancel: async () => { ac.abort(); await host?.interrupt(id); } });
+  id = job.id;
+  try {
+    // e2e only: an export waits while this file exists (a test looks at the box, tries the window, then deletes it)
+    const hold = e2e() ? process.env.BASECRAFT_E2E_EXPORT_HOLD_FILE : undefined;
+    while (hold && existsSync(hold) && !ac.signal.aborted) await new Promise((ok) => setTimeout(ok, 50));
+    if (ac.signal.aborted) throw new Error('bc:exportCancelled');
+    const r = await run(job.id, ac.signal);
+    if (!r.ok) { lostResult(job.id, { result: r }); return r; }
+    exportedFiles.add(file);
+    const done = { ...r, file };
+    lostResult(job.id, { result: done });
+    return done;
+  } catch (e) {
+    if (e instanceof Error && e.message === 'bc:exportCancelled') { lostResult(job.id, { result: { ok: false, reason: 'stopped' } }); return { ok: false, reason: 'stopped' }; }
+    lostResult(job.id, { error: e instanceof Error ? e.message : String(e) });
+    throw e;
+  } finally {
+    exportJobs.end(job.id);
+  }
+}
 /** Files the user chose in the main-side open dialog: the only ones the import may read (never a path made up by the renderer). */
 const chosenImports = new Set<string>();
 /** Files the user chose in the link dialog (C1): the only ones inspect, create and relink accept. */
@@ -189,7 +328,7 @@ const compactingSession = (h: DbHost) => ({
 export function closeBase(): Promise<void> {
   const h = host;
   if (!h) return closing;
-  host = null;
+  host = null; scriptGate.reset();
   stamped = null; // R10: the next data process's first stamp is a baseline again
   const before = closing;
   const stopServing = serve?.baseClosed() ?? Promise.resolve(); // the browsers are warned and cut before the data process goes
@@ -204,7 +343,7 @@ export function closeBase(): Promise<void> {
 export function abandonBase(): void {
   const h = host;
   if (!h) return;
-  host = null;
+  host = null; scriptGate.reset();
   stamped = null;
   void h.kill();
   void serve?.stop('shutdown');
@@ -215,7 +354,7 @@ export function abandonBase(): void {
  *  bc:hostCrashed, which the renderer's error dialog leaves to this notice). */
 function hostCrashed(h: DbHost): void {
   if (host !== h) return;
-  host = null;
+  host = null; scriptGate.reset();
   stamped = null;
   releaseLocks(h);
   void serve?.stop('data process ended'); // the browsers are told, then cut
@@ -248,6 +387,10 @@ const ODBC_KEY = /^odbc:\/\//;
 const fakeOdbc = (): Pick<HostOpen, 'fakeOdbc'> =>
   (process.env.BASECRAFT_E2E === '1' && process.env.BASECRAFT_E2E_FAKE_ODBC === '1' && !app.isPackaged ? { fakeOdbc: true } : {});
 
+/** e2e only: the data process commits without the disk flush (a write costs 1 ms instead of 16); BASECRAFT_E2E_SYNC_FULL=1 keeps it. */
+const fastSync = (): Pick<HostOpen, 'fastSync'> =>
+  (process.env.BASECRAFT_E2E === '1' && process.env.BASECRAFT_E2E_SYNC_FULL !== '1' && !app.isPackaged ? { fastSync: true } : {});
+
 /** M6: the keys whose credential the current data process received from main. */
 const pushed = new Set<string>();
 /** R10: the credentials this process knows for the front-end's servers go to its data process (kept in its memory). A failure
@@ -276,11 +419,17 @@ async function startHost(path: string, create: boolean, sessionId: string): Prom
     if (host !== me) return;
     const w = mainWindow();
     if (e.event === 'stateChanged') broadcast(me?.state ?? e.state); // with its content state (client.ts keeps it)
-    else if (w && !w.isDestroyed()) { const { event: _event, ...p } = e; w.webContents.send(CH.importProgress, p); }
+    else if (e.event === 'exportProgress') {
+      exportJobs.progress(e.job, e.done, e.total);
+      if (exportJobs.kindOf(e.job) !== 'export' && w && !w.isDestroyed()) w.webContents.send(CH.importProgress, { done: e.done, total: e.total }); // an import with a dialog
+    } else {
+      if (fedJob !== null) exportJobs.progress(fedJob, e.done, e.total);
+      if (w && !w.isDestroyed()) { const { event: _event, ...p } = e; w.webContents.send(CH.importProgress, p); }
+    }
   };
   try {
-    const { host: h } = await DbHost.start({ path, create, ...(create ? { sortOrder: settings.newSortOrder } : {}), appVersion: app.getVersion(), region: region(), sessionId, shared: sharedOptions(),
-      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), odbcScript: odbcScript() }, onEvent, () => { if (me) hostCrashed(me); });
+    const { host: h } = await inJobLate('open', basename(path), () => DbHost.start({ path, create, ...(create ? { sortOrder: settings.newSortOrder } : {}), appVersion: app.getVersion(), region: region(), sessionId, shared: sharedOptions(),
+      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), ...fastSync(), odbcScript: odbcScript() }, onEvent, () => { if (me) hostCrashed(me); })); // text keys out of date are rebuilt in there: the status bar says so after a moment
     me = h;
     await pushCredentials(h);
     return h;
@@ -374,15 +523,22 @@ const samePath = (a: string, b: string) => (process.platform === 'win32' ? resol
  * `bc:<code>` (the data process applies bcError).
  */
 let opening = 0; // opens in flight: host is assigned only after the data process started
+/** The files whose opening failed (the last few): with the open base, the only ones base.repair takes (the page never names another). */
+const failedOpens: string[] = [];
 export function openBase(path: string, create = false): Promise<SessionState> {
   opening++;
   return serial(async () => {
+    try { return await openBaseNow(path, create); } catch (e) { if (!create) { failedOpens.push(path); if (failedOpens.length > 8) failedOpens.shift(); } throw e; }
+  }).finally(() => { opening--; });
+}
+function openBaseNow(path: string, create: boolean): Promise<SessionState> {
+  return (async () => {
     if (host && samePath(host.opened.path, path)) await closeBase();
     await closing; // a base still closing releases its lock first
     const h = await startHost(path, create, randomUUID());
     await decideContent(h);
     await closeBase();
-    host = h;
+    host = h; scriptGate.reset();
     refreshTick(); // the baseline
     try {
       settings = addRecentFile(settings, path, process.platform);
@@ -393,7 +549,7 @@ export function openBase(path: string, create = false): Promise<SessionState> {
     }
     broadcast(h.state);
     return h.state;
-  }).finally(() => { opening--; });
+  })();
 }
 
 /** File > Open on an Access, Excel, text or SQLite file: a new base beside it, under its name (numbered when taken, never
@@ -457,6 +613,12 @@ function restartRefresh(): void {
 const STOPPABLE = new Set(['describeSource', 'pageSource', 'actionCount', 'runAction', 'page', 'count', 'lookup',
   'migrateToServer', 'importServerTables', 'importAccessTables']); // C7 R10: its server transaction rolls back
 
+/** What Cancel of a slow record write ends (its job is named « write:<table> »). */
+const WRITE_STOPPABLE = new Set(['insert', 'insertMany', 'update', 'updateMany', 'delete']);
+
+/** Of those, the reads: when the Cancel of a named work restarts the data process, the ones of other works that waited behind it are sent again (a write is never). */
+const RESEND = new Set(['describeSource', 'pageSource', 'actionCount', 'page', 'count', 'lookup']);
+
 /** R12: how long a server statement whose cancel was sent may take to answer before Stop kills the data process. */
 export const INTERRUPT_WAIT_MS = 5000;
 
@@ -473,26 +635,34 @@ export const INTERRUPT_WAIT_MS = 5000;
  * ponytail: a tracked page waiting behind an import or a design save shows « Exécution… », but Stop waits for that write
  * to finish (it is never stopped); stopping imports would need their own cancellation.
  */
-async function cancelCall(): Promise<void> {
+async function cancelCall(owner?: string): Promise<void> {
   const h = host;
-  const id = h?.pendingCall(STOPPABLE) ?? null;
-  if (!h || id === null || !(await h.whenExecuting(id))) return;
+  if (!h) return;
+  // a work named (the line's job): its calls still waiting are taken back, the one executing is stopped; the calls of other works are left alone
+  const stoppable = owner?.startsWith('write:') ? WRITE_STOPPABLE : STOPPABLE;
+  if (owner !== undefined) for (const q of h.pendingCalls(stoppable, owner)) h.dropQueued(q);
+  const id = h.pendingCall(stoppable, owner);
+  if (id === null || !(await h.whenExecuting(id))) return;
   return serial(async () => {
     if (host !== h || !h.isExecuting(id)) return; // it ended meanwhile
     // R12: a server statement cancelled, or the call answered meanwhile (the next call, maybe a row save, is never killed),
     // or the base closed meanwhile: no kill. DbHost.stop re-checks in the kill's own tick.
-    if (!(await h.stop(id, INTERRUPT_WAIT_MS, () => host === h))) return;
+    if (!(await h.stop(id, INTERRUPT_WAIT_MS, () => host === h, owner === undefined ? undefined : RESEND))) return;
+    const again = h.takeRescued(); // the reads of other works that waited behind it: sent again, once, to the new process
+    const refuse = () => { for (const p of again) p.reject(new Error('bc:cancelled')); };
     void serve?.stop('data process restarted'); // its sessions were attached to the process that was just ended
     try {
       const n = await startHost(h.opened.path, false, h.opened.sessionId);
       carried.set(n, linkedLocks(h));
       await decideContent(n);
-      if (host !== h) { await n.close(); return; } // closed meanwhile
-      host = n;
+      if (host !== h) { refuse(); await n.close(); return; } // closed meanwhile
+      host = n; scriptGate.restarted();
       refreshTick(); // the baseline
       broadcast(n.state);
+      n.adopt(again);
     } catch (e) {
-      if (host === h) host = null;
+      refuse();
+      if (host === h) { host = null; scriptGate.reset(); }
       releaseLocks(h);
       broadcast(null);
       throw e;
@@ -514,7 +684,10 @@ type TableOpResult = OpResult | SaveTableResult | RelationResult | LinkResult | 
 const tableOp = async (fn: () => Promise<TableOpResult>): Promise<TableOpResult> => {
   try { const r = await fn(); serve?.notifyWrite(); return r; } catch (e) { if (isReadOnly(e)) return { ok: false, reason: 'readOnly', names: [] }; throw e; }
 };
-const rowWrite = async <T>(fn: () => Promise<T>): Promise<T> => {
+/** A record write that lasts (a data macro, a rule, a lookup at work) shows in the status bar after half a second, and Cancel ends it: the data process is stopped and the write, not committed, is undone. */
+const slowWrite = <T>(table: string, fn: () => Promise<T>): Promise<T> => inJobLate('write', table, fn, { cancellable: true, cancel: cancelCall });
+const rowWrite = async <T>(fn: () => Promise<T>, own = false): Promise<T> => {
+  if (!own) await exportJobs.idle(); // an export in progress holds the writes of the window (a script's timer, a macro): the file it writes is one state
   try { const r = await fn(); serve?.notifyWrite(); return r; } catch (e) { throw isReadOnly(e) ? new Error('bc:readOnly') : e; }
 };
 
@@ -529,12 +702,12 @@ async function decideAfterImport(h: DbHost): Promise<void> {
 }
 
 /** One import at a time; progress (the data process's importProgress events) goes to the window between blocks of records. */
-async function runImport(run: () => Promise<unknown>): Promise<unknown> {
-  if (importing) throw new Error('bc:invalidArgument');
+async function runImport(run: (job: string) => Promise<unknown>, what: { kind: JobKind; object: string; cancel?: () => void | Promise<void>; cancellable?: boolean } = { kind: 'import', object: '' }): Promise<unknown> {
+  if (importing || exportJobs.size) throw new Error('bc:invalidArgument');
   importing = true;
   const h = host;
   try {
-    return await rowWrite(run);
+    return await inJob(what.kind, what.object, (job) => rowWrite(() => run(job)), { blocking: true, fed: true, cancellable: what.cancellable === true, ...(what.cancel ? { cancel: what.cancel } : {}) });
   } finally {
     importing = false;
     if (h && host === h) await decideAfterImport(h); // stopped (Stop): the base reopened was decided at its start
@@ -543,21 +716,56 @@ async function runImport(run: () => Promise<unknown>): Promise<unknown> {
 
 /** One export at a time, and not during an import (they share the progress event). The data process writes the file at the
  *  path chosen in the save dialog; nothing is written into the base. */
-async function runExport(src: ReturnType<typeof exportSource>, spec: ReturnType<typeof exportSpec> | null, defaultName: string, markup?: 'xml' | 'html'): Promise<unknown> {
+/** The number of records an export will write, counted before its job exists (Excel and PDF refuse too many): a slow count shows the line « Reading the table X » instead of leaving the window with no sign of work. */
+const exportRows = (src: ReturnType<typeof exportSource>, object: string): Promise<number> => inJobLate('read', object, () => need().exportRowCount(src));
+async function runExport(src: ReturnType<typeof exportSource>, spec: ReturnType<typeof exportSpec> | null, defaultName: string, markup?: MarkupFormat): Promise<unknown> {
   if (importing) throw new Error('bc:invalidArgument');
-  importing = true;
-  try {
+  {
     // Excel (no spec): too many rows is told before the dialog
-    if (!spec && !markup && (await need().exportRowCount(src)) > MAX_EXCEL_ROWS) return { ok: false, reason: 'tooManyRows', limit: MAX_EXCEL_ROWS };
-    const { yes, no, textFilter, excelFilter, xmlFilter, htmlFilter } = catalog().exchange;
-    const path = markup ? await pickExportPath(defaultName, markup, markup === 'xml' ? xmlFilter : htmlFilter)
+    if (!spec && !markup && (await exportRows(src, defaultName)) > MAX_EXCEL_ROWS) return { ok: false, reason: 'tooManyRows', limit: MAX_EXCEL_ROWS };
+    const { yes, no, textFilter, excelFilter, xmlFilter, htmlFilter, rtfFilter, dbfFilter, mergeFilter } = catalog().exchange;
+    if (markup === 'pdf' && (await exportRows(src, defaultName)) > MAX_PDF_ROWS) return { ok: false, reason: 'tooManyRows', limit: MAX_PDF_ROWS };
+    const filters = { xml: xmlFilter, html: htmlFilter, rtf: rtfFilter, dbf: dbfFilter, merge: mergeFilter, pdf: catalog().report.pdfFilter };
+    const path = markup ? await pickExportPath(defaultName, markup, filters[markup])
       : await pickExportPath(defaultName, spec ? 'text' : 'excel', spec ? textFilter : excelFilter);
     if (path === null) return { ok: false, reason: 'cancelled' };
-    if (markup) return await need().exportMarkup(src, markup, defaultName, path, { yes, no });
-    if (!spec) return await need().exportExcel(src, path, sheetName(defaultName));
-    return await need().exportText(src, spec, path, { yes, no });
+    return await withExport(defaultName, path, (job, signal) => markup === 'pdf' ? exportPdf(src, defaultName, path, { yes, no }, job, signal)
+      : markup === 'merge' ? hostCall('exportText', [src, MERGE_SPEC, path, { yes, no, keepNumbers: true }, undefined, job])
+      : markup ? hostCall('exportMarkup', [src, markup, defaultName, path, { yes, no }, undefined, job])
+      : !spec ? hostCall('exportExcel', [src, path, sheetName(defaultName), undefined, job])
+        : hostCall('exportText', [src, spec, path, { yes, no, neutralise: spec.protectFormulas === true, keepNumbers: true }, undefined, job]));
+  }
+}
+
+/** Export › ODBC Database: one run like the file exports (status bar, Cancel, the same target twice refused); the server's own transaction rolls back. */
+async function runExportServer(src: ReturnType<typeof exportSource>, req: ServerExportRequest, object: string): Promise<unknown> {
+  if (importing) throw new Error('bc:invalidArgument');
+  return await withExport(object, `${req.kind}:${req.schema}.${req.table}`, (job) => hostCall('exportToServer', [src, req, job]) as Promise<ExportResult>);
+}
+
+/** Word's mail merge data source: a tab-delimited text with the field names on the first line (UTF-8 with a mark, which Word reads). */
+const MERGE_SPEC = { delimiter: '	', qualifier: '"', hasHeader: true, encoding: 'utf-8-bom' } as const;
+
+/** The PDF of a table or query: the HTML table (as the HTML export writes it, in a temporary folder of our own) drawn by the hidden print window, A4,
+ *  the header row repeated on each page. The progress and Cancel are the HTML export's. */
+async function exportPdf(src: ReturnType<typeof exportSource>, name: string, path: string, texts: { yes: string; no: string }, job: string, signal: AbortSignal): Promise<ExportResult> {
+  const problem = exportTargetProblem(path);
+  if (problem) throw new Error(problem);
+  const folder = await mkdtemp(join(tmpdir(), 'bc-pdf-'));
+  try {
+    const tmp = join(folder, 'table.html');
+    const r = await hostCall('exportMarkup', [src, 'html', name, tmp, texts, undefined, job]) as ExportResult;
+    if (!r.ok) return r;
+    const stopped = () => { if (signal.aborted) throw new Error('bc:exportCancelled'); };
+    stopped();
+    const html = await readFile(tmp, 'utf8');
+    const doc = pdfDocument(html);
+    const pdf = await renderTablePdf({ html: doc.html, name, landscape: doc.landscape }, PDF_MARGINS_IN, PDF_FOOTER, signal);
+    stopped();   // up to the replacement of the file
+    try { await replaceFile(path, pdf); } catch (e) { console.error(e); throw new Error('bc:writeFailed'); }
+    return r;
   } finally {
-    importing = false;
+    await rm(folder, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -571,13 +779,35 @@ async function runExportTo(src: ReturnType<typeof exportSource>, path: string): 
   const folder = dirname(path);
   if (!(await stat(folder).then((s) => s.isDirectory(), () => false))) throw new Error('bc:folderMissing');
   if (importing) throw new Error('bc:invalidArgument');
-  importing = true;
-  try {
-    if ((await need().exportRowCount(src)) > MAX_EXCEL_ROWS) return { ok: false, reason: 'tooManyRows', limit: MAX_EXCEL_ROWS };
-    return await need().exportExcel(src, path, sheetName(src.ref.kind === 'table' || src.ref.kind === 'query' ? src.ref.name : ''));
-  } finally {
-    importing = false;
+  {
+    const object = src.ref.kind === 'table' || src.ref.kind === 'query' ? src.ref.name : '';
+    if ((await exportRows(src, object)) > MAX_EXCEL_ROWS) return { ok: false, reason: 'tooManyRows', limit: MAX_EXCEL_ROWS };
+    return await withExport(object, path, (job) => hostCall('exportExcel', [src, path, sheetName(object), undefined, job]));
   }
+}
+
+/** macros-01 (ImportExportText): the text export at `path` with no dialog, under the rules of runExportTo (content enabled, absolute, an existing folder, not the open base). */
+async function runExportTextTo(src: ReturnType<typeof exportSource>, spec: ReturnType<typeof exportSpec>, path: string): Promise<unknown> {
+  const h = host;
+  if (!h) throw new Error('bc:contentDisabled');
+  path = checkWriteTarget(path, { content: h.state.content, protectedPaths: [h.opened.path, h.state.path], protectedFolders: [dir], platform: process.platform }, /[^\\/]\.(csv|txt|tsv|tab)$/i);
+  if (!(await stat(dirname(path)).then((s) => s.isDirectory(), () => false))) throw new Error('bc:folderMissing');
+  if (importing) throw new Error('bc:busy');   // an import is running
+  {
+    const { yes, no } = catalog().exchange;
+    const object = src.ref.kind === 'table' || src.ref.kind === 'query' ? src.ref.name : '';
+    // the same file twice (three quick presses of the same macro button) is bc:exportRunning, as bc:busy was
+    return await withExport(object, path, (job) => hostCall('exportText', [src, spec, path, { yes, no, neutralise: spec.protectFormulas === true, keepNumbers: true }, undefined, job]));
+  }
+}
+/** macros-01: a file a macro names joins the ones the import channels read (what a dialog's pick does), under the same rules as a path written with no dialog. */
+async function allowImportPath(v: unknown): Promise<string> {
+  const h = host;
+  if (!h) throw new Error('bc:contentDisabled');
+  const path = checkWriteTarget(importReadPath(v), { content: h.state.content, protectedPaths: [h.opened.path, h.state.path], protectedFolders: [dir], platform: process.platform }, /[^\\/]\.(csv|txt|tsv|tab|xlsx|xlsm)$/i);
+  if (!(await stat(path).then((s) => s.isFile(), () => false))) throw new Error('bc:fileNotFound');
+  chosenImports.add(path);
+  return path;
 }
 
 let stopSpell = (): void => {};
@@ -597,8 +827,21 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   // E2E only (unpackaged + BASECRAFT_E2E=1): the tests' trusted folders replace the system file.
   const e2eTrust = process.env.BASECRAFT_E2E === '1' && !app.isPackaged ? process.env.BASECRAFT_E2E_TRUST_CONFIG : undefined;
   trustConfig = readTrustConfig(e2eTrust || systemTrustPath(process.platform, process.env));
+  // The notice of a newer version (batch 30): nothing is asked of the network until the user says yes (update-check.ts).
+  const releases = releasesUrl(process.env, app.isPackaged);
+  updates = new UpdateChecker({
+    file: join(dir, 'update-check.json'), current: app.getVersion(), now: Date.now,
+    off: () => releases === null || trustConfig.updateCheckOff === true || isRuntimeBase(host?.opened.path),
+    fetchReleases: () => (releases === null ? Promise.reject(new Error('off')) : getJson(netOpen, releases)),
+    changed: (s) => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.updateChanged, s); },
+  });
+  // some time after the start, then every few hours (the checker itself asks at most once a day); an unpackaged run may shorten the wait
+  const firstDelay = !app.isPackaged && Number(process.env.BASECRAFT_UPDATE_DELAY_MS) >= 0 && process.env.BASECRAFT_UPDATE_DELAY_MS ? Number(process.env.BASECRAFT_UPDATE_DELAY_MS) : 60_000;
+  setTimeout(() => void updates.maybeCheck(), firstDelay).unref();
+  setInterval(() => void updates.maybeCheck(), 6 * 60 * 60 * 1000).unref();
   // The native popups (<select> lists, menus, scroll bars) follow the app's theme, not Windows'.
   nativeTheme.themeSource = settings.theme;
+  scriptGate.onWaiting = (waiting) => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.scriptWaiting, waiting); };   // the status bar says why a write waits
   const handle = (ch: string, fn: (...args: unknown[]) => unknown) => {
     ipcMain.handle(ch, (e, ...args) => {
       const w = mainWindow();
@@ -609,7 +852,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
         // The rule is design-channels.ts's: the same channels stay open for a .basecraftr base (data entry, exports,
         // nav options, themes, saved exports…), classified by design-channels.test.ts. Per call: the open base changes under a running window.
         if (isDesignChannel(ch) && isRuntimeBase(host?.opened.path)) throw new Error('bc:runtimeBase'); // a .basecraftr base cannot be designed
-        return Promise.resolve(fn(...args)).then((r) => { if (WRITES.has(ch)) serve?.notifyWrite(); return r; }); // one place for every write: the browsers refresh
+        return Promise.resolve(scriptGate.tag(() => fn(...args))).then((r) => { if (WRITES.has(ch)) serve?.notifyWrite(); return r; }); // one place for every write: the browsers refresh
       }).catch((err: unknown) => { if (ch !== CH.linksInspectServer) forgetRefused(err); throw err; });
     });
   };
@@ -643,6 +886,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.setSetting, (k, v) => {
     const [key, val] = settingValue(k, v);
     if (key === 'trustedLocations' && !settings.trustNetwork && (val as AppSettings['trustedLocations']).some((l) => isNetworkPath(l.path, process.platform))) throw new TypeError('bc:invalidArgument');
+    if (key === 'recentFiles' && !(val as string[]).every((f) => settings.recentFiles.includes(f))) throw new TypeError('bc:invalidArgument'); // Remove from list: never adds
     update({ [key]: val });
     if (key === 'refreshInterval') restartRefresh();
   });
@@ -693,6 +937,17 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (w && !w.isDestroyed()) setWindowIcon(w, bytes);
   });
   // A link a base's author typed (a label's HyperlinkAddress): the renderer asks the user first, the main process only checks the scheme.
+  handle(CH.updateState, () => updates.state());
+  handle(CH.updateAnswer, (a) => {
+    if (a !== 'shown' && a !== 'yes' && a !== 'no' && a !== 'closed') throw new TypeError('bc:invalidArgument');
+    const s = updates.answer(a);
+    if (a === 'yes') void updates.maybeCheck();   // the user asked for it
+    return s;
+  });
+  handle(CH.updateCheckNow, () => updates.checkNow());
+  handle(CH.updateSkip, () => updates.skip());
+  // The page is built here from the repository's address and the version found: the renderer sends nothing.
+  handle(CH.updateWhatsNew, () => { const p = updates.page(); return p ? shell.openExternal(p) : undefined; });
   handle(CH.openHyperlink, (url) => shell.openExternal(hyperlinkUrl(url)));
   // The renderer never chooses the URL: only the links About shows may be opened, in the system browser.
   handle(CH.openExternal, (url) => {
@@ -704,15 +959,17 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   // The renderer's documents agreed (pending rows saved or discarded): close without asking again. Deferred so that the
   // reply leaves first. destroy() emits 'closed' (the base is closed there), but not 'close'.
   handle(CH.closeAck, () => closeVeto.acknowledged());
-  handle(CH.closeAllowed, () => { setImmediate(() => { const w = mainWindow(); if (w && !w.isDestroyed()) w.destroy(); }); });
+  handle(CH.closeAllowed, async () => { if (!(await exportsMayStop())) return; setImmediate(() => { const w = mainWindow(); if (w && !w.isDestroyed()) w.destroy(); }); });
 
   handle(CH.baseCreate, async () => {
+    if (!(await exportsMayStop())) return null;
     const p = await pickSavePath(catalog().dialog.newBaseName + FILE_EXTENSION, await startDir());
     if (p !== null && host && sameFile(p, host.opened.path)) throw new Error('bc:newOverOpen'); // never erase the open base (as Save As)
     return p === null ? null : openBase(p, true);
   });
   handle(CH.baseOpen, async (p) => {
     // the foreign formats depend on the base open now (none open: offered); a runtime window (.basecraftr) offers none
+    if (!(await exportsMayStop())) return null;
     const runtime = isRuntimeBase(host?.opened.path);
     const c = catalog();
     const names = runtime ? null : { access: c.link.filterAccess, excel: c.exchange.excelFilter, text: c.importText.filterText, sqlite: c.link.filterSqlite, all: c.importText.filterAll };
@@ -721,7 +978,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const kind = runtime ? null : openSourceKind(path);
     return kind ? openSourceAsBase(path, kind) : openBase(path);
   });
-  handle(CH.baseClose, () => closeBase());
+  handle(CH.baseClose, async () => { if (await exportsMayStop()) await closeBase(); });
   handle(CH.baseState, () => host?.state ?? null);
   handle(CH.baseOpenFailure, () => { const r = systemOpen; systemOpen = Promise.resolve(null); return r; }); // once; after the opening in progress (handle)
   // File › Save As (A6): a checked copy (VACUUM INTO), which then becomes the open base. Reads only: allowed read-only.
@@ -732,7 +989,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (p === null) return null;
     if (sameFile(p, current)) throw new Error('bc:sameFile');
     await whenIdle();
-    await need().saveCopy(p);
+    await inJob('saveAs', basename(p), () => need().saveCopy(p), { ended: () => ({ kind: 'saveAs' }) });
     return openBase(p);
   });
   // Save for runtime: a checked copy as `.basecraftr`; the base stays open (the copy is for the users, not for the designer).
@@ -743,7 +1000,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (p === null) return null;
     if (sameFile(p, current)) throw new Error('bc:sameFile');
     await whenIdle();
-    await need().saveCopy(p);
+    await inJob('saveAs', basename(p), () => need().saveCopy(p), { ended: () => ({ kind: 'saveAs' }) });
     return p;
   };
   handle(CH.baseSaveRuntime, async () => runtimeCopy());
@@ -759,7 +1016,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     onRemoteWrite: () => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.baseDataChanged); },
   });
   handle(CH.serveStatus, () => serve!.status());
-  handle(CH.serveStart, (p, b) => serve!.start(serveArgs.start(p, b)));
+  handle(CH.serveStart, (p, b) => { const a = serveArgs.start(p, b); return inJob('serve', '', () => serve!.start(a)); });
   handle(CH.serveStop, () => serve!.stop());
   handle(CH.serveAccounts, () => serve!.listAccounts());
   handle(CH.serveAccount, async (op, name, arg, roles) => {
@@ -784,13 +1041,13 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (p === null) return null;
     if (sameFile(p, current)) throw new Error('bc:sameFile');
     await whenIdle();
-    await need().saveCopy(p);
+    await inJob('backup', basename(p), () => need().saveCopy(p), { ended: () => ({ kind: 'backup', path: p }) });
     return p;
   });
   // Save As > Access Database (.accdb): a checked copy of the base is read (never the live file) and built with Access, hidden; no Access: the export folder.
   handle(CH.baseExportAccdb, async () => {
     need();
-    const current = host!.opened.path;
+    const current = host!.opened.path, enabledNow = host!.state.content === 'enabled';   // files on other computers go with the export only then
     const p = await pickSavePath(basename(current, FILE_EXTENSION) + '.accdb', await startDir(), '.accdb');
     if (p === null) return null;
     await whenIdle();
@@ -798,16 +1055,108 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     let db: DatabaseSync | undefined;
     try {
       const copy = join(dir, 'copy' + FILE_EXTENSION);
-      await need().saveCopy(copy);
-      db = openBaseFile(copy, 'readOnly', app.getVersion()).db;
-      return await exportToAccdb({ db, source: basename(current), target: p, script: accessBuildScript(), opts: { credentialFor: credentialsFrom(credentials) } });
+      return await accdbJob(basename(p), async (tick, signal) => {
+        await need().saveCopy(copy);
+        db = openBaseFile(copy, 'readOnly', app.getVersion()).db;
+        return exportToAccdb({ db, source: basename(current), target: p, script: accessBuildScript(), opts: { credentialFor: credentialsFrom(credentials), files: { own: current, platform: process.platform, allowForeign: enabledNow } }, tick, signal });
+      });
     } finally { try { db?.close(); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } }
+  });
+  // Export > Access for one table, query, form or report: that object and what it needs (tables, queries) is copied with its rows into a new temporary
+  // BaseCraft file, which is built into a NEW .accdb exactly as Save As does (never into an existing file). null: cancelled; {ok:false, reason:'exists'}: the file was there.
+  handle(CH.objectsExportAccdb, async (k, n) => {
+    need();
+    if (!['table', 'query', 'form', 'report'].includes(k as string)) throw new TypeError('bc:invalidArgument');
+    const kind = k as CopyKind, name = n;
+    if (typeof name !== 'string' || !name || name.length > 255) throw new TypeError('bc:invalidArgument');
+    const p = await pickSavePath(name + '.accdb', await startDir(), '.accdb');
+    if (p === null) return null;
+    if (existsSync(p)) return { ok: false, reason: 'exists' };
+    await whenIdle();
+    const dir = mkdtempSync(join(tmpdir(), 'bcexport-src-'));
+    let db: DatabaseSync | undefined;
+    try {
+      const copy = join(dir, 'object' + FILE_EXTENSION);
+      return await accdbJob(name, async (tick, signal) => {
+      createBaseFile(copy, app.getVersion());
+      const sel = emptySelection();
+      sel[selectionKey[kind]].push(name);
+      for (let round = 0; round < 6; round++) { // what an object needs may need more: the tables of a query, a query's queries
+        let more = false;
+        for (const x of await need().objectsNeedsTo(copy, sel)) {
+          if (!x.inSource || x.needs.kind === 'picture') continue;
+          const l = sel[selectionKey[x.needs.kind]];
+          if (!l.includes(x.needs.name)) { l.push(x.needs.name); more = true; }
+        }
+        if (!more) break;
+      }
+      await need().objectsCopyTo(copy, sel, { relations: true, data: true, queriesAs: 'queries', groups: false });
+      db = openBaseFile(copy, 'readOnly', app.getVersion()).db;
+      return exportToAccdb({ db, source: basename(host!.opened.path), target: p, script: accessBuildScript(), opts: { credentialFor: credentialsFrom(credentials) }, tick, signal });
+      });
+    } finally { try { db?.close(); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } }
+  });
+  // Repair of a damaged base: what can be read is saved into a new file beside it (repair.ts); the damaged file is only read. The base open (path
+  // omitted, or the same file) is closed first, its lock released. No document is open (the renderer closed them), nothing of the base is run.
+  let repairing: { cancel(): void } | null = null;
+  handle(CH.baseRepair, async (p) => {
+    if (repairing) throw new Error('bc:invalidArgument');
+    const path = p === undefined ? (need(), host!.opened.path) : basePath(p);
+    // the open base, or a file whose opening just failed: never another path the page names
+    if (p !== undefined && !(host && sameFile(host.opened.path, path)) && !failedOpens.some((f) => sameFile(f, path))) throw new TypeError('bc:invalidArgument');
+    if (host && samePath(host.opened.path, path)) await closeBase();
+    const c = catalog();
+    const run = repairInProcess({ source: path, appVersion: app.getVersion(), errorsTable: c.repair.errorsTable, texts: { entry: c.repair.entry, kind: c.repair.kind } }, (pr) => {
+      const w = mainWindow();
+      if (w && !w.isDestroyed()) w.webContents.send(CH.importProgress, { done: pr.done, total: pr.total, label: pr.label });
+    });
+    repairing = run;
+    try { return await inJob('repair', basename(path), () => run.result, { blocking: true, cancellable: true, cancel: () => run.cancel() }); } finally { repairing = null; }
+  });
+  handle(CH.baseRepairCancel, () => { repairing?.cancel(); });
+  // Copying objects between BaseCraft databases: the other file is one links.pick('basecraft') returned (never a path the page makes up), and never
+  // this base itself. It is only read; what arrives is decided again as an import's content is (runImport).
+  const copyPath = (p: unknown): string => {
+    const path = linkPath(p, chosenLinks);
+    if (host && sameFile(path, host.opened.path)) throw new Error('bc:sameBase');
+    return path;
+  };
+  handle(CH.objectsCopyListing, (p) => need().objectsListing(p === undefined ? undefined : copyPath(p)));
+  handle(CH.objectsCopyNeeds, (p, s, d) => (d === 'to' ? need().objectsNeedsTo(copyPath(p), copySelection(s)) : need().objectsNeeds(copyPath(p), copySelection(s))));
+  handle(CH.objectsCopyFrom, async (p, s, o) => {
+    const path = copyPath(p), sel = copySelection(s), opts = copyOptions(o);
+    await whenIdle();
+    return runImport(() => need().objectsCopyFrom(path, sel, opts), { kind: 'copyObjects', object: basename(path) });
+  });
+  handle(CH.objectsCopyTo, async (p, s, o) => {
+    const path = copyPath(p), sel = copySelection(s), opts = copyOptions(o);
+    await whenIdle();
+    return inJob('copyObjects', basename(path), () => need().objectsCopyTo(path, sel, opts), { blocking: true });
+  });
+  // Copy on the Navigation Pane, for a paste in another window: one small file in the user's folder, read by the other process.
+  const clipFile = () => join(dir, 'object-clipboard.json');
+  handle(CH.objectsClipSet, (k, n) => {
+    if (!host || !(COPY_KINDS as readonly unknown[]).includes(k)) throw new TypeError('bc:invalidArgument');
+    try { writeFileSync(clipFile(), JSON.stringify({ path: host.opened.path, kind: k, name: lookupName(n), at: Date.now() }), 'utf8'); } catch (e) { console.error(e); }
+  });
+  handle(CH.objectsClipGet, () => {
+    try {
+      const c = JSON.parse(readFileSync(clipFile(), 'utf8')) as { path?: unknown; kind?: unknown; name?: unknown; at?: unknown };
+      if (typeof c.path !== 'string' || typeof c.name !== 'string' || typeof c.at !== 'number' || !(COPY_KINDS as readonly unknown[]).includes(c.kind) || Date.now() - c.at > 12 * 3600_000) return null;
+      // The file is another program's word: nothing touches the path before it is shown to be a local, absolute .basecraft (a \server path would send the user's credentials
+      // at the first look), then only its header is read.
+      if (!host || !isLocalAbsolute(c.path, process.platform) || /^[\\/]{2}/.test(c.path) || !/\.basecraft$/i.test(c.path)) return null;
+      if (sameFile(c.path, host.opened.path) || !existsSync(c.path)) return null; // this base's own copy is the window's own clipboard
+      try { checkBaseFile(c.path); } catch { return null; }
+      chosenLinks.add(c.path); // a file the user copied from: the page may now name it, as for a file a dialog returned
+      return { path: c.path, kind: c.kind as CopyKind, name: c.name };
+    } catch { return null; }
   });
   // Compact and Repair (A6): the renderer has closed every document; a read-only session rejects (ReadOnlyError).
   handle(CH.baseCompact, async () => {
     await whenIdle();
     try {
-      return await rowWrite(() => need().compact());
+      return await inJob('compact', basename(host!.opened.path), () => rowWrite(() => need().compact(), true), { ended: (result) => ({ kind: 'compact', result }) }); // its own job holds the window: it does not wait for itself
     } catch (e) {
       if (e instanceof Error && e.name === 'BaseLostError') await closeBase(); // no connection left: the base is closed
       throw e;
@@ -824,7 +1173,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.baseSplit, async (p) => {
     const path = splitPath(p, chosenSplit);
     await whenIdle();
-    return objectWrite(async () => need().splitDatabase(path)); // the user's own link to the data file: the content enabled stays enabled
+    return inJob('split', basename(path), () => objectWrite(async () => need().splitDatabase(path)), { ended: (result) => ({ kind: 'split', result }) }); // the user's own link to the data file: the content enabled stays enabled
   });
   // Reopening in write mode, unlinking the lock (bcError in the data process); the content is decided again (a crashed base
   // could not be read before).
@@ -847,20 +1196,48 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return h.state;
   });
 
+  // File > Info: the facts of the open base's file, and « Open file location »: the open base's own file, never an argument.
+  handle(CH.baseFileInfo, () => {
+    need();
+    return baseFileInfo(host!.opened.path, {
+      platform: process.platform, realpath: (p) => realpathSync.native(p), stat: statSync,
+      writable: (p) => { try { accessSync(p, fsConstants.W_OK); return true; } catch { return false; } },
+      trusted: (p) => inTrustedFolder(p, trustCfg(), process.platform),
+    });
+  });
+  handle(CH.baseShowInFolder, () => {
+    need();
+    const file = host!.opened.path;
+    if (e2e()) (globalThis as { __shownInFolder?: string }).__shownInFolder = file; // a test reads it: no window of the file manager
+    else shell.showItemInFolder(file);
+  });
+
   handle(CH.tablesList, () => need().listTables());
   handle(CH.tablesDesign, (n) => need().tableDesign(lookupName(n)));
-  handle(CH.tablesSave, (r) => objectWrite(() => need().saveTable(saveRequest(r), logLabels(catalog().autoCorrect), settings.propertyUpdateOptions)));
+  handle(CH.tablesSave, (r) => { const req = saveRequest(r); return inJobLate('structure', req.design.name, () => objectWrite(() => need().saveTable(req, logLabels(catalog().autoCorrect), settings.propertyUpdateOptions, catalog().designer.convert))); });
   handle(CH.tablesRename, (a, b) => objectWrite(() => need().renameTable(lookupName(a), nameArg(b), logLabels(catalog().autoCorrect))));
   handle(CH.tablesDrop, (n) => tableOp(() => need().dropTable(lookupName(n))));
   handle(CH.tablesTestRules, (n) => need().testRules(lookupName(n)));
   handle(CH.tablesDataMacros, (n) => need().dataMacros(lookupName(n)));
   handle(CH.tablesSaveDataMacros, (n, m) => need().saveDataMacros(lookupName(n), dataMacrosArg(m)));
+  handle(CH.tablesRunDataMacro, (m, p) => need().runDataMacro(lookupName(m), cells(p)));
 
-  handle(CH.rowsCount, (t, f) => need().count(lookupName(t), fieldFilters(f)));
-  handle(CH.rowsPage, (t, r) => need().page(lookupName(t), pageRequest(r)));
-  handle(CH.rowsInsert, (t, v) => rowWrite(() => need().insert(lookupName(t), cells(v))));
-  handle(CH.rowsUpdate, (t, id, c, x) => rowWrite(() => need().update(lookupName(t), rowRef(id), cells(c), expectedValues(x))));
-  handle(CH.rowsDelete, (t, ids) => rowWrite(() => need().delete(lookupName(t), rowRefs(ids))));
+  handle(CH.rowsCount, (t, f) => { const n = lookupName(t); return inJobLate('read', n, () => need().count(n, fieldFilters(f)), { cancellable: true, cancel: cancelCall }); });
+  handle(CH.rowsPage, (t, r) => { const n = lookupName(t); return inJobLate('read', n, () => need().page(n, pageRequest(r)), { cancellable: true, cancel: cancelCall }); });
+  handle(CH.rowsInsert, (t, v, x) => rowWrite(() => slowWrite(lookupName(t), () => need().insert(lookupName(t), cells(v), x === true))));
+  handle(CH.rowsInsertMany, (t, v) => rowWrite(() => slowWrite(lookupName(t), () => need().insertMany(lookupName(t), cellRows(v)))));
+  handle(CH.rowsUpdate, (t, id, c, x, e) => rowWrite(() => slowWrite(lookupName(t), () => need().update(lookupName(t), rowRef(id), cells(c), expectedValues(x), e === true))));
+  handle(CH.rowsUpdateMany, (t, v, e) => rowWrite(() => slowWrite(lookupName(t), () => need().updateMany(lookupName(t), updateItems(v), e === true))));
+  handle(CH.rowsDelete, (t, ids) => rowWrite(() => slowWrite(lookupName(t), () => need().delete(lookupName(t), rowRefs(ids)))));
+  handle(CH.rowsTransaction, (op) => {
+    const o = transactionOp(op);
+    if (scriptGate.lost) {   // a Cancel restarted the data process: this script's transaction was rolled back with it. Its rollback or end closes the loss; every other call fails at once.
+      if (o === 'rollback' || o === 'end') { scriptGate.clearLost(); return { depth: 0, lost: true }; }
+      throw new Error('bc:transactionLost');
+    }
+    return rowWrite(() => need().scriptTransaction(o)).then((r) => { scriptGate.setDepth(r.depth); return r; });
+  });   // the gate holds the other writes while the script's transaction is open
+  handle(CH.scriptRun, (on) => { scriptGate.run(on === true); });   // a handler of the script is under way: what it writes is the script's
   handle(CH.rowsLookup, (t, fd) => need().lookup(lookupName(t), lookupName(fd)));
 
   // Attachment fields (C5): the main process alone touches the files (dialogs, reading, writing, opening).
@@ -925,6 +1302,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.baseSortOrder, () => need().sortOrder());
   handle(CH.baseSetSortOrder, (id) => { if (!isSortOrder(id)) throw new Error('bc:invalidArgument'); return rowWrite(() => need().setSortOrder(id)); });
   handle(CH.baseNavOptions, () => need().navOptions());
+  handle(CH.baseDataSequence, () => need().dataSequence());
   handle(CH.baseSaveNavOptions, (o) => rowWrite(() => need().saveNavOptions(readNavOptions(navOptionsArg(o)))));
 
   // Default theme (F2): a read-only base reads it; saving rejects like any write; open views refetch on the broadcast.
@@ -947,13 +1325,13 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.resourcesPickFile, async () => {   // kept relative to the base's folder, where a linked picture must be
     const p = await pickPicturePath(catalog().dialog.pictureFilter);
     if (p === null) return null;
-    const rel = inBaseFolder(p, host?.opened.path);
+    const rel = inBaseFolder(p, host?.opened.path, true);   // chosen in the dialog by the user
     if (rel === undefined) throw new TypeError('bc:pictureOutsideBase');
     return rel;
   });
   handle(CH.resourcesGet, async (names) => {
     const wanted = resourceNamesArg(names), found = await need().getResources(wanted);
-    return { ...readLinkedPictures(wanted.filter((n) => !Object.hasOwn(found, n)), host?.opened.path), ...found };
+    return { ...readLinkedPictures(wanted.filter((n) => !Object.hasOwn(found, n)), host?.opened.path, host?.state.content === 'enabled'), ...found };
   });
   const resourcesChanged = () => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.resourcesChanged); };
   handle(CH.resourcesAdd, async (name, url) => { const n = await rowWrite(() => need().addResource(resourceNameArg(name), pictureDataUrlArg(url))); resourcesChanged(); return n; });
@@ -968,7 +1346,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   });
 
   handle(CH.relationsList, (o) => need().listRelations(relationsListOptions(o)));
-  handle(CH.relationsSave, (r, o) => tableOp(() => need().saveRelation(relation(r), o === null ? null : lookupName(o))));
+  handle(CH.relationsSave, (r, o, w) => tableOp(() => need().saveRelation(relation(r), o === null ? null : lookupName(o), w === true)));
   handle(CH.relationsDelete, (n) => tableOp(() => need().deleteRelation(lookupName(n))));
   handle(CH.relationsLayout, () => need().relationsLayout());
   handle(CH.tablesSaveColumnWidths, (n, w) => rowWrite(() => need().saveColumnWidths(lookupName(n), columnWidths(w))));
@@ -982,7 +1360,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return p;
   });
   handle(CH.importPreview, (p, s) => need().importPreview(importPath(p, chosenImports), importSpecOrNull(s), catalog().importText.fieldPrefix));
-  handle(CH.importRun, (p, plan) => { const path = importPath(p, chosenImports); const pl = importPlan(plan); return runImport(() => need().importRun(path, pl, importTexts())); });
+  handle(CH.importRun, (p, plan) => { const path = importPath(p, chosenImports); const pl = importPlan(plan); return runImport((job) => hostCall('importRun', [path, pl, importTexts(), job]), { kind: 'import', object: basename(path), cancellable: true }); });
   handle(CH.linkText, (p, spec, n, c) => {
     const path = linkPath(p, chosenImports); const sp = importSpec(spec); const name = nameArg(n); const cols = linkColumns(c, sp.fields);
     return objectWrite(() => need().linkTextFile(path, sp, name, cols));
@@ -1001,7 +1379,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.importExcelRun, (p, sheet, header, plan) => {
     const path = importPath(p, chosenImports); const sh = sheetOrNull(sheet); const hh = boolOrNull(header); const pl = importPlan(plan);
     if (sh === null || hh === null) throw new Error('bc:invalidArgument');
-    return runImport(() => need().importExcelRun(path, sh, hh, pl, importTexts()));
+    return runImport((job) => hostCall('importExcelRun', [path, sh, hh, pl, importTexts(), job]), { kind: 'import', object: basename(path), cancellable: true });
   });
   handle(CH.importSpecs, () => need().importSpecs());
   handle(CH.importSaveSpec, (n, s) => rowWrite(() => need().saveImportSpec(nameArg(n), importSpec(s))));
@@ -1017,7 +1395,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.linksInspect, (p) => need().inspectLinkFile(linkPath(p, chosenLinks)));
   handle(CH.linksCreate, (p, n) => { const path = linkPath(p, chosenLinks); const picks = linkPicks(n); return objectWrite(() => need().createLinks(path, picks)); });
   handle(CH.linksList, () => need().listLinks());
-  handle(CH.linksRefresh, (n) => need().refreshLinks(nameList(n)));
+  handle(CH.linksRefresh, (n) => { const names = nameList(n); return inJob('refreshLinks', names.length === 1 ? names[0]! : '', () => need().refreshLinks(names)); });
   handle(CH.linksRelink, (n, p) => { const names = nameList(n); const path = linkPath(p, chosenLinks); return objectWrite(() => need().relink(names, path)); });
   handle(CH.linksConvert, (n) => objectWrite(() => need().convertLink(lookupName(n))));
   // C2 R7: data (a runtime base unlocks too); the session accepts a source of the front-end or the picked file only.
@@ -1057,13 +1435,13 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.migrateRun, async (r) => {
     const req = migrateRequest(r);
     await whenIdle();
-    return runImport(() => need().migrateToServer(req));
+    return runImport(() => need().migrateToServer(req), { kind: 'migrate', object: '', cancellable: true, cancel: cancelCall });
   });
   // C7 R17: names are inspectServer's offered names; one at a time with imports and exports (their progress event).
   handle(CH.migrateImport, async (k, p, n) => {
     const kind = serverKind(k); const params = serverParams(kind, p); const names = nameList(n);
     await whenIdle();
-    return runImport(() => need().importServerTables(kind, params, names));
+    return runImport(() => need().importServerTables(kind, params, names, undefined, importTexts()), { kind: 'import', object: '', cancellable: true, cancel: cancelCall });
   });
   // C4: External Data › Import › ODBC Database. The script's path is the main process's own.
   handle(CH.odbcDsns, () => need().odbcDsns(odbcScript()));
@@ -1076,7 +1454,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.odbcRun, async (r, n) => {
     const req = odbcRequest(r); const names = nameList(n);
     await whenIdle();
-    return runImport(() => need().importOdbcTables(req, names, importTexts(), odbcScript()));
+    return runImport(() => need().importOdbcTables(req, names, importTexts(), odbcScript()), { kind: 'import', object: '' });
   });
   handle(CH.odbcLink, (r, n) => { const req = odbcRequest(r); const names = nameList(n); return tableOp(() => need().linkOdbcTables(req, names, odbcScript())); }); // D1
   // E1: the path is one links.pick returned; the file is only read. Progress and Stop as the other imports.
@@ -1094,7 +1472,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     await whenIdle();
     // The script's path is the main process's own, never the renderer's.
     let r: AccessImportResult;
-    try { r = await runImport(() => need().importAccessTables(path, names, undefined, structure, keepDir, accessExportScript(), queries, designs, relink as boolean | undefined /* a plan travels as is: the data process's host takes it */, macros)) as AccessImportResult; } finally { chosenBackEnds.clear(); }
+    try { r = await runImport(() => need().importAccessTables(path, names, undefined, structure, keepDir, accessExportScript(), queries, designs, relink as boolean | undefined /* a plan travels as is: the data process's host takes it */, macros), { kind: 'import', object: basename(path), cancellable: true, cancel: cancelCall }) as AccessImportResult; } finally { chosenBackEnds.clear(); }
     // Split Database after a migration: the data moves to the data file chosen in the wizard (the wizard closed the documents first, or skipped the split)
     if (r.ok && typeof relink === 'object' && relink.split !== undefined && relink.mode === 'migrate' && r.tables.length > 0) {
       const s = await Promise.resolve(need().splitDatabase(relink.split)).catch(() => ({ ok: false as const }));
@@ -1130,12 +1508,13 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.objectsCopy, (k, n, to) => objectWrite(() => need().copyObject(objectKind(k), lookupName(n), nameArg(to))));
   handle(CH.objectsSetDescription, (k, n, d) => tableOp(() => need().setDescription(k === 'table' ? k : objectKind(k), lookupName(n), description(d))));
   handle(CH.sourcesDescribe, (r, p) => need().describeSource(sourceRef(r), p === undefined ? undefined : queryParams(p)));
-  handle(CH.sourcesPage, (r, q) => need().pageSource(sourceRef(r), sourcePageRequest(q)));
+  handle(CH.sourcesPage, (r, q) => { const ref = sourceRef(r); return inJobLate(ref.kind === 'table' ? 'read' : 'query', ref.kind === 'sql' ? '' : ref.name, () => need().pageSource(ref, sourcePageRequest(q)), { cancellable: true, cancel: cancelCall, ...sqlKey(ref) }); });
   handle(CH.chartsData, (q) => need().chartData(chartDataRequest(q)));
+  handle(CH.domainRun, (q) => need().domain(domainRequest(q)));
   handle(CH.sourcesSave, (r, q) => rowWrite(() => need().saveSource(...sourceSaveRequest(r, q))));
   handle(CH.sourcesAutoLookup, (r, v) => need().autoLookup(...autoLookupRequest(r, v)));
-  handle(CH.queriesActionCount, (r, p) => contentRefused(() => need().actionCount(queryRef(r), queryParams(p))));
-  handle(CH.queriesRunAction, (r, p, o) => contentRefused(() => need().runAction(queryRef(r), queryParams(p), runActionOptions(o))));
+  handle(CH.queriesActionCount, (r, p) => { const ref = queryRef(r); return inJobLate('actionQuery', ref.kind === 'sql' ? '' : ref.name, () => contentRefused(() => need().actionCount(ref, queryParams(p))), { cancellable: true, cancel: cancelCall, ...sqlKey(ref) }); });
+  handle(CH.queriesRunAction, (r, p, o) => { const ref = queryRef(r); return inJob('actionQuery', ref.kind === 'sql' ? '' : ref.name, (job) => contentRefused(() => hostCall('runAction', [ref, queryParams(p), runActionOptions(o), job]) as unknown as ReturnType<ReturnType<typeof need>['runAction']>), { cancellable: true, cancel: cancelCall, ...sqlKey(ref) }); });
   handle(CH.queriesCancel, () => cancelCall());
 
   // Reports: nothing is written into the base (allowed read-only); the PDF goes only to the path chosen in the dialog (4.8).
@@ -1143,16 +1522,27 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const req = printRequest(r);
     const path = await pickPdfPath(pdfFileName(req.name), catalog().report.pdfFilter);
     if (path === null) return 'canceled';
-    const pdf = await renderToPdf(req);
+    const problem = exportTargetProblem(path);
+    if (problem) throw new Error(problem);
+    // an export like the others (the window waits, the box says what and where); Cancel closes the work window, nothing is written
+    const ac = new AbortController();
+    const job = exportJobs.begin(req.name, path, { cancel: () => ac.abort() });
     try {
-      await replaceFile(path, pdf); // a failure leaves the PDF already there untouched
+      const pdf = await renderToPdf(req, ac.signal);
+      if (ac.signal.aborted) return 'canceled';
+      try {
+        await replaceFile(path, pdf); // a failure leaves the PDF already there untouched
+      } catch (e) {
+        console.error(e);
+        throw new Error('bc:writeFailed');
+      }
+      return 'saved';
     } catch (e) {
-      console.error(e);
-      throw new Error('bc:writeFailed');
-    }
-    return 'saved';
+      if (ac.signal.aborted) return 'canceled';
+      throw e;
+    } finally { exportJobs.end(job.id); }
   });
-  handle(CH.reportsPrint, (r) => printDocument(printRequest(r)));
+  handle(CH.reportsPrint, (r) => { const req = printRequest(r); const j = lateJob('print', req.name); return printDocument(req, () => j.end()).finally(() => j.end()); });
   // E6d (macro EMailDatabaseObject): a PDF in the temp folder and a mail draft; unsafe as an action query: only while the content is enabled
   handle(CH.reportsMailPdf, async (r, mail) => {
     if (host?.state.content !== 'enabled') throw new Error('bc:contentDisabled');   // before anything else
@@ -1163,6 +1553,12 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.exchangeExportText, (s, spec, name) => runExport(exportSource(s), exportSpec(spec), lookupName(name)));
   handle(CH.exchangeExportExcel, (s, name) => runExport(exportSource(s), null, lookupName(name)));
   handle(CH.exchangeExportExcelTo, (s, p) => runExportTo(exportSource(s), excelOutputPath(p)));
+  handle(CH.exchangeExportTextTo, (s, spec, p) => runExportTextTo(exportSource(s), exportSpec(spec), textOutputPath(p)));
+  handle(CH.importMacroPath, (p) => allowImportPath(p));
+  handle(CH.exchangeJobsBoot, () => exportJobs.adoptRunning());
+  handle(CH.exchangeExportCancel, (id) => { if (typeof id !== 'string' || id.length > 20) throw new Error('bc:invalidArgument'); return cancelExport(id); });
+  handle(CH.exchangeReveal, (p) => { if (!revealable(p, exportedFiles)) throw new Error('bc:invalidArgument'); if (!e2e()) shell.showItemInFolder(p); });
+  handle(CH.exchangeExportServer, (s, r, name) => runExportServer(exportSource(s), serverExportRequest(r), lookupName(name)));
   handle(CH.exchangeExportMarkup, (s, format, name) => runExport(exportSource(s), null, lookupName(name), markupFormat(format)));
   // F4: the saved exports live in the base's options (a runtime base keeps them too, as it keeps the exports)
   handle(CH.exchangeSavedList, () => need().savedExports());

@@ -86,8 +86,25 @@ describe('relations (brief)', () => {
     expect(saveRelation(db, { ...rel, parentFields: ['Nom'], enforce: false, childFields: ['N°'] }, null, fr)).toMatchObject({ reason: 'typesMismatch' });
     expect(saveRelation(db, { ...rel, childFields: ['Client', 'Montant'] }, null, fr)).toMatchObject({ reason: 'fieldsMismatch' });
     expect(saveRelation(db, { ...rel, childFields: ['Inconnu'] }, null, fr)).toMatchObject({ reason: 'fieldsMismatch' });
-    expect(saveRelation(db, { ...rel, childTable: 'Clients', childFields: ['Âge'] }, null, fr)).toMatchObject({ reason: 'sameTable' });
+    expect(saveRelation(db, { ...rel, childTable: 'Clients', childFields: ['Âge'] }, null, fr)).toMatchObject({ reason: 'typesMismatch' }); // a table may be related to itself (batch 34); here the fields' types differ
     expect(listRelations(db)).toEqual([]);
+  });
+
+  it('a relation to a unique index of several fields keeps its integrity and its cascades, whatever the order or the direction of the index', async () => {
+    const parts = t('Pieces', [f('Ref', 'number', { numberSize: 'longInteger' }), f('Var', 'number', { numberSize: 'longInteger' }), f('Nom', 'shortText')]);
+    const lines = t('Lignes', [f('N', 'autoNumber'), f('Ref', 'number', { numberSize: 'longInteger' }), f('Var', 'number', { numberSize: 'longInteger' })]);
+    createTable(db, { ...parts, indexes: [{ name: 'Cle', fields: [{ name: 'Ref', desc: true }, { name: 'Var', desc: false }], unique: true }] });
+    createTable(db, lines);
+    raw("INSERT INTO \"Pieces\" (\"Ref\", \"Var\", \"Nom\") VALUES (1, 1, 'a'), (1, 2, 'b')");
+    raw('INSERT INTO "Lignes" ("Ref", "Var") VALUES (1, 2)');
+    const made = saveRelation(db, { name: 'PiecesLignes', parentTable: 'Pieces', parentFields: ['Var', 'Ref'], childTable: 'Lignes', childFields: ['Var', 'Ref'], enforce: true, cascadeUpdate: true, cascadeDelete: true, joinType: 1 }, null, fr);
+    expect(made).toMatchObject({ ok: true });
+    expect(sqlOf('Lignes')).toMatch(/FOREIGN KEY/);
+    expect(() => raw('INSERT INTO "Lignes" ("Ref", "Var") VALUES (9, 9)')).toThrow(/FOREIGN KEY/); // integrity
+    raw('DELETE FROM "Pieces" WHERE "Ref" = 1 AND "Var" = 2'); // cascade
+    expect(countRows(db, 'Lignes')).toBe(0);
+    // a unique index of other fields is no key for this relation
+    expect(saveRelation(db, { name: '', parentTable: 'Pieces', parentFields: ['Ref'], childTable: 'Lignes', childFields: ['Ref'], enforce: true, cascadeUpdate: false, cascadeDelete: false, joinType: 1 }, null, fr)).toMatchObject({ reason: 'parentNotUnique' });
   });
 
   it('names: default with a numeric suffix, explicit duplicates refused (Unicode case ignored)', () => {
@@ -278,6 +295,18 @@ describe('relations (brief)', () => {
     expect(relationsLayout(db)).toEqual({ tables: { Contacts: { x: 10, y: 20 }, Commandes: { x: 300, y: 40 } } });
     renameTable(db, 'Contacts', 'contacts');
     expect(relationsLayout(db).tables).toEqual({ contacts: { x: 10, y: 20 }, Commandes: { x: 300, y: 40 } });
+  });
+
+  it('a second box of a table (Clients_1) is saved, reopened, follows a rename, goes with a dropped table, invalid copies dropped', () => {
+    const lay = { tables: { Clients: { x: 10, y: 20 }, Clients_1: { x: 300, y: 40 }, Commandes: { x: 600, y: 40 } }, copies: { Clients_1: 'Clients' } };
+    saveRelationsLayout(db, lay);
+    expect(relationsLayout(db)).toEqual(lay);
+    renameTable(db, 'Clients', 'Contacts');
+    expect(relationsLayout(db)).toEqual({ tables: { Contacts: { x: 10, y: 20 }, Clients_1: { x: 300, y: 40 }, Commandes: { x: 600, y: 40 } }, copies: { Clients_1: 'Contacts' } });
+    expect(dropTable(db, 'Contacts')).toEqual({ ok: true });
+    expect(relationsLayout(db)).toEqual({ tables: { Commandes: { x: 600, y: 40 } } });
+    raw(`UPDATE bc_meta SET value = '{"relationsLayout":{"tables":{"A":{"x":1,"y":2}},"copies":{"A_1":"A","A":3}}}' WHERE key = 'options'`);
+    expect(relationsLayout(db)).toEqual({ tables: { A: { x: 1, y: 2 } } }); // a copy without a box, or not a table name, is dropped
   });
 
   it('a table named like an Object.prototype member keeps its place through save, reopen and rename', () => {
@@ -942,7 +971,7 @@ describe('relations (fix round 4, A2-R15: one real key per relation, exact match
     expect(saveRelation(db, { ...rel, name: 'RT', childTable: 'été' }, 'RT', fr)).toEqual({ ok: false, reason: 'external', table: 'été' });
     expect(sqlOf('Été')).toMatch(/FOREIGN KEY/);
     expect(saveRelation(db, { ...rel, parentTable: 'Été', parentFields: ['Client'], childTable: 'été', enforce: false }, null, fr))
-      .toEqual({ ok: false, reason: 'external', table: 'été' }); // two tables, not sameTable
+      .toEqual({ ok: false, reason: 'external', table: 'été' }); // two tables
   });
 
   it("relationField names a relation only by a full match: another tool's key on the same child field is no relation", async () => {

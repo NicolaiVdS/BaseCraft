@@ -2,17 +2,17 @@
 import type { MouseEvent } from 'react';
 import { useModal } from '../../shell/Modal';
 import { Caption } from '../Caption';
-import { openHyperlink } from '../open-link';
+import { followLink, linkOf } from '../open-link';
 import { linkAddress, LINK_LOOK, prop } from '../run-model';
 import { tipOf, type CtlProps } from './run-ctx';
 
 export function LabelCtl({ c, style, forId }: CtlProps & { forId?: string }) {
   const text = String(prop(c, 'Caption') ?? '');
   const modal = useModal();
-  const address = linkAddress(c);
+  const link = linkOf(c), address = linkAddress(c);
   // a hyperlink label (D3): drawn as a link; a click (or Enter, Space) asks before opening the address in the browser
   if (address) {
-    const go = () => { void openHyperlink(modal, address); };
+    const go = () => { if (link) void followLink(modal, link); };
     return <div className="frun-label frun-link" role="link" tabIndex={0} style={{ ...style, ...LINK_LOOK, cursor: 'pointer' }} data-testid={`form-ctl-${c.name}`} {...tipOf(c)}
       onClick={go} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }}><Caption text={text} /></div>;
   }

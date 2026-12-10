@@ -3,6 +3,7 @@
 import type { RecordSourceRef } from '../record-source';
 import { isColorValue, type ColorValue } from '../design/colors';
 import { TRENDLINES, type Trendline } from './trend';
+import { sameName } from '../field-types';
 
 export type ChartType = 'columnClustered' | 'columnStacked' | 'columnStacked100' | 'barClustered' | 'barStacked' | 'barStacked100'
   | 'line' | 'lineStacked' | 'lineStacked100' | 'area' | 'areaStacked' | 'areaStacked100' | 'pie' | 'radar' | 'radarFilled' | 'combo'
@@ -42,7 +43,16 @@ export interface ChartSeries {
   field: string; name?: string; type?: SeriesType; secondary?: boolean; color?: ColorValue; borderColor?: ColorValue; dataLabels?: boolean;
   trendline?: Trendline; trendlineName?: string; lineWidth?: number; dash?: Dash; marker?: boolean; gap?: Gap;
 }
-export interface ChartSpec { type: ChartType; source: RecordSourceRef | null; axis: string[]; dateGroup: DateGroup; legend: string; values: ChartValue[]; series?: ChartSeries[] }
+/** The keys of a value entry and of a series entry (typed Records: a new key does not compile until listed; the command line refuses any other). */
+export const CHART_VALUE_KEYS: Record<keyof ChartValue, true> = { field: true, agg: true };
+export const CHART_SERIES_KEYS: Record<keyof ChartSeries, true> = { field: true, name: true, type: true, secondary: true, color: true, borderColor: true, dataLabels: true,
+  trendline: true, trendlineName: true, lineWidth: true, dash: true, marker: true, gap: true };
+/** Order of the categories (charts-12): as the query gives them (`none`), or by total value or by name. */
+export const CHART_SORTS = ['none', 'valueDesc', 'valueAsc', 'nameAsc', 'nameDesc'] as const;
+export type ChartSort = (typeof CHART_SORTS)[number];
+export const CHART_MAX_TOP = 1000;
+/** `sort` and `top` (the N categories of the largest total, 0 or absent = all) are absent in a 0.9.1 document: the order of the query, every category. */
+export interface ChartSpec { type: ChartType; source: RecordSourceRef | null; axis: string[]; dateGroup: DateGroup; legend: string; values: ChartValue[]; series?: ChartSeries[]; sort?: ChartSort; top?: number }
 
 export const CHART_MAX_AXIS = 8;
 export const CHART_MAX_VALUES = 16;
@@ -74,7 +84,7 @@ export function readChartSeries(props: Record<string, unknown>): ChartSeries[] {
   const fields = readValues(props.ChartValues).map((v) => v.field);
   return props.ChartSeries.flatMap((x): ChartSeries[] => {
     if (!isObject(x)) return [];
-    const field = fields.find((f) => f.toLowerCase() === clean(x.field).toLowerCase());
+    const field = fields.find((f) => sameName(f, clean(x.field)));
     if (field === undefined) return [];
     const name = clean(x.name);
     const tname = clean(x.trendlineName);
@@ -90,18 +100,19 @@ export function readChartSeries(props: Record<string, unknown>): ChartSeries[] {
 export function readChartSpec(props: Record<string, unknown>): ChartSpec {
   const axis = Array.isArray(props.ChartAxis) ? props.ChartAxis.map(clean).filter((s) => s !== '').slice(0, CHART_MAX_AXIS) : [];
   const values = readValues(props.ChartValues);
+  const sort = oneOf(CHART_SORTS, props.ChartSort, 'none');
+  const top = typeof props.ChartTop === 'number' && Number.isInteger(props.ChartTop) && props.ChartTop >= 1 && props.ChartTop <= CHART_MAX_TOP ? props.ChartTop : 0;
   return { type: oneOf(CHART_TYPES, props.ChartType, 'columnClustered'), source: readSource(props.ChartSource), axis,
-    dateGroup: oneOf(DATE_GROUPS, props.ChartDateGroup, 'none'), legend: clean(props.ChartLegend), values, series: readChartSeries(props) };
+    dateGroup: oneOf(DATE_GROUPS, props.ChartDateGroup, 'none'), legend: clean(props.ChartLegend), values, series: readChartSeries(props),
+    ...(sort !== 'none' ? { sort } : {}), ...(top > 0 ? { top } : {}) };
 }
 
 const PREFIX: Record<Exclude<Agg, 'none'>, string> = { sum: 'Sum', avg: 'Avg', min: 'Min', max: 'Max', count: 'Count' };
 /** Nom par défaut d'une série, comme Access (préfixes anglais dans toutes les langues) ; `none` donne le nom du champ. */
 export const seriesName = (v: ChartValue): string => (v.agg === 'none' ? v.field : `${PREFIX[v.agg]}Of${v.field}`);
 
-export const isEmptySpec = (s: ChartSpec): boolean => s.axis.length === 0 && s.values.length === 0;
-
 /** Toutes les clés d'aide qu'un graphique peut afficher (la vue formulaire les traduit à la demande ; l'impression les reçoit d'avance). */
-export const TYPE_HINT_KEYS: readonly string[] = ['chart.noData', ...F5_CHART_TYPES.map((t) => `chart.settings.typeHint.${t}`)];
+export const TYPE_HINT_KEYS: readonly string[] = ['chart.noData', 'chart.noSource', 'chart.sourceMissing', 'chart.readError', 'chart.negativeOnly', ...F5_CHART_TYPES.map((t) => `chart.settings.typeHint.${t}`)];
 /** L'aide propre au type (clé i18n), ou null (types F4). */
 export const typeHintKey = (spec: ChartSpec): string | null =>
   F5_CHART_TYPES.includes(spec.type) ? `chart.settings.typeHint.${spec.type}` : null;

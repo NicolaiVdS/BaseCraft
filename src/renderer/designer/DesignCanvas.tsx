@@ -5,7 +5,7 @@
 // à chaque section ; elles suivent le défilement (décalées par transform, sans redessin).
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { flattenControls, TWIPS_PER_CM, type ControlDef, type SectionDef } from '../../shared/design/model';
+import { TWIPS_PER_CM, type ControlDef, type SectionDef } from '../../shared/design/model';
 import { cellControl, readLayouts, type CellRef } from '../../shared/design/layout';
 import { selectionOf } from '../../shared/design/layout-edit';
 import { associateLabel, checkDesign, ignoreError, type DesignIssue } from '../../shared/design/error-check';
@@ -13,13 +13,14 @@ import { sameName } from '../../shared/field-types';
 import type { DesignerHost, ToolState } from './Designer';
 import { clipboardAction, clipContext } from './designer-clipboard';
 import { gestureAllowed, type DesignerRestrict } from './designer-restrict';
-import { CONTAINER_KINDS, designerReducer, docWidth, documentKind, findControl, type DesignerAction, type DesignerState } from './designer-model';
+import { CONTAINER_KINDS, designerReducer, docWidth, documentKind, findControl, reachable, sectionHidden, type DesignerAction, type DesignerState } from './designer-model';
 import type { Handle } from './geometry';
 import { emptyCells, layoutOutlines } from './layout-outline';
 import type { EmptyCell } from '../../shared/design/layout';
 import { gestureEnd, isTypingKey, keyAction, placeRect, typedLabel, type Body, type Gesture } from './pointer';
 import { currentSettings } from '../settings-store';
 import { withToolProps } from './image-gallery-model';
+import { namesOnPage, pageDelete, pageInsert, pageMove, pageRename, pagesOf, shownControls, shownPage, type ShownPages } from './tab-pages';
 import { fieldDrop } from './FieldList';
 import { PopupMenu } from './RibbonPopup';
 import { NavMenu } from '../shell/NavMenu';
@@ -52,19 +53,22 @@ function RulerMarks({ twips, locale, vertical }: { twips: number; locale: string
   ))}</>;
 }
 
-interface ControlProps { c: ControlDef; s: SectionDef; sel: boolean; label: string; render: DesignerHost['renderControl']; onFocusCtl(name: string): void }
+interface ControlProps { c: ControlDef; s: SectionDef; sel: boolean; label: string; render: DesignerHost['renderControl']; onFocusCtl(name: string): void; page?: number; pageSel?: boolean }
 /** Pendant un glisser, seuls les contrôles touchés se redessinent : le réducteur garde l'identité des autres. La section ne compte que
  *  par son genre et ses propriétés (l'aperçu d'un contrôle ne dépend pas de la hauteur ni des autres contrôles de sa section). */
-const CanvasControl = memo(function CanvasControl({ c, s, sel, label, render, onFocusCtl }: ControlProps) {
+const CanvasControl = memo(function CanvasControl({ c, s, sel, label, render, onFocusCtl, page, pageSel }: ControlProps) {
+  const drawn = useMemo(() => (page === undefined ? c : { ...c, props: { ...c.props, ShownPage: page, ...(pageSel ? { PageSelected: true } : {}) } }), [c, page, pageSel]);   // the page shown is drawn, never stored
   return (
     <div data-ctl={c.name} data-testid={`ctl-${c.name}`} role="button" tabIndex={0} aria-pressed={sel} aria-label={`${c.name}, ${label}`}
-      className={`dz-ctl${sel ? ' is-sel' : ''}`} style={{ left: px(c.left), top: px(c.top), width: px(c.width), height: px(c.height) }}
+      className={`dz-ctl${sel ? ' is-sel' : ''}${CONTAINER_KINDS.includes(c.kind) ? ' is-container' : ''}`} style={{ left: px(c.left), top: px(c.top), width: px(c.width), height: px(c.height) }}
       onFocus={() => onFocusCtl(c.name)}>
-      {render(c, s)}
+      {render(drawn, s)}
+      {/* the large handle moves the control (and its label) */}
+      {sel && <span className="dz-movehandle" data-testid="move-handle" aria-hidden />}
       {sel && HANDLES.map((h) => <span key={h} className={`dz-handle dz-handle-${h}`} data-handle={h} data-testid={`handle-${h}`} aria-hidden />)}
     </div>
   );
-}, (a, b) => a.c === b.c && a.sel === b.sel && a.label === b.label && a.render === b.render && a.onFocusCtl === b.onFocusCtl
+}, (a, b) => a.c === b.c && a.sel === b.sel && a.label === b.label && a.render === b.render && a.onFocusCtl === b.onFocusCtl && a.page === b.page && a.pageSel === b.pageSel
   && a.s.kind === b.s.kind && a.s.props === b.s.props);
 
 /** Copies du Détail d'un formulaire continu en mode Page : autant que d'enregistrements lus (`rows`, le courant compris, au plus
@@ -77,8 +81,8 @@ export function extraRowCount(rows: number, detailHeight: number, viewport: numb
 type ExtraRows = NonNullable<DesignerHost['extraDetailRows']>;
 /** Les copies en lecture seule sous le Détail : ni data-ctl, ni data-section-body, ni poignée, ni pointeur ; les gestes les ignorent.
  *  Elles dessinent le même document : modifier le Détail les met à jour. */
-export const DetailCopies = memo(function DetailCopies({ s, count, render, cells = [] }: { s: SectionDef; count: number; render: ExtraRows['render']; cells?: EmptyCell[] }) {
-  const controls = flattenControls(s.controls);
+export const DetailCopies = memo(function DetailCopies({ s, count, render, cells = [], pages }: { s: SectionDef; count: number; render: ExtraRows['render']; cells?: EmptyCell[]; pages?: ShownPages }) {
+  const controls = shownControls(s.controls, pages);
   return <>{Array.from({ length: count }, (_, k) => (
     <div key={k} className="dz-body dz-copy" aria-hidden style={{ height: px(s.height), pointerEvents: 'none', backgroundImage: 'none' }}>
       {cells.map((c) => (   // le fond, les lignes et les marges des cellules vides
@@ -182,8 +186,8 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
   const bodyAt = (i: number): Point => layout.current.bodies[i] ?? { x: 0, y: 0 };
   const sectionAt = (y: number): number => {
     let found = 0;
-    layout.current.blocks.forEach((top, i) => { if (top <= y) found = i; });
-    return Math.min(found, doc.sections.length - 1);
+    layout.current.blocks.forEach((top, i) => { if (top <= y && !(doc.sections[i] && sectionHidden(doc.sections[i]))) found = i; });   // a hidden section is never a target
+    return reachable(doc, Math.min(found, doc.sections.length - 1));
   };
   const local = (i: number) => (q: Point): At => { const o = bodyAt(i); return { x: q.x - o.x, y: q.y - o.y, section: i }; };
 
@@ -198,11 +202,13 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
     if (el.closest('[data-layout-handle], [data-layout-cell], [data-err], [role="menu"]')) return;   // la poignée d'une disposition et une cellule vide sélectionnent au clic : ni glisser ni rectangle
     const c = root.current!, cr = c.getBoundingClientRect();
     if (e.clientX - cr.left - c.clientLeft >= c.clientWidth || e.clientY - cr.top - c.clientTop >= c.clientHeight) return;   // les barres de défilement
+    const sub = el.closest<HTMLElement>('[data-subdesign]');   // the scrollbars of a subform's frame scroll it: no gesture
+    if (sub && (e.clientX - sub.getBoundingClientRect().left - sub.clientLeft >= sub.clientWidth || e.clientY - sub.getBoundingClientRect().top - sub.clientTop >= sub.clientHeight)) return;
     const at = pt(e);
     measure();
     const handle = el.closest<HTMLElement>('[data-handle]')?.dataset.handle as Handle | undefined;
     const bar = el.closest<HTMLElement>('[data-section-resize]')?.dataset.sectionResize;
-    const ctl = el.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
+    const ctl = el.closest<HTMLElement>('[data-ctl]')?.dataset.ctl ?? el.closest<HTMLElement>('[data-label-handle]')?.dataset.labelHandle;   // the small handle on a label moves the label alone
     const body = el.closest<HTMLElement>('[data-section-body]')?.dataset.sectionBody;
     if (!readOnly && handle) {
       start(e, { g: { kind: 'resize', handle, origin: at }, toAt: (q) => ({ ...q, section: 0 }) }, at);
@@ -216,6 +222,8 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
       start(e, { g: { kind: 'place', tool: tool.kind, section, origin: toAt(at) }, toAt, parent: c && CONTAINER_KINDS.includes(c.kind) ? c.name : undefined }, at);
     } else if (ctl) {
       pointing.current = true;
+      const tabPage = el.closest<HTMLElement>('[data-tab-page]:not([data-subdesign] *)');   // a click on a tab (not one drawn inside a subform's frame) shows its page and selects the tab control
+      if (tabPage) { const tc = el.closest<HTMLElement>('[data-ctl]')?.dataset.ctl; if (tc) { dispatch({ type: 'showPage', tab: tc, page: Number(tabPage.dataset.tabPage) }); return; } }   // the page is selected: no move of the tab control
       if (e.shiftKey || e.ctrlKey || e.metaKey) { dispatch({ type: 'toggleSelect', name: ctl }); return; }
       const group = isSel(ctl) ? names : [ctl];
       if (!isSel(ctl) || (readOnly && names.length > 1)) dispatch({ type: 'select', selection: { kind: 'controls', names: [ctl] } });
@@ -359,7 +367,24 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
     const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-tab-page]');
     const control = tab?.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
     if (!tab || !control) return;
-    const items = host.pageMenu?.(control, Number(tab.dataset.tabPage)) ?? [];
+    const page = Number(tab.dataset.tabPage);
+    const tc = findControl(state.doc, control)?.control;
+    const n = tc ? pagesOf(tc).length : 0;
+    const edit = (apply: (d: typeof state.doc) => typeof state.doc, show?: number) => () => { dispatch({ type: 'edit', apply }); if (show !== undefined) dispatch({ type: 'showPage', tab: control, page: show }); };
+    const mine: { id: string; labelKey: string; run(): void }[] = readOnly || !tc ? [] : [
+      { id: 'insert', labelKey: 'form.pageEdit.insert', run: edit((d) => pageInsert(d, control, page + 1, t('form.tabPage', { n: n + 1 })), page + 1) },
+      ...(n > 1 ? [{ id: 'delete', labelKey: 'form.pageEdit.delete', run: () => void (async () => {
+        if (namesOnPage(tc, page).length && (await modal.confirm({ titleKey: 'form.pageEdit.delete', messageKey: 'form.pageEdit.deleteConfirm', buttons: ['yes', 'no'], defaultButton: 'no' })) !== 'yes') return;
+        edit((d) => pageDelete(d, control, page), Math.max(0, page - 1))();
+      })() }] : []),
+      ...(page > 0 ? [{ id: 'moveLeft', labelKey: 'form.pageEdit.moveLeft', run: edit((d) => pageMove(d, control, page, page - 1), page - 1) }] : []),
+      ...(page < n - 1 ? [{ id: 'moveRight', labelKey: 'form.pageEdit.moveRight', run: edit((d) => pageMove(d, control, page, page + 1), page + 1) }] : []),
+      { id: 'rename', labelKey: 'form.pageEdit.rename', run: () => void (async () => {
+        const name = await modal.prompt({ titleKey: 'form.pageEdit.rename', labelKey: 'form.pageEdit.renameLabel', initial: pagesOf(tc)[page] ?? '' });
+        if (name !== null && name !== '') edit((d) => pageRename(d, control, page, name))();
+      })() },
+    ];
+    const items = [...mine, ...(host.pageMenu?.(control, page) ?? [])];
     if (!items.length) return;
     e.preventDefault();
     dispatch({ type: 'select', selection: { kind: 'controls', names: [control] } });
@@ -480,9 +505,11 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
                     if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); endTyping(e.key === 'Enter'); root.current?.focus(); }
                   }} />
               ))}
-              {flattenControls(s.controls).map((c) => (   // un parent sous ses enfants
+              {shownControls(s.controls, shown.pages).map((c) => (   // un parent sous ses enfants ; d'un contrôle à onglets, seule la page montrée
                 <Fragment key={c.name}>
-                  <CanvasControl c={c} s={s} sel={isSel(c.name)} label={typeLabel(c.kind)} render={host.renderControl} onFocusCtl={onFocusCtl} />
+                  <CanvasControl c={c} s={s} sel={isSel(c.name)} label={typeLabel(c.kind)} render={host.renderControl} onFocusCtl={onFocusCtl} page={c.kind === 'tabControl' ? shownPage(shown.pages, c) : undefined} pageSel={c.kind === 'tabControl' && shown.selection.kind === 'page' && shown.selection.tab === c.name} />
+                  {isSel(c.name) && c.kind !== 'label' && !readOnly && (() => { const l = c.children?.find((k) => k.kind === 'label'); return l && !isSel(l.name)
+                    ? <span className="dz-lblhandle" data-label-handle={l.name} data-testid={`label-handle-${c.name}`} aria-hidden style={{ left: px(l.left), top: px(l.top) }} /> : null; })()}
                   {issueOf.has(c.name) && errButton(issueOf.get(c.name)!, { left: px(c.left), top: px(c.top) })}
                 </Fragment>
               ))}
@@ -491,7 +518,7 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
                   width: Math.abs(rubber.at.x - rubber.o.x), height: Math.abs(rubber.at.y - rubber.o.y) }} />
               )}
             </div>
-            {i === detailAt && copies > 0 && <DetailCopies s={s} count={copies} render={extra!.render} cells={empties[i]} />}
+            {i === detailAt && copies > 0 && <DetailCopies s={s} count={copies} render={extra!.render} cells={empties[i]} pages={shown.pages} />}
             {!sizable ? <div className="dz-sresize is-fixed" aria-hidden /> /* même place, sans poignée ni clavier */ : <div className="dz-sresize" data-section-resize={i} data-testid={`section-resize-${i}`} role="separator" aria-orientation="horizontal"
               aria-label={host.sectionLabel(s, i)} tabIndex={readOnly ? undefined : 0} aria-valuemin={0} aria-valuemax={MAX_TWIPS} aria-valuenow={s.height}
               aria-valuetext={formatCm(s.height, host.sheet.display.region)}

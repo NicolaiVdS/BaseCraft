@@ -207,7 +207,7 @@ describe('every entry of the mapping table', () => {
     ['ShowAllRecords', 'ShowAllRecords', {}], ['StopAllMacros', 'StopAllMacros', {}], ['StopMacro', 'StopMacro', {}], ['UndoRecord', 'UndoRecord', {}],
     ['Close|2|F|0', 'CloseWindow', { ObjectType: 'form', ObjectName: 'F' }], ['CloseWindow|-1||0', 'CloseWindow', {}],
     ['FindRecord|x|1|0|2|0|-1|-1', 'FindRecord', { FindWhat: 'x', Match: 'whole', MatchCase: 'no', Search: 'all', OnlyCurrentField: 'yes', FindFirst: 'yes' }],
-    ['GoToControl|C', 'GoToControl', { ControlName: 'C' }], ['GoToRecord|-1||5|', 'GoToRecord', { Record: 'new' }],
+    ['GoToControl|C', 'GoToControl', { ControlName: 'C' }], ['GoToPage|2|0|0', 'GoToPage', { PageNumber: '2', Right: '0', Down: '0' }], ['GoToRecord|-1||5|', 'GoToRecord', { Record: 'new' }],
     ['MsgBox|Hi|Yes|0|T', 'MessageBox', { Message: 'Hi', Beep: 'yes', Type: 'none', Title: 'T' }], ['MessageBox|Hi|-1|0|', 'MessageBox', { Message: 'Hi', Beep: 'yes', Type: 'none' }],
     ['OnError|1|H', 'OnError', { GoTo: 'macroName', MacroName: 'H' }],
     ['OpenForm|F|0||[A]=1|-1|0', 'OpenForm', { FormName: 'F', View: 'form', WhereCondition: '[A] = 1', WindowMode: 'normal' }],
@@ -224,7 +224,11 @@ describe('every entry of the mapping table', () => {
     ['SearchForRecord|-1||2|[Id] = 1', 'SearchForRecord', { Record: 'first', WhereCondition: '[Id] = 1' }],
     ['SetWarnings|No', 'SetWarnings', { WarningsOn: 'no' }], ['ApplyFilter||[A]=1|', 'ApplyFilter', { WhereCondition: '[A] = 1' }],
   ];
-  it('has a row for each entry', () => { expect(RAW.map((t) => t[0].split('|')[0]).sort()).toEqual([...ACCESS_ACTION_NAMES].sort()); });
+  // the entries of batch 16 are checked in « the actions of Access 365 added in batch 16 » below, under their text name and their designer name
+  const BATCH16 = ['Maximize', 'MaximizeWindow', 'Minimize', 'MinimizeWindow', 'Restore', 'RestoreWindow', 'MoveSize', 'MoveAndSizeWindow', 'Hourglass', 'DisplayHourglassPointer', 'Echo', 'FindNext',
+    'FindNextRecord', 'SingleStep', 'SetFilter', 'SetOrderBy', 'Save', 'SaveObject', 'DeleteObject', 'Rename', 'RenameObject', 'CopyObject', 'SelectObject', 'RepaintObject', 'PrintOut',
+    'NavigateTo', 'SetDisplayedCategories', 'LockNavigationPane', 'OpenModule', 'TransferSpreadsheet', 'ImportExportSpreadsheet', 'TransferText', 'ImportExportText', 'RunSavedImportExport', 'QuitAccess'];
+  it('has a row for each entry', () => { expect([...RAW.map((t) => t[0].split('|')[0]), ...BATCH16].sort()).toEqual([...ACCESS_ACTION_NAMES].sort()); });
   it.each(RAW)('%s converts to the expected action and arguments', (r, action, args) => {
     const [name, ...a] = r.split('|');
     const { def, notes } = convertAccessMacro([row(name, ...a)]);
@@ -351,5 +355,46 @@ describe('review: minor', () => {
   });
   it('no trailing space in a comment item without argument', () => {
     expect(one('Frobnicate').def.items).toEqual([{ k: 'comment', text: 'Frobnicate' }]);
+  });
+});
+
+describe('the actions of Access 365 added in batch 16 come in without a comment', () => {
+  const one = (action: string, ...args: string[]) => convertAccessMacro([row(action, ...args)]);
+  const item = (action: string, ...args: string[]) => one(action, ...args).def.items[0];
+  it('window, hourglass, echo, find next, single step: the text names of Access and the designer names', () => {
+    expect(item('Maximize')).toEqual({ k: 'action', action: 'MaximizeWindow', args: {} });
+    expect(item('MaximizeWindow')).toEqual({ k: 'action', action: 'MaximizeWindow', args: {} });
+    expect(item('MoveSize', '1440', '720', '', '3000')).toEqual({ k: 'action', action: 'MoveAndSizeWindow', args: { Right: '1440', Down: '720', Height: '3000' } });
+    expect(item('Hourglass', '0')).toEqual({ k: 'action', action: 'DisplayHourglassPointer', args: { HourglassOn: 'no' } });
+    expect(item('Echo', '0', 'Working')).toEqual({ k: 'action', action: 'Echo', args: { EchoOn: 'no', StatusBarText: 'Working' } });
+    expect(item('FindNext')).toEqual({ k: 'action', action: 'FindNextRecord', args: {} });
+    expect(item('SingleStep')).toEqual({ k: 'action', action: 'SingleStep', args: {} });
+    expect(item('QuitAccess', '1')).toEqual({ k: 'action', action: 'Quit', args: {} });
+  });
+  it('objects: Save, Rename, DeleteObject, CopyObject, SelectObject, RepaintObject, PrintOut', () => {
+    expect(item('Save', '2', 'F')).toEqual({ k: 'action', action: 'SaveObject', args: { ObjectType: 'form', ObjectName: 'F' } });
+    expect(item('Rename', 'New', '3', 'Old')).toEqual({ k: 'action', action: 'RenameObject', args: { NewName: 'New', ObjectType: 'report', OldName: 'Old' } });
+    expect(item('DeleteObject', '1', 'Q')).toEqual({ k: 'action', action: 'DeleteObject', args: { ObjectType: 'query', ObjectName: 'Q' } });
+    expect(item('CopyObject', '', 'Copy', '0', 'T')).toEqual({ k: 'action', action: 'CopyObject', args: { NewName: 'Copy', SourceObjectType: 'table', SourceObjectName: 'T' } });
+    expect(item('SelectObject', '2', 'F', '-1')).toEqual({ k: 'action', action: 'SelectObject', args: { ObjectType: 'form', ObjectName: 'F', InDatabaseWindow: 'yes' } });
+    expect(item('RepaintObject', '2', 'F')).toEqual({ k: 'action', action: 'RepaintObject', args: { ObjectType: 'form', ObjectName: 'F' } });
+    expect(item('PrintOut', '1', '', '', '2', '3', '0')).toEqual({ k: 'action', action: 'PrintOut', args: { PrintRange: 'selection', PrintQuality: 'low', Copies: '3', CollateCopies: 'no' } });
+  });
+  it('filters, navigation pane, module, spreadsheet export; the RunCommand numbers of the data commands', () => {
+    expect(item('SetFilter', '', '[A] = 1', 'Sub')).toEqual({ k: 'action', action: 'SetFilter', args: { WhereCondition: '[A] = 1', ControlName: 'Sub' } });
+    expect(item('SetOrderBy', '[A] DESC')).toEqual({ k: 'action', action: 'SetOrderBy', args: { OrderBy: '[A] DESC' } });
+    expect(item('NavigateTo', 'Object Type', 'Forms')).toEqual({ k: 'action', action: 'NavigateTo', args: { Category: 'Object Type', Group: 'Forms' } });
+    expect(item('LockNavigationPane', '-1')).toEqual({ k: 'action', action: 'LockNavigationPane', args: { Lock: 'yes' } });
+    expect(item('OpenModule', 'M', 'f')).toEqual({ k: 'action', action: 'OpenModule', args: { ModuleName: 'M', ProcedureName: 'f' } });
+    expect(item('TransferSpreadsheet', '1', '10', 'Clients', 'C:/x/c.xlsx', '-1', '')).toEqual({ k: 'action', action: 'ImportExportSpreadsheet', args: { TransferType: 'export', SpreadsheetType: 'excel', TableName: 'Clients', FileName: 'C:/x/c.xlsx', HasFieldNames: 'yes' } });
+    expect(item('TransferSpreadsheet', '0', '8', 'Clients', 'C:/x/c.xlsx')).toMatchObject({ action: 'ImportExportSpreadsheet', args: { TransferType: 'import' } });
+    expect(one('TransferSpreadsheet', '2', '8', 'Clients', 'C:/x/c.xlsx').notes).toEqual([{ code: 'actionComment', part: 'TransferSpreadsheet' }]);   // a link stays a comment
+    expect(item('TransferText', '0', 'Spec1', 'Clients', 'C:/x/c.csv', '-1')).toEqual({ k: 'action', action: 'ImportExportText', args: { TransferType: 'import', SpecificationName: 'Spec1', TableName: 'Clients', FileName: 'C:/x/c.csv', HasFieldNames: 'yes' } });
+    expect(item('TransferText', '2', '', 'Clients', 'C:/x/c.csv')).toMatchObject({ action: 'ImportExportText', args: { TransferType: 'export' } });
+    expect(one('TransferText', '1', 'Spec1', 'Clients', 'C:/x/c.txt').notes).toEqual([{ code: 'actionComment', part: 'TransferText' }]);   // fixed width stays a comment
+    expect(item('RunSavedImportExport', 'Export-Clients')).toEqual({ k: 'action', action: 'RunSavedImportExport', args: { SavedImportExportName: 'Export-Clients' } });
+    expect(item('RunCommand', '67')).toEqual({ k: 'action', action: 'GoToRecord', args: { Record: 'first' } });
+    expect(item('RunCommand', '144')).toEqual({ k: 'action', action: 'RemoveFilterSort', args: {} });
+    expect(item('RunCommand', '341')).toEqual({ k: 'action', action: 'FindNextRecord', args: {} });
   });
 });

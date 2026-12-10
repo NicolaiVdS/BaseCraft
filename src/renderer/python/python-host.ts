@@ -4,6 +4,7 @@ import {
 } from '../../shared/python/bridge'
 import { PYTHON_BASE_URL } from '../../shared/python/paths'
 import { LIB_FILES } from './install-lib'
+import { asScript } from '../script-tx'
 
 export type PythonState = 'off' | 'loading' | 'idle' | 'running'
 export type BridgeHandler = (args: unknown[]) => Promise<unknown>
@@ -57,6 +58,7 @@ export function createPythonHost() {
   let killTimer: { id: number; handle: ReturnType<typeof setTimeout> } | null = null // R6: one at most
   let stuck = false // test hook: the next interrupt is not delivered
   const restartSubs = new Set<() => void>()
+  const interruptSubs = new Set<() => void>()
   let since: number | null = null
   let lines: string[] = []
   const subs = new Set<() => void>()
@@ -83,7 +85,7 @@ export function createPythonHost() {
     dead.catch(() => {}); whenReady.catch(() => {})
     const server = new BridgeServer(memory, (m: HostToWorker) => worker.postMessage(m), (method, args) => {
       const h = handlers[method]
-      return h ? h(args) : Promise.reject(Object.assign(new Error(`unknown bridge method ${method}`), { code: 'unknownMethod' }))
+      return h ? asScript(() => h(args)) : Promise.reject(Object.assign(new Error(`unknown bridge method ${method}`), { code: 'unknownMethod' }))
     })
     const s: Session = {
       worker, server, interrupt, ready: false, whenReady, dead,
@@ -174,6 +176,7 @@ export function createPythonHost() {
     interrupt(): void {
       const s = session
       if (!s || flight.length === 0) return
+      interruptSubs.forEach((f) => f())
       const cell = new Int32Array(s.interrupt)
       const sent = !stuck
       if (stuck) stuck = false
@@ -204,14 +207,21 @@ export function createPythonHost() {
     /** Test hook (e2e): the next interrupt does not reach Python, so the 2 s restart path can be exercised. */
     simulateStuck(): void { stuck = true },
     /** Fired when a call ignored the interrupt and the worker was terminated (R6): the window tells the user. */
+    /** The user stops a running call (Ctrl+Break, the veil's button). */
+    onInterrupt(fn: () => void): () => void { interruptSubs.add(fn); return () => { interruptSubs.delete(fn) } },
     onRestart(fn: () => void): () => void { restartSubs.add(fn); return () => { restartSubs.delete(fn) } },
     restart,
     state: (): PythonState => (!session ? 'off' : !session.ready ? 'loading' : flight.length > 0 ? 'running' : 'idle'),
     /** R4: a non-quiet call in flight, or a quiet one running for 2 s or more: the window stands back (veil, inert). */
     busy: (): boolean => flight.some((id) => !quiet.has(id)) || [...quiet.values()].some((q) => q.slow),
+    /** A call is running and waits for the window (a message box, a dialog, a macro it started, a form action): what is asked now is
+     *  part of that call's work (nested), not an event of the user's, which waits its turn. */
+    parked: (): boolean => !!session && flight.length > 0 && session.server.pendingCalls() > 0,
     subscribe(fn: () => void): () => void { subs.add(fn); return () => { subs.delete(fn) } },
     runningSince: (): number | null => since,
     log: (): readonly string[] => lines,
+    /** A line of the host's own in the log (the Immediate window shows it): what BaseCraft did on the script's behalf. */
+    note: (text: string): void => pushLog(text),
     onLog(fn: (line: string) => void): () => void { logSubs.add(fn); return () => { logSubs.delete(fn) } },
   }
 }

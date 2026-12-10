@@ -615,6 +615,21 @@ test('SQL view: syntax highlighting, autocompletion and Format', async () => {
     await page.waitForTimeout(200); // CodeMirror ignores Enter for 75 ms after the list opens
     await page.keyboard.press('Enter');
     await expectSql(sql, 'select * from Clients');
+    // Tab takes the word too, even pressed before the list shows; without a list it leaves the editor
+    for (const wait of [300, 0]) {
+      await sql.press('End');
+      for (let i = 0; i < 'ients'.length; i++) await sql.press('Backspace');
+      await page.keyboard.press('Escape');
+      await page.keyboard.type('i');
+      await page.waitForTimeout(wait);
+      await page.keyboard.press('Tab');
+      await expectSql(sql, 'select * from Clients');
+      await expect(sql).toBeFocused();
+    }
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
+    await expect(sql).not.toBeFocused();
+    await expectSql(sql, 'select * from Clients');
     await doc(page).getByTestId('query-sql-format').click();
     await expectSql(sql, /^SELECT \*\nFROM \[?Clients\]?;$/);
   } finally { await app.close(); }

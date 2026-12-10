@@ -27,3 +27,10 @@ it('values: ISO dates, 1/0, null omitted', () => {
   expect(xmlValue(null, f('N', 'number'))).toBeUndefined();
   expect(xmlRow('T', [f('A b', 'shortText'), f('C', 'shortText')], ['x<y', null])).toBe('<T>\r\n<A_x0020_b>x&lt;y</A_x0020_b>\r\n</T>\r\n');
 });
+
+it('xmlText counts the control characters it leaves out and writes a carriage return as a character reference', () => {
+  const lost = { count: 0 };
+  expect(xmlText('a\u0001b\u0000c\r\nd\uffff', lost)).toBe('abc&#13;\nd');
+  expect(lost.count).toBe(3);
+  expect(xmlText('tab\there')).toBe('tab\there');
+});

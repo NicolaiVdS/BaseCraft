@@ -7,9 +7,10 @@ import { reportColumns } from '../../shared/web-ready/report-columns';
 import { foldName } from '../../shared/field-types';
 import { scanPython, type PyArg } from '../../shared/web-ready/py-scan';
 import type { WebApp } from '../../shared/web-app';
+import type { SourceInfo } from '../../shared/record-source';
 import { tablesOfQuery, type WebWorld } from './web-publish';
 
-export type ReadyCode = 'sqlText' | 'sqlDynamic' | 'sqlSource' | 'files' | 'shell' | 'network' | 'mail' | 'export' | 'odbc' | 'menu' | 'localWrite' | 'attachUpload' | 'notPublished' | 'exportColumns';
+export type ReadyCode = 'sqlText' | 'sqlDynamic' | 'sqlSource' | 'files' | 'shell' | 'network' | 'mail' | 'export' | 'odbc' | 'menu' | 'dataMacro' | 'localWrite' | 'attachUpload' | 'notPublished' | 'exportColumns';
 export type ReadyKind = 'module' | 'macro' | 'form' | 'report' | 'table' | 'query';
 /** Where a conversion applies: a call in a module (offsets of the whole call), an action of a macro (or an embedded one), a record or row source of a design. */
 export type ReadyFix =
@@ -19,7 +20,9 @@ export type ReadyFix =
 export interface ReadyItem { code: ReadyCode; object: { kind: ReadyKind; name: string }; line?: number; where?: string; snippet: string; fix?: ReadyFix }
 /** The world of the report: WebWorld plus what only the table designs and links tell. */
 export interface ReadyWorld extends WebWorld { /** names of the tables linked to a server (the others are local) */ serverTables?: string[]; /** tables linked through ODBC (read through the desktop's PowerShell, not available to the web server) */ odbcTables?: string[]; attachments?: { table: string; field: string }[];
-  /** the columns of each table by name (a query's are not known here) */ columns?: Record<string, string[]> }
+  /** the columns of each table by name (a query's are not known here) */ columns?: Record<string, string[]>;
+  /** what the application says of each query a form is bound to (`describe`), by lower-case name: whether it writes through it, which tables, which table owns each column (web-rights.ts) */
+  sources?: Record<string, Pick<SourceInfo, 'updatable' | 'keyTable' | 'tables'> & { fields: { name: string; origin?: { table: string; field: string } }[] }> }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const SQL_HEAD = /^\s*(insert|update|delete|select|transform|parameters)\b/i;
@@ -36,10 +39,13 @@ const FILE_METHODS = new Set(['read_text', 'write_text', 'read_bytes', 'write_by
 const DOCMD_CODE: Record<string, ReadyCode> = {
   send_object: 'mail', email_database_object: 'mail', output_to: 'export', export_with_formatting: 'export', save_as: 'export',
   transfer_text: 'files', transfer_spreadsheet: 'files', transfer_database: 'odbc', run_menu_command: 'menu', save_object: 'menu',
+  // batch 16: the design operations and the spreadsheet export are refused by the server (objects*, exchangeExportExcelTo)
+  copy_object: 'menu', delete_object: 'menu', rename_object: 'menu', open_module: 'menu', navigate_to: 'menu', set_displayed_categories: 'menu', import_export_spreadsheet: 'files', import_export_text: 'files', run_saved_import_export: 'files',
 };
 const MACRO_CODE: Record<string, ReadyCode> = {
   EMailDatabaseObject: 'mail', SendObject: 'mail', ExportWithFormatting: 'export', OutputTo: 'export', SaveAs: 'export',
   TransferText: 'files', TransferSpreadsheet: 'files', TransferDatabase: 'odbc', RunMenuCommand: 'menu', SaveObject: 'menu',
+  RunDataMacro: 'dataMacro', CopyObject: 'menu', DeleteObject: 'menu', RenameObject: 'menu', OpenModule: 'menu', NavigateTo: 'menu', SetDisplayedCategories: 'menu', ImportExportSpreadsheet: 'files', ImportExportText: 'files', RunSavedImportExport: 'files',
 };
 const OPENERS: Record<string, 'form' | 'report' | 'macro' | 'query'> = { open_form: 'form', open_report: 'report', run_macro: 'macro', open_query: 'query' };
 
@@ -164,10 +170,11 @@ function sourceItems(world: ReadyWorld, out: ReadyItem[]): void {
   }
 }
 
-function tableItems(world: ReadyWorld, app: WebApp | undefined, out: ReadyItem[]): void {
+function tableItems(world: ReadyWorld, app: WebApp | undefined, out: ReadyItem[], serve: boolean): void {
   if (!app) return;
   const server = world.serverTables;
-  const local = (t: string) => server !== undefined && !server.some((s) => sameName(s, t));
+  // the separate server opens the published file read-only; the desktop's Serve writes the local tables of the open base as the window does (docs/web.md)
+  const local = (t: string) => !serve && server !== undefined && !server.some((s) => sameName(s, t)) && !world.dataFileTables?.some((d) => sameName(d, t));
   for (const t of app.tables) {
     const write = [...t.insert, ...t.update, ...t.delete];
     if (local(t.name) && write.length) out.push({ code: 'localWrite', object: { kind: 'table', name: t.name }, snippet: t.name });
@@ -193,15 +200,34 @@ function tableItems(world: ReadyWorld, app: WebApp | undefined, out: ReadyItem[]
   }
 }
 
-/** The findings, in a stable order: Python, macros, designs' SQL sources, tables. `app` (optional) adds what depends on the whitelist. */
-export function webReport(world: ReadyWorld, app?: WebApp): ReadyItem[] {
+/** The findings, in a stable order: Python, macros, designs' SQL sources, tables. `app` (optional) adds what depends on the whitelist. `serve`: the desktop's Serve on the network, which writes local tables. */
+export function webReport(world: ReadyWorld, app?: WebApp, serve = false): ReadyItem[] {
   const out: ReadyItem[] = [];
   pythonItems(world, app, out);
   macroItems(world, out);
   sourceItems(world, out);
-  tableItems(world, app, out);
+  tableItems(world, app, out, serve);
   return out;
 }
+
+/** What each code says and what to do, in English, for the server's console (`ready`): the dialog's own words (webready.short / webready.hint of the catalogue; web-ready.test.ts holds the two together). */
+export const READY_TEXT: Record<ReadyCode, { short: string; hint: string }> = {
+  sqlText: { short: 'Runs SQL text', hint: 'Convert it to a saved query that the code runs by name.' },
+  sqlDynamic: { short: 'Builds SQL text at run time', hint: 'Save a query with parameters and run it by name, passing the values.' },
+  sqlSource: { short: 'SQL text as a record source', hint: 'Save the SQL as a query and name it as the source.' },
+  files: { short: 'Uses files on the server', hint: 'Keep data in tables; the user downloads reports and exports from the browser.' },
+  shell: { short: 'Launches programs', hint: 'Move it out of the web application.' },
+  network: { short: 'Opens network connections', hint: 'Move it out of the web application, or do it on the database server.' },
+  mail: { short: 'Sends mail', hint: 'Do it outside the web application.' },
+  export: { short: 'Writes an export file', hint: 'Publish the report with the export format instead.' },
+  odbc: { short: 'Talks directly to another database', hint: 'Link the table through a server link instead.' },
+  menu: { short: 'Uses a menu command', hint: 'Remove it from the code the web runs.' },
+  dataMacro: { short: 'Runs a data macro of a table', hint: 'Remove it: a data macro runs only in the desktop data engine.' },
+  localWrite: { short: 'Local table is read-only on the separate web server', hint: 'Link the table to PostgreSQL or SQL Server to write it, put it in a Split Database data file beside the base, publish it read-only, or use Serve on the network.' },
+  attachUpload: { short: 'Attachment columns: no upload', hint: 'Add the files in the desktop application.' },
+  notPublished: { short: 'Uses an unpublished object', hint: 'Publish that object, or remove the call.' },
+  exportColumns: { short: 'Export omits columns', hint: 'Informational: add the columns to the report if the export needs them.' },
+};
 
 /** The one-line text of an item (English, for the server's console and the CLI; the dialog uses the catalogue). */
 export function itemText(i: ReadyItem): string {

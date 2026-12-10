@@ -4,6 +4,8 @@ import type { LayoutEnv } from '../../shared/report/types';
 import { FACTURES_FIELDS, FACTURES_REPORT, FACTURES_ROWS } from '../../shared/report/fixtures/factures';
 import { BUILTIN_THEMES, DEFAULT_THEME, shade } from '../../shared/design/theme';
 import type { DesignDoc } from '../../shared/design/model';
+import { defaultProps } from '../../shared/field-types';
+import { ReportLoadError } from '../../shared/report/types';
 import { DATA_PAGE, docParameters, loadDocCharts, layoutSavedReport, loadDocData, loadReportData, printRequestFor, zoomFor } from './load';
 
 const FIELDS = [{ name: 'N', type: 'number' as const, props: { type: 'number' as const } }] as unknown as SourceInfo['fields'];
@@ -88,7 +90,7 @@ describe('Where Condition (R8)', () => {
   const api = {
     objects: { get: async (_k: string, name: string) => ({ name, definition: FACTURES_REPORT }) },
     sources: {
-      describe: async (): Promise<SourceInfo> => ({ fields: FIELDS, updatable: false, parameters: [] }),
+      describe: async (): Promise<SourceInfo> => ({ fields: [...FIELDS, { name: 'Ville', type: 'shortText', props: defaultProps('shortText') }], updatable: false, parameters: [] }),
       page: async (_: RecordSourceRef, r: SourcePageRequest): Promise<SourcePage> => { // the main process applies it; here one condition
         wheres.push(r.where);
         const rows = r.where === '[Ville] = "Paris"' ? CLIENTS.filter((c) => c[1] === 'Paris') : CLIENTS;
@@ -100,6 +102,20 @@ describe('Where Condition (R8)', () => {
     expect((await loadReportData(api, { kind: 'table', name: 'Clients' }, undefined, undefined, '[Ville] = "Paris"')).rows).toEqual([['Durand', 'Paris']]);
     expect((await loadReportData(api, { kind: 'table', name: 'Clients' })).rows).toHaveLength(4);
     expect(wheres).toEqual(['[Ville] = "Paris"', undefined]);
+  });
+  it("OpenReport's condition replaces the report's Filter (Access)", async () => {
+    const f = { ...FACTURES_REPORT, props: { ...FACTURES_REPORT.props, Filter: '[Ville] = "Lyon"', FilterOnLoad: true } };
+    wheres.length = 0;
+    await loadDocData(api, f, undefined, undefined, '[Ville] = "Paris"');
+    await loadDocData(api, f);
+    expect(wheres).toEqual(['[Ville] = "Paris"', '[Ville] = "Lyon"']);
+  });
+  it('a condition that names no field of the source says which one (reports-09)', async () => {
+    const e = await loadReportData(api, { kind: 'table', name: 'Clients' }, undefined, undefined, '[Nope] = 1').catch((x) => x);
+    expect(e).toBeInstanceOf(ReportLoadError);
+    expect(e).toMatchObject({ code: 'unknownWhereField', list: ['Nope', '[Nope] = 1'] });
+    expect(await loadReportData(api, { kind: 'table', name: 'Clients' }, undefined, undefined, '[Ville] = [TempVars]![x]').catch((x) => x)).toHaveProperty('rows');   // a member is no field
+    expect(await loadReportData(api, { kind: 'table', name: 'Clients' }, undefined, undefined, '[Ville] = ').catch((x) => x)).toMatchObject({ code: 'badWhere' });
   });
   it('loadDocData and layoutSavedReport pass it on', async () => {
     wheres.length = 0;
@@ -270,7 +286,10 @@ describe('loadDocCharts (F4)', () => {
     const spec = reqs[3].spec as { type: string; axis: unknown };
     expect(spec.type).toBe('scatter'); expect(spec.axis).toEqual(['X']);
   });
-  it('un appel refusé donne {}', async () => {
-    expect(await loadDocCharts({ charts: { data: () => Promise.reject(new Error('bc:notFound')) } }, doc)).toEqual({});
+  it('un appel refusé donne des données vides qui disent pourquoi (la source est introuvable, ou la lecture a échoué)', async () => {
+    const out = await loadDocCharts({ charts: { data: () => Promise.reject(new Error('bc:notFound')) } }, doc);
+    expect(Object.values(out).map((d) => [d.rows.length, d.error])).toEqual(Object.values(out).map(() => [0, 'notFound']));
+    expect(Object.keys(out).length).toBeGreaterThan(0);
+    expect(Object.values(await loadDocCharts({ charts: { data: () => Promise.reject(new Error('boom')) } }, doc)).map((d) => d.error)[0]).toBe('failed');
   });
 });

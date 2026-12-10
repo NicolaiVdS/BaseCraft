@@ -7,6 +7,7 @@ import { isReservedName, isValidObjectName, sameName, type FieldDef, type TableD
 import type { LocaleInfo } from '../../shared/locale-format';
 import { isExternal, keyedTables, rebuildSame, uniqueKey, withForeignKeysOff } from './alter';
 import { readOptions, updateOptions } from './file-format';
+import { engineOrder, keyOfValues, refreshRowKeys } from './text-keys';
 import { foreignKeyClauses, listRelations, quoteIdent, relationsOf, tableDesign } from './schema';
 
 export { foreignKeyClauses, listRelations, relationsOf };
@@ -27,6 +28,34 @@ function orphans(db: DatabaseSync, r: Relation): number {
   const sql = `SELECT count(*) AS n FROM ${quoteIdent(r.childTable)} AS c WHERE ${c.map((x) => `${x} IS NOT NULL`).join(' AND ')}
     AND NOT EXISTS (SELECT 1 FROM ${quoteIdent(r.parentTable)} AS p WHERE ${match})`;
   return Number((db.prepare(sql).get() as { n: number | bigint }).n);
+}
+
+/** Child rows whose key is the parent's by the engine's rule but not byte for byte, and the parent's text for each of their fields. */
+function textRewrites(db: DatabaseSync, r: Relation, parent: TableDesign, child: TableDesign): { rowid: number; values: Record<string, unknown> }[] {
+  const text = (d: TableDesign, f: string) => d.fields.some((x) => sameName(x.name, f) && ['shortText', 'longText', 'hyperlink'].includes(x.props.type));
+  if (!r.parentFields.some((f) => text(parent, f))) return [];
+  const spec = { id: '', fields: r.parentFields };
+  const order = engineOrder(db);
+  const exact = new Set<string>();
+  const byKey = new Map<string, unknown[]>();
+  const pc = r.parentFields.map(quoteIdent).join(', ');
+  for (const row of db.prepare(`SELECT ${pc} FROM ${quoteIdent(parent.name)}`).iterate() as Iterable<Record<string, unknown>>) {
+    const vals = r.parentFields.map((f) => row[f]);
+    if (vals.some((v) => v === null)) continue;
+    exact.add(JSON.stringify(vals));
+    const k = keyOfValues(spec, (f) => row[f], order);
+    if (k !== null && !byKey.has(k)) byKey.set(k, vals);
+  }
+  const out: { rowid: number; values: Record<string, unknown> }[] = [];
+  const cc = r.childFields.map(quoteIdent).join(', ');
+  for (const row of db.prepare(`SELECT rowid AS r, ${cc} FROM ${quoteIdent(child.name)}`).iterate() as Iterable<Record<string, unknown>>) {
+    const vals = r.childFields.map((f) => row[f]);
+    if (vals.some((v) => v === null || v === '') || exact.has(JSON.stringify(vals))) continue;
+    const k = keyOfValues(spec, (f) => vals[r.parentFields.findIndex((p) => sameName(p, f))], order);
+    const hit = k === null ? undefined : byKey.get(k);
+    if (hit) out.push({ rowid: Number(row.r), values: Object.fromEntries(r.childFields.map((f, i) => [f, hit[i]])) });
+  }
+  return out;
 }
 
 const storedProps = (db: DatabaseSync, name: string): Record<string, unknown> => {
@@ -68,13 +97,12 @@ function withChildren<T extends RelationResult | OpResult>(db: DatabaseSync, chi
  * Creates (`originalName` null) or replaces a relation. An empty name gets `<Parent><Child>`, with a number when taken.
  * Unknown keys of the stored relation are kept. Unknown tables or relation: programming error (throws).
  */
-export function saveRelation(db: DatabaseSync, rel: Relation, originalName: string | null, info: LocaleInfo): RelationResult {
+export function saveRelation(db: DatabaseSync, rel: Relation, originalName: string | null, info: LocaleInfo, opts: { rewrite?: boolean } = {}): RelationResult {
   const n = rel.parentFields.length;
   if (n < 1 || n > 10 || rel.childFields.length !== n) return { ok: false, reason: 'fieldsMismatch' };
   // Tables resolve exact first (A2-R14): twins ("Été" of BaseCraft, "été" of another tool) are two tables.
   const parent = tableDesign(db, rel.parentTable);
   const child = tableDesign(db, rel.childTable);
-  if (parent.name === child.name) return { ok: false, reason: 'sameTable' }; // A2: no self-relation
   const resolve = (d: TableDesign, names: string[]) => names.map((x) => d.fields.find((fd) => sameName(fd.name, x)));
   const pf = resolve(parent, rel.parentFields);
   const cf = resolve(child, rel.childFields);
@@ -114,17 +142,63 @@ export function saveRelation(db: DatabaseSync, rel: Relation, originalName: stri
     name, parentTable: parent.name, parentFields, childTable: child.name, childFields,
     enforce: rel.enforce, cascadeUpdate: rel.cascadeUpdate, cascadeDelete: rel.cascadeDelete, joinType: rel.joinType,
   };
+  // A child that is its parent's key in another spelling (case, accents of the engine's rule, spaces at the end) is valid in Access:
+  // it is rewritten as the parent writes it, after a question, and counted; true orphans are refused as before.
+  const rewrites = relation.enforce ? textRewrites(db, relation, parent, child) : [];
   if (relation.enforce) {
-    const rows = orphans(db, relation);
+    const rows = orphans(db, relation) - rewrites.length;
     if (rows > 0) return { ok: false, reason: 'violations', rows };
+    if (rewrites.length > 0 && !opts.rewrite) return { ok: false, reason: 'rewrite', rows: rewrites.length };
   }
   return withChildren(db, original ? [original.childTable, child.name] : [child.name], info, () => {
+    for (const w of rewrites) db.prepare(`UPDATE ${quoteIdent(child.name)} SET ${relation.childFields.map((f) => `${quoteIdent(f)} = ?`).join(', ')} WHERE rowid = ?`).run(...relation.childFields.map((f) => w.values[f] as string), w.rowid);
+    if (rewrites.length) refreshRowKeys(db, tableDesign(db, child.name), rewrites.map((w) => w.rowid));
+    const kept = original ? storedProps(db, original.name) : {};
+    if (original) db.prepare('DELETE FROM bc_relations WHERE name = ?').run(original.name);
+    const { name: _name, ...props } = relation;
+    db.prepare('INSERT INTO bc_relations (name, props) VALUES (?, ?)').run(name, JSON.stringify({ ...kept, ...props }));
+    return { ok: true as const, relation, ...(rewrites.length && { rewritten: rewrites.length }) };
+  });
+}
+
+/**
+ * A relation with a linked table on one side or both (Access: shown in the Relationships window, never enforced; the query designer joins by it). Stored in bc_relations like any other;
+ * no key is made, no table rebuilt: the tables are the session's (`parent`, `child`: local designs or links'), `linked` the one that is not this base's.
+ */
+export function saveLinkedRelation(db: DatabaseSync, rel: Relation, originalName: string | null, parent: TableDesign, child: TableDesign, linked: string, info: LocaleInfo): RelationResult {
+  if (rel.enforce) return { ok: false, reason: 'external', table: linked };
+  const n = rel.parentFields.length;
+  if (n < 1 || n > 10 || rel.childFields.length !== n) return { ok: false, reason: 'fieldsMismatch' };
+  const pf = rel.parentFields.map((x) => parent.fields.find((fd) => sameName(fd.name, x)));
+  const cf = rel.childFields.map((x) => child.fields.find((fd) => sameName(fd.name, x)));
+  if (pf.some((x) => !x) || cf.some((x) => !x) || new Set(pf).size !== n || new Set(cf).size !== n) return { ok: false, reason: 'fieldsMismatch' };
+  const all = listRelations(db);
+  const original = originalName === null ? undefined : all.find((r) => sameName(r.name, originalName));
+  if (originalName !== null && !original) throw new Error(`unknown relation: ${originalName}`);
+  const parentFields = pf.map((x) => x!.name), childFields = cf.map((x) => x!.name);
+  const low = (x: string) => x.toLocaleLowerCase('und');
+  const pairs = (r: { parentFields: string[]; childFields: string[] }) => r.parentFields.map((x, i) => `${low(x)}\0${low(r.childFields[i]!)}`).sort().join('\n');
+  const mine = pairs({ parentFields, childFields });
+  const twin = all.find((r) => r !== original && ((r.parentTable === parent.name && r.childTable === child.name && pairs(r) === mine) || (r.parentTable === child.name && r.childTable === parent.name && pairs({ parentFields: r.childFields, childFields: r.parentFields }) === mine)));
+  if (twin) return { ok: false, reason: 'duplicate', relation: twin.name };
+  const taken = (x: string) => all.some((r) => r !== original && sameName(r.name, x));
+  let name = rel.name;
+  if (name === '') {
+    const cut = (suffix: string) => [...(parent.name + child.name)].slice(0, 64 - suffix.length).join('') + suffix;
+    name = cut('');
+    for (let i = 1; taken(name); i++) name = cut(String(i));
+  } else if (!isValidObjectName(name) || isReservedName(name)) return { ok: false, reason: 'nameInvalid' };
+  else if (taken(name)) return { ok: false, reason: 'nameExists' };
+  const relation: Relation = { name, parentTable: parent.name, parentFields, childTable: child.name, childFields, enforce: false, cascadeUpdate: false, cascadeDelete: false, joinType: rel.joinType };
+  const write = () => {
     const kept = original ? storedProps(db, original.name) : {};
     if (original) db.prepare('DELETE FROM bc_relations WHERE name = ?').run(original.name);
     const { name: _name, ...props } = relation;
     db.prepare('INSERT INTO bc_relations (name, props) VALUES (?, ?)').run(name, JSON.stringify({ ...kept, ...props }));
     return { ok: true as const, relation };
-  });
+  };
+  // the enforced relation this replaces had a FOREIGN KEY (and its cascade) on its child: the child is rebuilt without it, in the same transaction
+  return original?.enforce ? withChildren(db, [original.childTable], info, write) : write();
 }
 
 /** Deletes a relation; with integrity, its child is rebuilt without the FOREIGN KEY clause. */
@@ -149,7 +223,11 @@ export function relationsLayout(db: DatabaseSync): RelationsLayout {
       if (isObj(v) && Number.isFinite(v.x) && Number.isFinite(v.y)) tables[k] = { x: v.x as number, y: v.y as number };
     }
   }
-  return { tables };
+  const copies: Record<string, string> = Object.create(null);
+  if (isObj(raw) && isObj(raw.copies)) {
+    for (const [k, v] of Object.entries(raw.copies)) if (typeof v === 'string' && Object.hasOwn(tables, k)) copies[k] = v;
+  }
+  return Object.keys(copies).length ? { tables, copies } : { tables };
 }
 
 export function saveRelationsLayout(db: DatabaseSync, layout: RelationsLayout): void {

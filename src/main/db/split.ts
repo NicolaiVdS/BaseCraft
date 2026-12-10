@@ -7,6 +7,7 @@ import { vacuumInto } from './copy-file';
 import { openBaseFile } from './file-format';
 import { listTables, removeTable } from './schema';
 import { saveStartupOptions, startupOptions } from './startup';
+import { readSortOrder } from './sort-order';
 import { inTransaction } from './tx';
 
 /** R12 steps 2–4 (the caller made the backup). Returns the tables moved; throws, leaving the front-end unchanged and no target.
@@ -26,7 +27,7 @@ export function splitDatabase(front: DatabaseSync, frontPath: string, target: st
         d.exec(`DELETE FROM bc_objects WHERE kind <> 'query'; DELETE FROM bc_links; DELETE FROM bc_sources; DELETE FROM bc_resources`);
         const set = d.prepare('INSERT INTO bc_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
         set.run('db_uuid', randomUUID());
-        set.run('options', JSON.stringify({ startup: { dataFile: true } }));
+        set.run('options', JSON.stringify({ startup: { dataFile: true }, sortOrder: readSortOrder(front).applied }));   // the data file keeps the database's order
       });
     } finally { d.close(); }
     inTransaction(front, () => {

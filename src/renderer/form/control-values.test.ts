@@ -25,7 +25,7 @@ describe('boundField', () => {
 
 describe('controlTexts', () => {
   it('control texts use control format then field format', () => {
-    expect(controlTexts(bound('Prix', { Format: 'percent' }), sf('Prix', 'number', { numberSize: 'double', format: 'fixed' }), 0.5, undefined, { locale: 'fr-FR', lang: 'fr' }).display).toBe(`50,00${NBSP}%`);
+    expect(controlTexts(bound('Prix', { Format: 'percent' }), sf('Prix', 'number', { numberSize: 'double', format: 'fixed' }), 0.5, undefined, { locale: 'fr-FR', lang: 'fr' }).display).toBe(`50,00%`);
     expect(controlTexts(bound('Prix'), sf('Prix', 'number', { numberSize: 'double' }), 0.5, '0,7', { locale: 'fr-FR', lang: 'fr' })).toEqual({ display: '0,7', edit: '0,7' });
   });
   it('empty control format falls back, decimal places stored as text', () => {

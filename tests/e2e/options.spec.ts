@@ -37,7 +37,7 @@ test('no base: « Générales » and « Paramètres du client », written at onc
     await expect(page.getByTestId('opt-cat-general')).toHaveText('Générales');
     await expect(page.getByTestId('opt-cat-client')).toHaveText('Paramètres du client');
     await expect(page.getByTestId('opt-cat-currentDb')).toHaveCount(0);
-    await expect(page.getByTestId('opt-panel')).toContainText("Options générales d'utilisation de BaseCraft.");
+    await expect(page.getByTestId('opt-panel')).toContainText("Options générales d’utilisation de BaseCraft.");
     await page.getByTestId('opt-theme').selectOption('dark');
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
     await page.getByTestId('opt-theme').selectOption('system');
@@ -104,7 +104,8 @@ test('the recent list shows the number of bases the option asks for', async () =
       await page.getByTestId('opt-recent-count').press('Enter');
       await page.getByTestId('bs-recent').click();
     };
-    await page.getByTestId('ribbon-tab-file').click();
+    await page.getByTestId('ribbon-tab-file').click();   // with a base open: its Info page, as Access
+    await page.getByTestId('bs-recent').click();
     await expect(page.locator('[data-testid^="bs-recent-"]')).toHaveCount(5);
     await setCount('3');
     await expect(page.locator('[data-testid^="bs-recent-"]')).toHaveCount(3);
@@ -308,6 +309,7 @@ test('untrusted base, action queries off: still blocked until « Activer le cont
 });
 
 test('open the last base at startup: when asked and present; a command-line base wins; a file that fails to open is told', async () => {
+  test.setTimeout(120_000);   // nine launches of the application
   const a = seedBase('last-a'), b = seedBase('last-b');
   const dir = mkdtempSync(join(tmpdir(), 'basecraft-last-'));
   const state = (page: Page) => page.evaluate(() => (window as unknown as W).basecraft.base.state());

@@ -8,7 +8,10 @@ import { defaultProps, type FieldProps, type FieldType } from '../field-types';
 import { roundDecimalString, type LocaleInfo } from '../locale-format';
 
 export type AggregateName = 'Sum' | 'Avg' | 'Count' | 'Min' | 'Max' | 'First' | 'Last' | 'StDev' | 'StDevP' | 'Var' | 'VarP';
-export interface Accumulator { add(v: Value): void; result(): Value }
+/** The exact sum of an accumulator of an exact type: `exact` x 10^-scale, over `n` values. */
+export interface ExactState { exact: bigint; scale: number; n: number }
+/** `state` and `merge` serve the Sum and Avg of an exact type (exactScale not null): the SQL split of a group (sql.ts, bc_agg_fin) needs them. */
+export interface Accumulator { add(v: Value): void; result(): Value; state?(): ExactState; merge?(s: ExactState): void }
 
 const INTEGER_SIZES: readonly string[] = ['byte', 'integer', 'longInteger'];
 /** Access Currency's bound; as a double it is 922337203685477.625, the largest value Currency storage can hold. */
@@ -17,7 +20,7 @@ const CURRENCY_LIMIT = 922337203685477.5807;
 const AVG_DIGITS = 19;
 
 /** Decimal places of an exact sum (integers 0, Currency 4, Decimal its scale), or null for a floating-point sum. */
-function exactScale(type: FieldType | null, props?: FieldProps): number | null {
+export function exactScale(type: FieldType | null, props?: FieldProps): number | null {
   if (type === 'currency') return 4;
   if (type === 'autoNumber' || type === 'yesNo') return 0;
   if (type !== 'number') return null;
@@ -34,7 +37,7 @@ function decimalText(b: bigint, scale: number): string {
 }
 
 /** A finite number, else ExprRuntimeError('overflow'), as the rest of the engine: never NaN or Infinity. */
-const finite = (x: number): Value => (Number.isFinite(x) ? num(x) : fail('overflow'));
+export const finite = (x: number): Value => (Number.isFinite(x) ? num(x) : fail('overflow'));
 
 /**
  * Accumulator of `fn` over the values of a group.
@@ -76,9 +79,18 @@ export function createAccumulator(fn: AggregateName, type: FieldType | null, pro
   const addExact = (v: NonNullable<Value>) => {
     let d: string;
     if (v.t === 'str') d = textDecimal(v.v);
+    else if (v.t === 'num' && v.d !== undefined) d = v.d; // a Decimal value: its exact text
     else {
       const x = toNum(v, info);
       if (scale === 0 && Number.isSafeInteger(x)) { exact += BigInt(x); return; } // fast path for integers
+      // A double on the 4-decimal grid, at scale 4, is added as its integer, without its decimal text. Let k = Math.round(x * 10000), with |x| < 1e11 so |k| <= 1e15 < 2^53
+      // (exact), and k / 10000 === x: IEEE division of two exact numbers gives the double nearest the decimal D = k * 10^-4, so x is that double; D has at most 15
+      // significant digits (k < 1e15, or k = 1e15 which is 1e11), and a decimal of at most 15 digits is the only one of at most 15 digits that rounds to x (DBL_DIG = 15), so the
+      // shortest text that reads back as x, which has at most 15 digits too, is D (trailing zeros dropped). Rounding D to 4 decimals changes nothing, and a scale that is
+      // already 4 does not grow (D has at most 4 decimals): the text path adds k. Anything else (off the grid, a half, 1e11 or more, NaN, Infinity) takes the text path;
+      // where Math.round and the banker's rounding differ (a half) the test k / 10000 === x fails. -0 gives k = 0, as String(-0) = "0".
+      // Tested against the text path on millions of random doubles (aggregate-exact-add.test.ts).
+      if (scale === 4 && Math.abs(x) < 1e11) { const k = Math.round(x * 10000); if (k / 10000 === x) { exact += BigInt(k); return; } }
       d = toDecimal(x, info) ?? fail('overflow');
     }
     if (growing) {
@@ -107,6 +119,14 @@ export function createAccumulator(fn: AggregateName, type: FieldType | null, pro
   const comparable = (v: NonNullable<Value>): NonNullable<Value> => (numeric && v.t === 'str' ? num(toNumber(v)) : v);
 
   return {
+    state: () => ({ exact, scale, n }),
+    /** Adds the exact sum of other values, as if they were added one by one: the sum is a BigInt (any order gives it), the scale only
+     *  grows, and a value added at a smaller scale is the same number at a larger one (exact * 10^k). Exact types only. */
+    merge(s) {
+      if (s.scale > scale) { exact *= 10n ** BigInt(s.scale - scale); scale = s.scale; }
+      exact += s.exact * 10n ** BigInt(scale - s.scale);
+      n += s.n;
+    },
     add(v) {
       if (v === null) return;
       switch (fn) {

@@ -70,11 +70,11 @@ test('Format boxes: a draft is applied on leaving, shortcuts leave the typed tex
     await expect(page.getByTestId('modal')).toBeVisible();
     await page.getByTestId('modal-btn-cancel').click();
     await expect(size).toHaveValue('17');
-    // nothing to change: a rectangle and a tab control take no font, a tab control no outline
+    // nothing to change: a rectangle takes no font, a tab control no outline
     await page.getByTestId('ctl-Cadre').click();
     for (const id of ['font', 'fontSize', 'bold', 'alignLeft', 'format']) await expect(page.getByTestId(`cmd-${id}`), id).toBeDisabled();
     await expect(page.getByTestId('cmd-shapeOutline')).toBeEnabled();
     await page.getByTestId('ctl-Onglets').click();
-    for (const id of ['font', 'fontSize', 'bold', 'shapeOutline']) await expect(page.getByTestId(`cmd-${id}`), id).toBeDisabled();
+    await expect(page.getByTestId('cmd-shapeOutline')).toBeDisabled();   // a tab control takes a font since the property sheet of the tab control (integration), no outline
   } finally { await app.close(); }
 });

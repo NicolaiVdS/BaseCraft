@@ -17,6 +17,7 @@ import { resolveFont, resolveThemeFont } from '../../shared/fonts';
 import { reportWidth } from '../../shared/report/model';
 import type { LocaleInfo } from '../../shared/locale-format';
 import type { RecordSourceRef } from '../../shared/record-source';
+import { pageName, pageNameTaken, pagePropsOf, pagesOf } from './tab-pages';
 import { findControl, setProps, type PropTarget, type Selection } from './designer-model';
 import type { SheetTab } from './sheet-types';
 import { readPictureType, type PictureType } from '../../shared/pictures';
@@ -39,13 +40,14 @@ export function chartRows(tab: 'format' | 'data' = 'format', type?: ChartType): 
 /** Le groupe de mise en forme de chaque ligne de l'onglet Format (voir formatApplies) ; une ligne peut dépendre de plusieurs groupes. */
 const ROW_GROUP: Record<string, FormatGroup[]> = Object.fromEntries([
   ...['ChartType', 'ChartBackStyle', 'ChartBackColor', 'ChartBorderStyle', 'ChartBorderWidth', 'ChartBorderColor'].map((n) => [n, ['frame']]),
-  ...['HasLegend', 'LegendPosition', 'LegendFontColor', 'LegendFontSize'].map((n) => [n, ['legend']]),
+  ...['HasLegend', 'LegendPosition', 'LegendFontName', 'LegendFontColor', 'LegendFontSize'].map((n) => [n, ['legend']]),
   ...['HasTitle', 'ChartTitle', 'TitleFontName', 'TitleFontColor', 'TitleFontSize'].map((n) => [n, ['title']]),
   ...['HasSubtitle', 'Subtitle', 'SubtitleFontColor', 'SubtitleFontSize'].map((n) => [n, ['subtitle']]),
   ...['HasAxisTitles', 'AxisTitleX', 'AxisTitleY'].map((n) => [n, ['axisTitles']]),
-  ...['AxisXFontColor', 'AxisXFontSize'].map((n) => [n, ['xAxis']]),
-  ...['AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontColor', 'AxisFontSize'].map((n) => [n, ['yAxis']]),
-  ...['AxisSecTitle', 'AxisSecFontColor', 'AxisSecFontSize'].map((n) => [n, ['secAxis', 'paretoSec']]),
+  ...['AxisXFontName', 'AxisXFontColor', 'AxisXFontSize'].map((n) => [n, ['xAxis']]),
+  ['ChartGridlines', ['yAxis', 'secAxis', 'paretoSec']],
+  ...['AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontName', 'AxisFontColor', 'AxisFontSize'].map((n) => [n, ['yAxis']]),
+  ...['AxisSecTitle', 'AxisSecFontName', 'AxisSecFontColor', 'AxisSecFontSize'].map((n) => [n, ['secAxis', 'paretoSec']]),
   ...['AxisSecRange', 'AxisSecMin', 'AxisSecMax', 'AxisSecFormat', 'AxisSecUnits'].map((n) => [n, ['secAxis']]),
   ['DoughnutHoleSize', ['hole']], ['BubbleMaxSize', ['bubble']],
   ...['WaterfallIncreaseColor', 'WaterfallDecreaseColor', 'WaterfallTotalColor', 'WaterfallShowTotal'].map((n) => [n, ['waterfall']]),
@@ -55,11 +57,11 @@ const rowApplies = (name: string, types: ChartType[]): boolean => !ROW_GROUP[nam
 function chartRowsAll(tab: 'format' | 'data'): string[] {
   // Ordre des captures 12 et 13 : type, fond, bordure, légende, titre, sous-titre, titres d'axes, axe des abscisses, axe des ordonnées.
   return tab === 'format' ? ['ChartType', 'ChartBackStyle', 'ChartBackColor', 'ChartBorderStyle', 'ChartBorderWidth', 'ChartBorderColor',
-      'HasLegend', 'LegendPosition', 'LegendFontColor', 'LegendFontSize', 'HasTitle', 'ChartTitle', 'TitleFontName', 'TitleFontColor', 'TitleFontSize',
-      'HasSubtitle', 'Subtitle', 'SubtitleFontColor', 'SubtitleFontSize', 'HasAxisTitles', 'AxisTitleX', 'AxisTitleY', 'AxisSecTitle', 'AxisXFontColor', 'AxisXFontSize',
-      'AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontColor', 'AxisFontSize',
-      'AxisSecRange', 'AxisSecMin', 'AxisSecMax', 'AxisSecFormat', 'AxisSecUnits', 'AxisSecFontColor', 'AxisSecFontSize', 'DoughnutHoleSize', 'BubbleMaxSize', 'WaterfallIncreaseColor', 'WaterfallDecreaseColor', 'WaterfallTotalColor', 'WaterfallShowTotal']
-    : ['ChartSource', 'ChartAxis', 'ChartDateGroup', 'ChartLegend', 'ChartValues', 'ChartSeries'];
+      'HasLegend', 'LegendPosition', 'LegendFontName', 'LegendFontColor', 'LegendFontSize', 'HasTitle', 'ChartTitle', 'TitleFontName', 'TitleFontColor', 'TitleFontSize',
+      'HasSubtitle', 'Subtitle', 'SubtitleFontColor', 'SubtitleFontSize', 'HasAxisTitles', 'AxisTitleX', 'AxisTitleY', 'AxisSecTitle', 'ChartGridlines', 'AxisXFontName', 'AxisXFontColor', 'AxisXFontSize',
+      'AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontName', 'AxisFontColor', 'AxisFontSize',
+      'AxisSecRange', 'AxisSecMin', 'AxisSecMax', 'AxisSecFormat', 'AxisSecUnits', 'AxisSecFontName', 'AxisSecFontColor', 'AxisSecFontSize', 'DoughnutHoleSize', 'BubbleMaxSize', 'WaterfallIncreaseColor', 'WaterfallDecreaseColor', 'WaterfallTotalColor', 'WaterfallShowTotal']
+    : ['ChartSource', 'ChartAxis', 'ChartDateGroup', 'ChartLegend', 'ChartValues', 'ChartSeries', 'ChartSort', 'ChartTop'];
 }
 
 /** Le résumé en lecture seule d'une ligne `chart` (édité dans les paramètres du graphique) : « Commandes », « Client », « Montant (Somme) ». */
@@ -75,6 +77,7 @@ export function chartSummary(name: string, value: unknown, aggLabel: (agg: strin
 
 /** Rien de sélectionné : le document, comme Access montre le formulaire. */
 export function targetsOf(sel: Selection): PropTarget[] {
+  if (sel.kind === 'page') return [{ kind: 'page', tab: sel.tab, page: sel.page }];
   if (sel.kind === 'section') return [{ kind: 'section', index: sel.index }];
   if (sel.kind === 'controls' && sel.names.length) return sel.names.map((name) => ({ kind: 'control', name }));
   if (sel.kind === 'controls' && sel.cells?.length) return sel.cells.map((c) => ({ kind: 'cell', layout: c.layout, row: c.row, col: c.col }));
@@ -86,10 +89,11 @@ const emptyCellOf = (doc: DesignDoc, c: CellRef) => emptyCellsOf(doc).find((e) =
 export const cellName = (doc: DesignDoc, c: CellRef, prefix: string): string => `${prefix}${emptyCellRank(doc, c)}`;
 
 export const targetExists = (doc: DesignDoc, t: PropTarget): boolean =>
-  t.kind === 'doc' || (t.kind === 'cell' ? !!emptyCellOf(doc, t) : (t.kind === 'section' ? !!doc.sections[t.index] : !!findControl(doc, t.name)));
+  t.kind === 'doc' || (t.kind === 'page' ? (() => { const c = findControl(doc, t.tab)?.control; return !!c && c.kind === 'tabControl' && t.page < pagesOf(c).length; })() : t.kind === 'cell' ? !!emptyCellOf(doc, t) : (t.kind === 'section' ? !!doc.sections[t.index] : !!findControl(doc, t.name)));
 
 /** Le genre d'une cible ; une cible disparue (section, contrôle) retombe sur le document (sheetRows l'écarte avant). */
 export function targetKind(doc: DesignDoc, docKind: 'form' | 'report', t: PropTarget): PropertyTarget {
+  if (t.kind === 'page') return 'page';
   if (t.kind === 'section') return doc.sections[t.index]?.kind ?? docKind;
   if (t.kind === 'control') return findControl(doc, t.name)?.control.kind ?? docKind;
   return t.kind === 'cell' ? 'emptyCell' : docKind;
@@ -104,10 +108,19 @@ export function readProp(doc: DesignDoc, docKind: 'form' | 'report', t: PropTarg
     if (d.name === 'Name') return cellName(doc, t, cellPrefix);
     return ({ Left: e.rect.left, Top: e.rect.top, Width: e.rect.width, Height: e.rect.height } as Record<string, number | undefined>)[d.name] ?? effectiveProp(e.props, d.name, 'label', docKind);
   }
+  if (t.kind === 'page') {
+    const tab = findControl(doc, t.tab)?.control;
+    if (!tab) return undefined;
+    if (d.name === 'Name') return pageName(doc, tab, t.page);
+    if (d.name === 'Caption') return pagesOf(tab)[t.page];
+    if (d.name === 'PageIndex') return t.page;
+    return effectiveProp(pagePropsOf(tab)[t.page] ?? {}, d.name, 'page', docKind);
+  }
   if (t.kind === 'control') {
     const c = findControl(doc, t.name)?.control;
     if (!c) return undefined;
     if (d.name === 'Name') return c.name;
+    if (d.name === 'LabelName') return c.children?.find((k) => k.kind === 'label')?.name ?? '';
     const g = ({ Left: c.left, Top: c.top, Width: c.width, Height: c.height } as Record<string, number | undefined>)[d.name];
     return g ?? effectiveProp(c.props, d.name, c.kind, docKind);
   }
@@ -134,20 +147,20 @@ export function sheetRows(doc: DesignDoc, docKind: 'form' | 'report', targets: P
   const types = chartTypes.map((v) => readChartSpec({ ChartType: v }).type);
   const typeOk = (n: string): boolean => !chartOnly || rowApplies(n, types);
   const lead = (tb: string, n: string): number => { const i = chartOnly ? chartRows(tb as 'format' | 'data').indexOf(n) : -1; return i < 0 ? 99 : i; };
-  return (tab === 'all' ? TABS : [tab]).flatMap((tb) => PROPERTY_CATALOG.filter((d) => d.tab === tb && (!d.objects || d.objects.includes(docKind)) && typeOk(d.name) && kinds.every((k) => d.appliesTo.includes(k) && !(docKind === 'report' && k === 'chart' && CHART_FORM_ONLY.includes(d.name)) && (!PICTURE_ROWS.includes(d.name) || pictureRows({}, k).includes(d.name))))
+  return (tab === 'all' ? TABS : [tab]).flatMap((tb) => PROPERTY_CATALOG.filter((d) => d.tab === tb && d.name !== 'Pages' && (!d.objects || d.objects.includes(docKind)) && typeOk(d.name) && kinds.every((k) => d.appliesTo.includes(k) && !(docKind === 'report' && k === 'chart' && CHART_FORM_ONLY.includes(d.name)) && (!PICTURE_ROWS.includes(d.name) || pictureRows({}, k).includes(d.name))))
     .map((d, i) => ({ d, i })).sort((a, b) => lead(tb, a.d.name) - lead(tb, b.d.name) || a.i - b.i).map((x) => x.d))   // tri stable : le graphique d'abord
     .map((d) => {
       const values = targets.map((t) => readProp(doc, docKind, t, d, cellPrefix));
       return { d, value: values.every((v) => same(v, values[0])) ? values[0] : MIXED,
-        readOnly: readOnly || (d.name === 'Name' && targets.length > 1) || (['Name', 'Top', 'Left'].includes(d.name) && targets.some((t) => t.kind === 'cell')) };
-    });
+        readOnly: readOnly || d.name === 'MultiValues' || (d.name === 'Name' && targets.length > 1) || (['Name', 'Top', 'Left'].includes(d.name) && targets.some((t) => t.kind === 'cell')) };
+    }).filter((r) => r.d.name !== 'MultiValues' || r.value !== undefined);   // only a control the import tied to a table of values shows the row
 }
 
 /** Les lignes du groupe Image, dans l'ordre d'Access. Le contrôle Image montre les cinq lignes (ordre de la capture 16) ; le formulaire et l'état aussi
  *  la mosaïque, l'alignement et le mode d'affichage ; le bouton de commande le type et l'image. */
 export function pictureRows(_props: Record<string, unknown>, target: PropertyTarget): string[] {
   if (target === 'image') return ['PictureType', 'Picture', 'PictureTiling', 'SizeMode', 'PictureAlignment'];
-  if (target === 'commandButton') return ['PictureType', 'Picture'];
+  if (target === 'commandButton' || target === 'page') return ['PictureType', 'Picture'];
   return target === 'form' || target === 'report' ? [...PICTURE_ROWS] : [];
 }
 /** Ce que la cellule Image affiche : le nom de l'image partagée, « (Incorporé) » pour une image incorporée, sinon rien. */
@@ -162,11 +175,26 @@ const err = (code: string): string => `sheet.error.${code}`;
 /** Une valeur déjà convertie du texte saisi (un nombre illisible arrive en NaN, des largeurs illisibles en null).
  *  undefined = la clé retirée, permis sauf pour la géométrie et le nom. Renvoie la clé i18n de l'erreur, ou null. */
 export function checkPropValue(doc: DesignDoc, t: PropTarget, d: PropertyDescriptor, v: unknown): string | null {
+  if (d.name === 'PageIndex' && t.kind === 'page') {   // within the tab control's pages
+    const n = pagesOf(findControl(doc, t.tab)?.control ?? ({ props: {} } as never)).length;
+    return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? null : err('outOfRange');
+  }
+  if (d.name === 'Name' && t.kind === 'page') {   // a page's name: a valid one that no control and no other page has
+    if (typeof v !== 'string' || !isValidObjectName(v)) return err('nameInvalid');
+    return pageNameTaken(doc, v, t) ? err('nameExists') : null;
+  }
   if (d.name === 'Name') {
     if (typeof v !== 'string' || !isValidObjectName(v)) return err('nameInvalid');
     const self = t.kind === 'control' ? findControl(doc, t.name)?.control : undefined;
     const other = findControl(doc, v)?.control;
     return other && other !== self ? err('nameExists') : null;
+  }
+  if (d.name === 'LabelName') {   // renames the attached label: a valid name nobody else has
+    const own = t.kind === 'control' ? findControl(doc, t.name)?.control.children?.find((k) => k.kind === 'label') : undefined;
+    if (typeof v !== 'string' || !own) return err('nameInvalid');
+    if (!isValidObjectName(v)) return err('nameInvalid');
+    const other = findControl(doc, v)?.control;
+    return other && other !== own ? err('nameExists') : null;
   }
   // Access takes the value back: Form view and Datasheet view cannot both be off
   if (v === false && t.kind === 'doc' && ((d.name === 'AllowFormView' && doc.props.AllowDatasheetView === false) || (d.name === 'AllowDatasheetView' && doc.props.AllowFormView === false))) return err('noViewLeft');

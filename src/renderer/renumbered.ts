@@ -44,11 +44,20 @@ export const isMark = (x: unknown): x is Mark => typeof x === 'object' && x !== 
 /** The number a script's value stands for now: a Mark followed through the renumberings since (null: not known), anything else as it is. */
 export const unmark = (x: unknown): unknown => (isMark(x) ? followNumber(x.table, x.$bm, x.seq) : x);
 
+/** Collisions another program left in a key: the window that shows Compact's end tells the user (App.tsx listens). */
+export const KEY_NOTICES_EVENT = 'bc-key-notices';
+function announceKeyNotices(list: { table: string; field: string; values: string[] }[]): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(KEY_NOTICES_EVENT, { detail: list }));
+}
+
 /** The writes that renumber a record (a key that is the rowid changed) are noted in order (renumbered.ts), for the numbers scripts keep. */
 export function noting(a: BasecraftApi): Pick<BasecraftApi, 'rows' | 'sources' | 'queries'> {
   return {
-    rows: { ...a.rows, update: async (t, id, c, x) => {
-      const r = await a.rows.update(t, id, c, x);
+    rows: { ...a.rows,
+      insert: async (t, v, x) => { const r = await a.rows.insert(t, v, x); if (r.ok && r.keyNotices) announceKeyNotices(r.keyNotices); return r; },
+      update: async (t, id, c, x, e) => {
+      const r = await a.rows.update(t, id, c, x, e);
+      if (r.ok && r.keyNotices) announceKeyNotices(r.keyNotices);
       if (r.ok && typeof id === 'number' && typeof r.rowid === 'number' && r.rowid !== id) noteRenumbered(t, id, r.rowid);
       if (r.ok) r.renumbered?.forEach((e) => noteRenumbered(e.table, e.old, e.to));
       return r;

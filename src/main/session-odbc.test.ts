@@ -101,7 +101,7 @@ describe('ODBC import in the session (C4)', () => {
   it('imports the picked tables, one transaction each, and reports them', async () => {
     const ticks: string[] = [];
     const r = await s.importOdbcTables(req, ['Pays', 'Notes1'], texts, 'x.ps1', async (p) => { ticks.push(`${p.label}:${p.done}/${p.total}`); }, runner);
-    expect(r).toEqual({ ok: true, tables: [{ name: 'Pays', remote: 'Pays', rows: 2, skipped: [] }, { name: 'Notes1', remote: 'Notes', rows: 2, skipped: [] }] });
+    expect(r).toEqual({ ok: true, tables: [{ name: 'Pays', remote: 'Pays', rows: 2, read: 2, refused: 0, changed: 0, errors: 0, skipped: [] }, { name: 'Notes1', remote: 'Notes', rows: 2, read: 2, refused: 0, changed: 0, errors: 0, skipped: [] }] });
     expect(ticks).toContain('Pays:2/2');
     expect(s.listTables().map((x) => x.name).sort()).toEqual(['Notes', 'Notes1', 'Pays']);
     expect((await s.page('Pays', { offset: 0, limit: 10 })).rows).toHaveLength(2);

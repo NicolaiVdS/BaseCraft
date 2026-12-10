@@ -37,6 +37,8 @@ CREATE TABLE "Lignes" (n int, l int, x int, PRIMARY KEY (n, l));
 INSERT INTO "Lignes" VALUES (1, 1, 1), (1, 2, 1), (2, 1, 1);
 CREATE TABLE "Villes" (code varchar(80) PRIMARY KEY, region varchar(80));
 INSERT INTO "Villes" VALUES ('Lyon', 'ARA'), ('LYON', 'Rhône'), ('Paris', 'IDF');
+CREATE TABLE "Tags" (code varchar(20), v varchar(20), PRIMARY KEY (code, v));
+INSERT INTO "Tags" VALUES ('A', 'x'), ('a', 'y'), ('B', 'z'), ('É', 'w');
 CREATE TABLE "Gros" (id bigint GENERATED ALWAYS AS IDENTITY (START 3000000000) PRIMARY KEY, nom varchar(80));
 INSERT INTO "Gros" (nom) VALUES ('Grand');
 CREATE TABLE "Liens" (n serial PRIMARY KEY, g int8 REFERENCES "Gros", note varchar(80));
@@ -113,6 +115,15 @@ describe.skipIf(!liveUrl)('sessions on a PostgreSQL server (live)', () => {
       expect(await s.insert('Commandes', { Client: '99', Montant: '1' })).toEqual({ ok: false, errors: [{ field: 'Client', code: 'notInList' }] });
       expect(await s.insert('Commandes', { Client: '4', Montant: '1' })).toMatchObject({ ok: true, values: [3, 4, '1.00'] });
       expect((await s.lookup('Commandes', 'Client')).rows.map((x) => [x.value, ...x.display])).toEqual([[1, 'Dupont'], [3, 'Durand'], [4, 'Éric'], [2, 'Martin']]);
+    });
+  });
+  it('the values of a multivalued field are read by key on the server: the criteria go to the server, the rows of other keys never come back', async () => {
+    await live(async ({ session }) => {
+      const s = session();
+      const keyed = (...ks: string[][]) => s.pageSource({ kind: 'table', name: 'Tags' }, { offset: 0, limit: 100, count: false, byKey: { fields: ['code', 'v'], keys: ks } });
+      expect((await keyed(['B', 'z'])).rows).toEqual([['B', 'z']]);
+      expect((await keyed(['É', 'w'], ['B', 'z'])).rows.map((r) => r.join('='))).toEqual(['B=z', 'É=w']);   // a superset at most: the pairs are the caller's to keep
+      expect((await keyed()).rows).toEqual([]);
     });
   });
   it('pages and counts on the server, text criteria ignore case', async () => {
@@ -393,8 +404,9 @@ describe.skipIf(!liveUrl)('action queries on the migrated sales base (live, C7 R
     expect(await rows(s, 'Journal')).toEqual([[7, 'x'], [8, 'y']]);
   }), 60_000);
 
-  it('Make-Table on a server source is refused', () => migrated(async (s) => {
-    await expect(s.runAction(sql('SELECT * INTO X FROM Clients'), {}, OPTS)).rejects.toThrow('bc:serverNotSupported|makeTable|postgresql');
+  it('Make-Table from a server source writes a local table (batch 20)', () => migrated(async (s) => {
+    expect(await s.runAction(sql('SELECT * INTO X FROM Clients'), {}, OPTS)).toMatchObject({ ok: true });
+    expect(s.listTables().map((t) => t.name)).toContain('X');
   }), 60_000);
 
   it('actionCount counts on the server', () => migrated(async (s) => {

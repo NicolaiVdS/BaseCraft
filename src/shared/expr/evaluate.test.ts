@@ -19,7 +19,7 @@ const fails = (src: string, code: string, e: EvalEnv = env()) =>
 
 describe('evaluate (brief)', () => {
   it.each([
-    ['1 + 2 * 3', 7], ['-2 ^ 2', -4], ['7 \\ 2', 3], ['7.5 \\ 2', 4 /* 7.5 -> 8 bancaire */], ['8.5 Mod 3', 2 /* 8 Mod 3 */],
+    ['1 + 2 * 3', 7], ['-2 ^ 2', 4 /* a minus against a number is part of it, as the engine reads it */], ['- 2 ^ 2', -4], ['-A ^ 2', null], ['7 \\ 2', 3], ['7.5 \\ 2', 4 /* 7.5 -> 8 bancaire */], ['8.5 Mod 3', 2 /* 8 Mod 3 */],
     ['"a" & Null & 1', 'a1'], ['Null + 1', null], ['"3" + 4', 7], ['"a" + "b"', 'ab'], ['Round(2.5)', 2], ['Round(3.5)', 4], ['Round(1.2345, 2)', 1.23],
     ['IIf(Null, 1, 2)', 2], ['Nz(Null, "x")', 'x'], ['Len("Été")', 3], ['UCase("été")', 'ÉTÉ'], ['Mid("abcdef", 2, 3)', 'bcd'],
     ['InStr("Bonjour", "jour")', 4], ['"abc" = "ABC"', true], ['"é" = "e"', false], ['Null = Null', null],
@@ -42,14 +42,24 @@ describe('evaluate (brief)', () => {
     expect(truthy(str('0,0'), localeInfo('fr-FR'))).toBe(false); expect(truthy(str('1,5'), localeInfo('fr-FR'))).toBe(true);
     expect(() => truthy(str('x'))).toThrow(expect.objectContaining({ code: 'typeMismatch' }));
   });
+
+  // And, Or, Not and IIf read a text as the engine does (measured): "0" is false, any other text, "abc" and "" included, is true
+  it('And Or Not IIf read texts and numbers as the engine', async () => {
+    expect(await ev('Not "a"')).toBe(false); expect(await ev('Not "0"')).toBe(true); expect(await ev('"" Or False')).toBe(true);
+    expect(await ev('"5" And 3')).toBe(true); expect(await ev('0.4 And True')).toBe(true); expect(await ev('Not 0.6')).toBe(false);
+    expect(await ev('IIf("abc", 1, 2)')).toBe(1); expect(await ev('IIf("0", 1, 2)')).toBe(2); expect(await ev('IIf(0.5, 1, 2)')).toBe(2); expect(await ev('IIf(0.6, 1, 2)')).toBe(1);
+    expect(await ev('True Eqv False')).toBe(false); expect(await ev('False Imp Null')).toBe(true); expect(await ev('Null Imp Null')).toBeNull();
+    expect(await ev('A = True', env({ A: num(5) }))).toBe(true); expect(await ev('1 = True')).toBe(true); expect(await ev('False = 1')).toBe(false);
+    expect(await ev('1 < 2 Or 1 / 0 = 1')).toBe(true); expect(await ev('True Or CInt("a")')).toBe(true); await fails('1 / 0 Or True', 'divByZero');
+  });
 });
 
 describe('operators', () => {
   it.each([
-    ['10 / 4', 2.5], ['2 ^ 10', 1024], ['-7 \\ 2', -3], ['-7 Mod 3', -1], ['7 Mod 2.5', 1 /* 7 Mod 2 */], ['0.1 + 0.2 = 0.3', false],
-    ['Null & Null', ''], ['1.5 & ""', '1,5'], ['True & ""', 'True'], ['"1,5" + 1', 2.5], ['Null * 2', null], ['-Null', null],
+    ['10 / 4', 2.5], ['2 ^ 10', 1024], ['-7 \\ 2', -3], ['-7 Mod 3', -1], ['7 Mod 2.5', 1 /* 7 Mod 2 */], ['0.1 + 0.2 = 0.3', true /* a literal with a decimal point is a Decimal: exact */], ['Int(19.99 * 100)', 1999], ['CDbl(19.99) * 100 = 1999', false],
+    ['Null & Null', null], ['Null & "a"', 'a'], ['1.5 & ""', '1,5'], ['True & ""', '-1'], ['"1,5" + 1', 2.5], ['Null * 2', null], ['-Null', null],
     ['#2026-10-21# - #2026-10-01#', 20], ['#2026-10-21# - 1', '2026-10-20 00:00:00'], ['1 + #2026-10-21#', '2026-10-22 00:00:00'],
-    ['#2026-10-21 12:00:00# + 0.25', '2026-10-21 18:00:00'],
+    ['#2026-10-21 12:00:00# + 0.25', 46316.75 /* a Decimal and a date make a number, as the engine does */], ['#2026-10-21 12:00:00# + 1', '2026-10-22 12:00:00'],
     ['"b" > "A"', true], ['"a" < "B"', true], ['"Été" = "été"', true], ['#1899-12-31# = 1', true], ['#2026-10-21# > #2026-10-20#', true],
     ['1 < Null', null], ['5 = "5"', true], ['True = -1', true], ['1 <> 2', true], ['2 >= 2', true], ['3 <= 2', false],
     ['#2026-10-21# = "21/10/2026"', true],
@@ -115,7 +125,7 @@ describe('Like', () => {
     await fails('Len(Replace(String(65535, "a"), "a", String(2000, "b")))', 'overflow');
     await fails('Len(Replace(Replace(String(65535, "a"), "a", String(16, "b")), "b", String(2000, "c")))', 'overflow');
     expect(performance.now() - t0).toBeLessThan(2000);
-    await fails('Space(65536)', 'overflow'); // Space and String keep VBA's 65535
+    expect(await ev('Len(Space(70000))')).toBe(70000); // the engine builds it (VBA's 65535 is not Access's)
     expect(await ev('Len(Left([A], 3))', env({ A: str('x'.repeat(100000)) }))).toBe(3);
   });
   it('Like stops with an overflow past its step budget instead of freezing; the budget grows with the texts', () => {
@@ -148,8 +158,8 @@ describe('Empty (Nz sans valeur de remplacement, A2-R7)', () => {
 
 describe('Between, In, Is Null, fields, subject', () => {
   it.each([
-    ['0 Between 1 And 5', false], ['Null Between 1 And 5', null], ['5 Not Between 1 And 4', true], ['3 Between Null And 5', null], ['5 Between 10 And 1', false /* bornes non permutées (A2-R6) */],
-    ['"b" Between "A" And "C"', true], ['4 In (1, Null)', null], ['1 In (1, Null)', true], ['4 Not In (1, 2)', true],
+    ['0 Between 1 And 5', false], ['Null Between 1 And 5', null], ['5 Not Between 1 And 4', true], ['3 Between Null And 5', null], ['5 Between 10 And 1', true /* the bounds in either order, as Access */], ['5 Between 1 And Null', null],
+    ['"b" Between "A" And "C"', true], ['4 In (1, Null)', false /* a Null in the list is no match */], ['Null In (1, 2)', null], ['1 In (1, Null)', true], ['4 Not In (1, 2)', true],
     ['"X" In ("x", "y")', true], ['[A] Is Not Null', false], ['1 Is Null', false],
   ])('%s', async (src, expected) => expect(await ev(src)).toBe(expected));
 
@@ -170,8 +180,8 @@ describe('Between, In, Is Null, fields, subject', () => {
 });
 
 describe('library', () => {
-  it('has exactly the catalog functions, aggregates aside (evaluated over a group by A3 and A5)', () => {
-    expect(Object.keys(LIBRARY).sort()).toEqual(FUNCTIONS.filter((x) => x.category !== 'aggregate').map((x) => x.name).sort());
+  it('has exactly the catalog functions, aggregates and domain functions aside (evaluated over a group by A3 and A5, or by the data engine, domain.ts)', () => {
+    expect(Object.keys(LIBRARY).sort()).toEqual(FUNCTIONS.filter((x) => x.category !== 'aggregate' && x.category !== 'domain').map((x) => x.name).sort());
   });
 
   it('functions are callable directly (pure on args and env)', async () => {
@@ -194,7 +204,7 @@ describe('library', () => {
     ['IsNumeric("12,5")', true], ['IsNumeric(Null)', false], ['IsNumeric("abc")', false], ['IsNumeric("")', false], ['IsNumeric(True)', true],
     ['IsDate("21/10/2026")', true], ['IsDate(Null)', false], ['IsDate("31/02/2026")', false], ['IsDate(#2026-01-01#)', true], ['IsDate(1)', false],
     ['Len(Null)', null], ['Len("")', 0], ['Len(1.5)', 3],
-    ['Left("abcdef", 2)', 'ab'], ['Left(Null, 2)', null], ['Left("ab", 5)', 'ab'], ['Left("ab", Null)', null],
+    ['Left("abcdef", 2)', 'ab'], ['Left(Null, 2)', null], ['Left("ab", 5)', 'ab'],
     ['Right("abcdef", 2)', 'ef'], ['Right(Null, 2)', null], ['Right("ab", 0)', ''],
     ['Mid("abcdef", 3)', 'cdef'], ['Mid(Null, 1)', null], ['Mid("abc", 5)', ''], ['Mid("abc", 2, 0)', ''],
     ['Trim("  a b  ")', 'a b'], ['Trim(Null)', null], ['Trim("")', ''],
@@ -204,27 +214,27 @@ describe('library', () => {
     ['LCase("ÉTÉ")', 'été'], ['LCase(Null)', null], ['LCase("")', ''],
     ['InStr("Bonjour", "JOUR")', 4], ['InStr(5, "abcabc", "b")', 5], ['InStr("abc", "")', 1], ['InStr("abc", "z")', 0],
     ['InStr(Null, "a")', null], ['InStr("été", "e")', 0], ['InStr(9, "abc", "a")', 0], ['InStr("a.c", ".")', 2],
-    ['Replace("a.b.c", ".", "-")', 'a-b-c'], ['Replace("ABC", "b", "$&")', 'A$&C'], ['Replace(Null, "a", "b")', null], ['Replace("abc", "", "x")', 'abc'],
-    ['Space(3)', '   '], ['Space(Null)', null], ['Space(0)', ''],
-    ['String(3, "ab")', 'aaa'], ['String(2, 65)', 'AA'], ['String(Null, "x")', null], ['String(0, "x")', ''],
+    ['Replace("a.b.c", ".", "-")', 'a-b-c'], ['Replace("ABC", "b", "$&")', 'A$&C'], ['Replace("abc", "", "x")', 'abc'],
+    ['Space(3)', '   '], ['Space(0)', ''],
+    ['String(3, "ab")', 'aaa'], ['String(2, 65)', 'AA'], ['String(2, Null)', null], ['String(0, "x")', ''],
     ['StrComp("a", "B")', -1], ['StrComp("abc", "ABC")', 0], ['StrComp("abc", "ABC", 0)', 1], ['StrComp(Null, "a")', null],
-    ['Format(1.5)', '1,5'], ['Format(Null)', null], ['Format(#2026-10-21#)', '21/10/2026'], ['Format(1.5, "0.00")', '1,50'], ['Format(1234.5, "fixed")', '1234,50'], ['Format(1.5, Null)', null],
-    ['Round(-2.5)', -2], ['Round(Null)', null], ['Round(2.675, 2)', 2.68], ['Round(0.125, 2)', 0.12], ['Round(1.5, Null)', null],
+    ['Format(1.5)', '1,5'], ['Format(Null)', ''], ['Format(#2026-10-21#)', '21/10/2026'], ['Format(1.5, "0.00")', '1,50'], ['Format(1234.5, "fixed")', '1234,50'],
+    ['Round(-2.5)', -2], ['Round(Null)', null], ['Round(2.675, 2)', 2.68], ['Round(0.125, 2)', 0.12], ['Round(1, 40)', 1],
     ['Int(-2.5)', -3], ['Int(2.9)', 2], ['Int(Null)', null], ['Int(#2026-10-21 14:05:00#)', '2026-10-21 00:00:00'],
     ['Fix(-2.5)', -2], ['Fix(2.9)', 2], ['Fix(Null)', null], ['Fix(-0.5)', 0],
     ['Abs(-3)', 3], ['Abs(Null)', null], ['Abs(0)', 0],
     ['Sgn(-3)', -1], ['Sgn(0)', 0], ['Sgn(2)', 1], ['Sgn(Null)', null],
-    ['Sqr(9)', 3], ['Sqr(Null)', null], ['Sqr(0)', 0],
-    ['Val("12abc")', 12], ['Val(" 1 2 3")', 123], ['Val("abc")', 0], ['Val("1.5e2")', 150], ['Val("1,5")', 1], ['Val(Null)', null],
+    ['Sqr(9)', 3], ['Sqr(0)', 0],
+    ['Val("12abc")', 12], ['Val(" 1 2 3")', 123], ['Val("abc")', 0], ['Val("1.5e2")', 150], ['Val("1,5")', 1], ['Val("&H10")', 16], ['Val("1d3")', 1000],
     ['Str(5)', ' 5'], ['Str(-2.5)', '-2.5'], ['Str(0)', ' 0'], ['Str(1.5)', ' 1.5'], ['Str(Null)', null], ['Str("7")', ' 7'], ['Str(True)', '-1'],
-    ['CStr(1.5)', '1,5'], ['CStr(True)', 'True'], ['CStr(Null)', null], ['CStr(#2026-10-21 14:05:00#)', '21/10/2026 14:05:00'],
-    ['CStr(#1899-12-30 14:05:00#)', '14:05:00'], ['CStr(0.1 + 0.2)', '0,30000000000000004'],
-    ['CInt(2.5)', 2], ['CInt("3,5")', 4], ['CInt(Null)', null], ['CInt(-32768)', -32768],
-    ['CLng(2.5)', 2], ['CLng(-3.5)', -4], ['CLng(Null)', null], ['CLng(2147483647)', 2147483647],
-    ['CDbl("1,5")', 1.5], ['CDbl("1.5")', 1.5], ['CDbl(Null)', null], ['CDbl(True)', -1], ['CDbl("1 234,5")', 1234.5],
-    ['CCur(1.23456)', 1.2346], ['CCur(0.00005)', 0], ['CCur(0.00015)', 0.0002], ['CCur(Null)', null],
-    ['CDate("21/10/2026")', '2026-10-21 00:00:00'], ['CDate(1)', '1899-12-31 00:00:00'], ['CDate(Null)', null], ['CDate("14:05")', '1899-12-30 14:05:00'],
-    ['CBool(0)', false], ['CBool("-1")', true], ['CBool(Null)', null], ['CBool(0.5)', true], ['CBool("True")', true], ['CBool("false")', false], ['CBool("Vrai")', true], ['CBool(CStr(True))', true],
+    ['CStr(1.5)', '1,5'], ['CStr(True)', '-1'], ['CStr(#2026-10-21 14:05:00#)', '21/10/2026 14:05:00'],
+    ['CStr(#1899-12-30 14:05:00#)', '14:05:00'], ['CStr(0.1 + 0.2)', '0,3'], ['CStr(1 / 3)', '0,333333333333333'], ['CStr(1 / 30)', '3,33333333333333E-02'], ['CStr(CDbl(1E15))', '1E+15'],
+    ['CInt(2.5)', 2], ['CInt("3,5")', 4], ['CInt(-32768)', -32768],
+    ['CLng(2.5)', 2], ['CLng(-3.5)', -4], ['CLng(2147483647)', 2147483647],
+    ['CDbl("1,5")', 1.5], ['CDbl("(5)")', -5], ['CDbl("5-")', -5], ['CDbl(True)', -1], ['CDbl("1 234,5")', 1234.5],
+    ['CCur(1.23456)', 1.2346], ['CCur(0.00005)', 0], ['CCur(0.00015)', 0.0002],
+    ['CDate("21/10/2026")', '2026-10-21 00:00:00'], ['CDate(1)', '1899-12-31 00:00:00'], ['CDate("5")', '1900-01-04 00:00:00'], ['CDate("3/15/2026")', '2026-03-15 00:00:00'], ['CDate("14:05")', '1899-12-30 14:05:00'],
+    ['CBool(0)', false], ['CBool("-1")', true], ['CBool(0.5)', true], ['CBool("True")', true], ['CBool("false")', false], ['CBool(CStr(True))', true],
     ['IIf("0,0", 1, 2)', 2], ['Not "0,0"', true], ['CStr(#1899-12-30#)', '00:00:00'],
     // NFC : é composé (\u00e9) et e + accent combinant (e\u0301) sont le même texte, comme pour compareText.
     ['InStr("caf\u00e9", "e\u0301")', 4], ['Replace("cafe\u0301", "\u00e9", "e")', 'cafe'], ['"cafe\u0301" Like "caf\u00e9"', true],
@@ -257,8 +267,8 @@ describe('library', () => {
     ['DatePart("yyyy", #2026-10-21#)', 2026], ['DatePart("m", #2026-10-21#)', 10], ['DatePart("h", #2026-10-21 14:05:09#)', 14],
     ['DatePart("n", #2026-10-21 14:05:09#)', 5], ['DatePart("s", #2026-10-21 14:05:09#)', 9], ['DatePart("d", #2026-10-21#)', 21],
     ['DateSerial(2026, 13, 1)', '2027-01-01 00:00:00'], ['DateSerial(2026, 3, 0)', '2026-02-28 00:00:00'],
-    ['DateSerial(26, 1, 1)', '2026-01-01 00:00:00'], ['DateSerial(99, 1, 1)', '1999-01-01 00:00:00'], ['DateSerial(Null, 1, 1)', null],
-    ['TimeSerial(14, 5, 0)', '1899-12-30 14:05:00'], ['TimeSerial(0, 90, 0)', '1899-12-30 01:30:00'], ['TimeSerial(Null, 0, 0)', null],
+    ['DateSerial(26, 1, 1)', '2026-01-01 00:00:00'], ['DateSerial(99, 1, 1)', '1999-01-01 00:00:00'],
+    ['TimeSerial(14, 5, 0)', '1899-12-30 14:05:00'], ['TimeSerial(0, 90, 0)', '1899-12-30 01:30:00'],
   ])('%s', async (src, expected) => {
     const got = await ev(src);
     if (typeof expected === 'number' && !Number.isInteger(expected)) expect(got).toBeCloseTo(expected, 9);
@@ -266,8 +276,8 @@ describe('library', () => {
   });
 
   it.each([
-    ['IIf(1 / 0, 1, 2)', 'divByZero' /* the condition's error is IIf's */], ['IIf(True, 1 / 0, 2)', 'divByZero'], ['Round(1, 2000000000)', 'badArgument'], ['Round(1, 23)', 'badArgument'],
-    ['Space(2000000000)', 'overflow'], ['Space(65536)', 'overflow'], ['String(2000000000, "x")', 'overflow'],
+    ['IIf(1 / 0, 1, 2)', 'divByZero' /* the condition's error is IIf's */], ['IIf(True, 1 / 0, 2)', 'divByZero'], ['Round(CDbl(1.5), 2000000000)', 'badArgument'], ['Round(CDbl(1.5), 28)', 'badArgument'],
+    ['Space(2000000000)', 'overflow'], ['Space(1048577)', 'overflow'], ['String(2000000000, "x")', 'overflow'],
     ['3000000000 Mod 7', 'overflow'], ['3000000000 \\ 2', 'overflow'], ['7 Mod 3000000000', 'overflow'], ['"abc" Like "[z-a]"', 'badArgument'], ['Left("ab", -1)', 'badArgument'], ['Mid("abc", 0)', 'badArgument'],
     ['Mid("abc", 1, -1)', 'badArgument'], ['Space(-1)', 'badArgument'], ['String(2, "")', 'badArgument'], ['Sqr(-1)', 'badArgument'],
     ['Round(1.5, -1)', 'badArgument'], ['InStr(0, "a", "a")', 'badArgument'], ['CInt(40000)', 'overflow'], ['CInt(-32769)', 'overflow'],
@@ -275,6 +285,11 @@ describe('library', () => {
     ['DateAdd("x", 1, Date())', 'badArgument'], ['DateDiff("x", Date(), Date())', 'badArgument'], ['DatePart("x", Date())', 'badArgument'],
     ['DateSerial(10000, 1, 1)', 'overflow'], ['DateAdd("yyyy", 8000, Date())', 'overflow'], ['Year("abc")', 'typeMismatch'],
     ['Left(1, "x")', 'typeMismatch'], ['Str("abc")', 'typeMismatch'],
+    // an argument that cannot be Null: Null is an error there (the engine), a Null in the first argument of a text function is Null
+    ['Left("ab", Null)', 'typeMismatch'], ['Replace(Null, "a", "b")', 'typeMismatch'], ['Space(Null)', 'typeMismatch'], ['String(Null, "x")', 'typeMismatch'],
+    ['Sqr(Null)', 'typeMismatch'], ['Val(Null)', 'typeMismatch'], ['CStr(Null)', 'typeMismatch'], ['CInt(Null)', 'typeMismatch'], ['CLng(Null)', 'typeMismatch'], ['CDbl(Null)', 'typeMismatch'],
+    ['CCur(Null)', 'typeMismatch'], ['CDate(Null)', 'typeMismatch'], ['CBool(Null)', 'typeMismatch'], ['DateSerial(Null, 1, 1)', 'typeMismatch'], ['TimeSerial(Null, 0, 0)', 'typeMismatch'],
+    ['Format(1.5, Null)', 'typeMismatch'], ['Round(1.5, Null)', 'typeMismatch'], ['CDbl("1.5")', 'typeMismatch'], ['CBool("Vrai")', 'typeMismatch'], ['CInt("1.5")', 'typeMismatch'],
   ])('%s fails with %s', async (src, code) => fails(src, code));
 });
 
@@ -320,8 +335,8 @@ describe('stored values', () => {
   it('typed values', () => {
     expect(fromStored(f('C', 'dateTime'), '2026-10-21 00:00:00')).toEqual(date(46316));
     expect(fromStored(f('C', 'yesNo'), 1)).toEqual(bool(true));
-    expect(fromStored(f('C', 'number', { numberSize: 'decimal', scale: 2 }), '1.50')).toEqual(num(1.5));
-    expect(fromStored(f('C', 'currency'), 2.5)).toEqual(num(2.5));
+    expect(fromStored(f('C', 'number', { numberSize: 'decimal', scale: 2 }), '1.50')).toEqual({ t: 'num', v: 1.5, d: '1.5' }); // a Decimal field is exact
+    expect(fromStored(f('C', 'currency'), 2.5)).toEqual(num(2.5, 'cur'));
     expect(fromStored(f('C', 'autoNumber'), 7)).toEqual(num(7));
     expect(fromStored(f('C', 'shortText'), 'x')).toEqual(str('x'));
     // Valeurs mal formées : jamais num(NaN) ; une date sans heure est lue en ISO.
@@ -339,7 +354,7 @@ describe('stored values', () => {
 
   it('conversions into another type', () => {
     expect(toStored(f('C', 'shortText'), num(1.5), fr)).toBe('1,5');
-    expect(toStored(f('C', 'shortText'), bool(true), fr)).toBe('True');
+    expect(toStored(f('C', 'shortText'), bool(true), fr)).toBe('-1'); // a Yes/No is -1 as a text
     expect(toStored(f('C', 'shortText'), date(46316), fr)).toBe('21/10/2026');
     expect(toStored(f('C', 'dateTime'), num(1), fr)).toBe('1899-12-31 00:00:00');
     expect(toStored(f('C', 'number'), bool(true), fr)).toBe(-1);

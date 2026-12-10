@@ -35,7 +35,28 @@ export function autoLayout(tables: string[], existing: RelationsLayout, size: { 
     } while (!free(p));
     taken.push(out[t] = p);
   }
-  return { tables: out };
+  const copies = Object.entries(existing.copies ?? {}).filter(([k]) => Object.hasOwn(out, k));
+  return copies.length ? { tables: out, copies: Object.fromEntries(copies) } : { tables: out };
+}
+
+/** The table a box shows: its own id, or the table a copy of it stands for. */
+export const tableOf = (l: RelationsLayout, box: string): string => (l.copies && Object.hasOwn(l.copies, box) ? l.copies[box]! : box);
+/** The boxes showing `table`, its own first. */
+export const boxesOf = (l: RelationsLayout, table: string): string[] =>
+  Object.keys(l.tables).filter((b) => tableOf(l, b) === table).sort((a, b) => Number(b === table) - Number(a === table));
+/** The id of a new copy of `table` (Access: Employees_1, Employees_2...), none taken by a box or by `names` (tables). */
+export function copyId(l: RelationsLayout, table: string, names: string[]): string {
+  for (let i = 1; ; i++) {
+    const id = `${table}_${i}`;
+    if (!Object.hasOwn(l.tables, id) && !names.some((n) => n.toLowerCase() === id.toLowerCase())) return id;
+  }
+}
+/** The boxes a relation is drawn between: parent's and child's first boxes; a table related to itself needs two boxes (Access draws no
+ *  loop on one: the relation is seen once the table is shown twice), the parent end on its own box. */
+export function relationBoxes(l: RelationsLayout, r: { parentTable: string; childTable: string }): [string, string] | null {
+  const p = boxesOf(l, r.parentTable);
+  if (r.parentTable !== r.childTable) { const c = boxesOf(l, r.childTable); return p.length && c.length ? [p[0]!, c[0]!] : null; }
+  return p.length > 1 ? [p[0]!, p[1]!] : null;
 }
 
 /** Height of field `i` on its box's edge; a field scrolled out of view sticks to the top or bottom of the list. */

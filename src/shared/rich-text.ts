@@ -2,6 +2,7 @@
 // bases received by e-mail, so every read and every write goes through sanitizeRich, an allow-list: a tag outside the list
 // loses its markup (its text stays), an attribute outside the list is dropped, and a style keeps only values of a strict
 // grammar. Pure string code (no DOM): the main process, the report layout and the renderer share it.
+import { trimEndOf } from './trim-end';
 
 /** The tags kept. Everything else is reduced to its text (no `a`, no `img`: no URL ever survives). */
 const TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'strike', 'br', 'div', 'p', 'span', 'font', 'ul', 'ol', 'li', 'blockquote']);
@@ -132,7 +133,7 @@ export function richToPlain(html: string): string {
       if (!t.close) out += !l ? '• ' : l.ordered ? `${++l.n}. ` : '• ';
     } else if (t.tag === 'div' || t.tag === 'p' || t.tag === 'blockquote') newline();
   }
-  return out.replace(/\n+$/, '');
+  return trimEndOf(out, '\n');
 }
 
 /** Whether a text box on a Long Text field shows and edits it as rich text: the box's own Text Format when it says plain or

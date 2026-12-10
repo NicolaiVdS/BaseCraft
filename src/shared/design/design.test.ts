@@ -23,12 +23,12 @@ describe('units', () => {
 
 describe('property catalog', () => {
   const EDITORS = ['text', 'number', 'twips', 'bool', 'enum', 'color', 'expression', 'criteria', 'controlSource', 'recordSource', 'rowSource',
-    'objectName', 'fieldList', 'picture', 'textList', 'event', 'font', 'chart'];
+    'objectName', 'fieldList', 'picture', 'textList', 'event', 'font', 'chart', 'multiValues'];
 
   it('one descriptor per invariant name, with a known tab, editor, target and label in both languages', () => {
     const names = PROPERTY_CATALOG.flatMap((p) => p.appliesTo.map((t) => `${p.name}/${t}`));   // BorderStyle: one for forms, one for controls
     expect(new Set(names).size).toBe(names.length);
-    const targets = ['form', 'report', 'emptyCell', ...SECTION_KINDS, ...CONTROL_KINDS];
+    const targets = ['form', 'report', 'emptyCell', 'page', ...SECTION_KINDS, ...CONTROL_KINDS];
     for (const p of PROPERTY_CATALOG) {
       expect(p.name).toMatch(/^[A-Z][A-Za-z]+$/);
       expect(['format', 'data', 'event', 'other']).toContain(p.tab);
@@ -163,13 +163,13 @@ describe('property catalog', () => {
 });
 
 describe('A4 catalog additions', () => {
-  it('present, events through the event editor, no PageIndex, no Pages default', () => {
+  it('present, events through the event editor, PageIndex only for a page, no Pages default', () => {
     const names = PROPERTY_CATALOG.map((p) => p.name);
     for (const n of ['RecordSelectors', 'Left', 'Top', 'Height', 'Picture', 'SizeMode', 'LineSlant', 'Pages', 'Name', 'TabStop', 'TabIndex',
       'ControlTipText', 'StatusBarText', 'OnOpen', 'OnCurrent', 'OnClick', 'BeforeUpdate', 'AfterUpdate', 'OnChange']) expect(names, n).toContain(n);
     expect(PROPERTY_CATALOG.filter((p) => p.tab === 'event').map((p) => p.editor)).toEqual(expect.arrayContaining(['event']));
-    expect(PROPERTY_CATALOG.filter((p) => p.tab === 'event').every((p) => p.editor === 'event')).toBe(true);
-    expect(names).not.toContain('PageIndex');
+    expect(PROPERTY_CATALOG.filter((p) => p.tab === 'event' && p.name !== 'TimerInterval').every((p) => p.editor === 'event')).toBe(true);   // Timer Interval is a number on the Event tab, as Access
+    expect(PROPERTY_CATALOG.find((p) => p.name === 'PageIndex')!.appliesTo).toEqual(['page']);   // a page's, never a control's (its controls carry it internally)
     expect(PROPERTY_CATALOG.find((p) => p.name === 'Pages')!.default).toBeUndefined();
   });
   it('the events of A4, targets and defaults of the brief (B2 narrows and adds: events.test.ts)', () => {
@@ -189,10 +189,10 @@ describe('A4 catalog additions', () => {
     expect(byName('OnEnter').appliesTo).not.toContain('tabControl');
     expect(byName('OnExit').appliesTo).toEqual(byName('OnEnter').appliesTo);
     expect(byName('OnGotFocus').appliesTo).toEqual(['form', 'textBox', 'checkBox', 'comboBox', 'listBox', 'commandButton', 'toggleButton', 'optionButton']);   // the form's own: when no control can take the focus
-    expect(byName('OnLostFocus').appliesTo).toEqual(byName('OnGotFocus').appliesTo.slice(1));
-    expect(byName('OnKeyDown').appliesTo).toEqual(byName('OnLostFocus').appliesTo);
+    expect(byName('OnLostFocus').appliesTo).toEqual(byName('OnGotFocus').appliesTo);   // the form's own too (the form losing the focus)
+    expect(byName('OnKeyDown').appliesTo).toEqual(expect.arrayContaining(byName('OnLostFocus').appliesTo));   // and the tab control's
     expect(byName('OnNotInList').appliesTo).toEqual(['comboBox']);
-    for (const n of ['OnDirty', 'BeforeDelConfirm', 'AfterDelConfirm']) expect(byName(n).appliesTo, n).toEqual(['form']);
+    for (const n of ['OnDirty', 'BeforeDelConfirm', 'AfterDelConfirm']) expect(byName(n).appliesTo, n).toEqual(n === 'OnDirty' ? ['form', 'textBox', 'comboBox'] : ['form']);
     expect(byName('OnLoad').appliesTo).toEqual(['form', 'report']);
     expect(byName('OnClick').appliesTo).toEqual(expect.arrayContaining(['form', 'commandButton', 'optionGroup', 'checkBox', 'optionButton', 'image', 'tabControl']));
     expect(byName('BeforeUpdate').appliesTo).toContain('optionButton');
@@ -425,8 +425,8 @@ describe('L5 catalog: empty cell', () => {
 });
 
 describe('F3 catalog: picture type', () => {
-  it('PictureType and Picture share form, report, image and commandButton', () => {
-    const t = ['form', 'report', 'image', 'commandButton'];
+  it('PictureType and Picture share form, report, image and commandButton (Picture also the tab control page)', () => {
+    const t = ['form', 'report', 'image', 'commandButton', 'page'];
     const type = PROPERTY_CATALOG.find((d) => d.name === 'PictureType')!;
     expect(type.editor).toBe('enum');
     expect(type.options).toEqual(['embedded', 'shared', 'linked']);

@@ -13,9 +13,11 @@
 //
 // Pure. A blob that is not read to its last byte gives null: nothing is guessed.
 
-/** One rule as Access holds it. `type`: 0 field value, 1 expression, 2 field has focus. `operator` (field value): 0 between,
+/** One rule as Access holds it. `type`: 0 field value, 1 expression, 2 field has focus, 3 data bar (measured with hidden Access: expression 1 and 2
+ *  are the shortest and the longest bar's values, `fore` is the bar's colour, the 17 trailing bytes are u32 1, u32 Show Bar Only (255 or 0), u8 0,
+ *  u32 shortest limit, u32 longest limit; limits 0 automatic, 1 number, 2 percent). `operator` (field value): 0 between,
  *  1 not between, 2 =, 3 <>, 4 >, 5 <, 6 >=, 7 <=. Colours are Access colours (red in the low byte; negative: a system colour). */
-export interface AccessCondition { type: number; operator: number; a: string; b: string; enabled: boolean; bold: boolean; italic: boolean; underline: boolean; fore: number; back: number }
+export interface AccessCondition { type: number; operator: number; a: string; b: string; enabled: boolean; bold: boolean; italic: boolean; underline: boolean; fore: number; back: number; bar?: { showOnly: boolean; shortLimit: number; longLimit: number } }
 
 const MAX_RULES = 50;   // Access's own limit
 const TRAILER = 17;
@@ -25,10 +27,10 @@ const text = (b: Uint8Array, at: number, units: number): string => {
   for (let i = 0; i < units; i++) s += String.fromCharCode(b[at + 2 * i]! | (b[at + 2 * i + 1]! << 8));
   return s;
 };
-/** The fields both layouts share: type and operator at `at`, the flags and the colours at `look`. Null for a type or an operator Access does not have here (a data bar is type 3: its bytes were not measured). */
+/** The fields both layouts share: type and operator at `at`, the flags and the colours at `look`. Null for a type or an operator Access does not have here (the old ConditionalFormat holds no data bar). */
 function rule(v: DataView, at: number, look: number, a: string, b: string): AccessCondition | null {
   const type = v.getUint32(at, true), operator = v.getUint32(at + 4, true);
-  if (type > 2 || operator > 7) return null;
+  if (type > 3 || operator > 7) return null;
   const flag = (i: number) => v.getUint8(look + i) !== 0;
   return { type, operator, a, b, enabled: flag(0), bold: flag(1), italic: flag(2), underline: flag(3), fore: v.getInt32(look + 4, true), back: v.getInt32(look + 8, true) };
 }
@@ -55,6 +57,7 @@ export function readConditions14(b: Uint8Array): AccessCondition[] | null {
     }
     const r = rule(v, head, head + 8, exprs[0]!, exprs[1]!);
     if (!r || at + TRAILER > b.length) return null;
+    if (r.type === 3) r.bar = { showOnly: v.getUint32(at + 4, true) !== 0, shortLimit: v.getUint32(at + 9, true), longLimit: v.getUint32(at + 13, true) };
     out.push(r);
     at += TRAILER;
   }
@@ -78,7 +81,7 @@ export function readConditions(b: Uint8Array): AccessCondition[] | null {
     const at = 12 + 28 * i;
     const a = expr(v.getUint32(at + 8, true)), bb = expr(v.getUint32(at + 12, true));
     const r = a === null || bb === null ? null : rule(v, at, at + 16, a, bb);
-    if (!r) return null;
+    if (!r || r.type === 3) return null;   // a data bar is only in ConditionalFormat14
     out.push(r);
   }
   return out;

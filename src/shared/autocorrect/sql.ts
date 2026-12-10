@@ -66,6 +66,13 @@ function columnNames(sel: SelectQuery, bs: BoundSelect, refs: Map<Expr, Resolved
     return aliased.has(c.expr) || x?.kind !== 'column' || x.depth !== 0 ? undefined : { s: x.src, f: renamedColumn(x.src, x.field, r) ?? x.field };
   });
   return plan.map((p, i) => {
+    // `T.Field.Value` is named as written: its qualifier follows a renamed table
+    const c = bs.columns[i]!, x = refs.get(c.expr);
+    if (c.hidden) return c.name;   // a key a multivalued column is read by: named by nothing a query can write
+    if (!aliased.has(c.expr) && x?.kind === 'column' && x.multi?.value && c.expr.k === 'id') {
+      const t = c.expr.table, own = t !== undefined && sameName(t, x.src.alias) && x.src.kind !== 'derived' && unaliased.has(x.src);
+      return `${t === undefined ? '' : `${own ? renamedName(r, x.src.kind as Kind, x.src.alias) ?? t : t}.`}${x.field}.Value`;
+    }
     if (!p) return bs.columns[i]!.name;
     const clash = plan.some((o, j) => j !== i && o && (o.s !== p.s || j < i) && sameName(o.f, p.f));
     const alias = (p.s.kind !== 'derived' && unaliased.has(p.s) && renamedName(r, p.s.kind, p.s.alias)) || p.s.alias;
@@ -155,7 +162,7 @@ function rewrite(q: Query, catalog: QueryCatalog, r: Renames, self?: string): Ma
     return [...outer, level];
   };
   // the binder's resolution (bind.ts `resolve`) replayed on the names as they will be
-  const fieldsOf = (s: BoundSource): string[] => (s.design?.fields ?? s.inner!.columns).map((c) => renamedColumn(s, c.name, r) ?? c.name);
+  const fieldsOf = (s: BoundSource): string[] => [...(s.design?.fields ?? s.inner!.columns).map((c) => renamedColumn(s, c.name, r) ?? c.name), ...(s.multi ?? []).map((m) => m.field)];   // a multivalued field is a name of its table too
   /** What an unqualified `name` will read: the one source of the nearest level that has it, null (ambiguous), undefined (none). */
   const reads = (levels: BoundSource[][], name: string): BoundSource | null | undefined => {
     for (const level of [...levels].reverse()) {

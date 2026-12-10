@@ -9,7 +9,12 @@ import { i18n } from '../i18n';
 export type ItemPath = number[];
 /** data (T2): a table's data macro, for this event ('named': a named one) - only the data actions are offered, [Old].[Field] is read; null: a UI macro. */
 export type DataScope = DataEvent | 'named' | null;
-export interface MacroEditState { def: MacroDef; selected: ItemPath | null; collapsed: Set<string>; dirty: boolean; showAll: boolean; catalog: boolean; data: DataScope }
+export interface MacroEditState {
+  def: MacroDef; selected: ItemPath | null; collapsed: Set<string>; dirty: boolean; showAll: boolean; catalog: boolean; data: DataScope;
+  /** macros-04: the definitions before and after this one (undo, redo), and the one last saved (the macro is clean again when undo gets back to it). */
+  past: MacroDef[]; future: MacroDef[]; saved: MacroDef;
+}
+export const MAX_HISTORY = 200;
 export type MacroEditAction =
   | { type: 'add'; at: ItemPath; item: MacroItem }
   | { type: 'remove'; path: ItemPath } | { type: 'move'; path: ItemPath; dir: -1 | 1 }
@@ -18,10 +23,15 @@ export type MacroEditAction =
   | { type: 'addElseIf'; path: ItemPath } | { type: 'addElse'; path: ItemPath }
   | { type: 'setText'; path: ItemPath; text: string }
   | { type: 'select'; path: ItemPath | null } | { type: 'collapse'; path: ItemPath; on: boolean } | { type: 'collapseAll'; on: boolean }
-  | { type: 'toggleCatalog' } | { type: 'toggleShowAll' } | { type: 'saved' };
+  | { type: 'toggleCatalog' } | { type: 'toggleShowAll' }
+  | { type: 'undo' } | { type: 'redo' }
+  | { type: 'duplicate'; path: ItemPath }
+  | { type: 'paste'; at: ItemPath; items: MacroItem[] }   // the blocks of the clipboard, after `at` (an item) or at the end of the branch `at` names
+  | { type: 'moveTo'; from: ItemPath; to: ItemPath }   // a drag: the item goes before the item at `to` (or to the end of the list when `to` is past it)
+  | { type: 'saved'; def: MacroDef };   // saved: the definition that was written
 
 export const pathKey = (p: ItemPath): string => (p.length ? p.join('.') : 'root');
-export const initialEdit = (def: MacroDef, data: DataScope = null): MacroEditState => ({ def, selected: null, collapsed: new Set(), dirty: false, showAll: false, catalog: false, data });
+export const initialEdit = (def: MacroDef, data: DataScope = null): MacroEditState => ({ def, selected: null, collapsed: new Set(), dirty: false, showAll: false, catalog: false, data, past: [], future: [], saved: def });
 
 /** The actions « Ajouter une nouvelle action » and the Action Catalog offer, by label: the unsafe ones only with Show All Actions
  *  (Access). Whether the base's content is enabled does not change the list: a disabled base refuses unsafe actions when they run. */
@@ -40,8 +50,12 @@ function listAt(items: MacroItem[], lp: ItemPath): MacroItem[] | undefined {
     const list = lp[1] === -1 ? it.else : it.branches[lp[1]]?.items;
     return list && listAt(list, lp.slice(2));
   }
+  if (it.k === 'action' && it.items) return listAt(it.items, lp.slice(1));   // a data macro's block
   return it.k === 'group' || it.k === 'submacro' ? listAt(it.items, lp.slice(1)) : undefined;
 }
+
+/** The item at `path` (not a branch), or undefined. */
+export const itemAt = (items: MacroItem[], path: ItemPath): MacroItem | undefined => (branchOf(items, path) ? undefined : listAt(items, path.slice(0, -1))?.[path.at(-1)!]);
 
 /** `items` with the list at `lp` replaced by fn(list); the same array when there is no such list. */
 function mapList(items: MacroItem[], lp: ItemPath, fn: (l: MacroItem[]) => MacroItem[]): MacroItem[] {
@@ -53,6 +67,7 @@ function mapList(items: MacroItem[], lp: ItemPath, fn: (l: MacroItem[]) => Macro
     if (b === -1) { if (!it.else) return items; next = { ...it, else: mapList(it.else, r2, fn) }; }
     else { if (!it.branches[b]) return items; next = { ...it, branches: it.branches.map((x, j) => (j === b ? { ...x, items: mapList(x.items, r2, fn) } : x)) }; }
   } else if (it?.k === 'group' || it?.k === 'submacro') next = { ...it, items: mapList(it.items, rest, fn) };
+  else if (it?.k === 'action' && it.items) next = { ...it, items: mapList(it.items, rest, fn) };
   else return items;
   return items.map((x, j) => (j === i ? next : x));
 }
@@ -81,15 +96,24 @@ function keys(items: MacroItem[], prefix: ItemPath, out: string[]): string[] {
     const p = [...prefix, i];
     out.push(pathKey(p));
     if (it.k === 'group' || it.k === 'submacro') keys(it.items, p, out);
+    else if (it.k === 'action' && it.items) keys(it.items, p, out);
     else if (it.k === 'if') { it.branches.forEach((b, j) => keys(b.items, [...p, j], out)); if (it.else) keys(it.else, [...p, -1], out); }
   });
   return out;
 }
 
+/** A submacro name not taken yet: `name`, else `name2`, `name3`… */
+function freeName(items: MacroItem[], name: string): string {
+  const taken = (n: string) => items.some((x) => x.k === 'submacro' && x.name.toLowerCase() === n.toLowerCase());
+  let n = name, i = 1;
+  while (taken(n)) n = `${name}${++i}`;
+  return n;
+}
+
 export function macroEdit(s: MacroEditState, a: MacroEditAction): MacroEditState {
   // ponytail: collapsed blocks are keyed by path, so a change of structure expands them all; key by item identity if users mind
   const edit = (items: MacroItem[], selected = s.selected, structural = false): MacroEditState =>
-    items === s.def.items ? s : { ...s, def: { ...s.def, items }, selected, dirty: true, ...(structural ? { collapsed: new Set<string>() } : {}) };
+    items === s.def.items ? s : { ...s, def: { ...s.def, items }, selected, dirty: true, past: [...s.past, s.def].slice(-MAX_HISTORY), future: [], ...(structural ? { collapsed: new Set<string>() } : {}) };
   const items = s.def.items;
   switch (a.type) {
     case 'add': {
@@ -146,6 +170,53 @@ export function macroEdit(s: MacroEditState, a: MacroEditAction): MacroEditState
     case 'collapseAll': return { ...s, collapsed: new Set(a.on ? keys(items, [], []) : []) };
     case 'toggleCatalog': return { ...s, catalog: !s.catalog };
     case 'toggleShowAll': return { ...s, showAll: !s.showAll };
-    case 'saved': return { ...s, dirty: false };
+    case 'saved': return { ...s, saved: a.def, dirty: a.def !== s.def };   // changed while it was being written: still to be saved
+    case 'undo': case 'redo': {
+      const from = a.type === 'undo' ? s.past : s.future, to = a.type === 'undo' ? s.future : s.past;
+      if (!from.length) return s;
+      const def = from[from.length - 1]!, other = [...to, s.def].slice(-MAX_HISTORY);
+      return { ...s, def, selected: null, collapsed: new Set(), dirty: def !== s.saved, ...(a.type === 'undo' ? { past: from.slice(0, -1), future: other } : { future: from.slice(0, -1), past: other }) };
+    }
+    case 'duplicate': {
+      const lp = a.path.slice(0, -1), i = a.path.at(-1)!, it = listAt(items, lp)?.[i];
+      if (!it || branchOf(items, a.path)) return s;
+      const copy = structuredClone(it);
+      if (copy.k === 'submacro') copy.name = freeName(items, copy.name);
+      return edit(mapList(items, lp, (l) => [...l.slice(0, i + 1), copy, ...l.slice(i + 1)]), [...lp, i + 1], true);
+    }
+    case 'paste': {
+      if (!a.items.length) return s;
+      const subs = a.items.filter((x) => x.k === 'submacro').map((x) => (x.k === 'submacro' ? { ...x, name: freeName(items, x.name) } : x));
+      const body = a.items.filter((x) => x.k !== 'submacro');
+      let next = items, selected: ItemPath | null = s.selected;
+      if (body.length) {
+        const br = branchOf(items, a.at);
+        const lp = br ? a.at : a.at.slice(0, -1), list = listAt(items, lp);
+        if (!list) return s;
+        let at = br ? list.length : Math.min(a.at.at(-1)! + 1, list.length);
+        if (!lp.length) { const firstSub = list.findIndex((x) => x.k === 'submacro'); if (firstSub >= 0) at = Math.min(at, firstSub); }
+        next = mapList(next, lp, (l) => [...l.slice(0, at), ...body, ...l.slice(at)]);
+        selected = [...lp, at + body.length - 1];
+      }
+      if (subs.length) { next = [...next, ...subs]; selected = [next.length - 1]; }
+      return edit(next, selected, true);
+    }
+    case 'moveTo': {
+      const fl = a.from.slice(0, -1), fi = a.from.at(-1)!, it = listAt(items, fl)?.[fi];
+      if (!it || branchOf(items, a.from)) return s;
+      let to = [...a.to];
+      const tl = to.slice(0, -1);
+      if (tl.length >= a.from.length && a.from.every((x, k) => tl[k] === x)) return s;   // into itself
+      if (it.k === 'submacro' && tl.length) return s;   // submacros stay at the top level
+      // the removal shifts the later indices of the same list on the way to the target
+      if (fl.length <= tl.length && fl.every((x, k) => tl[k] === x) && fi < to[fl.length]!) to = to.map((x, k) => (k === fl.length ? x - 1 : x));
+      const without = mapList(items, fl, (l) => l.filter((_, j) => j !== fi));
+      const dl = to.slice(0, -1), list = listAt(without, dl);
+      if (!list) return s;
+      let at = Math.max(0, Math.min(to.at(-1)!, list.length));
+      if (it.k === 'submacro') { if (dl.length) return s; at = Math.max(at, list.findIndex((x) => x.k === 'submacro') < 0 ? list.length : list.findIndex((x) => x.k === 'submacro')); }
+      else if (!dl.length) { const firstSub = list.findIndex((x) => x.k === 'submacro'); if (firstSub >= 0) at = Math.min(at, firstSub); }
+      return edit(mapList(without, dl, (l) => [...l.slice(0, at), it, ...l.slice(at)]), [...dl, at], true);
+    }
   }
 }

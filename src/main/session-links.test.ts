@@ -39,12 +39,17 @@ const tablesOf = (p: string) => {
   const db = new DatabaseSync(p, { readOnly: true });
   try { return (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all() as { name: string }[]).map((r) => r.name); } finally { db.close(); }
 };
+/** `fill` in ONE transaction: one commit, so one journal file and one disk sync a file instead of one a statement. On a busy machine each can take seconds
+ *  (measured: 16 s for the four statements of plain.sqlite, 10 s for a front end), and this hook, run before each of 61 tests, passed its 60 s. */
+const once = (db: DatabaseSync, fill: () => void): void => { db.exec('BEGIN'); fill(); db.exec('COMMIT'); };
 function frontEnd(p: string, local: boolean): void {
   createBaseFile(p, '0.0.0');
   const db = openBaseFile(p, 'write', '0.0.0').db;
-  if (local) createTable(db, t('Notes', [f('N°', 'autoNumber'), f('Texte', 'shortText')]));
-  addLinks(db, p, 'basecraft', data, ['Clients', 'Commandes']);
-  addLinks(db, p, 'sqlite', plain, ['T', 'W']);
+  once(db, () => {
+    if (local) createTable(db, t('Notes', [f('N°', 'autoNumber'), f('Texte', 'shortText')]));
+    addLinks(db, p, 'basecraft', data, ['Clients', 'Commandes']);
+    addLinks(db, p, 'sqlite', plain, ['T', 'W']);
+  });
   db.close();
 }
 
@@ -56,12 +61,12 @@ beforeEach(() => {
   plain = join(dir, 'plain.sqlite');
   createBaseFile(data, '0.0.0');
   const d = openBaseFile(data, 'write', '0.0.0').db;
-  seedSales(d);
-  seedSalesRelation(d);
+  once(d, () => seedSales(d));
+  seedSalesRelation(d);   // a relation rebuilds the child table: it refuses to run inside a transaction
   d.close();
   const p = new DatabaseSync(plain);
-  p.exec(`CREATE TABLE T (id INTEGER PRIMARY KEY, n INTEGER); CREATE TABLE W (k TEXT PRIMARY KEY) WITHOUT ROWID; CREATE VIEW V AS SELECT 1;
-    INSERT INTO T VALUES (1, 'abc')`);
+  once(p, () => p.exec(`CREATE TABLE T (id INTEGER PRIMARY KEY, n INTEGER); CREATE TABLE W (k TEXT PRIMARY KEY) WITHOUT ROWID; CREATE VIEW V AS SELECT 1;
+    INSERT INTO T VALUES (1, 'abc')`));
   p.close();
   frontEnd(fe, true);
   frontEnd(fe2, false);
@@ -73,6 +78,35 @@ afterEach(() => {
 });
 
 describe('linked tables in the session (C1 Task 3)', () => {
+  it('the first export of a linked table opens its source: that is no change by another user; a commit of somebody else is', async () => {
+    const spec = { delimiter: ';', qualifier: '"', hasHeader: false, encoding: 'utf8' } as never;
+    const texts = { yes: 'Oui', no: 'Non' };
+    const src = { ref: { kind: 'table', name: 'Clients' } } as never;
+    const a = await s.exportText(src, spec, join(dir, 'first.csv'), texts);
+    expect(a).toMatchObject({ ok: true });
+    expect(a.ok && a.warnings.changed).toBeUndefined();
+    const other = new DatabaseSync(data);
+    const b = await s.exportText(src, spec, join(dir, 'second.csv'), texts, async () => { other.prepare("UPDATE Clients SET Ville = 'Brest' WHERE rowid = 1").run(); });
+    other.close();
+    expect(b).toMatchObject({ ok: true, warnings: { changed: true } });
+  });
+  it('a linked table already open: an export with no write gives no message; the sequence of the views moves once on a write of this session, never on a layout', async () => {
+    const spec = { delimiter: ';', qualifier: '"', hasHeader: false, encoding: 'utf8' } as never;
+    const texts = { yes: 'Oui', no: 'Non' };
+    const src = { ref: { kind: 'table', name: 'Clients' } } as never;
+    await s.page('Clients', { offset: 0, limit: 10 }); // the link is open
+    const quiet = await s.exportText(src, spec, join(dir, 'quiet.csv'), texts);
+    expect(quiet.ok && quiet.warnings.changed).toBeUndefined();
+    const at = s.dataSequence();
+    await s.page('Clients', { offset: 0, limit: 10 });
+    s.saveColumnWidths('Notes', { Nom: 1500 });
+    expect(s.dataSequence()).toBe(at); // a read and a layout move nothing
+    expect(await s.update('Clients', 3, { Ville: 'Lyon' })).toMatchObject({ ok: true });
+    const after = s.dataSequence();
+    expect(after).not.toBe(at); // the write into the link refreshes the other views...
+    await s.page('Clients', { offset: 0, limit: 10 });
+    expect(s.dataSequence()).toBe(after); // ...once
+  });
   it('a linked .basecraft is read and written through its own rules', async () => {
     expect(s.listTables().map((x) => [x.name, x.link?.kind])).toEqual([['Clients', 'basecraft'], ['Commandes', 'basecraft'], ['Notes', undefined], ['T', 'sqlite'], ['W', 'sqlite']]);
     expect(s.listTables().find((x) => x.name === 'T')!.link).toEqual({ kind: 'sqlite', path: plain });
@@ -139,6 +173,17 @@ describe('linked tables in the session (C1 Task 3)', () => {
     w.close();
     expect(await s.update('B', 1, { n: '3' }, again)).toMatchObject({ ok: false, conflict: 'changed', current: [1, 2, new Uint8Array([1, 3])] });
     expect(readBack(blobs, 'SELECT n FROM B')).toBe(2);
+  });
+
+  it('a record of a linked table that is gone (a macro or another workstation deleted it): an update answers the deleted conflict, with or without the expected values', async () => {
+    const gone = join(dir, 'gone.sqlite');
+    const b = new DatabaseSync(gone);
+    b.exec(`CREATE TABLE G (id INTEGER PRIMARY KEY, n INTEGER); INSERT INTO G VALUES (1, 1), (2, 2)`);
+    expect(s.createLinks(gone, own(['G']))).toMatchObject({ ok: true });
+    b.exec(`DELETE FROM G WHERE id = 1`);
+    b.close();
+    expect(await s.update('G', 1, { n: '9' })).toMatchObject({ ok: false, conflict: 'deleted' });
+    expect(await s.update('G', 1, { n: '9' }, { id: 1, n: 1 })).toMatchObject({ ok: false, conflict: 'deleted' });
   });
 
   it('a missing data file fails its links only', async () => { // R3, Review Focus 1
@@ -234,7 +279,7 @@ describe('linked tables in the session (C1 Task 3)', () => {
   });
 
   it('a read-only front-end takes no data file lock', async () => {
-    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: 1, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
+    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: process.pid, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
     s.close();
     const r = open(fe, { sessionId: 'b' });
     expect(r.state.readOnly).toBe(true);
@@ -248,7 +293,7 @@ describe('linked tables in the session (C1 Task 3)', () => {
   it('a front-end that loses its lock closes its links (their locks released)', async () => {
     await s.page('Clients', { offset: 0, limit: 1 });
     expect(existsSync(`${data}.lock`)).toBe(true);
-    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: 1, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
+    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: process.pid, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
     s.tick();
     expect(s.state).toMatchObject({ readOnly: true, readOnlyReason: 'lockLost' });
     expect(s.state.linkedLocks).toBeUndefined();
@@ -298,7 +343,7 @@ describe('queries over linked tables (C1 Task 4, R10)', () => {
   });
 
   it('an action over a link on a read-only front-end is refused readOnly', async () => {
-    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: 1, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
+    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: process.pid, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
     s.close();
     const r = open(fe, { sessionId: 'b' });
     expect(r.state.readOnly).toBe(true);
@@ -315,51 +360,45 @@ describe('queries over linked tables (C1 Task 4, R10)', () => {
     expect((await s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Clients' })).updatable).toBe(true);
   });
 
-  it('a mixed query cannot be saved', () => {
-    expect(() => s.saveObject('query', 'QX', def('SELECT * FROM Notes, Clients'), null)).toThrow(/\|mixedSources\|Clients$/);
-    expect(s.listObjects('query')).toEqual([]);
+  it('a query over a local and a linked table is saved and runs (batch 20)', async () => {
+    expect(s.saveObject('query', 'QX', def('SELECT * FROM Notes, Clients'), null)).toEqual({ ok: true });
+    expect((await s.pageSource({ kind: 'query', name: 'QX' }, { offset: 0, limit: 5 })).rows).toEqual([]);   // Notes is empty
+    expect((await s.pageSource({ kind: 'sql', sql: 'SELECT * FROM Notes, Clients' }, { offset: 0, limit: 5 })).total).toBe(0);
   });
 
-  it('a form source in SQL mixing sources is refused', async () => {
-    await expect(s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Notes, Clients' })).rejects.toThrow(/\|mixedSources\|Clients$/);
-    await expect(s.pageSource({ kind: 'sql', sql: 'SELECT * FROM Notes, Clients' }, { offset: 0, limit: 5 })).rejects.toThrow(/\|mixedSources\|Clients$/);
-  });
-
-  it('a combo box Row Source joining both is refused', async () => {
+  it('a form source or a combo box Row Source over both reads (batch 20)', async () => {
+    await s.insert('Notes', { Texte: 'Dupont' });
     const sql = 'SELECT Nom, Texte FROM Clients INNER JOIN Notes ON Clients.Nom = Notes.Texte';
-    await expect(s.describeSource({ kind: 'sql', sql })).rejects.toThrow(/\|mixedSources\|Notes$/);
-    await expect(s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 5 })).rejects.toThrow(/\|mixedSources\|Notes$/);
+    expect((await s.describeSource({ kind: 'sql', sql })).updatable).toBe(false);
+    expect((await s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 5 })).rows).toEqual([['Dupont', 'Dupont']]);
   });
 
-  it('a local query using a saved query over links is refused', async () => {
+  it('a local query using a saved query over links, a subquery, a UNION (batch 20)', async () => {
+    await s.insert('Notes', { Texte: 'Dupont' });
     expect(s.saveObject('query', 'QLies', def('SELECT Nom FROM Clients;'), null)).toEqual({ ok: true });
-    const sql = 'SELECT Texte FROM Notes INNER JOIN QLies ON Notes.Texte = QLies.Nom';
-    await expect(s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 5 })).rejects.toThrow(/\|mixedSources\|QLies$/);
-    expect(() => s.saveObject('query', 'QY', def(sql), null)).toThrow(/\|mixedSources\|QLies$/);
-    await expect(s.pageSource({ kind: 'sql', sql: 'SELECT Texte FROM Notes WHERE Texte IN (SELECT Nom FROM Clients)' }, { offset: 0, limit: 5 }))
-      .rejects.toThrow(/\|mixedSources\|Clients$/);
-    await expect(s.pageSource({ kind: 'sql', sql: 'SELECT Texte FROM Notes UNION SELECT Nom FROM Clients' }, { offset: 0, limit: 5 })).rejects.toThrow(/\|mixedSources\|Clients$/);
+    const page = async (sql: string) => (await s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 })).rows;
+    expect(await page('SELECT Texte FROM Notes INNER JOIN QLies ON Notes.Texte = QLies.Nom')).toEqual([['Dupont']]);
+    expect(await page('SELECT Texte FROM Notes WHERE Texte IN (SELECT Nom FROM Clients)')).toEqual([['Dupont']]);
+    expect(await page('SELECT Texte FROM Notes UNION SELECT Nom FROM Clients ORDER BY 1')).toHaveLength(4);
   });
 
-  it('mixed or make-table action queries write nothing (PF4)', async () => {
+  it('action queries across the two sources write where their target is (batch 20)', async () => {
     s.setContentEnabled(s.activeContent().fingerprint);
-    const before = readFileSync(data);
-    await expect(run('INSERT INTO Notes (Texte) SELECT Nom FROM Clients')).rejects.toThrow(/\|mixedSources\|Clients$/);
-    await expect(run('INSERT INTO Clients (Nom) SELECT Texte FROM Notes')).rejects.toThrow(/\|mixedSources\|Notes$/);
-    await expect(run('SELECT Nom INTO Copie FROM Clients')).rejects.toThrow(/\|mixedSources\|Copie$/);
-    await expect(s.actionCount({ kind: 'sql', sql: 'SELECT Nom INTO Copie FROM Clients' }, {})).rejects.toThrow(/\|mixedSources\|Copie$/);
-    expect(await notes()).toBe(0);
-    expect(s.listTables().map((x) => x.name)).not.toContain('Copie');
-    expect(tablesOf(data)).not.toContain('Copie');
-    expect(readFileSync(data)).toEqual(before);
+    await s.insert('Notes', { Texte: 'Neuf' });
+    expect(await run('INSERT INTO Clients (Nom) SELECT Texte FROM Notes')).toEqual({ ok: true, count: 1 });
+    expect(readBack(data, `SELECT count(*) FROM Clients WHERE Nom = 'Neuf'`)).toBe(1);
+    expect(await run('INSERT INTO Notes (Texte) SELECT Nom FROM Clients')).toEqual({ ok: true, count: 5 });
+    expect(await notes()).toBe(6);
+    expect(await run('SELECT Nom INTO Copie FROM Clients')).toEqual({ ok: true, count: 5 });
+    expect(s.listTables().map((x) => x.name)).toContain('Copie');
+    expect(tablesOf(data)).not.toContain('Copie');   // a Make-Table writes in the front-end
   });
 
-  it('a crosstab over links runs on the data file; a mixed one is refused', async () => {
+  it('a crosstab over links runs on the data file, a mixed one too', async () => {
     const x = 'TRANSFORM Sum(Montant) SELECT Client FROM Commandes GROUP BY Client PIVOT Month(Le)';
     expect((await s.describeSource({ kind: 'sql', sql: x })).fields.map((fd) => fd.name)).toEqual(['Client', '9', '10']);
     expect((await s.pageSource({ kind: 'sql', sql: x }, { offset: 0, limit: 10 })).rows).toHaveLength(3);
-    await expect(s.describeSource({ kind: 'sql', sql: 'TRANSFORM Count(*) SELECT Texte FROM Notes, Commandes GROUP BY Texte PIVOT Client' }))
-      .rejects.toThrow(/\|mixedSources\|Commandes$/);
+    expect((await s.describeSource({ kind: 'sql', sql: 'TRANSFORM Count(*) SELECT Texte FROM Notes, Commandes GROUP BY Texte PIVOT Client' })).fields.map((fd) => fd.name)).toEqual(['Texte']);
   });
 
   it('a linked table without a real rowid reads, read-only (R7)', async () => {
@@ -507,7 +546,7 @@ describe('link operations (C1 Task 5)', () => {
   });
 
   it('a read-only front-end lists and refreshes its links but changes none', async () => {
-    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: 1, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
+    writeFileSync(`${fe}.lock`, JSON.stringify({ user: 'u', host: os.hostname(), pid: process.pid, sessionId: 'z', heartbeatAt: new Date(0).toISOString() }));
     s.close();
     const r = open(fe, { sessionId: 'b' });
     expect(r.listLinks().map((l) => l.state)).toEqual(['readOnly', 'readOnly', 'readOnly', 'readOnly']);
@@ -707,7 +746,8 @@ describe('a file link under another name (0.9.1)', () => {
     const sql = 'SELECT Clients1.Nom, Commandes.Montant FROM Clients1 INNER JOIN Commandes ON Clients1.[N°] = Commandes.Client';
     expect((await r.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 })).rows.length).toBeGreaterThan(0);
     expect((await r.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients' }, { offset: 0, limit: 5 })).rows).toHaveLength(0); // the local one
-    await expect(r.pageSource({ kind: 'sql', sql: 'SELECT * FROM Clients, Clients1' }, { offset: 0, limit: 5 })).rejects.toThrow('|mixedSources|');
+    // the local Clients and the link (the file's Clients): two tables of one name in two sources
+    expect((await r.pageSource({ kind: 'sql', sql: 'SELECT Clients1.Nom FROM Clients, Clients1' }, { offset: 0, limit: 5 })).rows).toEqual([]);
     // a relation the file holds between two linked tables
     expect(r.listRelations().filter((x) => x.linked).map((x) => [x.parentTable, x.childTable])).toEqual([['Clients1', 'Commandes']]);
   });
@@ -809,5 +849,26 @@ describe('a file link under another name (0.9.1)', () => {
     const k = new DatabaseSync(data);
     k.exec('SELECT 1'); k.close();
     expect(r.cascadeChildren('Clients1').every((c) => c.table !== 'Commandes')).toBe(true);
+  });
+});
+
+describe('a script transaction and a linked file (python-09)', () => {
+  it('the linked data file joins it, with the same levels: committed and rolled back together', async () => {
+    const clients = () => readBack(data, 'SELECT count(*) FROM Clients');
+    const before = clients();
+    s.scriptTransaction('begin');
+    await s.insert('Notes', { Texte: 'a' });
+    await s.insert('Clients', { Nom: 'In the transaction' });
+    s.scriptTransaction('begin');
+    await s.insert('Clients', { Nom: 'Inner' });
+    s.scriptTransaction('rollback');                       // the inner level only
+    expect(await s.count('Clients')).toBe(Number(before) + 1);
+    s.scriptTransaction('rollback');
+    expect(clients()).toBe(before);
+    expect(await s.count('Notes')).toBe(0);
+    s.scriptTransaction('begin');
+    await s.insert('Clients', { Nom: 'Kept' });
+    s.scriptTransaction('commit');
+    expect(clients()).toBe(Number(before) + 1);
   });
 });

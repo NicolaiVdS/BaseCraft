@@ -44,6 +44,12 @@ describe('vbaAsPython', () => {
     expect(vbaAsPython('M', 'Sub A()\r\n\r\nEnd Sub\r\n')).toBe(
       '# VBA module "M" imported from Access. Not converted: rewrite it in Python.\n# Sub A()\n#\n# End Sub');
   });
+  it('a name with a line end stays in the header: every line of the module is a comment', () => {
+    for (const name of ['M\rx = 1\r#', 'M\nx = 1\n#', 'M\v\f\u0085x = 1\0']) {
+      expect(vbaAsPython(name, 'Sub A()').split('\n')).toHaveLength(2);
+      expect(vbaAsPython(name, 'Sub A()').split('\n').every((l) => l.startsWith('#'))).toBe(true);
+    }
+  });
 });
 
 describe('pythonModuleName', () => {

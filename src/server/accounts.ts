@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { foldName } from '../shared/field-types';
+import { replaceFile } from '../main/replace-file';
 
 export interface UserRecord { name: string; hash?: string; roles: string[]; disabled?: boolean }
 export const MIN_PASSWORD = 10;
@@ -86,7 +87,7 @@ export class Accounts {
   private write(users: UserRecord[]): void {
     const tmp = `${this.file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify({ version: 1, users }, null, 2), { mode: 0o600 });
-    fs.renameSync(tmp, this.file);
+    replaceFile(tmp, this.file);
     this.cache = null;
   }
   /** For a change: the file as it is, or none yet; one that does not read is never overwritten. */

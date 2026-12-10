@@ -32,6 +32,21 @@ const rect = (s: DesignerState, name: string) => controlRect(findControl(s.doc, 
 const lefts = (s: DesignerState, ...n: string[]) => n.map((x) => rect(s, x).left);
 const tops = (s: DesignerState, ...n: string[]) => n.map((x) => rect(s, x).top);
 
+describe('hidden sections (M14)', () => {
+  const hiddenFooter = (): DesignDoc => { const d = fixture(); d.sections[2] = { ...d.sections[2], props: { Visible: false } }; return d; };
+  it('a drop in a hidden footer stays in the Detail, which grows', () => {
+    const s = act(selIn(hiddenFooter(), 'Ville'), { type: 'changeSection', to: 2, top: 3000 });
+    expect(findControl(s.doc, 'Ville')!.section).toBe(1);
+    expect(s.doc.sections[1].height).toBeGreaterThan(3000);
+    expect(s.doc.sections[2].height).toBe(0);
+  });
+  it('an insert aimed at a hidden footer goes to the Detail', () => {
+    const s = act(initDesigner(hiddenFooter()), { type: 'insert', section: 2, controls: [ctl('textBox', 'Neuf', 0, 3000)] });
+    expect(findControl(s.doc, 'Neuf')!.section).toBe(1);
+    expect(s.doc.sections[2].height).toBe(0);
+  });
+});
+
 describe('designer model', () => {
   it('move snaps and moves attached label by the same delta', () => { const s = act(sel('Nom'), { type: 'moveBy', dx: 150, dy: 10 });
     expect(rect(s, 'Nom')).toMatchObject({ left: 1278, top: 0 }); expect(rect(s, 'Étiquette_Nom').left).toBe(144); });

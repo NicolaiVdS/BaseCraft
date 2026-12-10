@@ -9,7 +9,9 @@ import { MAX_LOADED_ROWS } from './page-cache';
 export type SelectionFilter = 'equals' | 'notEquals' | 'contains' | 'notContains' | 'lte' | 'gte' | 'selected' | 'notSelected';
 /** items: one criterion per field, combined with And; applied: a form's ApplyFilter Where Condition (B2 R14), ANDed with them;
  *  active: applied (Toggle Filter keeps the items and the Where Condition). */
-export interface FilterState { items: FieldFilter[]; applied: string | null; active: boolean }
+export interface FilterState { items: FieldFilter[]; applied: string | null; active: boolean; /** Filter By Form's tabs this filter was made from (filter-forms.ts) */ tabs?: Record<string, string>[];
+  /** a form's Filter By Form: each tab's subform criteria by control, and how to compute the Where Condition again (Requery: the filter follows the data) */
+  subs?: Record<string, Record<string, string>>[]; refresh?: () => Promise<string | null> }
 export const NO_FILTER: FilterState = { items: [], applied: null, active: false };
 
 const DATE = /^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d)?$/;
@@ -79,6 +81,12 @@ export function lookupTextCriteria(kind: TypedFilter, field: FieldDef, text: str
   const ids = [...lookup].filter(([, shown]) => hit(shown)).map(([v]) => v);
   if (kind.startsWith('not')) return ids.map((v) => selectionCriteria('notEquals', field, v)).join(' And ');
   return ids.length ? valuesCriteria(field, ids, false) : 'Is Null And Is Not Null';
+}
+
+/** What a pick of Filter By Selection filters on, whoever opens the menu (shortcut menu or ribbon, datasheet or form): on a Lookup
+ *  field (`lookup`: bound value -> text shown) Contains / Does Not Contain compare the text shown, as Access; the other kinds, the stored value. */
+export function pickCriteria(kind: SelectionFilter, field: FieldDef, value: SqlValue, shown: string, lookup?: ReadonlyMap<SqlValue, string>): string {
+  return lookup && (kind === 'contains' || kind === 'notContains') ? lookupTextCriteria(kind, field, shown, lookup) : selectionCriteria(kind, field, value);
 }
 
 /** The field's criterion set ('' removes it); the filter is then on (off without criteria). At most MAX_FILTERS fields:

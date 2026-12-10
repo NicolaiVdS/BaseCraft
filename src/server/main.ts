@@ -14,6 +14,8 @@ import { checkWhitelist, readyOfFile } from './closure-check';
 import type { Bound, Exports } from './authorize';
 import { createPdfRenderer } from './pdf';
 import { DEFAULT_LIMITS } from './output';
+import { explainBase, explainListen, explainWrite } from './start-error';
+import { READY_TEXT, itemText } from '../renderer/database-tools/web-ready';
 
 const APP_VERSION = process.env.BASECRAFT_VERSION ?? '0.0.0';
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,15 +36,17 @@ async function main(): Promise<void> {
     if (!base) { console.error('usage: ready --base <file> [--json]'); process.exit(2); }
     try {
       const r = readyOfFile(base, peekWebApp(base) ?? undefined);
-      if (process.argv.includes('--json')) console.log(JSON.stringify(r.items, null, 2)); else { for (const l of r.text) console.log(l); console.log(`${r.items.length} finding(s)`); }
+      if (process.argv.includes('--json')) console.log(JSON.stringify(r.items.map((i) => ({ ...i, message: READY_TEXT[i.code].short, hint: READY_TEXT[i.code].hint })), null, 2));
+      else { for (const i of r.items) console.log(`${itemText(i)}
+    ${READY_TEXT[i.code].short}. ${READY_TEXT[i.code].hint}`); console.log(`${r.items.length} finding(s)`); }
       process.exit(r.items.length ? 1 : 0);
-    } catch (e) { console.error(`${base}: ${(e as Error).message}`); process.exit(2); }
+    } catch (e) { console.error(explainBase(e, base)); process.exit(2); }
   }
   let c;
   try { c = parseConfig(process.argv.slice(2), process.env, here); } catch (e) { console.error((e as Error).message); process.exit(2); }
   // Deny by default: a base with no published whitelist serves nothing (--dev only).
   let app = null;
-  try { app = peekWebApp(c.base); } catch (e) { console.error(`${c.base}: ${(e as Error).message}`); process.exit(2); }
+  try { app = peekWebApp(c.base); } catch (e) { console.error(explainBase(e, c.base)); process.exit(2); }
   if (!app && c.mode !== 'dev') { console.error('this base has no web whitelist: publish it with File > Save As > Publish for web'); process.exit(2); }
   // The whitelist is checked against the base's objects (what a published form needs must be published too): errors stop the start, warnings are printed.
   let resources: Set<string> | null = null;
@@ -56,7 +60,7 @@ async function main(): Promise<void> {
       resources = r.resources;
       bound = r.bound;
       exports = r.exports;
-    } catch (e) { console.error(`${c.base}: ${(e as Error).message}`); process.exit(2); }
+    } catch (e) { console.error(explainBase(e, c.base)); process.exit(2); }
   }
   const loopback = /^(127\.|localhost$|::1$|\[::1\]$)/.test(c.host);
   if (!loopback && !c.trustProxy) console.warn(`WARNING: listening on ${c.host} with no TLS terminator declared (--trustProxy true behind a reverse proxy): the token and the cookie would cross the network in clear, and Python (cross-origin isolation) needs HTTPS off localhost.`);
@@ -70,13 +74,14 @@ async function main(): Promise<void> {
   const languages = c.languagesDir ? readLanguages([c.languagesDir]) : [];
   for (const p of languages) console.log(p.texts ? `language ${p.code}: ${p.percent} % translated` : `WARNING: language file ${p.code}.json is damaged or holds no translation`);
   const server = createWebServer({ ...c, languages: () => languages, app, resources, bound, exports, limits, pdf, maxPdf: c.maxPdf, maxExports: c.maxExports, outputsPerMinute: c.outputsPerMinute, outputWaitSeconds: c.outputWaitSeconds, audit, accounts: new Accounts(c.usersFile), idleSeconds: c.idleSeconds, appVersion: APP_VERSION, factory: inWorker(c.worker, { maxOldGenerationSizeMb: c.workerMemoryMb, callTimeoutMs: c.callTimeoutSeconds * 1000 }) });
-  const port = await server.listen();
+  let port: number;
+  try { port = await server.listen(); } catch (e) { console.error(explainListen(e, c.host, c.port)); process.exit(2); }
   // The token is never printed (logs and terminals are kept): a generated one goes to a file only the owner reads, a given one is where it came from.
   console.log(`mode ${c.mode}, audit log ${c.auditFile}`);
   console.log(`BaseCraft web: http://${c.host}:${port}/`);
   if (c.tokenGenerated) {
-    fs.writeFileSync(c.tokenFile, `http://${c.host}:${port}/?token=${c.token}
-`, { mode: 0o600 });
+    try { fs.writeFileSync(c.tokenFile, `http://${c.host}:${port}/?token=${c.token}
+`, { mode: 0o600 }); } catch (e) { console.error(explainWrite(e, c.tokenFile)); process.exit(2); }
     console.log(`token generated for this run: open the address in ${c.tokenFile}`);
   } else if (c.mode === 'dev') console.log('open it with ?token=<your token> once (it becomes a cookie)');
   else console.log('sign in at /login');

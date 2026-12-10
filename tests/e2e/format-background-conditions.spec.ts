@@ -35,7 +35,8 @@ test('Format: Conditional Formatting reaches the Form view', async ({}, testInfo
     await page.getByTestId('cond-add').click();
     await page.getByTestId('cond-op-0').selectOption('greater');
     await page.getByTestId('cond-a-0').fill('30');
-    await page.getByTestId('cond-back-0').fill('#ffcc00');
+    await page.getByTestId('cond-back-0').click();
+    await page.getByTestId('cond-picker-0').getByTestId('colorpicker-more').locator('input').fill('#ffcc00');
     await page.getByTestId('cond-ok').click();
     await expect(page.getByTestId('cond-dialog')).toHaveCount(0);
     // an unreadable expression keeps the dialog open

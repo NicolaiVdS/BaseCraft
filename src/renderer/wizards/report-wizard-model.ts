@@ -10,7 +10,6 @@ import { uniqueName } from '../designer/designer-model';
 import { addGroup, addSort, addTotal, groupLevels, setGroup, type TotalFn } from '../report/design/grouping-model';
 import { placeControls, topBelow } from '../report/design/report-sections';
 
-export const REPORT_TOTALS: TotalFn[] = ['Sum', 'Avg', 'Min', 'Max'];
 export const MAX_LEVELS = 4;   // Access's wizard: four grouping levels, four sort fields
 export interface ReportChoices {
   title: string; fields: string[]; groups: string[]; sorts: { field: string; desc: boolean }[];

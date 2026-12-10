@@ -25,7 +25,7 @@ function IndexesDialog({ design, readOnly, onClose }: { design: TableDesign; rea
   };
   return (
     <div data-testid="indexes-dialog" className="indexes-dialog">
-      <table className="idx-grid">
+      <div className="dialog-list"><table className="idx-grid">
         <thead>
           <tr>
             <th scope="col">{t('indexes.indexName')}</th><th scope="col">{t('indexes.fieldName')}</th><th scope="col">{t('indexes.sortOrder')}</th>
@@ -56,18 +56,18 @@ function IndexesDialog({ design, readOnly, onClose }: { design: TableDesign; rea
                 disabled={readOnly} onChange={(e) => edit(i, (y) => ({ ...y, primary: e.target.checked, unique: e.target.checked || y.unique }))} />}</td>
               <td>{j === 0 && <input type="checkbox" data-testid={`idx-unique-${i}`} aria-label={`${t('indexes.unique')} ${i + 1}`} checked={r.unique || r.primary}
                 disabled={readOnly || r.primary} onChange={(e) => edit(i, (y) => ({ ...y, unique: e.target.checked }))} />}</td>
-              <td>{j === 0 && <>
+              <td>{j === 0 && <div className="idx-actions">
                 <button className="btn" data-testid={`idx-add-field-${i}`} disabled={readOnly || !r.fields.length}
                   onClick={() => edit(i, (y) => ({ ...y, fields: [...y.fields, { name: fields.find((n) => !y.fields.some((z) => z.name === n)) ?? fields[0]!, desc: false }] }))}>
                   {t('indexes.addField')}
                 </button>
                 <button className="btn" data-testid={`idx-remove-${i}`} disabled={readOnly}
                   onClick={() => { setError(null); setRows((rs) => rs.filter((_, k) => k !== i)); }}>{t('indexes.removeIndex')}</button>
-              </>}</td>
+              </div>}</td>
             </tr>
           )))}
         </tbody>
-      </table>
+      </table></div>
       {!readOnly && <button className="btn" data-testid="idx-add" onClick={() => { setError(null); setRows((rs) => [...rs, { name: '', fields: [], primary: false, unique: false }]); }}>
         {t('indexes.addIndex')}
       </button>}

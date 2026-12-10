@@ -31,10 +31,10 @@ test('recette E: File > Open on an Access file creates the base beside it and im
     for (const n of ['Clients', 'Commandes', 'Divers']) await expect(page.getByTestId(`link-table-${n}`)).toBeChecked();
     await page.getByTestId('link-ok').click();
     await expect(page.getByTestId('import-report')).toBeVisible({ timeout: 300_000 });
-    for (const code of ['fieldSkipped', 'designEventProcedure', 'moduleConverted', 'macroImported', 'codeBehindConverted']) {
+    for (const code of ['filesImported', 'designEventProcedure', 'moduleConverted', 'macroImported', 'codeBehindConverted']) {
       await expect(page.getByTestId(`report-line-${code}`).first(), code).toBeVisible();
     }
-    await expect(page.getByTestId('report-line-fieldSkipped').first()).toContainText('Photo');
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-filesImported').first()).toContainText('Photo'); // the OLE column arrives as an Attachment field
     await page.getByTestId('import-close').click();
 
     const made = join(dir, 'Ventes-complet.basecraft');

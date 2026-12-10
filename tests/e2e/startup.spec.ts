@@ -119,6 +119,7 @@ test('the Shift of an opening that runs no sequence (a base to recover) is not k
   try {
     await expect(page.getByTestId('banner-takeover')).toBeVisible();
     await page.getByTestId('ribbon-tab-file').click();
+    await page.getByTestId('bs-recent').click();   // File opens Info for an open base
     await page.getByTestId('bs-recent-0').click({ modifiers: ['Shift'] });   // asks to open it again, with Shift: still to recover, no sequence
     await expect(page.getByTestId('backstage')).toHaveCount(0);
     await expect(page.getByTestId('banner-takeover')).toBeVisible();

@@ -33,7 +33,7 @@ it('a form not open is named in the message', async () => {
   await i18n.changeLanguage('fr');
   const cause = new ExprRuntimeError('notOpen', 'FClients');
   const text = failureMessage({ macro: 'M', action: 'MessageBox', raw: {}, code: 'expression', number: 0, detail: 'notOpen', cause });
-  expect(text).toContain("« FClients » n'est pas ouvert.");
+  expect(text).toContain("« FClients » n’est pas ouvert.");
   expect(text).not.toContain('formulaire');   // a form or a report: neutral (expr.error.notOpen)
 });
 
@@ -41,5 +41,5 @@ it('a Python error in an expression carries the error message', async () => {
   await i18n.changeLanguage('fr');
   const cause = new ExprRuntimeError('pythonError', 'ZeroDivisionError: boom');
   const text = failureMessage({ macro: 'M', action: 'MessageBox', raw: {}, code: 'expression', number: 0, detail: 'pythonError', cause });
-  expect(text).toContain('Erreur Python : ZeroDivisionError: boom');
+  expect(text).toContain('Erreur Python : ZeroDivisionError: boom');
 });

@@ -164,3 +164,58 @@ test('Column Order: in the Datasheet view the controls that have one come first,
     await app.close();
   }
 });
+
+test('Column Order: dragging a column header in the Datasheet view moves it; Yes at closing keeps it in the controls\' Column Order', async () => {
+  test.setTimeout(90_000);
+  const doc: DesignDoc = { ...plain, props: { DefaultView: 'datasheet' },
+    sections: plain.sections.map((s) => (s.kind === 'detail' ? { ...s, controls: [fld('Nom', 200), fld('Ville', 700)] } : s)) };
+  const base = seedBase('fx-ordre-glisse', (db) => {
+    createTable(db, t('Clients', [f('Nom', 'shortText'), f('Ville', 'shortText')]));
+    db.exec(`INSERT INTO "Clients"("Nom", "Ville") VALUES ('Dupont', 'Lyon')`);
+    seedForm(db, 'Ordre', doc);
+  });
+  const { app, page } = await launchApp({ args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-form-Ordre').dblclick();
+    const heads = () => shown(page, 'form-datasheet').locator('th[role=columnheader]');
+    await expect(heads()).toHaveText(['Nom', 'Ville']);
+    const b = (await shown(page, 'form-datasheet').getByTestId('data-grid-canvas').boundingBox())!;
+    const w = 150;   // the controls are as wide as their column (twips / 15)
+    await page.mouse.move(b.x + 44 + w / 2, b.y + 17);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 44 + w + w / 2 + 20, b.y + 17, { steps: 8 });
+    await page.mouse.up();
+    await expect(heads()).toHaveText(['Ville', 'Nom']);
+    await page.getByTestId('doc-tab-close-form-Ordre').click();
+    await page.getByTestId('modal-btn-yes').click();
+    await page.getByTestId('nav-item-form-Ordre').dblclick();
+    await expect(heads()).toHaveText(['Ville', 'Nom']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Subform datasheet: a column dragged to another place is kept in the subform form\'s Column Order, asked with the main form', async () => {
+  test.setTimeout(90_000);
+  const { app, page } = await launchApp({ args: [withSub()], env: FR });
+  try {
+    await openMaster(page);
+    const heads = () => shown(page, 'form-datasheet').locator('th[role=columnheader]');
+    await expect(heads()).toHaveCount(2);
+    const before = await heads().allTextContents();
+    const w0 = await width(page, 0), w1 = await width(page, 1);
+    const b = (await shown(page, 'form-datasheet').getByTestId('data-grid-canvas').boundingBox())!;
+    await page.mouse.move(b.x + 44 + w0 / 2, b.y + 17);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 44 + w0 + w1 / 2 + 20, b.y + 17, { steps: 8 });
+    await page.mouse.up();
+    await expect(heads()).toHaveText([before[1]!, before[0]!]);
+    await closeMaster(page);
+    await expect(page.getByTestId('modal')).toContainText('Principal');
+    await page.getByTestId('modal-btn-yes').click();
+    await openMaster(page);
+    await expect(heads()).toHaveText([before[1]!, before[0]!]);
+  } finally {
+    await app.close();
+  }
+});

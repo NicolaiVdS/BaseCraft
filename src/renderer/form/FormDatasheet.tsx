@@ -15,8 +15,8 @@ import { bool, truthy } from '../../shared/expr/library';
 import { editText, measureIn, toCell, truncateNumber, type LookupCell } from '../datasheet/datasheet-cells';
 import { installEditorCommitFix } from '../datasheet/glide-keyboard';
 import {
-  cellEditorOpen, cellSelection, focusClickedGrid, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, ROW_HEIGHT, rowOf, RowPencil, scrollGridToRow, useColumnWidths,
-  useEditKeys, usePalette, useRowPencil, type EditKeysEnv,
+  cellEditorOpen, cellSelection, flushCellEditor, focusClickedGrid, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, ROW_HEIGHT, pageTarget, rowOf, RowPencil, scrollGridToRow, useColumnWidths,
+  useEditKeys, usePalette, useRecordKeys, useRowPencil, type EditKeysEnv,
 } from '../datasheet/grid-shared';
 import { pasteAllowed } from '../datasheet/datasheet-cells';
 import { currentBaseOptions } from '../shell/startup';
@@ -38,6 +38,7 @@ import { rowOfText, rowOfValue } from './row-source';
 import { controlEnabled, prop } from './run-model';
 import type { SingleFormProps } from './SingleFormView';
 import type { SheetColumn } from './views';
+import { focusLater } from './gesture';
 
 installEditorCommitFix();
 
@@ -57,16 +58,20 @@ export interface FormDatasheetProps extends Omit<SingleFormProps, 'doc'> {
   onHeaderMenu?(control: string, at: { x: number; y: number }): void;   // a column header's drop-down: sort and filter on its field
   onEdited(c: ControlDef, apply: () => void, immediate: boolean): void;   // a cell edited (`apply` puts its value in the record; immediate: a pick or a check box): the control's checks and update events
   onEscape(c: ControlDef): void;
+  onSaveRecord?(): void;                                        // Shift+Enter: Save Record (Access)
   onDeleteRecord(): void;                                        // the current record's row selected, then Delete
   error: string | null;                                         // the first error (a field no control shows included)
   name: string;
+  onOrder?(controls: string[]): void;                           // a column dragged to another place: the columns' new order (kept in the controls' Column Order)
   onWidths?(control: string, px: number): void;                 // a column dragged (a tab's form: kept for Access's layout question)
   onAttachments?(): void;                                       // an Attachments box closed after a change: the records are read again
   onTabOut?(dir: 1 | -1): boolean;                              // a subform: Tab, Enter or an arrow past the last cell (or before the first) leaves it at its end
 }
 
 export function FormDatasheet(p: FormDatasheetProps) {
-  const { columns, byName, x, rowCtx, root, focusHook, ro, locale, lang, error } = p;
+  const { byName, x, rowCtx, root, focusHook, ro, locale, lang, error } = p;
+  const [movedTo, setMovedTo] = useState<string[] | null>(null);   // the columns' order after a drag (this view; the master form keeps it with its layout)
+  const columns = useMemo(() => (movedTo ? [...movedTo.flatMap((n) => p.columns.filter((c) => c.control === n)), ...p.columns.filter((c) => !movedTo.includes(c.control))] : p.columns), [movedTo, p.columns]);
   const { t } = useTranslation();
   const palette = usePalette();
   const modal = useModal();
@@ -127,10 +132,10 @@ export function FormDatasheet(p: FormDatasheetProps) {
       focus();
       // again once drawn, unless the focus has gone meanwhile to another form's control (Ctrl+Tab out of a subform) or a click
       // has opened an editor
-      requestAnimationFrame(() => requestAnimationFrame(() => {
+      focusLater(() => {
         const a = document.activeElement;
         if ((!a?.closest('.frun') || wrap.current?.contains(a)) && !cellEditorOpen()) focus();
-      }));
+      }, 2);
       return true;
     };
     return () => { focusHook.current = null; };
@@ -224,6 +229,19 @@ export function FormDatasheet(p: FormDatasheetProps) {
       p.onCellMenu?.(columns[col].control, { x: e.bounds.x + 8, y: e.bounds.y + e.bounds.height });
       return;
     }
+    if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.cancel(); p.onSaveRecord?.(); return; }
+    if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'End' || e.key === 'Home') && columns.length && snap.total > 0) {
+      // Access: Ctrl+End = last field of the LAST RECORD (not the new-record row), Ctrl+Home = first field of the first
+      e.cancel();
+      const end = e.key === 'End', row = end ? snap.total - 1 : 0;
+      select(cellSelection(end ? columns.length - 1 : 0, row));
+      requestAnimationFrame(() => scrollToRow(row));
+      return;
+    }
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp') && col !== undefined && !cellEditorOpen()) {
+      const r = rowOf(live.current.sel);
+      if (r !== null) { e.cancel(); const row = pageTarget(wrap.current, r, e.key === 'PageDown' ? 1 : -1, count); select(cellSelection(col, row)); requestAnimationFrame(() => scrollToRow(row)); return; }
+    }
     if (e.key !== 'Escape') return;   // outside a cell editor (which handles its own): the cell's change, then the record
     const c = col === undefined ? undefined : columns[col] && byName.get(columns[col].control);
     if (!c) return;
@@ -247,11 +265,18 @@ export function FormDatasheet(p: FormDatasheetProps) {
   const keysEnv = useRef<EditKeysEnv>(null!);
   keysEnv.current = {
     cellAt: (item) => cellAt.current(item), selected: () => live.current.sel.current,
-    cols: () => columns.length, rows: () => count, pastEnd: p.onTabOut, busy: () => live.current.busy,
+    cols: () => columns.length, rows: () => count, pastEnd: p.onTabOut, busy: () => live.current.busy, focus: () => editor.current?.focus(),
     moveTo: ([col, row]) => flushSync(() => select(cellSelection(col, row))),   // drawn at once, as DatasheetView's
+    newlineAt: ([col, row]) => {   // a text box: bound to a Short or Long Text field, or unbound; not a list, a number, a date
+      const c = columns[col] && byName.get(columns[col].control);
+      if (!c || isList(c) || isCalc(c) || c.kind !== 'textBox') return false;
+      const b = fieldOf(c, row === current ? x : rowCtx(row));
+      return !b || b.f.type === 'shortText' || b.f.type === 'longText';
+    },
   };
-  const releaseKeys = useEditKeys(wrap, keysEnv);
-  useEffect(() => { if (!snap.busy) releaseKeys(); }, [snap.busy]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEditKeys(wrap, keysEnv);
+  // Shift+Enter in an open editor (Glide's onKeyDown never sees a key typed in its text area): the edit is committed, then the record saved
+  useRecordKeys(wrap, (a) => { if (a !== 'saveRecord') return false; flushCellEditor(); p.onSaveRecord?.(); return true; });
 
   const provideEditor = useCallback<ProvideEditorCallback<GridCell>>((cell) => {
     const col = live.current.sel.current?.cell[0];
@@ -307,7 +332,7 @@ export function FormDatasheet(p: FormDatasheetProps) {
         <DataEditor ref={editor} theme={palette.theme} columns={gridColumns} rows={count} headerIcons={HEADER_ICONS}
           getCellContent={getCellContent} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection
           gridSelection={sel} onGridSelectionChange={select} onCellEdited={onCellEdited} onKeyDown={onKeyDown}
-          onDelete={onDelete} onPaste={onPaste} onCellClicked={() => focusClickedGrid(wrap.current, editor.current)} onCellActivated={openAttachments} onCellContextMenu={(cell, e) => { if (!p.onCellMenu) return; e.preventDefault(); void onCellMenu(cell, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} keybindings={{ search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize}
+          onDelete={onDelete} onPaste={onPaste} onCellClicked={() => focusClickedGrid(wrap.current, editor.current)} onCellActivated={openAttachments} onCellContextMenu={(cell, e) => { if (!p.onCellMenu) return; e.preventDefault(); void onCellMenu(cell, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} keybindings={{ clear: false, search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize} onColumnMoved={(from, to) => { const names = columns.map((c) => c.control); const [m] = names.splice(from, 1); names.splice(to, 0, m!); setMovedTo(names); p.onOrder?.(names); }}
           onHeaderMenuClick={(col, b) => { const c = columns[col]; if (c && !resizing.current) p.onHeaderMenu?.(c.control, { x: b.x, y: b.y + b.height }); }}
           onVisibleRegionChanged={() => { if (snap.dirty) scrolled((n) => n + 1); }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={ROW_HEIGHT} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY

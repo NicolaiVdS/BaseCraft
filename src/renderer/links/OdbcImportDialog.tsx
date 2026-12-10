@@ -1,7 +1,7 @@
 // External Data › Import › ODBC Database (C4; D1: or Link, as Access's Import / Link choice): a data source (a DSN of this computer, or a connection string) and a login, then the
 // tables to copy into local tables (LinkForm, as the server imports), then which were imported. The login lives in this dialog's
 // fields and in the calls that send it: never in a shared state, never kept.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LinkInfo, ServerLinkInfo } from '../../shared/api';
 import type { ImportProgress } from '../../shared/import-text';
@@ -35,6 +35,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
   const [link, setLink] = useState(false); // D1: link the tables (read-only, kept in memory) instead of copying them
   const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables'] } | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);
+  const noted = useRef(false); // a link that left values empty shows the result: its form must not close the dialog
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +69,11 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
   if (info && done) {
     return (
       <div data-testid="import-result" className="link-dialog">
-        <p className="modal-message">{t('import.server.done', { names: done.tables.map((x) => x.name).join(', ') })}</p>
+        {!link && <p className="modal-message">{t('import.server.done', { names: done.tables.map((x) => x.name).join(', ') })}</p>}
+        {done.tables.map((x) => (
+          <p key={x.name} className="muted" data-testid={`import-counts-${x.name}`}>{t('import.server.counts', { table: x.name, read: x.read, rows: x.rows, refused: x.refused, changed: x.changed })}
+            {x.errorTable ? ` ${t('importText.finish.errors', { count: x.errors, table: x.errorTable })}` : ''}</p>
+        ))}
         {done.tables.filter((x) => x.skipped.length).map((x) => (
           <p key={x.name} className="muted" data-testid={`import-skipped-${x.name}`}>{t('import.server.skipped', { table: x.name, names: x.skipped.join(', ') })}</p>
         ))}
@@ -81,7 +86,11 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
       setProgress(null);
       const off = api.odbc.onProgress(setProgress);
       try {
-        if (link) return await api.odbc.link(req, names); // LinkForm closes the dialog on ok
+        if (link) {
+          const r = await api.odbc.link(req, names); // LinkForm closes the dialog on ok, unless values were left empty: those are said first
+          if (r.ok && r.notes?.length) { noted.current = true; setDone({ ok: true, tables: r.notes }); }
+          return r;
+        }
         const r = await api.odbc.run(req, names);
         if (r.ok) setDone(r);
         return r;
@@ -89,12 +98,12 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     };
     const busyNote = (
       <div data-testid="import-progress" className="migrate-progress">
-        <p className="modal-message" role="status">{progress?.label ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total }) : t('migrate.connecting')}</p>
+        <p className="modal-message" role="status">{progress?.label ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total, count: progress.total }) : t('migrate.connecting')}</p>
         <progress max={progress?.total || 1} value={progress?.done ?? 0} />
       </div>
     );
     return <LinkForm server header={<p className="path-text" data-testid="link-path">{t('link.source', { path: info.label })}</p>} tables={info.tables} create={create}
-      okKey={link ? 'link.ok' : 'import.server.ok'} skippedKey="import.server.skippedInline" busyNote={busyNote} onClose={(v) => { if (v === null || link) onClose(v); }} />;
+      okKey={link ? 'link.ok' : 'import.server.ok'} skippedKey="import.server.skippedInline" busyNote={busyNote} onClose={(v) => { if (v === null || (link && !noted.current)) onClose(v); }} />;
   }
   return (
     <form ref={ref} data-testid="odbc-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); if (ok) void connect(); }}>

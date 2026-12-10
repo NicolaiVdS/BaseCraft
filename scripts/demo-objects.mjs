@@ -53,7 +53,7 @@ const chart = (name, left, top, width, height, o) => ctl('chart', name, left, to
   HasTitle: true, ChartTitle: o.title, HasLegend: !!(o.legend || o.values.length > 1 || o.showLegend), HasAxisTitles: false, ChartBackStyle: 'normal', ChartBackColor: C.white,
   ChartBorderStyle: 'solid', ChartBorderColor: C.line, TitleFontName: FONT, TitleFontSize: 12, TitleFontColor: C.navy, ...(o.format ? { AxisFormat: o.format } : {}),
   ...(o.series ? { ChartSeries: o.series } : {}), ...(o.link ? { LinkMasterFields: o.link[0], LinkChildFields: o.link[1] } : {}), ...o.extra });
-const tabs = (name, left, top, width, height, pages, children) => ctl('tabControl', name, left, top, width, height, { Pages: pages, FontName: FONT, FontSize: 10 }, children);
+const tabs = (name, left, top, width, height, pages, children) => ctl('tabControl', name, left, top, width, height, { Pages: pages }, children);
 const onPage = (page, c) => ({ ...c, props: { ...c.props, PageIndex: page } });
 const customerName = 'IIf([CustomerType]="Store",[StoreName],[FirstName] & " " & [LastName])';
 const money = { Format: 'currency', TextAlign: 'right' };
@@ -958,7 +958,7 @@ export function forms() {
   F.push(form('frmWorkspace', 'Navigation form: the daily screens in tabs', formDoc(null, 30, [
     header(1.5, [ctl('label', 'lblTitle', 0.6, 0.25, 20, 1, { Caption: 'Summit Cycles workspace', FontName: FONT, FontSize: 16, FontWeight: 'bold', ForeColor: C.white })]),
     detail(18, [ctl('navigationControl', 'navMain', 0.3, 0.3, 29.4, 17.4, { NavigationTargets: ['Dashboard|form:frmDashboard', 'Orders|form:frmOrderList', 'Products|form:frmProductList',
-      'Work orders|form:frmWorkOrders', 'Sales team|form:frmSalesTeam', 'Customers|form:frmCustomerList'], FontName: FONT, FontSize: 10 })]),
+      'Work orders|form:frmWorkOrders', 'Sales team|form:frmSalesTeam', 'Customers|form:frmCustomerList'] })]),
   ], { NavigationButtons: false, Caption: 'Workspace' })));
 
   F.push(form('frmReportCenter', 'Dialog: pick a report and a year, then preview it', formDoc(null, 16, [

@@ -54,9 +54,8 @@
 .qp-grid { border-collapse: collapse; width: 100%; margin-bottom: var(--bc-space-2); }
 .qp-grid th { text-align: left; padding: 2px var(--bc-space-2); border-bottom: 1px solid var(--bc-border); }
 .qp-grid td { padding: 2px; }
-.qp-grid input, .qp-grid select { width: 100%; height: 30px; box-sizing: border-box; }
-.query-params { max-height: 60vh; overflow: auto; }
-.qp-check { display: flex; align-items: center; gap: var(--bc-space-2); margin: var(--bc-space-2) 0; }
+.qp-grid input, .qp-grid select { width: 100%; min-width: 0; height: 30px; box-sizing: border-box; }
+.modal:has(.query-params) { width: min(560px, 100%); }
 .qd-props { flex: none; width: 320px; display: flex; flex-direction: column; border-left: 1px solid var(--bc-border); }
 .qd-props .plist { flex: 1; overflow: auto; }
 
@@ -67,7 +66,8 @@
   border-left: 1px solid var(--bc-border); background: var(--bc-surface); }
 .qd-side-head { display: flex; align-items: center; justify-content: space-between; }
 .qd-side-head h2 { margin: 0; font-size: 16px; }
-.qd-side .qd-tabs { margin-bottom: 0; }
+.qd-side .qd-tabs { margin-bottom: 0; flex-wrap: wrap; }   /* four tabs in 260px: a longer translation wraps instead of being cut */
+.qd-side .qd-tab { padding: 6px 8px; }
 .qd-side-search { width: 100%; height: 30px; box-sizing: border-box; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius);
   background: var(--bc-surface); color: var(--bc-text); }
 .qd-side-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; border: 1px solid var(--bc-border); }

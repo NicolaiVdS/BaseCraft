@@ -8,6 +8,8 @@ import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { deleteObject, getObject, saveObject } from '../db/objects';
 import * as objects from '../db/objects';
 import { createTable } from '../db/schema';
+import { saveRelation } from '../db/relations';
+import { localeInfo } from '../../shared/locale-format';
 import { readAccessExport, readExportDesigns } from './access-export';
 import { importDesigns } from './access-designs';
 import { brokenEnv } from './access-modules';
@@ -38,6 +40,104 @@ beforeEach(() => {
   db = memoryBase();
   createTable(db, { name: 'Clients', fields: [text('Nom'), text('Ville')] });
   createTable(db, { name: 'Commandes', fields: [text('Client'), text('Produit')] });
+});
+
+describe('importDesigns, files', () => {
+  const frame = (type: string, name: string, src: string) => `    Begin ${type}\n     Left =100\n     Top =200\n     Width =1500\n     Height =1200\n     Name ="${name}"\n${src ? `     ControlSource ="${src}"\n` : ''}    End\n`;
+  it('an Attachment control and a bound object frame on a field that is an Attachment field here stay attachment controls, in forms and reports; on another field, or unbound, they are replaced', () => {
+    createTable(db, { name: 'Docs', fields: [text('Nom'), { name: 'Photo', props: defaultProps('attachment') }] });
+    const controls = frame('Attachment', 'P1', 'Photo') + frame('BoundObjectFrame', 'P2', 'photo') + frame('BoundObjectFrame', 'P3', 'Nom') + frame('Attachment', 'P4', 'Gone') + frame('BoundObjectFrame', 'P5', '');
+    const rep: ExportDesign = { kind: 'report', name: 'R', text: `Begin Report\n RecordSource ="Docs"\n Begin\n  Begin Section\n   Begin\n${frame('Attachment', 'P1', 'Photo')}   End\n  End\n End\nEnd\n` };
+    const res = importDesigns(db, [withControls('F', 'Docs', controls), rep], { tables: [{ remote: 'Docs', name: 'Docs' }], queries: [] });
+    const kinds = (kind: 'form' | 'report', n: string) => Object.fromEntries(def(db, kind, n).sections.flatMap((x) => x.controls).map((k) => [k.name, k.kind]));
+    expect(kinds('form', 'F')).toEqual({ P1: 'attachment', P2: 'attachment', P3: 'label', P4: 'label', P5: 'label' });
+    expect(kinds('report', 'R')).toEqual({ P1: 'attachment' });
+    expect(def(db, 'form', 'F').sections[0]!.controls.find((k) => k.name === 'P2')).toMatchObject({ left: 100, top: 200, width: 1500, height: 1200, props: { ControlSource: 'Photo' } });
+    expect(res.lines.filter((l) => l.code === 'designControlReplaced').map((l) => l.part).sort()).toEqual(['P3', 'P4', 'P5']);
+  });
+});
+
+describe('importDesigns, multiple values', () => {
+  const ctl = (type: string, name: string, extra: string) => `    Begin ${type}\n     Name ="${name}"\n     Left =100\n     Top =200\n     Width =1500\n     Height =300\n${extra}    End\n`;
+  const multi = [{ parent: 'Clients', field: 'Couleurs', table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' }];
+  const known = { tables: [{ remote: 'Clients', name: 'Clients' }, { remote: 'Clients_Couleurs', name: 'Clients_Couleurs' }, { remote: 'Other', name: 'Other' }], queries: [] };
+  const M = { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' };
+  beforeEach(() => {
+    db = memoryBase();
+    createTable(db, { name: 'Clients', fields: [{ name: 'N°', props: { ...defaultProps('number'), numberSize: 'longInteger', primaryKey: true } }, text('Nom')] });
+    createTable(db, { name: 'Clients_Couleurs', fields: [{ name: 'N°', props: { ...defaultProps('number'), numberSize: 'longInteger' } },
+      { name: 'Couleurs', props: { ...defaultProps('shortText'), size: 50, lookup: { kind: 'values', values: ['a', 'b', 'c'], limitToList: true } } }] });
+    createTable(db, { name: 'Other', fields: [text('Couleurs')] });
+  });
+
+  it('a combo box, a list box and a text box on the field become controls of its table of values, without a control source; the list of choices follows the text box', () => {
+    const controls = ctl('ComboBox', 'Cb', '     ControlSource ="Couleurs"\n     RowSourceType ="Value List"\n     RowSource ="x;y"\n     LimitToList =0\n') + ctl('ListBox', 'Lb', '     ControlSource ="[Couleurs].[Value]"\n') + ctl('TextBox', 'Tb', '     ControlSource ="Couleurs"\n') + ctl('TextBox', 'Nom', '     ControlSource ="Nom"\n');
+    const rep: ExportDesign = { kind: 'report', name: 'R', text: `Begin Report\n RecordSource ="Clients"\n Begin\n  Begin Section\n   Begin\n${ctl('TextBox', 'Tb', '     ControlSource ="Couleurs"\n')}   End\n  End\n End\nEnd\n` };
+    const res = importDesigns(db, [withControls('F', 'Clients', controls), rep], known, undefined, { multi });
+    const by = (kind: 'form' | 'report', n: string) => Object.fromEntries(def(db, kind, n).sections.flatMap((x) => x.controls).map((k) => [k.name, k]));
+    const f = by('form', 'F');
+    expect(f.Cb).toMatchObject({ kind: 'comboBox', props: { MultiValues: M, RowSourceType: 'valueList', RowSource: 'x;y' } });
+    expect(f.Cb!.props.ControlSource).toBeUndefined();
+    expect(f.Lb).toMatchObject({ kind: 'listBox', props: { MultiValues: M } });
+    expect(f.Lb!.props.ControlSource).toBeUndefined();
+    expect(f.Tb).toMatchObject({ kind: 'comboBox', left: 100, top: 200, width: 1500, height: 300, props: { MultiValues: M, RowSourceType: 'valueList', RowSource: 'a;b;c', LimitToList: true } });
+    expect(f.Tb!.props.ControlSource).toBeUndefined();
+    expect(f.Nom).toMatchObject({ kind: 'textBox', props: { ControlSource: 'Nom' } });
+    expect(by('report', 'R').Tb).toMatchObject({ kind: 'comboBox', props: { MultiValues: M } });
+    expect(res.lines.filter((l) => l.code === 'designMultiValues').map((l) => [l.object, l.part, l.reason])).toEqual([['F', 'Cb', 'Clients_Couleurs'], ['F', 'Lb', 'Clients_Couleurs'], ['F', 'Tb', 'Clients_Couleurs'], ['R', 'Tb', 'Clients_Couleurs']]);
+  });
+
+  it('a control on a source that has no such field, whose name is a multivalued field, is left as it is and the report says the key is missing', () => {
+    createTable(db, { name: 'Sans', fields: [text('Nom')] });
+    const res = importDesigns(db, [withControls('G', 'Sans', ctl('ComboBox', 'Cb', '     ControlSource ="Couleurs"\n')), withControls('H', 'Other', ctl('TextBox', 'Tb', '     ControlSource ="Couleurs"\n'))],
+      { ...known, tables: [...known.tables, { remote: 'Sans', name: 'Sans' }] }, undefined, { multi });
+    expect(def(db, 'form', 'G').sections[0]!.controls[0]).toMatchObject({ kind: 'comboBox', props: { ControlSource: 'Couleurs' } });
+    expect(def(db, 'form', 'G').sections[0]!.controls[0]!.props.MultiValues).toBeUndefined();
+    expect(res.lines.filter((l) => l.code === 'designMultiNoKey').map((l) => [l.object, l.part])).toEqual([['G', 'Cb']]);   // Other has a field of that name of its own: an ordinary text box
+    expect(def(db, 'form', 'H').sections[0]!.controls[0]).toMatchObject({ kind: 'textBox', props: { ControlSource: 'Couleurs' } });
+  });
+
+  it('a form whose source is a query: carried when the query gives the key of the parent under its own name, else the report says the key is missing', () => {
+    saveObject(db, 'query', 'Q_Keyed', { formatVersion: '1.0', sql: 'SELECT [N°] AS Num, Nom FROM Clients' }, null);
+    saveObject(db, 'query', 'Q_NoKey', { formatVersion: '1.0', sql: 'SELECT Nom FROM Clients' }, null);
+    saveObject(db, 'query', 'Q_Star', { formatVersion: '1.0', sql: 'SELECT * FROM Clients' }, null);
+    saveObject(db, 'query', 'Q_Broken', { formatVersion: '1.0', sql: 'SELECT Clients.Couleurs FROM Clients' }, null);
+    const qs = ['Q_Keyed', 'Q_NoKey', 'Q_Star', 'Q_Broken'].map((n) => ({ remote: n, name: n }));
+    const cb = ctl('ComboBox', 'Cb', '     ControlSource ="Couleurs"\n');
+    const res = importDesigns(db, [...qs.map((q) => withControls(`F_${q.name}`, q.name, cb)), withControls('F_Sql', 'SELECT * FROM Clients', cb)], { ...known, queries: qs }, undefined, { multi });
+    const control = (n: string) => def(db, 'form', n).sections[0]!.controls[0]!;
+    expect(control('F_Q_Star').props.MultiValues).toEqual(M);
+    expect(control('F_Sql').props.MultiValues).toEqual(M);
+    expect(control('F_Q_Keyed').props.MultiValues).toBeUndefined();   // the key is there, but not under its name: a guess would read other records
+    for (const n of ['F_Q_Keyed', 'F_Q_NoKey', 'F_Q_Broken']) expect(control(n).props.ControlSource, n).toBe('Couleurs');
+    expect(res.lines.filter((l) => l.code === 'designMultiNoKey').map((l) => l.object).sort()).toEqual(['F_Q_Broken', 'F_Q_Keyed', 'F_Q_NoKey']);
+    expect(res.lines.filter((l) => l.code === 'designMultiValues').map((l) => l.object).sort()).toEqual(['F_Q_Star', 'F_Sql']);
+  });
+
+  it('a form whose source is a query that shows the field itself keeps its control when the query gives the key of the parent under its own name', () => {
+    // as the import leaves them: the table of values says where it comes from, and is joined to its parent
+    db.prepare("UPDATE bc_tables SET props = ? WHERE name = 'Clients_Couleurs'").run(JSON.stringify({ accessMultivalue: { table: 'Clients', field: 'Couleurs', after: 'Nom' } }));
+    expect(saveRelation(db, { name: '', parentTable: 'Clients', parentFields: ['N°'], childTable: 'Clients_Couleurs', childFields: ['N°'], enforce: false, cascadeUpdate: false, cascadeDelete: false, joinType: 1 }, null, localeInfo('en-US')).ok).toBe(true);
+    saveObject(db, 'query', 'Q_Shows', { formatVersion: '1.0', sql: 'SELECT [N°], Nom, Couleurs FROM Clients' }, null);
+    saveObject(db, 'query', 'Q_Hides', { formatVersion: '1.0', sql: 'SELECT Nom, Couleurs FROM Clients' }, null);
+    const qs = ['Q_Shows', 'Q_Hides'].map((n) => ({ remote: n, name: n }));
+    const cb = ctl('ComboBox', 'Cb', '     ControlSource ="Couleurs\n');
+    const res = importDesigns(db, qs.map((q) => withControls(`F_${q.name}`, q.name, cb)), { ...known, queries: qs }, undefined, { multi });
+    const control = (n: string) => def(db, 'form', n).sections[0]!.controls[0]!;
+    expect(control('F_Q_Shows').props.MultiValues).toEqual(M);
+    expect(control('F_Q_Shows').props.ControlSource).toBeUndefined();
+    expect(control('F_Q_Hides').props.MultiValues).toBeUndefined();   // the key is not one of its columns: the control reads the query's own text column
+    expect(res.lines.filter((l) => l.code === 'designMultiValues').map((l) => l.object)).toEqual(['F_Q_Shows']);
+    expect(res.lines.filter((l) => l.code === 'designMultiNoKey').map((l) => l.object)).toEqual(['F_Q_Hides']);
+  });
+
+  it('a field left out at import (no table of values was made) is said on the controls that name it', () => {
+    createTable(db, { name: 'Sans', fields: [text('Nom')] });
+    const res = importDesigns(db, [withControls('G', 'Sans', ctl('TextBox', 'Tb', '     ControlSource ="Couleurs"\n'))],
+      { ...known, tables: [...known.tables, { remote: 'Sans', name: 'Sans' }] }, undefined, { multi: [], multiLeft: ['Couleurs'] });
+    expect(res.lines.filter((l) => l.code === 'designMultiNoKey').map((l) => [l.object, l.part])).toEqual([['G', 'Tb']]);
+    expect(def(db, 'form', 'G').sections[0]!.controls[0]).toMatchObject({ kind: 'textBox', props: { ControlSource: 'Couleurs' } });
+  });
 });
 
 describe('importDesigns', () => {
@@ -247,5 +347,42 @@ describe('importDesigns', () => {
   it('the lines of one object: imported, notes, sources, then properties ignored', () => {
     const r = importDesigns(db, [withControls('F', 'Nowhere', 'Begin WebBrowser\n Name ="W"\nEnd\nBegin TextBox\n Name ="T"\n ZzUnknownProperty =3\nEnd')], none);
     expect(r.lines.map((l) => l.code)).toEqual(['formImported', 'designControlReplaced', 'designSourceMissing', 'designPropertiesIgnored']);
+  });
+});
+
+describe('importDesigns, Inherit Value List', () => {
+  const ctl = (type: string, name: string, extra: string) => `    Begin ${type}\n     Name ="${name}"\n     Left =100\n     Top =200\n     Width =1500\n     Height =300\n${extra}    End\n`;
+  const list = (src: string, extra = '') => `     ControlSource ="Statut"\n     RowSourceType ="Value List"\n     RowSource ="${src}"\n${extra}`;
+  const known = { tables: [{ remote: 'Etats', name: 'Etats' }, { remote: 'Clients_Couleurs', name: 'Clients_Couleurs' }, { remote: 'Clients', name: 'Clients' }], queries: [] };
+  const M = { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' };
+  beforeEach(() => {
+    db = memoryBase();
+    createTable(db, { name: 'Etats', fields: [{ name: 'Statut', props: { ...defaultProps('shortText'), size: 20, lookup: { kind: 'values', values: ['new', 'old'], limitToList: true, allowValueListEdits: true } } },
+      { name: 'Autre', props: { ...defaultProps('shortText'), size: 20, lookup: { kind: 'table', table: 'Clients', limitToList: true } } }] });
+    createTable(db, { name: 'Clients', fields: [{ name: 'N°', props: { ...defaultProps('number'), numberSize: 'longInteger', primaryKey: true } }, text('Nom')] });
+    createTable(db, { name: 'Clients_Couleurs', fields: [{ name: 'N°', props: { ...defaultProps('number'), numberSize: 'longInteger' } },
+      { name: 'Couleurs', props: { ...defaultProps('shortText'), size: 50, lookup: { kind: 'values', values: ['a', 'b', 'c'], limitToList: true } } }] });
+  });
+  const props = (n: string) => def(db, 'form', 'F').sections[0]!.controls.find((c) => c.name === n)!.props.InheritValueList;
+
+  it('Yes when the control\'s list is the field\'s (Access says Yes, or says nothing: Yes is its default), No when it differs or Access says No, nothing without a list of values or a field', () => {
+    const controls = ctl('ComboBox', 'Same', list('\\"new\\";\\"old\\"', '     InheritValueList =1\n')) + ctl('ComboBox', 'Silent', list('new;old'))
+      + ctl('ComboBox', 'Own', list('new;vip', '     InheritValueList =1\n')) + ctl('ComboBox', 'Off', list('new;old', '     InheritValueList =0\n'))
+      + ctl('ComboBox', 'Cols', list('new;old', '     ColumnCount =2\n')) + ctl('ListBox', 'Lb', list('new;old'))
+      + ctl('ComboBox', 'Unbound', '     RowSourceType ="Value List"\n     RowSource ="new;old"\n')
+      + ctl('ComboBox', 'Tbl', '     ControlSource ="Autre"\n     RowSourceType ="Table/Query"\n     RowSource ="Clients"\n')
+      + ctl('ComboBox', 'Calc', '     ControlSource ="=1"\n     RowSourceType ="Value List"\n     RowSource ="new;old"\n');
+    importDesigns(db, [withControls('F', 'Etats', controls)], known);
+    expect(['Same', 'Silent', 'Own', 'Off', 'Cols', 'Lb'].map(props)).toEqual([true, true, false, false, false, true]);
+    expect(['Unbound', 'Tbl', 'Calc'].map(props)).toEqual([undefined, undefined, undefined]);
+    expect(def(db, 'form', 'F').sections[0]!.controls.find((c) => c.name === 'Own')!.props.RowSource).toBe('new;vip');   // its own list is kept
+  });
+
+  it('a multivalued control inherits the list of the field of its table of values when it is the same, the one a text box gets from the field included', () => {
+    const controls = ctl('ComboBox', 'Same', '     ControlSource ="Couleurs"\n     RowSourceType ="Value List"\n     RowSource ="a;b;c"\n') + ctl('ComboBox', 'Own', '     ControlSource ="Couleurs"\n     RowSourceType ="Value List"\n     RowSource ="x;y"\n     InheritValueList =1\n')
+      + ctl('TextBox', 'Tb', '     ControlSource ="Couleurs"\n');
+    importDesigns(db, [withControls('F', 'Clients', controls)], known, undefined, { multi: [{ parent: 'Clients', field: 'Couleurs', table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' }] });
+    expect(['Same', 'Own', 'Tb'].map(props)).toEqual([true, false, true]);
+    expect(def(db, 'form', 'F').sections[0]!.controls[0]!.props.MultiValues).toEqual(M);
   });
 });

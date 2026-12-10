@@ -1,23 +1,25 @@
 // Concepteur générique (formulaires A4, états A5) : boîte à outils, surface de création, Feuille de propriétés (tâche 4), volet de l'hôte.
 // Tout ce qui est propre au genre d'objet passe par l'hôte (DesignerHost) ; ce dossier n'importe jamais ../form.
-import { Check, ChevronRight, Ellipsis, Equal } from 'lucide-react';
+import { Check, Ellipsis, Equal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ColorValue } from '../../shared/design/colors';
 import { flattenControls, type ControlDef, type ControlKind, type DesignDoc, type SectionDef } from '../../shared/design/model';
-import { FORMATS_BY_TYPE } from '../../shared/expr/format';
-import { EMBEDDED_FONTS, isThemeFontRef } from '../../shared/fonts';
+import { NAMED_FORMATS } from './format-boxes';
+import { isThemeFontRef } from '../../shared/fonts';
+import { fontChoices } from '../shell/font-options';
+import { useSystemFamilies } from '../system-fonts';
 import { ComboBox } from '../shell/ComboBox';
 import type { Rect } from './geometry';
 import { DesignCanvas } from './DesignCanvas';
 import { ARRANGE_MENUS, arrangeItemEnabled, selectedCount, type ArrangeMenu } from './designer-commands';
 import type { DesignerRestrict } from './designer-restrict';
 import { documentKind, type DesignerAction, type DesignerState, type Selection } from './designer-model';
-import { currentValue, fillAction, outlineAction, outlineStyleAction, outlineWidthAction, selectionSetIfChanged, type BorderStyle, type FormatPopupId } from './format-commands';
+import { alternateSection, currentValue, fillAction, outlineAction, outlineStyleAction, outlineWidthAction, selectionSetIfChanged, type BorderStyle, type FormatPopupId } from './format-commands';
 import { anchorAction, gridlineColorAction, gridlineStyleAction, gridlinesAction, gridlineWidthAction, marginsAction, paddingAction, type GridlinePreset, type LayoutPopup } from './layout-commands';
 import { fontWarning } from './property-sheet-model';
-import { RibbonPopup } from './RibbonPopup';
+import { RibbonPopup, SideList, useSideList } from './RibbonPopup';
 import type { DesignMenuApi, HeaderToggle } from './design-menu';
 import type { FormHeader } from './layout-commands';
 import { ColorPicker } from './ColorPicker';
@@ -118,7 +120,7 @@ const ANCHOR_ITEMS: [string, 'left' | 'right' | 'both', 'top' | 'bottom' | 'both
 export function LayoutPopupMenu(p: { id: LayoutPopup; state: DesignerState; dispatch: (a: DesignerAction) => void; onClose(): void; readOnly?: boolean }) {
   const { t } = useTranslation();
   const { id, readOnly, onClose, state } = p;
-  const [sub, setSub] = useState<'width' | 'style' | 'color' | null>(null);
+  const side = useSideList<'width' | 'style' | 'color'>();
   const { theme, mode } = useDocTheme();
   useEffect(() => { if (readOnly) onClose(); }, [readOnly, onClose]);
   const testId = `layout-popup-${id}`;
@@ -131,16 +133,16 @@ export function LayoutPopupMenu(p: { id: LayoutPopup; state: DesignerState; disp
   else if (id === 'anchoring') {
     body = <div style={{ display: 'grid', gridTemplateRows: 'repeat(3, auto)', gridAutoFlow: 'column' }}>
       {ANCHOR_ITEMS.map(([k, h, v]) => item(k, label(k), () => run(anchorAction(state, h, v))))}</div>;
-  } else if (sub === 'width') body = [0, 1, 2, 3, 4, 5, 6].map((w) => item(String(w), String(w), () => run(gridlineWidthAction(state, w))));
-  else if (sub === 'style') body = (['solid', 'dashed', 'dotted'] as const).map((k) => item(k, t(`propValue.GridlineStyleTop.${k}`), () => run(gridlineStyleAction(state, k))));
-  else if (sub === 'color') body = <ColorPicker value={currentValue(state.doc, documentKind(state), state.selection, 'GridlineColor')} fill={false} theme={theme} mode={mode} testId={`${testId}-colors`}
-    onPick={(c) => run(gridlineColorAction(state, c === 'transparent' ? undefined : c ?? undefined))} />;
-  else body = [...GRID_PRESETS.map((k) => item(k, label(k), () => run(gridlinesAction(state, k)))), <div key="sep" className="ctxmenu-sep" role="separator" />,
-    ...(['width', 'style', 'color'] as const).map((k) => item(k, label(k), () => setSub(k)))];
-  return <RibbonPopup anchor={id} testId={testId} labelKey={`ribbon.cmd.${id}`} onClose={onClose} role={sub === 'color' ? 'dialog' : 'menu'}>{body}</RibbonPopup>;
+  } else body = [...GRID_PRESETS.map((k) => item(k, label(k), () => run(gridlinesAction(state, k)))), <div key="sep" className="ctxmenu-sep" role="separator" />,
+    <SideList key="width" k="width" list={side} inMenu testId={`${testId}-width`} label={label('width')}>{[0, 1, 2, 3, 4, 5, 6].map((w) => item(String(w), String(w), () => run(gridlineWidthAction(state, w))))}</SideList>,
+    <SideList key="style" k="style" list={side} inMenu testId={`${testId}-style`} label={label('style')}>
+      {(['solid', 'dashed', 'dotted'] as const).map((k) => item(k, t(`propValue.GridlineStyleTop.${k}`), () => run(gridlineStyleAction(state, k))))}</SideList>,
+    <SideList key="color" k="color" list={side} inMenu dialog testId={`${testId}-color`} label={label('color')}>
+      <ColorPicker value={currentValue(state.doc, documentKind(state), state.selection, 'GridlineColor')} fill={false} theme={theme} mode={mode} testId={`${testId}-colors`}
+        onPick={(c) => run(gridlineColorAction(state, c === 'transparent' ? undefined : c ?? undefined))} /></SideList>];
+  return <RibbonPopup anchor={id} testId={testId} labelKey={`ribbon.cmd.${id}`} onClose={onClose} onOver={() => side.over(null)}>{body}</RibbonPopup>;
 }
 
-const NAMED_FORMATS = [...FORMATS_BY_TYPE.number, ...FORMATS_BY_TYPE.dateTime];
 const COLOR_PROP: Partial<Record<FormatPopupId, string>> = { fontColor: 'ForeColor', backColor: 'BackColor', shapeFill: 'BackColor', shapeOutline: 'BorderColor' };
 
 /** Un menu de l'onglet Format, ouvert par `formatCommands` (format-popup-<id>, éléments format-popup-<id>-<valeur>) : la vue hôte
@@ -152,15 +154,7 @@ export function FormatPopup(p: { id: FormatPopupId; state: DesignerState; dispat
   const { theme, mode } = useDocTheme();
   useEffect(() => { if (readOnly && id !== 'objectList') onClose(); }, [readOnly, id, onClose]);   // ses éléments changent le document
   const { doc, selection } = p.state;
-  const [sub, setSub] = useState<'width' | 'type' | null>(null);   // Outline: its Line Thickness and Line Type lists replace the colours (as the gridlines popup's)
-  const lastSub = useRef<'width' | 'type' | null>(null);
-  const subBody = useRef<HTMLDivElement>(null);
-  useEffect(() => {   // the button that was pressed goes: the focus goes to the checked item (else the first), and back to the entry on the way back
-    const root = subBody.current?.closest<HTMLElement>('[data-testid]') ?? document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
-    if (sub) (subBody.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? subBody.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus();
-    else if (lastSub.current) root?.querySelector<HTMLElement>(`[data-key="${lastSub.current}"]`)?.focus();
-    lastSub.current = sub;
-  }, [sub]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const side = useSideList<'width' | 'type'>();   // Outline: Line Thickness and Line Type
   const testId = `format-popup-${id}`;
   const run = (a: DesignerAction | null) => { onClose(); if (a) p.dispatch(a); };
   const set = (values: Record<string, unknown>) => run(selectionSetIfChanged(doc, docKind, selection, values));
@@ -175,23 +169,7 @@ export function FormatPopup(p: { id: FormatPopupId; state: DesignerState; dispat
     </button>
   );
   let body: ReactNode;
-  if (id === 'shapeOutline' && sub) {
-    // the line drawn at that thickness or type; a transparent border draws none
-    const drawn = (width: number, style: BorderStyle) => <i className="dz-line-sample" aria-hidden style={style === 'transparent' ? undefined : { borderTop: `${Math.max(width, 1)}px ${style} currentColor` }} />;
-    const width = currentValue(doc, docKind, selection, 'BorderWidth'), type = currentValue(doc, docKind, selection, 'BorderStyle');
-    // the popup stays one dialog; its lists are menus inside it, with their own arrow keys
-    const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setSub(null); return; }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-      e.preventDefault(); e.stopPropagation();
-      const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
-      const i = items.indexOf(document.activeElement as HTMLElement);
-      items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-    };
-    body = <div ref={subBody} role="menu" aria-label={t(`designer.format.${sub === 'width' ? 'lineWeight' : 'lineType'}`)} onKeyDown={keys}>{sub === 'width'
-      ? [0, 1, 2, 3, 4, 5, 6].map((w) => sample(String(w), w === 0 ? t('designer.format.hairline') : `${w} px`, () => run(outlineWidthAction(doc, docKind, selection, w)), width === w, drawn(w, 'solid')))
-      : (['transparent', 'solid', 'dashed', 'dotted'] as const).map((k) => sample(k, t(`propValue.BorderStyle.${k}`), () => run(outlineStyleAction(doc, docKind, selection, k)), type === k, drawn(2, k)))}</div>;
-  } else if (id === 'objectList') {   // comme la liste « Sélection » de la feuille (sheet-object)
+  if (id === 'objectList') {   // comme la liste « Sélection » de la feuille (sheet-object)
     const sel = selection.kind === 'controls' && selection.names.length === 1 ? `c:${selection.names[0]}` : selection.kind === 'section' ? `s:${selection.index}` : selection.kind;
     const pick = (to: Selection) => run({ type: 'select', selection: to });
     body = [
@@ -201,10 +179,14 @@ export function FormatPopup(p: { id: FormatPopupId; state: DesignerState; dispat
     ];
   } else if (id === 'font') {
     const v = currentValue(doc, docKind, selection, 'FontName');
-    body = <FontPicker themed={typeof v === 'string' && isThemeFontRef(v)} initial={typeof v === 'string' ? fontLabel(v, theme, t) : ''} testId={`${testId}-name`} label={t('designer.format.font')} onPick={(name) => set({ FontName: fontFromLabel(name, theme, t) })} options={[...themeFontChoices(theme, t).map((c) => c.label), ...EMBEDDED_FONTS.map((f) => f.family)]} />;
+    body = <FontPicker themed={typeof v === 'string' && isThemeFontRef(v)} initial={typeof v === 'string' ? fontLabel(v, theme, t) : ''} testId={`${testId}-name`} label={t('designer.format.font')} onPick={(name) => set({ FontName: fontFromLabel(name, theme, t) })} themeLabels={themeFontChoices(theme, t).map((c) => c.label)} />;
   } else if (id === 'fontSize') {
     const v = currentValue(doc, docKind, selection, 'FontSize');
     body = FONT_SIZES.map((n) => item(String(n), String(n), () => set({ FontSize: n }), v === n));
+  } else if (id === 'alternateRowColor') {
+    const at = alternateSection(p.state);
+    body = at === null ? null : <ColorPicker value={doc.sections[at].props.AlternateBackColor as ColorValue | undefined} fill theme={theme} mode={mode} testId={`${testId}-colors`}
+      onPick={(c) => { run({ type: 'setProp', targets: [{ kind: 'section', index: at }], name: 'AlternateBackColor', value: c === null || c === 'transparent' ? undefined : c }); }} />;
   } else if (id === 'format') {
     const v = currentValue(doc, docKind, selection, 'Format');
     body = NAMED_FORMATS.map((f) => item(f, t(`format.${f}`), () => set({ Format: f }), v === f));
@@ -215,29 +197,35 @@ export function FormatPopup(p: { id: FormatPopupId; state: DesignerState; dispat
         : id === 'backColor' ? run(fillAction(doc, docKind, selection, c))   // de même, seulement là où le fond est transparent
           : set({ [COLOR_PROP[id]!]: c }));
     const outline = id === 'shapeOutline';
-    const more = (k: 'width' | 'type', label: string, Icon: LucideIcon) => (
-      <button key={k} type="button" aria-haspopup="menu" data-key={k} data-testid={`${testId}-${k}`} tabIndex={-1} onClick={() => setSub(k)}>
-        <Icon size={14} aria-hidden />{label}<ChevronRight className="dz-cp-more" size={14} aria-hidden /></button>);
+    // the line drawn at that thickness or type; a transparent border draws none
+    const drawn = (w: number, style: BorderStyle) => <i className="dz-line-sample" aria-hidden style={style === 'transparent' ? undefined : { borderTop: `${Math.max(w, 1)}px ${style} currentColor` }} />;
+    const width = currentValue(doc, docKind, selection, 'BorderWidth'), type = currentValue(doc, docKind, selection, 'BorderStyle');
+    const lines = outline && <><div className="ctxmenu-sep" role="separator" />
+      <SideList k="width" list={side} testId={`${testId}-width`} label={t('designer.format.lineWeight')} icon={<Equal size={14} aria-hidden />}>
+        {[0, 1, 2, 3, 4, 5, 6].map((w) => sample(String(w), w === 0 ? t('designer.format.hairline') : `${w} px`, () => run(outlineWidthAction(doc, docKind, selection, w)), width === w, drawn(w, 'solid')))}</SideList>
+      <SideList k="type" list={side} testId={`${testId}-type`} label={t('designer.format.lineType')} icon={<Ellipsis size={14} aria-hidden />}>
+        {(['transparent', 'solid', 'dashed', 'dotted'] as const).map((k) => sample(k, t(`propValue.BorderStyle.${k}`), () => run(outlineStyleAction(doc, docKind, selection, k)), type === k, drawn(2, k)))}</SideList></>;
     body = <ColorPicker value={currentValue(doc, docKind, selection, prop)} fill={id === 'backColor' || id === 'shapeFill'} theme={theme} mode={mode} testId={`${testId}-colors`} onPick={onPick}
       transparent={outline || undefined} transparentOn={outline ? currentValue(doc, docKind, selection, 'BorderStyle') === 'transparent' : undefined}
-      after={outline && <><div className="ctxmenu-sep" role="separator" />{more('width', t('designer.format.lineWeight'), Equal)}{more('type', t('designer.format.lineType'), Ellipsis)}</>} />;
+      after={lines} />;
   }
-  const labelKey = `designer.format.${COLOR_PROP[id] ? 'colors' : id}`;
-  const dialog = id === 'font' || !!COLOR_PROP[id];   // a field, colour choices: no menu items
-  return <RibbonPopup anchor={id} testId={testId} labelKey={labelKey} onClose={onClose} role={dialog ? 'dialog' : 'menu'}>{body}</RibbonPopup>;
+  const labelKey = id === 'alternateRowColor' ? 'ribbon.cmd.alternateRowColor' : `designer.format.${COLOR_PROP[id] ? 'colors' : id}`;
+  const dialog = id === 'font' || id === 'alternateRowColor' || !!COLOR_PROP[id];   // a field, colour choices: no menu items
+  return <RibbonPopup anchor={id} testId={testId} labelKey={labelKey} onClose={onClose} role={dialog ? 'dialog' : 'menu'} onOver={() => side.over(null)}>{body}</RibbonPopup>;
 }
 
 /** Police : les polices embarquées, ou un nom libre (signalé non portable) validé par Entrée ; un choix dans la liste vaut aussitôt. */
-function FontPicker(p: { options: string[]; initial: string; themed: boolean; testId: string; label: string; onPick(name: string): void }) {
+function FontPicker(p: { themeLabels: string[]; initial: string; themed: boolean; testId: string; label: string; onPick(name: string): void }) {
   const { t } = useTranslation();
   const id = useId();
   const [draft, setDraft] = useState(p.initial);
   const typing = useRef(false);
+  const installed = useSystemFamilies();
   const note = p.themed && draft === p.initial ? null : fontWarning(draft);
   return (
     <div className="dz-pfield dz-format-font" onInputCapture={() => { typing.current = true; }}
       onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim() && !(p.themed && draft === p.initial)) { e.preventDefault(); p.onPick(draft.trim()); } }}>
-      <ComboBox id={id} testId={p.testId} label={p.label} value={draft} options={p.options.map((f, i) => ({ id: `o${i}`, label: f }))}
+      <ComboBox id={id} testId={p.testId} label={p.label} value={draft} options={fontChoices(p.themeLabels, installed, t)}
         onChange={(s) => { if (typing.current) setDraft(s); else p.onPick(s); typing.current = false; }} describedBy={note ? `${id}-msg` : undefined} />
       {note && <div id={`${id}-msg`} className="dz-pnote" data-testid={`${p.testId}-note`}>{t(note)}</div>}
     </div>

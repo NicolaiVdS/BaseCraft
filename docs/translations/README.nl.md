@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft brengt de Access-manier van kleine gegevenstoepassingen bouwen terug — tabellen, query's, formulieren, rapporten, macro's en code — met een moderne interface en zonder aan Windows gebonden te zijn. Alles wat een database bevat, staat in **één bestand**, een gewone SQLite-database die elk SQLite-hulpmiddel nog kan openen.
 
-> **Status: vroege ontwikkeling.** Fase A tot en met F zijn voltooid in preview 0.9.2, inclusief Access-import. Verwacht brekende wijzigingen vóór 1.0.
+> **Status: vroege ontwikkeling.** Fase A tot en met F zijn voltooid in preview 0.9.3, inclusief Access-import. Verwacht brekende wijzigingen vóór 1.0.
 
 ## Schermafbeeldingen
 
@@ -65,15 +65,16 @@ Het doel: een goede Excel-gebruiker bouwt zonder code te schrijven in een middag
 - Gegevensblad: invoer, sorteren, filters, Zoeken, verwijderen, opslaan per rij
 - Veldeigenschappen: Notatie, Standaardwaarde, Validatieregel en Validatietekst, Invoermasker, Opzoekvelden
 - Relatievenster met referentiële integriteit en cascades; Expressiebouwer
-- Expressie-engine met Access-semantiek (parser, evaluator, SQLite-generator)
+- Expressie-engine met Access-semantiek (parser, evaluator, SQLite-generator, domeinfuncties DLookup, DCount, DSum…)
 - Query's: QBE-raster en SQL-weergave, selectie-, groeperings-, parameter- en actiequery's
 - Formulieren: ontwerpweergave, eigenschappenblad, besturingselementen, enkel formulier, doorlopende formulieren, gegevensblad, hoofd-/detailsubformulieren, AutoFormulier
-- Rapporten: banden-ontwerper, groepering en totalen, afdrukvoorbeeld, pdf-export en afdrukken, AutoRapport
-- Import: tekstbestanden (gescheiden en met vaste breedte) en Excel; export: tekstbestanden en Excel; objecten knippen, kopiëren en plakken
+- Rapporten: banden-ontwerper, groepering en totalen, afdrukvoorbeeld, pdf-export en afdrukken, AutoRapport; besturingselementnamen in expressies, Lopend totaal, Dubbele waarden verbergen, Filter, Sorteren, regels voor paginakop en -voet en de gebeurtenissen Bij pagina, Bij terugkeren en Bij fout zoals in Access (zie [Reports](../reports.md))
+- Import: tekstbestanden (gescheiden en met vaste breedte) en Excel; export: tekstbestanden, Excel, XML, PDF, Word RTF, HTML, dBASE, Afdrukkoppeling in Word, ODBC-database en één object naar Access; Opgeslagen importbewerkingen en Opgeslagen exportgegevens; objecten knippen, kopiëren en plakken
 - Gekoppelde tabellen: koppel de tabellen van een ander BaseCraft-bestand of een SQLite-bestand, Beheer gekoppelde tabellen
 - Gekoppelde tekstbestanden (CSV, gescheiden, vaste breedte) en Excel-bladen (`.xlsx`): alleen-lezen, vernieuwd wanneer het bestand verandert (zie [docs/linked-files.md](../linked-files.md))
 - Exporteren naar Access: Bestand › Opslaan als › Access-database (`.accdb`) schrijft tabellen, gegevens, relaties, query's, formulieren, rapporten, macro's en VBA-code. Vereist Windows met Microsoft Access; andere systemen schrijven een map die daar wordt afgemaakt
 - In een webbrowser (experimenteel): formulieren en rapporten gebruiken in Chrome of Edge, aangeboden door uw eigen pc of door een server met Docker of Node.js (zie [docs/web.md](../web.md))
+- Opdrachtregel: `basecraft-cli` maakt en wijzigt databases vanuit een JSON-script, voor scripts en AI-agents (zie [docs/command-line.md](../command-line.md), in het Engels)
 - Opslaan als, Comprimeren en herstellen; bestandskoppeling voor `.basecraft`
 - Lint, navigatiedeelvenster, tabbladen, lichte en donkere thema's
 - Bestand › Opties: instellingen per werkplek (bevestigingen, recente databases, laatste database bij het opstarten, standaardmap) en database-opties (menu's, snelmenu's, speciale toetsen, statusbalk, tabbladen, comprimeren bij afsluiten), plus de Enter- en pijltoetsen, rasterlijnen, breedte en lettertype van gegevensbladen, jaartallen met vier cijfers en de standaardwaarden van Zoeken, de standaardwaarden van de objectontwerpers (type en grootte van nieuwe velden, AutoIndex, AutoJoin, lettertypen van de ontwerpers, selectiegedrag) en de standaard afdrukmarges, automatische naamcorrectie (bijhouden, uitvoeren en loggen van naamswijzigingen) en de opties voor het bijwerken van eigenschappen
@@ -117,7 +118,7 @@ De runtime-modus voorkomt ontwerpwijzigingen; hij beschermt de gegevens niet. Ee
 
 ### Macro's, actiequery's en vertrouwde mappen
 
-Macro's en actiequery's in een geopende database zijn uitgeschakeld totdat u in de beveiligingsbalk op **Inhoud inschakelen** (« Activer le contenu ») klikt, of totdat het bestand in een map staat die een beheerder als vertrouwd heeft aangemerkt. Databases die vóór 0.3 zijn gemaakt en al opgeslagen actiequery's bevatten, vragen het eenmalig.
+Actiequery's, Python en de macroacties die schrijven of buiten de database reiken (SetValue, RunSQL, RunCode, SetWarnings, Echo, imports en exports, e-mail, afdrukken, het openen van een module en het kopiëren, verwijderen, hernoemen of opslaan van objecten) in een geopende database zijn geblokkeerd totdat u in de beveiligingsbalk op **Inhoud inschakelen** (« Activer le contenu ») klikt, of totdat het bestand in een map staat die een beheerder als vertrouwd heeft aangemerkt. Net als in Access wordt een macro die alleen veilige acties gebruikt (een formulier of rapport openen, berichtvenster, filters, tijdelijke variabelen…) meteen uitgevoerd, AutoExec inbegrepen. Databases die vóór 0.3 zijn gemaakt en al opgeslagen actiequery's bevatten, vragen één keer.
 
 Beheerders vermelden vertrouwde mappen in een systeembestand dat BaseCraft alleen leest:
 
@@ -130,6 +131,10 @@ Beheerders vermelden vertrouwde mappen in een systeembestand dat BaseCraft allee
 ```
 
 Maak de map met dit bestand aan met schrijfrechten uitsluitend voor beheerders, anders kan elke gebruiker zijn eigen mappen als vertrouwd aanmerken.
+
+### Melding van een nieuwe versie
+
+BaseCraft maakt nooit uit zichzelf verbinding met het netwerk. Bij de eerste start vraagt het eenmaal en vrijblijvend of u een melding wilt wanneer er een nieuwe versie is. Het antwoord is Nee totdat u Ja zegt; u kunt het wijzigen onder Bestand › Opties › Algemeen › Nieuwe versies, waar ook **Nu controleren** staat. Als het aan staat, vraagt BaseCraft vanuit het hoofdproces aan GitHub de openbare lijst met versies van deze repository (`api.github.com/repos/gdsolutions-dev/BaseCraft/releases`), hooguit eenmaal per dag: geen cookie, geen identificatie, een algemene `User-Agent`, hooguit 10 seconden en 1 MB. Er wordt niets over u of uw databases verzonden; GitHub ziet uw IP-adres, zoals bij elke webpagina. Een mislukking blijft stil. Bestaat er een nieuwere versie, dan meldt een discrete balk dat, met **Wat is er nieuw** (opent de pagina van die versie in uw browser), **Later** en **Deze versie overslaan**. BaseCraft downloadt of installeert niets. Een versie waarvan de notities de markering `<!-- basecraft:important -->` bevatten (gegevensverlies of beveiliging) krijgt een opvallendere balk die niet definitief kan worden overgeslagen. Runtime-databases (`.basecraftr`), de opdrachtregel, de webserver en browsers controleren nooit. Een beheerder schakelt de melding voor iedereen uit met `"updateCheck": false` in het bestand met vertrouwde mappen hierboven.
 
 ## Bouwen vanuit de broncode
 

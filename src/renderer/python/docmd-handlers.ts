@@ -2,16 +2,19 @@
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast'
 import { evaluate, truthy, type EvalEnv } from '../../shared/expr/evaluate'
 import { infoOf, LIBRARY, toText } from '../../shared/expr/library'
+import { DOMAIN_FUNCTIONS } from '../../shared/expr/catalog'
+import { callDomain } from '../../shared/expr/domain'
 import { bindMembers } from '../../shared/expr/members'
 import { parseCanonical, serialize } from '../../shared/expr/parser'
 import { withUserFunctions } from '../../shared/expr/user-functions'
 import { foldName } from '../../shared/field-types'
 import { ACTIONS, type ActionDef } from '../../shared/macro/catalog'
-import { norm, REFUSED } from '../../shared/python/docmd-names'
+import { norm, REFUSED, snake } from '../../shared/python/docmd-names'
 import { valueToWire, wireToValue } from '../../shared/python/values'
 import { memberValue } from '../form/form-instances'
 import type { MacroHost, ResolvedArgs } from '../macro/engine'
-import { runMacro } from '../macro/engine'
+import { runMacro, type MacroFailure } from '../macro/engine'
+import { accessNumber, refusalCode } from '../../shared/macro/access-errors'
 import { failureMessage } from '../macro/MacroFailedDialog'
 import { currentShell, shellHost } from '../macro/macro-shell'
 import { topEvent } from './event-stack'
@@ -27,7 +30,7 @@ export function actionFor(pyName: string): ActionDef {
   const k = norm(pyName)
   if (REFUSED[k]) throw new Error(`bc:refusedDocmd|${pyName}|${REFUSED[k]}`)
   const def = ACTIONS.find((a) => a.name.toLowerCase() === (k === 'close' ? 'closewindow' : k))
-  if (!def || def.category === 'dataMacro') throw new Error(`bc:noSuchDocmd|${pyName}`)
+  if (!def || def.category === 'dataMacro' || def.name === 'RunDataMacro') throw new Error(`bc:noSuchDocmd|${pyName}`)
   return def
 }
 
@@ -48,7 +51,7 @@ export async function argsFor(def: ActionDef, positional: unknown[], kwargs: Rec
     }
     const yesNo = a.type === 'enum' && a.options?.length === 2 && a.options[0] === 'yes'
     const text = typeof v === 'boolean' ? (yesNo ? (v ? 'yes' : 'no') : bad(a.name)) : String(v)
-    if (a.type === 'enum' && !a.options?.includes(text)) bad(`${a.name}=${text}`)
+    if (a.type === 'enum' && !a.options?.includes(text)) throw new Error(`bc:badArgument|choice|${snake(def.name)}(${snake(a.name)}): ${text}|${(a.options ?? []).map((o) => o === '' ? "''" : o).join(', ')}`)
     raw[a.name] = text
     if (a.type === 'expression') args[a.name] = wireToValue(v)
     else if (a.type === 'where') {
@@ -71,7 +74,7 @@ function callHost(): MacroHost {
   const h = shellHost(d, { singleStep: false })
   if (p.state() === 'running') {
     host = h
-    unsub = p.subscribe(() => { if (p.state() !== 'running') { host = null; unsub?.(); unsub = null } })
+    unsub = p.subscribe(() => { if (p.state() !== 'running') { h.finish?.(); host = null; unsub?.(); unsub = null } })   // finish: the hourglass a macro action set goes
   }
   return h
 }
@@ -96,7 +99,14 @@ export function docmdHandlers(): Record<string, BridgeHandler> {
       const h = callHost()
       if (def.unsafe && !h.contentEnabled()) throw new Error('bc:contentDisabled')
       const { args, raw } = await argsFor(def, Array.isArray(pos) ? pos : [], (kw ?? {}) as Record<string, unknown>)
-      await h.perform({ macro: '(Python)', action: def.name, args, raw, event: topEvent() ?? undefined })
+      try { await h.perform({ macro: '(Python)', action: def.name, args, raw, event: topEvent() ?? undefined }) } catch (e) {
+        const detail = e instanceof Error ? e.message : ''
+        const code = refusalCode(detail)
+        if (!code || (e instanceof Error && 'ready' in e)) throw e
+        // an action's own refusal in the words of the Action Failed window, with Access's number for it
+        const failure: MacroFailure = { macro: '(Python)', action: def.name, raw, code: 'actionFailed', number: accessNumber('actionFailed', def.name, detail), detail, cause: e }
+        throw Object.assign(new Error(failureMessage(failure)), { code, number: failure.number, ready: true })
+      }
       return null
     }),
     // mode 'bool': the macro engine's If / repeat condition (truthy() === true); 'text': the engine's text conversion of an argument (Null -> "", locale number format)
@@ -108,6 +118,8 @@ export function docmdHandlers(): Record<string, BridgeHandler> {
     }),
     // `basecraft.vba` built-ins: [name, args] -> the expression library's function of that name (case-insensitive)
     'expr.call': handled(async ([name, args]) => {
+      const domain = [...DOMAIN_FUNCTIONS].find((k) => k.toLowerCase() === String(name).toLowerCase())
+      if (domain) return valueToWire(await callDomain(domain, (Array.isArray(args) ? args : []).map(wireToValue), exprEnv(callHost())))   // DLookup…: the data engine, as in a control
       const key = Object.keys(LIBRARY).find((k) => k.toLowerCase() === String(name).toLowerCase())
       if (!key) throw new Error(`bc:unknownFunction|${String(name)}`)
       return valueToWire(LIBRARY[key]!((Array.isArray(args) ? args : []).map(wireToValue), exprEnv(callHost())))

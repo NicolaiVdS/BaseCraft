@@ -45,7 +45,7 @@ test('Format > Background Image: pick, draw in Form and Layout views, sheet prop
     await expect(rows.first()).toBeVisible();
     const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
     expect(ids).toEqual(['prop-PictureType', 'prop-Picture', 'prop-PictureTiling', 'prop-PictureAlignment', 'prop-PictureSizeMode']);
-    for (const label of ['Type image', 'Image', "Mosaïque d'images", "Alignement de l'image", "Mode d'affichage de l'image"]) {
+    for (const label of ['Type image', 'Image', "Mosaïque d’images", "Alignement de l’image", "Mode d’affichage de l’image"]) {
       await expect(cur(page).getByTestId('property-sheet').getByText(label, { exact: true }).first()).toBeVisible();
     }
 

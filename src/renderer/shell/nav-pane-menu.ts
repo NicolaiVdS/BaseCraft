@@ -18,8 +18,8 @@ function categories(e: PaneMenuEnv): NavMenuItem[] {
     item(`cat-${id}`, '', { ...label, checked: () => e.opts.category === id, run: () => e.set({ category: id, filterGroup: null }) });
   // a custom category is listed under its own name; the default one has none and reads « Personnalisé »
   return [
-    ...e.customCategories.map((c) => cat(c.id, c.name === '' ? { labelKey: 'nav.category.custom' } : { labelKey: c.name, literal: true })),
-    ...BUILTIN.filter((id) => id !== 'related' || e.relatedAvailable).map((id) => cat(id, { labelKey: `nav.category.${id}` })),
+    ...e.customCategories.filter((c) => !e.opts.hiddenCategories.includes(c.id)).map((c) => cat(c.id, c.name === '' ? { labelKey: 'nav.category.custom' } : { labelKey: c.name, literal: true })),
+    ...BUILTIN.filter((id) => (id !== 'related' || e.relatedAvailable) && !e.opts.hiddenCategories.includes(id)).map((id) => cat(id, { labelKey: `nav.category.${id}` })),
   ];
 }
 

@@ -6,13 +6,16 @@ import type { ControlDef } from '../../shared/design/model';
 import { DEFAULT_COLUMN_WIDTH, sameName, shownColumns, splitValueList, valueListRows } from '../../shared/field-types';
 import { localeInfo } from '../../shared/locale-format';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
-import { texts } from '../datasheet/datasheet-cells';
+import { texts } from '../datasheet/cell-texts';
+import { selectionCriteria } from '../datasheet/filter-model';
 import { toSourceRef } from '../../shared/record-source';
 import { fold } from '../shell/combobox-model';
 export { listOptions, prefixMatch } from '../shell/combobox-model';   // shared with the datasheet's lookupEditor
 import type { FormDataApi } from './record-controller';
 import { prop } from './run-model';
 
+/** Rows read after the first ones of a long list. */
+export interface MoreRows { rows: LookupData['rows']; cells: SqlValue[][] }
 export const LIST_MAX = 5000;   // as rows.lookup's LOOKUP_MAX
 /** ponytail: another row of Continuous Forms draws this many list box rows from its value, not all (a list box taller than that
  *  shows blank below them there); virtualise the list box if that matters. */
@@ -41,7 +44,8 @@ const int = (v: unknown, fallback: number): number => (typeof v === 'number' && 
  *  `ctx.passThroughs`: pass-through queries, refused (C6 R9: never a list's source; reading one would run its text). */
 export async function loadRowSource(c: ControlDef, bound: SourceField | null, api: Pick<FormDataApi, 'describe' | 'page'>,
   ctx: { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean; tables: string[]; queries: string[]; passThroughs?: string[] },
-  askParams?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>): Promise<{ data: LookupData; truncated: boolean; cells: SqlValue[][]; error?: unknown }> {
+  askParams?: (p: SourceInfo['parameters']) => Promise<Record<string, CellInput> | null>): Promise<{ data: LookupData; truncated: boolean; cells: SqlValue[][]; error?: unknown; check?: (text: string) => Promise<{ value: SqlValue } | null>;
+  more?: () => Promise<MoreRows & { done: boolean }>; byValue?: (v: SqlValue) => Promise<MoreRows> }> {
   const count = int(prop(c, 'ColumnCount'), 1);
   const b = int(prop(c, 'BoundColumn'), 1) - 1;
   const cw = columnWidthsOf(c);
@@ -74,7 +78,35 @@ export async function loadRowSource(c: ControlDef, bound: SourceField | null, ap
       display: shown.map((i) => (cols[i] ? texts(cols[i], r[i] ?? null, ctx)[0] : '')),
     }));
     const heads = withHeads ? { heads: shown.map((i) => (cols[i] ? cols[i].props.caption || cols[i].name : '')) } : {};   // as rows.lookup
-    return { data: { rows, widths, ...heads }, truncated: page.total > LIST_MAX, cells: page.rows.map((r) => r.slice(0, count)) };
+    const truncated = page.total > LIST_MAX, shownCol = cols[shown[0] ?? 0];
+    // a list cut at LIST_MAX rows: the check of a text not in the rows read asks the source itself (Limit To List must not refuse a valid value beyond them)
+    const check = truncated && shownCol
+      ? async (text: string): Promise<{ value: SqlValue } | null> => {
+        const row = (await api.page(ref, { offset: 0, limit: 1, filter: [{ field: shownCol.name, criteria: selectionCriteria('equals', shownCol, text) }], ...(params && { params }) })).rows[0];
+        return row ? { value: row[b] ?? null } : null;
+      }
+      : undefined;
+    // beyond the first LIST_MAX rows: the next ones as one scrolls (`more`), the row of a value stored or picked beyond them (`byValue`)
+    let loaded = page.rows.length;
+    const asRows = (rs: SqlValue[][]) => ({
+      rows: rs.map((r) => ({ value: r[b] ?? null, display: shown.map((i) => (cols[i] ? texts(cols[i], r[i] ?? null, ctx)[0] : '')) })),
+      cells: rs.map((r) => r.slice(0, count)),
+    });
+    const more = truncated
+      ? async () => {
+        const next = await api.page(ref, { offset: loaded, limit: LIST_MAX, ...(params && { params }) });
+        loaded += next.rows.length;
+        return { ...asRows(next.rows), done: next.rows.length === 0 || loaded >= next.total };
+      }
+      : undefined;
+    const boundCol = cols[b];
+    const byValue = truncated && boundCol
+      ? async (v: SqlValue) => {
+        const hit = (await api.page(ref, { offset: 0, limit: 1, filter: [{ field: boundCol.name, criteria: selectionCriteria('equals', boundCol, String(v)) }], ...(params && { params }) })).rows;
+        return asRows(hit);
+      }
+      : undefined;
+    return { data: { rows, widths, ...heads }, truncated, cells: page.rows.map((r) => r.slice(0, count)), ...(check ? { check } : {}), ...(more ? { more } : {}), ...(byValue ? { byValue } : {}) };
   } catch (e) {
     return empty(e);
   }

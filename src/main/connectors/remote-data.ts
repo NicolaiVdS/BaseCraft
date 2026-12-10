@@ -2,6 +2,7 @@
 // SQL — that its connector plans and runs on the source's connection; a write runs the write layer's checks (prepareWrite, then
 // C7 R12's rules and Limit To List), then its connector. A query writing several tables writes them in one server transaction
 // (C5 R16).
+import { lostValues, noteLost } from './lost';
 import type { DeleteResult, QueryRef, RowRef, RowWriteResult } from '../../shared/api';
 import type { CellInput, SqlValue } from '../../shared/coerce';
 import { bracket } from '../../shared/expr/lexer';
@@ -56,14 +57,18 @@ export function readRequest(ctx: RemoteCtx, b: BoundQuery, req: SourcePageReques
 
 /** A page of a bound query on a server source: planned and run on its connection (a lost connection: once more, R11); `limit`
  *  0 counts only. `rowids`: the connector's row references, null when read-only. `withTotal` false (a table page, whose
- *  datasheet asks `count` itself): no count sent, `total` NaN. */
+ *  datasheet asks `count` itself): no count sent, `total` NaN. A page (`limit` > 0) asked with `req.count` false (a datasheet
+ *  page): no count sent, `total` -1 (issue #8: a count per page was two thirds of the server's time). The datasheet's opening
+ *  (`limit` 0) is still counted once, unlike pageQuerySource: its scrollbar is proportional from the start (the reporter's ask). */
 export async function remotePageSource(ctx: RemoteCtx, b: BoundQuery, req: SourcePageRequest, withTotal = true): Promise<SourcePage> {
   const r = readRequest(ctx, b, req);
   return ctx.remote.run(b.source, async (c) => {
     const plan = c.plan(r);
-    const total = withTotal ? await c.count(plan) : NaN;
+    const total = req.count === false && req.limit > 0 ? -1 : withTotal ? await c.count(plan) : NaN;
     if (req.limit === 0) return { rows: [], rowids: [], total };
+    const since = lostValues();
     const { rows, refs } = await c.rows(plan, req.offset, req.limit);
+    noteLost(b.source, req.offset === 0, since); // dates the connector could not carry are Null: said in the Linked Table Manager
     return { rows, rowids: refs, total };
   }, true);
 }

@@ -57,6 +57,13 @@ describe('appReducer', () => {
     expect(appReducer(s1, { type: 'tableSaved', name: 'Clients' }).tabs[0].reloadToken).toBe(1);
   });
 
+  it('a table saved (Edit List Items too) makes the other open forms, datasheets and queries read their lists again, not the tabs of that table (they reload) nor a design', () => {
+    let s = appReducer(init, { type: 'open', kind: 'table', name: 'Clients_Couleurs', mode: 'datasheet' });
+    for (const [kind, name, mode] of [['table', 'Clients', 'datasheet'], ['form', 'F', 'run'], ['form', 'G', 'datasheet'], ['query', 'Q', 'run'], ['form', 'D', 'design'], ['report', 'R', 'run']] as const) s = appReducer(s, { type: 'open', kind, name, mode });
+    const after = appReducer(s, { type: 'tableSaved', name: 'Clients_Couleurs' });
+    expect(after.tabs.map((t) => [t.name, t.reloadToken, t.listToken ?? 0])).toEqual([['Clients_Couleurs', 1, 0], ['Clients', 0, 1], ['F', 0, 1], ['G', 0, 1], ['Q', 0, 1], ['D', 0, 0], ['R', 0, 0]]);
+  });
+
   it('a description set from Properties reaches the open tabs of that table, never dirtying or reloading them', () => {
     let s = appReducer(s1, { type: 'open', kind: 'table', name: 'Produits', mode: 'design' });
     s = appReducer(s, { type: 'setDirty', id: s.tabs[1].id, dirty: true });

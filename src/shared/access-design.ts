@@ -16,6 +16,7 @@ import type { ControlDef, ControlKind, DesignDoc, SectionDef, SectionKind } from
 import { parseCanonical, serialize, serializeCriteria } from './expr/parser';
 import { MAX_TWIPS, foldName, isValidObjectName } from './field-types';
 import { pivotFieldNames, readPivotChart, type LostItem } from './access-pivot-chart';
+import { readModernChart } from './access-modern-chart';
 import { DEFAULT_COLUMNS, type GroupLevel } from './report/model';
 import { dibToPng } from './dib-png';
 import { parseMask } from './expr/input-mask';
@@ -24,7 +25,7 @@ import { PICTURE_MAX_BYTES, pictureDataUrl, sniffPicture } from './pictures';
 export interface DesignNote {
   code: 'controlReplaced' /* part: control, reason: Access block type */ | 'eventDropped' /* part, reason: 'procedure' | 'expression' | 'embeddedMacro' */
     | 'expressionKept' /* part: control, or 'grouping' */ | 'sectionDropped' /* part: Access block type */ | 'controlRenamed' /* part: old name, reason: new name */
-    | 'eventProcedure' /* part: the procedure, kept as [Event Procedure] (keepProcedures) */ | 'pageDefault' | 'pivotChartNotRead' | 'pivotTable' /* the PivotTable view is not carried */ | 'pivotHidden' /* n: controls hidden behind the chart */ | 'pivotChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'macroNote' /* part: `Owner.Event` and `: <Access action>` when the note has one, reason: the MacroNote code */;
+    | 'eventProcedure' /* part: the procedure, kept as [Event Procedure] (keepProcedures) */ | 'pageDefault' | 'pivotChartNotRead' | 'pivotTable' /* the PivotTable view is not carried */ | 'pivotHidden' /* n: controls hidden behind the chart */ | 'modernChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'pivotChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'macroNote' /* part: `Owner.Event` and `: <Access action>` when the note has one, reason: the MacroNote code */;
   part?: string; reason?: string; n?: number; lost?: LostItem[]; fields?: string[] }
 export interface ConvertedDesign {
   doc: DesignDoc;                 // recordSource is always null here: the engine resolves it
@@ -96,6 +97,10 @@ const SPECIAL: Record<string, Conv> = {
   MinMaxButtons: table(['none', 'min', 'max', 'both']), BorderStyle: table(['none', 'thin', 'sizable', 'dialog']),   // BorderStyle: the form's window (controls' line style is OldBorderStyle)
   PictureAlignment: table(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight', 'formCenter']),
   ForceNewPage: table(['none', 'before', 'after', 'beforeAndAfter']),
+  NewRowOrCol: table(['none', 'before', 'after', 'beforeAndAfter']),
+  RunningSum: table(['no', 'overGroup', 'overAll']),
+  PageHeader: table(['allPages', 'notWithReportHeader', 'notWithReportFooter', 'notWithBoth']), PageFooter: table(['allPages', 'notWithReportHeader', 'notWithReportFooter', 'notWithBoth']),
+  GrpKeepTogether: table(['perColumn', 'perPage']),
   HorizontalAnchor: table(['left', 'right', 'both']), VerticalAnchor: table(['top', 'bottom', 'both']),
   ShowDatePicker: table(['never', 'forDates']),
   DecimalPlaces: (v) => (v === 255 ? 'auto' : typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 15 ? String(v) : undefined),
@@ -103,13 +108,16 @@ const SPECIAL: Record<string, Conv> = {
   Shape: (v) => (v === 0 ? 'rectangle' : v === 1 ? null : undefined),   // 1: a rounded rectangle, what a button is here; the other shapes have no equivalent
   TextFormat: (v) => (v === 1 ? 'rich' : null),   // 0, plain: the field decides here
   InputMask: (v) => { try { parseMask(String(v)); return String(v); } catch { return undefined; } },   // a mask this engine does not read is counted
-  OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 && x.get('OrderByOnLoad') !== 0 ? v : undefined),   // only a sort Access applies when the form opens
+  OrderBy: (v, x) => (typeof v === 'string' && x.get('OrderByOn') === 1 ? v : undefined),   // a sort Access has on (Order By On Load, off: not applied at opening, kept as its own property)
   ScrollBars: table(['neither', 'horizontal', 'vertical', 'both']),   // the form's (a text box's: moot)
   AlternateBackColor: (v, x, d) => (v === -2 || v === x.get('BackColor') ? null : color(v, x, d)),   // -2: No Color; the Back Color again alternates nothing either
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
   EnterKeyBehavior: table(['default', 'newLine']),
   PictureSizeMode: table(['clip', 'stretch', '', 'zoom', 'stretchH', 'stretchV']),   // the form's or report's picture (Stretch Horizontal / Vertical: 4 / 5, accepted by Access's object model)
   Cycle: table(['allRecords', 'currentRecord', 'currentPage']),   // Tab past the last control: the next record, the same record, the same page
+  RecordsetType: table(['dynaset', 'dynasetInconsistent', 'snapshot']), Style: table(['tabs', 'buttons', 'none']), MultiSelect: table(['none', 'simple', 'extended']),   // a tab control's Style: the only Style a control has
+  ListWidth: (v) => (v === 'Auto' ? null : BY_EDITOR.twips!(v, undefined as never, undefined as never)),   // Auto: the control's width, the absence here
+  SeparatorCharacters: (v) => (v === 'Auto' || v === '' ? null : typeof v === 'string' ? v : undefined),
   ColumnOrder: (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v + 1 : undefined),   // the text counts from 0, the object model (and the catalogue) from 1
 };
 const SIDES = ['Top', 'Bottom', 'Left', 'Right'];
@@ -118,16 +126,17 @@ for (const s of SIDES) SPECIAL[`GridlineStyle${s}`] = gridline;
 const DESC = new Map(PROPERTY_CATALOG.map((d) => [d.name, d]));
 /** Every SaveAsText property that is carried, by its SaveAsText name: the catalogue name it becomes and how. `also`: names read with it (consumed). */
 const MAP = new Map<string, { to: string; conv: Conv; also?: string[] }>();
-for (const n of ['Caption', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
+for (const n of ['Caption', 'InheritValueList', 'DefaultView', 'NavigationButtons', 'Width', 'Visible', 'Format', 'DecimalPlaces', 'ShowDatePicker', 'ColumnCount', 'ColumnWidths', 'ColumnHeads',
   'BackStyle', 'SpecialEffect', 'BackColor', 'BorderWidth', 'BorderColor', 'GridlineColor', 'HorizontalAnchor', 'VerticalAnchor', 'ForeColor', 'FontName', 'FontSize',
   'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign', 'CanGrow', 'CanShrink', 'KeepTogether', 'RepeatSection', 'ForceNewPage', 'AllowAdditions', 'DataEntry', 'Cycle',
-  'AllowEdits', 'AllowDeletions', 'AllowFilters', 'AllowFormView', 'AllowDatasheetView', 'AllowLayoutView', 'OrderBy', 'InputMask', 'TextFormat', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
+  'AllowEdits', 'AllowDeletions', 'AllowFilters', 'AllowFormView', 'AllowDatasheetView', 'AllowLayoutView', 'OrderBy', 'InputMask', 'TextFormat', 'RunningSum', 'HideDuplicates', 'PageHeader', 'PageFooter', 'NewRowOrCol', 'GrpKeepTogether', 'Filter', 'FilterOnLoad', 'OrderByOnLoad', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
-  'SizeMode', 'PictureAlignment', 'PictureSizeMode', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel',
+  'SizeMode', 'PictureAlignment', 'PictureSizeMode', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel', 'RecordsetType', 'KeyPreview', 'TimerInterval', 'ListRows', 'ListWidth', 'AutoExpand', 'AutoTab', 'Style', 'MultiRow', 'TabFixedWidth', 'TabFixedHeight', 'MultiSelect',
+  'HyperlinkSubAddress', 'Moveable', 'FitToScreen', 'NavigationCaption', 'DividingLines', 'SeparatorCharacters', 'TripleState',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
   MAP.set(n, { to: n, conv: SPECIAL[n] ?? BY_EDITOR[DESC.get(n)!.editor]! });
 }
-MAP.get('OrderBy')!.also = ['OrderByOn', 'OrderByOnLoad'];
+MAP.get('OrderBy')!.also = ['OrderByOn'];
 MAP.set('OldBorderStyle', { to: 'BorderStyle', conv: border, also: ['BorderLineStyle'] });   // the object model's BorderStyle; form and report have no such property here
 
 const FORM_SECTIONS = new Map<string, SectionKind | 'dropped'>(Object.entries({ FormHeader: 'formHeader', Section: 'detail', FormFooter: 'formFooter',
@@ -135,7 +144,9 @@ const FORM_SECTIONS = new Map<string, SectionKind | 'dropped'>(Object.entries({ 
 const REPORT_SECTIONS = new Map<string, SectionKind>(Object.entries({ FormHeader: 'reportHeader', PageHeader: 'pageHeader', BreakHeader: 'groupHeader', Section: 'detail',
   BreakFooter: 'groupFooter', PageFooter: 'pageFooter', FormFooter: 'reportFooter' } as const));
 const KINDS = new Map<string, ControlKind>(['Label', 'TextBox', 'CheckBox', 'OptionGroup', 'OptionButton', 'ComboBox', 'ListBox', 'CommandButton', 'ToggleButton',
-  'Subform', 'Image', 'Line', 'Rectangle', 'PageBreak', 'Tab'].map((t) => [t, (t === 'Tab' ? 'tabControl' : t[0]!.toLowerCase() + t.slice(1)) as ControlKind]));
+  'Subform', 'Image', 'Line', 'Rectangle', 'PageBreak', 'Tab', 'Attachment'].map((t) => [t, (t === 'Tab' ? 'tabControl' : t[0]!.toLowerCase() + t.slice(1)) as ControlKind]));
+KINDS.set('ModernChart', 'chart');   // Access 365's modern chart: its data and format are flat properties (access-modern-chart.ts)
+KINDS.set('BoundObjectFrame', 'attachment');   // an OLE field is an Attachment field here (the import checks that the field is one)
 const POSITION = ['Left', 'Top', 'Width', 'Height'];
 const CARRIED_ELSEWHERE = new Set(['RecordSource', 'Name']);   // RecordSource: ConvertedDesign.recordSource; Name: the control's name
 
@@ -213,7 +224,7 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
     done.add(from);
     if (v === null) continue;
     for (const a of m.also ?? []) done.add(a);
-    if (d.editor === 'color' || v !== defaultFor(d, target, kind)) props[m.to] = v;   // colours: BaseCraft's defaults follow the theme, Access's do not
+    if (d.editor === 'color' || m.to === 'InheritValueList' || v !== defaultFor(d, target, kind)) props[m.to] = v;   // colours: BaseCraft's defaults follow the theme, Access's do not; Inherit Value List: BaseCraft's default (off) is not Access's (on), so No is kept
   }
   if (target !== 'form') for (const n of POSITION) if (typeof x.get(n) === 'number') done.add(n);
   if (DESC.get('Picture')!.appliesTo.includes(target) && (x.get('PictureType') ?? 0) === 0) {   // an embedded picture; a shared or linked one is not carried
@@ -266,15 +277,22 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
       for (const note of notes) c.notes.push({ code: 'macroNote', part: `${owner}.${m[1]}${'part' in note ? `: ${note.part}` : ''}`, reason: note.code });
     } catch { c.notes.push({ code: 'eventDropped', part: `${owner}.${m[1]}`, reason: 'embeddedMacro' }); }
   }
+  if (b.type === 'ModernChart') {
+    const mc = readModernChart(b, rgb);
+    Object.assign(props, mc.props);
+    for (const n of mc.consumed) done.add(n);
+    if (mc.rowSource.trim()) props['ChartRowSource'] = mc.rowSource;   // resolved by the import, against what it brought (never stored)
+    c.notes.push({ code: 'modernChart', part: mc.summary, lost: mc.lost, fields: mc.fields });
+  }
   for (const n of b.props.keys()) if (!done.has(n) && !CARRIED_ELSEWHERE.has(n) && !silent(n) && !restates(b, n, c.defaults) && !moot(n, target, kind, x)) { if (held && LAYOUT_PROPS.has(n)) held.push(n); else bump(c.ignored, n); }   // a layout property waits for the layout's fate (counted when it is left out)
   return props;
 }
 
 /** The SaveAsText properties of a control layout. LayoutGroup is a sequential index 1:1 with GroupTable; ColumnInfo (combo boxes) is unrelated. */
-const FIELD_VALUE_OPS: readonly (CondOp | undefined)[] = ['between', undefined, 'equal', 'notEqual', 'greater', 'less', 'greaterEqual', 'lessEqual'];   // 1: not between, no such rule here
-/** Access's conditional formatting rules as BaseCraft's. `whole`: false when a rule, or a part of one, has no equivalent here:
- *  « field has focus », « not between », a rule without its expression, a rule that disables the control, a system colour BaseCraft
- *  does not know. Such a rule is left out (the others keep their order), such a part is dropped.
+const FIELD_VALUE_OPS: readonly (CondOp | undefined)[] = ['between', 'notBetween', 'equal', 'notEqual', 'greater', 'less', 'greaterEqual', 'lessEqual'];
+/** Access's conditional formatting rules as BaseCraft's. `whole`: false when a rule, or a part of one, has no equivalent here: a rule
+ *  without its expression, a system colour BaseCraft does not know (that colour is dropped; a data bar is not read at all). « Field has
+ *  focus » and « not between » are carried; a rule that is not enabled is kept, not applied (`enabled: false`).
  *  An expression BaseCraft does not read is kept as written (`kept`), as a Control Source is.
  *  `transparent`: the box's Back Style. Access then does not paint the rule's back colour (measured: a report printed to PDF). */
 function conditionsOf(rules: AccessCondition[], transparent: boolean, kept: () => void): { list: FormatCondition[]; whole: boolean } {
@@ -282,12 +300,14 @@ function conditionsOf(rules: AccessCondition[], transparent: boolean, kept: () =
   const list: FormatCondition[] = [];
   let whole = true;
   for (const r of rules) {
-    const op = r.type === 1 ? 'expression' : r.type === 0 ? FIELD_VALUE_OPS[r.operator] : undefined;
-    if (!op || !r.a.trim() || (op === 'between' && !r.b.trim())) { whole = false; continue; }
-    const a = canonical(r.a), b = op === 'between' ? canonical(r.b) : '';
+    const op = r.type === 3 ? 'dataBar' : r.type === 1 ? 'expression' : r.type === 2 ? 'hasFocus' : r.type === 0 ? FIELD_VALUE_OPS[r.operator] : undefined;
+    const two = op === 'between' || op === 'notBetween';
+    if (!op || (op !== 'hasFocus' && op !== 'dataBar' && !r.a.trim()) || (two && !r.b.trim())) { whole = false; continue; }
+    const a = op === 'hasFocus' || !r.a.trim() ? '' : canonical(r.a), b = two || (op === 'dataBar' && r.b.trim()) ? canonical(r.b) : '';
     const fore = rgb(r.fore), back = transparent ? undefined : rgb(r.back);
-    if (!r.enabled || !fore || (!transparent && !back)) whole = false;
-    list.push({ op, a, ...(op === 'between' ? { b } : {}), ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}),
+    if (!fore || (!transparent && !back)) whole = false;
+    const bar = op === 'dataBar' && r.bar ? { ...(r.bar.shortLimit === 1 ? { short: 'number' as const } : r.bar.shortLimit === 2 ? { short: 'percent' as const } : {}), ...(r.bar.longLimit === 1 ? { long: 'number' as const } : r.bar.longLimit === 2 ? { long: 'percent' as const } : {}), ...(r.bar.showOnly ? { only: true as const } : {}) } : undefined;
+    list.push({ op, a, ...(two || op === 'dataBar' ? { b } : {}), ...(bar && Object.keys(bar).length ? { bar } : {}), ...(r.enabled ? {} : { enabled: false as const }), ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}),
       ...(fore ? { fore } : {}), ...(back ? { back } : {}) });
   }
   return { list, whole };
@@ -344,14 +364,22 @@ function control(b: AccessBlock, c: Ctx, page?: number, atTop = false): ControlD
   if (id === undefined) for (const n of held) bump(c.ignored, n);
   else c.cells.push({ id, si: c.sec, nested: !atTop, name, label: b.type === 'Label', box: [left, top_, width, height], props: def.props, held, slot: slotOf(b) });
   if (b.type === 'Tab') {
-    const pages: string[] = [];
+    const pages: string[] = [], pageProps: Record<string, unknown>[] = [];
     def.children = [];
     inner(b).filter((p) => p.type === 'Page').forEach((p, i) => {
       const cap = p.props.get('Caption');
       pages.push(typeof cap === 'string' && cap ? cap : accessName(p) || `Page${i + 1}`);
+      // the page object: its name (code addresses it), Visible, Enabled and its two texts
+      const own: Record<string, unknown> = {}, pn = accessName(p);
+      if (pn && isValidObjectName(pn)) own.Name = pn;
+      if (p.props.get('Visible') === 0) own.Visible = false;
+      if (p.props.get('Enabled') === 0) own.Enabled = false;
+      for (const k of ['ControlTipText', 'StatusBarText']) { const v = p.props.get(k); if (typeof v === 'string' && v) own[k] = v; }
+      pageProps.push(own);
       def.children!.push(...inner(p).flatMap((k) => control(k, c, i)));
     });
     def.props.Pages = pages;
+    if (pageProps.some((o) => Object.keys(o).length)) def.props.PageProps = pageProps;
   } else if (b.type === 'OptionGroup') def.children = kids.filter((k) => k.type !== 'Label').flatMap((k) => control(k, c));
   return [def, ...kids.filter((k) => k.type === 'Label').flatMap((k) => control(k, c, page, atTop))];
 }

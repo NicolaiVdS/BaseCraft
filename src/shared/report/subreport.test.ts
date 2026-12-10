@@ -100,4 +100,32 @@ describe('subreport', () => {
     expect(r.issues).toEqual([{ code: 'subreportRecursive', control: 'S', detail: 'Moi' }]);
     expect(texts(details(r)[0]!)).toEqual(['a', 'a', 'after', 'b', 'after', 'after']);   // one level of itself, then empty frames
   });
+  it('reads a control of the subreport from its holder ([S]![Total], [S].[Report]![Total]) and of the holder from the subreport ([Parent]![Client])', async () => {
+    const lines2 = doc([sec('detail', 340, [ctl('textBox', 'Libellé', 0, { ControlSource: 'Libellé' })]),
+      sec('reportFooter', 340, [ctl('textBox', 'Total', 0, { ControlSource: '=Count(*)' }), ctl('textBox', 'Who', 0, { ControlSource: '=[Parent]![Client] & "!"' })])]);
+    const m = doc([sec('detail', 1300, [ctl('textBox', 'Client', 0, { ControlSource: 'Client' }),
+      ctl('subform', 'S', 340, { SourceObject: 'Lignes', LinkMasterFields: 'Client', LinkChildFields: 'client' }, { height: 300, width: 5500 }),
+      ctl('textBox', 'A', 640, { ControlSource: '=[S]![Total]' }), ctl('textBox', 'B', 980, { ControlSource: '=[S].[Report]![Total] * 2' })], { CanGrow: true })]);
+    const e = env({ subreport: async () => ({ spec: readReport(lines2, FACTURES_FIELDS), data: { fields: FACTURES_FIELDS, rows: FACTURES_ROWS } }) });
+    const r = await run(m, ['Martin', 'Durand'], e, { flow: true });
+    const [martin, durand] = details(r);
+    expect(texts(martin!).slice(-3)).toEqual(['Martin!', '10', '20']);
+    expect(texts(durand!).slice(-3)).toEqual(['Durand!', '5', '10']);
+  });
 });
+
+describe('subreport holding a chart (charts-V02)', () => {
+  const CHARTED = doc([sec('reportHeader', 2000, [ctl('chart', 'G', 0, { ChartType: 'columnClustered', ChartAxis: ['Article'], ChartValues: [{ field: 'Qte', agg: 'sum' }] }, { height: 2000 })])]);
+  const data = { columns: [], rows: [], truncated: false };
+  it('asks for its chart data once per master record, with the subreport link, and prints what comes back', async () => {
+    const asked: unknown[] = [];
+    const source = (): SubreportSource => ({ spec: readReport(CHARTED, FACTURES_FIELDS), data: { fields: FACTURES_FIELDS, rows: FACTURES_ROWS },
+      withCharts: async (link) => { asked.push(link); return readReport(CHARTED, FACTURES_FIELDS, { charts: { G: { ...data, rows: [['x', 1]], columns: [{ role: 'category', field: 'Article', name: 'Article' }, { role: 'value', field: 'Qte', name: 'SumOfQte' }] } } }); } });
+    const r = await run(master(), ['Martin', 'Durand', 'Martin'], env({ subreport: async () => source() }), { flow: true });
+    expect(asked).toEqual([{ master: ['Client'], child: ['client'], values: ['Martin'] }, { master: ['Client'], child: ['client'], values: ['Durand'] }]);   // Martin's layout is kept: asked once
+    const items = r.pages.flatMap((p) => p.bands.flatMap((b) => b.items)).filter((i) => i.kind === 'chart');
+    expect(items).toHaveLength(3);
+    expect(items.every((i) => i.kind === 'chart' && i.data?.rows.length === 1)).toBe(true);
+  });
+});
+

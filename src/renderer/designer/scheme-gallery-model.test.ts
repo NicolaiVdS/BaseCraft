@@ -69,10 +69,11 @@ describe('swapFonts', () => {
 });
 
 describe('isValidFontScheme', () => {
-  it('accepts embedded families, refuses a system font or an empty name', () => {
+  it('accepts embedded and installed families, refuses an empty name or a name with a control character', () => {
     expect(isValidFontScheme(forest!.fonts)).toBe(true);
-    expect(isValidFontScheme({ ...forest!.fonts, major: 'Comic Sans' })).toBe(false);
-    expect(isValidFontScheme({ ...forest!.fonts, minor: 'Comic Sans' })).toBe(false);
+    expect(isValidFontScheme({ ...forest!.fonts, major: 'Comic Sans' })).toBe(true);   // an installed font (batch 25)
+    expect(isValidFontScheme({ ...forest!.fonts, minor: 'Bad' })).toBe(false);
+    expect(isValidFontScheme({ ...forest!.fonts, minor: '' })).toBe(false);
     expect(isValidFontScheme({ ...forest!.fonts, name: ' ' })).toBe(false);
   });
 });

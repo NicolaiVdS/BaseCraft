@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatApplies, ignoresLegend, CHART_TYPES, typeHintKey, chartDataMode, chartFamily, chartStack, isEmptySpec, readChartSeries, readChartSpec, seriesName, usesAxes } from './spec';
+import { formatApplies, ignoresLegend, CHART_TYPES, typeHintKey, chartDataMode, chartFamily, chartStack, readChartSeries, readChartSpec, seriesName, usesAxes } from './spec';
 
 describe('readChartSpec', () => {
   it('lit les valeurs par défaut', () => {
@@ -22,15 +22,11 @@ describe('readChartSpec', () => {
   });
 });
 
-describe('seriesName et isEmptySpec', () => {
+describe('seriesName', () => {
   it('nomme les séries comme Access', () => {
     expect(seriesName({ field: 'Montant', agg: 'sum' })).toBe('SumOfMontant');
     expect(seriesName({ field: 'Nom', agg: 'count' })).toBe('CountOfNom');
     expect(seriesName({ field: 'Montant', agg: 'none' })).toBe('Montant');
-  });
-  it('détecte une spécification vide', () => {
-    expect(isEmptySpec(readChartSpec({}))).toBe(true);
-    expect(isEmptySpec(readChartSpec({ ChartAxis: ['A'] }))).toBe(false);
   });
 });
 

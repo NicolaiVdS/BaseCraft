@@ -2,8 +2,8 @@
 // export does, written to `<file>.bc-tmp` as UTF-8, then renamed. Everything written is escaped (src/shared/export-markup.ts).
 import { open, type FileHandle } from 'node:fs/promises';
 import type { ExportResult } from '../../shared/exchange';
-import { exportCell, type CellTexts } from '../../shared/export-format';
-import { htmlText, xmlName, xmlRow } from '../../shared/export-markup';
+import { exportCell, guardText, type CellTexts } from '../../shared/export-format';
+import { htmlText, xmlName, xmlRow, xmlSchema } from '../../shared/export-markup';
 import type { SourceField, SourcePage } from '../../shared/record-source';
 import { viaTemp, writeFailed } from './atomic-file';
 import { EXPORT_PAGE } from './export-text';
@@ -31,6 +31,7 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
   const xml = format === 'xml';
   const row = xmlName(x.name);
   let handle: FileHandle | undefined;
+  const lost = { count: 0 };
   const put = async (text: string) => {
     try { await handle!.write(text, null, 'utf8'); } catch (e) { throw writeFailed(e); }
   };
@@ -40,14 +41,14 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
       await put(xml
         ? `<?xml version="1.0" encoding="UTF-8"?>\r\n<dataroot xmlns:od="urn:schemas-microsoft-com:officedata" generated="${iso(x.now ?? new Date())}">\r\n`
         : `<!DOCTYPE html>\r\n<html>\r\n<head>\r\n<meta charset="utf-8">\r\n<title>${htmlText(x.name)}</title>\r\n</head>\r\n<body>\r\n<table border="1">\r\n`
-          + `<thead><tr>${fields.map((f) => `<th>${htmlText(f.name)}</th>`).join('')}</tr></thead>\r\n<tbody>\r\n`);
+          + `<thead><tr>${fields.map((f) => `<th>${htmlText(guardText(f.name, x.texts))}</th>`).join('')}</tr></thead>\r\n<tbody>\r\n`);
       let rows = 0, total = 0;
       for (;;) {
         const page = await x.page(rows, EXPORT_PAGE);
         if (rows === 0) total = page.total;
         let text = '';
         for (const r of page.rows) {
-          text += xml ? xmlRow(row, fields, r)
+          text += xml ? xmlRow(row, fields, r, lost)
             : `<tr>${fields.map((f, i) => `<td>${htmlText(exportCell(r[i] ?? null, f, x.texts) ?? '')}</td>`).join('')}</tr>\r\n`;
         }
         if (text) await put(text);
@@ -55,9 +56,10 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
         if (page.rows.length) await x.tick?.(rows, Math.max(total, rows));
         if (page.rows.length < EXPORT_PAGE) break;
       }
+      if (xml && rows === 0) await put(xmlSchema(row, fields)); // nothing to read the fields from: the file says them
       await put(xml ? '</dataroot>\r\n' : '</tbody>\r\n</table>\r\n</body>\r\n</html>\r\n');
       try { await handle.close(); handle = undefined; } catch (e) { throw writeFailed(e); }
-      return { ok: true, rows, warnings: { unmappable: 0, truncated: 0, ambiguous: 0 } };
+      return { ok: true, rows, warnings: { unmappable: 0, truncated: 0, ambiguous: 0, ...(lost.count ? { removed: lost.count } : {}) } };
     } catch (e) {
       await handle?.close().catch(() => {});
       throw e;

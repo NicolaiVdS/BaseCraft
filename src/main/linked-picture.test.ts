@@ -1,9 +1,16 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pictureKey, resolvePicture, usedPictureKeys, usedResourceNames } from '../shared/pictures';
 import { inBaseFolder, readLinkedPicture, readLinkedPictures } from './linked-picture';
+
+const touched = vi.hoisted(() => ({ paths: [] as string[] }));
+vi.mock('node:fs', async (orig) => {
+  const real = await orig<typeof import('node:fs')>();
+  const realpathSync = Object.assign((p: string, o?: never) => { touched.paths.push(String(p)); return real.realpathSync(p, o); }, real.realpathSync);
+  return { ...real, default: { ...real, realpathSync }, realpathSync };
+});
 
 const root = mkdtempSync(join(tmpdir(), 'linkpic-')), dir = join(root, 'base');
 mkdirSync(join(dir, 'img'), { recursive: true });
@@ -33,6 +40,27 @@ describe('readLinkedPicture', () => {
   it('refuses a non-picture, a file over 1 MB, a missing file, a network or odd path', () => {
     for (const p of [join(dir, 'x.png'), join(dir, 'big.png'), join(dir, 'none.png'), dir, '', '\\host\share\a.png', '//host/share/a.png', 'a\u0000.png'])
       expect(readLinkedPicture(p, join(dir, 'b.basecraft'))).toBeUndefined();
+  });
+  it('does not touch the file system for a path on another computer until the content is enabled', () => {
+    // the real spellings (backslashes written as such): UNC, device, WebDAV, IPv6 literal, doubled or mixed separators
+    const odd = ['\\\\server\\share\\a.png', '\\\\SERVER\\C$\\a.png', '\\\\?\\UNC\\server\\share\\a.png', '\\\\.\\UNC\\server\\share\\a.png', '\\??\\UNC\\server\\share\\a.png',
+      '//server/share/a.png', '\\/server\\share/a.png', '\\\\\\server\\share\\a.png', '\\\\server@SSL\\share\\a.png', '\\\\server@80\\DavWWWRoot\\a.png',
+      '\\\\fe80--1.ipv6-literal.net\\share\\a.png', '\\\\10.0.0.5\\share\\a.png', '\\\\?\\GLOBALROOT\\Device\\x', '\\\\.\\pipe\\x'];
+    const base = join(dir, 'b.basecraft');
+    for (const p of odd) {
+      touched.paths.length = 0;
+      expect(readLinkedPicture(p, base), p).toBeUndefined();
+      expect(inBaseFolder(p, base), p).toBeUndefined();
+      expect(readLinkedPictures(['link:' + p], base), p).toEqual({});
+      if (process.platform === 'win32') expect(touched.paths.filter((x) => x !== dir && x !== join(dir)), p).toEqual([]);
+    }
+  });
+  it('a path on the same computer as the base, or any computer once the content is enabled, is still read only inside the base folder', () => {
+    const base = join(dir, 'b.basecraft');
+    expect(readLinkedPicture(join(dir, 'a.png'), base)).toMatch(/^data:image\/png;base64,/);   // a drive letter path
+    expect(inBaseFolder('\\\\server\\share\\a.png', base, true)).toBeUndefined();   // enabled: looked at, and it is not in the base's folder
+    expect(inBaseFolder('\\\\?\\GLOBALROOT\\Device\\x', base, true)).toBeUndefined();   // a device is never read
+    expect(inBaseFolder('file://server/share/a.png', base)).toBeUndefined();
   });
   it('reads only link: names', () => {
     const r = readLinkedPictures(['link:' + join(dir, 'a.png'), join(dir, 'a.png'), 'Gallery'], join(dir, 'b.basecraft'));

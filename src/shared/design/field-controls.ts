@@ -2,7 +2,7 @@
 // comme Access les crée. Générique : l'hôte des formulaires (A4) et celui des états (A5) l'appellent depuis leur `onAdd`.
 import { flattenControls, type ControlDef, type ControlKind, type DesignDoc, type SectionDef } from './model';
 import { PROPERTY_CATALOG } from './properties';
-import { LOOKUP_TYPES, MAX_TWIPS } from '../field-types';
+import { joinValueList, LOOKUP_TYPES, MAX_TWIPS } from '../field-types';
 import type { SourceField } from '../record-source';
 import { uniqueName } from './control-tree';
 
@@ -29,11 +29,11 @@ export function controlKindFor(f: SourceField): ControlKind {
 }
 
 /** L'onglet Liste de choix (A2) recopié tel quel, seulement les clés que le champ a. */
-function lookupProps(f: SourceField, kind: ControlKind): Record<string, unknown> {
+export function lookupProps(f: SourceField, kind: ControlKind): Record<string, unknown> {
   const l = lookupOf(f);
   if (!l || (kind !== 'comboBox' && kind !== 'listBox') || l.kind === 'fieldList') return {};
   return {
-    ...(l.kind === 'values' ? { RowSourceType: 'valueList', RowSource: l.values.join(';') } : { RowSourceType: 'tableQuery', RowSource: l.table }),
+    ...(l.kind === 'values' ? { RowSourceType: 'valueList', RowSource: joinValueList(l.values) } : { RowSourceType: 'tableQuery', RowSource: l.table }),
     ...(l.boundColumn !== undefined ? { BoundColumn: l.boundColumn } : {}),
     ...(l.columnCount !== undefined ? { ColumnCount: l.columnCount } : {}),
     ...(l.columnWidths !== undefined ? { ColumnWidths: l.columnWidths.join(';') } : {}),

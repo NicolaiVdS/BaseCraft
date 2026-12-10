@@ -316,6 +316,13 @@ describe('session (lock lifecycle and data access)', () => {
     expect(await a.saveTable({ originalName: null, design: clients, mapping: [], allowDataLoss: false })).toEqual({ ok: true });
   });
 
+  it('db-tools-02: the lock of a process of this PC that is gone (a crash, a restart at once) is taken over at open, no wait', () => {
+    createBaseFile(p, '0.0.0');
+    overwriteLock(p, { user: os.userInfo().username, host: os.hostname(), pid: 2 ** 22 - 3, sessionId: 'dead', heartbeatAt: new Date(t).toISOString() });
+    const s = open();
+    expect(s.state).toMatchObject({ readOnly: false });
+    s.close();
+  });
   it('crashed base behind a stale lock needs recovery; take-over recovers it', async () => {
     const src = path.join(dir, 'src.basecraft');
     createBaseFile(src, '0.0.0');
@@ -327,7 +334,7 @@ describe('session (lock lifecycle and data access)', () => {
     fs.copyFileSync(src + '-journal', p + '-journal');
     w.exec('ROLLBACK');
     w.close();
-    overwriteLock(p, { user: 'u', host: os.hostname(), pid: 1, sessionId: 'dead', heartbeatAt: new Date(0).toISOString() });
+    overwriteLock(p, { user: 'u', host: os.hostname(), pid: process.pid, sessionId: 'dead', heartbeatAt: new Date(0).toISOString() });
     t = 31_000;
     const s = open();
     expect(s.state).toMatchObject({ readOnly: true, readOnlyReason: 'heldByOther', lockStale: true, needsRecovery: true });
@@ -358,6 +365,7 @@ describe('session (lock lifecycle and data access)', () => {
       a.saveTable({ originalName: null, design: clients, mapping: [], allowDataLoss: false });
       failHeartbeat = true;
       failReadOnly = true;
+      t += 2_000; // a beat less than BEAT_MIN_MS after the last one writes nothing
       expect(() => a.tick()).not.toThrow();
       expect(a.state).toMatchObject({ readOnly: true, readOnlyReason: 'lockLost' });
       return a;
@@ -410,6 +418,20 @@ describe('session (objects and record sources)', () => {
     expect(() => b.deleteObject('form', 'F')).toThrow(ReadOnlyError);
     expect(() => b.copyObject('form', 'F', 'X')).toThrow(ReadOnlyError);
     expect(a.deleteObject('form', 'H')).toEqual({ ok: true });
+  });
+
+  it('the table of the values of a multivalued field gives its parent a derived column, never stored: a saved design carries it back and forth unchanged', async () => {
+    const a = create();
+    await a.saveTable({ originalName: null, design: table('Clients', [f('N°', 'autoNumber', { primaryKey: true }), f('Nom', 'shortText')]), mapping: [], allowDataLoss: false });
+    expect(a.tableDesign('Clients').extra).toBeUndefined();   // none: no mark, nothing derived
+    await a.saveTable({ originalName: null, design: { ...table('Clients_Couleurs', [f('N°', 'number', { numberSize: 'longInteger', primaryKey: true }), f('Couleurs', 'shortText', { primaryKey: true })]),
+      extra: { accessMultivalue: { table: 'Clients', field: 'Couleurs', after: 'Nom' } } }, mapping: [], allowDataLoss: false });
+    a.saveRelation({ name: '', parentTable: 'Clients', parentFields: ['N°'], childTable: 'Clients_Couleurs', childFields: ['N°'], enforce: true, cascadeUpdate: true, cascadeDelete: true, joinType: 1 }, null);
+    const d = a.tableDesign('Clients');
+    expect(d.extra).toEqual({ multiColumns: [{ field: 'Couleurs', after: 'Nom', values: { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' } }] });
+    await a.saveTable({ originalName: 'Clients', design: { ...d, description: 'x' }, mapping: d.fields.map((x) => ({ name: x.name, sourceName: x.name })), allowDataLoss: false });
+    expect(JSON.parse((rawDb(a).prepare("SELECT props FROM bc_tables WHERE name = 'Clients'").get() as { props: string }).props)).not.toHaveProperty('multiColumns');
+    expect(a.tableDesign('Clients_Couleurs').extra).toEqual({ accessMultivalue: { table: 'Clients', field: 'Couleurs', after: 'Nom' } });   // the table of values carries no derived column
   });
 
   it('Properties dialog: a description set on a table (bc_tables, other keys kept) or an object (modified date moves); read-only refused', async () => {
@@ -728,7 +750,7 @@ describe('session (Name AutoCorrect, O4)', () => {
     const time = expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
     expect(logRows(s)).toEqual([['Requête', 'QVentes', null, 'SQL', VENTES, sqlOf(s, 'QVentes'), time],
       ['Formulaire', 'FClients', 'Nom', 'ControlSource', 'Nom', 'NomClient', time]]);
-    expect(s.tableDesign(LOG).fields.map((x) => [x.name, x.props.type])).toEqual([["Type d'objet", 'shortText'], ["Nom de l'objet", 'shortText'],
+    expect(s.tableDesign(LOG).fields.map((x) => [x.name, x.props.type])).toEqual([["Type d’objet", 'shortText'], ["Nom de l’objet", 'shortText'],
       ['Nom du contrôle', 'shortText'], ['Nom de la propriété', 'shortText'], ['Ancienne valeur', 'longText'], ['Nouvelle valeur', 'longText'], ['Heure', 'dateTime']]);
     // The next change goes into the same table.
     expect(await s.renameTable('Clients', 'Clientèle', LABELS)).toMatchObject({ ok: true, autoCorrect: { logTable: LOG } });
@@ -739,7 +761,7 @@ describe('session (Name AutoCorrect, O4)', () => {
   it('an existing log table without the seven fields: logSkipped, rename kept (Review Focus 5)', async () => {
     const s = sales();
     options(s, { logNameAutoCorrect: true });
-    await s.saveTable({ originalName: null, design: table(LOG, [f("Type d'objet", 'shortText')]), mapping: [], allowDataLoss: false });
+    await s.saveTable({ originalName: null, design: table(LOG, [f("Type d’objet", 'shortText')]), mapping: [], allowDataLoss: false });
     expect(await s.saveTable(renamed(s, ['Nom', 'NomClient']), LABELS))
       .toEqual({ ok: true, autoCorrect: { corrected: BOTH, failed: [], stale: [], logSkipped: true, logTable: LOG } });
     expect(fieldsOf(s, 'Clients')).toContain('NomClient');
@@ -747,7 +769,7 @@ describe('session (Name AutoCorrect, O4)', () => {
     expect(logRows(s)).toEqual([]);
   });
 
-  const logFields = (heure: Partial<FieldProps>, type: Partial<FieldProps> = {}) => [f("Type d'objet", 'shortText', type), f("Nom de l'objet", 'shortText'),
+  const logFields = (heure: Partial<FieldProps>, type: Partial<FieldProps> = {}) => [f("Type d’objet", 'shortText', type), f("Nom de l’objet", 'shortText'),
     f('Nom du contrôle', 'shortText'), f('Nom de la propriété', 'shortText'), f('Ancienne valeur', 'longText'), f('Nouvelle valeur', 'longText'), f('Heure', 'dateTime', heure)];
   it.each([
     ['« Heure » required without default', logFields({ required: true })],
@@ -817,5 +839,20 @@ describe('session (Name AutoCorrect, O4)', () => {
       targets: [{ kind: 'form', name: 'FCommandes', control: 'Montant', current: 'Standard' }] }] });
     expect(await s.saveTable({ ...req, design: { ...req.design, fields: req.design.fields.map((x) => (x.name === 'Montant' ? { ...x, props: { ...x.props, format: 'Standard' } } : x)) } }, LABELS, false)).toEqual({ ok: true });
     expect(s.applyProperties([{ kind: 'form', name: 'FCommandes', control: 'Montant', prop: 'Format', value: 'Euro' }])).toBe(1);
+  });
+});
+
+describe('session (the data sequence an open view compares, batch 35)', () => {
+  it('moves on a write of records, not on a read nor on a layout', async () => {
+    const s = create();
+    await s.saveTable({ originalName: null, design: clients, mapping: [], allowDataLoss: false });
+    const at = s.dataSequence();
+    await s.count('Clients'); await s.page('Clients', { offset: 0, limit: 10 });
+    expect(s.dataSequence()).toBe(at);
+    s.saveColumnWidths('Clients', { Nom: 1500 });
+    s.saveSheetLayout('Clients', { rowHeight: 40 });
+    expect(s.dataSequence()).toBe(at);
+    await s.insert('Clients', { Nom: 'Dupont' });
+    expect(s.dataSequence()).not.toBe(at);
   });
 });

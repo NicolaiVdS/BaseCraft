@@ -112,6 +112,19 @@ describe('encoding', () => {
   it('UTF-8 without BOM', () => expect(sniffEncoding(file('u8.csv', Buffer.from(text, 'utf8')))).toBe('utf-8'));
   it('UTF-8 with BOM', () => expect(sniffEncoding(file('u8b.csv', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text)])))).toBe('utf-8'));
   it('UTF-16 LE with BOM', () => expect(sniffEncoding(file('u16.csv', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')])))).toBe('utf-16le'));
+  it('UTF-16 BE with BOM, read without stray characters', () => {
+    const be = Buffer.from(text, 'utf16le').swap16();
+    const p = file('u16be.csv', Buffer.concat([Buffer.from([0xfe, 0xff]), be]));
+    expect(sniffEncoding(p)).toBe('utf-16be');
+    const spec = { ...defaultSpec(localeInfo('fr-FR')), delimiter: ';' };
+    expect([...readRecords(p, { spec, encoding: 'utf-16be' })]).toEqual([['Quantité', 'Prix (€)']]);
+  });
+  it('UTF-16 without a mark is found by its zero bytes, in both orders', () => {
+    const le = Buffer.from('Nom;Ville' + String.fromCharCode(10) + 'Zoé;Nice' + String.fromCharCode(10), 'utf16le');
+    expect(sniffEncoding(file('u16nobom-le.csv', le))).toBe('utf-16le');
+    expect(sniffEncoding(file('u16nobom-be.csv', Buffer.from(le).swap16()))).toBe('utf-16be');
+    expect(sniffEncoding(file('plain.csv', Buffer.from('a;b' + String.fromCharCode(10) + '1;2' + String.fromCharCode(10))))).toBe('utf-8');
+  });
   it('Windows-1252 (é = E9, € = 80)', () => {
     const p = file('w.csv', Buffer.from([0x51, 0x75, 0x61, 0x6e, 0x74, 0x69, 0x74, 0xe9, 0x3b, 0x80, 0x0a]));
     expect(sniffEncoding(p)).toBe('windows-1252');
@@ -131,5 +144,15 @@ describe('encoding', () => {
     let n = 0;
     for (const r of readRecords(p, { spec, encoding: 'utf-8' })) { if (r[0] !== 'é€' || r[1] !== 'ü') throw new Error(`bad ${r}`); n++; }
     expect(n).toBe(300000);
+  });
+});
+
+describe('detectFormat: a file with tabs is delimited, even when its rows do not all have as many fields', () => {
+  it('ragged tab-separated rows with wide gaps are not read as fixed width', () => {
+    const lines = ['Nom	Ville  du  siège	Tél', 'Dupont	Saint  Malo', 'Durand	Le  Havre	0233	extra', 'Martin	Lyon  3', 'Petit', 'Lemoine	Nice  Nord	04'];
+    expect(detectFormat(lines)).toMatchObject({ format: 'delimited', delimiter: '	' });
+  });
+  it('a real fixed-width file (no tab) is still fixed', () => {
+    expect(detectFormat(['Dupont     Saint-Malo', 'Durand     Le Havre  ', 'Martin     Lyon      '])).toMatchObject({ format: 'fixed' });
   });
 });

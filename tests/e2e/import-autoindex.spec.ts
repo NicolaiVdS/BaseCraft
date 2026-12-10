@@ -3,7 +3,7 @@ import { writeXlsx } from './fixtures/xlsx-fixture';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchApp, seedBase } from './helpers';
+import { clickDataSource, launchApp, seedBase } from './helpers';
 
 const step = (page: Page) => page.getByTestId('import-step');
 const indexed = (page: Page) => page.getByTestId('import-field-indexed');
@@ -11,7 +11,7 @@ const CSV = 'NumClient;Nom;Ville;CodePostal\n1;Dupont;Paris;75001\n2;Martin;Lyon
 
 async function toFields(page: Page, kind: 'importText' | 'importExcel', sheetStep: boolean, noHeader = false) {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId(`cmd-${kind}`).click();
+  await clickDataSource(page, `cmd-${kind}`);
   await page.getByTestId('import-browse').click();
   await page.getByTestId('import-btn-next').click();
   if (sheetStep) { await expect(step(page)).toHaveAttribute('data-step', 'sheet'); await page.getByTestId('import-btn-next').click(); }

@@ -125,18 +125,19 @@ describe('macro menu (B1)', () => {
   };
   beforeEach(() => { stub.hasView.mockReturnValue(false); stub.runMacroByName.mockClear(); });
 
-  it("Run, Design View | Export | Rename, Hide, Delete | Cut, Copy, Paste | Object Properties; Export is planned for later", async () => {
+  it("Run, Design View | Export (to a BaseCraft database) | Rename, Hide, Delete | Cut, Copy, Paste | Object Properties", async () => {
     const { navMenuGroups } = await load();
     const groups = navMenuGroups(ctx({ kind: 'macro', name: 'MBip' }));
     expect(groups.map((g) => g.map((x) => x.id))).toEqual([['open', 'design'], ['export'], ['rename', 'hide', 'delete'], ['cut', 'copy', 'paste'], ['properties']]);
-    expect(groups.flat().filter((x) => x.planned).map((x) => [x.id, x.planned])).toEqual([['export', 'later']]);
+    expect(groups.flat().filter((x) => x.planned)).toEqual([]);
+    expect(groups.flat().find((x) => x.id === 'export')?.submenu?.map((x) => x.id)).toEqual(['baseCraft']);
     expect(groups.flat().map((x) => x.labelKey)).toEqual(['nav.menu.run', 'nav.menu.design', 'nav.menu.export', 'nav.menu.rename', 'nav.menu.hide', 'nav.menu.delete',
       'nav.menu.cut', 'nav.menu.copy', 'nav.menu.paste', 'nav.menu.objectProperties']);
   });
 
-  it('at runtime Design View, Rename, Delete, Cut and Paste are hidden', async () => {
+  it('at runtime Design View, Rename, Delete, Cut, Paste and the export to another database are hidden', async () => {
     const { navMenuGroups } = await load();
-    expect(navMenuGroups(ctx({ kind: 'macro', runtime: true })).map((g) => g.map((x) => x.id))).toEqual([['open'], ['export'], ['copy'], ['properties']]);
+    expect(navMenuGroups(ctx({ kind: 'macro', runtime: true })).map((g) => g.map((x) => x.id))).toEqual([['open'], ['copy'], ['properties']]);
   });
 
   it('Run runs the macro by its name; Design View is enabled once a Design view is registered, and opens the macro in it', async () => {

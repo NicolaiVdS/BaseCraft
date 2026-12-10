@@ -15,9 +15,10 @@ export function expandCrosstab(at: QueryDb, b: BoundQuery, values: Record<string
   const q = b.crosstab.source, x = q.body;
   if (x.k !== 'crosstab') throw new Error('bc:invalidArgument');
   const { catalog, dbOf } = queryConn(at);
-  if (b.crosstab.headings === 'fixed') return bindQuery(q, catalog, undefined, inHeadings(x, info));
+  const same = (nb: BoundQuery): BoundQuery => { nb.materialized = b.materialized; return nb; };   // a server's rows brought in for this run
+  if (b.crosstab.headings === 'fixed') return same(bindQuery(q, catalog, undefined, inHeadings(x, info)));
   // the distinct pivot values of the rows WHERE keeps, with the same parameter values as the cells
-  const pb = bindQuery({ params: q.params, body: pivotValuesQuery(x) }, catalog);
+  const pb = same(bindQuery({ params: q.params, body: pivotValuesQuery(x) }, catalog));
   const c = compile(pb, values, info);
   const db = dbOf(pb.source, false);
   const col = pb.columns[0];
@@ -27,7 +28,7 @@ export function expandCrosstab(at: QueryDb, b: BoundQuery, values: Record<string
     throw new QueryBindError('tooManyColumns', String(b.columns.length + count));
   }
   const found = rows.map((r) => fromStored({ name: col.name, props: col.props }, r[0]));
-  return bindQuery(q, catalog, undefined, headingsOf(found, info));
+  return same(bindQuery(q, catalog, undefined, headingsOf(found, info)));
 }
 
 /** C7 R15: the same on a server source. Fixed IN headings need no read; otherwise pivotValuesQuery is planned by the connector and read

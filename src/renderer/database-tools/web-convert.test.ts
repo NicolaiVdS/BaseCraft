@@ -73,3 +73,13 @@ describe('macro and design conversion', () => {
     expect(f.sections[0]!.controls[0]!.props.RowSource).toBe('qrySelectClients2');   // another SQL text (N only): another saved query
   });
 });
+
+describe('names of converted queries', () => {
+  it('web-06: a SELECT over a saved query does not repeat the qry prefix', () => {
+    const w: ReadyWorld = { tables: ['Orders'], modules: [], objects: [
+      { kind: 'query', name: 'qryInvoiceLines', definition: { formatVersion: '1.0', sql: 'SELECT * FROM Orders' } },
+      { kind: 'form', name: 'FQ', definition: { formatVersion: '1.0', recordSource: { kind: 'sql', sql: 'SELECT * FROM qryInvoiceLines' }, props: {}, sections: [] } },
+    ] };
+    expect((convertAll(w).world.objects.find((o) => o.name === 'FQ')!.definition as { recordSource: unknown }).recordSource).toEqual({ kind: 'query', name: 'qrySelectInvoiceLines' });
+  });
+});

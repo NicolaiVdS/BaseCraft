@@ -1,5 +1,5 @@
 // Navigation Options dialog (Access: Options de navigation): which groups each category shows, the display options, how an object opens.
-// The category and group edit buttons work on custom categories (built-ins and their computed groups are read-only); the system-objects option waits for later.
+// The category and group edit buttons work on custom categories (built-ins and their computed groups are read-only).
 import { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -90,7 +90,7 @@ function Form({ opts, categories, onClose }: { opts: NavOptions; categories: Nav
       <fieldset className="navopt-frame">
         <legend>{t('nav.options.display')}</legend>
         {check('show-hidden', plain(t('nav.options.showHidden')), o.showHidden, (v) => setO({ ...o, showHidden: v }))}
-        {check('show-system', plain(t('nav.options.showSystem')), false, () => undefined, { disabled: true, title: later })}
+        {check('show-system', plain(t('nav.options.showSystem')), o.showSystem, (v) => setO({ ...o, showSystem: v }))}
         {check('search-bar', plain(t('nav.options.searchBar')), o.searchBar, (v) => setO({ ...o, searchBar: v }))}
       </fieldset>
       <fieldset className="navopt-frame navopt-open">

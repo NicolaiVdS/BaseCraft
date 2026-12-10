@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft bringt die Access-Art, kleine Datenanwendungen zu bauen, zurück – Tabellen, Abfragen, Formulare, Berichte, Makros und Code – mit moderner Oberfläche und ohne Bindung an Windows. Alles, was eine Datenbank enthält, liegt in **einer einzigen Datei**, einer gewöhnlichen SQLite-Datenbank, die sich mit jedem SQLite-Werkzeug weiterhin öffnen lässt.
 
-> **Status: frühe Entwicklung.** Die Stufen A bis F sind in der Vorschauversion 0.9.2 abgeschlossen, Access-Import eingeschlossen. Bis 1.0 sind inkompatible Änderungen zu erwarten.
+> **Status: frühe Entwicklung.** Die Stufen A bis F sind in der Vorschauversion 0.9.3 abgeschlossen, Access-Import eingeschlossen. Bis 1.0 sind inkompatible Änderungen zu erwarten.
 
 ## Screenshots
 
@@ -65,15 +65,16 @@ Das Ziel: Ein versierter Excel-Anwender baut ohne Programmierung an einem Nachmi
 - Datenblatt: Eingabe, Sortierung, Filter, Suchen, Löschen, Speichern pro Zeile
 - Feldeigenschaften: Format, Standardwert, Gültigkeitsregel und Gültigkeitsmeldung, Eingabeformat, Nachschlagefelder
 - Beziehungsfenster mit referenzieller Integrität und Weitergaben; Ausdrucks-Generator
-- Ausdrucksmodul mit Access-Semantik (Parser, Auswerter, SQLite-Generator)
+- Ausdrucksmodul mit Access-Semantik (Parser, Auswerter, SQLite-Generator, Domänenfunktionen DLookup, DCount, DSum…)
 - Abfragen: QBE-Raster und SQL-Ansicht, Auswahl-, Gruppierungs-, Parameter- und Aktionsabfragen
 - Formulare: Entwurfsansicht, Eigenschaftenblatt, Steuerelemente, Einzelformular, Endlosformular, Datenblatt, Haupt-/Unterformulare, AutoFormular
-- Berichte: Bereichsentwurf, Gruppierung und Summen, Seitenansicht, PDF-Export und Druck, AutoBericht
-- Import: Textdateien (getrennt und mit fester Breite) und Excel; Export: Textdateien und Excel; Ausschneiden, Kopieren und Einfügen von Objekten
+- Berichte: Bereichsentwurf, Gruppierung und Summen, Seitenansicht, PDF-Export und Druck, AutoBericht; Steuerelementnamen in Ausdrücken, Laufende Summe, Duplikate ausblenden, Filter, Sortierung, Seitenkopf-Regeln und die Ereignisse Bei Seite, Beim Zurückgehen und Bei Fehler wie in Access (siehe [Reports](../reports.md))
+- Import: Textdateien (getrennt und mit fester Breite) und Excel; Export: Textdateien, Excel, XML, PDF, Word-RTF, HTML, dBASE, Seriendruck in Word, ODBC-Datenbank und ein Objekt nach Access; Gespeicherte Importe und Gespeicherte Exporte; Ausschneiden, Kopieren und Einfügen von Objekten
 - Verknüpfte Tabellen: Tabellen einer anderen BaseCraft-Datei oder einer SQLite-Datei verknüpfen, Verknüpfte-Tabellen-Manager
 - Verknüpfte Textdateien (CSV, getrennt, feste Breite) und Excel-Tabellenblätter (`.xlsx`): schreibgeschützt, aktualisiert, wenn sich die Datei ändert (siehe [docs/linked-files.md](../linked-files.md))
 - Export nach Access: Datei › Speichern unter › Access-Datenbank (`.accdb`) schreibt Tabellen, Daten, Beziehungen, Abfragen, Formulare, Berichte, Makros und VBA-Code. Nötig ist Windows mit Microsoft Access; andere Systeme schreiben einen Ordner, der dort fertiggestellt wird
 - Im Webbrowser (experimentell): Formulare und Berichte in Chrome oder Edge nutzen, bereitgestellt vom eigenen PC (Datei › Im Netzwerk bereitstellen) oder von einem Server mit Docker oder Node.js (siehe [docs/web.md](../web.md))
+- Befehlszeile: `basecraft-cli` erstellt und ändert Datenbanken aus einem JSON-Skript, für Skripte und KI-Agenten (siehe [docs/command-line.md](../command-line.md), auf Englisch)
 - Speichern unter, Komprimieren und Reparieren; Dateizuordnung für `.basecraft`
 - Menüband, Navigationsbereich, Registerkarten, helle und dunkle Designs
 - Datei › Optionen: Einstellungen für den Arbeitsplatz (Bestätigungen, zuletzt verwendete Datenbanken, letzte Datenbank beim Start, Standardordner) und Datenbankoptionen (Menüs, Kontextmenüs, Sondertasten, Statusleiste, Registerkarten, Komprimieren beim Schließen), außerdem Eingabe- und Pfeiltasten, Gitternetzlinien, Breite und Schriftart der Datenblätter, vierstellige Jahreszahlen und Standardwerte für Suchen, Standardwerte der Objekt-Designer (Typ und Größe neuer Felder, AutoIndex, AutoJoin, Designer-Schriftarten, Auswahlverhalten) und Standardseitenränder beim Drucken, die automatische Namenskorrektur (Nachverfolgen, Durchführen und Protokollieren von Umbenennungen) und die Optionen zur Aktualisierung von Eigenschaften
@@ -117,7 +118,7 @@ Der Laufzeitmodus verhindert Entwurfsänderungen; die Daten schützt er nicht. E
 
 ### Makros, Aktionsabfragen und vertrauenswürdige Ordner
 
-Makros und Aktionsabfragen in einer geöffneten Datenbank sind deaktiviert, bis Sie in der Sicherheitsleiste auf **Inhalt aktivieren** (« Activer le contenu ») klicken oder bis sich die Datei in einem Ordner befindet, dem ein Administrator vertraut. Vor 0.3 erstellte Datenbanken, die bereits gespeicherte Aktionsabfragen enthalten, fragen einmalig nach.
+Aktionsabfragen, Python und die Makroaktionen, die schreiben oder die Datenbank verlassen (SetValue, RunSQL, RunCode, SetWarnings, Echo, Importe und Exporte, Mail, Drucken, Öffnen eines Moduls sowie Kopieren, Löschen, Umbenennen oder Speichern von Objekten), sind in einer geöffneten Datenbank blockiert, bis Sie in der Sicherheitsleiste auf **Inhalt aktivieren** (« Activer le contenu ») klicken oder die Datei in einem von einem Administrator genehmigten Ordner liegt. Wie in Access läuft ein Makro, das nur sichere Aktionen enthält (Formular oder Bericht öffnen, Meldungsfeld, Filter, temporäre Variablen…), sofort, AutoExec eingeschlossen. Vor 0.3 erstellte Datenbanken mit gespeicherten Aktionsabfragen fragen einmal nach.
 
 Administratoren führen vertrauenswürdige Ordner in einer Systemdatei auf, die BaseCraft nur liest:
 
@@ -130,6 +131,10 @@ Administratoren führen vertrauenswürdige Ordner in einer Systemdatei auf, die 
 ```
 
 Legen Sie den Ordner, der diese Datei enthält, so an, dass nur Administratoren Schreibrechte haben, sonst könnte jeder Benutzer seinen eigenen Ordnern vertrauen.
+
+### Hinweis auf neue Versionen
+
+BaseCraft nimmt von sich aus nie Verbindung zum Netzwerk auf. Beim ersten Start fragt es einmal und unverbindlich, ob Sie benachrichtigt werden möchten, wenn eine neue Version erscheint. Die Antwort ist Nein, bis Sie Ja sagen; Sie können sie unter Datei › Optionen › Allgemein › Neue Versionen ändern, wo sich auch **Jetzt prüfen** befindet. Ist der Hinweis aktiv, ruft BaseCraft bei GitHub die öffentliche Liste der Versionen dieses Repositorys ab (`api.github.com/repos/gdsolutions-dev/BaseCraft/releases`), höchstens einmal täglich, aus dem Hauptprozess: kein Cookie, keine Kennung, ein allgemeiner `User-Agent`, höchstens 10 Sekunden und 1 MB. Es werden keine Angaben zu Ihnen oder Ihren Datenbanken gesendet; GitHub sieht Ihre IP-Adresse, wie bei jeder Webseite. Ein Fehler bleibt stumm. Gibt es eine neuere Version, weist ein dezentes Band darauf hin, mit **Neuigkeiten** (öffnet die Seite dieser Version im Browser), **Später** und **Diese Version überspringen**. BaseCraft lädt nichts herunter und installiert nichts. Eine Version, deren Hinweise die Markierung `<!-- basecraft:important -->` enthalten (Datenverlust oder Sicherheit), erhält ein auffälligeres Band, das sich nicht dauerhaft überspringen lässt. Runtime-Datenbanken (`.basecraftr`), die Befehlszeile, der Webserver und Browser prüfen nie. Ein Administrator schaltet den Hinweis für alle mit `"updateCheck": false` in der oben genannten Datei der vertrauenswürdigen Ordner ab.
 
 ## Aus dem Quellcode bauen
 

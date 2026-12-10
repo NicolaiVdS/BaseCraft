@@ -94,7 +94,7 @@ describe('hostile files', () => {
   it('a sheet of rows with a cell in the last column is not read as a table of millions of cells', async () => {
     let sheet = '<sheetData>';
     for (let r = 1; r <= 5000; r++) sheet += `<row r="${r}"><c r="XFD${r}"><v>1</v></c></row>`;
-    await expect(readSheet(await book('sparse.xlsx', `${sheet}</sheetData>`), null)).rejects.toThrow('bc:fileTooLarge');
+    await expect(readSheet(await book('sparse.xlsx', `${sheet}</sheetData>`), null)).rejects.toThrow('bc:tooManyColumns|1999|16384');
   });
 
   it('counts what a part inflates to, not what the zip says: over the limit is bc:fileTooLarge', async () => {
@@ -110,5 +110,97 @@ describe('hostile files', () => {
   it('an impossible character reference is a replacement character, not an error', async () => {
     const rows = await rowsOf(await book('cp.xlsx', '<sheetData><row r="1"><c r="A1" t="str"><v>a&#99999999;b</v></c></row></sheetData>'));
     expect(rows[0]!.cells[0]).toBe('a�b');
+  });
+});
+
+describe('hostile workbooks: Excel limits, with a generous margin', () => {
+  it('a text cell far over 32,767 characters is refused before it is copied', async () => {
+    const huge = 'a'.repeat(1_200_000);
+    await expect(rowsOf(await book('cell.xlsx', `<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${huge}</t></is></c></row></sheetData>`))).rejects.toThrow('bc:excelBeyondLimits');
+    await expect(rowsOf(await book('ss.xlsx', '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>', { 'xl/sharedStrings.xml': `<sst ${ns}><si><t>${huge}</t></si></sst>` }))).rejects.toThrow('bc:excelBeyondLimits');
+    const ok = 'b'.repeat(40_000); // over the 32,767 of Excel but within the margin: kept
+    expect((await rowsOf(await book('ok.xlsx', `<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${ok}</t></is></c></row></sheetData>`)))[0]!.cells[0]).toBe(ok);
+  });
+  it('more rows than twice the last row of Excel (the same row repeated) is refused', async () => {
+    const row = '<row r="7"><c r="A7"><v>1</v></c></row>';
+    await expect(rowsOf(await book('rows.xlsx', `<sheetData>${row.repeat(2_200_000)}</sheetData>`))).rejects.toThrow('bc:excelBeyondLimits');
+  });
+  it('more cells in a row than twice the columns of Excel is refused', async () => {
+    await expect(rowsOf(await book('cols.xlsx', `<sheetData><row r="1">${'<c r="A1"><v>1</v></c>'.repeat(34_000)}</row></sheetData>`))).rejects.toThrow('bc:excelBeyondLimits');
+  });
+  it('NUL and lone surrogates (what an entity or _xHHHH_ can spell) become a replacement character: the preview shows what the database holds', async () => {
+    const rows = await rowsOf(await book('bad.xlsx', '<sheetData><row r="1"><c r="A1" t="str"><v>a&#0;b&#xD800;c_x0000_d_xDC00_e&#x1F600;_xD83D__xDE00_</v></c></row></sheetData>'));
+    expect(rows[0]!.cells[0]).toBe('a�b�c�d�e\u{1F600}\u{1F600}');
+  });
+});
+
+describe('what a small file may make the program hold', () => {
+  it('rows of one far cell each are refused as the rows are read, not after all are built', async () => {
+    let sheet = '<sheetData>';
+    for (let r = 1; r <= 200_000; r++) sheet += `<row r="${r}"><c r="XFD${r}"><v>1</v></c></row>`;
+    const file = await book('far200k.xlsx', `${sheet}</sheetData>`);
+    const before = process.memoryUsage().heapUsed;
+    const [res, ms] = await timed(() => rowsOf(file).then(() => 'read', (e: Error) => e.message));
+    expect(res).toBe('bc:tooManyColumns|1999|16384');
+    expect(ms).toBeLessThan(2000);
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(150 * 1024 * 1024);
+  });
+  it('a long shared string named by thousands of cells is refused once the characters to write pass 150 million, at once', async () => {
+    const big = 'S'.repeat(32_000);
+    let sheet = '<sheetData>';
+    for (let r = 1; r <= 3000; r++) sheet += `<row r="${r}">${Array.from({ length: 16 }, (_, c) => `<c r="${String.fromCharCode(65 + c)}${r}" t="s"><v>0</v></c>`).join('')}</row>`;
+    const file = await book('amp.xlsx', `${sheet}</sheetData>`, { 'xl/sharedStrings.xml': `<sst ${ns}><si><t>${big}</t></si></sst>` });
+    const [res, ms] = await timed(() => readSheet(file, null).then(() => 'read', (e: Error) => e.message));
+    expect(res).toBe('bc:fileTooLarge');
+    expect(ms).toBeLessThan(3000);
+  });
+  it('past 100 million characters the text must be what the file holds, within 16 times: a 900 KB string named by 200 cells (180 million) is refused, a 290 KB one by 400', async () => {
+    for (const [name, len, cells] of [['bomb900.xlsx', 900_000, 200], ['bomb290.xlsx', 290_000, 400]] as const) {
+      let sheet = '<sheetData>';
+      for (let r = 1; r <= cells; r++) sheet += `<row r="${r}"><c r="A${r}" t="s"><v>0</v></c></row>`;
+      const file = await book(name, `${sheet}</sheetData>`, { 'xl/sharedStrings.xml': `<sst ${ns}><si><t>${'S'.repeat(len)}</t></si></sst>` });
+      expect(fs.statSync(file).size).toBeLessThan(5000);
+      const [res, ms] = await timed(() => readSheet(file, null).then(() => 'read', (e: Error) => e.message));
+      expect(res, name).toBe('bc:fileTooLarge');
+      expect(ms, name).toBeLessThan(3000);
+    }
+  });
+  it('a sheet whose characters are what it holds is read past the free 100 million (the rule scaled down: 20,000 rows of 8 cells of distinct 20-character texts)', async () => {
+    let sheet = '<sheetData>';
+    for (let r = 1; r <= 20_000; r++) sheet += `<row r="${r}">${Array.from({ length: 8 }, (_, c) => `<c r="${'ABCDEFGH'[c]}${r}" t="inlineStr"><is><t>${String(r * 8 + c).padStart(20, 'x')}</t></is></c>`).join('')}</row>`;
+    const file = await book('honestbig.xlsx', `${sheet}</sheetData>`);
+    const rows = await openXlsx(file, { ...LIMITS, textFree: 1_000_000 }).then((sh) => sh[0]!.rows());
+    expect(rows).toHaveLength(20_000);
+    await expect(openXlsx(file, { ...LIMITS, textFree: 1_000_000, textRatio: 0.1 }).then((sh) => sh[0]!.rows())).rejects.toThrow('bc:fileTooLarge'); // the same file with the ratio of a bomb
+  });
+  it('3,000 rows with a value in the last column (XFD) are refused as too wide, before any row is built', async () => {
+    let sheet = '<sheetData>';
+    for (let r = 1; r <= 3000; r++) sheet += `<row r="${r}"><c r="XFD${r}"><v>1</v></c></row>`;
+    const file = await book('xfd3000.xlsx', `${sheet}</sheetData>`);
+    expect(fs.statSync(file).size).toBeLessThan(40_000);
+    const before = process.memoryUsage().heapUsed;
+    const [res, ms] = await timed(() => readSheet(file, null).then(() => 'read', (e: Error) => e.message));
+    expect(res).toBe('bc:tooManyColumns|1999|16384');
+    expect(ms).toBeLessThan(500);
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(50 * 1024 * 1024);
+  });
+  it('an honest sheet that repeats long texts in every row is read whole (10,000 rows of 3,000 characters; 3 columns of 1,500)', async () => {
+    for (const [name, cols, len] of [['rep1.xlsx', 1, 3000], ['rep3.xlsx', 3, 1500]] as const) {
+      let sheet = '<sheetData>';
+      for (let r = 1; r <= 10_000; r++) sheet += `<row r="${r}">${Array.from({ length: cols }, (_, c) => `<c r="${'ABC'[c]}${r}" t="s"><v>${c}</v></c>`).join('')}</row>`;
+      const file = await book(name, `${sheet}</sheetData>`, { 'xl/sharedStrings.xml': `<sst ${ns}>${Array.from({ length: cols }, (_, c) => `<si><t>${String(c).repeat(len)}</t></si>`).join('')}</sst>` });
+      const rows = await rowsOf(file);
+      expect(rows).toHaveLength(10_000);
+      expect(rows[9999]!.cells[cols - 1]).toBe(String(cols - 1).repeat(len));
+    }
+  }, 60000);
+  it('an honest sheet that repeats a few long texts, or many short ones, is read whole', async () => {
+    const para = 'p'.repeat(30_000);
+    let sheet = '<sheetData>';
+    for (let r = 1; r <= 100; r++) sheet += `<row r="${r}"><c r="A${r}" t="s"><v>0</v></c><c r="B${r}" t="s"><v>1</v></c></row>`;
+    const file = await book('honest.xlsx', `${sheet}</sheetData>`, { 'xl/sharedStrings.xml': `<sst ${ns}><si><t>${para}</t></si><si><t>Paris</t></si></sst>` });
+    const rows = await rowsOf(file);
+    expect(rows).toHaveLength(100);
+    expect(rows[99]!.cells).toEqual([para, 'Paris']);
   });
 });

@@ -1,7 +1,7 @@
 // Rendu HTML/CSS positionné d'un état mis en page (pur) : le navigateur dessine ce que le moteur a calculé, sans rien
 // paginer ni couper. Longueurs en pt (twips / 20), polices embarquées seulement, thème clair, aucune URL hors fonts/ et
 // data:image/, tout texte et tout attribut échappé.
-import { cssFamily, cssString, fontFaceCss, resolveFont } from '../fonts';
+import { fontFaceCss, reportFontFamily } from '../fonts';
 import { sanitizeRich } from '../rich-text';
 import { PAPERS } from './model';
 import { lineHeight } from './text';
@@ -26,12 +26,10 @@ const stroke = (b: Border) => `${pt(b.width)} ${STYLES.includes(b.style) ? b.sty
 /** A number written raw (attribute, SVG): never anything but a number, even from a model that did not come from layout. */
 const n = (v: number): string => String(Number(v));
 
-/** The embedded face the engine measured: a non-portable font draws in Liberation Sans, even when it is installed, so
- *  drawing matches measuring (final review M1; fontNotPortable says so). */
+/** The face the engine measured: an installed font whose metrics were read draws as itself, any other font that is not bundled
+ *  draws in the bundled family of its kind, so drawing matches measuring (fontNotPortable says so). */
 function fontCss(f: FontSpec): string {
-  const r = resolveFont(f.name);
-  const family = cssString(cssFamily(r.portable ? r.family : 'Liberation Sans'));
-  return `font-family:${family};font-size:${Number(Number(f.size).toFixed(2))}pt;font-weight:${f.bold ? 700 : 400};font-style:${f.italic ? 'italic' : 'normal'}`;
+  return `font-family:${reportFontFamily(f.name)};font-size:${Number(Number(f.size).toFixed(2))}pt;font-weight:${f.bold ? 700 : 400};font-style:${f.italic ? 'italic' : 'normal'}`;
 }
 
 const OBJECT_FIT = { clip: 'none', stretch: 'fill', zoom: 'contain' } as const;
@@ -111,7 +109,7 @@ function itemHtml(i: LaidOutItem, looks?: Looks, nextId: () => string = chartIds
       const size = { width: i.width / 20 - edge, height: i.height / 20 - edge };
       const option = chartOption(i.spec, i.data, i.format, i.palette, size);
       // des lignes mais rien à tracer : le même texte d'aide que la vue formulaire
-      const hint = i.hint && i.data && i.data.rows.length > 0 && ((option as { series?: unknown[] }).series ?? []).length === 0
+      const hint = i.hint && ((option as { series?: unknown[] }).series ?? []).length === 0
         ? `<div class="bc-chart-hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:${i.format.axisSize}pt;color:${i.palette.text}">${esc(i.hint)}</div>` : '';
       return `<div class="bc-chart" style="${box(i.left, i.top, i.width, i.height)}${fr ? `;border:${stroke({ width: fr.width * 15, color: fr.color, style: fr.style })}` : ''}">${uniqueIds(chartSvg(option, size), nextId())}${hint}</div>`;
     }
@@ -151,7 +149,8 @@ export function reportCss(report: LaidOutReport, fontBaseUrl: string): string {
         // le titre du graphique est en gras (ECharts) : sans la face grasse embarquée, Chromium la synthétiserait
     : i.kind === 'chart' ? [{ family: i.fontFamily, bold: false, italic: false }, ...(i.format.hasTitle ? [{ family: i.fontFamily, bold: true, italic: false }] : []),
         // la police du titre (TitleFontName), en normal et en gras (le titre est en gras) ; la même que le corps : fontFaceCss dédouble
-        { family: i.titleFamily, bold: false, italic: false }, { family: i.titleFamily, bold: true, italic: false }] : [])));
+        { family: i.titleFamily, bold: false, italic: false }, { family: i.titleFamily, bold: true, italic: false },
+        ...(i.fontFamilies ?? []).map((family) => ({ family, bold: false, italic: false }))] : [])));
   const charts = report.pages.some((p) => p.bands.some((b) => b.items.some((i) => i.kind === 'chart')));
   const rich = report.pages.some((p) => p.bands.some((b) => b.items.some((i) => i.kind === 'text' && i.rich)));
   return [fontFaceCss(faces, fontBaseUrl),
@@ -160,7 +159,7 @@ export function reportCss(report: LaidOutReport, fontBaseUrl: string): string {
     '.bc-band{position:absolute;overflow:hidden}',
     '.bc-text,.bc-check,.bc-rule,.bc-rect,.bc-img,.bc-grid{position:absolute;box-sizing:border-box;margin:0}',
     '.bc-text,.bc-check{overflow:hidden}.bc-rule{overflow:visible}.bc-check svg{display:block}',
-    '.bc-text{font-kerning:none;font-variant-ligatures:none;font-feature-settings:"kern" 0,"liga" 0,"calt" 0;font-synthesis:none}',
+    '.bc-text{font-kerning:none;font-variant-ligatures:none;font-feature-settings:"kern" 0,"liga" 0,"calt" 0}',
     '.bc-grid{pointer-events:none}',
     // seulement avec un graphique : un état sans graphique garde son CSS à l'octet près
     charts ? '.bc-chart{position:absolute;box-sizing:border-box;margin:0;overflow:hidden}.bc-chart svg{display:block;width:100%;height:100%}' : '',

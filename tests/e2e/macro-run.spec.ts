@@ -75,7 +75,7 @@ test('Run Macro: TempVars in a Where Condition and a MessageBox; OpenReport with
     await expect(failed).toBeVisible();
     await expect(page.getByTestId('macro-failed-action')).toHaveText(fr.macro.action.OpenForm);
     await expect(page.getByTestId('macro-failed-args')).toContainText('Absent');
-    await expect(page.getByTestId('macro-failed-message')).toHaveText(fill(fr.macro.error.notFound, { name: 'Absent' }));
+    await expect(page.getByTestId('macro-failed-message')).toHaveText(fill(fr.macro.error.notFoundForm, { name: 'Absent' }));
     await page.getByTestId('macro-failed-stop').click();
     await expect(page.getByTestId('modal')).toHaveCount(0);
   } finally {

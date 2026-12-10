@@ -7,11 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { sameName } from '../../shared/field-types';
 import type { QbeJoin } from '../../shared/query/qbe';
 import { currentSettings } from '../settings-store';
+import { useNavDrop } from '../shell/nav-drag';
 import { BOX_W, boxHeight, linePath, rowFor, type Box, type Point } from '../relations/relations-layout';
 import '../relations/relations.css';
 
 /** `join`: the field's join key (`joinKey`, O3 R6); absent: never auto-joined. */
-export interface PaneBox { alias: string; fields: { name: string; key: boolean; join?: string }[] }
+export interface PaneBox { alias: string; fields: { name: string; key: boolean; join?: string; type?: string }[] }
 /** The drag data of a field (onto another box's field: a join; onto the grid: a column). */
 export const FIELD_DRAG = 'application/x-basecraft-field';
 
@@ -29,6 +30,8 @@ interface Props {
   onRemoveTable(alias: string): void;
   /** Right-click or Shift+F10 / the menu key: the menu of a field list, a join line or the background, at `at` (viewport px). */
   onMenu(target: PaneMenuTarget, at: { x: number; y: number }): void;
+  /** A table or query of the Navigation Pane dropped on the pane, at its place (absent: none is taken). */
+  onDropObject?(items: { kind: string; name: string }[], at: Point): void;
   /** Boxes resized by « Fit to Contents » (not saved with the query). */
   sizes?: Record<string, { w: number; h: number }>;
 }
@@ -39,8 +42,9 @@ export const menuPoint = (e: { clientX: number; clientY: number; currentTarget: 
   return { x: e.clientX || r.left + 24, y: e.clientY || r.top + 24 };
 };
 
-export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddField, onJoin, onEditJoin, onRemoveJoin, onRemoveTable, onMenu, sizes = {} }: Props) {
+export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddField, onJoin, onEditJoin, onRemoveJoin, onRemoveTable, onMenu, onDropObject, sizes = {} }: Props) {
   const { t } = useTranslation();
+  const drop = useNavDrop(['table', 'query'], !readOnly && !!onDropObject, (items, p) => onDropObject?.(items, p));
   const [scrolls, setScrolls] = useState(new Map<string, number>());
   const [selJoin, setSelJoin] = useState<number | null>(null);
   const aliasKey = boxes.map((b) => b.alias).join('|');
@@ -128,7 +132,7 @@ export function TablePane({ boxes, joins, positions, readOnly, onMove, onAddFiel
   };
 
   return (
-    <div className="rel-canvas qbe-pane" role="region" aria-label={t('query.tablePane')} data-testid="qbe-pane"
+    <div className={`rel-canvas qbe-pane${drop.over ? ' is-drop' : ''}`} role="region" aria-label={t('query.tablePane')} data-testid="qbe-pane" {...drop.handlers}
       onPointerDown={(e) => { if (!(e.target as Element).closest('.rline')) setSelJoin(null); }}
       onContextMenu={(e) => { e.preventDefault(); onMenu({ kind: 'pane' }, menuPoint(e)); }}>
       <div className="rel-extent" style={{ width: extent.w, height: extent.h }} />

@@ -13,12 +13,14 @@ export type DocKind =
   | 'relations'
   | 'macro'
   | 'module'
+  | 'filter'
 
 /** layout: a form's Layout view (L2), the Design view's editor over live records. */
 /** state: a report's Mode État (Access's Report view: the data, every page under the other, read-only). */
 export type DocMode = 'design' | 'datasheet' | 'run' | 'layout' | 'state';
 /** isNew: table not saved yet; `name` is then only a provisional label (Table1…), never matched against real tables. */
-/** reloadToken: structure saved (everything is read again); dataToken: rows changed elsewhere (a datasheet re-reads them). */
+/** reloadToken: structure saved (everything is read again); dataToken: rows changed elsewhere (a datasheet re-reads them); listToken: a table was saved
+ *  elsewhere, the open forms, datasheets and queries read their lists again (Edit List Items in another view). */
 /** description: a table's description last set from the Properties dialog; an open design adopts it (its save keeps it). */
 /** dirtySources: a running form's sources with a record being edited, its own and its subforms' (action queries' lock check). */
 /** openArgs: how a macro opened a form or report (OpenForm, OpenReport): its Where Condition (canonical, over the source's
@@ -34,14 +36,14 @@ export interface FormWin { popup: boolean; modal: boolean; autoResize: boolean; 
   minMax: 'none' | 'min' | 'max' | 'both'; closeButton: boolean; controlBox: boolean; width: number; token: number }
 export interface DocTab {
   win?: FormWin;
-  id: string; kind: DocKind; name: string; mode: DocMode; dirty: boolean; reloadToken: number; dataToken?: number; isNew?: boolean; description?: string;
+  id: string; kind: DocKind; name: string; mode: DocMode; dirty: boolean; reloadToken: number; dataToken?: number; listToken?: number; isNew?: boolean; description?: string;
   dirtySources?: RecordSourceRef[]; openArgs?: OpenArgs; dialog?: true; openerId?: string; embedded?: string;
 }
 /** navStrip: the hidden Navigation Pane leaves its « Afficher » strip. False when the startup options hid it (R14: the pane is
  *  gone, as in Access); F11 (toggleNav) brings it back, after which its own strip and button behave as before. */
 export interface AppState { tabs: DocTab[]; activeId: string | null; navVisible: boolean; navStrip: boolean }
 export type AppAction =
-  | { type: 'open'; kind: DocKind; name: string; mode: DocMode; isNew?: boolean; args?: OpenArgs; embedded?: { id: string; owner: string } } | { type: 'close'; id: string } | { type: 'activate'; id: string }
+  | { type: 'open'; kind: DocKind; name: string; mode: DocMode; isNew?: boolean; args?: OpenArgs; embedded?: { id: string; owner: string }; /** the startup form: it does not take the front from a document the user already opened */ quiet?: true } | { type: 'close'; id: string } | { type: 'activate'; id: string }
   | { type: 'setMode'; id: string; mode: DocMode } | { type: 'formWin'; id: string; win: FormWin } | { type: 'setDirty'; id: string; dirty: boolean; sources?: RecordSourceRef[] }
   | { type: 'tableRenamed'; from: string; to: string } | { type: 'tableDropped'; name: string }
   | { type: 'tableSaved'; name: string; tabId?: string } // tabId: the new-table tab that was just saved under `name`
@@ -63,6 +65,8 @@ let seq = 0;
 export const isDoc = (t: DocTab, kind: DocKind | ObjectKind, name: string): boolean =>
   t.kind === kind && !t.isNew && !t.embedded && (kind === 'table' ? t.name === name : sameName(t.name, name));
 const isTable = (t: DocTab, name: string) => isDoc(t, 'table', name);
+/** A tab whose view shows lists read from tables (Lookup fields, combo and list boxes): forms, datasheets, query results. */
+const showsLists = (t: DocTab) => !t.isNew && (t.kind === 'form' ? t.mode !== 'design' : t.kind === 'table' ? t.mode === 'datasheet' : t.kind === 'query' && t.mode === 'run');
 /** The mode an Open asks of a tab already open: a form shown in its Datasheet view stays in it (Open only activates its tab, Access). */
 export const reopenMode = (t: DocTab, mode: DocMode): DocMode => (t.kind === 'form' && t.mode === 'datasheet' && mode === 'run' ? 'datasheet' : mode);
 export const editsDesign = (m: DocMode | undefined): boolean => m === 'design' || m === 'layout';
@@ -122,7 +126,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       }
       const tab: DocTab = { id: `doc${++seq}`, kind: a.kind, name: a.name, mode: a.mode, dirty: false, reloadToken: 0, ...(a.isNew ? { isNew: true } : {}),
         ...(a.args ? { openArgs: a.args } : {}), ...(a.args?.windowMode === 'dialog' || a.kind === 'form' ? { ...(a.args?.windowMode === 'dialog' ? { dialog: true as const } : {}), ...(s.activeId ? { openerId: s.activeId } : {}) } : {}) };
-      return { ...s, tabs: [...s.tabs, tab], activeId: tab.id };
+      return { ...s, tabs: [...s.tabs, tab], activeId: a.quiet && s.activeId ? s.activeId : tab.id };
     }
     case 'close': {
       // a dialog closed while in front: the tab that opened it is active again (R12)
@@ -149,7 +153,8 @@ export function appReducer(s: AppState, a: AppAction): AppState {
         ...s,
         tabs: s.tabs.map((t) =>
           t.id === a.tabId ? { ...t, name: a.name, isNew: false, reloadToken: t.reloadToken + 1 }
-          : isTable(t, a.name) ? { ...t, reloadToken: t.reloadToken + 1 } : t),
+          : isTable(t, a.name) ? { ...t, reloadToken: t.reloadToken + 1 }
+          : showsLists(t) ? { ...t, listToken: (t.listToken ?? 0) + 1 } : t),
       });
     case 'tableDataChanged':
       return { ...s, tabs: s.tabs.map((t) => (isTable(t, a.name) && t.mode === 'datasheet' ? { ...t, dataToken: (t.dataToken ?? 0) + 1 } : t)) };

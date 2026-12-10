@@ -94,7 +94,6 @@
 .dz-props-tab:hover { color: var(--bc-text); }
 .dz-props-tab.is-active { color: var(--bc-text); font-weight: 500; }
 .dz-props-tab.is-active::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--bc-accent); }
-.dz-props-hint { margin: 0; padding: 6px var(--bc-space-3); font-size: 12px; color: var(--bc-text-muted); border-bottom: 1px solid var(--grid-line); }
 .dz-props-list { flex: 1; overflow: auto; }
 .dz-prow { display: grid; grid-template-columns: 48% 1fr; min-height: max(30px, calc(var(--bc-sheet-font, 12px) * 1.5 + 8px)); align-items: stretch; border-bottom: 1px solid var(--grid-line); font-size: var(--bc-sheet-font, 12px); }
 .dz-prow > label { display: flex; align-items: center; min-width: 0; padding: 0 var(--bc-space-2) 0 var(--bc-space-3); color: var(--bc-text-muted); }
@@ -206,7 +205,9 @@
 .cond-line { flex-wrap: nowrap; }   /* every rule is the same two lines */
 .cond-line select { flex: 0 1 auto; min-width: 0; max-width: 100%; }   /* its whole text: the widest option's */
 .cond-value { flex: 1 1 60px; min-width: 0; }
-.cond-remove { margin-inline-start: auto; }
+.cond-and { white-space: nowrap; }
+.cond-line .cond-clear { flex: none; }
+.cond-line .cond-clear:nth-last-child(3) { margin-inline-start: auto; }   /* up, down, delete: at the end of the first line */
 .cond-format { gap: var(--bc-space-2) var(--bc-space-4); }
 .cond-format label, .cond-colour { display: inline-flex; align-items: center; gap: 6px; }
 .cond-dialog input:not([type="checkbox"], [type="color"]) { height: 32px; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); outline: 0; }
@@ -215,3 +216,30 @@
 .cond-dialog input[type="color"] { width: 32px; height: 28px; padding: 2px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); cursor: pointer; }
 .cond-clear { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--bc-radius); color: var(--bc-text-muted); }
 .cond-clear:hover { background: var(--hover); color: var(--bc-text); }
+
+.cond-swatch { width: 32px; height: 28px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); cursor: pointer; }
+.cond-swatch.is-none { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--bc-danger, #c00) 50%, transparent calc(50% + 1px)), var(--bc-surface); }   /* crossed: no colour */
+.cond-picker { padding-top: var(--bc-space-2); }
+
+.dz-movehandle { position: absolute; left: -6px; top: -6px; width: 10px; height: 10px; background: var(--bc-accent); border: 1px solid var(--bc-surface); cursor: move; z-index: 3; }
+.dz-lblhandle { position: absolute; width: 7px; height: 7px; margin: -4px 0 0 -4px; background: var(--bc-accent); border: 1px solid var(--bc-surface); cursor: move; z-index: 3; }
+
+.dz-ctl.is-sel.is-container { z-index: auto; }   /* a selected tab control or option group stays under its children: they remain clickable */
+
+.fz-tabstrip .is-picked, .rz-tabstrip .is-picked { outline: 1.5px solid var(--bc-accent); outline-offset: -1px; }   /* the page selected: its own property sheet */
+
+/* a subform or subreport control in Design view (design/SubDesign.tsx): the design of its Source Object, clipped, with scrollbars */
+.dz-sub { position: absolute; inset: 0; overflow: auto; box-sizing: border-box; background: var(--bc-surface-2); color: var(--bc-text); border: 1px solid var(--bc-border); }
+.dz-sub-sheet { position: relative; margin-left: 12px; background: var(--bc-surface); min-width: 24px; }
+.dz-sub-corner { position: sticky; top: 0; left: 0; z-index: 2; float: left; width: 12px; height: 12px; box-sizing: border-box; border: 1px solid var(--bc-border); background: var(--bc-surface-2); }
+.dz-sub-band { height: 14px; line-height: 14px; padding: 0 4px; font-size: 9px; background: var(--bc-surface-2); color: var(--bc-text-muted); border-bottom: 1px solid var(--bc-border); white-space: nowrap; overflow: hidden; }
+.dz-sub-block + .dz-sub-block .dz-sub-band { border-top: 1px solid var(--bc-border); }
+.dz-sub-body { pointer-events: none; }
+.dz-sub-note { display: flex; align-items: center; gap: 4px; padding: 6px 8px; font-size: 12px; color: var(--bc-text-muted); }
+.dz-sub-fields { display: flex; align-items: stretch; background: var(--bc-surface); height: 20px; border-bottom: 1px solid var(--bc-border); font-size: 11px; }
+.dz-sub-fields > * { padding: 2px 8px; border-right: 1px solid var(--bc-border); white-space: nowrap; }
+.dz-sub-ready, .dz-sub-empty, .dz-sub-loading { background: var(--bc-surface-2); }
+.dz-sub-empty, .dz-sub-loading { background: var(--bc-surface); }
+.dz-sub.is-live .dz-sub-band, .dz-sub.is-live .dz-sub-corner { display: none; }   /* Layout view: the records, as in Form view, without the section bars */
+.dz-sub.is-live .dz-sub-sheet { margin-left: 0; }
+.dz-sub.is-live .dz-sub-body { border-bottom: 1px solid var(--bc-border); }

@@ -3,9 +3,10 @@
 import { isValidObjectName, sameName } from '../../shared/field-types';
 import { CELL_PROPS, cellAt, labelOf, readLayouts, reflow, sectionRef, spanOf, withLayouts, type CellRef } from '../../shared/design/layout';
 import { deleteLines, emptyCellAt, fillCell, placeInLayout, pruneLayouts, setCellProp, setCellSize, slotOf } from '../../shared/design/layout-edit';
-import type { ControlDef, ControlKind, DesignDoc } from '../../shared/design/model';
+import type { ControlDef, ControlKind, DesignDoc, SectionDef } from '../../shared/design/model';
 import { effectiveProp, PROPERTY_CATALOG } from '../../shared/design/properties';
 import type { PictureType } from '../../shared/pictures';
+import { onPage, pagesOf, revealing, setPageProp, shownControls, shownPage, tabAt, type ShownPages } from './tab-pages';
 import { checkPropValue } from './property-sheet-model';
 import { reportWidth } from '../../shared/report/model';
 import { resizeRect, intersects, contains, type Handle, type Rect } from './geometry';
@@ -15,8 +16,9 @@ import { fitSize } from './size-to-fit';
 import { gridStep, MAX_TWIPS, snap } from './units';
 
 export type { CellRef };
-export type Selection = { kind: 'controls'; names: string[]; cells?: CellRef[] } | { kind: 'section'; index: number } | { kind: 'doc' };
-export type PropTarget = { kind: 'doc' } | { kind: 'section'; index: number } | { kind: 'control'; name: string }
+/** `page`: a page of a tab control, an object of its own (its sheet has Name, Caption, Visible, Enabled, Page Index…). */
+export type Selection = { kind: 'page'; tab: string; page: number } | { kind: 'controls'; names: string[]; cells?: CellRef[] } | { kind: 'section'; index: number } | { kind: 'doc' };
+export type PropTarget = { kind: 'page'; tab: string; page: number } | { kind: 'doc' } | { kind: 'section'; index: number } | { kind: 'control'; name: string }
   | { kind: 'cell'; layout: string; row: number; col: number };
 // interne au concepteur : jamais un CommandId (le ruban montre sizeSpace / align en menus, tâche 3)
 export type ArrangeOp = 'alignLeft' | 'alignRight' | 'alignTop' | 'alignBottom' | 'alignToGrid'
@@ -24,10 +26,11 @@ export type ArrangeOp = 'alignLeft' | 'alignRight' | 'alignTop' | 'alignBottom' 
   | 'spaceHorizontalEqual' | 'spaceHorizontalIncrease' | 'spaceHorizontalDecrease'
   | 'spaceVerticalEqual' | 'spaceVerticalIncrease' | 'spaceVerticalDecrease' | 'bringToFront' | 'sendToBack';
 export interface DesignerState { doc: DesignDoc; selection: Selection; dirty: boolean; past: DesignDoc[]; future: DesignDoc[]; snap: boolean;
-  objectKind?: 'form' | 'report' }   // posé par l'hôte au chargement ; absent : déduit des sections
+  objectKind?: 'form' | 'report';
+  pages?: ShownPages }   // the page of each tab control shown while designing: never stored, not an undo step   // posé par l'hôte au chargement ; absent : déduit des sections
 export type DesignerAction =
   | { type: 'load'; doc: DesignDoc; objectKind?: 'form' | 'report' } | { type: 'saved'; doc: DesignDoc }   // saved: the design that was written
-  | { type: 'select'; selection: Selection } | { type: 'toggleSelect'; name: string } | { type: 'selectCell'; cell: CellRef; add: boolean } | { type: 'selectAll' }
+  | { type: 'select'; selection: Selection } | { type: 'showPage'; tab: string; page: number } | { type: 'toggleSelect'; name: string } | { type: 'selectCell'; cell: CellRef; add: boolean } | { type: 'selectAll' }
   | { type: 'selectRect'; section: number; rect: Rect; add: boolean; enclosed?: boolean }
   | { type: 'moveBy'; dx: number; dy: number; free?: boolean; drop?: { x: number; y: number } }   // twips ; free = sans aimantation (Alt) ; drop : point de dépôt, relatif à la section
   | { type: 'changeSection'; to: number; top: number; dx?: number; free?: boolean; drop?: { x: number; y: number } }   // dépôt dans une autre section (dx : déplacement horizontal du même geste)
@@ -102,6 +105,16 @@ export const docWidth = (doc: DesignDoc, kind: 'form' | 'report'): number =>
   kind === 'report' ? reportWidth(doc) : Number(effectiveProp(doc.props, 'Width', kind, kind)) || 0;
 const maxRight = (doc: DesignDoc): number => Math.max(0, ...entries(doc).map((e) => e.control.left + e.control.width));
 
+/** A removed section: Access has no band for a hidden form header or footer, so nothing can be dropped there (height 0 and Visible false). */
+export const sectionHidden = (s: SectionDef): boolean => s.height === 0 && s.props.Visible === false;
+/** The section a control meant for section `i` really goes to: a hidden one never takes it, the nearest shown one before it does (else after it). */
+export function reachable(doc: DesignDoc, i: number): number {
+  if (!doc.sections[i] || !sectionHidden(doc.sections[i])) return i;
+  const before = doc.sections.map((x, k) => (k < i && !sectionHidden(x) ? k : -1)).filter((k) => k >= 0);
+  const after = doc.sections.findIndex((x, k) => k > i && !sectionHidden(x));
+  return before.length ? before[before.length - 1] : after >= 0 ? after : i;
+}
+
 /** Une section grandit pour contenir ses contrôles, et le document pour contenir leur bord droit ; rien ne rétrécit. */
 function fit(doc: DesignDoc, objectKind: DesignerState['objectKind']): DesignDoc {
   const right = maxRight(doc);
@@ -120,6 +133,7 @@ export const initDesigner = (doc: DesignDoc, objectKind?: 'form' | 'report'): De
 function prune(doc: DesignDoc, sel: Selection): Selection {
   if (sel.kind === 'section') return doc.sections[sel.index] ? sel : { kind: 'doc' };
   if (sel.kind === 'doc') return sel;
+  if (sel.kind === 'page') { const t = findControl(doc, sel.tab)?.control; return t && sel.page < pagesOf(t).length ? sel : { kind: 'doc' }; }   // a page that is gone: the document
   const names = sel.names.filter((n) => findControl(doc, n));
   const layouts = sel.cells?.length ? readLayouts(doc) : [];
   const cells = (sel.cells ?? []).filter((c) => { const l = layouts.find((x) => x.id === c.layout); const x = l && cellAt(l, c.row, c.col); return x && x.control === null && x.row === c.row && x.col === c.col; });   // an empty cell's anchor slot only
@@ -189,12 +203,18 @@ function setProp(doc: DesignDoc, t: PropTarget, name: string, value: unknown): D
     const props = setIn(s.props, name, value);
     return props === s.props ? doc : { ...doc, sections: doc.sections.map((x, i) => (i === t.index ? { ...x, props } : x)) };
   }
+  if (t.kind === 'page') return setPageProp(doc, t.tab, t.page, name, value);
   const e = findControl(doc, t.name);
   if (!e) return doc;
   const c = e.control;
   if (name === 'Name') {
     if (typeof value !== 'string' || !isValidObjectName(value) || entries(doc).some((o) => o.control !== c && sameName(o.control.name, value))) return doc;
     return value === c.name ? doc : updateControl(doc, c.name, (x) => ({ ...x, name: value }));
+  }
+  if (name === 'LabelName') {
+    const l = c.children?.find((k) => k.kind === 'label');
+    if (!l || typeof value !== 'string' || !isValidObjectName(value) || entries(doc).some((o) => o.control !== l && sameName(o.control.name, value))) return doc;
+    return value === l.name ? doc : updateControl(doc, c.name, (x) => ({ ...x, children: x.children!.map((k) => (k === l ? { ...k, name: value } : k)) }));
   }
   const field = ({ Left: 'left', Top: 'top', Width: 'width', Height: 'height' } as Record<string, keyof Rect | undefined>)[name];
   if (field) {
@@ -282,9 +302,12 @@ function arrange(s: DesignerState, op: ArrangeOp): DesignerState {
 }
 
 function insert(s: DesignerState, a: Extract<DesignerAction, { type: 'insert' }>): DesignerState {
-  const pe = a.parent ? findControl(s.doc, a.parent) : null;
+  const at0 = reachable(s.doc, a.section);
+  // dropped, drawn or pasted on a tab control: it goes onto the page shown, and follows the tab control from then on
+  const hit = !a.parent && a.at && s.doc.sections[at0] ? tabAt(s.doc.sections[at0].controls, s.pages, a.at) : null;
+  const pe = a.parent ? findControl(s.doc, a.parent) : hit ? findControl(s.doc, hit.name) : null;
   const parent = pe && isContainer(pe.control) ? pe.control : null;
-  const section = parent ? pe!.section : a.section;
+  const section = parent ? pe!.section : at0;
   if (!s.doc.sections[section] || !a.controls.length) return s;
   const used = entries(s.doc).map((e) => e.control.name);
   const fresh = (c: ControlDef): ControlDef => {
@@ -293,7 +316,7 @@ function insert(s: DesignerState, a: Extract<DesignerAction, { type: 'insert' }>
     return { ...c, name, left: clamp(c.left, 0, MAX_TWIPS), top: clamp(c.top, 0, MAX_TWIPS), width: clamp(c.width, 0, MAX_TWIPS), height: clamp(c.height, 0, MAX_TWIPS),
       ...(c.children ? { children: c.children.map(fresh) } : {}) };
   };
-  const added = a.controls.map(fresh);
+  const added = (parent?.kind === 'tabControl' ? onPage(a.controls, shownPage(s.pages, parent)) : a.controls).map(fresh);
   let doc = parent ? updateControl(s.doc, parent.name, (c) => ({ ...c, children: [...(c.children ?? []), ...added] }))
     : mapLists(s.doc, (list, owner, si) => (owner === null && si === section ? [...list, ...added] : list));
   // posé sur une disposition (point de dépôt `at`) : il en devient membre, dans la même entrée d'historique
@@ -305,7 +328,8 @@ function insert(s: DesignerState, a: Extract<DesignerAction, { type: 'insert' }>
   return push(s, fit(doc, s.objectKind), { kind: 'controls', names: added.map((c) => c.name) });
 }
 
-function changeSection(s: DesignerState, a: Extract<DesignerAction, { type: 'changeSection' }>): DesignerState {
+function changeSection(s: DesignerState, a0: Extract<DesignerAction, { type: 'changeSection' }>): DesignerState {
+  const a = { ...a0, to: reachable(s.doc, a0.to) };
   const sel = selected(s);
   const names = sel.map((e) => e.control.name);
   const underSelected = (e: Entry): boolean => e.parent !== null && (names.some((n) => sameName(n, e.parent!)) || underSelected(findControl(s.doc, e.parent)!));
@@ -329,7 +353,7 @@ function changeSection(s: DesignerState, a: Extract<DesignerAction, { type: 'cha
 }
 
 // ---- dispositions : la grille (doc.props.Layouts) commande les coordonnées de ses membres
-const UNTOUCHED: DesignerAction['type'][] = ['undo', 'redo', 'load', 'saved', 'select', 'toggleSnap'];   // instantanés déjà cohérents
+const UNTOUCHED: DesignerAction['type'][] = ['undo', 'redo', 'load', 'saved', 'select', 'showPage', 'toggleSnap'];   // instantanés déjà cohérents
 
 /** Un membre redimensionné donne sa largeur à sa colonne et sa hauteur à sa ligne ; le même doc si aucun membre n'a changé. */
 function learnSizes(prev: DesignDoc, doc: DesignDoc): DesignDoc {
@@ -403,7 +427,7 @@ export function syncLayouts(prev: DesignerState, a: DesignerAction, next: Design
   // ponytail: free drag of a member does nothing in Design view; Access moves the whole row. Add row drag with the Layout view gestures (L2).
   let filled = false;   // déposé dans une cellule vide : elle prend le contrôle, ni bloc déplacé ni détachement
   if ((a.type === 'moveBy' || a.type === 'changeSection') && a.drop && prev.selection.kind === 'controls' && prev.selection.names.length === 1) {
-    const name = prev.selection.names[0], si = a.type === 'moveBy' ? findControl(doc, name)?.section : a.to;
+    const name = prev.selection.names[0], si = a.type === 'moveBy' ? findControl(doc, name)?.section : reachable(doc, a.to);
     const cell = si === undefined || !doc.sections[si] ? null : emptyCellAt(doc, { section: sectionRef(doc.sections[si]), ...a.drop });
     const f = cell ? fillCell(doc, cell, name, { fresh: false }) : doc;
     if (f !== doc) { doc = unfit(prev.doc, f); filled = true; }
@@ -439,7 +463,14 @@ export function coreReducer(s: DesignerState, a: DesignerAction): DesignerState 
   switch (a.type) {
     case 'load': return { ...initDesigner(a.doc, a.objectKind ?? s.objectKind), snap: s.snap };
     case 'saved': return a.doc === s.doc ? { ...s, dirty: false, past: [], future: [] } : s;   // changed while it was being written: still to be saved
-    case 'select': return { ...s, selection: a.selection };
+    case 'select': {
+      const pages = a.selection.kind === 'controls' ? revealing(s.doc, s.pages, a.selection.names) : s.pages;
+      return { ...s, selection: a.selection, ...(pages !== s.pages ? { pages } : {}) };
+    }
+    case 'showPage': {   // a click on a tab: the page is shown, and the controls of the pages no longer shown leave the selection
+      // the page is selected, as in Access (« Selection type: Page »): its own property sheet
+      return { ...s, pages: { ...s.pages, [a.tab]: a.page }, selection: { kind: 'page', tab: a.tab, page: a.page } };
+    }
     case 'toggleSelect': {
       const names = s.selection.kind === 'controls' ? s.selection.names : [];
       const cells = s.selection.kind === 'controls' ? s.selection.cells : undefined;
@@ -497,6 +528,11 @@ export function coreReducer(s: DesignerState, a: DesignerAction): DesignerState 
     case 'setProp': {
       const doc = a.targets.reduce((d, t) => setProp(d, t, a.name, a.value), s.doc);
       if (doc === s.doc) return s;
+      const t0 = a.targets[0];
+      if (a.name === 'PageIndex' && a.targets.length === 1 && t0.kind === 'page') {   // the selection and the page shown follow the page moved
+        const to = Math.min(Math.max(Number(a.value), 0), pagesOf(findControl(doc, t0.tab)!.control).length - 1);
+        return { ...push(s, doc, { kind: 'page', tab: t0.tab, page: to }), pages: { ...s.pages, [t0.tab]: to } };
+      }
       return push(s, ['Left', 'Top', 'Width', 'Height'].includes(a.name) ? fit(doc, s.objectKind) : doc, a.name === 'Name' && a.targets.length === 1 && a.targets[0].kind === 'control' && s.selection.kind === 'controls'
         ? { kind: 'controls', names: s.selection.names.map((n) => (sameName(n, (a.targets[0] as { name: string }).name) ? String(a.value) : n)) } : s.selection);
     }

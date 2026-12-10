@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette du lot C2 (lien Access en lecture seule) : une base frontale lie Clients et Commandes d'un fichier .accdb ; les cellules,
 // un filtre, un tri et une requête Totaux donnent ce qu'Access affiche (tests/fixtures/access/expected.ts) ; toute modification est refusée
 // et le fichier Access n'est jamais modifié ; le fichier changé est relu par Actualiser le lien ; le fichier déplacé est retrouvé par le
@@ -115,7 +116,7 @@ test('recette C2: a front-end links an Access file — cells as Access shows the
   try {
     // 1. External Data › Link Access Database: Clients and Commandes linked, shown with the link icon
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-linkAccess').click();
+    await clickDataSource(page, 'cmd-linkAccess');
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     await page.getByTestId('link-table-Clients').check();
     await page.getByTestId('link-table-Commandes').check();
@@ -207,14 +208,17 @@ test('recette C2: a front-end links an Access file — cells as Access shows the
     await page.getByTestId('modal-btn-no').click(); // « Enregistrer les modifications ? »
     await expect(page.getByTestId('modal')).toHaveCount(0);
 
-    // 6. a query joining Notes and Clients: the single-source message, not saved
+    // 6. a query joining Notes and Clients is saved (batch 20), then dropped again
     await sqlQuery(page, 'SELECT Notes.Texte, Clients.Nom FROM Notes, Clients;');
     await page.keyboard.press('Control+s');
     await page.getByTestId('modal-input').fill('QMelange');
     await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.queryBind_mixedSources.replace('{{detail}}', 'Clients'));
-    await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('modal')).toHaveCount(0);
+    await expect(page.getByTestId('nav-item-query-QMelange')).toBeVisible();
+    await page.getByTestId('doc-tab-close-query-QMelange').click();
+    await page.getByTestId('nav-item-query-QMelange').click({ button: 'right' });
+    await page.getByTestId('nav-menu-delete').click();
+    await page.getByTestId('modal-btn-yes').click();
+    await expect(page.getByTestId('nav-item-query-QMelange')).toHaveCount(0);
     expect(await queries(page)).toEqual(['QTotaux']);
 
     // 7. the Access file replaced by Ventes-modifie.accdb: Refresh Link on Commandes, then QTotaux and Clients show the new values

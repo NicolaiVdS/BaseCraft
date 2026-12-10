@@ -6,7 +6,7 @@ import { infoOf } from '../../shared/expr/library';
 import { MASK_TYPES, sameName } from '../../shared/field-types';
 import { showsRich } from '../../shared/rich-text';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
-import { texts } from '../datasheet/datasheet-cells';
+import { texts } from '../datasheet/cell-texts';
 
 /** The bound field: a Control Source without `=` naming a source field (case ignored), else null. */
 export function boundField(c: ControlDef, info: SourceInfo): SourceField | null {

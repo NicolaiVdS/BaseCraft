@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // O3 acceptance (roadmap, batch O3): the Object Designers options, set through File › Options, apply — a new field takes the default type
 // and size; a field named after an AutoIndex entry is indexed on creation and on import; a new query hides the Table row and joins
 // related (and same-name key) tables itself; a marquee selects per the chosen behavior; a new report takes the left margin; every option
@@ -105,7 +106,7 @@ test('recette O3: field defaults, AutoIndex (creation and import), query options
     await page.getByTestId('doc-tab-close-Produits').click();
     // …and on import: the CSV to a new table, NumClient indexed
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importText').click();
+    await clickDataSource(page, 'cmd-importText');
     await page.getByTestId('import-browse').click();
     await page.getByTestId('import-btn-next').click();   // file
     await page.getByTestId('import-btn-next').click();   // format

@@ -100,6 +100,7 @@ function bin(e: Extract<Expr, { k: 'bin' }>, c: Ctx): string {
   const d = c.d, pg = d === 'postgres';
   const op = e.op;
   if (op === 'And' || op === 'Or') return `(${cond(e.l, c)} ${op.toUpperCase()} ${cond(e.r, c)})`;
+  if (op === 'Eqv' || op === 'Imp') return skip(`the ${op} operator`);
   if (op === 'Xor') { const a = cond(e.l, c), b = cond(e.r, c); return `((${a} OR ${b}) AND NOT (${a} AND ${b}))`; }
   if (['=', '<>', '<', '<=', '>', '>='].includes(op)) {
     const text = (kind(e.l, c) === 'text' || kind(e.r, c) === 'text') && pg; // Access compares text without case; SQL Server's default collation does too

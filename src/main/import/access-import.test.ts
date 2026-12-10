@@ -10,7 +10,7 @@ import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { getObject, listObjects, saveObject } from '../db/objects';
 import { isTableName, tableDesign } from '../db/schema';
 import { findLink } from '../links/store';
-import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../../shared/access-export';
+import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, ExportTable, FileReadFailure } from '../../shared/access-export';
 import { loadAccessCache, openAccess } from '../links/access';
 import { readAccessExport, readExportDesigns, readExportMacros, readExportModules, readExportQueries } from './access-export';
 import { importQueries } from './access-queries';
@@ -41,6 +41,11 @@ describe('accessRelations', () => {
     const { relations } = accessRelations([row({ grbit: 0x1100 })], LOCAL);
     expect(relations).toEqual([{ access: 'ClientsCommandes', rel: { name: '', parentTable: 'Clients1', parentFields: ['N°'],
       childTable: 'Commandes', childFields: ['Client'], enforce: true, cascadeUpdate: true, cascadeDelete: true, joinType: 1 } }]);
+  });
+  it('a table related to itself is carried over as any other (the importer saves it, no longer refused)', () => {
+    const { relations, skipped } = accessRelations([row({ szRelationship: 'EmpEmp', szObject: 'Emp', szColumn: 'ReportsTo', szReferencedObject: 'Emp', szReferencedColumn: 'ID', grbit: 0x1100 })], new Map([['Emp', 'Emp']]));
+    expect(skipped).toEqual([]);
+    expect(relations[0].rel).toMatchObject({ parentTable: 'Emp', childTable: 'Emp', parentFields: ['ID'], childFields: ['ReportsTo'], enforce: true, cascadeUpdate: true, cascadeDelete: true });
   });
   it('not enforced, join types, two fields in icolumn order', () => {
     expect(accessRelations([row({ grbit: 0x2 })], LOCAL).relations[0].rel.enforce).toBe(false);
@@ -84,7 +89,12 @@ describe('importAccess', () => {
     const res = await run(front, r, [{ remote: 'Clients', name: 'Clients1' }, { remote: 'Commandes', name: 'Commandes' }, { remote: 'Divers', name: 'Divers' }]);
     expect(res.ok && res.tables).toEqual([{ name: 'Clients1', remote: 'Clients', rows: 4 }, { name: 'Commandes', remote: 'Commandes', rows: 5 }, { name: 'Divers', remote: 'Divers', rows: 1 }]);
     const cache = loadAccessCache(r, ['Clients', 'Commandes', 'Divers']).db;
-    for (const [a, b] of [['Clients', 'Clients1'], ['Commandes', 'Commandes'], ['Divers', 'Divers']]) expect(all(front, b)).toEqual(all(cache, a));
+    for (const [a, b] of [['Clients', 'Clients1'], ['Commandes', 'Commandes'], ['Divers', 'Divers']]) {
+      // Photo (an Attachment of Ventes.accdb) is imported here, left out by the link: its cell holds the id of the set of files
+      const got = all(front, b), want = all(cache, a);
+      expect(got.map((x) => (x.length > want[0]!.length ? x.slice(0, -1) : x))).toEqual(want);
+      if (n === 'Ventes.accdb' && b === 'Clients1') expect(got.map((x) => x.at(-1) !== null)).toEqual([true, false, false, false]);
+    }
   });
 
   it('report lines of Ventes.accdb', async () => {
@@ -93,7 +103,8 @@ describe('importAccess', () => {
     expect(res.ok && res.report.source).toBe('Ventes.accdb');
     expect(lines).toContainEqual({ code: 'tableImported', object: 'Clients', n: 4 });
     expect(lines).toContainEqual({ code: 'keyAssumed', object: 'Clients', part: 'N°' });
-    expect(lines).toContainEqual({ code: 'fieldSkipped', object: 'Clients', part: 'Photo' });
+    expect(lines).toContainEqual({ code: 'filesImported', object: 'Clients', part: 'Photo', n: 1 }); // the photo of Dupont
+    expect(lines.some((l) => l.code === 'fieldSkipped')).toBe(false);
     expect(lines).toContainEqual({ code: 'keyNotRead', object: 'Divers' });
     expect(lines).toContainEqual({ code: 'tableLinked', object: 'Stock' });
     expect(lines.slice(-2)).toEqual([{ code: 'structureNotRead' }, { code: 'tablesOnly' }]);
@@ -105,6 +116,28 @@ describe('importAccess', () => {
     expect(stopped).toEqual({ ok: false, reason: 'cancelled' });
     expect(userTables(front)).toEqual([]);
     expect((await run(front, open('Ventes.accdb'), [{ remote: 'Clients', name: 'Clients' }])).ok).toBe(true);
+  });
+
+  it('one record against a property: Required, no empty string, no duplicates are let go one at a time, the rest of the structure stays', async () => {
+    const front = memoryBase();
+    const field = (name: string, o: Partial<ExportTable['fields'][number]> = {}) => ({ name, type: 10, size: 50, attributes: 2, required: false, allowZeroLength: true, defaultValue: '', validationRule: '', validationText: '', props: {}, ...o });
+    const structure: AccessExport = { manifest: { errors: [] } as never, tables: [{ name: 'Clients', validationRule: '', validationText: '', description: '', indexes: [
+      { name: 'PrimaryKey', primary: true, unique: true, foreign: false, fields: [{ name: 'N°', desc: false }] },
+      { name: 'Unique Ville', primary: false, unique: true, foreign: false, fields: [{ name: 'Ville', desc: false }] }],
+    fields: [field('N°', { type: 4, attributes: 17 }), field('Nom', { props: { Caption: 'Le nom' } }), field('Ville', { allowZeroLength: false, required: true }), field('Remarque', { type: 12, required: true, props: { Caption: 'Note' } })] }] };
+    const res = await run(front, open('Ventes.accdb'), [{ remote: 'Clients', name: 'Clients' }], { structure });
+    const lines = res.ok ? res.report.lines : [];
+    expect(lines).toContainEqual({ code: 'structureExact', object: 'Clients' });
+    expect(lines.some((l) => l.code === 'structureNotRead' && l.object === 'Clients')).toBe(false);
+    const relaxed = lines.filter((l) => l.code === 'propertyRelaxed');
+    expect(relaxed).toEqual([{ code: 'propertyRelaxed', object: 'Clients', part: 'Remarque', reason: 'required', n: 2 }]);
+    const d = tableDesign(front, 'Clients');
+    const p = (n: string) => d.fields.find((f) => f.name === n)!.props;
+    expect(p('Remarque')).toMatchObject({ required: false, caption: 'Note' });
+    expect(p('Ville')).toMatchObject({ required: true, indexed: 'yesNoDuplicates' });
+    expect(p('Nom').caption).toBe('Le nom');
+    expect(p('N°').primaryKey).toBe(true);
+    expect((front.prepare('SELECT count(*) AS n FROM "Clients"').get() as { n: number }).n).toBe(4);
   });
 
   describe('with the export folder (E2)', () => {
@@ -145,23 +178,24 @@ describe('importAccess', () => {
       expect(q('Remarque').textFormat).toBe('plain');
       // a Yes/No default `No` is carried as the literal the table designer stores
       expect(q('Actif')).toMatchObject({ format: 'Yes/No', defaultValue: 'False' });
-      expect(c.fields.some((f) => f.name === 'Photo')).toBe(false);
+      // Photo is an Attachment field of the .accdb: since e623f8a3 it is imported with its files
+      expect(c.fields.find((f) => f.name === 'Photo')?.props.type).toBe('attachment');
       expect(lines.some((l) => l.code === 'propertyDropped' || l.code === 'indexDropped')).toBe(false);
       expect(count(front, 'Commandes')).toBe(5);
     });
 
-    it.skipIf(!present)('a row the carried structure refuses: the table is imported without it and reported', async () => {
+    it.skipIf(!present)('a row the carried structure refuses: the table keeps its structure, the property the row contradicts is let go and reported', async () => {
       const front = memoryBase(); const ex = readExport();
       const tbl = ex.tables.find((t) => t.name === 'Commandes')!;
       tbl.indexes.push({ name: 'UniqueLot', primary: false, unique: true, foreign: false, fields: [{ name: 'Lot', desc: false }] }); // Lot holds 1 twice
       const res = await run(front, open('Ventes-complet.accdb'), pair, { structure: ex });
       const lines = res.ok ? res.report.lines : [];
-      expect(lines).toContainEqual({ code: 'structureNotRead', object: 'Commandes' });
-      expect(lines).toContainEqual({ code: 'keyAssumed', object: 'Commandes', part: 'N°' });
-      expect(lines).toContainEqual({ code: 'structureExact', object: 'Clients' });
-      expect(lines.filter((l) => l.code === 'structureNotRead')).toHaveLength(1);
+      expect(lines).toContainEqual({ code: 'structureExact', object: 'Commandes' });
+      expect(lines).toContainEqual(expect.objectContaining({ code: 'propertyRelaxed', object: 'Commandes', part: 'Lot', reason: 'unique' }));
+      expect(lines.some((l) => l.code === 'structureNotRead' && l.object === 'Commandes')).toBe(false);
       expect(count(front, 'Commandes')).toBe(5);
-      expect(tableDesign(front, 'Commandes').fields.find((f) => f.name === 'Lot')!.props.indexed).toBe('no');
+      expect(tableDesign(front, 'Commandes').fields.find((f) => f.name === 'Lot')!.props.indexed).toBe('yesDuplicates');
+      expect(tableDesign(front, 'Commandes').fields.find((f) => f.name === 'N°')!.props.primaryKey).toBe(true);
       expect(userTables(front).sort()).toEqual(['Clients', 'Commandes']);
     });
 
@@ -303,6 +337,7 @@ describe('importAccess', () => {
     getTable: (n: string) => {
       if (n === 'MSysRelationships') return { name: n, rowCount: rel.length, getColumns: () => [], getData: () => rel };
       const t = tables[n];
+      if (!t) throw new Error(`Could not find table with name ${n}`); // what the reader says of a table the file lacks: not damage
       return { name: n, rowCount: t.rows.length, getColumns: () => t.columns, getData: (o: { rowOffset?: number; rowLimit?: number } = {}) => t.rows.slice(o.rowOffset ?? 0, (o.rowOffset ?? 0) + (o.rowLimit ?? 1e9)) };
     },
   }) as unknown as MDBReader;
@@ -381,6 +416,17 @@ describe('importAccess', () => {
     expect(listObjects(front, 'query')).toEqual([]);
     expect(all(front, 'T')).toEqual([['x']]);
     expect(res.ok && res.report.lines.at(-1)).toEqual({ code: 'tablesOnly' });
+  });
+
+  it('a Date/Time Extended field is a Date/Time one: whole seconds, the dropped fractions counted, a year before 100 counted as lost', async () => {
+    const front = memoryBase();
+    const t = { T: { columns: [{ name: 'D', type: 'datetimextended', size: 42, autoLong: false }, text('Total')], rows: [{ D: '2026-12-17 13:45:30.1234567', Total: 'Total 12.50' }, { D: '2026-12-17 13:45:31.0000000', Total: 'v1.2' }, { D: null, Total: null }, { D: '0099-01-01 00:00:00.0000000', Total: '3.14' }] } };
+    const res = await run(front, double(t), [{ remote: 'T', name: 'T' }]);
+    expect(all(front, 'T')).toEqual([['2026-12-17 13:45:30', 'Total 12.50'], ['2026-12-17 13:45:31', 'v1.2'], [null, null], [null, '3.14']]);
+    const lines = res.ok ? res.report.lines : [];
+    expect(lines.filter((l) => l.code === 'fractionsDropped')).toEqual([{ code: 'fractionsDropped', object: 'T', part: 'D', n: 1 }]); // not for a text that ends like a fraction
+    expect(lines).toContainEqual({ code: 'valuesLost', object: 'T', part: 'D', n: 1 });
+    expect(lines.some((l) => l.code === 'fieldSkipped')).toBe(false);
   });
 
   it('an empty table is created with no row', async () => {

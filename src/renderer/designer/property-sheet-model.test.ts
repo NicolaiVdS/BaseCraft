@@ -26,6 +26,15 @@ const desc = (name: string): PropertyDescriptor => PROPERTY_CATALOG.find((d) => 
 const fr = localeInfo('fr-FR');
 
 describe('property sheet model', () => {
+  it('MultiValues: a row only for a control the import tied to a table of values, read only; the control keeps it when its other properties change', () => {
+    const mv = { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' };
+    const d: DesignDoc = { ...doc, sections: [{ kind: 'detail', height: 2268, props: {}, controls: [{ ...ctl('comboBox', 'Cb'), props: { MultiValues: mv } }, ctl('comboBox', 'Plain')] }] };
+    const row = (n: string) => sheetRows(d, 'form', [ctlT(n)], 'data', false).find((x) => x.d.name === 'MultiValues');
+    expect(row('Cb')).toMatchObject({ value: mv, readOnly: true });
+    expect(row('Plain')).toBeUndefined();
+    const next = designerReducer(initDesigner(d), { type: 'setProp', targets: [ctlT('Cb')], name: 'Width', value: 3000 } as never);
+    expect(JSON.stringify(next.doc)).toContain('Clients_Couleurs');
+  });
   it('targets of a selection', () => {
     expect(targetsOf({ kind: 'controls', names: ['Nom', 'Ville'] })).toEqual([ctlT('Nom'), ctlT('Ville')]);
     expect(targetsOf({ kind: 'controls', names: ['Nom'], cells: [{ layout: 'L1', row: 0, col: 2 }] })).toEqual(targetsOf({ kind: 'controls', names: ['Nom'] }));
@@ -64,7 +73,7 @@ describe('property sheet model', () => {
       ...sheetRows(FACTURES_REPORT, 'report', [{ kind: 'doc' }], 'event', false), ...sheetRows(FACTURES_REPORT, 'report', [{ kind: 'section', index: detail }], 'event', false),
     ];
     expect(rows.filter((r) => r.readOnly).map((r) => r.d.name)).toEqual([]);
-    expect(new Set(rows.map((r) => r.d.name))).toEqual(new Set(EVENTS));
+    expect(new Set(rows.map((r) => r.d.name))).toEqual(new Set([...EVENTS, 'TimerInterval']));   // Timer Interval is the Event tab's one plain number
   });
   it('a report control has no event (control events belong to forms)', () => {
     const ctlOf = FACTURES_REPORT.sections.flatMap((s) => s.controls).find((c) => c.kind === 'textBox')!;
@@ -73,9 +82,9 @@ describe('property sheet model', () => {
   it('report-only events', () => {
     const rows = (d: DesignDoc, kind: 'form' | 'report', t: PropTarget[], tab: 'event') => sheetRows(d, kind, t, tab, false);
     const detailOf = (d: DesignDoc) => d.sections.findIndex((s) => s.kind === 'detail');
-    expect(rows(FACTURES_REPORT, 'report', [{ kind: 'section', index: detailOf(FACTURES_REPORT) }], 'event').map((r) => r.d.name)).toEqual(['OnFormat', 'OnPrint']);
+    expect(rows(FACTURES_REPORT, 'report', [{ kind: 'section', index: detailOf(FACTURES_REPORT) }], 'event').map((r) => r.d.name)).toEqual(['OnFormat', 'OnPrint', 'OnRetreat']);
     expect(rows(doc, 'form', [{ kind: 'section', index: 1 }], 'event')).toEqual([]);   // a form's Detail has no On Format / On Print
-    expect(rows(FACTURES_REPORT, 'report', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).toEqual(['OnOpen', 'OnLoad', 'OnClose', 'OnNoData']);
+    expect(rows(FACTURES_REPORT, 'report', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).toEqual(['OnOpen', 'OnLoad', 'OnClose', 'OnNoData', 'OnPage', 'OnError']);
     expect(rows(doc, 'form', [{ kind: 'doc' }], 'event').map((r) => r.d.name)).not.toContain('OnNoData');
   });
   it('Allow Form View and Allow Datasheet View cannot both be No (Access takes the value back)', () => {
@@ -275,18 +284,18 @@ describe('chart rows (F4)', () => {
   it('chartRows : format puis données', () => {
     // ordre des captures 12 et 13 (Type, fond, bordure, légende, titre, sous-titre, titres d'axes, axe des abscisses, axe des ordonnées)
     expect(chartRows()).toEqual(['ChartType', 'ChartBackStyle', 'ChartBackColor', 'ChartBorderStyle', 'ChartBorderWidth', 'ChartBorderColor',
-      'HasLegend', 'LegendPosition', 'LegendFontColor', 'LegendFontSize', 'HasTitle', 'ChartTitle', 'TitleFontName', 'TitleFontColor', 'TitleFontSize',
-      'HasSubtitle', 'Subtitle', 'SubtitleFontColor', 'SubtitleFontSize', 'HasAxisTitles', 'AxisTitleX', 'AxisTitleY', 'AxisSecTitle', 'AxisXFontColor', 'AxisXFontSize',
-      'AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontColor', 'AxisFontSize',
-      'AxisSecRange', 'AxisSecMin', 'AxisSecMax', 'AxisSecFormat', 'AxisSecUnits', 'AxisSecFontColor', 'AxisSecFontSize', 'DoughnutHoleSize', 'BubbleMaxSize',
+      'HasLegend', 'LegendPosition', 'LegendFontName', 'LegendFontColor', 'LegendFontSize', 'HasTitle', 'ChartTitle', 'TitleFontName', 'TitleFontColor', 'TitleFontSize',
+      'HasSubtitle', 'Subtitle', 'SubtitleFontColor', 'SubtitleFontSize', 'HasAxisTitles', 'AxisTitleX', 'AxisTitleY', 'AxisSecTitle', 'ChartGridlines', 'AxisXFontName', 'AxisXFontColor', 'AxisXFontSize',
+      'AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontName', 'AxisFontColor', 'AxisFontSize',
+      'AxisSecRange', 'AxisSecMin', 'AxisSecMax', 'AxisSecFormat', 'AxisSecUnits', 'AxisSecFontName', 'AxisSecFontColor', 'AxisSecFontSize', 'DoughnutHoleSize', 'BubbleMaxSize',
       'WaterfallIncreaseColor', 'WaterfallDecreaseColor', 'WaterfallTotalColor', 'WaterfallShowTotal']);
-    expect(chartRows('data')).toEqual(['ChartSource', 'ChartAxis', 'ChartDateGroup', 'ChartLegend', 'ChartValues', 'ChartSeries']);
+    expect(chartRows('data')).toEqual(['ChartSource', 'ChartAxis', 'ChartDateGroup', 'ChartLegend', 'ChartValues', 'ChartSeries', 'ChartSort', 'ChartTop']);
   });
   it('la feuille montre les lignes du graphique en tête de leur onglet', () => {
     const typed = chartRows().filter((n) => !['DoughnutHoleSize', 'BubbleMaxSize'].includes(n) && !n.startsWith('Waterfall'));   // lignes propres à un type, absentes d'un histogramme
     expect(names('format').slice(0, typed.length)).toEqual(typed);
     expect(names('format').length).toBeGreaterThan(typed.length);
-    expect(names('data').slice(0, 6)).toEqual(chartRows('data'));
+    expect(names('data').slice(0, 8)).toEqual(chartRows('data'));
   });
   it('DoughnutHoleSize et BubbleMaxSize : seulement pour leur type', () => {
     const typedDoc = (ChartType: string): DesignDoc => ({ ...doc, sections: doc.sections.map((s) => (s.kind === 'detail' ? { ...s, controls: [{ ...ctl('chart', 'Graphique1'), props: { ChartType } }] } : s)) });
@@ -308,9 +317,9 @@ describe('chart rows (F4)', () => {
   });
   it('chartRows(tab, type) filtre par famille ; sans type, toutes les lignes', () => {
     const all = chartRows();
-    const axisRows = ['HasAxisTitles', 'AxisTitleX', 'AxisTitleY', 'AxisXFontColor', 'AxisXFontSize', 'AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontColor', 'AxisFontSize'];
+    const axisRows = ['HasAxisTitles', 'AxisTitleX', 'AxisTitleY', 'ChartGridlines', 'AxisXFontName', 'AxisFontName', 'AxisXFontColor', 'AxisXFontSize', 'AxisRange', 'AxisMin', 'AxisMax', 'AxisFormat', 'AxisUnits', 'AxisFontColor', 'AxisFontSize'];
     const noAxis = (r: string[]) => !r.some((n) => axisRows.includes(n) || n.startsWith('AxisSec'));
-    expect(chartRows('format', 'doughnut')).toEqual([...all.slice(0, 19), 'DoughnutHoleSize']);
+    expect(chartRows('format', 'doughnut')).toEqual([...all.slice(0, 20), 'DoughnutHoleSize']);
     expect(noAxis(chartRows('format', 'doughnut'))).toBe(true);
     expect(chartRows('format', 'funnel')).not.toContain('AxisRange');
     expect(noAxis(chartRows('format', 'pie'))).toBe(true);
@@ -363,5 +372,33 @@ describe('lien maître/détail : graphique de formulaire seulement, sous-formula
     expect(names('report', 'G')).not.toContain('LinkMasterFields');
     expect(names('report', 'G')).not.toContain('LinkChildFields');
     expect(names('report', 'S')).toEqual(expect.arrayContaining(['LinkMasterFields', 'LinkChildFields']));
+  });
+});
+
+describe('the rows of the properties of Access added in batch 14', () => {
+  const names = (t: PropTarget, tab: 'format' | 'data' | 'event' | 'other') => sheetRows(doc, 'form', [t], tab, false).map((r) => r.d.name);
+  const tabDoc: DesignDoc = { ...doc, sections: [doc.sections[0]!, { ...doc.sections[1]!, controls: [ctl('tabControl', 'Onglets'), ctl('comboBox', 'Liste'), ctl('textBox', 'T')] }, doc.sections[2]!] };
+  const at = (t: PropTarget, tab: 'format' | 'data' | 'event' | 'other') => sheetRows(tabDoc, 'form', [t], tab, false).map((r) => r.d.name);
+  it('the form: Record Source, Recordset Type, Filter, Filter On Load, Order By, Order By On Load, then the data entry rights; Key Preview after Tag', () => {
+    const data = names({ kind: 'doc' }, 'data');
+    expect(data.slice(0, 7)).toEqual(['RecordSource', 'RecordsetType', 'Filter', 'FilterOnLoad', 'OrderBy', 'OrderByOnLoad', 'DataEntry']);
+    const other = names({ kind: 'doc' }, 'other');
+    expect(other.indexOf('KeyPreview')).toBe(other.indexOf('Tag') + 1);
+  });
+  it('the tab control: Multi Row, Tab Fixed Width and Height, Style follow Visible; a combo box: List Rows and List Width after the column heads; Auto Tab is on the Other tab', () => {
+    const f = at(ctlT('Onglets'), 'format');
+    expect(f.slice(f.indexOf('Visible'), f.indexOf('Visible') + 5)).toEqual(['Visible', 'MultiRow', 'TabFixedWidth', 'TabFixedHeight', 'Style']);
+    const l = at(ctlT('Liste'), 'format');
+    expect(l.slice(l.indexOf('ColumnHeads'), l.indexOf('ColumnHeads') + 3)).toEqual(['ColumnHeads', 'ListRows', 'ListWidth']);
+    expect(at(ctlT('Liste'), 'data')).toContain('AutoExpand');
+    expect(at(ctlT('T'), 'other')).toContain('AutoTab');
+    expect(at(ctlT('T'), 'data')).not.toContain('AutoTab');
+  });
+  it('values are checked as the older rows are', () => {
+    expect(checkPropValue(tabDoc, ctlT('Liste'), desc('ListRows'), 300)).not.toBeNull();
+    expect(checkPropValue(tabDoc, ctlT('Liste'), desc('ListRows'), 20)).toBeNull();
+    expect(checkPropValue(tabDoc, ctlT('Onglets'), desc('TabFixedWidth'), -5)).not.toBeNull();
+    expect(checkPropValue(tabDoc, ctlT('Onglets'), desc('Style'), 'wavy')).not.toBeNull();
+    expect(checkPropValue(tabDoc, { kind: 'doc' }, desc('TimerInterval'), 1.5)).not.toBeNull();
   });
 });

@@ -21,8 +21,8 @@ export interface DesignIssue { check: CheckId; code: string; control: string | n
 export type CheckOptions = { [K in CheckId]: boolean };
 
 const GAP = 284;   // 0.5 cm: how near a label must be to look like the control's
-const LABELLED = new Set<ControlDef['kind']>(['textBox', 'comboBox', 'listBox', 'checkBox', 'toggleButton']);
-const hasLabel = (c: ControlDef) => !!c.children?.some((k) => k.kind === 'label');
+export const LABELLED = new Set<ControlDef['kind']>(['textBox', 'comboBox', 'listBox', 'checkBox', 'toggleButton']);
+export const hasLabel = (c: ControlDef) => !!c.children?.some((k) => k.kind === 'label');
 const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0) > 0;
 
 /** The control beside or under a free label that could be its own, or undefined. */

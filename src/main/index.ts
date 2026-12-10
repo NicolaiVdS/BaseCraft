@@ -9,8 +9,10 @@ import { killAccessExports } from './import/access-export';
 import { fileArg, handleOpenFile, openAll } from './open-file';
 import { appRoots, registerAppProtocol } from './app-protocol';
 import { APP_ORIGIN, APP_SCHEME } from '../shared/python/paths';
+import { mayUsePermission } from './permissions';
 import { closePrintWindows, PRINT_SCHEME, registerPrintProtocol } from './report-print';
 import { defaultIconPath } from './window-icon';
+import { macMenuTemplate } from './mac-menu';
 
 if (process.env.BASECRAFT_USER_DATA) app.setPath('userData', process.env.BASECRAFT_USER_DATA);
 // The print window's documents and fonts (report-print.ts): a standard scheme, so fonts/<file> resolves against the document.
@@ -53,8 +55,10 @@ function createWindow(): void {
   mainWindow = win;
   // No permission is granted to the page (camera, location, notifications, the asynchronous clipboard...): copy and paste go through the keyboard
   // events of the page and the main process's clipboard (CH.appReadClipboard, CH.appWriteClipboard), which need none.
-  win.webContents.session.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
-  win.webContents.session.setPermissionCheckHandler(() => false);
+  // One exception: the list of the fonts of this computer (queryLocalFonts), for the application's own page, never a frame.
+  const own = [APP_ORIGIN, ...(process.env.ELECTRON_RENDERER_URL ? [new URL(process.env.ELECTRON_RENDERER_URL).origin] : [])];
+  win.webContents.session.setPermissionRequestHandler((wc, p, cb, d) => cb(wc === win.webContents && mayUsePermission(p, d.requestingUrl, d.isMainFrame, own)));
+  win.webContents.session.setPermissionCheckHandler((wc, p, _o, d) => wc === win.webContents && mayUsePermission(p, d.requestingUrl, d.isMainFrame, own));
   // A small screen (CI runners: 1024×768) shrinks a new window to fit it (Windows on creation, macOS when shown): the e2e
   // layouts assume the full size, which the off-screen window takes again (macOS: enableLargerThanScreen).
   const fullSize = () => { const [w, h] = win.getSize(); if (w < 1280 || h < 800) win.setSize(1280, 800); };
@@ -103,8 +107,9 @@ app.on('open-file', (e, p) => {
 });
 
 app.whenReady().then(() => {
-  // The ribbon replaces the menu bar; the default menu is untranslated and would take F11 (full screen).
-  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+  // The ribbon replaces the menu bar; the default menu is untranslated and would take F11 (full screen). macOS always shows an
+  // application menu: our own (mac-menu.ts), without the developer tools of Electron's default one.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(macMenuTemplate(PRODUCT_NAME, { devTools: !app.isPackaged })) : null);
   registerIpc(() => mainWindow);
   registerPrintProtocol();
   registerAppProtocol(appRoots());

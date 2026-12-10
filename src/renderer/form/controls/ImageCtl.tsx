@@ -1,6 +1,8 @@
 // Image : <img alt={Texte d'info-bulle ?? Nom}>, ajustée selon le Mode d'affichage (clip : none, stretch : fill, zoom : contain).
 import { ImageIcon } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
+import { useModal } from '../../shell/Modal';
+import { followLink, linkOf } from '../open-link';
 import { pictureKey, resolvePicture, type ResourceMap } from '../../../shared/pictures';
 import { objectPosition, pictureCss, readAlignment } from '../../../shared/design/picture-css';
 import { useResource } from '../../design/resources';
@@ -27,14 +29,16 @@ export function tiledStyle(c: CtlProps['c'], src: string): CSSProperties | null 
 const position = (c: CtlProps['c']): string => objectPosition(readAlignment(prop(c, 'PictureAlignment')));
 
 export function ImageCtl({ c, style }: CtlProps) {
+  const modal = useModal(), link = linkOf(c);
+  const go = link ? { role: 'link' as const, tabIndex: 0, onClick: () => { void followLink(modal, link); }, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); void followLink(modal, link); } } } : {};
   const pic = useImageSource(c);
   const tip = prop(c, 'ControlTipText');
   const alt = typeof tip === 'string' && tip ? tip : c.name;
   const fit = FIT[String(prop(c, 'SizeMode'))] ?? 'contain';
-  if (!pic) return <div role="img" aria-label={alt} className="frun-image" style={style} data-testid={`form-ctl-${c.name}`} {...tipOf(c)} />;
+  if (!pic) return <div role="img" aria-label={alt} className="frun-image" {...go} style={style} data-testid={`form-ctl-${c.name}`} {...tipOf(c)} />;
   const tiled = tiledStyle(c, pic);
-  if (tiled) return <div role="img" aria-label={alt} className="frun-image" style={{ ...style, ...tiled }} data-testid={`form-ctl-${c.name}`} {...tipOf(c)} />;
-  return <img src={pic} alt={alt} className="frun-image" style={{ ...style, objectFit: fit, objectPosition: position(c) }} data-testid={`form-ctl-${c.name}`} draggable={false} {...tipOf(c)} />;
+  if (tiled) return <div role="img" aria-label={alt} className="frun-image" {...go} style={{ ...style, ...tiled }} data-testid={`form-ctl-${c.name}`} {...tipOf(c)} />;
+  return <img src={pic} alt={alt} className="frun-image" {...go} style={{ ...style, objectFit: fit, objectPosition: position(c) }} data-testid={`form-ctl-${c.name}`} draggable={false} {...tipOf(c)} />;
 }
 
 /** Le bouton de commande en Création : l'image éventuelle avant la légende. */

@@ -90,7 +90,7 @@ export function addDocuments(db: DatabaseSync): void {
       ctl('commandButton', 'Hello', 100, 1800, { Caption: 'Hello', OnClick: '[Event Procedure]' }),
       ctl('commandButton', 'RunMacro', 2300, 1800, { Caption: 'Run', OnClick: 'MacroA' }),
       ctl('subform', 'Orders', 100, 2300, { SourceObject: 'OrderSub', LinkMasterFields: 'Id', LinkChildFields: 'Customer' }, { width: 5000, height: 1500 }),
-      ctl('tabControl', 'Tabs', 5400, 100, { Pages: ['One', 'Two'] }, { width: 3000, height: 1500, children: [ctl('textBox', 'OnTwo', 5500, 600, { PageIndex: 1, ControlSource: 'Id' })] }),
+      ctl('tabControl', 'Tabs', 5400, 100, { Pages: ['One', 'Two'] }, { width: 3000, height: 1500, children: [ctl('textBox', 'OnTwo', 5700, 700, { PageIndex: 1, ControlSource: 'Id' })] }),
     ] },
     { kind: 'formFooter', height: 300, props: {}, controls: [] }] });
   saveObject(db, 'report', 'CustomerReport', { formatVersion: '1.0', recordSource: { kind: 'table', name: 'Clients' }, props: { grouping: [{ expression: 'Active', order: 'asc', header: true, footer: false, keepTogether: 'no' }], Width: 9000 }, sections: [

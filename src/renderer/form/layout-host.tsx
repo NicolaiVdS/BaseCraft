@@ -6,6 +6,7 @@ import type { DesignerHost } from '../designer/Designer';
 import { FORM_LAYOUT_RESTRICT, type DesignerRestrict } from '../designer/designer-restrict';
 import type { DocMode } from '../state/app-state';
 import { preview } from './form-host';
+import { LiveSub } from './LiveSub';
 import { fourDigitYear } from '../settings-store';
 import { liveContent, type LiveData } from './live-records';
 import { initialView } from './views';
@@ -33,6 +34,7 @@ const inGroup = (c: ControlDef, s: SectionDef) => flattenControls(s.controls).so
 
 function liveControl(base: DesignerHost, data: LiveData, row: number, c: ControlDef, s: SectionDef, year4: boolean): ReactNode {
   const { display } = base.sheet;
+  if (c.kind === 'subform') return <LiveSub c={c} base={base} master={data} row={row} year4={year4} style={{}} />;   // its records, as the Form view shows them
   try {
     const v = liveContent(c, data, row, { locale: display.region.locale, lang: display.lang, ...(year4 ? { fourDigitYear: true } : {}) });
     // ponytail: un bouton de groupe garde son aspect Création ; comparer à la valeur du groupe demanderait de redessiner les boutons quand le groupe change

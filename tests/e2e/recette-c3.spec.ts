@@ -88,7 +88,7 @@ test('C3 acceptance: split, two workstations on one data file, write conflicts, 
     await a.page.getByTestId('cmd-splitDatabase').click();
     await expect(a.page.getByTestId('split-dialog')).toContainText(fr.split.intro);
     await a.page.getByTestId('split-ok').click();
-    await expect(a.page.getByTestId('modal')).toContainText(fr.split.done.split(' : {{path}}')[0]);
+    await expect(a.page.getByTestId('modal')).toContainText(fr.split.done.split(/\s: /)[0]);
     const backups = readdirSync(share).filter((x) => x.startsWith('Ventes.backup-'));
     expect(backups).toHaveLength(1);
     await expect(a.page.getByTestId('modal')).toContainText(fr.split.done.replace('{{path}}', data).replace('{{backup}}', join(share, backups[0]!)));

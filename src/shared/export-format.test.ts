@@ -88,3 +88,24 @@ describe('exportCell, neutralise (the web)', () => {
     expect(exportCell('=1+1', sf('a', 'shortText'), t)).toBe('=1+1'); // desktop: as stored
   });
 });
+
+describe('the protection holds whatever the type of the field', () => {
+  const on = { ...t, neutralise: true, keepNumbers: true };
+  const P = `=cmd|' /C calc'!A0`;
+  it('a Number, Currency, AutoNumber or Date/Time field that holds text, and the Yes/No words', () => {
+    for (const type of ['number', 'currency', 'autoNumber', 'dateTime'] as const) expect(exportCell(P, sf('a', type), on), type).toBe(`'${P}`);
+    expect(exportCell(1, sf('b', 'yesNo'), { ...on, yes: P })).toBe(`'${P}`);
+    expect(exportCell(0, sf('b', 'yesNo'), { ...on, no: '@SUM(1+1)' })).toBe(`'@SUM(1+1)`);
+    expect(exportCell(-5, sf('n', 'number', { numberSize: 'double' }), on)).toBe('-5');   // a real number is untouched
+    expect(exportCell(P, sf('a', 'number'), t)).toBe(P);   // protection off: as stored
+  });
+  it('a cell that is not wrapped protects each piece that starts a new cell or a new line', () => {
+    const none = spec(';', '');
+    expect(csvRecord([`safe;${P}`], [true], none, on).line).toBe(`safe;'${P}`);
+    expect(csvRecord([`safe\r\n${P}`], [true], none, on).line).toBe(`safe\r\n'${P}`);
+    expect(csvRecord([`a\n=b;c`], [true], none, on).line).toBe(`a\n'=b;c`);
+    expect(csvRecord([`safe;${P}`], [true], none).line).toBe(`safe;${P}`);   // off: as before
+    expect(csvRecord([`a|=b`], [true], spec('|', ''), on).line).toBe(`a|'=b`);
+    expect(csvRecord([`a.=b`], [true], { ...none, delimiter: '.' as never }, on).line).toBe(`a.'=b`);   // a delimiter that is a regex character
+  });
+});

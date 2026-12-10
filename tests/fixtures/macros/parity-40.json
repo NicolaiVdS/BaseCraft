@@ -1,0 +1,1510 @@
+{
+ "measured": "Microsoft Access 365 (hidden, DoCmd.RunMacro, TempVars read after the run), 2026-12-08, French interface; scripts: batch 16 par-16/run-parity.ps1",
+ "cases": [
+  {
+   "id": 1,
+   "note": "set and read",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "[TempVars]![a]+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "b": "2"
+   }
+  },
+  {
+   "id": 2,
+   "note": "string concatenation",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "\"x\" & \"y\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "Len([TempVars]![a])"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "xy",
+    "b": "2"
+   }
+  },
+  {
+   "id": 3,
+   "note": "condition true",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "condition": "[TempVars]![a]=1",
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "\"yes\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "r": "yes"
+   }
+  },
+  {
+   "id": 4,
+   "note": "condition false",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "2"
+      ]
+     },
+     {
+      "condition": "[TempVars]![a]=1",
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "\"yes\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "z",
+       "\"end\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "2",
+    "z": "end"
+   }
+  },
+  {
+   "id": 5,
+   "note": "condition with a continuation row",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "condition": "[TempVars]![a]=1",
+      "action": "SetTempVar",
+      "args": [
+       "r1",
+       "\"A\""
+      ]
+     },
+     {
+      "condition": "...",
+      "action": "SetTempVar",
+      "args": [
+       "r2",
+       "\"B\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r3",
+       "\"C\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "r1": "A",
+    "r2": "B",
+    "r3": "C"
+   }
+  },
+  {
+   "id": 6,
+   "note": "a chain of conditions",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "2"
+      ]
+     },
+     {
+      "condition": "[TempVars]![a]=1",
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "\"one\""
+      ]
+     },
+     {
+      "condition": "[TempVars]![a]=2",
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "\"two\""
+      ]
+     },
+     {
+      "condition": "[TempVars]![a]>1",
+      "action": "SetTempVar",
+      "args": [
+       "q",
+       "\"gt\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "2",
+    "r": "two",
+    "q": "gt"
+   }
+  },
+  {
+   "id": 7,
+   "note": "RunMacro",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Sub"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "[TempVars]![s]+1"
+      ]
+     }
+    ],
+    "Sub": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "s",
+       "10"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "s": "10",
+    "c": "11"
+   }
+  },
+  {
+   "id": 8,
+   "note": "a submacro called by M.S1",
+   "macros": {
+    "M": [
+     {
+      "action": "RunMacro",
+      "args": [
+       "M.S1"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "d",
+       "\"after\""
+      ]
+     },
+     {
+      "macroName": "S1",
+      "action": "SetTempVar",
+      "args": [
+       "s",
+       "\"in sub\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "s": "in sub",
+    "d": "after"
+   }
+  },
+  {
+   "id": 9,
+   "note": "repeat 3",
+   "macros": {
+    "M": [
+     {
+      "action": "RunMacro",
+      "args": [
+       "Count",
+       "3"
+      ]
+     }
+    ],
+    "Count": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "c": "3"
+   }
+  },
+  {
+   "id": 10,
+   "note": "repeat 0",
+   "macros": {
+    "M": [
+     {
+      "action": "RunMacro",
+      "args": [
+       "Count",
+       "0"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "d",
+       "\"ok\""
+      ]
+     }
+    ],
+    "Count": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "d": "ok"
+   }
+  },
+  {
+   "id": 11,
+   "note": "repeat 1.5",
+   "macros": {
+    "M": [
+     {
+      "action": "RunMacro",
+      "args": [
+       "Count",
+       "1.5"
+      ]
+     }
+    ],
+    "Count": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "c": "1"
+   }
+  },
+  {
+   "id": 12,
+   "note": "repeat text",
+   "macros": {
+    "M": [
+     {
+      "action": "RunMacro",
+      "args": [
+       "Count",
+       "abc"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "d",
+       "\"ok\""
+      ]
+     }
+    ],
+    "Count": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "d": "ok"
+   }
+  },
+  {
+   "id": 13,
+   "note": "repeat -1",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Count",
+       "-1"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ],
+    "Count": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "n": "2500",
+    "an": "RunMacro"
+   }
+  },
+  {
+   "id": 14,
+   "note": "repeat expression",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "0"
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Count",
+       "",
+       "[TempVars]![c]<3"
+      ]
+     }
+    ],
+    "Count": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "c": "3"
+   }
+  },
+  {
+   "id": 15,
+   "note": "RemoveTempVar",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "2"
+      ]
+     },
+     {
+      "action": "RemoveTempVar",
+      "args": [
+       "a"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "Nz([TempVars]![a],\"gone\")"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "b": "2",
+    "r": "gone"
+   }
+  },
+  {
+   "id": 16,
+   "note": "RemoveAllTempVars",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "2"
+      ]
+     },
+     {
+      "action": "RemoveAllTempVars",
+      "args": []
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "Nz([TempVars]![a],\"gone\")"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "r": "gone"
+   }
+  },
+  {
+   "id": 17,
+   "note": "StopMacro",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "StopMacro",
+      "args": []
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "2"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1"
+   }
+  },
+  {
+   "id": 18,
+   "note": "StopAllMacros in a called macro",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Sub"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "2"
+      ]
+     }
+    ],
+    "Sub": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "s",
+       "1"
+      ]
+     },
+     {
+      "action": "StopAllMacros",
+      "args": []
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "t",
+       "2"
+      ]
+     }
+    ]
+   },
+   "runFailed": true,
+   "tempvars": {
+    "a": "1",
+    "s": "1"
+   }
+  },
+  {
+   "id": 19,
+   "note": "OnError next, failing OpenForm",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "OpenForm",
+      "args": [
+       "NoSuchForm"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "after",
+       "\"yes\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "n": "2102",
+    "an": "OpenForm",
+    "after": "yes"
+   }
+  },
+  {
+   "id": 20,
+   "note": "OnError to a submacro",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "1",
+       "H"
+      ]
+     },
+     {
+      "action": "OpenForm",
+      "args": [
+       "NoSuchForm"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "notreached",
+       "1"
+      ]
+     },
+     {
+      "macroName": "H",
+      "action": "SetTempVar",
+      "args": [
+       "h",
+       "[MacroError].[Number]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "h": "2102"
+   }
+  },
+  {
+   "id": 21,
+   "note": "ClearMacroError",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "OpenForm",
+      "args": [
+       "NoSuchForm"
+      ]
+     },
+     {
+      "action": "ClearMacroError",
+      "args": []
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "n": "0"
+   }
+  },
+  {
+   "id": 22,
+   "note": "MacroError is 0 after success",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "n": "0",
+    "an": ""
+   }
+  },
+  {
+   "id": 23,
+   "note": "division by zero",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1/0"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "n": "11",
+    "an": "SetTempVar"
+   }
+  },
+  {
+   "id": 24,
+   "note": "unknown function",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "NoSuchFn(1)"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "n": "2766",
+    "an": "SetTempVar"
+   }
+  },
+  {
+   "id": 25,
+   "note": "RunMacro of a macro that is not there",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "NoSuchMacro"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "n": "2485",
+    "an": "RunMacro"
+   }
+  },
+  {
+   "id": 26,
+   "note": "a failure in a called macro is the failure of RunMacro",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Inner"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ],
+    "Inner": [
+     {
+      "action": "OpenForm",
+      "args": [
+       "NoSuchForm"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "i",
+       "\"not reached\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "i": "not reached",
+    "n": "2102",
+    "an": "OpenForm"
+   }
+  },
+  {
+   "id": 27,
+   "note": "LocalVars",
+   "macros": {
+    "M": [
+     {
+      "action": "SetLocalVar",
+      "args": [
+       "x",
+       "5"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "[LocalVars]![x]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "r": "5"
+   }
+  },
+  {
+   "id": 28,
+   "note": "LocalVars are not shared with a called macro",
+   "macros": {
+    "M": [
+     {
+      "action": "SetLocalVar",
+      "args": [
+       "x",
+       "5"
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Sub"
+      ]
+     }
+    ],
+    "Sub": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "Nz([LocalVars]![x],\"none\")"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "r": "none"
+   }
+  },
+  {
+   "id": 29,
+   "note": "TempVars are shared",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Sub"
+      ]
+     }
+    ],
+    "Sub": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "[TempVars]![a]+1"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "b": "2"
+   }
+  },
+  {
+   "id": 30,
+   "note": "Nz of a missing TempVar",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "Nz([TempVars]![nope],\"dflt\")"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "r": "dflt"
+   }
+  },
+  {
+   "id": 31,
+   "note": "IIf",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "IIf(1=1,\"a\",\"b\")"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "q",
+       "IIf(1=2,\"a\",\"b\")"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "r": "a",
+    "q": "b"
+   }
+  },
+  {
+   "id": 32,
+   "note": "a Null condition is not true",
+   "macros": {
+    "M": [
+     {
+      "condition": "[TempVars]![nope]=1",
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "\"yes\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "z",
+       "\"end\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "z": "end"
+   }
+  },
+  {
+   "id": 33,
+   "note": "a Null condition then the opposite",
+   "macros": {
+    "M": [
+     {
+      "condition": "Not ([TempVars]![nope]=1)",
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "\"yes\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "z",
+       "\"end\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "z": "end"
+   }
+  },
+  {
+   "id": 34,
+   "note": "Year of a date literal",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "r",
+       "Year(#12/8/2026#)"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "m",
+       "Month(#12/8/2026#)"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "r": "2026",
+    "m": "12"
+   }
+  },
+  {
+   "id": 35,
+   "note": "text functions",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "UCase(\"abc\")"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "Mid(\"abcdef\",2,3)"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Left(\"abc\",2) & Right(\"abc\",1)"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "ABC",
+    "b": "bcd",
+    "c": "abc"
+   }
+  },
+  {
+   "id": 36,
+   "note": "arithmetic",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "7 Mod 3"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "2^10"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "7\\2"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "d",
+       "7/2"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "b": "1024",
+    "c": "3",
+    "d": "3.5"
+   }
+  },
+  {
+   "id": 37,
+   "note": "text comparison",
+   "macros": {
+    "M": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "\"a\"<\"b\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "\"abc\"=\"ABC\""
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "-1",
+    "b": "-1"
+   }
+  },
+  {
+   "id": 38,
+   "note": "a counter in a called macro that stops a repeat",
+   "macros": {
+    "M": [
+     {
+      "action": "RunMacro",
+      "args": [
+       "Loop",
+       "5"
+      ]
+     }
+    ],
+    "Loop": [
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "Nz([TempVars]![c],0)+1"
+      ]
+     },
+     {
+      "condition": "[TempVars]![c]=2",
+      "action": "StopMacro",
+      "args": []
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "c": "5"
+   }
+  },
+  {
+   "id": 39,
+   "note": "OnError next: the actions go on",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "a",
+       "1"
+      ]
+     },
+     {
+      "action": "OpenForm",
+      "args": [
+       "NoSuchForm"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "b",
+       "2"
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "NoSuchMacro"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "c",
+       "3"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ]
+   },
+   "runFailed": false,
+   "tempvars": {
+    "a": "1",
+    "b": "2",
+    "c": "3",
+    "n": "2485",
+    "an": "RunMacro"
+   }
+  },
+  {
+   "id": 40,
+   "note": "OnError fail in a called macro, next in the caller",
+   "macros": {
+    "M": [
+     {
+      "action": "OnError",
+      "args": [
+       "0",
+       ""
+      ]
+     },
+     {
+      "action": "RunMacro",
+      "args": [
+       "Inner"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "after",
+       "\"yes\""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "n",
+       "[MacroError].[Number]"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "an",
+       "[MacroError].[ActionName]"
+      ]
+     }
+    ],
+    "Inner": [
+     {
+      "action": "OnError",
+      "args": [
+       "2",
+       ""
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "i1",
+       "1"
+      ]
+     },
+     {
+      "action": "OpenForm",
+      "args": [
+       "NoSuchForm"
+      ]
+     },
+     {
+      "action": "SetTempVar",
+      "args": [
+       "i2",
+       "2"
+      ]
+     }
+    ]
+   },
+   "runFailed": true,
+   "tempvars": {
+    "i1": "1"
+   }
+  }
+ ]
+}

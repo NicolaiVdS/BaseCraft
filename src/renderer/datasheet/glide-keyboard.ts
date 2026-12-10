@@ -1,5 +1,7 @@
 // Corrections clavier de Glide 6.0.3 et ouverture de son éditeur, au niveau du DOM (Glide n'offre pas d'API pour ouvrir un éditeur avec un texte).
 
+import { gestures } from '../form/gesture';
+
 const EDITOR = '#portal .gdg-clip-region';
 /** An open editor's text entry (Glide's textarea, the masked editor's input, the lookup editor's). Not the disabled one of the box
  *  Glide shows on a read-only cell: it takes no key and no focus, and a character typed into it went wherever the caret last was
@@ -22,7 +24,7 @@ export function installEditorCommitFix(): void {
   if (installed) return;
   installed = true;
   window.addEventListener('keydown', (e) => {
-    if ((e.key !== 'Enter' && e.key !== 'Tab') || (e.key === 'Enter' && e.shiftKey) || e.isComposing || deferred.has(e)) return;
+    if ((e.key !== 'Enter' && e.key !== 'Tab') || (e.key === 'Enter' && (e.shiftKey || (e.ctrlKey && !e.altKey && !e.metaKey))) || e.isComposing || deferred.has(e)) return;
     const target = e.target as Element | null;
     if (!target?.closest?.(EDITOR)) return;
     if (isDrivenEntry(target, e) && !e.ctrlKey && !e.altKey && !e.metaKey) return; // useEditKeys saves and moves, one timeout later too
@@ -60,12 +62,24 @@ export function openEditorWith(target: EventTarget, ch: string): void {
       // React's controlled textarea: the native setter, then an input event, so that Glide's onChange sees it.
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(ta, ch + ta.value.slice(1));
       ta.dispatchEvent(new Event('input', { bubbles: true }));
+      keepFocus(ta);
     }
     done();
   });
   observer.observe(document.getElementById('portal') ?? document.body, { childList: true, subtree: true });
   const timer = setTimeout(done, 1000); // no editor opened (the key refused): a later editor must not get the character
   target.dispatchEvent(new KeyboardEvent('keydown', { key: PLACEHOLDER, bubbles: true, cancelable: true }));
+}
+/** Glide gives the grid its focus in a frame of its own after a click, which can come after the editor a key has opened: until the user does something else, the editor gets its focus back. */
+function keepFocus(ta: HTMLTextAreaElement): void {
+  const at = gestures();
+  const off = () => { document.removeEventListener('focusin', back, true); clearTimeout(timer); };
+  const back = (e: FocusEvent) => {
+    if (!ta.isConnected || gestures() !== at) return off();
+    if (e.target instanceof Element && e.target.closest('[data-testid="data-grid-canvas"]')) ta.focus();
+  };
+  const timer = setTimeout(off, 2000);
+  document.addEventListener('focusin', back, true);
 }
 let firstChar: string | null = null;
 

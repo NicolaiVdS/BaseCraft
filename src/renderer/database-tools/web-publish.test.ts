@@ -63,6 +63,13 @@ describe('action queries keep the power of their designer: roles wider than the 
     expect(codes(parseWebApp({ version: 1, queries: [{ name: 'QPurge', roles: ['clerk'], kind: 'action' }] }))).toEqual(['actionRoles:Commandes']);
     expect(codes(app([], []))).toEqual([]); // nobody runs it
   });
+  it('0.9.3: the right it uses is the one that counts (a delete query needs Delete), and a table with a column list is acted on beyond that list', () => {
+    const t = (o: object) => parseWebApp({ version: 1, tables: [{ name: 'Commandes', read: ['*'], insert: [], update: ['clerk'], delete: [], ...o }], queries: [{ name: 'QPurge', roles: ['clerk'], kind: 'action' }] });
+    expect(codes(t({}))).toEqual(['actionRoles:Commandes']);   // QPurge deletes; clerk may only change
+    expect(codes(t({ delete: ['clerk'] }))).toEqual([]);
+    expect(codes(t({ delete: ['clerk'], writeColumns: ['Id'] }))).toEqual(['actionColumns:Commandes']);
+    expect(codes(t({ delete: ['clerk'], updateColumns: ['Id'] }))).toEqual(['actionColumns:Commandes']);
+  });
   it('a pass-through action query always warns', () => {
     const pt = { ...world, objects: [...world.objects, { kind: 'query' as const, name: 'QNative', definition: { formatVersion: '2.0', sql: 'DELETE FROM commandes', passThrough: { kind: 'postgresql', params: {}, returnsRecords: false } } }] };
     expect(codes(parseWebApp({ version: 1, queries: [{ name: 'QNative', roles: ['boss'], kind: 'action' }], tables: [{ name: 'Commandes', read: ['*'], insert: ['*'], update: ['*'], delete: ['*'] }] }), pt)).toEqual(['actionPassThrough:']);

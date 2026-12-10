@@ -9,6 +9,7 @@ import { DatasheetView } from '../datasheet/DatasheetView';
 import type { DocViewProps } from '../shell/DocumentTabs';
 import { bcErrorCode, useErrorDialog, useModal } from '../shell/Modal';
 import { runParameters } from './prompt-parameters';
+import { runKept } from './unsaved-run';
 import { runActionFlow } from './run-action';
 
 /**
@@ -32,6 +33,9 @@ export function QueryRunView(p: DocViewProps & { sql?: string }) {
   useEffect(() => {
     const token = p.tab.reloadToken;
     if (started.current === token) return;
+    // its design was saved as it runs (Ctrl+S, Save As): the records on screen are the saved query's, not run again
+    if (started.current !== null && runKept.delete(p.tab.id)) { started.current = token; return; }
+    runKept.delete(p.tab.id);
     started.current = token;
     setParams(null);
     // only the latest run acts: an older one (a token passed meanwhile) neither shows its rows nor closes the tab
@@ -60,5 +64,5 @@ export function QueryRunView(p: DocViewProps & { sql?: string }) {
   }, [p.tab.reloadToken]);
 
   if (!params) return <div className="datasheet" aria-busy />;
-  return <DatasheetView key={params.token} {...p} source={source} params={params.values} />;
+  return <DatasheetView key={params.token} {...p} tab={{ ...p.tab, reloadToken: params.token }} source={source} params={params.values} />;
 }

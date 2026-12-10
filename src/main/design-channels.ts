@@ -6,11 +6,11 @@ import { CH } from '../shared/api';
  *  call from the page rejects. Data entry is not design: rows, action queries, source saves, exports, printing, Enable Content,
  *  open and close, and every read stay. */
 export const DESIGN_CHANNELS: ReadonlySet<string> = new Set([
-  CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.baseCompact, CH.baseSplitPick, CH.baseSplit, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.serveSaveWhitelist, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme,
+  CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.objectsExportAccdb, CH.baseCompact, CH.baseRepair, CH.baseRepairCancel, CH.objectsCopyListing, CH.objectsCopyNeeds, CH.objectsCopyFrom, CH.objectsCopyTo, CH.objectsClipSet, CH.objectsClipGet, CH.baseSplitPick, CH.baseSplit, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.serveSaveWhitelist, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme,
   CH.resourcesAdd, CH.resourcesReplace, CH.resourcesRemove, CH.resourcesPickFile, // F3: the shared image gallery; B7: a linked picture chosen in the Property Sheet
   CH.tablesSave, CH.tablesRename, CH.tablesDrop, CH.tablesCopy, CH.tablesAppend, CH.tablesSaveColumnWidths, CH.tablesSaveSheetLayout, CH.tablesDataMacros, CH.tablesSaveDataMacros,
   CH.relationsSave, CH.relationsDelete, CH.relationsSaveLayout,
-  CH.importPick, CH.importPreview, CH.importRun, CH.importExcelPick, CH.importExcelPreview, CH.importExcelRun, CH.linkText, CH.linkExcel, CH.importSaveSpec, CH.importDeleteSpec,
+  CH.importPick, CH.importMacroPath, CH.importPreview, CH.importRun, CH.importExcelPick, CH.importExcelPreview, CH.importExcelRun, CH.linkText, CH.linkExcel, CH.importSaveSpec, CH.importDeleteSpec,
   CH.exchangeSavedImportList, CH.exchangeSavedImportSave, CH.exchangeSavedImportDelete, // Saved Imports: a runtime base has no import
   CH.objectsSave, CH.objectsRename, CH.objectsDelete, CH.objectsCopy, CH.objectsSetDescription,
   CH.autoCorrectDependents, // O4 R10: asked before a rename only

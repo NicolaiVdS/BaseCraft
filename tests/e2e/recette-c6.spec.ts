@@ -186,11 +186,11 @@ test('C6 acceptance: a pass-through with server-only functions feeds a report; t
       const pid = () => JSON.parse(readFileSync(`${front}.lock`, 'utf8')).pid as number;
       const dataProcess = pid();
       await a.page.getByTestId('nav-item-query-PSleep').dblclick();
-      await expect(a.page.getByTestId('running-notice')).toContainText(fr.query.run.running);
-      await a.page.getByTestId('query-cancel').click();
+      await expect(a.page.getByTestId('export-jobs')).toBeVisible();
+      await a.page.getByTestId('export-job-cancel').first().click();
       await expect(a.page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
       await a.page.getByTestId('modal-btn-ok').click();
-      await expect(a.page.getByTestId('running-notice')).toHaveCount(0);
+      await expect(a.page.getByTestId('export-jobs')).toHaveCount(0);
       expect(pid()).toBe(dataProcess);
       await expect.poll(async () => (await admin.query(`SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND application_name = 'BaseCraft'
         AND state <> 'idle' AND query LIKE '%pg_sleep%'`, [params.database])).rowCount).toBe(0);

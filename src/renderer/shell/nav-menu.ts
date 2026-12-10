@@ -1,6 +1,7 @@
 // Menu contextuel du volet de navigation (règle C6) : registre par type d'objet. Le socle inscrit les éléments génériques
 // (nav-menu-items.ts) ; chaque lot inscrit les siens dans son propre module, par un seul appel, sans modifier ce fichier.
 import type { LucideIcon } from 'lucide-react';
+import { fold } from '../../shared/fold';
 import type { TableSummary } from '../../shared/api';
 import type { AppAction, DocKind, DocTab } from '../state/app-state';
 import type { NavOptions } from '../../shared/nav-view';
@@ -17,13 +18,26 @@ export type AppDispatch = (a: AppAction) => void | Promise<boolean>;
 export interface NavMenuContext {
   kind: DocKind; name: string; readOnly: boolean; runtime: boolean; modal: ModalApi; dispatch: AppDispatch;
   reselect(name: string | null): void;
+  /** The pane edits the name in place (Rename, F2); absent: a dialog asks for it. */
+  startRename?(): void;
   link?: TableSummary['link'];
+  /** A bc_ table (Show System Objects), or the selection holds one: read-only, no design view, no properties, no copy. */
+  system?: true;
   /** The id of this object's open document tab, if any (its view knows its own state better than the saved definition). */
   openTab?: string;
   /** The open tabs (Name AutoCorrect refuses a rename while a dependent has unsaved changes). */
   tabs?: DocTab[];
   /** The group the item was right-clicked in, and the pane's view options (Add to group, Hide in this Group...). */
   nav?: { opts: NavOptions; category: string; group: string; set(patch: Partial<NavOptions>): void };
+  /** Several objects are selected and this one is among them: the menu acts on all of them (nav-multi.ts), what is for one object only is greyed. */
+  multi?: NavMulti;
+}
+
+/** The selection of a menu on several objects: every selected object (in the order shown), those listed in the menu's group, which are open
+ *  (their tab id), and how the pane opens one. */
+export interface NavMulti {
+  items: { kind: DocKind; name: string }[]; here: { kind: DocKind; name: string }[];
+  openTab(kind: DocKind, name: string): string | undefined; open(x: { kind: DocKind; name: string }): void;
 }
 
 /** Design items a linked table lacks: its structure and name belong to its file (C1 R2, R8; its Design view opens read-only). */
@@ -38,10 +52,14 @@ export interface NavMenuItem {
   id: string; group: NavMenuGroup; order: number; labelKey: string; icon?: LucideIcon;
   visible?(c: NavMenuContext): boolean; enabled?(c: NavMenuContext): boolean; run?(c: NavMenuContext): void | Promise<void>;
   submenu?: NavMenuItem[]; planned?: PlannedIn;
+  /** Shown greyed, with this i18n text as its tooltip (a command Access has and BaseCraft leaves out, and why). */
+  titleKey?: string;
   /** A submenu that depends on the context (an object's groups): resolved into `submenu` when the menu is built. */
   children?(c: NavMenuContext): NavMenuItem[];
   /** Pane menus: defined = a check mark (a radio, or a checkbox when `toggle`). `literal`: labelKey is shown as is (an object's name),
    *  `labelValues` interpolate it. `heading`: a non-focusable title row. `sepBefore`: a separator before this submenu item. */
+  /** Greyed because it is for one object only while several are selected (its tooltip says so). */
+  oneOnly?: boolean;
   checked?(c: NavMenuContext): boolean; toggle?: boolean; /** a submenu arrow on an item that opens something else (a colour palette) */ chevron?: boolean; literal?: boolean; labelValues?: Record<string, string>; heading?: boolean; sepBefore?: boolean;
 }
 
@@ -65,9 +83,23 @@ const ordered = (kind: DocKind): NavMenuItem[] => {
   return [...all.filter((b) => b.fallback), ...all.filter((b) => !b.fallback)].flatMap((b) => b.items);
 };
 
+/** What an item does with several objects selected: `true` keeps it as it is, an object replaces the parts it names. An item with no rule is for one object only. */
+export type NavMultiRule = true | Pick<NavMenuItem, 'visible' | 'enabled' | 'run' | 'children'>;
+const multiRules = new Map<string, NavMultiRule>();
+export function registerNavMultiRules(rules: Record<string, NavMultiRule>): void { for (const [id, r] of Object.entries(rules)) multiRules.set(id, r); }
+
+/** `x` as the menu of several selected objects shows it (its submenu's items likewise); unchanged for one object. */
+function forMulti(x: NavMenuItem, c: NavMenuContext): NavMenuItem {
+  if (!c.multi || x.planned || x.heading) return x;
+  const rule = multiRules.get(x.id);
+  const submenu = x.submenu?.map((y) => forMulti(y, c));
+  if (rule === undefined) return { ...x, ...(submenu ? { submenu } : {}), oneOnly: true, enabled: () => false, run: undefined };
+  return { ...x, ...(rule === true ? {} : rule), ...(submenu ? { submenu } : {}) };
+}
+
 /** `c.kind`'s menu: its non-empty groups in Access order (a separator between two), items by `order`, hidden ones left out. */
 export function navMenuGroups(c: NavMenuContext): NavMenuItem[][] {
-  const items = merged(ordered(c.kind)).filter((x) => !x.visible || x.visible(c)).map((x) => (x.children ? { ...x, submenu: x.children(c) } : x));
+  const items = merged(ordered(c.kind)).map((x) => forMulti(x, c)).filter((x) => !x.visible || x.visible(c)).map((x) => (x.children ? { ...x, submenu: x.children(c) } : x));
   return NAV_MENU_GROUPS.map((g) => items.filter((x) => x.group === g)).filter((g) => g.length > 0);
 }
 
@@ -89,7 +121,8 @@ export function allNavItems(): NavMenuItem[] {
 
 /** Runs item `id` of the menu of `c` as a click would (Ctrl+X/C/V on the pane): only when it is shown and enabled. */
 export function runNavItem(c: NavMenuContext, id: string): boolean {
-  const x = merged(ordered(c.kind)).find((i) => i.id === id);
+  const found = merged(ordered(c.kind)).find((i) => i.id === id);
+  const x = found && forMulti(found, c);
   if (!x?.run || (x.visible && !x.visible(c)) || !navItemEnabled(x, c)) return false;
   void x.run(c);
   return true;
@@ -103,7 +136,7 @@ export function setNavClipboardRunner(fn: typeof clipboardRunner): () => void {
 }
 export const runNavClipboard = (id: 'cut' | 'copy' | 'paste'): boolean => clipboardRunner?.(id) ?? false;
 
-export const navItemEnabled = (x: NavMenuItem, c: NavMenuContext): boolean => !x.planned && (!x.enabled || x.enabled(c));
+export const navItemEnabled = (x: NavMenuItem, c: NavMenuContext): boolean => !x.planned && !x.titleKey && (!x.enabled || x.enabled(c));
 
 /** A label split around its access key (the letter after `&`); key '' when it has none. */
 export function accessKey(label: string): { before: string; key: string; after: string } {
@@ -113,7 +146,7 @@ export function accessKey(label: string): { before: string; key: string; after: 
 }
 
 /** Same folding as the pane's search: "É" answers "e". */
-export const foldKey = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('und');
+export const foldKey = fold;
 
 interface Rect { left: number; right: number; top: number; bottom: number }
 const MARGIN = 4;

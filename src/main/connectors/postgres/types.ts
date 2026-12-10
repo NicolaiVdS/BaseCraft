@@ -1,6 +1,7 @@
 // PostgreSQL catalog rows → BaseCraft designs, and server values → stored values (C4 R6, R13). Pure: no import of `pg`.
 import { roundDecimalString } from '../../../shared/locale-format';
 import type { SqlValue } from '../../../shared/coerce';
+import { cell, fitDecimal, lose } from '../lost';
 import { validateDesign, type FieldDef, type FieldProps } from '../../../shared/field-types';
 import type { RemoteTable } from '../connector';
 import type { PgCast } from './sql-query';
@@ -31,7 +32,10 @@ export function pgField(c: PgColumn): FieldDef | null {
     const t = c.typmod - 4;
     const precision = (t >> 16) & 0xffff;
     const scale = ((t & 0x7ff) ^ 0x400) - 0x400; // PostgreSQL 15: an 11-bit signed scale
-    p = c.typmod >= 4 && precision <= 28 && scale >= 0 && scale <= precision ? decimal(precision, scale) : decimal(28, 6); // psqlODBC's default
+    // as far as a Decimal goes (28 digits): a wider one keeps its scale and loses integer digits only when a value needs them (counted);
+    // a numeric with no declared size or a negative scale cannot be held exactly: Text
+    p = c.typmod < 4 || scale < 0 || scale > precision ? { type: 'shortText', size: 255, pgCast: 'text' }
+      : precision <= 28 ? decimal(precision, scale) : decimal(28, Math.min(scale, 28));
   } else if (c.base === 'varchar' || c.base === 'bpchar') {
     const n = c.typmod - 4;
     p = c.typmod >= 5 && n <= 255 ? { type: 'shortText', size: n } : { type: 'longText' };
@@ -53,6 +57,7 @@ const DIGITS = /^-?\d+(?:\.\d+)?$/;
  *  Dates outside 0100-01-01 … 9999-12-31, infinities, BC: Null; fractional seconds dropped; decimals at their scale; Yes/No 1/0
  *  (the generator's -1 too). */
 export function pgDecode(fd: FieldDef, raw: unknown): SqlValue {
+  cell();
   if (raw === null || raw === undefined) return null;
   const p = fd.props;
   switch (p.type) {
@@ -64,14 +69,14 @@ export function pgDecode(fd: FieldDef, raw: unknown): SqlValue {
     case 'dateTime': {
       const s = String(raw);
       const d = DATE.exec(s);
-      if (d) return Number(d[1]) >= 100 ? `${d[1]}-${d[2]}-${d[3]} ${d[4] ?? '00'}:${d[5] ?? '00'}:${d[6] ?? '00'}` : null;
+      if (d) return Number(d[1]) >= 100 ? `${d[1]}-${d[2]}-${d[3]} ${d[4] ?? '00'}:${d[5] ?? '00'}:${d[6] ?? '00'}` : lose('invalidDate', fd.name, s);
       const t = TIME.exec(s); // a time column read as stored (a key: never presented)
-      return t ? `1899-12-30 ${t[1]}:${t[2]}:${t[3]}` : null;
+      return t ? `1899-12-30 ${t[1]}:${t[2]}:${t[3]}` : lose('invalidDate', fd.name, s);
     }
     case 'number': case 'currency': case 'autoNumber': {
-      if (p.numberSize === 'decimal') return typeof raw === 'string' && DIGITS.test(raw) ? roundDecimalString(raw, p.scale ?? 0) : null;
+      if (p.numberSize === 'decimal') return typeof raw === 'string' && DIGITS.test(raw) ? fitDecimal(raw, p.precision ?? 28, p.scale ?? 0, roundDecimalString, fd.name) : null;
       const n = Number(raw);
-      if (!Number.isFinite(n)) return null;
+      if (!Number.isFinite(n)) return lose('invalidNumber', fd.name, raw);
       return p.numberSize === 'single' ? Number(n.toPrecision(7)) : n; // a float4 arrives widened to a double, as C2's Single
     }
     default: return String(raw);
@@ -86,7 +91,8 @@ const OID_BASE: Record<number, string> = {
  *  Long Text; required false, indexed 'no', no pgCast / pgGenerated. */
 export function ptProps(oid: number, typmod: number): FieldProps {
   const { pgCast: _cast, pgGenerated: _generated, ...props } = pgField({ name: 'c', type: '', base: OID_BASE[oid] ?? 'text', typmod, notNull: false, hasDefault: false, identity: false })!.props;
-  return props;
+  // a result column (a sum, an average) of no declared size stays a number: Decimal(28, 6), as a query result has always been
+  return oid === 1700 && typmod < 4 ? { ...props, ...decimal(28, 6) } : props;
 }
 
 /** R6: a table's link (name `<table>` in `public`, else `<schema>_<table>`) with its design; `pk`: its PRIMARY KEY columns.

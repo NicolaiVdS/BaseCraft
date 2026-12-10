@@ -131,7 +131,7 @@ describe('BridgeServer', () => {
     const { srv, mem } = server(async () => { throw new Error('x') })
     fakeWorker(mem).call(srv)
     await flush()
-    expect(readMessage(mem, noAck)).toEqual({ error: { code: 'Error', message: 'x' } })
+    expect(readMessage(mem, noAck)).toEqual({ error: { code: 'Error', message: 'x', number: null } })
   })
   it('sends a multi-chunk reply, waiting for the reader ack between chunks', async () => {
     const { srv, mem } = server(async () => 'a'.repeat(50), 16)

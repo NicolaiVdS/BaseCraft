@@ -222,3 +222,19 @@ test('a .basecraft and a .basecraftr front-end on the same data file: both open,
     expect(d.prepare('SELECT COUNT(*) AS n FROM "Clients"').get()).toEqual({ n: 6 });
   } finally { d.close(); }
 });
+
+test('runtime: Copy is disabled for an object of the navigation pane, and still copies text in a datasheet', async () => {
+  const base = seedBase('ventes-copie', (db) => { seedSales(db); });
+  const rbase = join(dirname(base), 'ventes-copie.basecraftr');
+  copyFileSync(base, rbase);
+  const { app, page } = await launchApp({ args: [rbase] });
+  try {
+    await expect.poll(() => ribbonTabs(page)).toEqual(['ribbon-tab-file', 'ribbon-tab-home']);
+    await page.getByTestId('nav-item-Clients').click();
+    for (const id of ['cmd-copy', 'cmd-cut', 'cmd-paste']) await expect(page.getByTestId(id)).toBeDisabled();
+    await page.getByTestId('nav-item-Clients').dblclick();
+    await expect(page.getByTestId('cmd-copy')).toBeEnabled();   // a datasheet's text: Access Runtime allows copying data
+  } finally {
+    await app.close();
+  }
+});

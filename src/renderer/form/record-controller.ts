@@ -5,7 +5,7 @@
 import type { DeleteResult, FieldFilter, QueryRef, RowPage, RowRef, RowWriteResult } from '../../shared/api';
 import type { CellInput, FieldErrorCode, SqlValue } from '../../shared/coerce';
 import { defaultProps, sameName } from '../../shared/field-types';
-import { lookupFor, writableColumn, type RecordSourceRef, type SortSpec, type SourceField, type SourceInfo, type SourcePage, type SourcePageRequest,
+import { keylessRow, lookupFor, writableColumn, type RecordSourceRef, type SortSpec, type SourceField, type SourceInfo, type SourcePage, type SourcePageRequest,
   type SourceSaveRequest, type SourceSaveResult } from '../../shared/record-source';
 import { applyLookup, Lookups, unsureSave } from '../datasheet/row-buffer';
 import { selectionCriteria } from '../datasheet/filter-model';
@@ -13,6 +13,8 @@ import { PageCache } from '../datasheet/page-cache';
 import type { ConflictChoice } from '../shell/WriteConflictDialog';
 import type { OpenArgs } from '../state/app-state';
 import { parseOrderBy } from './form-props';
+import { MultiStore } from './multi-store';
+import { valueChanges, type MultiValues } from '../../shared/multi-values';
 
 /** The most rows (and rowids) a by-key read asks for at once; the main side refuses more. */
 export const BY_KEY_PAGE = 500;
@@ -75,6 +77,8 @@ export interface RecordSnapshot {
   sort: SortSpec[]; filter: FieldFilter[];
   refusedByEvent: boolean;       // the last save was refused by BeforeUpdate (R8): cleared by an edit, an undo or a save
   appliedFilter: string | null;  // ApplyFilter's Where Condition (R14), ANDed with the opening's
+  /** The current record's values of each multivalued control (setMulti), by control name: `held` as read (null: still being read), `pending` as ticked and not saved yet. */
+  multi: Record<string, { held: SqlValue[] | null; pending?: SqlValue[] }>;
 }
 
 type Row = RowPage['rows'][number];
@@ -130,6 +134,12 @@ export class FormRecords {
   private refusedByEvent = false;
   private inserting: Promise<void> | null = null;   // BeforeInsert under way: a save waits for it
   private beforeDepth = 0;                // BeforeInsert / BeforeUpdate being awaited: a save, move or delete then would deadlock
+  private multiSpecs: Record<string, MultiValues> = {};   // by control name (setMulti)
+  private multiDefaults: Record<string, SqlValue[]> = {};   // what a new record starts with, by control name: the default of the value field
+  private multiStore: MultiStore | null = null;
+  private multiHeld = new Map<string, SqlValue[]>();   // `${control}|${key}` -> the values read (a record with none: [])
+  private multiAsked = new Set<string>();
+  private multiPending = new Map<string, SqlValue[]>();   // by control: the current record's ticked values, not saved yet
   private saved: { isNew: boolean; rec: number } | null = null;   // the write just done: its After events, once `saving` is cleared
   private link: FormRecordOptions['link'];
   private ref: RecordSourceRef | null;   // the source: the definition's, until Python sets Record Source
@@ -187,7 +197,7 @@ export class FormRecords {
       status: this.status, error: this.error, info: this.info, total: this.kept?.total ?? this.total, index: this.index, isNew: this.isNew,
       rowid: this.isNew ? NaN : this.rowid, values: this.shown ?? this.values, pending: { ...this.pending }, dirty: this.dirty, errors: [...this.errors, ...this.controlErrors],
       editable: this.editable, busy: this.moving > this.reloads, canAdd: this.canAdd, canDelete: this.canDelete, writeError: this.writeError, refused: this.refused, saves: this.saves,
-      sort: this.sort, filter: this.filter, refusedByEvent: this.refusedByEvent, appliedFilter: this.applied,
+      sort: this.sort, filter: this.filter, refusedByEvent: this.refusedByEvent, appliedFilter: this.applied, multi: this.multiSnapshot(),
     });
   }
 
@@ -206,21 +216,155 @@ export class FormRecords {
   edit(field: string, input: CellInput, opts?: { silent?: boolean }): boolean {
     const f = this.field(field);
     if (!f || !this.info || !this.editable || f.type === 'autoNumber' || !writableField(f, this.info)) return false;
-    const ev = this.opts.events;
-    const first = !this.dirty && !opts?.silent && ((this.isNew && ev?.beforeInsert) || ev?.dirty);
-    if (!Object.keys(this.pending).length) this.original = this.values;
+    const first = !this.dirty && !opts?.silent && this.firstChange();
+    if (!Object.keys(this.pending).length && !this.multiPending.size) this.original = this.values;
     if (this.reloads) this.nav++;   // the rows being read again in the background: this record stays as it is, its entry kept
     this.pending[f.name] = input;
     this.refusedByEvent = false;
     this.emit();
     this.lookUp(f.name);
-    if (first) {
-      const rec = this.record;
-      const run: Promise<void> = this.beforeEvent(first).then((ok) => { if (!ok && rec === this.record) this.undoRecord(); })
-        .finally(() => { if (this.inserting === run) this.inserting = null; });
-      this.inserting = run;
-    }
+    this.raiseFirst(first);
     return true;
+  }
+
+  /** Why `edit` refuses a field (for the sentence a script gets): unknown, autoNumber, calculated (a query's computed column), readOnly (the records, the form or the database cannot be written), busy. */
+  editRefusal(field: string): 'unknown' | 'autoNumber' | 'calculated' | 'readOnly' | 'busy' {
+    const f = this.field(field);
+    if (!f || !this.info) return 'unknown';
+    if (f.type === 'autoNumber') return 'autoNumber';
+    if (!writableField(f, this.info) && this.info.updatable) return 'calculated';
+    return this.editable ? 'busy' : 'readOnly';
+  }
+
+  /** The event the record's first change raises (Before Insert on a new record, else On Dirty), if the form has one. */
+  private firstChange(): (() => Promise<boolean>) | undefined {
+    const ev = this.opts.events;
+    return (this.isNew && ev?.beforeInsert) || ev?.dirty || undefined;
+  }
+  private raiseFirst(first: (() => Promise<boolean>) | undefined | false): void {
+    if (!first) return;
+    const rec = this.record;
+    const run: Promise<void> = this.beforeEvent(first).then((ok) => { if (!ok && rec === this.record) this.undoRecord(); })
+      .finally(() => { if (this.inserting === run) this.inserting = null; });
+    this.inserting = run;
+  }
+
+  // ---- multiple values: a combo box with check boxes, whose values live in a table of their own (multi-store.ts) ----
+
+  /** The multivalued controls of the form, by name; their values are read for the records shown. */
+  setMulti(specs: Record<string, MultiValues>): void {
+    if (JSON.stringify(specs) === JSON.stringify(this.multiSpecs)) return;
+    this.multiSpecs = specs;
+    this.multiStore = Object.keys(specs).length ? new MultiStore(this.api) : null;
+    this.multiHeld.clear(); this.multiAsked.clear(); this.multiPending.clear();
+    this.multiDefaults = {};
+    const store = this.multiStore;
+    if (store) for (const [control, spec] of Object.entries(specs)) void store.defaults(spec, this.opts.locale).then((d) => { if (this.multiStore === store && d.length) { this.multiDefaults[control] = d; this.emit(); } });
+    this.emit();
+    if (this.info && this.status === 'ready') this.readMulti([this.shown ?? this.values, ...Array.from({ length: Math.min(this.total, 200) }, (_, i) => this.row(i)).filter((r): r is SqlValue[] => !!r)], true);   // the rows already read; later pages bring their own
+  }
+
+  /** The key of a row of the source for a control, null when it has none (a new record, an empty part). */
+  private multiKey(spec: MultiValues, row: readonly SqlValue[] | undefined): SqlValue[] | null {
+    if (!row) return null;
+    const key = spec.keys.map((k) => row[this.fieldIndex(k.parent)] ?? null);
+    return key.length > 0 && key.every((v) => v !== null && v !== '') ? key : null;
+  }
+  private multiSlot = (control: string, key: readonly SqlValue[]): string => `${control}|${MultiStore.key(key)}`;
+
+  /** The values held for a row of the source (undefined: not read yet; [] for a row without key). */
+  multiOf(control: string, row: readonly SqlValue[]): SqlValue[] | undefined {
+    const spec = this.multiSpecs[control];
+    if (!spec) return undefined;
+    const key = this.multiKey(spec, row);
+    return key === null ? [] : this.multiHeld.get(this.multiSlot(control, key));
+  }
+
+  /** Reads the values of these rows, in one call per control. `again`: also the ones already read. A failure leaves them unread (the control shows nothing). */
+  private readMulti(rows: readonly (readonly SqlValue[])[], again = false): void {
+    const store = this.multiStore;
+    if (!store) return;
+    for (const [control, spec] of Object.entries(this.multiSpecs)) {
+      const keys = new Map<string, SqlValue[]>();
+      for (const row of rows) {
+        const k = this.multiKey(spec, row);
+        const slot = k && this.multiSlot(control, k);
+        if (k && slot && (again || !this.multiHeld.has(slot)) && !this.multiAsked.has(slot)) { keys.set(slot, k); this.multiAsked.add(slot); }
+      }
+      if (!keys.size) continue;
+      const epoch = this.multiHeld;
+      void store.read(spec, [...keys.values()]).then((got) => {
+        if (epoch !== this.multiHeld) return;   // read again since (a requery): these are old
+        for (const [slot, k] of keys) this.multiHeld.set(slot, got.get(MultiStore.key(k)) ?? []);
+        this.emit();
+      }, () => undefined).finally(() => { for (const slot of keys.keys()) this.multiAsked.delete(slot); });
+    }
+  }
+
+  private multiSnapshot(): RecordSnapshot['multi'] {
+    const out: RecordSnapshot['multi'] = {};
+    const row = this.shown ?? this.values;
+    for (const [control, spec] of Object.entries(this.multiSpecs)) {
+      const k = this.isNew ? null : this.multiKey(spec, row);
+      const held = k === null ? (this.isNew ? this.multiDefaults[control] ?? [] : []) : this.multiHeld.get(this.multiSlot(control, k)) ?? null;
+      const pending = this.multiPending.get(control);
+      out[control] = { held, ...(pending ? { pending } : {}) };
+    }
+    return out;
+  }
+
+  /** The values ticked in a control, as an edit of the current record (as `edit`: refused when it cannot be edited, raises Before Insert / On Dirty first). */
+  editMulti(control: string, values: SqlValue[], opts?: { silent?: boolean }): boolean {
+    if (!this.info || !this.editable || !this.multiSpecs[control]) return false;
+    const first = !this.dirty && !opts?.silent && this.firstChange();
+    if (!Object.keys(this.pending).length && !this.multiPending.size) this.original = this.values;
+    if (this.reloads) this.nav++;
+    this.multiPending.set(control, values);
+    this.refusedByEvent = false;
+    this.emit();
+    this.raiseFirst(first);
+    return true;
+  }
+
+  /** The values ticked in a control given up (its Before Update cancelled): back to what they were. */
+  undoMulti(control: string, was?: SqlValue[]): void {
+    if (was === undefined) this.multiPending.delete(control); else this.multiPending.set(control, was);
+    this.emit();
+  }
+
+  /** What the record's values changed to differs from what was read. */
+  private get multiDirty(): boolean {
+    const snap = this.multiSnapshot();
+    return [...this.multiPending].some(([c, v]) => { const h = snap[c]?.held; const { add, remove } = valueChanges(h ?? [], v); return add.length > 0 || remove.length > 0; });
+  }
+
+  /** Writes the values ticked, after the record is saved (its key is then known). false: one was refused or could not be written; the rest stays pending. */
+  private async commitMulti(rec: number, sent: Map<string, SqlValue[]>, row: readonly SqlValue[]): Promise<boolean> {
+    const store = this.multiStore;
+    if (!store) return true;
+    let ok = true;
+    for (const [control, want] of sent) {
+      const spec = this.multiSpecs[control];
+      if (!spec) continue;
+      const key = this.multiKey(spec, row);
+      if (key === null) { this.rejected(new Error('bc:multiNoKey')); ok = false; continue; }
+      const slot = this.multiSlot(control, key);
+      const before = this.multiHeld.get(slot) ?? (await store.read(spec, [key]).catch(() => new Map<string, SqlValue[]>())).get(MultiStore.key(key)) ?? [];
+      const change = valueChanges(before, want);
+      let res;
+      try { res = change.add.length || change.remove.length ? await store.write(spec, key, change) : { ok: true as const, values: before }; } catch (e) { await this.rereadMulti(spec, key, slot); this.rejected(e); ok = false; continue; }
+      if (!res.ok) { await this.rereadMulti(spec, key, slot); this.errors = res.errors.map((e) => ({ field: e.field, code: e.code, ...(e.message !== undefined ? { message: e.message } : {}), table: e.table ?? spec.table })); ok = false; this.emit(); continue; }
+      this.multiHeld.set(slot, res.values);
+      if (rec === this.record && this.multiPending.get(control) === want) this.multiPending.delete(control);
+    }
+    this.emit();
+    return ok;
+  }
+
+  /** After a refused write: the values the table really holds (the ones written before the refusal stay), so that what stays pending is only what is not written, and Escape shows what is stored. */
+  private async rereadMulti(spec: MultiValues, key: readonly SqlValue[], slot: string): Promise<void> {
+    const now = await this.multiStore?.read(spec, [key]).then((m) => m.get(MultiStore.key(key)), () => undefined);
+    if (now) this.multiHeld.set(slot, now);
   }
 
   undoField(field: string): void {
@@ -235,6 +379,7 @@ export class FormRecords {
 
   undoRecord(): void {
     this.unsure = null;
+    this.multiPending.clear();
     this.pending = Object.create(null) as Record<string, CellInput>;
     this.unlook();
     this.refusedByEvent = false;
@@ -306,6 +451,8 @@ export class FormRecords {
     this.ahead = null;
     if (a?.keys) this.aheadDone?.({ text: a.keys, applied: false });
   }
+  /** A move the user asked for is requested or under way (a click made now waits for it: typing-gate.ts). */
+  get movePending(): boolean { return this.ahead !== null || this.moving > this.reloads || this.saving !== null; }
   /** The user asked for a move (the view says so at once, before its own checks): keys typed from now on are kept for it. */
   expectMove(): void { this.ahead ??= { keys: '', claimed: false }; }
   /** The move asked for did not begin (refused before it): its keys are dropped. */
@@ -494,7 +641,22 @@ export class FormRecords {
   /** The master's values: the pending record is saved first, under the values it was typed for; refused, they stay (and setLink
    *  is called again once it is saved or undone). */
   setLink(values: SqlValue[] | null, master?: { isNew: boolean; form: string }): Promise<boolean> {
-    return this.reread(() => { this.link = { childFields: this.link?.childFields ?? [], values, ...(master ? { master } : {}) }; });
+    const was = this.link;
+    const change = () => { this.link = { childFields: was?.childFields ?? [], values, ...(master ? { master } : {}) }; };
+    // The master was new and is saved now (the focus entered the subform): its new row, typed or not, stays the current one, with the
+    // keys typed meanwhile, and gets the link when it is saved. It is not a move: nothing is refused, saved first or left meanwhile.
+    if (was?.values === null && was.master?.isNew && values !== null && this.isNew && !this.saving && !this.moving) return this.keepNewRow(change);
+    return this.reread(change);
+  }
+  private async keepNewRow(change: () => void): Promise<boolean> {
+    change();
+    const free = this.keepTotal();
+    this.rebuild();
+    try { await this.rowAt(0); } catch { return false; } finally { free(); }   // the count (a failed page shows as the form's error)
+    if (!this.dirty && this.total > 0) return this.place(0);   // rows of this master already there (a key typed by hand): shown, as a master's move
+    this.index = this.total;
+    this.emit();
+    return true;
   }
   /** Saves first, then reads again from the start; `params`: new parameter values (kept from then on). */
   requery(params?: Record<string, CellInput>): Promise<boolean> {
@@ -556,7 +718,9 @@ export class FormRecords {
 
   // ---- rights ----
 
-  private get ro(): boolean { return this.opts.readOnly || this.opts.dataMode === 'readOnly' || this.refused; }
+  /** Recordset Type Snapshot set by code while the form runs: the records cannot be changed. */
+  frozen = false;
+  private get ro(): boolean { return this.opts.readOnly || this.frozen || this.opts.dataMode === 'readOnly' || this.refused; }
   /** A record that exists: not the new record, nor the blank of a source with no records and no additions. */
   private get onRow(): boolean { return !this.isNew && this.index < (this.kept?.total ?? this.total); }
   private get editable(): boolean {
@@ -567,10 +731,10 @@ export class FormRecords {
     return !!this.info && !this.ro && !this.declined && this.info.updatable && this.opts.allowAdditions && !(this.link?.values === null && !this.link.master?.isNew);   // a subform shows its new row under a NEW master not saved yet (Access): the master is saved when the focus enters; an insert before that refuses (noMaster)
   }
   private get canDelete(): boolean {
-    return !!this.info && !this.ro && this.info.updatable && this.opts.allowDeletions && this.onRow && !Number.isNaN(this.rowid);
+    return !!this.info && !this.ro && this.info.updatable && this.opts.allowDeletions && this.onRow && !Number.isNaN(this.rowid) && !keylessRow(this.rowid);
   }
   private get dirty(): boolean {
-    return Object.entries(this.pending).some(([k, v]) => !same(v, this.values[this.fieldIndex(k)] ?? null));
+    return Object.entries(this.pending).some(([k, v]) => !same(v, this.values[this.fieldIndex(k)] ?? null)) || this.multiDirty;
   }
 
   // ---- internals ----
@@ -603,6 +767,8 @@ export class FormRecords {
   private rebuild(fresh = false): void {
     if (fresh) this.session = [];   // Access (measured): a Requery of a Data Entry form shows none of them again
     this.flush(); // waiters look again, at the new cache
+    this.multiHeld = new Map();   // the values are read again with the rows
+    this.multiAsked.clear();
     this.cache = null;
     this.pageError = undefined;
     this.total = 0;
@@ -629,6 +795,7 @@ export class FormRecords {
         ...(where !== undefined && { where }), ...(again && { fresh: true }) });
       // A count made before an insert or a delete is out of date: the local one stands until a later reply.
       if (cache === this.cache && writes === this.writes) { this.total = p.total; this.counted = true; }
+      if (cache === this.cache) this.readMulti(p.rows);
       // A row with no key-table rowid (A3) is carried with NaN: it is read-only.
       return { rows: p.rows.map((values, i) => ({ rowid: p.rowids[i] ?? NaN, values })) };
     }, 50);
@@ -718,6 +885,8 @@ export class FormRecords {
     this.rowid = row?.rowid ?? NaN;
     this.values = row ? row.values : this.isNew ? this.info!.fields.map(() => null) : [];
     this.pending = Object.create(null) as Record<string, CellInput>;
+    this.multiPending.clear();
+    if (row) this.readMulti([row.values]);
     this.unlook();
     this.errors = [];
     this.controlErrors = [];
@@ -804,7 +973,9 @@ export class FormRecords {
       return false;
     }
     const sent = { ...this.pending };
+    const multiSent = new Map(this.multiPending);
     const { isNew } = this;
+    if (isNew) for (const [c, d] of Object.entries(this.multiDefaults)) if (!multiSent.has(c)) multiSent.set(c, d);   // a new record keeps the values it starts with
     let { rowid } = this;
     let values = sent;
     if (isNew) {
@@ -823,7 +994,9 @@ export class FormRecords {
       const orig = isNew ? null : this.original;
       const expected = orig ? Object.fromEntries(info.fields.map((f, i) => [f.name, orig[i] ?? null])) : undefined;
       try {
-        r = ref.kind !== 'table' ? await this.api.save(ref, { rowid: isNew ? null : rowid, values, ...(expected && { expected }) })
+        // only values ticked changed on a record already there: nothing to write in the record itself
+        r = !isNew && !Object.keys(values).length && multiSent.size ? { ok: true, rowid, values: this.values }
+          : ref.kind !== 'table' ? await this.api.save(ref, { rowid: isNew ? null : rowid, values, ...(expected && { expected }) })
           : isNew ? await this.api.insert(ref.name, values) : await this.api.update(ref.name, rowid, values, expected);
       } catch (e) {
         if (rec === this.record) { // not on a record that is no longer current
@@ -832,13 +1005,14 @@ export class FormRecords {
         }
         return false;
       }
-      if (rec !== this.record) { if (r.ok) { this.keep(r.rowid, this.readBack(r.values), rowid); this.done(isNew); } this.invalidate(); return r.ok; }
+      if (rec !== this.record) { if (r.ok) { const back = this.readBack(r.values); this.keep(r.rowid, back, rowid); this.done(isNew); await this.commitMulti(rec, multiSent, back); } this.invalidate(); return r.ok; }
       if (r.ok || 'errors' in r) break;
       if (r.conflict === 'deleted') {   // the message, then the changes go and the form moves on (its records read again)
         await this.opts.onDeleted?.().catch(() => undefined);
         if (rec !== this.record) return false;
         this.session = this.session.filter((x) => !Object.is(x.rowid, rowid));   // Data Entry: gone from its records too
         this.pending = Object.create(null) as Record<string, CellInput>;
+        this.multiPending.clear();
         this.unlook();
         this.rebuild();
         await this.place(this.index, true);
@@ -864,6 +1038,16 @@ export class FormRecords {
       this.emit();
       return false;
     }
+    if (isNew && 'gone' in r && r.gone) {   // a data macro deleted the record it followed: saved, nothing left to show (no message), the form is on its new record again
+      this.pending = Object.create(null) as Record<string, CellInput>;
+      this.multiPending.clear();
+      this.unlook();
+      this.errors = [];
+      this.done(true);
+      this.rebuild();
+      await this.place(Number.MAX_SAFE_INTEGER);
+      return true;
+    }
     const back = this.readBack(r.values);
     const to = isNew || Object.is(rowid, r.rowid) ? null : await this.newPlace(this.original, back, rowid, r.rowid);   // (no await when the number is the same)
     if (to !== null && rec === this.record) { this.moved = { from: this.index, to }; this.index = to; }   // the record keeps being current, at its new place
@@ -881,8 +1065,9 @@ export class FormRecords {
     this.invalidate();
     this.cache?.set(this.index, { rowid: r.rowid, values: back });
     this.emit();
-    this.saved = { isNew, rec };
-    return true;
+    this.saved = { isNew, rec };   // the record itself is saved: After Update runs whatever becomes of its values
+    const valuesOk = multiSent.size ? await this.commitMulti(rec, multiSent, back) : true;
+    return valuesOk;
   }
 
   /** Values read back (a query's: its tables' columns, by output column) over the current ones: a computed column keeps its own. */

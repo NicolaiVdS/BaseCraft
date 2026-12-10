@@ -33,7 +33,6 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bckeys-'));
   session = Session.create(path.join(dir, 'test.basecraft'), { appVersion: '0.0.0', region: 'en-US', probe, sessionId: 'a' });
   db = (session as unknown as { db: DatabaseSync }).db;
-  db.exec('PRAGMA synchronous = OFF');   // a commit per record would be the test's whole time
   createTable(db, t('K', [f('Code', 'number', { numberSize: 'longInteger', primaryKey: true }), f('Nom', 'shortText')]));
   saveObject(db, 'query', 'QLow', { formatVersion: '1.0', sql: 'SELECT Code, Nom FROM K WHERE Code <= 6 ORDER BY Code DESC;' }, null);
   saveObject(db, 'query', 'QSort', { formatVersion: '1.0', sql: 'SELECT Code, Nom FROM K ORDER BY Nom DESC;' }, null);

@@ -1,0 +1,23 @@
+/* The web client on a phone or a small tablet (web-03). The desktop layout stays as it is above 700 px. */
+@media (max-width: 700px) {
+  html, body { overflow: hidden; }
+  .work { padding: 0; gap: 0; position: relative; }
+  /* the Navigation Pane is a menu laid over the document, not a column beside it */
+  .nav { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; width: min(86vw, 320px); background: var(--bc-surface); box-shadow: 4px 0 18px #0004; }
+  .nav-rail { width: 36px; }
+  .nav-rail span { display: none; }
+  .rtab { padding: 0 8px; min-height: 36px; }
+  .rqat-btn, .iconbtn, .btn { min-height: 36px; }
+  .nav [data-testid^="nav-item-"] { min-height: 40px; }
+  /* a form keeps its design: it scrolls, in both directions, instead of being cut or shrunk */
+  [data-testid="form-run"] { overflow: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+  .status, .statusbar { font-size: 12px; }
+  /* the session bar is over the tab row, where nothing else is, not over the status bar and the record navigator */
+  [data-testid="web-session-bar"] { top: 4px !important; bottom: auto !important; right: 6px !important; left: auto !important; }
+  .docs { overflow: auto; }
+  .doc { min-width: 640px; }
+}
+/* a text box of 16 px or more does not make a phone zoom the page when it takes the focus */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 16px !important; }
+}

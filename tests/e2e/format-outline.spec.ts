@@ -36,7 +36,25 @@ test('Outline: Transparent, Line Thickness, Line Type', async () => {
     // thickness: the sub-list; a transparent border becomes visible; one undo step
     await page.getByTestId('format-popup-shapeOutline-width').click();
     await expect(popup).toHaveAttribute('role', 'dialog');   // one role; the list is a menu inside it
-    await expect(page.getByRole('menu', { name: 'Épaisseur de ligne' })).toBeVisible();
+    const list = page.getByRole('menu', { name: 'Épaisseur de ligne' });
+    await expect(list).toBeVisible();
+    // beside its entry, the colours still in view, inside the window
+    await expect(page.getByTestId('colorpicker-transparent')).toBeVisible();
+    const [a, b] = [(await page.getByTestId('format-popup-shapeOutline-width').boundingBox())!, (await list.boundingBox())!];
+    expect(b.x >= a.x + a.width - 1 || b.x + b.width <= a.x + 1).toBe(true);
+    expect(b.y + b.height).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+    // the pointer opens the other list after a moment; the colours close it; crossing an entry quickly changes nothing
+    await page.getByTestId('format-popup-shapeOutline-type').hover();
+    await expect(page.getByRole('menu', { name: 'Type de ligne' })).toBeVisible();
+    await expect(list).toHaveCount(0);
+    await page.getByTestId('colorpicker-transparent').hover();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.getByTestId('format-popup-shapeOutline-width').hover();
+    await expect(list).toBeVisible();
+    await page.getByTestId('format-popup-shapeOutline-type').hover();
+    await page.getByTestId('format-popup-shapeOutline-6').hover();
+    await page.waitForTimeout(400);
+    await expect(list).toBeVisible();
     await expect(page.getByTestId('format-popup-shapeOutline-0')).toHaveText('Filet');
     await expect(page.getByTestId('format-popup-shapeOutline-3')).toHaveText('3 px');
     await page.getByTestId('format-popup-shapeOutline-3').click();
@@ -59,6 +77,12 @@ test('Outline: Transparent, Line Thickness, Line Type', async () => {
     await page.keyboard.press('ArrowDown'); await expect(page.getByTestId('format-popup-shapeOutline-4')).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(page.getByTestId('format-popup-shapeOutline-width')).toBeFocused();
+    await page.keyboard.press('ArrowRight');   // opens it again; Escape closes the list alone
+    await expect(page.getByTestId('format-popup-shapeOutline-3')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(popup).toBeVisible();
     await page.getByTestId('format-popup-shapeOutline-type').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('format-popup-shapeOutline-solid')).toBeFocused();   // the current type
@@ -86,6 +110,17 @@ test('Outline: Transparent, Line Thickness, Line Type', async () => {
     await save();
     expect(await props(page, 'Titre')).toMatchObject({ BorderStyle: 'dotted' });
     expect(await props(page, 'Onglets')).not.toHaveProperty('BorderStyle');
+    // a small window: the menu and its list stay inside it
+    await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; b.setMinimumSize(300, 300); b.setSize(1000, 620); });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThan(1010);
+    await page.getByTestId('cmd-shapeOutline').click();
+    await page.getByTestId('format-popup-shapeOutline-width').click();
+    for (const box of [popup, page.getByTestId('format-popup-shapeOutline-width-list')]) {
+      const r = (await box.boundingBox())!, view = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+      expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(view.w); expect(r.y + r.height).toBeLessThanOrEqual(view.h);
+    }
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
     // Escape closes, focus back on the button
     await page.getByTestId('cmd-shapeOutline').click();
     await page.keyboard.press('Escape');

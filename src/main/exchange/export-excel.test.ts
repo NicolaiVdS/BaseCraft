@@ -65,15 +65,15 @@ it('typed cells', async () => {
   expect(ws.cell('C3')).toBeUndefined();
 });
 
-it('dates before 1900-03-01 (the 1900 leap-year bug) are written as text, as the text export writes them', async () => {
+it('dates before 1900-03-01 (the 1900 leap-year bug) are written as ISO text, the same in every region', async () => {
   createTable(db, t('D', [f('Quand', 'dateTime')]));
   const ins = db.prepare('INSERT INTO "D" ("Quand") VALUES (?)');
   for (const v of ['1850-01-01 00:00:00', '1900-02-15 00:00:00', '0050-06-01 10:00:00', '1900-03-01 00:00:00', '2026-10-23 09:05:00']) ins.run(v);
   expect(await exportT('D')).toMatchObject({ ok: true, rows: 5 });
   const ws = await readBack();
-  expect(ws.cell('A2')).toBe('01/01/1850');
-  expect(ws.cell('A3')).toBe('15/02/1900');
-  expect(ws.cell('A4')).toBe('01/06/0050 10:00:00');
+  expect(ws.cell('A2')).toBe('1850-01-01');
+  expect(ws.cell('A3')).toBe('1900-02-15');
+  expect(ws.cell('A4')).toBe('0050-06-01 10:00:00');
   expect(iso(ws.cell('A5'))).toBe('1900-03-01T00:00:00.000Z');
   expect(iso(ws.cell('A6'))).toBe('2026-10-23T09:05:00.000Z');
 });
@@ -113,12 +113,10 @@ it('too many rows: refused, nothing written', async () => {
 it('failure leaves no temp file and the old file intact', async () => {
   createTable(db, t('V', [f('A', 'shortText')]));
   fs.writeFileSync(out(), 'old');
-  fs.mkdirSync(`${out()}.bc-tmp`);
-  await expect(exportT('V')).rejects.toThrow('bc:writeFailed');
-  expect(fs.readFileSync(out(), 'utf8')).toBe('old');
-  fs.rmdirSync(`${out()}.bc-tmp`);
+  fs.writeFileSync(`${out()}.bc-tmp`, 'theirs'); // a file of the user's with the old temporary name: never touched
   await expect(exportT('Nope')).rejects.toThrow('bc:notFound');
-  expect(fs.existsSync(`${out()}.bc-tmp`)).toBe(false);
+  expect(fs.readFileSync(`${out()}.bc-tmp`, 'utf8')).toBe('theirs');
+  expect(fs.readdirSync(path.dirname(out())).filter((n) => n.endsWith('.bc-tmp') && n !== path.basename(`${out()}.bc-tmp`))).toEqual([]);
   expect(fs.readFileSync(out(), 'utf8')).toBe('old');
 });
 
@@ -159,3 +157,39 @@ it.each([0, 1, 4999, 5000, 5001, 10000])('%i rows: the file reads back whole (a 
   expect(ws.rows.map((r) => r.cells[0])).toEqual(['Id', ...Array.from({ length: n }, (_, i) => `r${i + 1}`)]);
   expect(ws.sheetXml.endsWith('</worksheet>')).toBe(true);
 }, 60000);
+
+it('a time alone is written as the fraction of a day with a time format, not as text with the 1899 date; it reads back on 1899-12-30', async () => {
+  createTable(db, t('H', [f('Quand', 'dateTime')]));
+  const ins = db.prepare('INSERT INTO "H" ("Quand") VALUES (?)');
+  ins.run('1899-12-30 13:45:00'); ins.run('1899-12-30 00:00:00'); ins.run('1899-12-30 23:59:59');
+  expect(await exportT('H')).toMatchObject({ ok: true, rows: 3 });
+  const ws = await readBack();
+  expect(ws.sheetXml).toContain('<c r="A2" s="5"><v>0.5729166666666666</v></c>');
+  expect(ws.stylesXml).toContain('formatCode="hh:mm:ss"');
+  expect([ws.cell('A2'), ws.cell('A3'), ws.cell('A4')].map(iso)).toEqual(['1899-12-30T13:45:00.000Z', '1899-12-30T00:00:00.000Z', '1899-12-30T23:59:59.000Z']);
+});
+
+it('control characters and CR are written as Excel does (_xHHHH_), a literal _x0041_ is escaped in its turn, and all of it reads back', async () => {
+  createTable(db, t('C', [f('Texte', 'longText')]));
+  const ins = db.prepare('INSERT INTO "C" ("Texte") VALUES (?)');
+  const values = ['a\u0001b', 'NUL\u0000x', 'ligne1\r\nligne2', 'cr\rseul', '_x0041_ reste', '_x005F_x0041_', 'ok \ud83d\ude00', 'tab\tlf\nx', '_X0041_ majuscule', 'fin\uffff'];
+  for (const v of values) ins.run(v);
+  expect(await exportT('C')).toMatchObject({ ok: true, rows: values.length, warnings: { truncated: 0 } });
+  const ws = await readBack();
+  expect(ws.rows.map((r) => r.cells[0]).slice(1)).toEqual(values.map((v) => v.replace(String.fromCharCode(0), String.fromCharCode(0xfffd)))); // a NUL reads back as a replacement character (what the database would hold)
+  expect(ws.sheetXml).toContain('a_x0001_b');
+  expect(ws.sheetXml).toContain('_x005F_x0041_ reste');
+  expect(ws.sheetXml).toContain('ligne1_x000D_\nligne2');
+  expect(ws.sheetXml).not.toMatch(/[\u0000-\u0008\u000b-\u001f]/); // none of them raw
+});
+
+it('writes no formula whatever a field holds: text in a Number or Date/Time field, a field name that starts with =', async () => {
+  const P = `=cmd|' /C calc'!A0`;
+  createTable(db, t('X', [f('=1+1', 'shortText'), f('Nb', 'number', { numberSize: 'double' }), f('Quand', 'dateTime')]));
+  db.prepare('INSERT INTO "X" VALUES (?, ?, ?)').run(P, P, P);
+  expect(await exportT('X')).toMatchObject({ ok: true, rows: 1 });
+  const ws = await readBack();
+  expect(ws.sheetXml).not.toMatch(/<f[ >]/);
+  expect(ws.cell('A1')).toBe('=1+1');
+  expect([ws.cell('A2'), ws.cell('B2'), ws.cell('C2')]).toEqual([P, P, P]);   // read back as texts
+});

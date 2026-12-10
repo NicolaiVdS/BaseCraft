@@ -36,8 +36,10 @@ import { errorMessage, useErrorDialog, useModal, type ModalApi } from '../shell/
 import { nameErrorKey } from '../shell/nav-menu-items';
 import { convertObjectMacros } from '../designer/convert-events-run';
 import { firstCode, viewCode } from '../designer/view-code';
+import { discardCodeBehind, keepCodeBehind } from '../designer/code-module';
 import { registerCommandStates, registerCommands, registerModeGuard, runCommand } from '../shell/ribbon-model';
 import { editsDesign, sameView, type DocMode } from '../state/app-state';
+import { useSaveGate } from '../shell/save-gate';
 import { emptyFormDoc, fieldControls, FORM_SECTIONS, FormDefError, headerFooterShown, nextFreeTop, parseFormDoc, shouldReload, toggleHeaderFooter, withPageTabOrder, withTabOrder } from './form-def';
 import { DocThemeProvider, useAppMode } from '../design/theme-context';
 import { ChartDocSource } from './controls/ChartCtl';
@@ -82,8 +84,9 @@ export async function leaveFormDesign(reason: 'mode' | 'close', target: DocMode 
   if (d.busy) return false;
   await d.flush();
   if (reason === 'mode') { d.unsaved(d.dirty()); return true; }
-  if (!d.dirty()) return true;
+  if (!d.dirty()) { await keepCodeBehind('form', d.name); return true; }
   const r = await d.confirm({ titleKey: 'form.saveFirstTitle', messageKey: 'form.saveFirst', params: { name: d.name }, buttons: ['yes', 'no', 'cancel'] });
+  if (r === 'no') await discardCodeBehind('form', d.name);
   return r === 'no' || (r === 'yes' && (await d.save()));
 }
 
@@ -121,7 +124,6 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const root = useRef<HTMLDivElement>(null);
   const logoFile = useRef<HTMLInputElement>(null);
   const loaded = useRef<{ name: string; token: number } | null>(null);
-  const busy = useRef<Promise<boolean> | null>(null);   // the save under way
   const savedDoc = useRef<DesignDoc | null>(null);   // the design last saved: still shown, nothing to save (before the render says so)
   const [liveGen, setLiveGen] = useState(0);   // L2 : la définition relue d'ailleurs (pas un enregistrement d'ici) relit les données du mode Page
 
@@ -242,6 +244,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
         const r = await api.objects.save('form', name, def, doc.isNew ? null : doc.name);
         if (r.ok) {
           savedDoc.current = s.doc;
+          await keepCodeBehind('form', doc.name, name);
           send({ type: 'saved', doc: s.doc });
           setNotice({ dropped: 0, badSource: false });   // réécrit sans les contrôles illisibles
           loaded.current = { name, token: doc.reloadToken + 1 };   // objectSaved l'augmente : ce n'est pas une modification venue d'ailleurs
@@ -258,10 +261,10 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
     }
   };
   /** One save at a time; leaving waits for the one under way (Access's save is over before the next action). */
-  const save = (): Promise<boolean> => busy.current ? Promise.resolve(false) : (busy.current = saveNow().finally(() => { busy.current = null; }));
+  const { busy, save, settled } = useSaveGate(saveNow, false);
 
   const leave = async (reason: 'mode' | 'close', target?: DocMode): Promise<boolean> => {
-    while (busy.current) await busy.current;   // closed or switched while Ctrl+S is saving: once saved (Access)
+    await settled();   // closed or switched while Ctrl+S is saving: once saved (Access)
     return leaveFormDesign(reason, target, leaving());
   };
   const leaving = (): Leaving => ({
@@ -486,6 +489,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
     eventCode: (at) => { const { state: s, readOnly: ro, tab: doc } = live.current; void openEventCode({ doc: s.doc, tabId: tab.id, getDoc: () => live.current.state.doc, objectKind: 'form', object: doc.name, at, readOnly: ro, send,
       open: (name, line) => { void dispatch({ type: 'open', kind: 'module', name, mode: 'design', args: { line } }); } }).catch(showError); },
     ...(layout ? {} : { tabOrder: () => { void cmds.current.tabOrder(); } }),
+    subObject: () => { const n = subObjectOf(live.current.state); if (n) void dispatch({ type: 'open', kind: 'form', name: n, mode: 'design' }); },
     conditions: () => { void cmds.current.conditions(); },
     showSheet: () => setSheetVisible(true),
     ...(recordsApi && { records: recordsApi }),

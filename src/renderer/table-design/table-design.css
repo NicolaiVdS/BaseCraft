@@ -51,9 +51,6 @@
 .pval-note { flex-basis: 100%; padding: 2px 0 4px; color: var(--bc-text-muted); font-size: 12px; }
 .pbuild { flex: none; display: inline-flex; }
 .pbuild .iconbtn { width: 24px; height: 24px; }
-.pchecks { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 4px 0; }
-.pchecks label { display: inline-flex; align-items: center; gap: 6px; }
-
 /* A field name the designer refuses (C8): the message sits under the name. */
 .field-error { display: block; color: var(--bc-danger); font-size: 12px; }
 
@@ -65,10 +62,14 @@
 .tprops .plist { flex: 1; overflow: auto; }
 
 /* Indexes dialog: one row per index field, the index's own cells on its first row. */
-.indexes-dialog { max-height: 60vh; overflow: auto; }
-.idx-grid { border-collapse: collapse; margin-bottom: var(--bc-space-2); }
-.idx-grid th { text-align: left; font-weight: 600; padding: 2px var(--bc-space-2); border-bottom: 1px solid var(--bc-border); }
-.idx-grid td { padding: 2px; }
+.modal:has(.indexes-dialog) { width: min(900px, 100%); }
+.idx-grid { border-collapse: collapse; width: 100%; margin-bottom: var(--bc-space-2); }
+.idx-grid th { text-align: left; font-weight: 600; padding: 2px var(--bc-space-2); border-bottom: 1px solid var(--bc-border); white-space: nowrap; }
+.idx-grid td { padding: 2px; vertical-align: middle; }
 .idx-grid tr.idx-first td { border-top: 1px solid var(--bc-border); }
-.idx-grid input:not([type="checkbox"]), .idx-grid select { height: 30px; box-sizing: border-box; }
-.idx-field { display: flex; gap: 2px; }
+.idx-grid input:not([type="checkbox"]), .idx-grid select { width: 100%; min-width: 0; height: 30px; box-sizing: border-box; }
+.idx-grid td:has(> input[type="checkbox"]) { text-align: center; }
+.idx-field { display: flex; gap: 2px; align-items: center; }   /* the field list takes the room, its « − » button is square */
+.idx-field .btn { flex: none; min-width: 30px; width: 30px; padding: 0; }
+.idx-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.idx-actions .btn { min-width: 0; padding: 0 var(--bc-space-2); }

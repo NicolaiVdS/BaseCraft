@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { join } from 'node:path';
 import { BaseFileError } from './db/file-format';
 import {
-  basePath, excelOutputPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, linkPicks, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_IMPORT_BYTES, MAX_PAGE_ROWS,
+  basePath, excelOutputPath, textOutputPath, importReadPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, linkPicks, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_PAGE_ROWS,
   lookupName, nameArg, MAX_RULE_CHARS, MAX_SORT_KEYS, objectKind, objectKindOrAll, pageRequest, relation, relationsLayout, columnWidths, saveRequest, sourcePageRequest, sourceRef, str,
-  strOrNull, sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
+  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
 } from './ipc-validate';
 import { defaultSpec } from '../shared/import-text';
 import { BUILTIN_THEMES } from '../shared/design/theme';
@@ -36,8 +36,6 @@ describe('ipc argument checks', () => {
     for (const bad of [null, [], 'x', 3]) expect(() => sheetLayoutArg(bad)).toThrow(INVALID);
     expect(sourcePageRequest({ offset: 0, limit: 0, aggregates: [{ field: 'A', fn: 'stdev' }] }).aggregates).toEqual([{ field: 'A', fn: 'stdev' }]);
     for (const bad of [{}, [{ field: 'A', fn: 'median' }], [{ field: 5, fn: 'sum' }], ['sum']]) expect(() => sourcePageRequest({ offset: 0, limit: 0, aggregates: bad })).toThrow(INVALID);
-    expect(strOrNull(null)).toBeNull();
-    expect(() => strOrNull(undefined)).toThrow(INVALID);
     const d = { formatVersion: '1.0', a: [1, { b: null }] };
     expect(definition(d)).toEqual(d);
     expect(definition({ u: undefined, v: 1 })).toEqual({ v: 1 }); // dropped, as JSON.stringify does
@@ -201,8 +199,6 @@ describe('ipc argument checks', () => {
       expect(() => relation(bad)).toThrow(INVALID);
     }
     expect(() => relationsLayout({ tables: { ['x'.repeat(1025)]: { x: 1, y: 2 } } })).toThrow(INVALID);
-    expect(strOrNull(null)).toBeNull();
-    expect(() => strOrNull(undefined)).toThrow(INVALID);
     expect(relationsLayout({ tables: { A: { x: 1, y: -2.5 } } })).toEqual({ tables: { A: { x: 1, y: -2.5 } } });
     for (const bad of [null, {}, { tables: [] }, { tables: { A: { x: 1 } } }, { tables: { A: { x: NaN, y: 0 } } }, { tables: { A: null } },
       JSON.parse('{"tables":{"__proto__":{"x":1}}}'), { tables: Object.assign(Object.create(null), { A: { x: 1, y: 2 } }) }]) {
@@ -348,7 +344,13 @@ describe('file errors for the renderer', () => {
   it('BaseFileError keeps its code; anything else is cannotOpen', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(bcError(new BaseFileError('notBasecraft')).message).toBe('bc:notBasecraft');
-    expect(bcError(Object.assign(new Error('no such dir'), { code: 'ENOENT' })).message).toBe('bc:cannotOpen');
+    expect(bcError(Object.assign(new Error('boom'), { code: 'EIO' })).message).toBe('bc:cannotOpen');
+    // shell-05, db-tools-04: the cause the user can act on, with the file's path
+    expect(bcError(Object.assign(new Error('no such file'), { code: 'ENOENT' }), 'C:\a\b.basecraft').message).toBe('bc:fileMissing|C:\a\b.basecraft');
+    expect(bcError(Object.assign(new Error('busy'), { code: 'EBUSY' }), '/x/b.basecraft').message).toBe('bc:fileInUse|/x/b.basecraft');
+    expect(bcError(Object.assign(new Error('denied'), { code: 'EACCES' }), '/x/b.basecraft').message).toBe('bc:fileDenied|/x/b.basecraft');
+    expect(bcError(Object.assign(new Error('malformed'), { errcode: 11 }), '/x/b.basecraft').message).toBe('bc:damaged|/x/b.basecraft');
+    expect(bcError(new BaseFileError('fileMissing', undefined, '/y/c.basecraft')).message).toBe('bc:fileMissing|/y/c.basecraft');
     expect(bcError(new Error('bc:busy')).message).toBe('bc:busy'); // C3: a busy file, a data file in use, keep their code
     expect(bcError(new Error('bc:dataFileInUse||paul (PC-2)')).message).toBe('bc:dataFileInUse||paul (PC-2)');
     expect(log).toHaveBeenCalledTimes(1);
@@ -363,8 +365,7 @@ describe('import arguments', () => {
     expect(importPath(__filename, chosen)).toBe(__filename);
     // only what the main-side open dialog returned: any other existing file is refused
     for (const v of [join(__dirname, 'ipc.ts'), 'relative.csv', __dirname, __filename + '.missing', 1]) expect(() => importPath(v, chosen)).toThrow(INVALID);
-    expect(() => importPath(__filename, chosen, 10)).toThrow('bc:fileTooLarge'); // the 2 GiB ceiling, lowered for the test
-    expect(MAX_IMPORT_BYTES).toBe(2 * 1024 ** 3);
+    expect(() => importPath(__filename, chosen, 10)).toThrow('bc:fileTooLarge'); // a ceiling, when one is given
   });
   it('linkPath accepts only a picked path', () => { // C1: an existing file the link dialog returned, any size
     expect(() => linkPath('/etc/x', new Set())).toThrow(INVALID);
@@ -524,11 +525,12 @@ describe('record sources through a join (B4)', () => {
     expect(() => autoLookupRequest(q, ['2'])).toThrow(INVALID);
   });
 
-  it('settingValue accepts the six keys only, with their exact type', () => {
+  it('settingValue accepts the listed keys only, with their exact type', () => {
     expect(settingValue('recentCount', 25)).toEqual(['recentCount', 25]);
     expect(settingValue('defaultFolder', '')).toEqual(['defaultFolder', '']);
     expect(settingValue('confirmActionQueries', false)).toEqual(['confirmActionQueries', false]);
-    for (const [k, v] of [['recentCount', 51], ['openLast', 1], ['defaultFolder', 'relative'], ['locale', 'fr'], ['recentFiles', []], ['__proto__', true], [3, true]])
+    expect(settingValue('recentFiles', ['a'])).toEqual(['recentFiles', ['a']]); // shell-05 Remove from list (the handler lets it lose entries only)
+    for (const [k, v] of [['recentCount', 51], ['openLast', 1], ['defaultFolder', 'relative'], ['locale', 'fr'], ['recentFiles', 'x'], ['recentFiles', [3]], ['__proto__', true], [3, true]])
       expect(() => settingValue(k, v)).toThrow(INVALID);
   });
 
@@ -679,6 +681,14 @@ describe('Access import report (E1)', () => {
       expect(() => excelOutputPath(v), String(v)).toThrow('bc:invalidArgument');
     }
   });
+  it('textOutputPath and importReadPath (macros): an absolute path of the right kind of file', () => {
+    const dir = process.platform === 'win32' ? 'C:/out/' : '/out/';
+    expect(textOutputPath(`${dir}a.CSV`)).toBe(`${dir}a.CSV`);
+    for (const v of ['tsv', 'tab', 'txt']) expect(textOutputPath(`${dir}a.${v}`)).toBeTruthy();
+    for (const v of ['a.csv', `${dir}a.xlsx`, `${dir}a.csv.exe`, `${dir}.csv`, dir, '', `${dir}a .csv`, `${dir}${'x'.repeat(1100)}.csv`, undefined, 3]) expect(() => textOutputPath(v), String(v)).toThrow('bc:invalidArgument');
+    for (const v of ['csv', 'txt', 'tsv', 'tab', 'xlsx', 'XLSM']) expect(importReadPath(`${dir}a.${v}`)).toBeTruthy();
+    for (const v of ['a.csv', `${dir}a.exe`, `${dir}a.accdb`, `${dir}.csv`, `${dir}a .csv`, undefined, ['x.csv']]) expect(() => importReadPath(v), String(v)).toThrow('bc:invalidArgument');
+  });
   it('bareFileName: no folder', () => {
     expect(bareFileName('Ventes - rapport.txt')).toBe('Ventes - rapport.txt');
     for (const v of ['a/b.txt', 'a\\b.txt', '', 3]) expect(() => bareFileName(v)).toThrow('bc:invalidArgument');
@@ -704,5 +714,27 @@ describe('linkPicks (0.9.1)', () => {
     expect(() => linkPicks([{ remote: 'a', name: 'x'.repeat(1025) }])).toThrow();
     expect(() => linkPicks([{ remote: 'a' }])).toThrow();
     expect(() => linkPicks(Array.from({ length: 1001 }, () => ({ remote: 'a', name: 'b' })))).toThrow();
+  });
+});
+
+describe('a read by key (the values of a multivalued field)', () => {
+  const req = (byKey: unknown) => ({ offset: 0, limit: 10, byKey });
+  it('keeps field names and keys of the same width, text or number parts', () => {
+    expect(sourcePageRequest(req({ fields: ['N', 'K'], keys: [[1, 'a'], [2, null]] })).byKey).toEqual({ fields: ['N', 'K'], keys: [[1, 'a'], [2, null]] });
+    expect(sourcePageRequest(req({ fields: ['N'], keys: [] })).byKey).toEqual({ fields: ['N'], keys: [] });
+  });
+  it('refuses what is no key: no field, too many fields or keys, a key of another width, a part that is no text or number, a sparse list', () => {
+    const bad = [{ fields: [], keys: [] }, { fields: Array.from({ length: 9 }, (_, i) => `F${i}`), keys: [] }, { fields: ['N'], keys: Array.from({ length: 1001 }, () => [1]) },
+      { fields: ['N'], keys: [[1, 2]] }, { fields: ['N'], keys: [[{}]] }, { fields: ['N'], keys: [[true]] }, { fields: ['N'], keys: [[Number.NaN]] }, { fields: ['N'], keys: [['x'.repeat(4097)]] },
+      { fields: ['N'], keys: new Array(3) }, { fields: [5], keys: [] }, 'N', { fields: 'N', keys: [] }];
+    for (const b of bad) expect(() => sourcePageRequest(req(b)), JSON.stringify(b).slice(0, 60)).toThrow(INVALID);
+  });
+});
+
+describe('the datasheet of a query with multivalued columns asks for their keys', () => {
+  it('multiKeys is true or absent', () => {
+    expect(sourcePageRequest({ offset: 0, limit: 10, multiKeys: true }).multiKeys).toBe(true);
+    expect(sourcePageRequest({ offset: 0, limit: 10 }).multiKeys).toBeUndefined();
+    for (const x of [false, 1, 'yes', null]) expect(() => sourcePageRequest({ offset: 0, limit: 10, multiKeys: x })).toThrow(INVALID);
   });
 });

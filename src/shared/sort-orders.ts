@@ -3,6 +3,8 @@
 // characters with Intl.Collator of the order's language. node:sqlite has no createCollation, so an order is a UDF that maps a
 // text to a key string (bc_okey, registered by registerFunctions) and ORDER BY compares the keys.
 
+import { fold } from './fold';
+
 /** Order id -> BCP 47 tag of its language (`legacy` has none). */
 export const SORT_ORDER_LOCALES = {
   legacy: '', general: 'und', arabic: 'ar', chinese: 'zh', croatian: 'hr', czech: 'cs', danish: 'da', dutch: 'nl', estonian: 'et', german: 'de',
@@ -15,8 +17,6 @@ export const SORT_ORDERS = Object.keys(SORT_ORDER_LOCALES) as SortOrderId[];
 export const DEFAULT_NEW_SORT_ORDER: SortOrderId = 'general';
 export const isSortOrder = (v: unknown): v is SortOrderId => typeof v === 'string' && Object.hasOwn(SORT_ORDER_LOCALES, v);
 
-/** Same folding as bc_fold (sql.ts): accents and case ignored. Duplicated, not imported, to keep this module free of the expression library. */
-const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const EXPANSIONS: [string, string][] = [['æ', 'ae'], ['Æ', 'AE'], ['œ', 'oe'], ['Œ', 'OE'], ['ß', 'ss'], ['ẞ', 'SS'], ['ĳ', 'ij'], ['Ĳ', 'IJ']];
 const OFFSET = 0x20; // ranks start above the control characters; at most ~40,000 of them, far below the surrogates (0xD800)
 
@@ -55,6 +55,8 @@ function findContractions(co: Intl.Collator): string[] {
 }
 
 const keyFns = new Map<SortOrderId, (s: string) => string>();
+/** The general path of each key function, which the ASCII one must agree with (the tests). */
+export const slowKeys = new WeakMap<(s: string) => string, (s: string) => string>();
 /** The key function of an order: texts that sort equal at the base level (case and, unless the language ranks it, accent) get keys
  *  that compare equal, and keys compare by code point as the texts sort. Ties are broken by the caller (bc_gkey). Built once per order.
  *  ponytail: character by character plus two-letter contractions (Czech "ch", Danish "aa"...); no numbers-by-value, no
@@ -70,7 +72,11 @@ export function sortKey(order: SortOrderId): (s: string) => string {
     const table = rankTable(co, contr);
     const pairs = new Set(contr);
     const expand = EXPANSIONS.filter(([c, e]) => co.compare(c, e) === 0);
-    fn = (s) => {
+    // A text of ASCII characters only (most keys and codes) needs no normalization, no expansion and no code-point split: its key is read
+    // from an array, character by character (contractions looked up as in `slow`).
+    const ascii = Array.from({ length: 128 }, (_, c) => { const ch = String.fromCharCode(c); return table.get(ch) ?? ch; });
+    const isAscii = (s: string): boolean => { for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 127) return false; return true; };
+    const slow = (s: string): string => {
       let t = s.normalize('NFKC');
       for (const [c, e] of expand) t = t.replaceAll(c, e);
       let out = '';
@@ -82,6 +88,16 @@ export function sortKey(order: SortOrderId): (s: string) => string {
       }
       return out;
     };
+    fn = (s) => {
+      if (!isAscii(s)) return slow(s);
+      let out = '';
+      for (let i = 0; i < s.length; i++) {
+        if (pairs.size && i + 1 < s.length) { const two = (s[i]! + s[i + 1]!).toLowerCase(); if (pairs.has(two)) { out += table.get(two); i++; continue; } }
+        out += ascii[s.charCodeAt(i)];
+      }
+      return out;
+    };
+    slowKeys.set(fn, slow);
   }
   keyFns.set(order, fn);
   return fn;

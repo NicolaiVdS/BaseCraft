@@ -55,6 +55,30 @@ const tb = (props: Record<string, unknown>): ControlDef => ({ kind: 'textBox', n
 const doc = (docProps: Record<string, unknown>, ...controls: ControlDef[]): DesignDoc => ({ formatVersion: '1.0', recordSource: null, props: docProps,
   sections: [{ kind: 'detail', height: 400, props: {}, controls }] });
 
+describe('not between, field has focus, enabled', () => {
+  const m = (rules: FormatCondition[], v: Parameters<typeof firstMatch>[1], focused = false) => firstMatch(compileConditions(writeConditions(rules), parse), v, env, focused);
+  it('not between holds outside the bounds', async () => {
+    const rules: FormatCondition[] = [{ op: 'notBetween', a: '10', b: '20', back: '#ff0000' }];
+    expect((await m(rules, num(5)))?.back).toBe('#ff0000');
+    expect((await m(rules, num(25)))?.back).toBe('#ff0000');
+    expect(await m(rules, num(10))).toBeNull();
+    expect(await m(rules, num(15))).toBeNull();
+    expect(conditionText(rules[0]!)).toEqual({ text: 'Not Between (10) And (20)', criteria: true });
+  });
+  it('field has focus holds only while focused, in order with the others', async () => {
+    const rules: FormatCondition[] = [{ op: 'greater', a: '100', back: '#111111' }, { op: 'hasFocus', a: '', back: '#222222' }, { op: 'less', a: '5', back: '#333333' }];
+    expect((await m(rules, num(1), false))?.back).toBe('#333333');
+    expect((await m(rules, num(1), true))?.back).toBe('#222222');
+    expect((await m(rules, num(500), true))?.back).toBe('#111111');   // the first that holds wins
+    expect(readConditions(writeConditions(rules))[1]).toEqual({ op: 'hasFocus', a: '', back: '#222222' });
+  });
+  it('a disabled rule is kept and applied nowhere', async () => {
+    const rules: FormatCondition[] = [{ op: 'greater', a: '1', enabled: false, back: '#111111' }, { op: 'greater', a: '0', back: '#222222' }];
+    expect(readConditions(writeConditions(rules))[0]!.enabled).toBe(false);
+    expect((await m(rules, num(5)))?.back).toBe('#222222');
+  });
+});
+
 describe('reports', () => {
   it('formats a text box by its rules, row by row', async () => {
     const rules = writeConditions([{ op: 'greater', a: '5', bold: true, fore: '#ff0000', back: '#ffff00' }]);
@@ -62,5 +86,14 @@ describe('reports', () => {
     const at = async (row: number) => (await formatBand(spec, data(9, 2), { row, scope: [0, 1], page: 1, pages: null, formatCount: 1 }, ENV))!.items[0] as any;
     expect(await at(0)).toMatchObject({ color: '#ff0000', back: '#ffff00', font: { bold: true } });
     expect(await at(1)).toMatchObject({ color: '#1b1f27', font: { bold: false } });   // the report's default text colour
+  });
+  it('a data bar is a rectangle behind the text, as long as the row stands among the rows', async () => {
+    const rules = writeConditions([{ op: 'dataBar', a: '', b: '', fore: '#ff0000', bar: { only: true } }]);
+    const spec = readReport(doc({}, tb({ FormatConditions: rules })), FIELDS).detail!;
+    const band = async (row: number) => (await formatBand(spec, data(9, 2), { row, scope: [0, 1], page: 1, pages: null, formatCount: 1 }, ENV))!.items as any[];
+    const lo = await band(1), hi = await band(0);   // data(9, 2): the rows 9 and 2
+    expect(hi[0]).toMatchObject({ kind: 'rect', back: '#ff0000' });
+    expect(hi[0].width).toBeGreaterThan(lo[0].width);
+    expect(hi[1].lines?.map((l: any) => l.text).join('') ?? '').toBe('');   // Show Bar Only: no number
   });
 });

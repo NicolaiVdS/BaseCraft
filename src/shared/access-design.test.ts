@@ -45,12 +45,12 @@ describe('measured on real applications (E4 task 6)', () => {
 `)).join('')), 'form');
     expect(['Flat', 'Raised', 'Sunken', 'Etched', 'Shadowed', 'Chiseled'].map((n) => ctl(r.doc, n).props.SpecialEffect)).toEqual([undefined, 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']);
   });
-  it('Order By is carried when Access applies it at opening, counted otherwise', () => {
+  it('Order By is carried when Access has it on (with Order By On Load as its own property), counted otherwise', () => {
     const form = (...head: string[]) => convertAccessDesign(`Begin Form\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n  End\n End\nEnd\n`, 'form');
     const on = form('OrderBy ="[Nom] DESC"', 'OrderByOn = NotDefault');
     expect([on.doc.props.OrderBy, [...on.ignored.keys()]]).toEqual(['[Nom] DESC', []]);
     const notAtLoad = form('OrderBy ="Nom"', 'OrderByOn = NotDefault', 'OrderByOnLoad =0');
-    expect([notAtLoad.doc.props.OrderBy, [...notAtLoad.ignored.keys()].sort()]).toEqual([undefined, ['OrderBy', 'OrderByOn', 'OrderByOnLoad']]);
+    expect([notAtLoad.doc.props.OrderBy, notAtLoad.doc.props.OrderByOnLoad, [...notAtLoad.ignored.keys()]]).toEqual(['Nom', false, []]);   // kept, and not applied when the form opens
     expect(form('OrderBy ="Nom"').doc.props.OrderBy).toBeUndefined();   // Order By On is off
   });
   it('Allow Filters = No is carried', () => {
@@ -111,6 +111,12 @@ End
     const r = convertAccessDesign(wrap(box('A', '00;;_')).replace('Begin Form', 'Begin Report'), 'report');
     expect([ctl(r.doc, 'A').props.InputMask, r.ignored.get('InputMask')]).toEqual(['00;;_', undefined]);
   });
+  it('the page objects of a tab control: name, Visible, Enabled and the two texts are carried', () => {
+    const tab = ['Begin Tab', ' Name ="T"', ' Begin', '  Begin Page', '   Name ="Ventes"', '   Caption ="One"', '   Visible =0', '   ControlTipText ="Tip"', '   Begin', '   End', '  End',
+      '  Begin Page', '   Name ="P2"', '   Enabled =0', '   Begin', '   End', '  End', ' End', 'End'].join('\n');
+    const r = convertAccessDesign(wrap(tab), 'form');
+    expect(ctl(r.doc, 'T').props.PageProps).toEqual([{ Name: 'Ventes', Visible: false, ControlTipText: 'Tip' }, { Name: 'P2', Enabled: false }]);
+  });
   it('conditional formatting: the rules of ConditionalFormat14 (else ConditionalFormat) become Format Conditions', () => {
     const blob = (name: string, hex: string) => `     ${name} = Begin\n      0x${hex}\n     End\n`;
     const THREE_14 = '01000300000000000000020000000100000002020300140506000100000031000000000000000000001405060000000000000000000100000000000000010000000302030024050600050000005b0041005d003c003000000000000000000000240506000000000000000000000000000000000001ff000004020300340506000100000035000100000036000000000000340506000000000000000000';
@@ -128,8 +134,10 @@ End
       { op: 'between', a: '5', b: '6', bold: true, fore: '#040203', back: '#340506' },
     ]);
     expect(rules('B').map((x) => [x.fore, x.back])).toEqual([['#020203', undefined], ['#030203', undefined], ['#040203', undefined]]);   // a transparent box: Access does not paint the rule's back colour
-    expect([rules('C'), rules('D'), rules('E')]).toEqual([[], [], []]);   // not between, field has focus: no such rule here; E: bytes that are not rules
-    expect(Object.fromEntries(r.ignored)).toEqual({ ConditionalFormat: 2, ConditionalFormat14: 1 });   // C and D once each; E under the only name it has
+    expect(rules('C')).toEqual([{ op: 'notBetween', a: '10', b: '20', fore: '#020203', back: '#140506' }]);   // not between: carried
+    expect(rules('D').map((x) => [x.op, x.a])).toEqual([['hasFocus', '']]);   // field has focus (forms): carried, no expression
+    expect(rules('E')).toEqual([]);   // bytes that are not rules
+    expect(Object.fromEntries(r.ignored)).toEqual({ ConditionalFormat14: 1 });   // E, under the only name it has
   });
   it('what changes nothing once imported is not counted: design-view settings, twins, caches, settings that are off', () => {
     const root = (head: string[], controls = '', kind: 'Form' | 'Report' = 'Form') =>
@@ -140,9 +148,9 @@ End
     const text = ctlBlock('Label', 'L', '     TextFontFamily =34\n     TextFontCharSet =0\n') + ctlBlock('TextBox', 'T', '     ColLCID =1036\n     ColumnWidth =1500\n') + ctlBlock('ComboBox', 'C', '     BaseInfo ="x"\n') + ctlBlock('CommandButton', 'B', '     AccessKey =70\n     UnicodeAccessKey =70\n') + ctlBlock('Image', 'I', '     TabIndex =3\n');
     expect(keys(root(noise, text))).toEqual(['AccessKey']);
     expect(keys(root(['Filter ="[A]=1"'], ctlBlock('TextBox', 'T', '     ControlSource ="A"\n     TextFormat =1\n     CurrencySymbol ="€"\n')))).toEqual([]);   // a filter not applied at opening; Rich Text is the box's Text Format
-    expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual(['Filter', 'FilterOnLoad']);
+    expect(keys(root(['Filter ="[A]=1"', 'FilterOnLoad =1'], ctlBlock('TextBox', 'T', '     ControlSource ="=[A]"\n     TextFormat =1\n')))).toEqual([]);   // a form's Filter and Filter On Load are carried
     // the same settings turned on, or the datasheet look of a form that shows as a datasheet, are still counted
-    expect(keys(root(['FilterOnLoad =1', 'OrderByOn = NotDefault']))).toEqual(['FilterOnLoad', 'OrderByOn']);
+    expect(keys(root(['FilterOnLoad =1', 'OrderByOn = NotDefault']))).toEqual(['OrderByOn']);
     expect(keys(root(['DefaultView =2', 'AllowDatasheetView =0', 'DatasheetFontName ="Segoe UI"']))).toEqual(['DatasheetFontName']);
     expect(keys(root(['DatasheetFontName ="Segoe UI"']))).toEqual(['DatasheetFontName']);   // AllowDatasheetView is on by default
     // a report never shows as a datasheet and has no tab order worth a column width
@@ -203,6 +211,15 @@ End
     const d = one(' Cycle =0\n DataEntry =0');
     expect([d.doc.props.Cycle, d.doc.props.DataEntry, [...d.ignored.keys()]]).toEqual([undefined, undefined, []]);
     expect([...r.ignored.keys()]).toEqual([]);
+  });
+  it('batch 14 properties are carried: record set type, key preview, tab and list settings, Multi Select', () => {
+    const r = convertAccessDesign(`Begin Form\n RecordsetType =2\n KeyPreview =1\n TimerInterval =500\n Begin\n End\nEnd\n`, 'form');
+    expect(r.doc.props).toMatchObject({ RecordsetType: 'snapshot', KeyPreview: true, TimerInterval: 500 });
+    expect([...r.ignored.keys()]).toEqual([]);
+    const l = convertAccessDesign(wrap(`    Begin ListBox\n     Name ="L"\n     MultiSelect =2\n     ListRows =8\n    End`), 'form');
+    expect(ctl(l.doc, 'L').props).toMatchObject({ MultiSelect: 'extended' });
+    const t = convertAccessDesign(wrap(`    Begin Tab\n     Name ="T"\n     Style =1\n     MultiRow =1\n    End`), 'form');
+    expect(ctl(t.doc, 'T').props).toMatchObject({ Style: 'buttons', MultiRow: true });
   });
   it('a form or report Tag, and a form picture size mode, are carried', () => {
     const d = convertAccessDesign(`Begin Form
@@ -303,6 +320,17 @@ describe('convertAccessDesign, forms', () => {
     expect(ctl(d, 'Modifiable30')).toMatchObject({ kind: 'comboBox', left: 2040, top: 60, width: 694, height: 291 });
     expect(ctl(d, 'Fille21')).toMatchObject({ kind: 'subform', left: 343, top: 5134, width: 11434, height: 2880, props: { SourceObject: 'Table.Commandes', LinkMasterFields: 'N°', LinkChildFields: 'Client' } });
   });
+  it('an Attachment control and a bound object frame become the attachment control, in place, with their control source; an unbound frame is replaced', () => {
+    const blk = (type: string, name: string, src: string) => `    Begin ${type}\n     Left =100\n     Top =200\n     Width =1500\n     Height =1200\n     Name ="${name}"\n${src}    End\n`;
+    const photo = (n: string) => blk('Attachment', n, '     ControlSource ="Photo"\n');
+    const r = convertAccessDesign(wrap(photo('Photo') + blk('BoundObjectFrame', 'Logo', '     ControlSource ="Logo"\n') + blk('UnboundObjectFrame', 'Free', '')), 'form');
+    expect(ctl(r.doc, 'Photo')).toMatchObject({ kind: 'attachment', left: 100, top: 200, width: 1500, height: 1200, props: { ControlSource: 'Photo' } });
+    expect(ctl(r.doc, 'Logo')).toMatchObject({ kind: 'attachment', left: 100, top: 200, width: 1500, height: 1200, props: { ControlSource: 'Logo' } });
+    expect(ctl(r.doc, 'Free').kind).toBe('label');
+    expect(r.notes.filter((n) => n.code === 'controlReplaced')).toEqual([{ code: 'controlReplaced', part: 'Free', reason: 'UnboundObjectFrame' }]);
+    expect(validateDesignDoc(r.doc)).toEqual([]);
+    expect(ctl(convertAccessDesign(wrap(photo('Photo')).replace('Begin Form', 'Begin Report'), 'report').doc, 'Photo').kind).toBe('attachment');
+  });
   it('an attached label follows its control in the same list', () => {
     const detail = form().doc.sections[1]!.controls.map((c) => c.name);
     expect(detail.indexOf('Étiquette0')).toBe(detail.indexOf('N°') + 1);
@@ -314,8 +342,8 @@ describe('convertAccessDesign, forms', () => {
     const r = form();
     expect(r.doc.props.OnCurrent).toBeUndefined();
     expect(r.notes).toContainEqual({ code: 'eventDropped', part: 'Form_Current', reason: 'procedure' });
-    expect(r.notes.filter((n) => n.code === 'controlReplaced').map((n) => n.reason)).toEqual(['Attachment']);
-    expect(flat(r.doc).some((c) => c.kind === 'label' && c.props.BorderStyle === 'solid' && c.props.Caption === c.name)).toBe(true);
+    expect(r.notes.filter((n) => n.code === 'controlReplaced')).toEqual([]);
+    expect(flat(r.doc).some((c) => c.kind === 'attachment')).toBe(true);
     expect(flat(r.doc).some((c) => /^CelluleVide/.test(c.name))).toBe(false);   // EmptyCell dropped
   });
   it('ignored properties are counted by name, bookkeeping is not', () => {

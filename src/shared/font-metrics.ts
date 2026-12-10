@@ -1,5 +1,5 @@
 // Tables de mesure des polices embarquées (pur). Seul module qui importe font-metrics.json, généré par
-// `BC_WRITE_FONT_METRICS=1 npx vitest run src/main/fonts/ttf` ; le processus principal ne l'importe jamais.
+// `BC_WRITE_FONT_METRICS=1 npx vitest run src/shared/ttf` ; le processus principal ne l'importe jamais.
 import table from './font-metrics.json';
 
 export interface FontMetrics {

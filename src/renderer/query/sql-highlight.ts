@@ -33,10 +33,22 @@ export function wordAt(text: string, caret: number): { start: number; word: stri
 }
 
 /** Candidates for `word`: keywords, then names (bracketed when they are not plain words); the word itself is not offered. */
-export function complete(word: string, names: readonly string[], max = 8): string[] {
+export function complete(word: string, names: readonly string[], max = 8, sources: readonly string[] = []): string[] {
   const w = asciiLower(word.replace(/^\[/, ''));
   const hit = (s: string) => asciiLower(s).startsWith(w) && asciiLower(s) !== w;
   const plain = (n: string) => /^[\p{L}_][\p{L}\p{M}\p{Nd}_]*$/u.test(n) && !KEYWORDS.has(asciiLower(n));
   const kws = word.startsWith('[') ? [] : SQL_KEYWORDS.filter(hit);
-  return [...kws, ...names.filter(hit).map((n) => (plain(n) && !word.startsWith('[') ? n : bracket(n))).sort((a, b) => a.localeCompare(b))].slice(0, max);
+  const show = (list: readonly string[]) => list.filter(hit).map((n) => (plain(n) && !word.startsWith('[') ? n : bracket(n))).sort((a, b) => a.localeCompare(b));
+  // after FROM / JOIN (`sources`: the tables and queries) they come before the fields and the keywords
+  const first = show(sources);
+  return [...first, ...kws, ...show(names.filter((n) => !sources.includes(n)))].slice(0, max);
+}
+
+/** The word at `caret` names a table or a query: it follows FROM, JOIN, INTO or UPDATE, or a comma of a FROM list. */
+export function fromContext(text: string, caret: number): boolean {
+  const w = wordAt(text, caret);
+  const before = text.slice(0, w ? w.start : caret);
+  if (/\b(?:FROM|JOIN|INTO|UPDATE)\s*$/i.test(before)) return true;
+  const m = /\bFROM\b((?:(?!\b(?:WHERE|GROUP|ORDER|HAVING|SELECT|UNION|SET|ON)\b)[^;])*),\s*$/i.exec(before);
+  return !!m;
 }

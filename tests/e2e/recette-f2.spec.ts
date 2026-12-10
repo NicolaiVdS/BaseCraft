@@ -121,7 +121,7 @@ test('user theme: save, swap only its colours then only its fonts, customize bot
     await page.getByTestId('colors-ok').click();
     await gallery(page, 'themeFonts');
     await page.getByTestId('fonts-customize').click();
-    await page.getByTestId('fonts-major').selectOption('Caladea');
+    await page.getByTestId('fonts-major').fill('Caladea');
     await page.getByTestId('fonts-name').fill('Mes polices');
     await page.getByTestId('fonts-save').click();
     await page.getByTestId('fonts-ok').click();

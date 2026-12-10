@@ -22,7 +22,7 @@ test('the section follows the ribbon section; defaults, dependencies, kept after
     await openOptions(page);
     await expect(page.getByTestId('opt-db-autocorrect')).toBeVisible();   // the section renders once the options are read
     const heads = await page.locator('[data-testid="opt-db"] h2').allTextContents();
-    expect(heads.indexOf('Options de correction automatique de nom')).toBe(heads.indexOf("Options de la barre d'outils et du ruban") + 1);
+    expect(heads.indexOf('Options de correction automatique de nom')).toBe(heads.indexOf("Options de la barre d’outils et du ruban") + 1);
     await expect(page.getByTestId('opt-db-autocorrect')).toContainText('Suivi des informations de correction automatique de nom');
     await expect(page.getByTestId('opt-db-ac-track')).toBeChecked();
     await expect(page.getByTestId('opt-db-ac-perform')).toBeChecked();
@@ -63,7 +63,7 @@ test('« Concepteurs d\'objets »: the property update switch is on, written at 
     await first.page.getByTestId('bs-options').click();
     await first.page.getByTestId('opt-cat-designers').click();
     await expect(first.page.getByTestId('opt-property-update')).toBeChecked();
-    await expect(first.page.getByTestId('opt-panel')).toContainText("Afficher les boutons d'options de mise à jour des propriétés");
+    await expect(first.page.getByTestId('opt-panel')).toContainText("Afficher les boutons d’options de mise à jour des propriétés");
     await first.page.getByTestId('opt-property-update').uncheck();
     await expect.poll(() => settingsFile(first.userDataDir).propertyUpdateOptions).toBe(false);
     await first.app.close();

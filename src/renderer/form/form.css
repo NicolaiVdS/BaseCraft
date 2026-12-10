@@ -26,6 +26,10 @@
 .fz-tabstrip { display: flex; gap: 2px; border-bottom: 1px solid var(--bc-border); }
 .fz-tabstrip span { padding: 2px 8px; font-size: 12px; border: 1px solid var(--bc-border); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--bc-surface-2); }
 .fz-tabstrip span.is-on { background: var(--bc-surface); }
+.fz-tabstrip.is-multirow { flex-wrap: wrap; }
+.fz-tabstrip.is-buttons { border-bottom: 0; gap: 4px; padding-bottom: 4px; }
+.fz-tabstrip.is-buttons span { border: 1px solid var(--bc-border); border-radius: 3px; }
+.fz-tabstrip.is-buttons span.is-on { background: var(--bc-accent); color: var(--bc-on-accent, #fff); }
 
 /* Ordre de tabulation */
 .taborder { display: flex; flex-direction: column; gap: var(--bc-space-2); min-width: 360px; }
@@ -41,7 +45,7 @@
 .taborder-section li.drop-before { box-shadow: 0 -2px 0 var(--bc-accent); }
 .taborder-section li[aria-selected="true"] { background: var(--accent-soft); color: var(--bc-accent); }
 .taborder-hint { margin: 0; font-size: 12px; }
-.taborder-actions { display: flex; gap: var(--bc-space-2); }
+.taborder-actions { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); }
 
 /* Mode Formulaire : en-tête et pied fixes, Détail défilant, sélecteur d'enregistrement, contrôles à leur place */
 .frun { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; background: var(--bc-bg); }
@@ -86,6 +90,11 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
 .frun-tabstrip { display: flex; gap: 2px; border-bottom: 1px solid var(--bc-border); }
 .frun-tabstrip button { padding: 2px 10px; font-size: 12px; border: 1px solid var(--bc-border); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--bc-surface-2); color: var(--bc-text); }
 .frun-tabstrip button[aria-selected="true"] { background: var(--bc-surface); }
+.frun-tabstrip.is-multirow { flex-wrap: wrap; }
+.frun-tabstrip.is-buttons { border-bottom: 0; gap: 4px; padding-bottom: 4px; }
+.frun-tabstrip.is-buttons button { border: 1px solid var(--bc-border); border-radius: 3px; }
+.frun-tabstrip.is-buttons button[aria-selected="true"] { background: var(--bc-accent); color: var(--bc-on-accent, #fff); }
+.frun-tabstrip button { color: inherit; font: inherit; }
 .frun-tabs > [role="tabpanel"] { flex: 1; border: 1px solid var(--bc-border); border-top: 0; }
 .frun-nav-panel { position: relative; }
 .frun-subform { display: flex; flex-direction: column; overflow: hidden; outline-offset: -2px; }
@@ -111,11 +120,12 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
 .frun-listbox > .frun-list-heads { padding: 1px 4px; flex: none; }
 .frun-list-note { padding: 4px 8px; font-size: 11px; color: var(--bc-text-muted); border-top: 1px solid var(--bc-border); white-space: nowrap; }
 .frun-listbox { display: flex; flex-direction: column; overflow: hidden; }
-.frun-listbox-rows { flex: 1; min-height: 0; overflow: auto; outline-offset: -2px; }
+.frun-listbox-rows { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow: auto; outline-offset: -2px; }   /* a <ul> on a multivalued field */
 .frun-listbox-rows:focus-visible { outline: 2px solid var(--bc-accent); }
 .frun-listbox-rows[aria-invalid="true"] { outline: 2px solid var(--bc-danger); }
 .frun-listbox .frun-list-row { padding: 1px 4px; }
 .frun-listbox .frun-list-row.is-selected { background: var(--bc-accent); color: var(--bc-accent-contrast); }
+.frun-listbox .frun-list-row.is-cursor { outline: 1px dotted currentColor; outline-offset: -2px; }
 @media (forced-colors: active) { .frun-listbox .frun-list-row.is-selected { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .frun-note { position: absolute; z-index: 9999; padding: 2px 6px; border-radius: 4px; font-size: 12px; white-space: nowrap;
   background: color-mix(in srgb, var(--bc-warning) 12%, var(--bc-surface)); color: var(--bc-text); border: 1px solid var(--bc-warning); }
@@ -123,6 +133,7 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
 .frun-rows { position: relative; }
 .frun-printall { display: none; }   /* E6c: the print-only block of `print`: never on screen */
 .frun-row { position: absolute; left: 0; }
+.frun-divided { border-bottom: 1px solid var(--bc-border); box-sizing: border-box; }   /* Dividing Lines: a line between the records */
 /* the form's Datasheet view: the table datasheet's grid and error bar */
 .frun-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Graphique moderne (F4) */
@@ -170,3 +181,29 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
   html.bc-print-record [data-print-record="all"] .frun-printall { display: block !important; }
   html.bc-print-record [data-print-record="all"] .frun-print-row { display: block !important; break-inside: avoid; }
 }
+/* Multiple values: the open list of check boxes (a combo box) and the list box on a multivalued field */
+.frun-multi-combo > .frun-text { cursor: default; text-overflow: ellipsis; }
+.frun-multi-pop { padding: 0; min-width: 180px; box-sizing: border-box; max-width: calc(100vw - 8px); }   /* as wide as its control (set by the control), at least 180 px */
+.frun-multi { min-width: 0; }
+.frun-multi-rows { margin: 0; padding: 4px; list-style: none; max-height: 220px; overflow: auto; outline: none; }
+.frun-multi-rows:focus-visible { outline: 2px solid var(--bc-accent); outline-offset: -2px; }
+.frun-multi-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: default; }
+.frun-multi-label { min-width: 0; overflow-wrap: anywhere; }   /* a long item wraps: nothing is cut */
+.frun-multi-row.is-active { background: var(--bc-accent); color: var(--bc-accent-contrast); }
+.frun-multi-row.is-left .frun-multi-label { font-style: italic; }
+.frun-multi-box { flex: none; width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid var(--bc-border-strong, var(--bc-text-muted)); border-radius: 3px; font-size: 11px; line-height: 1; background: var(--bc-surface); color: var(--bc-text); }
+.frun-multi-box.is-on { background: var(--bc-accent); border-color: var(--bc-accent); color: var(--bc-accent-contrast); }
+.frun-multi-row.is-active .frun-multi-box { border-color: var(--bc-accent-contrast); }
+.frun-multi-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px; border-top: 1px solid var(--bc-border); }
+.frun-multi-editrow { padding: 6px 6px 0; border-top: 1px solid var(--bc-border); }
+.frun-multi-editrow + .frun-multi-buttons { border-top: 0; }
+.frun-multi-buttons button { flex: 1 1 0; }
+.frun-multi-buttons button, .frun-multi-edit { padding: 3px 14px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface-2); color: var(--bc-text); }
+.frun-multi-buttons button:disabled { opacity: .5; }
+.frun-multi-edit { display: block; width: 100%; box-sizing: border-box; white-space: normal; text-align: center; overflow-wrap: anywhere; }   /* a line of its own, above OK and Cancel */
+@media (forced-colors: active) { .frun-multi-row.is-active { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+
+/* conditional formatting, « field has focus » rules: conditionStyle (run-model.ts) leaves the look as variables, put on while the control has the focus */
+[style*="--cff-color"]:focus-within { color: var(--cff-color) !important; background: var(--cff-background) !important; font-weight: var(--cff-weight) !important; font-style: var(--cff-style) !important; text-decoration: var(--cff-decoration) !important; /* over the inline look */ }
+.frun-tabstrip[hidden] { display: none; }
+.frun-tabpic, .fz-tabstrip .frun-tabpic { height: 16px; width: auto; vertical-align: middle; margin-right: 4px; }

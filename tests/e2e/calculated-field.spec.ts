@@ -25,7 +25,7 @@ test('Table Fields: Modify Expression makes a calculated field the write layer k
     const b = (await page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox())!;
     await page.mouse.click(b.x + colLeft(2) + 30, b.y + HEADER + ROW / 2);
     await page.getByTestId('cmd-addCurrency').click();
-    const headers = page.getByTestId('datasheet').locator('th[role=columnheader]');
+    const headers = page.getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ });
     await expect(headers).toHaveText(['N', 'Qty', 'Price', 'Champ1']); // the reload is done
     await page.mouse.click(b.x + colLeft(3) + 30, b.y + HEADER + ROW / 2);
     await page.getByTestId('cmd-modifyExpression').click();

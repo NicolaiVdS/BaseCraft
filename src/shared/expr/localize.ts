@@ -1,10 +1,13 @@
 // Forme affichée <-> forme canonique des expressions. Module pur.
 // Affichée : noms et mots-clés dans la langue de l'interface ; décimale, séparateur de liste et ordre des dates dans la région.
-import { ExprSyntaxError } from './ast';
+import { fold } from '../fold';
+import { ExprSyntaxError, type Expr } from './ast';
 import type { LocaleInfo } from '../locale-format';
-import { parseDateTime } from '../locale-format';
+import { localeInfo, parseDateTime } from '../locale-format';
+const EN_REGION = localeInfo('en-US');
 import type { SelectQuery } from '../query/ast';
-import { FUNCTIONS, KEYWORDS, type KeywordName } from './catalog';
+import { FR_ALIASES, FUNCTIONS, KEYWORDS, type KeywordName } from './catalog';
+import { completeCriteria, type CriteriaType } from './criteria-text';
 import { tokenize, type LexConfig } from './lexer';
 import { MEMBER_ROOTS, type MemberRoot } from './members';
 import {
@@ -18,6 +21,8 @@ export interface DisplayContext { lang: 'fr' | 'en'; region: LocaleInfo }
 export type LocalizeOptions = Pick<ParseOptions, 'criteria' | 'functions' | 'qualified' | 'subquery' | 'fields'> & {
   printSub?: (q: SelectQuery) => string;
   aggregates?: boolean;
+  /** A criterion only: the type of the field it is typed for (Access reads >=01/10/2026 as a date for a date, as a text for a text). Left out: read from what is typed. */
+  fieldType?: CriteriaType;
 };
 
 export function listSeparator(region: LocaleInfo): ',' | ';' {
@@ -25,7 +30,6 @@ export function listSeparator(region: LocaleInfo): ',' | ';' {
 }
 
 /** Sans casse ni accents. */
-const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const pad = (n: string | number): string => String(n).padStart(2, '0');
 
 function names(lang: 'fr' | 'en'): { kw: [string, string][]; fn: [string, string][] } {
@@ -36,15 +40,16 @@ function names(lang: 'fr' | 'en'): { kw: [string, string][]; fn: [string, string
   };
 }
 
-export function lexConfig(ctx: DisplayContext): LexConfig {
+/** `english`: a criterion also reads the English keywords in the French display (Like D*, Not Null, Is Null, Or), as Access's grid does. */
+export function lexConfig(ctx: DisplayContext, english = false): LexConfig {
   const n = names(ctx.lang);
   return {
-    keywords: new Map(n.kw.map(([canon, shown]) => [fold(shown), canon])),
-    functions: new Map(n.fn.map(([canon, shown]) => [fold(shown), canon])),
+    keywords: new Map([...(english && ctx.lang === 'fr' ? n.kw.map(([canon]): [string, string] => [fold(canon), canon]) : []), ...n.kw.map(([canon, shown]): [string, string] => [fold(shown), canon])]),
+    functions: new Map([...(ctx.lang === 'fr' ? Object.entries(FR_ALIASES).map(([alias, canon]) => [fold(alias), canon] as [string, string]) : []), ...n.fn.map(([canon, shown]) => [fold(shown), canon] as [string, string])]),
     fold,
     decimalSep: ctx.region.decimalSep,
     listSep: listSeparator(ctx.region),
-    parseDate: (text) => parseDateTime(text, ctx.region),
+    parseDate: (text) => parseDateTime(text, ctx.region) ?? (ctx.region.dateOrder.startsWith('M') ? null : parseDateTime(text, EN_REGION)),   // #12/31/2026# on a day-first PC: month first when the day cannot be 31 (as Access)
   };
 }
 
@@ -79,9 +84,17 @@ function withPrinter(opts: LocalizeOptions, text: string): LocalizeOptions & { p
 /** Texte saisi -> forme canonique stockée (`ExprSyntaxError` dont les positions renvoient au texte saisi). */
 export function toCanonical(display: string, ctx: DisplayContext, opts: LocalizeOptions = {}): string {
   const o = withPrinter(opts, display);
-  // a criterion that is a date alone (12/03/2020) reads as #12/03/2020#, as Access writes it
-  const text = o.criteria && parseDateTime(display.trim(), ctx.region) ? `#${display.trim()}#` : display;
-  const e = parseTokens(tokenize(text, lexConfig(ctx)), o);
+  // a criterion as Access completes it when the cell is left: wildcards -> Like "…", a date -> #…#, a text with spaces or hyphens -> "…" (criteria-text.ts)
+  const kw = new Map(names(ctx.lang).kw);
+  const complete = (force?: (operand: string) => boolean) => completeCriteria(display, (k) => kw.get(k) ?? k, ctx.region, o.fields, o.fieldType, force);
+  const read = (text: string) => parseTokens(tokenize(text, lexConfig(ctx, o.criteria === true)), o);
+  let e: Expr;
+  try { e = read(o.criteria ? complete() : display); } catch (x) {
+    if (!o.criteria || !(x instanceof ExprSyntaxError) || x.code === 'tooComplex') throw x;
+    // a part that does not read is text, as Access takes it (A:B, 50%, 5€, a[, Et): only the parts that fail alone
+    const fails = (operand: string): boolean => { try { read(operand); return false; } catch { return true; } };
+    try { e = read(complete(fails)); } catch { throw x; }
+  }
   if (o.aggregates === false && hasAggregate(e)) throw new ExprSyntaxError('aggregateContext', { start: 0, end: display.length });
   return o.criteria ? serializeCriteria(e, o) : serializeWith(e, { ...CANONICAL_DIALECT, sub: o.printSub });
 }

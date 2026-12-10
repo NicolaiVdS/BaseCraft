@@ -161,6 +161,16 @@ describe('a hostile account with read but no write role (G3)', () => {
     expect(refused).toEqual(['rowsUpdate:key Clients.id', 'rowsDelete:too many rows (1001)']);
     expect(await s.call('rowsUpdate', ['Clients', id, { Ville: 'Pau' }])).toMatchObject({ ok: true });
   });
+  it('rowsUpdateMany (Replace All) writes each record as rowsUpdate does, refuses a key column in any record, and is audited by the records written', async () => {
+    const refused: string[] = [], wrote: { ch: string; n: number }[] = [];
+    const a2 = { ...emptyWebApp(), tables: [{ name: 'Clients', read: ['*'], insert: ['*'], update: ['*'], delete: ['*'] }] };
+    const s = await start({ app: a2, principal: { user: 'c', roles: [] }, onRefuse: (ch, what) => refused.push(`${ch}:${what}`), onWrote: (_f, ch, _w, i) => wrote.push({ ch, n: i.n }) });
+    const id = ((await s.call('rowsPage', ['Clients', { offset: 0, limit: 5 }])) as { rows: { rowid: string }[] }).rows[0]!.rowid;
+    await expect(s.call('rowsUpdateMany', ['Clients', [{ rowid: id, changes: { Ville: 'Pau' } }, { rowid: id, changes: { id: 77 } }]])).rejects.toThrow('bc:webRefused|rights|Clients.id');
+    expect(refused).toEqual(['rowsUpdate:key Clients.id']);
+    expect(await s.call('rowsUpdateMany', ['Clients', [{ rowid: id, changes: { Ville: 'Pau' } }]])).toMatchObject({ results: [{ ok: true }] });
+    expect(wrote).toEqual([{ ch: 'rowsUpdateMany', n: 1 }]);
+  });
   it('a change of a key column through a saved query is refused too, under the name the query gives it', async () => {
     const refused: string[] = [];
     const a2 = { ...emptyWebApp(), tables: [{ name: 'Clients', read: ['*'], insert: ['*'], update: ['*'], delete: ['*'] }], queries: [{ name: 'Q_Clients', roles: ['*'], kind: 'select' as const }] };

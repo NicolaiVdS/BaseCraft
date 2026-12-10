@@ -1,12 +1,12 @@
 // Arbre des expressions sous forme canonique. Module pur (aucune API Node).
 import type { SelectQuery } from '../query/ast';
 
-export type BinOp = '^' | '*' | '/' | '\\' | 'Mod' | '+' | '-' | '&' | '=' | '<>' | '<' | '<=' | '>' | '>=' | 'And' | 'Or' | 'Xor';
+export type BinOp = '^' | '*' | '/' | '\\' | 'Mod' | '+' | '-' | '&' | '=' | '<>' | '<' | '<=' | '>' | '>=' | 'And' | 'Or' | 'Xor' | 'Eqv' | 'Imp';
 
 export type Expr =
   | { k: 'num'; v: string }                      // texte décimal canonique, exact
   | { k: 'str'; v: string } | { k: 'date'; v: string /* 'YYYY-MM-DD HH:MM:SS' */ } | { k: 'bool'; v: boolean } | { k: 'null' }
-  | { k: 'id'; name: string; table?: string }    // [Champ] ou nom nu ; [T].[F] quand table est présent (option qualified)
+  | { k: 'id'; name: string; table?: string; value?: true }    // [Champ] ou nom nu ; [T].[F] quand table est présent (option qualified) ; `value` : [T].[F].[Value], une valeur d'un champ à valeurs multiples
   | { k: 'subject' }                             // sujet implicite du mode critère
   | { k: 'un'; op: '-' | 'Not'; e: Expr }
   | { k: 'bin'; op: BinOp; l: Expr; r: Expr }
@@ -47,7 +47,10 @@ export class ExprSyntaxError extends Error {
 export type FunctionTable = Record<string, { min: number; max: number }>;
 
 /** Valeur calculée. Une date est un numéro de série : jours depuis 1899-12-30, fraction = heure. */
-export type Value = null | { t: 'num'; v: number } | { t: 'str'; v: string } | { t: 'date'; v: number } | { t: 'bool'; v: boolean }
+/** `k`: the type Access gives the number when it is not a Long (Integer, Single, Currency, Double): it decides TypeName, how a Single shows, how a Currency
+ *  rounds. `d`: the exact decimal text of a Decimal (Access's literals with a point, integers beyond Long, their sums and products); `v` is the nearest double. */
+export type NumKind = 'int' | 'sng' | 'cur' | 'dbl';
+export type Value = null | { t: 'num'; v: number; d?: string; k?: NumKind } | { t: 'str'; v: string } | { t: 'date'; v: number } | { t: 'bool'; v: boolean }
   | { t: 'empty' }; // Empty de VBA : produit seulement par Nz(v) sans valeur de remplacement
 
 export type ExprRuntimeErrorCode = 'typeMismatch' | 'divByZero' | 'badArgument' | 'overflow' | 'unknownField'

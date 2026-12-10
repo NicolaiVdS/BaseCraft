@@ -1,6 +1,7 @@
 // SQL Server catalog rows → BaseCraft designs, and server values → stored values (C5 R5, R6, R14). Pure: no import of `tedious`.
 import { roundDecimalString } from '../../../shared/locale-format';
 import type { SqlValue } from '../../../shared/coerce';
+import { cell, fitDecimal, lose } from '../lost';
 import { validateDesign, type FieldDef, type FieldProps } from '../../../shared/field-types';
 import type { RemoteTable } from '../connector';
 
@@ -43,7 +44,7 @@ function declared(c: MsColumn): string {
 export function msField(c: MsColumn): FieldDef | null {
   let p: Partial<FieldProps> | undefined;
   if (c.identity && (c.type === 'smallint' || c.type === 'int' || c.type === 'bigint')) p = { type: 'autoNumber' };
-  else if (c.type === 'decimal' || c.type === 'numeric') p = c.precision <= 28 ? decimal(c.precision, c.scale) : decimal(28, Math.min(c.scale, 6)); // C4's rule
+  else if (c.type === 'decimal' || c.type === 'numeric') p = c.precision <= 28 ? decimal(c.precision, c.scale) : decimal(28, Math.min(c.scale, 28)); // as far as a Decimal goes: the scale is kept
   else if (TEXT.has(c.type)) p = chars(c) >= 1 && chars(c) <= 255 ? { type: 'shortText', size: chars(c) } : { type: 'longText' };
   else p = SIMPLE[c.type];
   if (!p) return null;
@@ -59,21 +60,22 @@ const DIGITS = /^-?\d+(?:\.\d+)?$/;
 /** A value as BaseCraft stores it: text from R6's conversions, numbers and booleans as tedious gives them; dates before 0100
  *  Null, fractional seconds dropped; decimals at their scale, Currency to 4 places; Yes/No 1/0 (the generator's -1 too). */
 export function msDecode(fd: FieldDef, raw: unknown): SqlValue {
+  cell();
   if (raw === null || raw === undefined) return null;
   const p = fd.props;
   switch (p.type) {
     case 'yesNo': return raw === true || (typeof raw !== 'boolean' && Number(raw) !== 0 && !Number.isNaN(Number(raw))) ? 1 : 0;
     case 'dateTime': {
       const d = DATE.exec(String(raw));
-      return d && Number(d[1]) >= 100 ? `${d[1]}-${d[2]}-${d[3]} ${d[4] ?? '00'}:${d[5] ?? '00'}:${d[6] ?? '00'}` : null;
+      return d && Number(d[1]) >= 100 ? `${d[1]}-${d[2]}-${d[3]} ${d[4] ?? '00'}:${d[5] ?? '00'}:${d[6] ?? '00'}` : lose('invalidDate', fd.name, raw);
     }
     // ponytail: Currency is stored as a JS number (coerce's form): a money above about 9e11 loses its last decimal (Task 10 doc).
     case 'currency': return typeof raw === 'string' && DIGITS.test(raw) ? Number(roundDecimalString(raw, 4)) : Number.isFinite(raw) ? (raw as number) : null;
     case 'number': case 'autoNumber': {
-      if (p.numberSize === 'decimal') return typeof raw === 'string' && DIGITS.test(raw) ? roundDecimalString(raw, p.scale ?? 0) : null;
+      if (p.numberSize === 'decimal') return typeof raw === 'string' && DIGITS.test(raw) ? fitDecimal(raw, p.precision ?? 28, p.scale ?? 0, roundDecimalString, fd.name) : null;
       // ponytail: a bigint IDENTITY sole key is AutoNumber, shown as a double: above 2^53 rounded (its token stays exact, Task 10 doc).
       const n = Number(raw);
-      if (!Number.isFinite(n)) return null;
+      if (!Number.isFinite(n)) return lose('invalidNumber', fd.name, raw);
       return p.numberSize === 'single' ? Number(n.toPrecision(7)) : n; // a real arrives widened to a double, as C2's Single
     }
     default: return String(raw);

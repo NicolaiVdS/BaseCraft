@@ -100,7 +100,13 @@ describe('O2 settings', () => {
       moveAfterEnter: 'nextField', enterFieldBehavior: 'selectAll', arrowKeyBehavior: 'nextField', continuousArrowKeys: 'none', cursorStopsAtEnds: false,
       findReplaceDefault: 'fast', fourDigitYearAll: false, gridlinesHorizontal: true, gridlinesVertical: true, columnWidth: 1417,
       datasheetFontSize: 11, datasheetFontWeight: 400, datasheetFontUnderline: false, datasheetFontItalic: false, datasheetCellEffect: 'flat',
+      datasheetFontName: '', datasheetFontColor: '', datasheetBackColor: '', datasheetAltBackColor: '', datasheetGridColor: '',
     });
+  });
+  it('the datasheet default font and colours: a colour is #rrggbb or empty, a font one of the embedded ones', () => {
+    expect(readSettings({ datasheetBackColor: '#ABCDEF', datasheetFontName: 'Carlito' })).toMatchObject({ datasheetBackColor: '#ABCDEF', datasheetFontName: 'Carlito' });
+    expect(readSettings({ datasheetBackColor: 'red', datasheetGridColor: '#12345', datasheetFontName: 'BadFont' })).toMatchObject({ datasheetBackColor: '', datasheetGridColor: '', datasheetFontName: '' });
+    expect(readSettings({ datasheetFontName: 'Segoe UI' })).toMatchObject({ datasheetFontName: 'Segoe UI' });   // any installed font, not only the bundled ones (batch 25)
   });
   it('every enum and boolean key refuses a wrong value', () => {
     for (const k of ['enterFieldBehavior', 'continuousArrowKeys', 'findReplaceDefault', 'datasheetCellEffect'] as const)

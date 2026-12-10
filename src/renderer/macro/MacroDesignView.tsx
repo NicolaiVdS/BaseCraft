@@ -6,15 +6,16 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DisplayContext } from '../../shared/expr/localize';
 import { localeInfo } from '../../shared/locale-format';
-import { dataMacroIssue } from '../../shared/macro/data-macro';
+import { dataMacroProblem, dataProblemText } from '../../shared/macro/data-macro';
 import { sameName } from '../../shared/field-types';
-import { emptyMacro, parseMacroDef, validateMacro, type MacroDef } from '../../shared/macro/model';
+import { emptyMacro, parseMacroDef, validateMacro, type MacroDef, type MacroItem } from '../../shared/macro/model';
 import { convertedModuleName, convertMacro } from '../../shared/macro/to-python';
 import type { ModuleExport } from '../../shared/python/bridge';
 import { api } from '../bridge';
 import { functionClashes, listFunctions } from '../python/function-index';
 import { pythonHost } from '../python/python-host';
 import type { DocViewProps } from '../shell/DocumentTabs';
+import { useSaveGate } from '../shell/save-gate';
 import { errorMessage, useErrorDialog, useModal } from '../shell/Modal';
 import { nameErrorKey } from '../shell/nav-menu-items';
 import { registerCommandStates, registerCommands, registerModeGuard } from '../shell/ribbon-model';
@@ -23,7 +24,9 @@ import { askConvertOptions } from './ConvertMacrosDialog';
 import { ItemList, type BlockCtx } from './ActionBlock';
 import type { ObjectLists } from './ArgEditor';
 import { dropEmbedded, embeddedSession } from './embedded';
-import { initialEdit, macroEdit, pathKey } from './macro-edit';
+import { initialEdit, itemAt, macroEdit, pathKey, type DataScope, type ItemPath } from './macro-edit';
+import { copyBlocks, pasteBlocks } from './macro-clipboard';
+import { MacroXmlError, MAX_PASTED_BLOCKS } from '../../shared/macro/macro-xml';
 import { macroNamesWithSubs, runMacroByName } from './macro-shell';
 import './macro.css';
 
@@ -61,7 +64,6 @@ function MacroEditor({ tab, readOnly, dispatch, def }: DocViewProps & { def: Mac
   const [region, setRegion] = useState<string | null>(null);
   const [lists, setLists] = useState<ObjectLists>(NO_LISTS);
   const root = useRef<HTMLDivElement>(null);
-  const busy = useRef<Promise<unknown> | null>(null);   // the save under way
   const savedDef = useRef<unknown>(null);   // the macro last saved: still shown, nothing to save (before the render says so)
 
   useEffect(() => { void api.app.getSettings().then((s) => setRegion(s.region), () => setRegion('en-US')); }, []);
@@ -103,17 +105,18 @@ function MacroEditor({ tab, readOnly, dispatch, def }: DocViewProps & { def: Mac
       await flush();
       const data = live.current.state.data;   // a data macro (T2): its own checks (actions allowed for the event, no Python)
       const issues = validateMacro(live.current.state.def, { data: !!data });
-      const dataIssue = data && issues.length === 0 ? dataMacroIssue(live.current.state.def, data === 'named' ? undefined : data) : null;
+      const dataIssue = data && issues.length === 0 ? dataMacroProblem(live.current.state.def, data === 'named' ? undefined : data) : null;
       if (issues.length || dataIssue) {
-        await message('macro.issues', { list: dataIssue ?? issues.map((x) => t(`macro.issue.${x.code}`, { path: x.path })).join('\n') });
+        await message('macro.issues', { list: dataIssue ? dataProblemText(dataIssue, t) : issues.map((x) => t(`macro.issue.${x.code}`, { path: x.path })).join('\n') });
         return null;
       }
       const doc = live.current.tab;
       if (doc.embedded) {   // into its design (R16): the design becomes dirty, nothing is written to the file
         const session = embeddedSession(doc.embedded);
-        if (!(await session?.save(live.current.state.def))) { await message('macro.embedded.ownerGone'); return null; }
-        savedDef.current = live.current.state.def;
-        send({ type: 'saved' });
+        const written = live.current.state.def;
+        if (!(await session?.save(written))) { await message('macro.embedded.ownerGone'); return null; }
+        savedDef.current = written;
+        send({ type: 'saved', def: written });
         return doc.name;
       }
       let name = doc.isNew ? await askName(doc.name) : doc.name;
@@ -123,7 +126,7 @@ function MacroEditor({ tab, readOnly, dispatch, def }: DocViewProps & { def: Mac
         const r = await api.objects.save('macro', name, def, doc.isNew ? null : doc.name);
         if (r.ok) {
           savedDef.current = def;
-          send({ type: 'saved' });
+          send({ type: 'saved', def });
           dispatch(doc.isNew ? { type: 'objectSaved', kind: 'macro', name, tabId: doc.id } : { type: 'objectSaved', kind: 'macro', name });
           return name;
         }
@@ -137,11 +140,11 @@ function MacroEditor({ tab, readOnly, dispatch, def }: DocViewProps & { def: Mac
     }
   };
   /** One save at a time; leaving waits for the one under way (Access's save is over before the next action). */
-  const save = (): Promise<string | null> => busy.current ? Promise.resolve(null) : (busy.current = saveNow().finally(() => { busy.current = null; }));
+  const { busy, save, settled } = useSaveGate(saveNow, null);
 
   /** Before the view goes: Yes saves, No drops the changes, Cancel keeps the macro open. */
   const leave = async (): Promise<boolean> => {
-    while (busy.current) await busy.current;   // closed or switched while Ctrl+S is saving: once saved (Access)
+    await settled();   // closed or switched while Ctrl+S is saving: once saved (Access)
     await flush();
     const { state: s, tab: doc } = live.current;
     if (!s.dirty || s.def === savedDef.current) return true;
@@ -217,28 +220,104 @@ function MacroEditor({ tab, readOnly, dispatch, def }: DocViewProps & { def: Mac
     root.current?.querySelector<HTMLElement>(`[data-testid="macro-item-${pathKey(state.selected)}"]`)?.focus();
   }, [state.selected]);
 
+  /** Ctrl+Z / Ctrl+Y from the action catalog (beside the blocks): an action added there is undone from there too. */
+  const onCatalogKeyDown = (e: React.KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (live.current.readOnly || el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el instanceof HTMLSelectElement || root.current?.contains(el)) return;
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey, key = e.key.toLowerCase();
+    if (mod && !e.shiftKey && key === 'z') { e.preventDefault(); send({ type: 'undo' }); }
+    else if (mod && ((!e.shiftKey && key === 'y') || (e.shiftKey && key === 'z'))) { e.preventDefault(); send({ type: 'redo' }); }
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     const { state: s, readOnly: ro } = live.current;
     const el = e.target as HTMLElement;
     // not from a field: the blocks are keyed by index, so a field's pending text would follow the index, not its moved item
-    if (!s.selected || ro || el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el instanceof HTMLSelectElement) return;
-    if (e.key === 'Delete' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+    if (ro || el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el instanceof HTMLSelectElement) return;
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey, key = e.key.toLowerCase();
+    if (mod && !e.shiftKey && key === 'z') { e.preventDefault(); send({ type: 'undo' }); return; }
+    if (mod && ((!e.shiftKey && key === 'y') || (e.shiftKey && key === 'z'))) { e.preventDefault(); send({ type: 'redo' }); return; }
+    if (mod && !e.shiftKey && key === 'v') {   // Access's XML text on the clipboard: after the selected block, else at the end of the body
+      e.preventDefault();
+      void pasteBlocks(!!live.current.state.data).then((items) => {
+        if (!items) return;
+        const now = live.current.state, body = now.def.items.findIndex((x) => x.k === 'submacro');
+        send({ type: 'paste', at: now.selected ?? [(body < 0 ? now.def.items.length : body) - 1], items });
+      }, (err: unknown) => { if (err instanceof MacroXmlError) void message(`macro.paste.${err.code}`, { max: MAX_PASTED_BLOCKS }); });   // too many blocks, a bad character reference: said, nothing pasted
+      return;
+    }
+    if (!s.selected) return;
+    const picked = itemAt(s.def.items, s.selected);
+    if (mod && !e.shiftKey && (key === 'c' || key === 'x') && picked) {
+      e.preventDefault();
+      void copyBlocks([picked], !!live.current.state.data);
+      if (key === 'x') send({ type: 'remove', path: s.selected });
+    } else if (e.key === 'Delete' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       send({ type: 'remove', path: s.selected });
     } else if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       send({ type: 'move', path: s.selected, dir: e.key === 'ArrowUp' ? -1 : 1 });
+    } else if (!e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && picked && picked.k !== 'comment') {
+      e.preventDefault();   // as the plus and minus of Access's designer: collapse, expand
+      send({ type: 'collapse', path: s.selected, on: e.key === 'ArrowLeft' });
     }
   };
 
-  const ctx = useMemo<BlockCtx>(() => ({ display, readOnly, send, lists, state, ...(state.data ? { data: true } : {}) }), [display, readOnly, lists, state]);
+  // a data macro: the fields of its table and of the tables of its blocks, for the expression builder (qualified, with [Old] and the aliases)
+  const dataTable = state.data && tab.embedded ? embeddedSession(tab.embedded)?.owner.replace(/^data:/, '') : undefined;
+  const [fieldsOf, setFieldsOf] = useState<Record<string, string[]>>({});
+  const wanted = useMemo(() => (dataTable ? [...new Set([dataTable, ...blockTables(state.def.items)])] : []), [dataTable, state.def]);
+  useEffect(() => {
+    for (const n of wanted) {
+      if (fieldsOf[n.toLowerCase()]) continue;
+      void api.tables.design(n).then((d) => setFieldsOf((f) => ({ ...f, [n.toLowerCase()]: d.fields.map((x) => x.name) })), () => { /* a source that is a query, or gone: no names offered */ });
+    }
+  }, [wanted]);   // eslint-disable-line react-hooks/exhaustive-deps -- fieldsOf only grows
+  const fieldsAt = useMemo(() => (dataTable ? (path: ItemPath, own?: boolean) => scopeNames(state.def.items, path, own === true, dataTable, state.data, fieldsOf) : undefined), [dataTable, state.def, state.data, fieldsOf]);
+  const [named, setNamed] = useState<{ name: string; params: string[] }[]>([]);
+  useEffect(() => {
+    if (!dataTable) return;
+    void api.tables.dataMacros(dataTable).then((dm) => setNamed(Object.entries(dm.named ?? {}).map(([n, d]) => ({ name: `${dataTable}.${n}`, params: (d as { params?: { name: string }[] }).params?.map((p) => p.name) ?? [] }))), () => { /* none */ });
+  }, [dataTable, tab.reloadToken]);
+  const ctx = useMemo<BlockCtx>(() => ({ display, readOnly, send, lists, state, ...(state.data ? { data: true } : {}), ...(fieldsAt && { fieldsAt }), ...(named.length && { namedMacros: named }) }), [display, readOnly, lists, state, fieldsAt, named]);
   if (region === null) return <div className="macro-design" ref={root} />;
   return (
-    <div className="macro-designer">
+    <div className="macro-designer" onKeyDown={onCatalogKeyDown}>
       <div className="macro-design" ref={root} data-testid="macro-design" onKeyDown={onKeyDown} onClick={() => send({ type: 'select', path: null })}>
         <ItemList items={state.def.items} lp={[]} ctx={ctx} />
       </div>
       {state.catalog && <ActionCatalog state={state} send={send} readOnly={readOnly} />}
     </div>
   );
+}
+
+/** The tables a data macro's blocks name. */
+function blockTables(items: MacroItem[]): string[] {
+  return items.flatMap((it): string[] => it.k === 'action' ? [...(it.args.TableName ? [it.args.TableName.replace(/^\[(.*)\]$/, '$1')] : []), ...blockTables(it.items ?? [])]
+    : it.k === 'if' ? [...it.branches.flatMap((b) => blockTables(b.items)), ...blockTables(it.else ?? [])] : it.k === 'group' ? blockTables(it.items) : []);
+}
+const DATA_FRAMES = new Set(['LookUpRecord', 'ForEachRecord', 'CreateRecord']);
+/** The names an expression at `path` may read: its own record's fields bare, `[Table].[Field]` and `[Old].[Field]` of the record being written, and `[Alias].[Field]` of every block around it. */
+export function scopeNames(items: MacroItem[], path: ItemPath, own: boolean, table: string, event: DataScope, fields: Record<string, string[]>): string[] {
+  const frames: { alias: string; table: string }[] = [];
+  let list = items;
+  for (let i = 0; i < path.length - 1; i++) {
+    const it = list[path[i]!];
+    if (!it) break;
+    if (it.k === 'if') { const b = path[i + 1]!; list = (b === -1 ? it.else : it.branches[b]?.items) ?? []; i++; }
+    else if (it.k === 'group' || it.k === 'submacro') list = it.items;
+    else if (it.k === 'action' && it.items) { if (DATA_FRAMES.has(it.action)) { const tn = (it.args.TableName ?? '').replace(/^\[(.*)\]$/, '$1'); frames.push({ alias: it.args.Alias || tn, table: tn }); } list = it.items; }
+    else break;
+  }
+  const item = path.length ? list[path[path.length - 1]!] : undefined;
+  const mine = own && item?.k === 'action' ? (item.args.TableName ?? '').replace(/^\[(.*)\]$/, '$1') : '';
+  const of = (n: string): string[] => fields[n.toLowerCase()] ?? [];
+  const out: string[] = [];
+  if (mine) out.push(...of(mine));
+  else if (frames.length) out.push(...of(frames[frames.length - 1]!.table));
+  else out.push(...of(table));
+  out.push(...of(table).map((f) => `${table}.${f}`));
+  if (event && event !== 'named') out.push(...of(table).map((f) => `Old.${f}`));
+  for (const f of frames) out.push(...of(f.table).map((x) => `${f.alias}.${x}`));
+  return [...new Set(out)];
 }

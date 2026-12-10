@@ -7,6 +7,7 @@
 // Yes/No: a condition is a native boolean; a Yes/No *value* is -1/0, as Access (a boolean column read as `-abs(x::int4)`,
 // which also takes a -1/0 column of a derived table). Text compares case-insensitively (`lower`), accents kept.
 import type { SqlValue } from '../../../shared/coerce';
+import { fullYear } from '../../../shared/locale-format';
 import { ExprRuntimeError, type Expr } from '../../../shared/expr/ast';
 import { quoteIdent, type FieldType } from '../../../shared/field-types';
 import type { SelectQuery } from '../../../shared/query/ast';
@@ -345,10 +346,10 @@ const CALLS: Record<string, (e: Call, g: Gen) => F> = {
     return Object.hasOwn(PARTS, i) ? ext(PARTS[i]!, date) : refuse('DatePart');
   },
   DateSerial: ({ args: [y, m, d] }, g) => {
-    // two-digit years as VBA: 0–29 → 20xx, 30–99 → 19xx
-    const year = intLiteral(y!) ? p(Number(y.v) + (Number(y.v) <= 29 ? 2000 : Number(y.v) <= 99 ? 1900 : 0), 'int4') : (() => {
+    // two-digit years as Windows reads them (TWO_DIGIT_YEAR_LAST): 0–49 → 20xx, 50–99 → 19xx
+    const year = intLiteral(y!) ? p(Number(y.v) <= 99 ? fullYear(Number(y.v)) : Number(y.v), 'int4') : (() => {
       const k = g.int(y!, 'DateSerial');
-      return A`CASE WHEN ${k} BETWEEN 0 AND 29 THEN ${k} + 2000 WHEN ${k} BETWEEN 30 AND 99 THEN ${k} + 1900 ELSE ${k} END`;
+      return A`CASE WHEN ${k} BETWEEN 0 AND 49 THEN ${k} + 2000 WHEN ${k} BETWEEN 50 AND 99 THEN ${k} + 1900 ELSE ${k} END`;
     })();
     return S`make_date(${year}, 1, 1) + make_interval(months => ${w(g.int(m!, 'DateSerial'))} - 1, days => ${w(g.int(d!, 'DateSerial'))} - 1)`;
   },
@@ -365,7 +366,11 @@ const CALLS: Record<string, (e: Call, g: Gen) => F> = {
 /** The closed list's catalog functions (R14), for docs/postgresql.md. */
 export const PG_FUNCTIONS: ReadonlySet<string> = new Set([...Object.keys(CALLS), 'IsNull', 'CBool']);
 /** The catalog functions R14 refuses: locale-dependent, or no order to take first/last by. */
-export const PG_REFUSED: ReadonlySet<string> = new Set(['Format', 'Val', 'CStr', 'Str', 'CDate', 'IsNumeric', 'IsDate', 'StrComp', 'First', 'Last']);
+export const PG_REFUSED: ReadonlySet<string> = new Set(['Format', 'Val', 'CStr', 'Str', 'CDate', 'IsNumeric', 'IsDate', 'StrComp', 'First', 'Last',
+  // the functions added with the Access parity batch: computed here, not by a server
+  ...('IsEmpty IsError IsObject IsMissing Switch Choose InStrRev StrReverse StrConv Chr ChrW Asc AscB AscW Hex Oct LenB Partition FormatNumber FormatCurrency FormatPercent FormatDateTime Exp Log Sin Cos Tan Atn Rnd CSng CByte CVar TypeName VarType RGB QBColor DateValue TimeValue Timer MonthName WeekdayName Pmt IPmt PPmt NPer Rate FV PV SLN SYD DDB'.split(' ')),
+  // the domain functions read tables of this base: a server does not know them
+  ...'DLookup DCount DSum DAvg DMin DMax DFirst DLast DStDev DStDevP DVar DVarP'.split(' ')]);
 
 const plain = (f: F): PgFrag => ({ sql: f.sql, params: f.params });
 /** A value, R14's table; refusals: bc:serverFunction|<name>|postgresql. */

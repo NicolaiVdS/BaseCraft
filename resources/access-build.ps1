@@ -61,8 +61,8 @@ try {
   $dataDir = (Resolve-Path -LiteralPath (Join-Path $Folder 'data') -ErrorAction SilentlyContinue).ProviderPath
   $folderFull = (Resolve-Path -LiteralPath $Folder).ProviderPath
   $tables = @($plan.tables); $relations = @($plan.relations); $links = @($plan.links); $queries = @($plan.queries); $props = @($plan.properties)
-  $modules = @($plan.modules); $macros = @($plan.macros); $forms = @($plan.forms); $reports = @($plan.reports)
-  $total = 2 * $tables.Count + $relations.Count + $links.Count + $queries.Count + $modules.Count + $macros.Count + $forms.Count + $reports.Count + 4
+  $modules = @($plan.modules); $macros = @($plan.macros); $dataMacros = @($plan.dataMacros); $forms = @($plan.forms); $reports = @($plan.reports)
+  $total = 2 * $tables.Count + $relations.Count + $links.Count + $queries.Count + $modules.Count + $macros.Count + $dataMacros.Count + $forms.Count + $reports.Count + 4
   $done = 0
   function Step { $script:done++; Write-Output "step $($script:done) $total" }
   Write-Output "step 0 $total"
@@ -425,6 +425,19 @@ function Connect-String($c, [string]$pwd) {
       Step
     }
   }
+  # the data macros of the tables (LoadFromText acTableDataMacro 12, once every table and query exists)
+  foreach ($d in $dataMacros) {
+    try {
+      $file = (Resolve-Path -LiteralPath (Join-Path $folderFull ([string]$d.file).Replace('/', $B))).ProviderPath
+      $app.LoadFromText(12, [string]$d.name, $file)
+      Hide-Access
+    } catch {
+      Hide-Access
+      Tr ("error: data macros of " + $d.name + ": " + $_.Exception.Message)
+      Rep 'dataMacrosNotExported' $d.name '' 'refused' $null
+    }
+    Step
+  }
   # conditional formats: the object model, in design view (hidden)
   foreach ($set in @(@(2, $forms), @(3, $reports))) {
     foreach ($d in @($set[1])) {
@@ -442,8 +455,14 @@ function Connect-String($c, [string]$pwd) {
             $fc = $obj.Controls.Item([string]$c.control).FormatConditions
             if ($fc.Count -gt 0) { $fc.Delete() }
             foreach ($r in @($c.rules)) {
-              $ops = @{ between = 0; equal = 2; notEqual = 3; greater = 4; less = 5; greaterEqual = 6; lessEqual = 7 }
-              $f = if ($r.op -eq 'expression') { $fc.Add(1, 0, [string]$r.a) } elseif ($r.op -eq 'between') { $fc.Add(0, 0, [string]$r.a, [string]$r.b) } else { $fc.Add(0, $ops[[string]$r.op], [string]$r.a) }
+              $ops = @{ between = 0; notBetween = 1; equal = 2; notEqual = 3; greater = 4; less = 5; greaterEqual = 6; lessEqual = 7 }
+              $f = if ($r.op -eq 'expression') { $fc.Add(1, 0, [string]$r.a) } elseif ($r.op -eq 'hasFocus') { $fc.Add(2, 0) } elseif ($r.op -eq 'dataBar') { $fc.Add(3, 0, '0') } elseif ($r.op -eq 'between' -or $r.op -eq 'notBetween') { $fc.Add(0, $ops[[string]$r.op], [string]$r.a, [string]$r.b) } else { $fc.Add(0, $ops[[string]$r.op], [string]$r.a) }
+              if ($r.op -eq 'dataBar') {
+                $f.ShortestBarLimit = [int]$r.barShort; $f.LongestBarLimit = [int]$r.barLong
+                if ($r.barShort -and $r.a) { $f.ShortestBarValue = [string]$r.a }; if ($r.barLong -and $r.b) { $f.LongestBarValue = [string]$r.b }
+                $f.ShowBarOnly = [bool]$r.barOnly
+              }
+              if ($r.disabled) { $f.Enabled = $false }
               if ($null -ne $r.fore) { $f.ForeColor = [int]$r.fore }
               if ($null -ne $r.back) { $f.BackColor = [int]$r.back }
               if ($r.bold) { $f.FontBold = $true }; if ($r.italic) { $f.FontItalic = $true }; if ($r.underline) { $f.FontUnderline = $true }

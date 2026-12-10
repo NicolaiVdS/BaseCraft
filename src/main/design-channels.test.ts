@@ -5,22 +5,24 @@ import { DESIGN_CHANNELS, isDesignChannel } from './design-channels';
 // Every other channel: data entry, reads, the window's own and the main → renderer events. A new CH key fails the test below
 // until it is listed here or in DESIGN_CHANNELS (does it write the base's design or structure?).
 const DATA_CHANNELS: string[] = [
-  CH.getSettings, CH.appLanguages, CH.appAddLanguage, CH.setZoomOverride, CH.setLocale, CH.setTheme, CH.setSetting, CH.pickFolder, CH.settingsChanged, CH.appInfo, CH.appLicenses, CH.appSetIcon, CH.openExternal, CH.openHyperlink, CH.edit, CH.beep, CH.appWriteClipboard, CH.appReadClipboard, CH.spellPrepare, CH.spellCheck,
+  CH.getSettings, CH.appLanguages, CH.appAddLanguage, CH.setZoomOverride, CH.setLocale, CH.setTheme, CH.setSetting, CH.pickFolder, CH.settingsChanged, CH.appInfo, CH.appLicenses, CH.appSetIcon, CH.openExternal, CH.updateState, CH.updateAnswer, CH.updateCheckNow, CH.updateSkip, CH.updateWhatsNew, CH.updateChanged, CH.openHyperlink, CH.edit, CH.beep, CH.appWriteClipboard, CH.appReadClipboard, CH.spellPrepare, CH.spellCheck,
   CH.appTrust, CH.appClearApprovals,
   CH.closeRequested, CH.closeAllowed, CH.closeAck,
   CH.baseOpen, CH.baseClose, CH.baseState, CH.baseTakeOverLock, CH.baseStateChanged, CH.baseHostCrashed, CH.baseDataChanged, CH.baseOpenFailure,
-  CH.baseEnableContent, CH.baseStartup, CH.baseSortOrder, CH.baseNavOptions, CH.baseSaveNavOptions, CH.baseTheme, CH.baseThemeChanged, CH.resourcesList, CH.resourcesGet, CH.resourcesChanged, CH.themesList, CH.themesSave, CH.themesRemove, CH.themesImport,
-  CH.tablesList, CH.tablesDesign, CH.tablesTestRules,
-  CH.rowsCount, CH.rowsPage, CH.rowsInsert, CH.rowsUpdate, CH.rowsDelete, CH.rowsLookup,
+  CH.baseEnableContent, CH.baseFileInfo, CH.baseShowInFolder, CH.baseStartup, CH.baseSortOrder, CH.baseNavOptions, CH.baseDataSequence, CH.baseSaveNavOptions, CH.baseTheme, CH.baseThemeChanged, CH.resourcesList, CH.resourcesGet, CH.resourcesChanged, CH.themesList, CH.themesSave, CH.themesRemove, CH.themesImport,
+  CH.tablesList, CH.tablesDesign, CH.tablesTestRules, CH.tablesRunDataMacro,   // a user macro's RunDataMacro: data entry, a runtime base keeps it
+  CH.rowsCount, CH.rowsPage, CH.rowsInsert, CH.rowsInsertMany, CH.rowsUpdate, CH.rowsUpdateMany, CH.rowsDelete, CH.rowsTransaction, CH.rowsLookup,
   CH.attList, CH.attAdd, CH.attRemove, CH.attPreview, CH.attFaces, CH.attRead, CH.attSaveTo, CH.attSave, CH.attSaveAll, CH.attOpen,
   CH.relationsList, CH.relationsLayout, CH.relationsCascadeChildren,
   CH.importProgress, CH.importSpecs,
   CH.objectsList, CH.objectsGet,
   CH.sourcesDescribe, CH.sourcesPage, CH.sourcesSave, CH.sourcesAutoLookup, CH.chartsData,
+  CH.domainRun,   // DLookup, DCount… of an expression: a read
   CH.queriesActionCount, CH.queriesRunAction, CH.queriesCancel,
-  CH.reportsExportPdf, CH.reportsPrint, CH.reportsMailPdf, CH.formsPrintRecord, CH.exchangeExportText, CH.exchangeExportExcel, CH.exchangeExportExcelTo, CH.exchangeExportMarkup, CH.exchangeSavedList, CH.exchangeSavedSave, CH.exchangeSavedDelete,
+  CH.reportsExportPdf, CH.reportsPrint, CH.reportsMailPdf, CH.formsPrintRecord, CH.exchangeExportText, CH.exchangeExportExcel, CH.exchangeExportExcelTo, CH.exchangeExportTextTo, CH.exchangeExportMarkup, CH.exchangeExportServer, CH.exchangeExportCancel, CH.exchangeReveal, CH.exportJobs, CH.exchangeJobsBoot, CH.exchangeLostResult, CH.exchangeSavedList, CH.exchangeSavedSave, CH.exchangeSavedDelete,
   CH.serveStatus, CH.serveStart, CH.serveStop, CH.serveAccounts, CH.serveAccount, CH.serveAudit, CH.serveReadiness, // G8: a .basecraftr can be served
   CH.linksRefresh, CH.linksUnlock, CH.linksLogin, CH.linksLoginInfo, // C4 R10: the Runtime logs in
+  CH.scriptRun, CH.scriptWaiting, // a script's transaction: the renderer says when its handler runs, the main process says a write waits
 ];
 
 describe('design channels', () => {
@@ -30,7 +32,7 @@ describe('design channels', () => {
     for (const ch of DATA_CHANNELS) expect(isDesignChannel(ch)).toBe(false);
   });
   it('what writes the base design is a design channel', () => {
-    for (const ch of [CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.baseCompact, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
+    for (const ch of [CH.baseCreate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.objectsExportAccdb, CH.baseCompact, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
       expect(isDesignChannel(ch)).toBe(true);
   });
   it('writing the gallery is design, reading it is data', () => {

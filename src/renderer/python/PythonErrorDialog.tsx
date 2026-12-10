@@ -21,6 +21,7 @@ export function PythonErrorBody({ e, o, onClose, ids }: { e: PythonError; o: Pyt
     <div data-testid="python-error">
       <p className="modal-message" role="alert" data-testid={ids?.text ?? 'python-error-text'}>{pythonErrorText(i)}</p>
       {place && <p data-testid="python-error-where">{t('python.error.where', place)}</p>}
+      {i.locals && Object.keys(i.locals).length > 0 && <p data-testid="python-error-vars">{t('module.variables', { vars: Object.entries(i.locals).map(([k, v]) => `${k} = ${v}`).join(', ') })}</p>}
       {i.traceback && <details><summary>{t('python.error.traceback')}</summary><pre data-testid="python-error-traceback">{i.traceback}</pre></details>}
       <div className="modal-buttons">
         {o.debug && place && <button type="button" className="btn" data-testid="python-error-debug"

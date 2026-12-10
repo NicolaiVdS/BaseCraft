@@ -49,7 +49,7 @@ describe('applyScript', () => {
   const seeded = () => {
     const p = tmp(); newBase(p, '0.3.1');
     const db = new DatabaseSync(p); db.exec('CREATE TABLE keep (v TEXT)');
-    const ins = db.prepare('INSERT INTO keep VALUES (?)'); for (let i = 0; i < 300; i++) ins.run(`row ${i} `.repeat(60));
+    const ins = db.prepare('INSERT INTO keep VALUES (?)'); db.exec('BEGIN'); for (let i = 0; i < 300; i++) ins.run(`row ${i} `.repeat(60)); db.exec('COMMIT');   // one write to the disk, not 300
     db.close(); return p;
   };
   const op = [{ op: 'table.create', name: 'A', fields: [id] }];
@@ -80,7 +80,7 @@ describe('applyScript', () => {
     const ops = [{ op: 'table.create', name: 'A', fields: [id] }];
     await applyScript(p, ops, CANON);
     expect(await applyScript(p, ops, CANON)).toMatchObject({ ok: false, index: 0 });
-    expect(await applyScript(p, [{ op: 'nope' }], CANON)).toMatchObject({ ok: false, message: 'unknown op: nope' });
+    expect(await applyScript(p, [{ op: 'nope' }], CANON)).toMatchObject({ ok: false, message: 'unknown operation "nope"', code: 'unknownOp' });
   });
   it('refuses a second run while the file is locked', async () => {
     const p = tmp(); newBase(p, '0.3.1');
@@ -109,7 +109,9 @@ describe('applyScript', () => {
   it('overwrites a stale temp file', async () => {
     const p = tmp(); newBase(p, '0.3.1');
     fs.writeFileSync(`${p}.cli-tmp`, 'junk');
-    expect(await applyScript(p, [{ op: 'table.create', name: 'A', fields: [id] }], CANON)).toEqual({ ok: true, applied: 1, activeContent: false });
+    const r = await applyScript(p, [{ op: 'table.create', name: 'A', fields: [id] }], CANON);
+    expect(r).toMatchObject({ ok: true, applied: 1, activeContent: false });
+    expect((r as { warnings: string[] }).warnings[0]).toContain('x.basecraft.cli-tmp'); // the leftovers are named
   });
 });
 
@@ -145,7 +147,7 @@ describe('script command', () => {
     const p = tmp(); newBase(p, '0.3.1');
     const before = fs.readFileSync(p);
     const r = await applyScript(p, [{ op: 'table.create', name: 'A', fields: [id, { name: 'X', type: 'shortText', format: 5 }] }], CANON);
-    expect(r).toMatchObject({ ok: false, index: 0, message: 'invalid field properties: X' });
+    expect(r).toMatchObject({ ok: false, index: 0, code: 'wrongType', message: 'fields[1] "X": "format" must be a string, not 5' });
     expect(fs.readFileSync(p).equals(before)).toBe(true);
   });
 });
@@ -160,7 +162,7 @@ describe('robustness', () => {
     const p = tmp(); newBase(p, '0.3.1');
     const before = fs.readFileSync(p);
     OP_HANDLERS.boom = () => { throw new Error('boom'); };
-    try { expect(await applyScript(p, [{ op: 'boom' }], CANON)).toEqual({ ok: false, index: 0, op: 'boom', message: 'boom' }); } finally { delete OP_HANDLERS.boom; }
+    try { expect(await applyScript(p, [{ op: 'boom' }], CANON)).toEqual({ ok: false, index: 0, op: 'boom', message: 'boom', code: 'internal' }); } finally { delete OP_HANDLERS.boom; }
     expect(fs.readFileSync(p).equals(before)).toBe(true);
     expect(leftovers(p)).toEqual([]);
   });
@@ -199,7 +201,7 @@ describe('robustness', () => {
   });
   it('says a stale lock looks stale and names the lock file', async () => {
     const p = tmp(); newBase(p, '0.3.1');
-    fs.writeFileSync(`${p}.lock`, JSON.stringify({ user: 'bob', host: os.hostname(), pid: 1, sessionId: 'dead', heartbeatAt: new Date(Date.now() - 3_600_000).toISOString() }));
+    fs.writeFileSync(`${p}.lock`, JSON.stringify({ user: 'bob', host: os.hostname(), pid: process.pid, sessionId: 'dead', heartbeatAt: new Date(Date.now() - 3_600_000).toISOString() }));
     const r = await applyScript(p, [{ op: 'table.create', name: 'A', fields: [id] }], CANON);
     expect(r).toMatchObject({ ok: false, index: -1, op: 'lock' });
     expect((r as { message: string }).message).toContain('looks stale');

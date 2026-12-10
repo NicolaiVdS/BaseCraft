@@ -10,7 +10,7 @@ import { walk } from './emit'
 import { classMember, memberAccess } from './classes'
 import { accessIdent, byAccessIdent, pyIdent } from './symbols'
 
-type Kind = 'me' | 'forms' | 'form' | 'ctl' | 'db' | 'rs' | 'docmd' | 'fn' | 'val' | 'bound' | 'oos' | 'tv' | 'screen' | 'qd'
+type Kind = 'me' | 'forms' | 'form' | 'ctl' | 'db' | 'ws' | 'rs' | 'docmd' | 'fn' | 'val' | 'bound' | 'oos' | 'tv' | 'screen' | 'qd'
 /** `py`: Python text. `val`: a read value (`lv`: it can be assigned). `bound`: `base.name` waiting for its arguments. `oos`: an object we do not map.
  *  `valueOnly`: a field of the record source that has no control (it only has a value). `tv`: TempVars. `qd`: a query definition (`db.query_def`).
  *  `proc`: a `bound` whose name is a Public procedure of a form's module, reached through the form (`form.Proc(args)`). */
@@ -89,7 +89,7 @@ const isEventStem = (stem: string, c: Ctx): boolean => {
 const eventCache = new WeakMap<Proc, Set<string>>()
 /** The arguments Python's `event` gives, by their place in Access's event procedure (EVENT_ARGS of design/events.ts); null and the events
  *  not listed: not passed. `response` alone can be given a value: a key has acted by the time the code runs. */
-const EVENT_ARG_NAMES: Record<string, (string | null)[]> = { notinlist: ['new_data', 'response'], keydown: ['key_code', 'shift'], beforedelconfirm: [null, 'response'], afterdelconfirm: ['status'] }
+const EVENT_ARG_NAMES: Record<string, (string | null)[]> = { notinlist: ['new_data', 'response'], keydown: ['key_code', 'shift'], keyup: ['key_code', 'shift'], keypress: ['key_ascii'], mousedown: ['button', 'shift', 'x', 'y'], mouseup: ['button', 'shift', 'x', 'y'], mousemove: ['button', 'shift', 'x', 'y'], mousewheel: [null, 'page', 'count'], applyfilter: [null, 'apply_type'], beforedelconfirm: [null, 'response'], afterdelconfirm: ['status'] }
 /** `event.<name>` for a parameter of the event procedure being converted, else null. */
 function eventArg(name: string, c: Ctx): string | null {
   const p = c.proc
@@ -110,11 +110,12 @@ export function eventParams(p: Proc | null, c: Ctx): Set<string> {
 }
 
 // --- variables that hold an object ---
-const OBJECT_KINDS: Kind[] = ['ctl', 'form', 'me', 'db', 'rs', 'oos', 'qd']
+const OBJECT_KINDS: Kind[] = ['ctl', 'form', 'me', 'db', 'ws', 'rs', 'oos', 'qd']
 type VarKind = { k: Kind; reason?: TodoReason }
 function typeKind(type?: string): VarKind | null {
   const t = (type ?? '').trim().toLowerCase()
   if (/^(dao\.)?database$/.test(t)) return { k: 'db' }
+  if (/^(dao\.)?workspace$/.test(t)) return { k: 'ws' }
   if (/^(dao\.)?recordset2?$/.test(t)) return { k: 'rs' }
   if (/^(dao\.)?querydef$/.test(t)) return { k: 'qd' }
   if (/^(access\.)?form$/.test(t)) return { k: 'form' }
@@ -235,6 +236,7 @@ function nameNode(e: Extract<Expr, { t: 'name' }>, c: Ctx): Node | null {
     case 'me': return isFormModule(c) ? { k: 'me', py: 'me' } : null
     case 'forms': return { k: 'forms', py: 'forms' }
     case 'currentdb': return { k: 'db', py: 'db' }
+    case 'dbengine': return { k: 'ws', py: 'db' }   // the default workspace: its transactions are `db`'s (one for the session, as DAO's default workspace)
     case 'docmd': return { k: 'docmd', py: 'docmd' }
     case 'tempvars': return { k: 'tv', py: 'tempvars' }
     case 'screen': return { k: 'screen', py: 'screen' }
@@ -248,7 +250,7 @@ function withNode(c: Ctx): Node | null {
   const w = c.withs[c.withs.length - 1]
   if (!w || w.failed) return null
   const n = node(w.expr, c)
-  return n && ['me', 'form', 'forms', 'ctl', 'db', 'rs', 'docmd', 'qd'].includes(n.k) ? { ...n, py: w.py } : null
+  return n && ['me', 'form', 'forms', 'ctl', 'db', 'ws', 'rs', 'docmd', 'qd'].includes(n.k) ? { ...n, py: w.py } : null
 }
 
 /** A control (or field) of a form, by a name written in the code. */
@@ -318,8 +320,14 @@ function memberNode(b: Node, name: string, c: Ctx): Node {
     case 'rs':
       if (!RECORDSET_MEMBERS.includes(m)) return fail('unknownMember')
       if (['eof', 'bof', 'record_count', 'no_match'].includes(m)) return val(`${b.py}.${m}`, m === 'record_count' ? 'num' : 'bool')
-      return m === 'bookmark' ? val(`${b.py}.${m}`, 'any', true) : { k: 'bound', py: '', base: b, name }
-    case 'db': case 'docmd': return { k: 'bound', py: '', base: b, name }
+      if (['absolute_position'].includes(m)) return val(`${b.py}.${m}`, 'num', true)
+      if (m === 'type') return fail('approx') // DAO's number (dbOpenDynaset…) is not the word Python gives
+      if (['bookmark', 'last_modified', 'filter', 'sort', 'index'].includes(m)) return val(`${b.py}.${m}`, m === 'filter' || m === 'sort' || m === 'index' ? 'str' : 'any', m !== 'last_modified')
+      return { k: 'bound', py: '', base: b, name }
+    case 'db':
+      return m === 'records_affected' ? val(`${b.py}.records_affected`, 'num') : { k: 'bound', py: '', base: b, name }
+    case 'ws': return ['workspaces', 'begintrans', 'committrans', 'rollback', 'close'].includes(foldName(name)) ? { k: 'bound', py: '', base: b, name } : fail('unknownMember')
+    case 'docmd': return { k: 'bound', py: '', base: b, name }
     case 'oos': return fail(b.reason!)
     default: return fail('unknownMember')
   }
@@ -556,6 +564,14 @@ function docmdNode(name: string, args: Arg[], c: Ctx): Node {
 }
 
 // --- calls ---
+const RS_TYPES: Record<number, string> = { 1: 'table', 2: 'dynaset', 4: 'snapshot', 8: 'forward_only' }
+/** The number an argument is, when it is made of DAO constants and numbers added or Or-ed (`dbFailOnError + dbSeeChanges`); null when it is not certain. */
+function constValue(e: Expr): number | null {
+  if (e.t === 'num') return /^\d+$/.test(e.v) ? Number(e.v) : null
+  if (e.t === 'name') return constNumberOf(e.name)
+  if (e.t === 'binary' && (e.op === '+' || e.op === 'Or')) { const a = constValue(e.l), b = constValue(e.r); return a === null || b === null ? null : a | b }
+  return null
+}
 const RS_NO_ARGS = new Set(['move_first', 'move_last', 'move_next', 'move_previous', 'edit', 'add_new', 'update', 'cancel_update', 'delete', 'close'])
 const noArgs = (args: Arg[]): void => { if (args.length) fail('approx') }
 const argTexts = (args: Arg[], c: Ctx): string => args.map((a) => (!a.value || a.name ? fail('approx') : expr(a.value, c).s)).join(', ')
@@ -565,21 +581,34 @@ function callBound(b: Node, args: Arg[], c: Ctx): Node {
   switch (base.k) {
     case 'db': {
       if (f === 'execute') {
-        const [sql] = bind(args, ['Query', 'Options'])
-        return sql ? val(`${base.py}.execute(${expr(sql, c).s})`) : fail('approx') // dbFailOnError… are not carried
+        const [sql, options] = bind(args, ['Query', 'Options'])
+        if (!sql) return fail('approx')
+        // without dbFailOnError DAO writes the records that can be and skips the others; with it (or with options that are not certain) one failure undoes the query
+        const opt = options ? constValue(options) : 0
+        return val(`${base.py}.execute(${expr(sql, c).s}${opt !== null && !(opt & 128) ? ', fail_on_error=False' : ''})`)
       }
       if (f === 'openrecordset') {
-        const [src] = bind(args, ['Name', 'Type', 'Options', 'LockEdits'])
-        return src ? { k: 'rs', py: `${base.py}.open_recordset(${expr(src, c).s})` } : fail('approx')
+        const [src, type] = bind(args, ['Name', 'Type', 'Options', 'LockEdits'])
+        const kind = type ? RS_TYPES[constValue(type) ?? -1] : undefined
+        return src ? { k: 'rs', py: `${base.py}.open_recordset(${expr(src, c).s}${kind ? `, type='${kind}'` : ''})` } : fail('approx')
       }
       if (f === 'querydefs') return { k: 'qd', py: `${base.py}.query_def(${nameKey(args, c)})` }
       return fail('unknownMember')
     }
     case 'rs':
       if (m === 'fields') return byKey(base, keyArg(args), c)
-      if (m === 'find_first') return args.length === 1 ? val(`${base.py}.find_first(${argTexts(args, c)})`) : fail('approx')
+      if (['find_first', 'find_next', 'find_previous', 'find_last', 'move'].includes(m)) return args.length === 1 ? val(`${base.py}.${m}(${argTexts(args, c)})`) : fail('approx')
+      if (m === 'seek') return args.length >= 2 && args[0]!.value?.t === 'str' ? val(`${base.py}.seek(${argTexts(args, c)})`) : fail('approx')
+      if (m === 'clone') { noArgs(args); return { k: 'rs', py: `${base.py}.clone()` } }
+      if (m === 'open_recordset') return { k: 'rs', py: `${base.py}.open_recordset()` }   // after Filter / Sort: the new recordset has them
       if (RS_NO_ARGS.has(m)) { noArgs(args); return val(`${base.py}.${m}()`) }
       return fail('approx')
+    case 'ws': {
+      if (f === 'workspaces') { const k = keyArg(args); return k.t === 'num' && k.v === '0' ? { k: 'ws', py: base.py } : fail('approx') }
+      if (f === 'close') return val('None')
+      if (f === 'committrans' && args.length > 1) return fail('approx')
+      return val(`${base.py}.${f === 'begintrans' ? 'begin_trans' : f === 'committrans' ? 'commit_trans' : 'rollback'}()`)
+    }
     case 'ctl':
       if (m === 'column') return args.length === 1 || args.length === 2 ? val(`${base.py}.column(${argTexts(args, c)})`) : fail('approx')
       noArgs(args)
@@ -626,6 +655,7 @@ function applyCall(f: Node, args: Arg[], c: Ctx): Node {
     case 'me': case 'form': case 'forms': case 'rs': return byKey(f, keyArg(args), c)
     case 'oos': return fail(f.reason!)
     case 'db': return args.length ? fail('unknownMember') : f // `CurrentDb()` is `CurrentDb`
+    case 'ws': { const k = args.length === 1 ? args[0]!.value : null; return k?.t === 'num' && k.v === '0' ? f : fail('approx') } // `DBEngine(0)`: the default workspace
     default: return fail('unknownMember')
   }
 }
@@ -702,7 +732,7 @@ function assignStmt(s: Extract<Stmt, { t: 'assign' }>, c: Ctx): string[] | null 
     if (!s.set && isFormModule(c) && c.sym.resolve(t.name, c.proc).r === 'member') return [`${ctlOf({ k: 'me', py: 'me' }, t.name, c).py}.value = ${expr(s.value, c).s}`]
     if (!s.set) return null
     const kind = varNode(t.name, c)?.k
-    if (s.value.t === 'name' && foldName(s.value.name) === 'nothing' && (kind === 'rs' || kind === 'db' || kind === 'qd')) return [`${varRef(t.name, c)} = None`]
+    if (s.value.t === 'name' && foldName(s.value.name) === 'nothing' && (kind === 'rs' || kind === 'db' || kind === 'qd' || kind === 'ws')) return [`${varRef(t.name, c)} = None`]
     const o = node(s.value, c)
     return o && o.k === 'ctl' ? [`${varRef(t.name, c)} = ${o.py}`] : null // a control reference, not its value
   }
@@ -733,7 +763,7 @@ function callStmt(s: Extract<Stmt, { t: 'call' }>, c: Ctx): string[] | null {
   if (small) return small
   const n = node(s.callee, c)
   if (!n) return null
-  if (n.k === 'bound' && foldName(n.name!) === 'close' && (n.base!.k === 'db' || n.base!.k === 'qd')) return [] // the `db` global is not a handle: nothing to close (`rs.Close` goes to `rs.close()`, which frees the host's handle)
+  if (n.k === 'bound' && foldName(n.name!) === 'close' && (n.base!.k === 'db' || n.base!.k === 'qd' || n.base!.k === 'ws')) return [] // the `db` global is not a handle: nothing to close (`rs.Close` goes to `rs.close()`, which frees the host's handle)
   const r = n.k === 'bound' ? callBound(n, s.args, c) : applyCall(n, s.args, c)
   return r.k === 'val' || r.k === 'rs' ? [r.py] : fail('approx')
 }

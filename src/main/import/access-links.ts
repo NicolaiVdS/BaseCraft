@@ -5,14 +5,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type MDBReader from 'mdb-reader';
+import { noteUnread } from '../links/access-guard';
 import type { ReportLine } from '../../shared/access-import';
 import { sameName } from '../../shared/field-types';
 import { uniqueName } from '../../shared/import-text';
 import { listObjects } from '../db/objects';
 import { danglingNames, listTables } from '../db/schema';
+import { serverOf } from '../links/network';
 import { addLinks, linkRows, pathKey } from '../links/store';
 
-export type AccessLinkedTable = { name: string; kind: 'access'; database: string; foreign: string } | { name: string; kind: 'other' };
+/** `followed`: the user located the file (a path chosen in the dialog), so it may be looked up even on another computer. */
+export type AccessLinkedTable = { name: string; kind: 'access'; database: string; foreign: string; followed?: true } | { name: string; kind: 'other' };
 
 /** The linked tables of the file: Type 6 rows are linked to a file (read from Database and ForeignName), Type 4 (ODBC) and any other
  *  linked row are 'other'. Only the four columns named are read: never Connect. */
@@ -21,7 +24,7 @@ export const isAttachmentTable = (name: string): boolean => /^f_[0-9A-Fa-f]{32}_
 
 export function accessLinkedTables(r: MDBReader): AccessLinkedTable[] {
   let rows: { Name: unknown; Type: unknown; Database: unknown; ForeignName: unknown }[] = [];
-  try { rows = r.getTable('MSysObjects').getData({ columns: ['Name', 'Type', 'Database', 'ForeignName'] }) as typeof rows; } catch { /* no system table: nothing linked */ }
+  try { rows = r.getTable('MSysObjects').getData({ columns: ['Name', 'Type', 'Database', 'ForeignName'] }) as typeof rows; } catch (e) { noteUnread(e, 'MSysObjects'); /* no system table: nothing linked */ }
   const out: AccessLinkedTable[] = [];
   for (const { Name, Type, Database, ForeignName } of rows) {
     if (typeof Name !== 'string' || /^(MSys|~)/i.test(Name) || isAttachmentTable(Name) || ![4, 6].includes(Number(Type))) continue;
@@ -34,11 +37,19 @@ export function accessLinkedTables(r: MDBReader): AccessLinkedTable[] {
 const baseName = (p: string) => p.split(/[\\/]/).pop()!;
 export const key = (p: string) => { let q = path.resolve(p); try { q = fs.realpathSync.native(p); } catch { /* not there */ } return pathKey(q); };
 
-/** The stored path when it is absolute and exists, else the file of the same name beside `importedFile`, else null. */
-export function resolveBackEnd(stored: string, importedFile: string, exists: (p: string) => boolean = fs.existsSync): string | null {
+/** The stored path names another computer than the picked file's (a share): the file says so, nobody has chosen to go there. */
+export const onAnotherComputer = (stored: string, importedFile: string): boolean => {
+  const server = serverOf(stored, process.platform);
+  return server !== null && server !== serverOf(importedFile, process.platform);
+};
+
+/** The stored path when it is absolute and exists, else the file of the same name beside `importedFile`, else null. A path the file stores that
+ *  names another computer is not looked up (asking a server whether a file exists already connects to it, with the user's identity) unless
+ *  `followed`: the user located it. */
+export function resolveBackEnd(stored: string, importedFile: string, exists: (p: string) => boolean = fs.existsSync, followed = false): string | null {
   const name = baseName(stored);
   if (!name) return null;
-  if (path.isAbsolute(stored) && exists(stored)) return stored;
+  if (path.isAbsolute(stored) && (followed || !onAnotherComputer(stored, importedFile)) && exists(stored)) return stored;
   const beside = path.join(path.dirname(importedFile), name);
   return exists(beside) ? beside : null;
 }
@@ -58,7 +69,7 @@ export function relinkTables(front: DatabaseSync, frontEndPath: string, imported
   const where = new Map<string, { file: string; k: string } | null>(); // one lookup per stored path (an unreachable share costs once, not per table)
   for (const t of linked) {
     if (t.kind === 'other') { skip(t.name, 'otherSource'); continue; }
-    if (!where.has(t.database)) { const f = resolveBackEnd(t.database, importedFile, exists); where.set(t.database, f === null ? null : { file: f, k: key(f) }); }
+    if (!where.has(t.database)) { const f = resolveBackEnd(t.database, importedFile, exists, t.followed === true); where.set(t.database, f === null ? null : { file: f, k: key(f) }); }
     const w = where.get(t.database)!;
     if (w === null) { skip(t.name, 'fileMissing'); continue; }
     if (w.k === self) { skip(t.name, 'sameFile'); continue; }

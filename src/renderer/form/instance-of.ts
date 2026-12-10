@@ -15,6 +15,7 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
   return {
     name, tabId,
     value: (c) => { const h = hub(); if (!h) throw new ExprRuntimeError('unknownField', c); return h.value(c); },
+    text: (c) => { const h = hub(); if (!h) throw new ExprRuntimeError('unknownField', c); return h.textOf(c); },
     property: (c, p) => { const h = hub(); if (!h) throw new Error(`bc:notFound||${c}`); return p === 'value' ? h.value(c) : h.property(c, p); },
     activeControl: () => hub()?.focused ?? null,
     previousControl: () => hub()?.previous ?? null,
@@ -31,7 +32,7 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
       if (!h) throw new Error('bc:cantGoToRecord');
       return h.form ? h.form.goToRecord(r, offset) : h.goToRecord(r, offset);
     },
-    setValue: async (c, v) => ops().setValue(c, v), goToControl: async (c) => ops().goToControl(c),
+    setValue: async (c, v) => ops().setValue(c, v), goToControl: async (c) => ops().goToControl(c), goToPage: async (n) => ops().goToPage(n),
     applyFilter: async (w) => ops().applyFilter(w), showAllRecords: async () => ops().showAllRecords(), find: async (o) => ops().find(o),
     searchForRecord: async (w, r) => ops().searchForRecord(w, r),
     requery: async (c) => ops().requery(c), saveRecord: async () => ops().saveRecord(), undoRecord: () => ops().undoRecord(),
@@ -39,6 +40,10 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
     list: async (c) => ops().list(c), subform: (c) => hub()?.form?.subform(c) ?? null,
     followSubform: async (c) => hub()?.form?.followSubform?.(c),
     recordsRequest: () => hub()?.records?.request ?? null,
+    picks: (c) => { const h = hub(); if (!h) throw new Error('bc:actionNotRun'); return h.picksOf(c); },
+    setPick: async (c, row, on) => { const h = hub(); if (!h) throw new Error('bc:actionNotRun'); const n = (await ops().list(c)).rows.length; if (!Number.isInteger(row) || row < 0 || row >= n) throw new Error(`bc:badArgument|${row}`); h.setPick(c, row, on); },
+    namedProp: (c, p) => { const h = hub(); if (!h) throw new Error('bc:actionNotRun'); return h.namedProp(c, p); },
+    setNamedProp: (c, p, v) => { const h = hub(); if (!h) throw new Error('bc:actionNotRun'); h.setNamedProp(c, p, v); },
     formProp: (p) => {
       const h = hub(), r = h?.records;
       if (p === 'caption') return str(h?.caption ?? h?.designCaption ?? '');

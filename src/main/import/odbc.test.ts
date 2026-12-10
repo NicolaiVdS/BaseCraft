@@ -9,7 +9,7 @@ import { createBaseFile, openBaseFile } from '../db/file-format';
 import { tableDesign } from '../db/schema';
 import { liveDriver, makeLiveSource } from './odbc.live';
 import {
-  connectionString, failureText, importOdbcTable, isqlFailed, isqlRunner, kindOfSqlType, odbcFields, odbcLabel, parseIsql, powershellRunner, type OdbcRunner,
+  connectionString, failureText, importOdbcTable, plainNumber, zoned, isqlFailed, isqlRunner, kindOfSqlType, odbcFields, odbcLabel, parseIsql, powershellRunner, type OdbcRunner,
 } from './odbc';
 import type { ImportTexts } from './text-import';
 
@@ -36,7 +36,7 @@ describe('connection string', () => {
 describe('isql output', () => {
   it('types, parsing, refusal of a broken row', () => {
     expect([[4, 10], [-7, 1], [93, 19], [12, 50], [12, 5000], [-1, 0], [-2, 4], [8, 53], [3, 10]].map(([t, s]) => kindOfSqlType(t!, s!)))
-      .toEqual(['int', 'bool', 'date', 'text', 'longText', 'longText', 'other', 'float', 'float']);
+      .toEqual(['int', 'bool', 'date', 'text', 'longText', 'longText', 'other', 'float', 'decimal']);
     expect(parseIsql('A\x1fB\n1\x1fx\n2\x1f\n')).toEqual({ header: ['A', 'B'], rows: [['1', 'x'], ['2', '']] });
     expect(parseIsql('')).toEqual({ header: [], rows: [] });
     expect(() => parseIsql('A\x1fB\n1\x1fx\ny\n')).toThrow('bc:odbc|failed|');
@@ -64,6 +64,17 @@ describe('fields', () => {
     expect(r.fields.map((f) => [f.name, f.type, f.skip, f.size])).toEqual([
       ['id', 'longInteger', false, undefined], ['ID_2', 'shortText', false, 255], ['photo', 'shortText', true, undefined], ['a_b', 'shortText', false, 20]]);
     expect(r.skipped).toEqual(['photo']);
+  });
+  it('a DECIMAL of more than 15 significant digits is kept whole as text, never a Double', () => {
+    const r = odbcFields([{ name: 'm', kind: 'decimal', size: 30 }, { name: 'n', kind: 'decimal', size: 12 }], [['12345678901234567890.1234567890', '12.50'], ['-0.0000000001', null]]);
+    expect(r.fields.map((f) => [f.type, f.size])).toEqual([['shortText', 31], ['double', undefined]]);
+  });
+  it('the type keeps every value: beyond 32 bits a Double, beyond 15 digits whole as text, a text longer than declared widened', () => {
+    const cols = [{ name: 'a', kind: 'int' as const, size: 10 }, { name: 'b', kind: 'float' as const, size: 19 }, { name: 'c', kind: 'text' as const, size: 4 }, { name: 'd', kind: 'text' as const, size: 4 },
+      { name: 'e', kind: 'int' as const, size: 10 }];
+    const long = 'x'.repeat(300);
+    const r = odbcFields(cols, [['3000000000', '9007199254740993', 'abcdefgh', long, '5'], [null, '1.5', null, null, null]]);
+    expect(r.fields.map((f) => [f.type, f.size])).toEqual([['double', undefined], ['shortText', 16], ['shortText', 8], ['longText', undefined], ['longInteger', undefined]]);
   });
 });
 
@@ -125,5 +136,24 @@ describe.skipIf(!driver)('live ODBC source', () => {
   });
   it('refuses a table the source did not list', async () => {
     await expect(runner.read(conn, { name: 'Clients; DROP TABLE Pays', schema: '' })).rejects.toThrow('bc:odbc|failed|');
+  });
+});
+
+describe('plainNumber', () => {
+  it('writes an exponent as digits, leaves anything else', () => {
+    expect(plainNumber('1E+20')).toBe('100000000000000000000');
+    expect(plainNumber('-2.5E-07')).toBe('-0.00000025');
+    expect(plainNumber('1.2345E3')).toBe('1234.5');
+    expect(plainNumber('12.5')).toBe('12.5');
+    expect(plainNumber('1E+999')).toBe('1E+999');
+    expect(plainNumber('1E300')).toHaveLength(301);
+  });
+});
+
+describe('zoned', () => {
+  it('sets a PostgreSQL session to the workstation zone, never another driver, never twice', () => {
+    expect(zoned('Driver={PostgreSQL Unicode(x64)};Server=h;')).toMatch(/^Driver=\{PostgreSQL Unicode\(x64\)\};Server=h;ConnSettings=\{SET TIME ZONE '[A-Za-z_+\-/0-9]+'\}$/);
+    expect(zoned('Driver={SQLite3 ODBC Driver};Database=x')).toBe('Driver={SQLite3 ODBC Driver};Database=x');
+    expect(zoned('Driver={PostgreSQL};ConnSettings={SET x}')).toBe('Driver={PostgreSQL};ConnSettings={SET x}');
   });
 });

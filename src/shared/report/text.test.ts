@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { metricsOf } from '../font-metrics';
-import { EMBEDDED_FONTS, FONT_FILES, fontFile } from '../fonts';
+import { EMBEDDED_FONTS, FONT_FILES, clearLocalFaces, fontFile, registerLocalFace } from '../fonts';
 import { lineHeight, measure, wrap } from './text';
 import type { FontSpec } from './types';
 
@@ -161,5 +161,21 @@ describe('zero-width characters and leading spaces', () => {
     expect(wrap('   WW', sans, w).lines).toEqual(['', 'W', 'W']);
     expect(wrap('  ab cd', sans, measure('  ab', sans).width + 1).lines).toEqual(['  ab', 'cd']);
     for (const line of wrap('   W', sans, w).lines) expect(measure(line, sans).width).toBeLessThanOrEqual(w);
+  });
+});
+
+describe('installed fonts (batch 25)', () => {
+  const wide = { upm: 1000, ascender: 1000, descender: -300, lineGap: 100, underlinePos: -100, underlineThickness: 50, runs: [[32, [300]], [65, [1000, 1000, 1000]]] } as never;
+  it('an installed font is measured with its own advances and line height, and wraps on them', () => {
+    const font = { name: 'Zzz Test Font', size: 10, bold: false, italic: false, underline: false };
+    const before = measure('AB', font).width;
+    registerLocalFace('Zzz Test Font', 'regular', wide);
+    try {
+      expect(measure('AB', font).width).toBeCloseTo(2 * 83 * 2.4, 6);   // whole pixels of a 600 dpi em of 83 pixels
+      expect(measure('AB', font).width).not.toBe(before);
+      expect(lineHeight(font)).toBe(Math.round(116 * 2.4));   // 1400 units of 83 pixels = 116.2 pixels
+      expect(wrap('AB AB', font, 2 * 83 * 2.4 + 1).lines).toEqual(['AB', 'AB']);
+    } finally { clearLocalFaces(); }
+    expect(measure('AB', font).width).toBe(before);
   });
 });

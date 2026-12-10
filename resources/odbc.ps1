@@ -20,30 +20,59 @@ function Out-Line($v) { [Console]::Out.WriteLine($json.Serialize($v)) }
 function Kind([Type]$t, [int]$size) {
   switch ($t.FullName) {
     { $_ -in 'System.Int16', 'System.Int32', 'System.Byte', 'System.SByte', 'System.UInt16' } { return 'int' }
-    { $_ -in 'System.Int64', 'System.UInt32', 'System.UInt64', 'System.Decimal', 'System.Single', 'System.Double' } { return 'float' }
+    'System.Decimal' { return 'decimal' }
+    { $_ -in 'System.Int64', 'System.UInt32', 'System.UInt64', 'System.Single', 'System.Double' } { return 'float' }
     'System.Boolean' { return 'bool' }
     'System.DateTime' { return 'date' }
     { $_ -in 'System.String', 'System.TimeSpan', 'System.Guid' } { if ($size -gt 0 -and $size -le 255) { return 'text' } else { return 'longText' } }
     default { return 'other' }
   }
 }
-function Out-Reader($r) {
+# $force: column indexes read as numbers although the driver gave them as text (the BIGINT columns of Read-Fallback).
+function Out-Reader($r, $force = @()) {
   $cols = @($r.GetSchemaTable().Rows | ForEach-Object { @{ name = [string]$_['ColumnName']; kind = (Kind $_['DataType'] ([int]$_['ColumnSize'])); size = [int]$_['ColumnSize'] } })
+  foreach ($i in $force) { $cols[$i].kind = 'float' }
   Out-Line @{ columns = $cols }
   while ($r.Read()) {
     $row = New-Object object[] $cols.Count
     for ($i = 0; $i -lt $cols.Count; $i++) {
-      if ($r.IsDBNull($i) -or $cols[$i].kind -eq 'other') { continue }
+      if ($cols[$i].kind -eq 'other') { continue }
+      # an integer is asked as text, before anything else reads it: the driver may clip it to 32 bits (SQLite ODBC: 3000000000
+      # comes back as 2147483647). A NULL makes GetString throw: it stays null.
+      if ($cols[$i].kind -eq 'int') { try { $row[$i] = $r.GetString($i) } catch { if (-not $r.IsDBNull($i)) { throw } }; continue }
+      # a date the driver cannot give as a date (a text in a date column, a year .NET does not hold): its text, or `#`; the import then
+      # leaves the field empty and says so, the row and the table are read all the same
+      if ($cols[$i].kind -eq 'date') {
+        try { if (-not $r.IsDBNull($i)) { $row[$i] = ([datetime]$r.GetValue($i)).ToString('yyyy-MM-dd HH:mm:ss', $inv) } }
+        catch { try { $row[$i] = $r.GetString($i) } catch { $row[$i] = '#' } }
+        continue
+      }
+      if ($r.IsDBNull($i)) { continue }
       $v = $r.GetValue($i)
       $row[$i] = switch ($cols[$i].kind) {
         'date' { ([datetime]$v).ToString('yyyy-MM-dd HH:mm:ss', $inv) }
         'bool' { if ($v) { '1' } else { '0' } }
-        { $_ -in 'int', 'float' } { [string]::Format($inv, '{0}', $v) }
+        { $_ -in 'int', 'float', 'decimal' } { [string]::Format($inv, '{0}', $v) }
         default { [string]$v }
       }
     }
     Out-Line $row
   }
+}
+# A driver that reports a type System.Data.Odbc does not know (SQLite ODBC: BIGINT as -25) makes GetSchemaTable throw: the columns
+# are then listed by the source's catalog and each BIGINT is read as its text, kept as a number.
+function Read-Fallback($conn, $b, $q, [string]$schema, [string]$table) {
+  $cols = @($conn.GetSchema('Columns').Rows | Where-Object { $_['TABLE_NAME'] -ceq $table -and ($schema -eq '' -or $_['TABLE_SCHEM'] -ceq $schema) } | Sort-Object { [int]$_['ORDINAL_POSITION'] })
+  if ($cols.Count -eq 0) { throw 'Unknown table.' }
+  $force = @(); $list = @()
+  for ($i = 0; $i -lt $cols.Count; $i++) {
+    $c = $b.QuoteIdentifier([string]$cols[$i]['COLUMN_NAME'], $conn)
+    if ([int]$cols[$i]['DATA_TYPE'] -eq -5) { $list += "CAST($c AS VARCHAR(40)) AS $c"; $force += $i } else { $list += $c }
+  }
+  $cmd = $conn.CreateCommand()
+  $cmd.CommandText = "SELECT $($list -join ', ') FROM $q"
+  $cmd.CommandTimeout = 0
+  Out-Reader $cmd.ExecuteReader() $force
 }
 try {
   $req = $json.DeserializeObject([Console]::In.ReadLine())
@@ -78,7 +107,9 @@ try {
     $cmd.CommandText = "SELECT * FROM $q"
     $cmd.CommandTimeout = 0
     $r = $cmd.ExecuteReader()
-    Out-Reader $r
+    $known = $true
+    try { $null = $r.GetSchemaTable() } catch { $known = $false }
+    if ($known) { Out-Reader $r } else { $r.Close(); Read-Fallback $conn $b $q $schema $table }
   } finally { $conn.Dispose() }
 } catch {
   [Console]::Error.WriteLine(($_.Exception.Message -replace '\s+', ' '))

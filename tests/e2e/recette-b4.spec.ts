@@ -24,7 +24,7 @@ const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])')
 const vis = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
 const cell = (page: Page, col: number, row: number) => doc(page).getByTestId(`glide-cell-${col + 1}-${row}`);
 const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locator('textarea, input:not([data-ds-hidden])'); // a date cell edits in an input (date picker), its hidden date input excluded
-const headers = (page: Page) => doc(page).getByTestId('datasheet').locator('th[role=columnheader]');
+const headers = (page: Page) => doc(page).getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ });
 const settled = (page: Page) => expect(doc(page).getByTestId('datasheet')).not.toHaveAttribute('aria-busy', 'true');
 const rowsOf = (page: Page, table: string) =>
   page.evaluate(async (t) => (await (window as unknown as Win).basecraft.rows.page(t, { offset: 0, limit: 50 })).rows.map((r) => r.values), table) as Promise<Row[]>;
@@ -77,8 +77,8 @@ async function instantForm(page: Page, source: string, name: string) {
   await page.getByTestId('modal-btn-ok').click();
   await page.getByTestId(`nav-item-form-${source}`).click({ button: 'right' });
   await page.getByTestId('nav-menu-rename').click();
-  await page.getByTestId('modal-input').fill(name);
-  await page.getByTestId('modal-btn-ok').click();
+  await page.getByTestId('nav-rename').fill(name);
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId(`nav-item-form-${name}`)).toBeVisible();
 }
 
@@ -181,6 +181,7 @@ test('recette B4: an orders form on Commandes ⋈ Clients with AutoLookup; a cro
     await expect(cell(page, COL.nom, 1)).toHaveText('Dupont SA');
     expect((await rowsOf(page, 'Clients'))[0]).toEqual([1, 'Dupont SA', 'Lyon']);
     await page.getByTestId('doc-tab-close-query-QSaisieCommandes').click();
+    await page.getByTestId('modal-btn-no').click();   // a sorted datasheet asks to save its layout when it closes (Access): No
 
     // 6. Créer › Création de requête › Analyse croisée: Nom row heading, Mois([Le]) column heading, Somme de Montant, a Total row total
     await newQuery(page, ['Clients', 'Commandes']);

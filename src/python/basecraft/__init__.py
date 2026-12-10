@@ -3,7 +3,8 @@ import sys
 
 from . import complete, data, errors, exports, immediate, modules, objects, ui, vba  # noqa: F401
 from ._bridge import call
-from .errors import BaseCraftError  # noqa: F401
+from .errors import (  # noqa: F401
+    BaseCraftError, CancelledError, InvalidArgumentError, NotFoundError, ReadOnlyError, SaveRefusedError, TransactionError)
 
 
 class _LogWriter:
@@ -48,6 +49,7 @@ def install():
     for n in ('app', 'forms', 'reports', 'me', 'screen', 'docmd', 'tempvars', 'event'):
         setattr(builtins, n, getattr(objects, n))
     builtins.db = data.db
+    builtins.transaction = data.transaction
     if not any(isinstance(f, modules.Finder) for f in sys.meta_path):
         sys.meta_path.append(modules.Finder())
     sys.stdout = sys.stderr = _LogWriter()

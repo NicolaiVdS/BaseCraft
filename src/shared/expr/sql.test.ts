@@ -241,7 +241,7 @@ describe('compileSql', () => {
     expect(compileSql(parseCanonical('[prix "ttc" ÉTÉ] > 1'), c).sql).toContain('"Prix ""TTC"" été"');
   });
   it('no native operator: the declared type does not guarantee the stored class', () => {
-    for (const s of ['[i] > 2', '[id] Is Not Null']) expect(compileSql(parseCanonical(s), src.ctx).sql).toMatch(/^bc_(truth|cmp)\(/);
+    for (const s of ['[i] > 2', '[id] Is Not Null']) expect(compileSql(parseCanonical(s), src.ctx).sql).toMatch(/^bc_(truth|cmp|fxt)\(/);
   });
   it('onError: a bad row excludes it, or fails the query on demand', () => {
     const e = parseCanonical('[txt] * 2 > 0');
@@ -276,7 +276,7 @@ describe('compileValue (A3)', () => {
   it('compileValue with a ref resolver', () => {
     const ref = (r: { name: string; table?: string }) => r.table === 'C' ? { sql: '"c"."Nom"', params: [], type: 'shortText' as const } : null;
     const f = compileValue(parseCanonical('[C].[Nom] & "!"', Q), { fields: [], locale: 'fr-FR', ref });
-    expect(f.sql).toContain('"c"."Nom"'); expect(f.params).toContain('!');
+    expect(f.sql).toContain('"c"."Nom"'); expect(f.sql).toMatch(/^bc_fx\(/); // fused: the "!" lives in the compiled tree
   });
 
   it('a ref is resolved first by ctx.ref, then by ctx.fields; its value runs in SQLite', () => {
@@ -312,7 +312,7 @@ describe('compileValue (A3)', () => {
     const argType = (e: Expr) => (e.k === 'id' ? { type: 'currency' as const, props: defaultProps('currency') } : { type: null });
     const ctx: SqlCompileCtx = { fields: [a], locale: LOCALE, aggregate: true, argType };
     expect(compileValue(parseCanonical('Sum([a]) + Avg(1)'), ctx)).toEqual({
-      sql: 'bc_op(?, ?, bc_agg_Sum(?, ?, bc_val(?, "a")), bc_agg_Avg(?, ?, ?))',
+      sql: 'bc_op(?, ?, bc_agg_Sum(?, ?, "a", ?), bc_agg_Avg(?, ?, ?))',
       params: [LOCALE, '+', LOCALE, JSON.stringify(argType({ k: 'id', name: 'a' })), 'currency', LOCALE, '{"type":null}', 1],
     });
     expect(compileValue(parseCanonical('Max([a])'), { ...ctx, argType: undefined }).params).toEqual([LOCALE, null, 'currency']);

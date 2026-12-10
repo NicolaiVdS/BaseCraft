@@ -53,7 +53,7 @@ async function convert(page: Page, name: string, module: string, opts: { comment
   await expect(page.getByTestId('modal')).toContainText(fill(fr.macro.convert.done, { macro: name, module }), { timeout: 120_000 });
   await page.getByTestId('modal-btn-ok').click();
   if (opts.todo) {
-    await expect(page.getByTestId('modal')).toContainText(fill(fr.macro.convert.todo, { count: opts.todo }));
+    await expect(page.getByTestId('modal')).toContainText(fill(opts.todo === 1 ? fr.macro.convert.todo_one : fr.macro.convert.todo_other, { count: opts.todo }));
     await page.getByTestId('modal-btn-ok').click();
   }
   for (const fn of opts.clashes ?? []) {   // the same function names as the first conversion: the module editor's warning

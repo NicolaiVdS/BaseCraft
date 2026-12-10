@@ -3,6 +3,7 @@
 import type { SaveTableRequest } from '../../shared/api';
 import type { ExprErrorCode } from '../../shared/expr/ast';
 import type { MaskErrorCode } from '../../shared/expr/input-mask';
+import { parseSheetLayout, type SheetLayout } from '../../shared/sheet-layout';
 import { autoIndexed } from '../../shared/auto-index';
 import {
   changeType, defaultProps, DESIGN_DEFAULTS, newFieldProps, renamedIndexes, renamedRule, LOOKUP_TEXT_KEYS, lookupRowShown, MASK_TYPES, sameName, type FieldDefaults, type FieldProps, type FieldType, type IndexDef, type TableDesign,
@@ -31,6 +32,7 @@ export type DesignAction =
   | { type: 'setName'; index: number; name: string } | { type: 'commitName'; index: number; autoIndex: string } | { type: 'setType'; index: number; fieldType: FieldType; /** a Calculated field's Result Type: the expression stays (any other change of type drops it) */ keepCalculated?: true }
   | { type: 'setDescription'; description: string } // the table's, set from the Properties dialog: not an edit of this design
   | { type: 'setTableProp'; name: 'description' | 'validationRule' | 'validationText'; value: string | undefined } // Property Sheet
+  | { type: 'setSheetProp'; patch: Partial<Pick<SheetLayout, 'orderBy' | 'orderByOnLoad' | 'filterOnLoad' | 'filterText' | 'filter' | 'filterTabs'>> } // Property Sheet: Order By, Order By On Load, Filter On Load (kept with the datasheet layout)
   | { type: 'setIndexes'; design: TableDesign } // the Indexes dialog's answer over designOf(m): one field per row, in order
   | { type: 'setProp'; index: number; key: string; value: unknown } | { type: 'setInvalid'; index: number; key: string; code: InvalidCode | null } | { type: 'togglePrimaryKey'; indices: number[] } | { type: 'select'; index: number };
 
@@ -91,6 +93,11 @@ export function designReducer(m: DesignModel, a: DesignAction, d: FieldDefaults 
     rows[i] ? { ...m, rows: rows.map((r, j) => (j === i ? { ...r, props: fn(r.props) } : r)), dirty: true } : m;
   switch (a.type) {
     case 'select': return { ...m, selected: a.index };
+    case 'setSheetProp': {
+      const layout = parseSheetLayout({ ...parseSheetLayout(m.extra?.sheetLayout), ...a.patch });
+      const { sheetLayout: _old, ...rest } = m.extra ?? {};
+      return { ...m, extra: { ...rest, ...(Object.keys(layout).length ? { sheetLayout: layout } : {}) }, dirty: true };
+    }
     case 'setDescription': return { ...m, description: a.description };
     case 'setTableProp': {
       if (a.name === 'description') return { ...m, description: a.value ?? '', dirty: true };
@@ -224,6 +231,7 @@ export function savedModel(m: DesignModel, req: SaveTableRequest): DesignModel {
   const { validationRule: rule, indexes } = req.design;
   const next = fromDesign({ // as alterTable stored it
     ...req.design, ...(rule ? { validationRule: renamedRule(rule, req.mapping) } : {}), ...(indexes ? { indexes: renamedIndexes(indexes, req.mapping) } : {}),
+    fields: req.design.fields.map((fd) => (fd.props.calculated ? { ...fd, props: { ...fd.props, calculated: renamedRule(fd.props.calculated, req.mapping) } } : fd)),
   });
   return { ...next, selected: Math.min(m.selected, next.rows.length) };
 }

@@ -39,3 +39,24 @@ export function mapSelection(sel: GridSelection, f: (col: number) => number | un
     },
   };
 }
+
+/** A column drag (or Ctrl+F8's arrows): the grid column `from` goes to the grid column `to`; the selected fields (`selected`, field
+ *  indexes) move with it as one block when `from` is one of several. Frozen columns move among themselves, the others among
+ *  themselves (Access keeps the frozen ones at the left). Null: nothing to do. Hidden fields keep their slots. */
+export function movedColumns(names: readonly string[], hidden: ReadonlySet<string>, frozen: readonly string[], order: readonly string[], from: number, to: number,
+  selected: ReadonlySet<number> = new Set()): { order: string[]; frozen: string[] } | null {
+  const view = columnOrder(names, hidden, frozen, order);
+  const grid = view.order.map((i) => names[i]!);
+  if (from === to || !grid[from] || !grid[to] || (from < view.frozen) !== (to < view.frozen)) return null;
+  const sel = new Set([...selected].map((i) => names[i]!).filter((n) => grid.includes(n)));
+  const block = sel.has(grid[from]!) && sel.size > 1 ? grid.filter((n) => sel.has(n)) : [grid[from]!];
+  if (block.includes(grid[to]!) && block.length > 1) return null;
+  if (block.some((n) => (grid.indexOf(n) < view.frozen) !== (from < view.frozen))) return null;   // a block never straddles the frozen edge
+  const rest = grid.filter((n) => !block.includes(n));
+  const target = rest.indexOf(grid[to]!);
+  const next = [...rest.slice(0, target + (to > from ? 1 : 0)), ...block, ...rest.slice(target + (to > from ? 1 : 0))];
+  const queue = [...next];
+  const all = orderedNames(names, order).map((n) => (grid.includes(n) ? queue.shift()! : n));
+  const frozenNow = next.slice(0, view.frozen);
+  return { order: all, frozen: [...frozenNow, ...frozen.filter((n) => !frozenNow.includes(n))] };
+}

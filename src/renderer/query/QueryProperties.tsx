@@ -1,7 +1,7 @@
 // Feuille de propriétés de la requête et zone Valeurs supérieures, comme dans Access, limitées à ce que le dialecte dit :
 // Description, Afficher tous les champs (SELECT *), Valeurs distinctes (DISTINCT), Valeurs supérieures (TOP n [PERCENT]) ;
 // pour une analyse croisée, En-têtes des colonnes (PIVOT … IN, B4 R13) seulement.
-// Enregistrement unique (DISTINCTROW) et les autres propriétés d'Access n'ont pas d'équivalent : absentes.
+// Enregistrements uniques (DISTINCTROW), exclusif avec Valeurs distinctes ; les autres propriétés d'Access n'ont pas d'équivalent : absentes.
 // Une requête SQL direct (C6 R10) a la sienne : Description, Connexion, Renvoie des enregistrements, Délai d'attente ODBC.
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +55,7 @@ export function TopValuesDialog({ top, onClose }: { top: QbeDesign['top']; onClo
   );
 }
 
-export interface QueryProps { description: string; outputAll: boolean; distinct: boolean; top: QbeDesign['top'] | null; headings: string[] }
+export interface QueryProps { description: string; outputAll: boolean; distinct: boolean; distinctRow: boolean; top: QbeDesign['top'] | null; headings: string[] }
 
 /** The query's property sheet, on the right of the grid (F4, as in Access): what each kind has, among the properties the dialect
  *  supports. Description, the checks and the Ribbon's changes apply as they are made; Top and the column headings apply when left. */
@@ -106,6 +106,10 @@ export function QueryPropertiesPanel({ kind, ctx, description, props, disabled, 
         {selectLike && row('distinct', t('query.props.distinct'), (
           <input id={uid + 'distinct'} type="checkbox" data-testid="query-props-distinct" disabled={disabled} checked={props.distinct}
             onChange={(e) => onProps({ distinct: e.target.checked })} />
+        ))}
+        {selectLike && row('distinctRow', t('query.props.distinctRow'), (
+          <input id={uid + 'distinctRow'} type="checkbox" data-testid="query-props-distinctRow" disabled={disabled} checked={props.distinctRow}
+            onChange={(e) => onProps({ distinctRow: e.target.checked })} />
         ))}
         {selectLike && row('top', t('query.props.top'), (
           <>

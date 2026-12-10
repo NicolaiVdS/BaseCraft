@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accessColumns, changeType, columnWidthsText, defaultProps, isReservedName, isValidObjectName, parseColumnWidths, shownColumns, splitValueList, withRowSourceType, validateDesign, valueListRows, wizardColumns } from './field-types'
+import { accessColumns, changeType, columnWidthsText, defaultProps, isReservedName, isValidObjectName, parseColumnWidths, shownColumns, joinValueList, splitValueList, withRowSourceType, validateDesign, valueListRows, wizardColumns } from './field-types'
 import { clients, f, t } from './test-fixtures'
 
 describe('field-types', () => {
@@ -119,8 +119,22 @@ describe('Lookup tab (Access properties)', () => {
 
   it('a value list typed in « ; »: items trimmed, blank cells kept (columns stay aligned), a trailing « ; » ignored', () => {
     expect(splitValueList('Ouverte ; Fermée;')).toEqual(['Ouverte', 'Fermée'])
+    // items in quotes as Access writes them; a quote that closes no item is a character like the others, as before
+    expect(splitValueList('"a;b" ; "say ""x""";c;""')).toEqual(['a;b', 'say "x"', 'c'])
+    expect(splitValueList('"abc;def')).toEqual(['"abc', 'def'])
+    expect(splitValueList(`"Big" Bob;x;6" pipe;O'Brien`)).toEqual(['"Big" Bob', 'x', '6" pipe', `O'Brien`])
     expect(splitValueList('Code;Nom;1;;2;B')).toEqual(['Code', 'Nom', '1', '', '2', 'B'])
     expect(splitValueList(' ')).toEqual([])
+  })
+
+  it('an item between double quotes keeps its « ; », its spaces and its quotes (doubled); joinValueList writes what splitValueList reads back', () => {
+    expect(splitValueList('"a;b";c')).toEqual(['a;b', 'c'])
+    expect(splitValueList('"new";"old"')).toEqual(['new', 'old'])
+    expect(splitValueList(' "x ""y"" z" ; q ')).toEqual(['x "y" z', 'q'])
+    expect(splitValueList('a;"";b')).toEqual(['a', '', 'b'])
+    expect(splitValueList('"open')).toEqual(['"open'])   // never throws on a quote left open
+    expect(joinValueList(['a', 'b'])).toBe('a;b')
+    for (const items of [['a;b', 'c'], ['say "hi"', ' x ', ''], ['"q"', 'a;"b";c', 'z']]) expect(splitValueList(joinValueList(items)), JSON.stringify(items)).toEqual(items.at(-1) === '' ? items.slice(0, -1) : items)
   })
 
   it('changing Row Source Type keeps the Row Source text, the columns and unknown keys (Access)', () => {

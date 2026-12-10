@@ -193,7 +193,7 @@ test('closing the window with an invalid pending row asks; No keeps the window, 
     await closeWindow(app);
     await page.getByTestId('modal-btn-ok').click();
     // the window closes during the click (Playwright may report the page closed): `closed` is the check
-    await page.getByTestId('modal-btn-yes').click().catch(() => undefined);
+    await page.getByTestId('modal-btn-yes').click({ timeout: 3000 }).catch(() => undefined);
     await closed;
   } finally {
     await app.close().catch(() => undefined);
@@ -265,7 +265,7 @@ test('design change while datasheet open reloads columns', async () => {
   const { app, page } = await launchApp({ enterMovesDown: true, args: [await clientsBase('structure', 'Dupont')], env: FR });
   try {
     await openSheet(page);
-    const headers = page.getByTestId('datasheet').locator('th[role=columnheader]'); // Glide's accessible copy of the canvas
+    const headers = page.getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ }); // Glide's accessible copy of the canvas
     await expect(headers.nth(1)).toHaveText('Nom');
     await page.getByTestId('status-view-design').click();
     await page.getByTestId('design-row-1-name').fill('Client');
@@ -376,8 +376,8 @@ test('an open table cannot be renamed (5a98fa5, as Access): an invalid pending r
     await page.getByTestId('modal-btn-ok').click();
     await expect(page.getByTestId('datasheet-error')).toBeVisible();
     await page.getByTestId('nav-item-Clients').click({ button: 'right' });
-    await expect(page.getByTestId('nav-menu-rename')).toBeDisabled(); // an open object keeps its name
-    await page.keyboard.press('Escape');
+    await page.getByTestId('nav-menu-rename').click(); // an open object keeps its name
+    await page.getByTestId('modal-btn-ok').click();
     await expect(page.getByTestId('doc-tab-Clients')).toContainText('•');
     await expect(page.getByTestId('datasheet-error')).toBeVisible();
     await expect(page.getByTestId('modal')).toHaveCount(0);
@@ -486,8 +486,8 @@ test("another tool's keys: the delete question warns of SET NULL, refusals name 
     await page.getByTestId('modal-btn-ok').click();
     await page.getByTestId('nav-item-Clients').click({ button: 'right' });
     await page.getByTestId('nav-menu-rename').click();
-    await page.getByTestId('modal-input').fill('Ghost');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('nav-rename').fill('Ghost');
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('modal')).toContainText(fill(fr.dialog.op.danglingKey, { table: 'Orph', newName: 'Ghost' }));
     await page.getByTestId('modal-btn-ok').click();
 

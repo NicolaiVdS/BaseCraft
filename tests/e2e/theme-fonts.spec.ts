@@ -14,7 +14,7 @@ const etat: DesignDoc = { formatVersion: '1.0', recordSource: null, props: { Wid
   sections: [{ kind: 'reportHeader', height: 2000, props: {}, controls: [label('Tit', 100, '(Headings)'), label('Corps', 600, '(Body)')] }] };
 const cur = (page: Page) => page.locator('.doc:not([hidden])');
 const look = (page: Page, ctl: string) => cur(page).getByTestId(`ctl-${ctl}`).locator('.rz-text').evaluate((e) => { const s = getComputedStyle(e); return { f: s.fontFamily, c: s.color }; });
-const openGallery = async (page: Page) => { await page.getByTestId('ribbon-tab-design').click().catch(() => undefined); await page.getByTestId('cmd-themeFonts').click(); };
+const openGallery = async (page: Page) => { await page.getByTestId('ribbon-tab-reportDesign').click(); await page.getByTestId('cmd-themeFonts').click(); };
 
 test('Fonts gallery applies a pair to the object (colours untouched); Customize Fonts: keyboard, Save, OK, print sheet, relaunch', async () => {
   test.setTimeout(240000);
@@ -57,12 +57,13 @@ test('Fonts gallery applies a pair to the object (colours untouched); Customize 
     await r.page.keyboard.press('Control+z');
     await expect.poll(async () => (await look(r.page, 'Tit')).f).toBe(before.tit.f);
 
-    // Customize: only embedded families are offered; Headings = Caladea, named, saved as a user theme, OK
+    // Customize: the bundled families come first, then the computer's; Headings = Caladea, named, saved as a user theme, OK
     await openGallery(r.page);
     await r.page.getByTestId('fonts-customize').click();
-    const offered = await r.page.getByTestId('fonts-major').locator('option').allTextContents();
-    expect(offered).toEqual(['Liberation Sans', 'Liberation Serif', 'Liberation Mono', 'Carlito', 'Caladea', 'Inter']);
-    await r.page.getByTestId('fonts-major').selectOption('Caladea');
+    await r.page.getByTestId('fonts-major-toggle').click();
+    const offered = await r.page.getByTestId('fonts-major-list').locator('.cbx-opt').allTextContents();
+    expect(offered.slice(0, 6)).toEqual(['Liberation Sans', 'Liberation Serif', 'Liberation Mono', 'Carlito', 'Caladea', 'Inter']);   // the bundled ones come first, then the computer's
+    await r.page.getByTestId('fonts-major').fill('Caladea');
     await r.page.getByTestId('fonts-name').fill('Mes polices');
     await r.page.getByTestId('fonts-save').click();
     await expect.poll(() => r.page.evaluate(() => (window as unknown as { basecraft: { themes: { list(): Promise<{ name: string }[]> } } }).basecraft.themes.list().then((l) => l.map((t) => t.name)))).toEqual(['Mes polices']);

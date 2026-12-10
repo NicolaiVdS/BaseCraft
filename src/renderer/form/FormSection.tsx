@@ -10,6 +10,8 @@ import { twipsToPx } from '../designer/units';
 import { errorMessage } from '../shell/Modal';
 import { CheckBoxCtl } from './controls/CheckBoxCtl';
 import { ComboBoxCtl } from './controls/ComboBoxCtl';
+import { MultiComboCtl, MultiListCtl } from './controls/MultiValueCtl';
+import { isMultiValues } from '../../shared/multi-values';
 import { CommandButtonCtl } from './controls/CommandButtonCtl';
 import { ChartCtl } from './controls/ChartCtl';
 import { ImageCtl } from './controls/ImageCtl';
@@ -33,7 +35,8 @@ const BACK = PROPERTY_CATALOG.find((d) => d.name === 'BackColor')!;
 /** One control (and its attached labels), placed relative to `origin` (a container) or to the section. */
 function renderControl(c: ControlDef, x: RunCtx, tc: ThemeCtx, origin: ControlDef | null, z?: number, forId?: string): ReactNode {
   if (prop(c, 'Visible') === false) return null;
-  const style = { ...placed(c, origin, tc), ...conditionStyle(c, x.results), ...(z === undefined ? {} : { zIndex: z }) };
+  const base = placed(c, origin, tc);
+  const style = { ...base, ...conditionStyle(c, x.results, base), ...(z === undefined ? {} : { zIndex: z }) };
   const child = (k: ControlDef, o: ControlDef, id?: string) => renderControl(k, x, tc, o, undefined, id);
   const p = { c, x, style };
   let el: ReactNode;
@@ -47,8 +50,8 @@ function renderControl(c: ControlDef, x: RunCtx, tc: ThemeCtx, origin: ControlDe
     case 'image': el = <ImageCtl {...p} />; break;
     case 'line': case 'rectangle': case 'pageBreak': el = <ShapeCtl {...p} />; break;
     case 'tabControl': el = <TabCtl {...p} renderChild={child} />; break;
-    case 'comboBox': el = <ComboBoxCtl {...p} />; break;
-    case 'listBox': el = <ListBoxCtl {...p} />; break;
+    case 'comboBox': el = isMultiValues(c.props.MultiValues) ? <MultiComboCtl {...p} /> : <ComboBoxCtl {...p} />; break;
+    case 'listBox': el = isMultiValues(c.props.MultiValues) ? <MultiListCtl {...p} /> : <ListBoxCtl {...p} />; break;
     case 'subform': el = <SubformCtl {...p} />; break;
     case 'navigationControl': el = <NavigationCtl {...p} />; break;
     case 'chart': el = <ChartCtl {...p} />; break;

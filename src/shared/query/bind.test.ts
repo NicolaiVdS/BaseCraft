@@ -67,7 +67,6 @@ it.each([
   ['SELECT * FROM QCycle1', 'circular', 'QCycle1 → QCycle2 → QCycle1'], ['SELECT Nom, Count(*) FROM Clients', 'notGrouped', '[Nom]'],
   ['SELECT * FROM Clients WHERE Count(*) > 1', 'aggregateInWhere', ''], ['SELECT Sum(Max([Montant])) FROM Commandes', 'nestedAggregate', ''],
   ['SELECT a FROM T UNION SELECT a, b FROM T', 'unionArity', ''],
-  ['UPDATE Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client SET Nom = "x", Montant = 1', 'updateTarget', ''],
 ])('%s', (sql, code, detail) => expect(() => b(sql)).toThrow(expect.objectContaining({ code, ...(detail ? { detail } : {}) })));
 it('a scalar or In subquery returns exactly one column (Exists takes any)', () => {
   for (const sql of ['SELECT Nom, (SELECT * FROM Commandes) FROM Clients', 'SELECT Nom FROM Clients WHERE [N°] In (SELECT Client, Montant FROM Commandes)'])
@@ -245,6 +244,8 @@ describe('exprType', () => {
     ['-Montant, -Le, Left(h, 2), CCur(1), IIf(y, Montant, Null), IIf(y, Null, Le), Nz(Le, 0)', ['currency', 'dateTime', 'shortText', 'currency', 'currency', 'dateTime', 'dateTime']],
     // as the evaluator: + of two texts concatenates; date + date and number - date are dates
     ['"a" + "b", h + h, Null + "a", "1" + 1, 1 - Le, Le + Le', ['shortText', 'longText', 'shortText', 'number', 'dateTime', 'dateTime']],
+    // a Decimal (a literal or a Decimal field) beside a date makes a number, as the evaluator does
+    ['Le + 0.5, Le - 0.5, Le + d, d + Le, Le - d, Le + 1', ['number', 'number', 'number', 'number', 'number', 'dateTime']],
     ['Count(*), Min([Commandes].[N°]), Max(Le), StDev(Montant)', ['number', 'number', 'dateTime', 'number']],
     ['(SELECT Max(Montant) FROM Commandes), Exists (SELECT * FROM T), [p]', ['currency', 'yesNo', 'shortText']],
   ])('%s', (sql, expected) => expect(types(sql)).toEqual(expected));
@@ -384,12 +385,16 @@ describe('action queries', () => {
     ['INSERT INTO T SELECT Nom FROM Clients', 'unknownTarget', 'Nom'], // no field list: each output column names its field
     ['INSERT INTO T (a, b) SELECT Nom FROM Clients', 'insertArity', ''],
     ['UPDATE Clients SET Zz = 1', 'updateTarget', '[Zz]'],
-    ['UPDATE Q1 SET Nom = 1', 'updateTarget', '[Nom]'],
-    ['DELETE FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client', 'updateTarget', ''],
+    ['DELETE FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client', 'deleteTable', ''],   // the engine: specify the table (T.*)
     ['DELETE X.* FROM Clients', 'unknownTarget', 'X'],
-    ['DELETE FROM Q1', 'updateTarget', 'Q1'],
+    ['DELETE FROM QTotals WHERE Client = 1', 'notUpdatableQuery', 'QTotals'],
+    ['UPDATE Q1 SET Zz = 1', 'updateTarget', '[Zz]'],
     ['SELECT * INTO [a.b] FROM Clients', 'unknownTarget', 'a.b'],
   ])('%s', (sql, code, detail) => expect(bindErr(sql)).toEqual([code, detail]));
+  it('a saved query over one table is the target of an UPDATE and a DELETE (DAO)', () => {
+    expect(b('UPDATE Q1 SET Nom = 1')).toMatchObject({ keyTable: 'Clients', keyAlias: 'Q1' });
+    expect(b('DELETE FROM Q1')).toMatchObject({ keyTable: 'Clients', keyAlias: 'Q1' });
+  });
   it('targets and parameters', () => {
     expect(b('INSERT INTO T (b, a) SELECT [N°], Nom FROM Clients WHERE Ville = [V]')).toMatchObject({ keyTable: 'T', columns: [], updatable: false,
       params: [{ name: 'V', type: 'shortText' }] });
@@ -480,7 +485,7 @@ it('LocalVars in a query is refused', () => {
   expect(() => b('SELECT [MacroError]![Number] FROM Clients;')).toThrow(expect.objectContaining({ code: 'memberNotAllowed', detail: '[MacroError]![Number]' }));
 });
 
-describe('one source per query (C1 R10)', () => {
+describe('the source of a query (C1 R10, batch 20)', () => {
   // Clients and Commandes linked from source S1; Notes local; QLies a saved query over the links
   const notes = t('Notes', [f('N°', 'autoNumber'), f('Texte', 'shortText')]);
   const linked: QueryCatalog = {
@@ -489,7 +494,6 @@ describe('one source per query (C1 R10)', () => {
     sourceOf: (n) => (['Clients', 'Commandes'].some((x) => sameName(x, n)) ? 'S1' : LOCAL_SOURCE),
   };
   const bl = (sql: string) => bindQuery(parseSql(sql), linked);
-  const mixed = (sql: string, table?: string) => expect(() => bl(sql)).toThrow(table === undefined ? /\|mixedSources\|/ : `bc:queryBind|mixedSources|${table}`);
 
   it('one source: tagged with it', () => {
     expect(bl('SELECT Nom, Montant FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client').source).toBe('S1');
@@ -505,28 +509,30 @@ describe('one source per query (C1 R10)', () => {
     expect(bindQuery({ ...q, body: { ...(q.body as SelectQuery), from: [] } }, linked).source).toBe('local');
     expect(b('SELECT * FROM Clients').source).toBe('local'); // a catalog without sourceOf: every table is local
   });
+  const M = 'mixed:S1,local';
   it.each([
     'SELECT Notes.Texte, Clients.Nom FROM Notes, Clients',
     'SELECT Texte FROM Notes WHERE Texte IN (SELECT Nom FROM Clients)',
     'SELECT Texte FROM Notes INNER JOIN QLies ON Notes.Texte = QLies.Nom',
     'SELECT Texte FROM Notes UNION SELECT Nom FROM Clients',
-    'INSERT INTO Notes (Texte) SELECT Nom FROM Clients',
-    'SELECT Nom INTO Copie FROM Clients WHERE Nom IN (SELECT Texte FROM Notes)',
     'SELECT Texte, (SELECT Count(*) FROM Commandes) AS n FROM Notes',
     'SELECT Texte FROM Notes WHERE EXISTS (SELECT * FROM Clients WHERE Nom = Texte)',
     'SELECT * FROM (SELECT Nom FROM Clients) AS D, Notes',
+    'SELECT Nom INTO Copie FROM Clients WHERE Nom IN (SELECT Texte FROM Notes)',
     'UPDATE Notes SET Texte = "x" WHERE Texte IN (SELECT Nom FROM Clients)',
     'DELETE FROM Clients WHERE Nom IN (SELECT Texte FROM Notes)',
-    'INSERT INTO Clients (Nom) VALUES ((SELECT First(Texte) FROM Notes))',
     'TRANSFORM Count(*) SELECT Texte FROM Notes, Commandes GROUP BY Texte PIVOT Client',
-  ])('refused: %s', (sql) => mixed(sql)); // Review Focus 4
-  it('names the first table from another source', () => {
-    mixed('SELECT * FROM Notes, Clients', 'Clients');
-    mixed('SELECT * FROM Clients, Notes', 'Notes');
-    mixed('INSERT INTO Notes (Texte) SELECT Nom FROM Clients', 'Clients');
+  ])('several sources: %s', (sql) => expect(bl(sql).source).toBe(M));   // batch 20: Access runs these
+  it('a mixed result is read only, an action says where it writes', () => {
+    expect(bl('SELECT Notes.Texte, Clients.Nom FROM Notes, Clients').updatable).toBe(false);
+    expect(bl('INSERT INTO Notes (Texte) SELECT Nom FROM Clients')).toMatchObject({ source: 'S1', targetSource: 'local' });
+    expect(bl('INSERT INTO Clients (Nom) SELECT Texte FROM Notes')).toMatchObject({ source: 'local', targetSource: 'S1' });
+    expect(bl('INSERT INTO Clients (Nom) VALUES ((SELECT First(Texte) FROM Notes))')).toMatchObject({ source: 'local', targetSource: 'S1' });
+    expect(bl('INSERT INTO Clients (Nom) VALUES ("a")')).toMatchObject({ source: 'S1', targetSource: 'S1' });
+    expect(bl('UPDATE Notes SET Texte = "x" WHERE Texte IN (SELECT Nom FROM Clients)')).toMatchObject({ source: M, targetSource: 'local' });
   });
-  it('a Make-Table target is local: INTO over links is refused (PF4)', () => {
-    mixed('SELECT Nom INTO Copie FROM Clients', 'Copie');
+  it('a Make-Table target is local, the rows it reads come from where they are (PF4)', () => {
+    expect(bl('SELECT Nom INTO Copie FROM Clients')).toMatchObject({ source: 'S1', targetSource: 'local' });
     expect(bl('SELECT Texte INTO Copie FROM Notes').source).toBe('local');
   });
 });

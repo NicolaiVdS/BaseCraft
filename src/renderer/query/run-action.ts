@@ -1,4 +1,4 @@
-// Exécution d'une requête action, comme dans Access : les paramètres, le nombre de lignes à confirmer (Non par défaut), puis
+// Exécution d'une requête action, comme dans Access : les paramètres, le nombre de lignes à confirmer (Oui par défaut, comme Access), puis
 // l'exécution ; des lignes refusées font demander « Exécuter quand même ? », une table existante « La remplacer ? ».
 import type { QueryRef } from '../../shared/api';
 import type { CellInput } from '../../shared/coerce';
@@ -10,6 +10,7 @@ import { isActionDefinition, passThroughOf } from '../../shared/query/definition
 import { parseSql } from '../../shared/query/sql-parser';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
+import { macroFailText } from '../datasheet/record-messages';
 import { contentBlocked } from '../shell/Banners';
 import { bcErrorCode, type ModalApi, type ModalButton } from '../shell/Modal';
 import type { AppDispatch } from '../shell/nav-menu';
@@ -110,7 +111,7 @@ export async function runActionFlow(ref: QueryRef, deps: { modal: ModalApi; regi
   const { modal } = deps;
   const confirmActions = deps.confirmActions ?? (async () => (await api.app.getSettings()).confirmActionQueries);
   const ask = (messageKey: string, params: object): Promise<ModalButton> => deps.warnings === false ? Promise.resolve('yes')
-    : modal.confirm({ titleKey: 'query.action.title', messageKey, params, buttons: ['yes', 'no'], defaultButton: 'no' });
+    : modal.confirm({ titleKey: 'query.action.title', messageKey, params, buttons: ['yes', 'no'], defaultButton: 'yes' });
   const message = (messageKey: string, params: object = {}) => modal.confirm({ titleKey: 'query.action.title', messageKey, params, buttons: ['ok'] });
   try {
     const def = ref.kind === 'sql' ? null : (await api.objects.get('query', ref.name)).definition;
@@ -163,8 +164,9 @@ export async function runActionFlow(ref: QueryRef, deps: { modal: ModalApi; regi
       if (r.reason === 'rowErrors') {
         const e = r.errors[0]!;
         const unnamed = e.table === undefined && e.code === 'related' ? 'unnamed' : undefined;
-        const text = e.field === '' && e.code === 'validation' ? e.message ?? i18n.t('fieldError.tableRule', { table: e.table ?? '', context: 'short' }) // the table's rule
+        const text = e.field === '' && e.code === 'validation' ? (e.message ? macroFailText(e.number, e.message, i18n.t.bind(i18n)) : undefined) ?? i18n.t('fieldError.tableRule', { table: e.table ?? '', context: 'short' }) // the table's rule
           : e.field === '' && e.code === 'expressionError' ? i18n.t('fieldError.tableRuleError', { table: e.table ?? '' }) // … that cannot be computed
+          : e.field === '' && e.code === 'macroRunaway' ? i18n.t('fieldError.macroRunaway', { table: e.table ?? '' })
           : e.field === '' ? i18n.t('query.action.relatedRow', { table: e.table ?? '', context: unnamed }) // a delete refused
           : i18n.t('datasheet.fieldError', { field: e.field, message: e.message ?? (e.code === 'validation' ? i18n.t('query.action.validation')
             : i18n.t(`fieldError.${e.code}`, { table: e.table ?? '', context: unnamed })) });

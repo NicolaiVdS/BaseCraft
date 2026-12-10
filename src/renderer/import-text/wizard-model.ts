@@ -1,5 +1,5 @@
 // Logique pure de l'assistant d'import de fichier texte (étapes, coupures, correspondance des champs, vérifications).
-import { isValidObjectName, sameName, type TableDesign } from '../../shared/field-types';
+import { isValidObjectName, MAX_TABLE_FIELDS, sameName, type TableDesign } from '../../shared/field-types';
 import { sanitizeTableName, uniqueName, type ImportSpec, type PrimaryKeyChoice } from '../../shared/import-text';
 
 export type Step = 'source' | 'sheet' | 'format' | 'delimited' | 'fixed' | 'fields' | 'key' | 'finish';
@@ -80,5 +80,6 @@ export function mappingError(mapping: readonly (string | null)[]): string | null
 }
 
 export function keyError(spec: ImportSpec, pk: PrimaryKeyChoice): string | null {
+  if (spec.fields.filter((f) => !f.skip).length + (pk.kind === 'auto' ? 1 : 0) > MAX_TABLE_FIELDS) return 'designError.tooManyFields';
   return pk.kind === 'field' && !spec.fields.some((f) => !f.skip && f.name === pk.field) ? 'importText.error.pkField' : null;
 }

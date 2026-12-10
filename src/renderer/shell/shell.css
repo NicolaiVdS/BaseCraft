@@ -29,7 +29,7 @@ button:disabled { opacity: .45; }
 .iconbtn:hover:not(:disabled) { background: var(--hover); color: var(--bc-text); }
 .btn {
   height: 30px; min-width: 84px; padding: 0 var(--bc-space-3); border: 1px solid var(--bc-border); border-radius: var(--bc-radius);
-  background: var(--bc-surface); font-weight: 500;
+  background: var(--bc-surface); font-weight: 500; white-space: nowrap;   /* a label stays on one line: the row wraps, not the label */
 }
 .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--bc-text) 4%, var(--bc-surface)); }
 .btn-primary { background: var(--bc-accent); border-color: var(--bc-accent); color: var(--bc-accent-contrast); }
@@ -72,13 +72,13 @@ button:disabled { opacity: .45; }
 .rscroll-r { right: 1px; border-left: 1px solid var(--bc-border); border-radius: 0 var(--radius-card) var(--radius-card) 0; }
 .rgroup { position: relative; flex: none; display: flex; flex-direction: column; padding: 0 var(--bc-space-2); }
 .rgroup + .rgroup::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 6px; width: 1px; background: var(--grid-line); }
-.ritems { flex: 1; display: flex; align-items: flex-start; gap: 2px; }
+.ritems { flex: 1; display: flex; align-items: flex-start; gap: 4px; }
 .rlabel { font-size: 11px; line-height: 16px; color: var(--bc-text-muted); text-align: center; white-space: nowrap; }
 .rbtn-lg {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; max-width: 92px; height: 66px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 92px; height: 66px; min-width: max(56px, min-content); /* a long word widens the button instead of sticking out of it */
   padding: 6px 6px 4px; border-radius: var(--bc-radius); font-size: 12px; line-height: 1.2; text-align: center;
 }
-.rbtn-wide { max-width: 140px; text-wrap: balance; }
+.rbtn-wide { max-width: 168px; text-wrap: balance; }
 .rstack { display: flex; flex-direction: column; }
 .rbtn-sm { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: var(--bc-radius); font-size: 12px; white-space: nowrap; }
 .rgrid { display: grid; grid-template-rows: repeat(3, 22px); gap: 0 2px; }
@@ -129,6 +129,7 @@ button:disabled { opacity: .45; }
   display: flex; align-items: center; gap: var(--bc-space-2); min-height: 34px; padding: 4px 4px 4px var(--bc-space-3);
   border: 1px solid; border-radius: var(--radius-card); font-size: 12.5px;
 }
+.bs-content > .banners { padding: 0 0 var(--bc-space-3); }   /* the update question and notice on the File page */
 .banner-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .banner-warning { color: var(--bc-text); background: color-mix(in srgb, var(--bc-warning) 10%, var(--bc-surface)); border-color: color-mix(in srgb, var(--bc-warning) 35%, transparent); }
 .banner-warning > .ic { color: var(--bc-warning); }
@@ -165,9 +166,13 @@ button:disabled { opacity: .45; }
 .nitem { display: flex; align-items: center; gap: var(--bc-space-2); width: 100%; height: 28px; padding: 0 var(--bc-space-2) 0 26px; border-radius: var(--bc-radius); text-align: left; white-space: nowrap; }
 .nitem > span { overflow: hidden; text-overflow: ellipsis; }
 .nitem .ic { color: var(--bc-text-muted); }
+.nitem-rename input { flex: 1; min-width: 0; height: 24px; padding: 0 4px; border: 1px solid var(--bc-accent); border-radius: 3px; background: var(--bc-surface); outline: 0; }
 .nitem.is-hidden { opacity: 0.5; }
+.nitem.is-system .ic { opacity: 0.5; }   /* a system table: dimmed icon, as Access's MSys tables */
 .nitem:hover { background: var(--hover); }
-.nitem.is-selected { background: var(--hover); }
+/* selected: an accent tint and a bar on the left (the focus keeps its own outline), readable in light and dark */
+.nitem.is-selected { background: color-mix(in srgb, var(--bc-accent) 20%, transparent); box-shadow: inset 3px 0 0 var(--bc-accent); }
+.nitem.is-selected:hover { background: color-mix(in srgb, var(--bc-accent) 28%, transparent); }
 /* View By: details adds the dates and the description in columns, icon lays the items out as tiles */
 .nav[data-view='details'] .nitem { display: grid; grid-template-columns: 16px minmax(80px, 1.4fr) 9.5em 9.5em minmax(60px, 1fr); }
 .nitem-created, .nitem-modified, .nitem-desc { font-size: 11px; color: var(--bc-text-muted); }
@@ -205,7 +210,11 @@ button:disabled { opacity: .45; }
   position: fixed; z-index: 60; margin: 0; padding: 4px; list-style: none; overflow: auto; font-size: 12px;
   background: var(--bc-surface); color: var(--bc-text); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); box-shadow: var(--shadow-pop);
 }
-.cbx-opt { padding: 4px 8px; border-radius: 4px; white-space: nowrap; cursor: default; }
+.cbx-opt { padding: 4px 8px; border-radius: 4px; white-space: nowrap; cursor: default; display: flex; justify-content: space-between; gap: 1.5em; }
+.cbx-hint { opacity: 0.7; }
+.cbx-head { padding: 6px 8px 2px; font-size: 0.85em; font-weight: 600; color: var(--bc-text-muted); cursor: default; }
+/* the font lists draw each name in its own font: what is not on screen is not laid out (500 families open in a few tens of ms) */
+.cbx-own { content-visibility: auto; contain-intrinsic-size: auto 26px; }
 .cbx-opt.is-current { color: var(--bc-accent); font-weight: 600; } /* the stored value: weight too, not colour alone */
 .cbx-opt.is-active { background: var(--bc-accent); color: var(--bc-accent-contrast); }
 @media (forced-colors: active) { .cbx-opt.is-active { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
@@ -232,7 +241,35 @@ button:disabled { opacity: .45; }
 .doc-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--bc-space-2); padding: var(--bc-space-4); text-align: center; }
 
 /* Barre d'état */
-.status { flex: none; display: flex; align-items: center; gap: var(--bc-space-3); height: 30px; padding: 0 var(--bc-space-2) 0 var(--bc-space-4); font-size: 12px; color: var(--bc-text-muted); }
+.status { flex: none; flex-wrap: nowrap; overflow: hidden; display: flex; align-items: center; gap: var(--bc-space-3); height: 30px; padding: 0 var(--bc-space-2) 0 var(--bc-space-4); font-size: 12px; color: var(--bc-text-muted); }
+.export-jobs { display: flex; gap: var(--bc-space-3); flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; }
+.status > [data-testid="status-mode"], .status > [data-testid="status-message"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.status > .views { flex: none; }
+.export-job { display: flex; align-items: center; gap: var(--bc-space-2); min-width: 0; max-width: 100%; white-space: nowrap; }
+/* what gives way is the name (the sentence first, the file name last), then the bar, then the numbers and the time: never Cancel, which is the last and never shrinks */
+.export-job-name { display: flex; min-width: 0; max-width: 28em; overflow: hidden; }
+.export-job-file, .export-job-lead, .export-job-obj { white-space: pre; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* what gives way: the file name first, then the verb, the object last */
+.export-job-file { flex: 0 10000 auto; }
+.export-job-lead { flex: 0 100 auto; }
+.export-job-obj { flex: 0 1 auto; }
+.export-job-more { flex: none; white-space: pre; }
+.export-job-count { flex: none; }
+.export-job > * { flex: none; }
+.export-job > .export-job-name { flex: 0 1 auto; min-width: 0; }
+.export-job > progress { flex: 0 1 120px; min-width: 40px; }
+.export-job > .btn { margin-left: auto; }
+@media (max-width: 1150px) { .export-job > [data-testid="export-job-elapsed"] { display: none; } }
+@media (max-width: 780px) { .export-job > [data-testid="export-job-count"] { display: none; } }
+.export-job progress { width: 120px; height: 10px; }
+.export-job .btn { height: 22px; padding: 0 var(--bc-space-2); }
+/* The jobs that take the window (an export, a copy of the base, Compact, Split): a veil over everything but the status bar, transparent for the first 300 ms, then lightly shaded with the wait cursor */
+.job-veil { position: fixed; inset: 0 0 30px 0; z-index: 60; cursor: wait; }
+.job-veil.is-shaded { background: color-mix(in srgb, #000 14%, transparent); }
+.status.is-job { position: relative; z-index: 61; }
+.export-jobs.is-blink { animation: job-blink .5s ease-out 1; }
+@keyframes job-blink { 0%, 100% { background: transparent; } 40% { background: color-mix(in srgb, var(--bc-accent, #2563eb) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .export-jobs.is-blink { animation: none; outline: 2px solid var(--bc-accent, #2563eb); } }
 .views { margin-left: auto; display: flex; gap: 2px; }
 .views button { width: 30px; height: 24px; display: grid; place-items: center; border-radius: var(--bc-radius); }
 .views button:hover:not(:disabled) { background: var(--hover); color: var(--bc-text); }
@@ -256,7 +293,10 @@ button:disabled { opacity: .45; }
 .bs-panel { max-width: 720px; }
 .bs-panel h1 { margin: 0 0 var(--bc-space-4); font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
 .bs-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.bs-recent-item { display: flex; align-items: center; gap: var(--bc-space-3); width: 100%; padding: var(--bc-space-2) var(--bc-space-3); border-radius: var(--bc-radius); text-align: left; }
+.bs-recent-row { display: flex; align-items: center; gap: 2px; }
+.bs-recent-row .bs-recent-remove { flex: none; opacity: 0.55; }
+.bs-recent-row:hover .bs-recent-remove, .bs-recent-row .bs-recent-remove:focus-visible { opacity: 1; }
+.bs-recent-item { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--bc-space-3); width: 100%; padding: var(--bc-space-2) var(--bc-space-3); border-radius: var(--bc-radius); text-align: left; }
 .bs-recent-item:hover { background: var(--hover); }
 .bs-recent-item > .ic { width: 20px; height: 20px; color: var(--bc-accent); }
 .bs-recent-text { display: flex; flex-direction: column; min-width: 0; }
@@ -277,6 +317,7 @@ button:disabled { opacity: .45; }
 .bs-about-licenses { margin: var(--bc-space-3) 0 0; padding: 0; list-style: none; max-height: 260px; overflow: auto; font-size: 12px; }
 .bs-about-links .btn { display: inline-flex; align-items: center; gap: 6px; }
 .bs-options { display: flex; flex-direction: column; gap: var(--bc-space-4); }
+.bs-options-after { margin-top: var(--bc-space-4); }   /* two blocks one after the other: the gap the block's own rows have */
 .bs-options label { display: flex; flex-direction: column; gap: 6px; max-width: 320px; font-weight: 500; }
 /* Options (O1): the categories on the left, the chosen one on the right; one column when the window is narrow */
 .bs-optpage { max-width: 960px; }
@@ -321,7 +362,7 @@ button:disabled { opacity: .45; }
 .bs-rib-info { color: var(--bc-accent); flex: none; }
 .bs-rib select { width: 100%; }
 .bs-rib-list, .bs-rib-tree { overflow: auto; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); }
-.bs-rib-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 6px; text-align: left; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-rib-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; padding: 2px 6px; text-align: left; font-weight: 400; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }   /* a long label wraps (French and German at 125 %), it is never cut (i18n-08) */
 .bs-rib-row:hover { background: var(--hover); }
 .bs-rib-row:focus-visible { outline: 2px solid var(--bc-accent); outline-offset: -2px; }
 .bs-rib-row.is-active { background: var(--accent-soft); color: var(--bc-accent); }
@@ -332,7 +373,8 @@ button:disabled { opacity: .45; }
 .bs-rib-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-2); }
 .bs-optpanel .bs-rib-btns input[type="text"] { flex: 1 1 80px; width: 80px; }
 .bs-optpage:has(.bs-rib) { max-width: 1100px; }
-.bs-icon-row { display: flex; align-items: center; gap: var(--bc-space-2); }
+.bs-icon-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-2); }
+.bs-icon-row > .btn { white-space: nowrap; flex: none; }   /* a button's label stays whole, the row wraps (German « Symbol entfernen ») */
 .bs-icon-preview { width: 32px; height: 32px; object-fit: contain; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); }
 select {
   height: 32px; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius);
@@ -343,8 +385,9 @@ select:focus-visible { outline: none; border-color: var(--bc-accent); box-shadow
 
 /* Boîtes de dialogue */
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--bc-space-4); background: color-mix(in srgb, #000 32%, transparent); }
-.modal { width: min(440px, 100%); max-height: 100%; overflow-y: auto; padding: var(--bc-space-4) 20px; box-shadow: var(--shadow-pop); }
-.modal-title { margin: 0 0 var(--bc-space-2); font-size: 15px; font-weight: 650; }
+.modal { width: min(440px, 100%); max-height: 100%; overflow: hidden auto; padding: var(--bc-space-4) 20px; box-shadow: var(--shadow-pop); }
+/* only the body scrolls, and only up and down: the title and the button row stay in view (dialog-check.ts looks for a sideways scroll) */
+.modal-title { position: sticky; top: calc(-1 * var(--bc-space-4)); z-index: 2; margin: calc(-1 * var(--bc-space-4)) -20px var(--bc-space-2); padding: var(--bc-space-4) 20px 0; font-size: 15px; font-weight: 650; background: var(--bc-surface); }
 .modal-message { margin: 0 0 var(--bc-space-4); white-space: pre-wrap; overflow-wrap: anywhere; }
 .modal-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--bc-space-4); }
 .modal-field input:not([type="radio"], [type="checkbox"]) { height: 32px; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); outline: 0; }
@@ -353,9 +396,11 @@ select:focus-visible { outline: none; border-color: var(--bc-accent); box-shadow
 .modal-field input:is([type="radio"], [type="checkbox"]) { margin: 0; accent-color: var(--bc-accent); }
 /* radio or checkbox beside its label, not above it */
 .modal-field:has(> input:is([type="radio"], [type="checkbox"])), .modal-field label:has(> input:is([type="radio"], [type="checkbox"])) { flex-direction: row; display: inline-flex; align-items: center; gap: 6px; }
+select.modal-field { display: block; flex-direction: row; }   /* a select's text sits at the top when it inherits the column direction */
 fieldset.modal-field { min-inline-size: 0; margin-inline: 0; border: 0; padding: 0; }
 fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 .modal:has(.ltm-dialog) { width: min(760px, 100%); }
+.modal:has(.repair-dialog), .modal:has(.copy-dialog) { width: min(760px, 100%); }   /* the repair report and the copy of objects: long names and paths, a table */
 /* the table list scrolls, the buttons stay in view (an Access file can hold hundreds of tables) */
 .link-list { max-height: min(50vh, 420px); overflow-y: auto; }
 /* what is said of a table: right under its name, not between two tables */
@@ -390,7 +435,7 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
    dialog neither collapses to a strip nor jumps when the first item arrives. Plain questions and messages keep their size. */
 .dialog-list, .dialog-empty { min-height: min(180px, 30vh); }
 .dialog-empty { display: grid; place-items: center; margin: 0; padding: var(--bc-space-3); text-align: center; color: var(--bc-text-muted); }
-.modal-buttons { display: flex; justify-content: flex-end; gap: var(--bc-space-2); }
+.modal-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--bc-space-2); position: sticky; bottom: calc(-1 * var(--bc-space-4)); z-index: 2; margin: 0 -20px; padding: var(--bc-space-2) 20px var(--bc-space-4); background: var(--bc-surface); }
 
 /* Navigation Options (Access layout): two list boxes side by side, then Display options and Open objects with side by side */
 .modal:has(.navopt) { width: min(820px, 100%); }
@@ -434,12 +479,6 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 .status-flash { color: var(--bc-text); animation: status-flash 0.6s ease-out 2; }
 .status-flash:empty { animation: none; }
 @keyframes status-flash { from { background: color-mix(in srgb, var(--bc-warning) 35%, transparent); } to { background: transparent; } }
-
-/* RunningNotice: a query call that lasts, with Stop; above modals (Stop stays reachable), not blocking the documents */
-.running-notice {
-  position: fixed; z-index: 55; bottom: 36px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--bc-space-3);
-  padding: var(--bc-space-2) var(--bc-space-3); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); box-shadow: var(--shadow-pop);
-}
 
 /* DialogHost: a form opened in Dialog mode (R12), over the whole window; message boxes (z-index 50) stay above it */
 .form-dialog-backdrop { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: var(--bc-space-4); background: color-mix(in srgb, #000 32%, transparent); }
@@ -504,3 +543,41 @@ fieldset.modal-field > legend { padding: 0; margin-bottom: 6px; }
 .bs-optpanel .bs-keys { flex-direction: row; align-items: center; gap: 4px; }
 .bs-optpanel .bs-tip { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid var(--bc-accent); border-radius: 50%; color: var(--bc-accent); font-size: 10px; font-style: italic; cursor: help; }
 .bs-optpanel .bs-dbsec label.bs-check, .bs-optpanel .bs-dbsec label.bs-inline { display: flex; }
+
+/* KeyTips (Alt or F10): a small badge under the tab or command that the letter reaches */
+.keytip { position: fixed; z-index: 3000; transform: translateX(-50%); min-width: 16px; padding: 0 4px; border: 1px solid var(--bc-border); border-radius: 3px; background: var(--bc-surface); color: var(--bc-text); font: 600 11px/16px inherit; font-family: inherit; text-align: center; text-transform: uppercase; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+
+.bs-item[data-tip] { position: relative; }
+.bs-item[data-tip]::after { content: attr(data-tip); margin-left: auto; padding: 0 5px; border: 1px solid var(--bc-border); border-radius: 3px; background: var(--bc-surface); font: 600 11px/16px inherit; text-transform: uppercase; }
+
+input.bs-colorbtn[type="color"] { width: 40px; height: 28px; padding: 2px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); }
+
+/* File › Info (Access's « Informations » page) */
+.bs-info { max-width: 980px; }
+.bs-info-name { margin: 0; font-size: 22px; font-weight: 500; color: var(--bc-accent); overflow-wrap: anywhere; }
+.bs-info-dir { margin: 2px 0 var(--bc-space-3); overflow-wrap: anywhere; }
+.bs-info-buttons { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); }
+.bs-info-buttons .btn { display: inline-flex; align-items: center; gap: 6px; }
+.bs-info-copied { min-height: 1.4em; margin: var(--bc-space-2) 0 0; }
+.bs-info-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--bc-space-5); margin-top: var(--bc-space-3); }
+.bs-info-main { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: var(--bc-space-5); }
+.bs-info-facts { flex: 1 1 240px; min-width: 0; }
+.bs-info h2 { margin: 0 0 var(--bc-space-2); font-size: 15px; font-weight: 650; }
+.bs-info p { margin: 0 0 var(--bc-space-2); }
+.bs-info-card { display: flex; gap: var(--bc-space-4); padding: var(--bc-space-4); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); }
+.bs-info-card.is-blocked { border-color: var(--bc-warning, #b8860b); background: color-mix(in srgb, var(--bc-warning, #f0c040) 14%, var(--bc-surface)); }
+.bs-info-shield { flex: none; width: 32px; height: 32px; color: var(--bc-accent); }
+.bs-info-card.is-blocked .bs-info-shield { color: var(--bc-warning, #b8860b); }
+.bs-info-card > div { min-width: 0; }
+.bs-info-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-3); }
+.bs-info-link { padding: 0; color: var(--bc-accent); text-decoration: underline; text-align: left; }
+.bs-info-action { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--bc-space-4); }
+.bs-info-action > div { flex: 1 1 220px; min-width: 0; }
+.bs-info-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--bc-space-2); width: 150px; min-height: 90px; padding: var(--bc-space-3); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); text-align: center; font-weight: 500; }
+.bs-info-big .ic { width: 28px; height: 28px; color: var(--bc-accent); }
+.bs-info-big:hover:not(:disabled) { background: var(--hover); }
+.bs-info-big:disabled { opacity: .55; cursor: default; }
+.bs-info-facts dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--bc-space-4); margin: 0; }
+.bs-info-facts dl div { display: contents; }
+.bs-info-facts dt { color: var(--bc-text-muted); }
+.bs-info-facts dd { margin: 0; font-variant-numeric: tabular-nums; }

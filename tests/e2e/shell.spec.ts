@@ -148,23 +148,32 @@ test('navigation pane: search, open, modes, F11, rename, delete, new table', asy
     await page.keyboard.press('F11');
     await expect(page.getByTestId('nav-pane')).toBeVisible();
 
-    // an open object keeps its name (5a98fa5, as Access): Rename is greyed while its tab is open
+    // an open object keeps its name (5a98fa5), and Rename says why, as Access
     await page.getByTestId('nav-item-Clients').click({ button: 'right' });
-    await expect(page.getByTestId('nav-menu-rename')).toBeDisabled();
-    await page.keyboard.press('Escape');
+    await page.getByTestId('nav-menu-rename').click();
+    await expect(page.getByTestId('modal')).toContainText(fr.nav.renameOpen.replace('{{name}}', 'Clients'));
+    await page.getByTestId('modal-btn-ok').click();
     await page.getByTestId('doc-tab-close-Clients').click();
     await expect(page.getByTestId('doc-tab-Clients')).toHaveCount(0);
     await page.getByTestId('nav-item-Clients').click({ button: 'right' });
     await page.getByTestId('nav-menu-rename').click();
-    await page.getByTestId('modal-input').fill('Mauvais.nom');
+    await page.getByTestId('nav-rename').fill('Mauvais.nom');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('modal')).toContainText(fr.designError.nameInvalid);
     await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('modal-error')).toHaveText(fr.designError.nameInvalid);
-    await page.getByTestId('modal-input').fill('Contacts');
-    await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('nav-item-Contacts')).toBeVisible();
+    await page.getByTestId('nav-rename').fill('Contacts');   // still being edited
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('nav-item-Contacts')).toBeVisible({ timeout: 20_000 });   // a write: long on a busy disk
     await page.getByTestId('nav-item-Contacts').dblclick();
     await expect(page.getByTestId('doc-tab-Contacts')).toBeVisible();
 
+    // an open object is not deleted either (Access refuses; shell-06): close its tab first
+    await page.getByTestId('nav-item-Contacts').click({ button: 'right' });
+    await page.getByTestId('nav-menu-delete').click();
+    await page.getByTestId('modal-btn-ok').click();
+    await expect(page.getByTestId('nav-item-Contacts')).toBeVisible();
+    await page.getByTestId('doc-tab-close-Contacts').click();
+    await expect(page.getByTestId('doc-tab-Contacts')).toHaveCount(0);
     await page.getByTestId('nav-item-Contacts').click({ button: 'right' });
     await page.getByTestId('nav-menu-delete').click();
     await expect(page.getByTestId('modal')).toContainText('Contacts');

@@ -67,9 +67,9 @@ export type LinkTable = LinkFileInfo['tables'][number] & { readOnly?: boolean };
 /** The tables to tick, linked by `create` (true: links created). `server`: a server's texts (C4: skipped columns, no table, missing).
  *  C7 R17: `okKey` the OK button's label (« Importer »), `create` may answer `cancelled` (Stop: back to the list, no message), `busyNote`
  *  what shows while it runs (the import's progress and « Arrêter »). */
-export function LinkForm({ header, tables, create, onClose, server = false, okKey = 'link.ok', busyNote, missingKey = 'link.server.missingTables', skippedKey, allPicked = false, canSubmitEmpty = false, renamable = false, takenNames: firstTaken = [], reread }: {
+export function LinkForm({ header, tables, create, onClose, server = false, okKey = 'link.ok', busyNote, missingKey = 'link.server.missingTables', noTablesKey, skippedKey, allPicked = false, canSubmitEmpty = false, renamable = false, takenNames: firstTaken = [], reread }: {
   header: ReactNode; tables: LinkTable[]; create(names: string[], picks: LinkPick[]): Promise<LinkResult | { ok: false; reason: 'cancelled' }>; onClose(v: true | null): void;
-  server?: boolean; okKey?: string; busyNote?: ReactNode; missingKey?: string; skippedKey?: string; allPicked?: boolean; canSubmitEmpty?: boolean;
+  server?: boolean; okKey?: string; busyNote?: ReactNode; missingKey?: string; noTablesKey?: string; skippedKey?: string; allPicked?: boolean; canSubmitEmpty?: boolean;
   /** 0.9.1, file links: a table whose name is taken can be ticked and linked under another name, typed on its line (`takenNames`: the names the front-end uses). */
   renamable?: boolean; takenNames?: string[];
   /** After a refused create (a name taken meanwhile): the file's tables and the names used, read again so that the line says it. */
@@ -113,7 +113,7 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
   return (
     <form ref={ref} data-testid="link-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); void link(); }}>
       {header}
-      {tables.length === 0 ? <p className="dialog-empty">{t(server ? 'link.server.noTables' : 'link.noTables')}</p> : (
+      {tables.length === 0 ? <p className="dialog-empty">{t(noTablesKey ?? (server ? 'link.server.noTables' : 'link.noTables'))}</p> : (
         <fieldset className="modal-field">
           <legend>{t('link.tables')}</legend>
           <div className="link-list" data-testid="link-list">

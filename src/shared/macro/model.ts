@@ -1,5 +1,6 @@
 // Stored definition of a macro (`bc_objects`, kind 'macro'): checked when received over IPC and when read back. Pure module.
 // Invariant names are stored (action, argument, enum value, canonical expression); labels come from the i18n catalogues.
+import { FUNCTION_TABLE } from '../expr/catalog';
 import { parseCanonical } from '../expr/parser';
 import { withUserFunctions } from '../expr/user-functions';
 import { foldName, isValidObjectName, sameName } from '../field-types';
@@ -8,7 +9,7 @@ import { actionDef } from './catalog';
 
 export interface MacroDef { formatVersion: '1.0'; items: MacroItem[] }
 export type MacroItem =
-  | { k: 'action'; action: string /* invariant; may be unknown */; args: Record<string, string> }
+  | { k: 'action'; action: string /* invariant; may be unknown */; args: Record<string, string>; items?: MacroItem[] /* a data macro's block (ForEachRecord, LookUpRecord, EditRecord, CreateRecord): its statements */ }
   | { k: 'comment'; text: string }
   | { k: 'group'; name: string; items: MacroItem[] }
   | { k: 'if'; branches: { cond: string /* canonical */; items: MacroItem[] }[] /* ≥ 1: If, then Else If */; else?: MacroItem[] }
@@ -23,8 +24,11 @@ export type MacroIssue = { path: string /* 'items[2].branches[0].cond' */; code:
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const KINDS = new Set(['action', 'comment', 'group', 'if', 'submacro']);
 
+/** `Updated("Field")` is the one function a data macro has that no other expression does. Qualified names `[Table].[Field]`. */
+export const DATA_PARSE = { qualified: true, functions: { ...FUNCTION_TABLE, Updated: { min: 1, max: 1 } } } as const;
+
 function parses(text: string, python = true, data = false): boolean {
-  try { parseCanonical(text, data ? { qualified: true } : python ? { functions: withUserFunctions() } : undefined); return true; } catch { return false; }
+  try { parseCanonical(text, data ? DATA_PARSE : python ? { functions: withUserFunctions() } : undefined); return true; } catch { return false; }
 }
 
 /**
@@ -66,7 +70,7 @@ export function validateMacro(def: unknown, opts: { data?: boolean } = {}): Macr
       if (level === 0) { if (node.k === 'submacro') afterSubmacro = true; else if (afterSubmacro) add(p, 'submacroOrder'); }
       if (level >= MAX_MACRO_DEPTH && node.k !== 'action' && node.k !== 'comment') { add(p, 'tooDeep'); continue; }
       switch (node.k) {
-        case 'action': checkAction(node, p); break;
+        case 'action': checkAction(node, p); if (node.items !== undefined) sub(node.items, `${p}.items`); break;
         case 'comment': if (typeof node.text !== 'string') add(`${p}.text`, 'shape'); break;
         case 'group':
           if (typeof node.name !== 'string') add(`${p}.name`, 'shape');   // free text: any string, empty included

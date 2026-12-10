@@ -9,6 +9,7 @@ import { requestNewForm } from '../form/FormDesignView';
 import { i18n } from '../i18n';
 import { runSavedImport } from '../exchange/saved-import';
 import { importAccessTables } from '../links/AccessImportDialog';
+import { importObjects } from '../exchange/CopyObjectsDialog';
 import { linkTables } from '../links/LinkDialog';
 import { analyzePerformanceDialog } from '../database-tools/PerformanceDialog';
 import { databaseDocumenter } from '../database-tools/DocumenterDialog';
@@ -97,6 +98,8 @@ export function shellDesignCommands(env: DesignShellEnv): CommandHandlers {
     // C7: External Data › Import › PostgreSQL / SQL Server (R17): the tables copied into local tables
     importPostgreSql: async () => { if (await importServerTables(modal, 'postgresql')) dispatch({ type: 'listsChanged' }); },
     // E1: External Data › Import › Access: the tables and data of an Access file, then the import report
+    // External Data › Import › BaseCraft Database: tables, queries, forms, reports, macros and modules of another BaseCraft file
+    importBaseCraft: async () => { await importObjects({ modal, dispatch }); },
     importAccess: async () => { if (await importAccessTables(modal, undefined, closeDocuments)) dispatch({ type: 'listsChanged' }); },
     importSqlServer: async () => { if (await importServerTables(modal, 'sqlserver')) dispatch({ type: 'listsChanged' }); },
     // C4: External Data › Import › ODBC Database

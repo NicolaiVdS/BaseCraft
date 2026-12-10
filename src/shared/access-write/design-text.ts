@@ -6,6 +6,7 @@ import { readConditions, type FormatCondition } from '../design/format-condition
 import type { ControlDef, ControlKind, DesignDoc, SectionDef, SectionKind } from '../design/model';
 import { PROPERTY_CATALOG, defaultFor, descriptorFor, effectiveProp, type PropertyDescriptor, type PropertyTarget } from '../design/properties';
 import { quoteAccessText } from '../access-text';
+import { isMultiValues } from '../multi-values';
 import { FONT_ALIASES, resolveThemeFont } from '../fonts';
 import { DEFAULT_THEME, type Theme } from '../design/theme';
 import { EVENT_PROCEDURE, procedureName } from '../python/code-behind';
@@ -46,7 +47,7 @@ const SIGNATURE: Record<string, string> = {
   Open: 'Cancel As Integer', BeforeInsert: 'Cancel As Integer', BeforeUpdate: 'Cancel As Integer', Dirty: 'Cancel As Integer', Delete: 'Cancel As Integer',
   BeforeDelConfirm: 'Cancel As Integer, Response As Integer', AfterDelConfirm: 'Status As Integer', DblClick: 'Cancel As Integer', Exit: 'Cancel As Integer',
   NotInList: 'NewData As String, Response As Integer', KeyDown: 'KeyCode As Integer, Shift As Integer', NoData: 'Cancel As Integer',
-  Format: 'Cancel As Integer, FormatCount As Integer', Print: 'Cancel As Integer, PrintCount As Integer',
+  Error: 'DataErr As Integer, Response As Integer', Format: 'Cancel As Integer, FormatCount As Integer', Print: 'Cancel As Integer, PrintCount As Integer',
 };
 const short = (ev: string): string => ev.replace(/^On(?=[A-Z])/, '');
 
@@ -59,7 +60,9 @@ const ENUM: Record<string, (v: unknown) => number | undefined> = {
   BackStyle: indexOf(['transparent', 'normal']), SpecialEffect: indexOf(['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']),
   FontWeight: (v) => (v === 'bold' ? 700 : 400), TextAlign: indexOf(['general', 'left', 'center', 'right']), DefaultView: indexOf(['single', 'continuous', 'datasheet']),
   SizeMode: indexOf(['clip', 'stretch', '', 'zoom']), MinMaxButtons: indexOf(['none', 'min', 'max', 'both']), PictureAlignment: indexOf(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight', 'formCenter']),
-  ForceNewPage: indexOf(['none', 'before', 'after', 'beforeAndAfter']), HorizontalAnchor: indexOf(['left', 'right', 'both']), VerticalAnchor: indexOf(['top', 'bottom', 'both']),
+  ForceNewPage: indexOf(['none', 'before', 'after', 'beforeAndAfter']), NewRowOrCol: indexOf(['none', 'before', 'after', 'beforeAndAfter']), RunningSum: indexOf(['no', 'overGroup', 'overAll']),
+  PageHeader: indexOf(['allPages', 'notWithReportHeader', 'notWithReportFooter', 'notWithBoth']), PageFooter: indexOf(['allPages', 'notWithReportHeader', 'notWithReportFooter', 'notWithBoth']),
+  GrpKeepTogether: indexOf(['perColumn', 'perPage']), HorizontalAnchor: indexOf(['left', 'right', 'both']), VerticalAnchor: indexOf(['top', 'bottom', 'both']),
   ShowDatePicker: indexOf(['never', 'forDates']), DecimalPlaces: (v) => (v === 'auto' ? 255 : Number.isInteger(Number(v)) ? Number(v) : undefined),
   Shape: (v) => (v === 'rectangle' ? 0 : 1), TextFormat: (v) => (v === 'rich' ? 1 : v === 'plain' ? 0 : undefined),
   ScrollBars: indexOf(['neither', 'horizontal', 'vertical', 'both']), EnterKeyBehavior: indexOf(['default', 'newLine']),
@@ -130,7 +133,7 @@ class Writer {
     const objectKind = this.c.kind;
     for (const d of PROPERTY_CATALOG) {
       if ((REFUSED['*']!.includes(d.name) || REFUSED[target]?.includes(d.name)) && Object.hasOwn(props, d.name) && props[d.name] !== undefined && d.appliesTo.includes(target)) this.report({ code: 'designPropertyNotCarried', object: this.c.name, part: d.name, reason: d.name === 'TabIndex' ? 'tabOrder' : 'notHere' });
-      if (REFUSED['*']!.includes(d.name) || REFUSED[target]?.includes(d.name) || !d.appliesTo.includes(target) || (d.objects && !d.objects.includes(objectKind)) || SKIPPED.has(d.name) || d.editor === 'chart') continue;
+      if (REFUSED['*']!.includes(d.name) || REFUSED[target]?.includes(d.name) || !d.appliesTo.includes(target) || (d.objects && !d.objects.includes(objectKind)) || SKIPPED.has(d.name) || d.editor === 'chart' || d.editor === 'multiValues') continue;
       if (descriptorFor(d.name, target) !== d) continue;   // BorderStyle has two descriptors: the one of this target
       if (d.editor === 'event') { this.event(d.name as EventName, props[d.name], owner, who, out); continue; }
       const own = Object.hasOwn(props, d.name) && props[d.name] !== undefined;
@@ -168,7 +171,7 @@ class Writer {
       case 'twips': case 'number': if (typeof v === 'number' && Number.isFinite(v)) out.push([n, String(Math.round(v))]); return;
       case 'color': { const c = this.color(v); if (c !== undefined) out.push([n, String(c)]); return; }
       case 'enum': this.report({ code: 'designPropertyNotCarried', object: this.c.name, part: n, reason: 'unmapped' }); return;   // an enumeration without a table: not known to Access
-      case 'picture': case 'recordSource': case 'chart': case 'textList': case 'event': return;
+      case 'picture': case 'recordSource': case 'chart': case 'multiValues': case 'textList': case 'event': return;
       case 'expression': case 'criteria': if (typeof v === 'string' && v !== '') out.push([n, str(v)]); return;
       default: if (typeof v === 'string') out.push([n, str(v)]); else if (typeof v === 'number') out.push([n, String(v)]);
     }
@@ -227,6 +230,7 @@ function control(w: Writer, k: ControlDef, depth: number, out: string[]): void {
   const fc = readConditions(props.FormatConditions);
   if (fc.length && (k.kind === 'textBox' || k.kind === 'comboBox')) w.conditions.push({ control: k.name, rules: fc });
   else if (fc.length) w.report({ code: 'designPropertyNotCarried', object: w.c.name, part: 'FormatConditions', reason: 'notHere' });
+  if (isMultiValues(props.MultiValues)) w.report({ code: 'multiValuesNotCarried', object: w.c.name, part: k.name, reason: props.MultiValues.table });   // Access gets an unbound combo box: its values stay in their table
   if (props.Picture && k.kind !== 'image') w.report({ code: 'designPropertyNotCarried', object: w.c.name, part: 'Picture', reason: 'notHere' });
   out.push(`${pad(depth * 4)}Begin ${type}`);
   emit(out, depth + 1, p);
@@ -235,12 +239,16 @@ function control(w: Writer, k: ControlDef, depth: number, out: string[]): void {
   else if (k.kind === 'image' && props.Picture) w.report({ code: 'controlNotCarried', object: w.c.name, part: k.name, reason: 'picture' });
   if (k.kind === 'tabControl') {
     const pages = Array.isArray(props.Pages) ? props.Pages.map(String) : [];
+    const look = Array.isArray(props.PageProps) ? props.PageProps as Record<string, unknown>[] : [];
     const lost = (k.children ?? []).filter((x) => (Number(x.props.PageIndex) || 0) >= pages.length);
     for (const c of lost) w.report({ code: 'controlNotCarried', object: w.c.name, part: c.name, reason: 'tabPage' });
     if (pages.length) {
       out.push(`${pad((depth + 1) * 4)}Begin`);
       pages.forEach((cap, i) => {
-        out.push(`${pad((depth + 2) * 4)}Begin Page`, `${pad((depth + 3) * 4)}Caption =${str(cap)}`, `${pad((depth + 3) * 4)}Name =${str(`${k.name}_Page${i + 1}`)}`);
+        out.push(`${pad((depth + 2) * 4)}Begin Page`, `${pad((depth + 3) * 4)}Caption =${str(cap)}`, `${pad((depth + 3) * 4)}Name =${str(typeof look[i]?.Name === 'string' ? look[i]!.Name as string : `${k.name}_Page${i + 1}`)}`);
+        if (look[i]?.Visible === false) out.push(`${pad((depth + 3) * 4)}Visible =0`);
+        if (look[i]?.Enabled === false) out.push(`${pad((depth + 3) * 4)}Enabled =0`);
+        for (const key of ['ControlTipText', 'StatusBarText']) if (typeof look[i]?.[key] === 'string' && look[i]![key]) out.push(`${pad((depth + 3) * 4)}${key} =${str(look[i]![key] as string)}`);
         const body: string[] = [];
         for (const c of (k.children ?? []).filter((x) => (Number(x.props.PageIndex) || 0) === i)) control(w, c, depth + 4, body);
         if (body.length) out.push(`${pad((depth + 3) * 4)}Begin`, ...body, `${pad((depth + 3) * 4)}End`);

@@ -63,3 +63,12 @@ describe('Format tab boxes', () => {
     expect(objectText(state({ kind: 'controls', names: ['Inconnu'] }), label as never, t)).toBe('');
   });
 });
+
+import { formatExample } from './format-boxes';
+describe('format examples', () => {
+  it('a named format shows what it makes of a sample', () => {
+    expect(formatExample('fixed', 'en-US', 'en')).toBe('3456.79');
+    expect(formatExample('standard', 'fr-FR', 'fr')).toMatch(/^3\s?456,79$/);
+    expect(formatExample('percent', 'en-US', 'en')).toBe('123.45%');
+  });
+});

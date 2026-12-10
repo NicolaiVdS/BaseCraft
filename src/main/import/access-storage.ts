@@ -3,6 +3,7 @@
 // Name, Lv = the bytes). Format notes: docs/analyse-access/form-blobs.md. The bytes come from a file of unknown origin: the
 // table is indexed once, and the number of objects taken from a folder is capped.
 import type MDBReader from 'mdb-reader';
+import { noteUnread } from '../links/access-guard';
 
 type Row = Record<string, unknown>; // columns Id, ParentId, Name, Lv
 
@@ -23,7 +24,7 @@ const MAX_OBJECTS = 32768;
 /** The storage of an Access file, or null when it has none (no table, no root). */
 export function readStorage(r: MDBReader): Storage | null {
   let rows: Row[];
-  try { rows = r.getTable('MSysAccessStorage').getData({ columns: ['Id', 'ParentId', 'Name', 'Lv'] }); } catch { return null; }
+  try { rows = r.getTable('MSysAccessStorage').getData({ columns: ['Id', 'ParentId', 'Name', 'Lv'] }); } catch (e) { noteUnread(e, 'MSysAccessStorage'); return null; }
   const root = rows.find((x) => x.Name === ROOT);
   if (!root) return null;
   // one lookup per (parent, name); the first row of a pair wins, a folder is never its own child

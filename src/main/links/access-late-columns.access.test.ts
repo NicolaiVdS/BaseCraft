@@ -10,7 +10,7 @@ import { openAccess } from './access';
 const installed = process.platform === 'win32' && process.env.BASECRAFT_ACCESS_TESTS === '1' && spawnSync('reg', ['query', 'HKCR\\DAO.DBEngine.120'], { stdio: 'ignore' }).status === 0;
 const tmp = fs.mkdtempSync(join(os.tmpdir(), 'bclate-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const text = (v: unknown) => (v === null ? null : String(v).toLowerCase());
+const text = (v: unknown) => (v === null ? null : String(v).toLowerCase().replace(/[{}]/g, '')); // a Replication ID is spelled {UPPER CASE} as Access shows it
 
 describe.skipIf(!installed)('columns added after rows were written (BASECRAFT_ACCESS_TESTS=1)', () => {
   it.each([['.accdb', 128], ['.mdb', 64]])('%s: the values the engine reads', (ext, version) => {

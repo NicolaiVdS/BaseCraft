@@ -1,24 +1,53 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { DESIGNER_MODULES } from './designer-modules';
 
-/** Every .ts/.tsx of the renderer but tests, src/renderer/design/** and the designers themselves (forward slashes). */
-function renderFiles(dir = 'src/renderer'): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const p = `${dir}/${e.name}`;
-    if (e.isDirectory()) return p === 'src/renderer/design' ? [] : renderFiles(p);
-    return /\.tsx?$/.test(e.name) && !/\.test\.ts$/.test(e.name) && !DESIGNER_MODULES.includes(p) ? [p] : [];
-  });
+// The designers' modules (B5): what src/renderer/design/entry.ts reaches and run code (the renderer's main.tsx, the browser's entry) does
+// not reach without going through it. Read from the imports, so there is no list to keep. A run view that imports a designer pulls that
+// designer and everything only it uses into the run set: the count falls below DESIGNER_COUNT (lower it when designer code is deleted).
+const DESIGNER_COUNT = 175;
+const ENTRY = 'src/renderer/design/entry.ts';
+
+/** `import … from 'x'`, `export … from 'x'`, `import 'x'` and `import('x')`; `import type` / `export type` are erased at build. */
+const STATEMENT = /(?:^|[\n;])\s*(?:import|export)\s+(type\s+)?(?:[\w*${}\s,]+?\s+from\s+)?['"]([^'"\n]+)['"]|\bimport\(\s*['"]([^'"\n]+)['"]\s*\)/g;
+
+function resolve(from: string, spec: string): string | null {
+  if (!spec.startsWith('.')) return null;
+  const base = join(dirname(from), spec).replace(/\\/g, '/');
+  return [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find((p) => existsSync(p)) ?? null;
 }
-/** `import type` statements are erased at build: they pull nothing in. */
-const withoutTypeImports = (code: string) => code.replace(/^\s*import\s+type\b[\s\S]*?from\s*['"][^'"]*['"];?/gm, '');
+function importsOf(file: string): string[] {
+  const out = new Set<string>();
+  for (const m of readFileSync(file, 'utf8').matchAll(STATEMENT)) {
+    const spec = m[1] ? undefined : m[2] ?? m[3];
+    const r = spec && resolve(file, spec);
+    if (r) out.add(r);
+  }
+  return [...out];
+}
+/** Every file `roots` load, never entering `skip`. */
+function reach(roots: string[], skip = ''): Set<string> {
+  const seen = new Set<string>();
+  const walk = (f: string): void => { if (f !== skip && !seen.has(f)) { seen.add(f); importsOf(f).forEach(walk); } };
+  roots.forEach(walk);
+  return seen;
+}
 
-it('every designer module exists', () => { for (const m of DESIGNER_MODULES) expect(existsSync(m), m).toBe(true); });
-it('only designers and design/ import a designer', () => {   // a run view cannot pull one in unnoticed
-  const stems = DESIGNER_MODULES.filter((m) => !m.endsWith('design/entry.ts')).map((m) => basename(m).replace(/\.tsx?$/, ''));
-  const IMPORT = new RegExp(`(from|import)\\s*\\(?\\s*['"][^'"]*/(${stems.join('|')})['"]`);
-  expect(withoutTypeImports("import type {\n  X,\n} from '../form/FormDesignView';\nimport { y } from './a';")).not.toMatch(IMPORT);
-  for (const s of ["import { y } from '../query/SqlView';", "import '../form/FormDesignView';", "await import('./EditListDialog')"]) expect(s).toMatch(IMPORT);
-  for (const f of renderFiles()) expect(withoutTypeImports(readFileSync(f, 'utf8')), f).not.toMatch(IMPORT);
+const run = reach(['src/renderer/main.tsx', 'src/web/entry.ts'], ENTRY);
+const designers = [...reach([ENTRY])].filter((f) => !run.has(f));
+
+it('the import reader sees what a bundler does', () => {
+  expect(importsOf(ENTRY)).toContain('src/renderer/form/FormDesignView.tsx');                     // import { … } from
+  expect(importsOf(ENTRY)).toContain('src/renderer/python/module-menu.ts');                       // import '…'
+  expect(importsOf('src/renderer/design/hooks.ts')).not.toContain('src/renderer/form/FormDesignView.tsx');
+  expect(run.has('src/renderer/datasheet/DatasheetView.tsx')).toBe(true);
+});
+it('the designers are the modules only design/entry.ts reaches: run code never loads them', () => {
+  for (const f of ['form/FormDesignView.tsx', 'report/design/ReportDesignView.tsx', 'query/QueryDesignView.tsx', 'macro/MacroDesignView.tsx',
+    'table-design/TableDesignView.tsx', 'python/ModuleEditorView.tsx', 'relations/RelationsView.tsx', 'designer/Designer.tsx', 'macro/ConvertMacrosDialog.tsx']) {
+    expect(designers, f).toContain(`src/renderer/${f}`);
+    expect(run.has(`src/renderer/${f}`), f).toBe(false);
+  }
+  expect(designers).toContain('src/shared/macro/to-python.ts');
+  expect(designers.length, 'a designer module is now reached by run code').toBeGreaterThanOrEqual(DESIGNER_COUNT);
 });

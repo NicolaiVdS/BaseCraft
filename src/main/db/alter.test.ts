@@ -84,7 +84,8 @@ describe('alterTable (brief)', () => {
   it('reports lossy conversion and changes nothing', async () => {
     const all = snapshot();
     const before = [tableDesign(db, 'T'), rowsOf(db, 'T')];
-    expect(await alter([...withoutCode, f('Code', 'number', { numberSize: 'double' })], same(baseNames))).toEqual({ ok: false, reason: 'lossy', lossyRows: 1 });
+    expect(await alter([...withoutCode, f('Code', 'number', { numberSize: 'double' })], same(baseNames)))
+      .toEqual({ ok: false, reason: 'lossy', lossyRows: 1, samples: [{ row: 2, field: 'Code', from: 'abc', to: null, why: 'unreadable' }] });
     expect([tableDesign(db, 'T'), rowsOf(db, 'T')]).toEqual(before);
     expect(snapshot()).toEqual(all); // extra: no temporary table left, metadata untouched
   });
@@ -196,8 +197,9 @@ describe('alterTable (guards and edge cases)', () => {
     db.exec(`DELETE FROM "T" WHERE "Code" = 'abc'`);
     await alter([...withoutCode, f('Code', 'number', { numberSize: 'double' })], same(baseNames));
     const toLong = [...withoutCode, f('Code', 'number')];
-    expect(await alter(toLong, same(baseNames))).toEqual({ ok: false, reason: 'lossy', lossyRows: 1 });
-    expect(await alter(toLong, same(baseNames), true)).toEqual({ ok: true });
+    expect(await alter(toLong, same(baseNames)))
+      .toEqual({ ok: false, reason: 'lossy', lossyRows: 1, samples: [{ row: 1, field: 'Code', from: '12,5', to: '12', why: 'rounded' }] }); // 12.5 rounds to the even 12, as Access
+    expect(await alter(toLong, same(baseNames), true)).toMatchObject({ ok: true, convertErrors: { rows: 1 } });
     expect(rowsOf(db, 'T').map((r) => r.Code)).toEqual([12, 7]);
   });
 
@@ -229,9 +231,12 @@ describe('alterTable (guards and edge cases)', () => {
       .toEqual({ 'N°': 'N°', Nom: 'Nom', Commune: 'Ville', Code: undefined });
   });
 
-  it('a BLOB written by raw SQL is never turned into text silently', async () => {
+  it('a BLOB written by raw SQL stays as it is in a column that keeps its type, and is never turned into text silently', async () => {
     db.exec(`UPDATE "T" SET "Ville" = x'0102' WHERE "N°" = 2`);
-    expect(await alter(baseFields, same(baseNames))).toEqual({ ok: false, reason: 'lossy', lossyRows: 1 });
+    expect(await alter(baseFields, same(baseNames))).toEqual({ ok: true }); // the column is copied as it is
+    expect(db.prepare('SELECT hex("Ville") AS h FROM "T" WHERE "N°" = 2').get()).toEqual({ h: '0102' });
+    const toLong = [...withoutCode.slice(0, 2), f('Ville', 'longText'), f('Code', 'shortText')];
+    expect(await alter(toLong, same(baseNames))).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 1 }); // another type: asked
   });
 
   it('refuses to run inside an open transaction and leaves it open', async () => {
@@ -249,11 +254,11 @@ describe('alterTable (guards and edge cases)', () => {
     expect(await alter([f('N°', 'number'), f('Nom', 'shortText'), f('Ville', 'shortText', { primaryKey: true }), f('Code', 'shortText')], same(baseNames), true))
       .toEqual({ ok: false, reason: 'required', field: 'Ville', rows: 2 }));
 
-  it('failed yesNo conversions fall back to 0, never to null', async () => {
+  it('text to Yes/No: a number other than 0 is Yes, what is no number is No, never null', async () => {
     const fields = [...withoutCode, f('Code', 'yesNo')];
-    expect(await alter(fields, same(baseNames))).toEqual({ ok: false, reason: 'lossy', lossyRows: 3 });
-    expect(await alter(fields, same(baseNames), true)).toEqual({ ok: true });
-    expect(rowsOf(db, 'T').map((r) => r.Code)).toEqual([0, 0, 0]);
+    expect(await alter(fields, same(baseNames))).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 3 });
+    expect(await alter(fields, same(baseNames), true)).toMatchObject({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Code)).toEqual([1, 0, 1]);
   });
 });
 
@@ -267,7 +272,7 @@ describe('alterTable (fix round 1: R16, R17, R18)', () => {
     db.exec(`UPDATE "T" SET "Code" = NULL WHERE "Code" = 'abc'`);
     const steps: [FieldDef[], unknown[]][] = [
       [dbl, [12.5, null, 7]], [baseFields, ['12,5', null, '7']], [dbl, [12.5, null, 7]],
-      [dec, ['12.50', null, '7.00']], [baseFields, ['12,50', null, '7,00']], [dec, ['12.50', null, '7.00']],
+      [dec, ['12.50', null, '7.00']], [baseFields, ['12,5', null, '7']], [dec, ['12.50', null, '7.00']], // a Decimal as text has no trailing zero, as Access
     ];
     for (const [fields, expected] of steps) {
       expect(await alterTable(db, 'T', t('T', fields), same(baseNames), { allowDataLoss: false, info: de })).toEqual({ ok: true });
@@ -279,23 +284,22 @@ describe('alterTable (fix round 1: R16, R17, R18)', () => {
     db.exec(`DELETE FROM "T" WHERE "Code" = 'abc'`);
     await alterTable(db, 'T', t('T', dbl), same(baseNames), { allowDataLoss: false, info: de });
     const short = [...withoutCode, f('Code', 'shortText', { size: 3 })];
-    expect(await alterTable(db, 'T', t('T', short), same(baseNames), { allowDataLoss: false, info: de })).toEqual({ ok: false, reason: 'lossy', lossyRows: 1 });
-    expect(await alterTable(db, 'T', t('T', short), same(baseNames), { allowDataLoss: true, info: de })).toEqual({ ok: true });
+    expect(await alterTable(db, 'T', t('T', short), same(baseNames), { allowDataLoss: false, info: de })).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 1 });
+    expect(await alterTable(db, 'T', t('T', short), same(baseNames), { allowDataLoss: true, info: de })).toMatchObject({ ok: true });
     expect(codes()).toEqual(['12,', '7']);
   });
 
-  it('de-DE: text read one way by the locale and another canonically is ambiguous, hence lossy (R16b)', async () => {
+  it('de-DE: a text is read by the region, as Access: 1.234 is 1234 (R16b)', async () => {
     db.exec(`UPDATE "T" SET "Code" = '1.234' WHERE "N°" = 2`);
-    const run = (allowDataLoss: boolean) => alterTable(db, 'T', t('T', dbl), same(baseNames), { allowDataLoss, info: de });
-    expect(await run(false)).toEqual({ ok: false, reason: 'lossy', lossyRows: 1 });
-    expect(await run(true)).toEqual({ ok: true });
+    expect(await alterTable(db, 'T', t('T', dbl), same(baseNames), { allowDataLoss: false, info: de })).toEqual({ ok: true });
     expect(codes()).toEqual([12.5, 1234, 7]);
   });
 
-  it('fr-FR: 1.5 reads the same both ways, not ambiguous (R16b)', async () => {
+  it('fr-FR: 1.5 is no number in French: emptied after the question, as the Access engine does (measured)', async () => {
     db.exec(`UPDATE "T" SET "Code" = '1.5' WHERE "N°" = 2`);
-    expect(await alter(dbl, same(baseNames))).toEqual({ ok: true });
-    expect(codes()).toEqual([12.5, 1.5, 7]);
+    expect(await alter(dbl, same(baseNames))).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 1 });
+    expect(await alter(dbl, same(baseNames), true)).toMatchObject({ ok: true });
+    expect(codes()).toEqual([12.5, null, 7]);
   });
 
   it.each([
@@ -317,14 +321,13 @@ describe('alterTable (fix round 1: R16, R17, R18)', () => {
     expect(await alter(fields, same(baseNames))).toEqual({ ok: true });
   });
 
-  it('text a rebuild would trim or empty is a loss, even in a field the user did not touch (R17b)', async () => {
+  it('text of a field the user did not touch is copied as it is: never trimmed, never emptied (R17b)', async () => {
     db.exec(`UPDATE "T" SET "Ville" = '  padded  ' WHERE "N°" = 2`);
     db.exec(`UPDATE "T" SET "Ville" = '' WHERE "N°" = 3`);
     const fields = [f('N°', 'autoNumber'), f('Client', 'shortText'), f('Ville', 'shortText'), f('Code', 'shortText')];
     const mapping = [...same(['N°']), { name: 'Client', sourceName: 'Nom' }, ...same(['Ville', 'Code'])];
-    expect(await alter(fields, mapping)).toEqual({ ok: false, reason: 'lossy', lossyRows: 2 });
-    expect(await alter(fields, mapping, true)).toEqual({ ok: true });
-    expect(rowsOf(db, 'T').map((r) => r.Ville)).toEqual(['Lyon', 'padded', null]);
+    expect(await alter(fields, mapping)).toEqual({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Ville)).toEqual(['Lyon', '  padded  ', '']);
   });
 
   it('a field named like the rowid is a design error, nothing touched (R18)', async () => {
@@ -345,5 +348,109 @@ describe('alterTable (fix round 1: R16, R17, R18)', () => {
     expect(snapshot()).toEqual(before);
     expect(db.isTransaction).toBe(false);
     expect(fkOn(db)).toBe(1);
+  });
+});
+
+describe('alterTable (change of type, as Access)', () => {
+  const dateField = f('Quand', 'dateTime');
+  const withDates = async () => {
+    await alter([...baseFields, dateField], [...same(baseNames), { name: 'Quand', sourceName: null }]);
+    db.exec(`UPDATE "T" SET "Quand" = '2024-05-06 00:00:00' WHERE "N°" = 1`);
+    db.exec(`UPDATE "T" SET "Quand" = '2024-05-07 13:00:00' WHERE "N°" = 2`);
+  };
+  const names = [...baseNames, 'Quand'];
+
+  it('a date becomes its number of days, and text by the general format of the region (M3)', async () => {
+    await withDates();
+    const num = [...baseFields, f('Quand', 'number', { numberSize: 'double' })];
+    expect(await alter(num, same(names))).toEqual({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Quand)).toEqual([45418, 45419.541666666664, null]);
+    await alter([...baseFields, dateField], same(names));
+    expect(rowsOf(db, 'T').map((r) => r.Quand)).toEqual(['2024-05-06 00:00:00', '2024-05-07 13:00:00', null]);
+    expect(await alter([...baseFields, f('Quand', 'shortText')], same(names))).toEqual({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Quand)).toEqual(['06/05/2024', '07/05/2024 13:00:00', null]);
+    expect(await alter([...baseFields, dateField], same(names))).toEqual({ ok: true }); // and back, by the regional reading
+    expect(rowsOf(db, 'T').map((r) => r.Quand)).toEqual(['2024-05-06 00:00:00', '2024-05-07 13:00:00', null]);
+  });
+
+  it('a date to a whole number asks first (the time of day is rounded off), and keeps the first values to show', async () => {
+    await withDates();
+    const r = await alter([...baseFields, f('Quand', 'number')], same(names));
+    expect(r).toEqual({ ok: false, reason: 'lossy', lossyRows: 1, samples: [{ row: 2, field: 'Quand', from: '07/05/2024 13:00:00', to: '45420', why: 'rounded' }] });
+    expect(rowsOf(db, 'T').map((x) => x.Quand)).toEqual(['2024-05-06 00:00:00', '2024-05-07 13:00:00', null]); // nothing written
+    expect(listTables(db).map((x) => x.name)).toEqual(['T']);
+  });
+
+  it('what is lost goes to a Convert Errors table, once the question is answered yes; never over an existing table', async () => {
+    const toDouble = [...withoutCode, f('Code', 'number', { numberSize: 'double' })];
+    expect(await alter(toDouble, same(baseNames), true)).toEqual({ ok: true, convertErrors: { table: 'Convert Errors', rows: 1 } });
+    expect(rowsOf(db, 'Convert Errors')).toEqual([{ Error: 'Type conversion failure', Field: 'Code', Record: 2, Value: 'abc' }]);
+    expect(rowsOf(db, 'T').map((r) => r.Code)).toEqual([12.5, null, 7]);
+    await alter(baseFields, same(baseNames)); // number -> text
+    db.exec(`UPDATE "T" SET "Code" = 'x' WHERE "N°" = 3`);
+    expect(await alter(toDouble, same(baseNames), true)).toMatchObject({ ok: true, convertErrors: { table: 'Convert Errors1', rows: 1 } });
+    expect(rowsOf(db, 'Convert Errors')).toHaveLength(1);
+  });
+
+  it('a column that keeps its type keeps every value exactly: spaces, empty text, long numbers of text (M3, table-design-09)', async () => {
+    db.exec(`UPDATE "T" SET "Nom" = '  x  ', "Code" = '' WHERE "N°" = 1`);
+    expect(await alter(baseFields.map((x) => (x.name === 'Ville' ? f('Ville', 'longText') : x)), same(baseNames))).toMatchObject({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => [r.Nom, r.Code])).toEqual([['  x  ', ''], ['Durand', 'abc'], ['Dupont', '7']]);
+  });
+
+  it('Yes/No: a Yes is -1 as a number and as text; every number but 0 is Yes', async () => {
+    await alter([...baseFields, f('Ok', 'yesNo')], [...same(baseNames), { name: 'Ok', sourceName: null }]);
+    db.exec(`UPDATE "T" SET "Ok" = 1 WHERE "N°" = 1`);
+    expect(await alter([...baseFields, f('Ok', 'number')], same([...baseNames, 'Ok']))).toEqual({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Ok)).toEqual([-1, 0, 0]);
+    db.exec(`UPDATE "T" SET "Ok" = 10.5 WHERE "N°" = 2`);
+    expect(await alter([...baseFields, f('Ok', 'yesNo')], same([...baseNames, 'Ok']))).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 1 }); // 10.5 becomes Yes: told
+    expect(await alter([...baseFields, f('Ok', 'yesNo')], same([...baseNames, 'Ok']), true)).toMatchObject({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Ok)).toEqual([1, 1, 0]);
+  });
+
+  it('empty texts stay when Short Text becomes Long Text; Allow Zero Length = No empties them after the question, never a raw CHECK error', async () => {
+    db.exec(`UPDATE "T" SET "Code" = '' WHERE "N°" = 1`);
+    expect(await alter(baseFields.map((x) => (x.name === 'Code' ? f('Code', 'longText') : x)), same(baseNames))).toEqual({ ok: true });
+    expect(rowsOf(db, 'T').map((r) => r.Code)).toEqual(['', 'abc', '7']);
+    const no = baseFields.map((x) => (x.name === 'Code' ? f('Code', 'longText', { allowZeroLength: false }) : x));
+    expect(await alter(no, same(baseNames))).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 1, samples: [{ row: 1, field: 'Code', from: '', to: null, why: 'zeroLength' }] });
+    expect(await alter(no, same(baseNames), true)).toMatchObject({ ok: true, convertErrors: { rows: 1 } });
+    expect(rowsOf(db, 'T').map((r) => r.Code)).toEqual([null, 'abc', '7']);
+  });
+
+  it('any type to Attachment asks first and counts what it empties', async () => {
+    const att = baseFields.map((x) => (x.name === 'Code' ? f('Code', 'attachment') : x));
+    expect(await alter(att, same(baseNames))).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 3 });
+  });
+
+  it('the question shows values as the region writes them', async () => {
+    await withDates();
+    const r = await alter([...baseFields, f('Quand', 'number')], same(names));
+    expect(r.ok === false && r.reason === 'lossy' ? r.samples[0]!.from : null).toBe('07/05/2024 13:00:00');
+  });
+
+  it('a long text to a short one says how many are cut, and lists them', async () => {
+    db.exec(`UPDATE "T" SET "Nom" = 'abcdefghij' WHERE "N°" = 1`);
+    const r = await alter(baseFields.map((x) => (x.name === 'Nom' ? f('Nom', 'shortText', { size: 4 }) : x)), same(baseNames));
+    expect(r).toMatchObject({ ok: false, reason: 'lossy', lossyRows: 3 });
+    expect(r.ok === false && r.reason === 'lossy' ? r.samples[0] : null).toEqual({ row: 1, field: 'Nom', from: 'abcdefghij', to: 'abcd', why: 'cut' });
+  });
+
+  it('renaming a field a Calculated field uses is followed in its expression, not refused (table-design-06)', async () => {
+    const calc = f('Plein', 'shortText', { calculated: '[Nom] & "!"' });
+    await alter([...baseFields, calc], [...same(baseNames), { name: 'Plein', sourceName: null }]);
+    const renamed = [f('N°', 'autoNumber'), f('Nom2', 'shortText'), f('Ville', 'shortText'), f('Code', 'shortText'), calc]; // the expression still names Nom
+    expect(await alter(renamed, [{ name: 'N°', sourceName: 'N°' }, { name: 'Nom2', sourceName: 'Nom' }, ...same(['Ville', 'Code', 'Plein'])])).toEqual({ ok: true });
+    expect(tableDesign(db, 'T').fields.find((x) => x.name === 'Plein')!.props.calculated).toBe('[Nom2] & "!"');
+    expect(rowsOf(db, 'T').map((r) => r.Plein)).toEqual(['Dupont!', 'Durand!', 'Dupont!']);
+  });
+
+  it('a key asked over values that are one key in Access is refused with the values', async () => {
+    db.exec(`UPDATE "T" SET "Nom" = 'ABC' WHERE "N°" = 1; UPDATE "T" SET "Nom" = 'abc' WHERE "N°" = 2; UPDATE "T" SET "Nom" = 'abc ' WHERE "N°" = 3`);
+    const unique = replaceField(baseFields, f('Nom', 'shortText', { indexed: 'yesNoDuplicates' }));
+    const r = await alter(unique, same(baseNames));
+    expect(r).toMatchObject({ ok: false, reason: 'keyCollision', collisions: [{ field: 'Nom' }] });
+    expect(tableDesign(db, 'T').fields.find((x) => x.name === 'Nom')!.props.indexed).toBe('no'); // nothing was saved
   });
 });

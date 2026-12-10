@@ -58,8 +58,7 @@ test('Attachments box: add, count in the cell, Save As, Save All, Open asks firs
     // Save As (the selected one: the last added) and Save All
     await page.getByTestId('att-item-0').click();
     await page.getByTestId('att-saveAs').click();
-    await expect.poll(() => existsSync(out)).toBe(true);
-    expect(readFileSync(out, 'utf8')).toBe('hello attachment');
+    await expect.poll(() => existsSync(out) && readFileSync(out, 'utf8')).toBe('hello attachment');   // it exists a moment before it is written
     await page.getByTestId('att-saveAll').click();
     await expect.poll(() => readdirSync(folder).sort()).toEqual(['note.txt', 'setup.exe']);
     // Open: declined, then confirmed (a program gets the stronger wording); the temp copy is what the system is asked to open

@@ -3,9 +3,10 @@ import { sameName } from '../shared/field-types';
 import type { ModuleExport } from '../shared/python/bridge';
 import { isModuleName, parseModuleDef, type ModuleDef } from '../shared/python/module-def';
 import { getObject, listObjects, saveObject, setObjectDescription } from '../main/db/objects';
-import type { OpOutcome } from './ops';
+import { fail, refuse, type OpOutcome } from './errors';
+import { t } from './messages';
+import { shown } from './properties';
 
-const refuse = (message: string): OpOutcome => ({ ok: false, message });
 
 const DEF = /^(?:async\s+)?def\s+([\p{L}_][\p{L}\p{N}_]*)\s*\(/u;
 
@@ -56,14 +57,14 @@ export function scanExports(source: string): ModuleExport[] {
 
 function moduleCreate(db: DatabaseSync, args: Record<string, unknown>): OpOutcome {
   const { name: rawName, code, description } = args;
-  if (typeof rawName !== 'string') return refuse('"name" must be a string');
-  if (typeof code !== 'string') return refuse('"code" must be a string');
-  if (description !== undefined && typeof description !== 'string') return refuse('"description" must be a string');
+  if (typeof rawName !== 'string') return fail('wrongType', { where: 'operation', key: 'name', expected: 'string', value: shown(rawName) });
+  if (typeof code !== 'string') return fail('wrongType', { where: 'operation', key: 'code', expected: 'string', value: shown(code) });
+  if (description !== undefined && typeof description !== 'string') return fail('wrongType', { where: 'operation', key: 'description', expected: 'string', value: shown(description) });
   const name = rawName.normalize('NFC');
-  if (!isModuleName(name)) return refuse(`invalid module name: ${rawName}`);
+  if (!isModuleName(name)) return fail('objectNameInvalid', { kind: 'module', name: rawName });
   const def: ModuleDef = parseModuleDef({ formatVersion: '1.0', source: code, exports: scanExports(code) });
   const r = saveObject(db, 'module', name, def, null);
-  if (!r.ok) return refuse(r.reason === 'nameExists' ? `module name already used: ${name}` : r.reason === 'nameInvalid' ? `invalid module name: ${rawName}` : r.reason);
+  if (!r.ok) return r.reason === 'nameExists' ? fail('objectExists', { kind: 'module', name }) : r.reason === 'nameInvalid' ? fail('objectNameInvalid', { kind: 'module', name: rawName }) : refuse(r.reason);
   if (description !== undefined) setObjectDescription(db, 'module', name, description);
   return { ok: true };
 }
@@ -76,8 +77,8 @@ export function findPythonFunction(db: DatabaseSync, name: string): { ok: true; 
     // one owner per matching export, as the app's resolveFunction counts: a module exporting f twice (or f and F) is ambiguous
     if (Array.isArray(exports)) for (const e of exports) if (typeof e?.name === 'string' && sameName(e.name, name)) owners.push(module);
   }
-  if (owners.length === 0) return { ok: false, message: `python function not found: ${name}` };
-  if (owners.length > 1) return { ok: false, message: `python function is ambiguous: ${name} (${owners.join(', ')})` };
+  if (owners.length === 0) return { ok: false, message: t('pyNotFound', { name }) };
+  if (owners.length > 1) return { ok: false, message: t('pyAmbiguous', { name, modules: owners.join(', ') }) };
   return { ok: true, module: owners[0]! };
 }
 

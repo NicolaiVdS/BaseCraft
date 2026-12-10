@@ -5,7 +5,7 @@ import { flattenControls, type DesignDoc } from '../../shared/design/model';
 import { htmlText as h } from '../../shared/export-markup';
 import type { TableDesign } from '../../shared/field-types';
 import { indexRows } from '../table-design/indexes-model';
-import { BOX_W, HEAD, MAX_ROWS, PAD, ROW, boxHeight, linePath, type Box } from '../relations/relations-layout';
+import { BOX_W, HEAD, MAX_ROWS, PAD, ROW, boxHeight, linePath, relationBoxes, tableOf, type Box } from '../relations/relations-layout';
 
 export type T = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -23,19 +23,22 @@ export const pageHtml = (title: string, body: string, base: string, date: string
  *  « ∞ » on an enforced one), as an SVG scaled to the page. ponytail: a table shows its first 8 fields (as the window unscrolled);
  *  a name wider than its box overflows it. */
 export function relationshipReportHtml(t: T, x: { base: string; date: string; designs: ReadonlyMap<string, TableDesign>; relations: Relation[]; layout: RelationsLayout }): string {
-  const shown = Object.keys(x.layout.tables).filter((n) => x.designs.has(n));
-  if (!shown.length) return pageHtml(t('ribbon.cmd.relationshipReport'), `<p class="muted">${h(t('dbtools.relReportEmpty'))}</p>`, x.base, x.date);
-  const box = (n: string): Box => ({ ...x.layout.tables[n]!, w: BOX_W, h: boxHeight(x.designs.get(n)!.fields.length), scroll: 0 });
-  const idx = (n: string, f: string) => x.designs.get(n)!.fields.findIndex((d) => d.name === f);
+  const shown = Object.keys(x.layout.tables).filter((n) => x.designs.has(tableOf(x.layout, n)));
+  const dz = (n: string) => x.designs.get(tableOf(x.layout, n))!;
+  const box = (n: string): Box => ({ ...x.layout.tables[n]!, w: BOX_W, h: boxHeight(dz(n).fields.length), scroll: 0 });
+  const idx = (n: string, f: string) => dz(n).fields.findIndex((d) => d.name === f);
   const w = Math.max(...shown.map((n) => box(n).x + BOX_W)) + 40, ht = Math.max(...shown.map((n) => box(n).y + box(n).h)) + 40;
-  const lines = x.relations.filter((r) => shown.includes(r.parentTable) && shown.includes(r.childTable)).map((r) => {
-    const paths = r.parentFields.map((pf, i) => linePath(box(r.parentTable), idx(r.parentTable, pf), box(r.childTable), idx(r.childTable, r.childFields[i]!)));
+  if (!shown.length) return pageHtml(t('ribbon.cmd.relationshipReport'), `<p class="muted">${h(t('dbtools.relReportEmpty'))}</p>`, x.base, x.date);
+  const lines = x.relations.flatMap((r) => {
+    const e = relationBoxes(x.layout, r);
+    if (!e || !shown.includes(e[0]) || !shown.includes(e[1])) return [];
+    const paths = r.parentFields.map((pf, i) => linePath(box(e[0]), idx(e[0], pf), box(e[1]), idx(e[1], r.childFields[i]!)));
     const { oneEnd, manyEnd } = paths[0]!;
-    return `<g fill="none" stroke="#222" stroke-width="1.5">${paths.map((p) => `<path d="${p.d}"/>`).join('')}</g>`
-      + (r.enforce ? `<text x="${oneEnd.x}" y="${oneEnd.y}" text-anchor="middle" font-size="13">1</text><text x="${manyEnd.x}" y="${manyEnd.y}" text-anchor="middle" font-size="13">∞</text>` : '');
+    return [`<g fill="none" stroke="#222" stroke-width="1.5">${paths.map((p) => `<path d="${p.d}"/>`).join('')}</g>`
+      + (r.enforce ? `<text x="${oneEnd.x}" y="${oneEnd.y}" text-anchor="middle" font-size="13">1</text><text x="${manyEnd.x}" y="${manyEnd.y}" text-anchor="middle" font-size="13">∞</text>` : '')];
   });
   const boxes = shown.map((n) => {
-    const b = box(n), d = x.designs.get(n)!;
+    const b = box(n), d = dz(n);
     return `<g><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff" stroke="#222"/>`
       + `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${HEAD}" fill="#ddd" stroke="#222"/>`
       + `<text x="${b.x + 8}" y="${b.y + HEAD / 2 + 5}" font-size="14" font-weight="bold">${h(n)}</text>`

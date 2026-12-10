@@ -1,11 +1,11 @@
 // Keyboard shortcut keys in captions (Access): « &Nom » underlines N, and Alt+N goes to the control (a button is clicked, a control
 // whose label it is gets the focus, a tab control shows the page that has it); « && » is a literal ampersand. Pure: the Design and Form views draw and answer them, and the error
 // checking reports the keys that are invalid or used twice.
+import { fold } from '../fold';
 import type { ControlDef, DesignDoc } from './model';
 
 export interface CaptionParts { before: string; key: string; after: string }
 const KEYABLE = /^[\p{L}\p{N}]$/u;
-const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('und');
 
 /** The caption split around its shortcut key (the first single `&`); `key` is '' without one or when it is no letter or digit. */
 export function captionParts(caption: string): CaptionParts {

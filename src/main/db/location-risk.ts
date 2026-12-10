@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -96,18 +96,10 @@ export function systemProbe(): RiskProbe {
     probe.windowsDriveType = (drive) => {
       if (!/^[A-Za-z]:$/.test(drive)) return null; // pas d'injection dans la commande
       if (cache.has(drive)) return cache.get(drive) ?? null;
+      // No process to start (PowerShell took 0.4 s of each opening): the root of a mapped network drive resolves to its UNC path (\server\share), a local or
+      // subst one to a local path (a subst of a network folder: its UNC path); a drive that does not answer throws: null, as before. 4 = network, 3 = fixed.
       let type: number | null;
-      try {
-        const out = execFileSync(
-          'powershell',
-          ['-NoProfile', '-Command', `(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='${drive}'").DriveType`],
-          { encoding: 'utf8', timeout: 3000, windowsHide: true },
-        );
-        type = Number(out.trim());
-        if (out.trim() === '' || Number.isNaN(type)) type = null;
-      } catch {
-        type = null;
-      }
+      try { type = realpathSync.native(`${drive}\\`).startsWith('\\\\') ? 4 : 3; } catch { type = null; }
       cache.set(drive, type);
       return type;
     };

@@ -26,7 +26,7 @@ const VIEWS: Record<DocKind, TabMenuId[]> = {
   query: ['viewDesign', 'viewSql', 'viewDatasheet'],
   form: ['viewForm', 'viewDatasheet', 'viewLayout', 'viewDesign'],
   report: ['viewState', 'viewPrintPreview', 'viewLayout', 'viewDesign'],
-  macro: [], module: [], relations: [],
+  macro: [], module: [], relations: [], filter: [],
 };
 
 export const VIEW_IDS: Extract<TabMenuId, CommandId>[] = ['viewDesign', 'viewSql', 'viewDatasheet', 'viewForm', 'viewState', 'viewPrintPreview', 'viewLayout'];

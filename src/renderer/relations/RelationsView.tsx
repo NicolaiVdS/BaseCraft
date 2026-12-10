@@ -12,9 +12,11 @@ import { showDocument } from '../database-tools/DocumentDialog';
 import { i18n } from '../i18n';
 import type { DocViewProps } from '../shell/DocumentTabs';
 import { useErrorDialog, useModal } from '../shell/Modal';
+import { sameName } from '../../shared/field-types';
+import { useNavDrop } from '../shell/nav-drag';
 import { registerCommands } from '../shell/ribbon-model';
 import { AddTablesDialog, RelationDialog, draftOf, type RelationDraft } from './RelationDialog';
-import { BOX_W, autoLayout, boxHeight, deleteRefusal, isUniqueField, linePath, linkSides, type Box, type Point } from './relations-layout';
+import { BOX_W, autoLayout, boxHeight, boxesOf, copyId, deleteRefusal, isUniqueField, linePath, linkSides, relationBoxes, tableOf, type Box, type Point } from './relations-layout';
 import './relations.css';
 
 /** C1 R11: the window shows this base's relations, never a linked file's. */
@@ -23,8 +25,14 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-10, 0], ArrowRig
 type Selection = { table: string } | { relation: string } | null;
 
 /** The tables of the relations (of `table` only, when given). */
-const related = (rels: Relation[], table?: string) =>
-  rels.filter((r) => table === undefined || r.parentTable === table || r.childTable === table).flatMap((r) => [r.parentTable, r.childTable]);
+const related = (rels: Relation[], table?: string): string[] => {
+  const need = new Map<string, number>();
+  for (const r of rels.filter((x) => table === undefined || x.parentTable === table || x.childTable === table)) {
+    need.set(r.parentTable, Math.max(need.get(r.parentTable) ?? 0, 1));
+    need.set(r.childTable, Math.max(need.get(r.childTable) ?? 0, r.parentTable === r.childTable ? 2 : 1));
+  }
+  return [...need].flatMap(([n, k]) => Array<string>(k).fill(n));
+};
 const newDraft = (p: Partial<RelationDraft>): RelationDraft =>
   ({ name: '', parentTable: '', childTable: '', pairs: [], enforce: false, cascadeUpdate: false, cascadeDelete: false, joinType: 1, ...p });
 const clamp = (p: Point): Point => ({ x: Math.max(0, Math.round(p.x)), y: Math.max(0, Math.round(p.y)) });
@@ -41,6 +49,7 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
   const modal = useModal();
   const showError = useErrorDialog();
   const [tables, setTables] = useState<string[]>([]);
+  const [linked, setLinked] = useState<string[]>([]);   // linked tables: shown and joined, as in Access, but never enforced
   const [designs, setDesigns] = useState(new Map<string, TableDesign>());
   const [rels, setRels] = useState<Relation[]>([]);
   const [layout, setLayout] = useState<RelationsLayout>({ tables: {} });
@@ -66,34 +75,49 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
     let stale = false;
     (async () => {
       const [list, rs, saved] = await Promise.all([api.tables.list(), localRelations(), api.relations.layout()]);
-      const names = list.filter((x) => !x.link).map((x) => x.name); // C1 R11: local tables only
+      const names = list.map((x) => x.name);   // local and linked tables: a relation to a linked table is a join, not enforced (Access)
+      const links = list.filter((x) => x.link).map((x) => x.name);
       // only the stored layout is shown, so a reload or a reopening shows the same window (Clear Layout lasts)
-      const shown = Object.keys(saved.tables).filter((n) => names.includes(n));
-      const ds = await withDesigns(shown, new Map());
+      const shown = Object.keys(saved.tables).filter((n) => names.includes(tableOf(saved, n)));
+      const ds = await withDesigns([...new Set(shown.map((n) => tableOf(saved, n)))], new Map());
       if (stale) return;
       // as in Access, Add Tables opens by itself on an empty window only while no relation exists
       if (first.current && !shown.length && !rs.length && names.length) setAdding(true);
       first.current = false;
-      setTables(names); setRels(rs); setDesigns(ds);
+      setTables(names); setLinked(links); setRels(rs); setDesigns(ds);
       setLayout(autoLayout(shown, saved, size()));
       setSel((s) => (s && ('table' in s ? shown.includes(s.table) : rs.some((r) => r.name === s.relation)) ? s : null));
     })().catch((e) => void showError(e));
     return () => { stale = true; };
   }, [tab.reloadToken]);
 
-  const show = async (names: string[]) => {
+  // `names` are tables, one entry per box wanted; a table already shown keeps its boxes, unless `copy` (Show Table on a table
+  // already in the window adds it again, as Access: Employees_1). `at`: where the first goes, the others beside it.
+  const show = async (names: string[], at?: { x: number; y: number }, copy = false) => {
     const { layout: l, designs: known } = live.current;
-    const shown = Object.keys(l.tables);
-    const add = [...new Set(names)].filter((n) => !shown.includes(n));
+    let cur: RelationsLayout = l;
+    const add: string[] = [], seen = new Map<string, number>();
+    for (const n of names) {
+      const k = (seen.get(n) ?? 0) + 1;
+      seen.set(n, k);
+      if (!copy && boxesOf(l, n).length >= k) continue;
+      const id = Object.hasOwn(cur.tables, n) ? copyId(cur, n, tables) : n;
+      cur = { tables: { ...cur.tables, [id]: { x: 0, y: 0 } }, copies: id === n ? cur.copies : { ...cur.copies, [id]: n } };
+      add.push(id);
+    }
     if (!add.length) return;
     try {
-      setDesigns(await withDesigns(add, known));
-      persist(autoLayout([...shown, ...add], l, size()));
+      setDesigns(await withDesigns(add.map((id) => tableOf(cur, id)), known));
+      const base: RelationsLayout = { tables: l.tables, ...(cur.copies ? { copies: cur.copies } : {}) };
+      const placed = at ? { ...base, tables: { ...l.tables, ...Object.fromEntries(add.map((id, i) => [id, { x: at.x + i * (BOX_W + 20), y: at.y }])) } } : base;
+      persist(autoLayout([...Object.keys(l.tables), ...add], placed, size()));
     } catch (e) { await showError(e); }
   };
+  const drop = useNavDrop(['table'], !readOnly, (items, at) => { const n = items.flatMap((i) => tables.filter((x) => sameName(x, i.name))); if (n.length) void show(n, at, true); });
   const hide = (name: string) => {
     const { [name]: _gone, ...rest } = live.current.layout.tables;
-    persist({ tables: rest });
+    const copies = Object.entries(live.current.layout.copies ?? {}).filter(([k]) => k !== name);
+    persist({ tables: rest, ...(copies.length ? { copies: Object.fromEntries(copies) } : {}) });
     setSel(null);
   };
   const clearLayout = async () => {
@@ -107,7 +131,7 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
     const { sel: s, rels: rs } = live.current;
     const r = s && 'relation' in s ? rs.find((x) => x.name === s.relation) : undefined;
     if (r) edit(r);
-    else setEditing({ draft: newDraft({ parentTable: s && 'table' in s ? s.table : '' }), original: null });
+    else setEditing({ draft: newDraft({ parentTable: s && 'table' in s ? tableOf(live.current.layout, s.table) : '' }), original: null });
   };
   const remove = async (r: Relation) => {
     if (live.current.readOnly) return;
@@ -123,7 +147,7 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
   const saved = async (r: Relation) => {
     setEditing(null);
     try { setRels(await localRelations()); } catch (e) { await showError(e); }
-    await show([r.parentTable, r.childTable]);
+    await show([r.parentTable, r.childTable]);   // a table related to itself: its two boxes
     setSel({ relation: r.name });
   };
 
@@ -143,7 +167,7 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
     relationshipReport: () => report().catch((e) => void showError(e)),
     allRelationships: () => show(related(live.current.rels)),
     closeRelationships: () => { void dispatch({ type: 'close', id: tab.id }); },
-    ...(selTable !== null ? { hideTable: () => hide(selTable), directRelationships: () => show(related(live.current.rels, selTable)) } : {}),
+    ...(selTable !== null ? { hideTable: () => hide(selTable), directRelationships: () => show(related(live.current.rels, tableOf(live.current.layout, selTable))) } : {}),
   }), [tab.id, selTable]);
 
   // ---------- Mouse and keyboard on the drawing ----------
@@ -164,21 +188,21 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
     if (!g) return;
     g.moved = true;
     const p = dragged(e);
-    setLayout((l) => ({ tables: { ...l.tables, [g.table]: p } }));
+    setLayout((l) => ({ ...l, tables: { ...l.tables, [g.table]: p } }));
   };
   const endMove = (e: PointerEvent) => {
     const g = drag.current;
     if (!g) return;
     const p = dragged(e);
     drag.current = null;
-    if (g.moved) persist({ tables: { ...live.current.layout.tables, [g.table]: p } });
+    if (g.moved) persist({ ...live.current.layout, tables: { ...live.current.layout.tables, [g.table]: p } });
   };
   const boxKeys = (name: string) => (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
     const d = ARROWS[e.key];
     if (d) {
       e.preventDefault();
-      setLayout((l) => ({ tables: { ...l.tables, [name]: clamp({ x: l.tables[name].x + d[0], y: l.tables[name].y + d[1] }) } }));
+      setLayout((l) => ({ ...l, tables: { ...l.tables, [name]: clamp({ x: l.tables[name].x + d[0], y: l.tables[name].y + d[1] }) } }));
     } else if (e.key === 'Delete') {
       e.preventDefault();
       hide(name);
@@ -200,16 +224,16 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
     const from = link.current;
     link.current = null;
     const el = from && document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-field]');
-    if (!from || !el || el.dataset.table === from.table) return;
-    const to = { table: el.dataset.table!, field: el.dataset.field! };
-    const [p, c] = linkSides(from, to, live.current.designs);
+    if (!from || !el || el.dataset.table === from.table) return;   // another box: of another table, or a second box of the same one (a table related to itself)
+    const { layout: l } = live.current;
+    const [p, c] = linkSides({ table: tableOf(l, from.table), field: from.field }, { table: tableOf(l, el.dataset.table!), field: el.dataset.field! }, live.current.designs);
     setEditing({ draft: newDraft({ parentTable: p.table, childTable: c.table, pairs: [[p.field, c.field]] }), original: null });
   };
 
   // ---------- Drawing ----------
-  const shown = Object.keys(layout.tables).filter((n) => designs.has(n));
-  const boxOf = (n: string): Box => ({ ...layout.tables[n], w: BOX_W, h: boxHeight(designs.get(n)!.fields.length), scroll: scrolls.get(n) ?? 0 });
-  const indexOf = (n: string, f: string) => designs.get(n)!.fields.findIndex((x) => x.name === f);
+  const shown = Object.keys(layout.tables).filter((n) => designs.has(tableOf(layout, n)));
+  const boxOf = (n: string): Box => ({ ...layout.tables[n], w: BOX_W, h: boxHeight(designs.get(tableOf(layout, n))!.fields.length), scroll: scrolls.get(n) ?? 0 });
+  const indexOf = (n: string, f: string) => designs.get(tableOf(layout, n))!.fields.findIndex((x) => x.name === f);
   const extent = shown.reduce((m, n) => {
     const b = boxOf(n);
     return { w: Math.max(m.w, b.x + b.w + 80), h: Math.max(m.h, b.y + b.h + 80) };
@@ -220,9 +244,11 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
   });
   const isSel = (r: Relation) => !!sel && 'relation' in sel && sel.relation === r.name;
 
+  const ends = (r: Relation) => { const e = relationBoxes(layout, r); return e && shown.includes(e[0]) && shown.includes(e[1]) ? e : null; };
   const line = (r: Relation) => {
-    const a = boxOf(r.parentTable), b = boxOf(r.childTable);
-    const paths = r.parentFields.map((pf, i) => linePath(a, indexOf(r.parentTable, pf), b, indexOf(r.childTable, r.childFields[i])));
+    const [pb, cb] = ends(r)!;
+    const a = boxOf(pb), b = boxOf(cb);
+    const paths = r.parentFields.map((pf, i) => linePath(a, indexOf(pb, pf), b, indexOf(cb, r.childFields[i])));
     const { oneEnd, manyEnd } = paths[0];
     const oneToOne = r.childFields.length === 1 && isUniqueField(designs.get(r.childTable), r.childFields[0]);
     return (
@@ -245,14 +271,14 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
 
   return (
     <div className="rel-view" data-testid="relations-view">
-      <div ref={canvas} className={`rel-canvas${readOnly ? ' is-readonly' : ''}`} role="region" aria-label={t('relations.canvas')}
+      <div ref={canvas} {...drop.handlers} className={`rel-canvas${readOnly ? ' is-readonly' : ''}${drop.over ? ' is-drop' : ''}`} role="region" aria-label={t('relations.canvas')}
         data-testid="relations-canvas" onPointerDown={(e) => { if (!(e.target as Element).closest('.rel-box, .rline')) setSel(null); }}>
         <div className="rel-extent" style={{ width: extent.w, height: extent.h }} />
         <svg className="rel-lines" width={extent.w} height={extent.h}>
-          {rels.filter((r) => shown.includes(r.parentTable) && shown.includes(r.childTable)).map(line)}
+          {rels.filter((r) => ends(r)).map(line)}
         </svg>
         {shown.map((n) => {
-          const d = designs.get(n)!;
+          const d = designs.get(tableOf(layout, n))!;
           const b = boxOf(n);
           return (
             <div key={n} className={`rel-box card${selTable === n ? ' is-selected' : ''}`} style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
@@ -297,11 +323,11 @@ export function RelationsView({ tab, readOnly, dispatch }: DocViewProps) {
         ) : <p className="muted" data-testid="relations-list">{t('relations.none')}</p>}
       </section>
       {adding && (
-        <AddTablesDialog tables={tables.filter((n) => !Object.hasOwn(layout.tables, n))} onClose={() => setAdding(false)}
-          onAdd={(names) => { setAdding(false); void show(names); }} />
+        <AddTablesDialog tables={tables} onClose={() => setAdding(false)}
+          onAdd={(names) => { setAdding(false); void show(names, undefined, true); }} />
       )}
       {editing && (
-        <RelationDialog tables={tables} draft={editing.draft} original={editing.original} onCancel={() => setEditing(null)}
+        <RelationDialog tables={tables} linked={linked} draft={editing.draft} original={editing.original} onCancel={() => setEditing(null)}
           onSaved={(r) => void saved(r)} />
       )}
     </div>

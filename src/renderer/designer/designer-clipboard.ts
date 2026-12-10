@@ -7,7 +7,9 @@ import { sameName } from '../../shared/field-types';
 import { getClip, onClip } from '../exchange/object-clipboard';
 import { runShellCommand, type CommandHandlers } from '../shell/ribbon-model';
 import type { DesignerHost } from './Designer';
-import { controlRect, docWidth, findControl, type DesignerAction, type DesignerState, type Selection } from './designer-model';
+import { LABELLED, hasLabel } from '../../shared/design/error-check';
+import { updateControl } from '../../shared/design/control-tree';
+import { controlRect, docWidth, findControl, reachable, type DesignerAction, type DesignerState, type Selection } from './designer-model';
 import { nextTabIndex, TAB_KINDS } from './field-controls';
 import { intersects, type Rect } from './geometry';
 import { pasteFormatAction as paintFrom } from './format-commands';
@@ -77,7 +79,10 @@ export function pasteControls(doc: DesignDoc, c: DesignClip, section: number, ct
   const box = solid({ left: left + dx, top, width: right - left, height: bottom - top });
   const step = Math.max(box.height, gridStep(doc));   // un trait seul descend d'un pas de grille, pas d'un twip
   let dy = 0;
-  while (bottom + dy + step <= MAX_TWIPS && others.some((r) => intersects({ ...box, top: top + dy }, r))) dy += step;
+  // a tab control lands just beside its original (it is big: stacking it below would grow the section by its height each time)
+  const tabbed = all.some((x) => x.kind === 'tabControl');
+  if (tabbed) dy = Math.min(284, Math.max(0, MAX_TWIPS - bottom));
+  else while (bottom + dy + step <= MAX_TWIPS && others.some((r) => intersects({ ...box, top: top + dy }, r))) dy += step;
   for (const x of all) { x.left += dx; x.top += dy; }
   return kept;
 }
@@ -99,12 +104,27 @@ export function clipboardAction(cmd: ClipCommand, s: DesignerState, ctx: ClipCon
   }
   if (!clip) return null;
   const sel = s.selection;
-  const section = sel.kind === 'section' ? sel.index
+  const section = reachable(s.doc, sel.kind === 'section' ? sel.index
     : (sel.kind === 'controls' && sel.names.length ? findControl(s.doc, sel.names[0])?.section : undefined)
       ?? [s.doc.sections.findIndex((x) => x.kind === clip!.section.kind && x.groupLevel === clip!.section.groupLevel && x.height > 0 && x.props.Visible !== false),
-        s.doc.sections.findIndex((x) => x.kind === 'detail'), 0].find((i) => i >= 0)!;
+        s.doc.sections.findIndex((x) => x.kind === 'detail'), 0].find((i) => i >= 0)!);
   const controls = pasteControls(s.doc, clip, section, ctx);
-  return controls ? { type: 'insert', section, controls } : null;
+  // a tab control selected (or one of the controls on its page): pasted onto the page shown
+  const first = sel.kind === 'controls' && sel.names.length ? findControl(s.doc, sel.names[0]) : null;
+  // a whole tab control is never pasted inside a tab control (nor into itself): it goes beside it, in the section
+  const tab = first && !controls?.some((c) => c.kind === 'tabControl') ? (first.control.kind === 'tabControl' ? first.control.name : first.parent && findControl(s.doc, first.parent)?.control.kind === 'tabControl' ? first.parent : null) : null;
+  // a single label pasted over a single control that has none: the label becomes its own, as in Access (left of the control, on its row)
+  const target = first && !tab && first.parent === null && sel.kind === 'controls' && sel.names.length === 1 && LABELLED.has(first.control.kind) && !hasLabel(first.control) ? first.control : null;
+  if (controls && target && controls.length === 1 && controls[0].kind === 'label' && !controls[0].children) {
+    const label = { ...controls[0], left: Math.max(0, target.left - controls[0].width - 57), top: target.top };
+    return { type: 'edit', apply: (d) => updateControl(d, target.name, (c) => ({ ...c, children: [...(c.children ?? []), label] })), selection: { kind: 'controls', names: [label.name] } };
+  }
+  if (controls && tab) {   // onto the page: the group's corner goes just inside the tab control, below its tabs
+    const t = findControl(s.doc, tab)!.control, all = flattenControls(controls);
+    const dx = t.left + 113 - Math.min(...all.map((x) => x.left)), dy = t.top + 455 - Math.min(...all.map((x) => x.top));
+    for (const x of all) { x.left += dx; x.top += dy; }
+  }
+  return controls ? { type: 'insert', section, controls, ...(tab ? { parent: tab } : {}) } : null;
 }
 
 /** Accueil › Presse-papiers dans la vue hôte : les contrôles, sauf depuis une zone de saisie (un champ de la Feuille de propriétés)

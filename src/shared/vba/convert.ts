@@ -4,6 +4,7 @@ import { emitModule } from './emit'
 import type { VbaNote } from './emit-expr'
 import { hasClassHeader, lexVba } from './lexer'
 import { parseVba } from './parser'
+import { commentName } from './safe-name'
 import type { VbaEnv } from './symbols'
 
 export type { TodoReason, VbaNote } from './emit-expr'
@@ -21,7 +22,7 @@ export function convertVba(text: string, o0: { kind: 'module' | 'class' | 'form'
     const raw = text.split(/\r\n|\r|\n/)
     e = { body: raw.map((l, i) => (i === 0 ? `# TODO VBA (line 1, unparsed): ${l.trim()}` : `# ${l}`.trimEnd())), imports: [], exports: [], notes: [{ proc: null, line: 1, reason: 'unparsed' }] }
   }
-  const out = [`# Converted from VBA "${o.name}" by BaseCraft. Lines marked TODO need your attention.`]
+  const out = [`# Converted from VBA "${commentName(o.name)}" by BaseCraft. Lines marked TODO need your attention.`]
   // ruling R2: one `from basecraft import vba` line, every helper written `vba.<name>`
   if (e.body.some((l) => !l.trim().startsWith('#') && /\bvba\./.test(l))) out.push('from basecraft import vba')
   out.push(...e.imports.map((i) => `import ${i}`))

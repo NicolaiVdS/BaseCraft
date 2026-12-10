@@ -32,6 +32,16 @@ describe('forms bound to a query govern the tables of the query too (G3 M1)', ()
   });
 });
 
+describe('forms with a multivalued control govern the table of its values too', () => {
+  it('registers the form under that table: its rights (add, delete) bound the writes of the values, and the web closure names the table', () => {
+    const mv = { table: 'A_V', keys: [{ parent: 'Id', child: 'Id' }], value: 'V' };
+    const f = { recordSource: { kind: 'table', name: 'A' }, sections: [{ kind: 'detail', controls: [{ kind: 'comboBox', name: 'C', props: { MultiValues: mv } }, { kind: 'comboBox', name: 'D', props: { MultiValues: 'x' } }] }] };
+    const objects = [{ kind: 'form' as const, name: 'F', definition: f }];
+    const app = { ...emptyWebApp(), forms: [{ name: 'F', roles: ['*'], rights: { edit: true, add: false, delete: false } }] };
+    expect(Object.fromEntries(boundForms({ tables: ['A', 'A_V'], objects }, app))).toEqual({ 'table:a': ['F'], 'values:a_v': ['F'] });
+  });
+});
+
 describe('forms on a query whose tables cannot be resolved (G3 leftover)', () => {
   const rights = { edit: false, add: false, delete: false };
   it('a Query Design 2.x query or a missing one registers its form as unresolved, and the start warns', () => {

@@ -10,7 +10,7 @@ import { launchApp, SALES_QUERIES, seedBase, seedReportsE2E, seedSalesE2E } from
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const outFile = () => join(mkdtempSync(join(tmpdir(), 'basecraft-export-')), 'sortie.csv');
-const done = (rows: number) => (rows === 1 ? fr.exchange.done_one : fr.exchange.done_other).replace('{{count}}', String(rows));
+const done = (rows: number) => (rows === 1 ? fr.exchange.done_one : fr.exchange.done_other).replace('{{formatted}}', String(rows));
 
 /** The export file as text (BOM kept) and its CRLF-terminated lines. */
 function lines(path: string) {
@@ -40,7 +40,10 @@ test('Navigation Pane: Export › Text File of a table and of a parameter query'
     expect(layout.slice(layout.indexOf('import'), layout.indexOf('import') + 2)).toEqual(['import', 'export']);
     await page.getByTestId('nav-menu-export').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByTestId('nav-menu-export-text')).toBeFocused();
+    await expect(page.getByTestId('nav-menu-export-dataverse')).toBeFocused();   // the first entry, as Access; greyed, it can be reached
+    const text = page.getByTestId('nav-menu-export-text');
+    for (let i = 0; i < 12 && !(await text.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
+    await expect(text).toBeFocused();
     await page.keyboard.press('Enter');
     await confirmDefaults(page, 4);
     expect(lines(out)).toEqual(['"N°";"Nom";"Ville"', '1;"Dupont";"Lyon"', '2;"Martin";"LYON"', '3;"Durand";"Paris"', '4;"Éric";"Lyôn"']);

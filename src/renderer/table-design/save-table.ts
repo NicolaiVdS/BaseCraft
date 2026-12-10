@@ -15,8 +15,13 @@ const message = (modal: ModalApi, messageKey: string, params?: object) => modal.
 /** Explains a failed save; true when the caller should try again (with allowDataLoss after a lossy answer). */
 async function explain(modal: ModalApi, r: Exclude<SaveTableResult, { ok: true }>): Promise<boolean> {
   switch (r.reason) {
-    case 'lossy':
-      return (await modal.confirm({ titleKey: 'designer.lossyTitle', messageKey: 'designer.lossy', params: { count: r.lossyRows }, buttons: ['yes', 'no'], defaultButton: 'no' })) === 'yes';
+    case 'lossy': {
+      // The first values concerned, as they are now and as they would become (nothing is written before the answer).
+      const cut = (v: string) => (v.length > 40 ? `${v.slice(0, 40)}…` : v);
+      const list = r.samples.map((x) => t('designer.lossyItem', { field: x.field, row: x.row, from: cut(x.from), to: x.to === null ? t('designer.lossyEmpty') : cut(x.to), interpolation: { escapeValue: false } })).join(String.fromCharCode(10));
+      const summary = t('designer.lossy', { count: r.lossyRows });
+      return (await modal.confirm({ titleKey: 'designer.lossyTitle', messageKey: 'designer.lossyDetail', params: { summary, first: t('designer.lossyFirst'), list, interpolation: { escapeValue: false } }, buttons: ['yes', 'no'], defaultButton: 'no' })) === 'yes';
+    }
     case 'design': {
       const text = (e: (typeof r.errors)[number]) => designErrorText(e);
       const table = (e: (typeof r.errors)[number]) => e.code === 'invalidExpression' || e.code === 'validationTextSize'; // the Property Sheet's
@@ -30,6 +35,9 @@ async function explain(modal: ModalApi, r: Exclude<SaveTableResult, { ok: true }
     case 'external': await message(modal, 'designer.external'); return false;
     case 'relationField':
       await message(modal, r.relation ? 'designer.relationField' : 'designer.foreignKeyField', { field: r.field, relation: r.relation, table: r.table });
+      return false;
+    case 'keyCollision':
+      await message(modal, 'designer.keyCollision', { list: r.collisions.map((c) => `${c.field}: ${c.values.map((v) => `“${v}”`).join(', ')}`).join(String.fromCharCode(10)), interpolation: { escapeValue: false } });
       return false;
     case 'viewBroken': await message(modal, 'designer.viewBroken', { name: r.view }); return false;
     case 'validationExisting':
@@ -53,7 +61,10 @@ export async function runSave(
   for (;;) {
     const req = build(name, { allowDataLoss, ...(acceptExistingViolations ? { acceptExistingViolations } : {}) });
     const r = await api.tables.save(req);
-    if (r.ok) { await afterRename(modal, dispatch, r.autoCorrect); await offerPropertyUpdates(modal, tabs, dispatch, r.propertyUpdates); return { req, name }; }
+    if (r.ok) {
+      if (r.textKeyCollisions) await modal.confirm({ titleKey: 'designer.textKeyTitle', messageKey: 'designer.textKeyCollisions', params: { list: r.textKeyCollisions.map((c) => `${c.field}: ${c.values.map((v) => `“${v}”`).join(', ')}`).join(String.fromCharCode(10)), interpolation: { escapeValue: false } }, buttons: ['ok'] });
+      if (r.convertErrors) await modal.confirm({ titleKey: 'designer.lossyTitle', messageKey: 'designer.convertErrorsDone', params: { count: r.convertErrors.rows, table: r.convertErrors.table }, buttons: ['ok'] });
+      await afterRename(modal, dispatch, r.autoCorrect); await offerPropertyUpdates(modal, tabs, dispatch, r.propertyUpdates); return { req, name }; }
     if (r.reason === 'nameExists' || r.reason === 'danglingKey') {
       await (r.reason === 'danglingKey' ? message(modal, 'designer.danglingKey', { table: r.table, newName: name }) : message(modal, 'dialog.op.nameExists'));
       const next = askName ? await askName(name) : null;

@@ -204,6 +204,7 @@ test('a date, a decimal in a French region, a Lookup field: their lists filter o
     await expect(cell(page, 0, 0)).toHaveText('2');
     await expect(cell(page, 0, 1)).toHaveText('5');
     await page.getByTestId(`doc-tab-close-Commandes`).click();
+    await page.getByTestId('modal-btn-no').click();   // a filtered datasheet closing asks to save its layout (Access): No
 
     await open(page, 'Suivi');
     await expect(cell(page, 1, 0)).toHaveText('Ouvert');
@@ -245,7 +246,7 @@ test('a long list: 200 of 1 000 values ticked filter; past the criterion limit a
     await expect(page.getByTestId('filter-menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(count(page)).toHaveText('200'); // the filter stays as it was
-    await expect(page.getByText("La demande n'est pas valide")).toHaveCount(0);
+    await expect(page.getByText("La demande n’est pas valide")).toHaveCount(0);
   } finally {
     await app.close();
   }

@@ -1,24 +1,24 @@
 <svg width="400" height="240" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="full" viewBox="0 0 400 240">
 <rect width="400" height="240" x="0" y="0" fill="none"></rect>
-<polyline points="198 83 198 83" fill="none" pointer-events="visible" stroke="#3e63dd" class="zr0-cls-0"></polyline>
-<polyline points="198 143 198 143" fill="none" pointer-events="visible" stroke="#e5842c" class="zr0-cls-0"></polyline>
-<polyline points="198 203 198 203" fill="none" pointer-events="visible" stroke="#2f9e6e" class="zr0-cls-0"></polyline>
-<polygon points="8 54 388 54 318.1 112 77.9 112" fill="#3e63dd" stroke="#fff" stroke-linejoin="round" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="chart" class="zr0-cls-1"></polygon>
-<polygon points="77.9 114 318.1 114 283.1 172 112.9 172" fill="#e5842c" stroke="#fff" stroke-linejoin="round" ecmeta_series_index="0" ecmeta_data_index="1" ecmeta_ssr_type="chart" class="zr0-cls-2"></polygon>
-<polygon points="112.9 174 283.1 174 213.2 232 182.8 232" fill="#2f9e6e" stroke="#fff" stroke-linejoin="round" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="chart" class="zr0-cls-3"></polygon>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:10px;font-family:BC Inter;" xml:space="preserve" x="198" y="83" fill="#ffffff">Paris: 5</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:10px;font-family:BC Inter;" xml:space="preserve" x="198" y="143" fill="#000000">Lyon: 3</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:10px;font-family:BC Inter;" xml:space="preserve" x="198" y="203" fill="#000000">Nice: 2</text>
-<path d="M-5 -5l183.6 0l0 26l-183.6 0Z" transform="translate(113.2 33)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#b7b9be" stroke-width="0" class="zr0-cls-4"></path>
-<path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0Z" transform="translate(114.2 34)" fill="#3e63dd" stroke="#fff" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-4"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:10px;font-family:BC Inter;" x="30" y="7" transform="translate(114.2 34)" fill="#1b1f27">Paris</text>
-<path d="M-1 -1l53.8 0l0 16l-53.8 0Z" transform="translate(114.2 34)" fill="none" pointer-events="visible" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="legend" class="zr0-cls-5"></path>
+<polyline points="198 80.8 198 80.8" fill="none" pointer-events="visible" stroke="#3e63dd" class="zr0-cls-0"></polyline>
+<polyline points="198 138.5 198 138.5" fill="none" pointer-events="visible" stroke="#e5842c" class="zr0-cls-0"></polyline>
+<polyline points="198 196.2 198 196.2" fill="none" pointer-events="visible" stroke="#2f9e6e" class="zr0-cls-0"></polyline>
+<polygon points="8 53 388 53 318.1 108.7 77.9 108.7" fill="#3e63dd" stroke="#fff" stroke-linejoin="round" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="chart" class="zr0-cls-1"></polygon>
+<polygon points="77.9 110.7 318.1 110.7 283.1 166.3 112.9 166.3" fill="#e5842c" stroke="#fff" stroke-linejoin="round" ecmeta_series_index="0" ecmeta_data_index="1" ecmeta_ssr_type="chart" class="zr0-cls-2"></polygon>
+<polygon points="112.9 168.3 283.1 168.3 213.2 224 182.8 224" fill="#2f9e6e" stroke="#fff" stroke-linejoin="round" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="chart" class="zr0-cls-3"></polygon>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:10px;font-family:BC Inter;" xml:space="preserve" x="198" y="80.83333333333333" fill="#ffffff">Paris: 5</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:10px;font-family:BC Inter;" xml:space="preserve" x="198" y="138.5" fill="#000000">Lyon: 3</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:10px;font-family:BC Inter;" xml:space="preserve" x="198" y="196.16666666666666" fill="#000000">Nice: 2</text>
+<path d="M-5 -5l211.6 0l0 26l-211.6 0Z" transform="translate(99.2 33)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#b7b9be" stroke-width="0" class="zr0-cls-4"></path>
+<path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0Z" transform="translate(100.2 34)" fill="#3e63dd" stroke="#fff" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-4"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:10px;font-family:BC Inter;" x="30" y="7" transform="translate(100.2 34)" fill="#1b1f27">Paris</text>
+<path d="M-1 -1l53.8 0l0 16l-53.8 0Z" transform="translate(100.2 34)" fill="none" pointer-events="visible" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="legend" class="zr0-cls-5"></path>
 <path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0Z" transform="translate(176 34)" fill="#e5842c" stroke="#fff" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" ecmeta_series_index="0" ecmeta_data_index="1" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-4"></path>
 <text dominant-baseline="central" text-anchor="start" style="font-size:10px;font-family:BC Inter;" x="30" y="7" transform="translate(176 34)" fill="#1b1f27">Lyon</text>
 <path d="M-1 -1l52.8 0l0 16l-52.8 0Z" transform="translate(176 34)" fill="none" pointer-events="visible" ecmeta_series_index="0" ecmeta_data_index="1" ecmeta_ssr_type="legend" class="zr0-cls-5"></path>
-<path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0Z" transform="translate(236.8 34)" fill="#2f9e6e" stroke="#fff" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-4"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:10px;font-family:BC Inter;" x="30" y="7" transform="translate(236.8 34)" fill="#1b1f27">Nice</text>
-<path d="M-1 -1l51 0l0 16l-51 0Z" transform="translate(236.8 34)" fill="none" pointer-events="visible" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="legend" class="zr0-cls-5"></path>
+<path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0Z" transform="translate(250.8 34)" fill="#2f9e6e" stroke="#fff" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-4"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:10px;font-family:BC Inter;" x="30" y="7" transform="translate(250.8 34)" fill="#1b1f27">Nice</text>
+<path d="M-1 -1l51 0l0 16l-51 0Z" transform="translate(250.8 34)" fill="none" pointer-events="visible" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="legend" class="zr0-cls-5"></path>
 <path d="M-26.9 -5l53.8 0l0 24l-53.8 0Z" transform="translate(200 9)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#3c3c41" stroke-width="0" class="zr0-cls-4"></path>
 <text dominant-baseline="central" text-anchor="middle" style="font-size:14px;font-family:BC Inter;font-weight:bold;" y="7" transform="translate(200 9)" fill="#1b1f27">Ventes</text>
 <style ><![CDATA[

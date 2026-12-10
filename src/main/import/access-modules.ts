@@ -16,6 +16,7 @@ import { parsePythonCall } from '../../shared/python/call-text';
 import { codeEntry, codeKey, controlNames, standardEntry, type FormInfo } from '../../shared/vba/env';
 import { convertVba, type VbaConverted, type VbaEnv } from '../../shared/vba/convert';
 import { hasClassHeader } from '../../shared/vba/lexer';
+import { commentName } from '../../shared/vba/safe-name';
 import { codeBehindRefusal } from '../db/code-behind';
 import { deleteObject, getObject, listObjects, saveObject } from '../db/objects';
 
@@ -25,7 +26,7 @@ export const vbaLines = (vba: string): string[] => vba.replace(/\0/g, '').replac
 
 /** The VBA as a Python module: a header, then every VBA line as a comment (an empty line gives `#`); line ends are `\n`. */
 export const vbaAsPython = (name: string, vba: string): string =>
-  [`# VBA module "${name}" imported from Access. Not converted: rewrite it in Python.`, ...vbaLines(vba).map((l) => (l === '' ? '#' : `# ${l}`))].join('\n');
+  [`# VBA module "${commentName(name)}" imported from Access. Not converted: rewrite it in Python.`, ...vbaLines(vba).map((l) => (l === '' ? '#' : `# ${l}`))].join('\n');
 
 /** A name BaseCraft's modules accept: what `isModuleName` refuses becomes `_`, a leading digit gets a leading `_`, a Python keyword a trailing `_`; then numbered when taken. */
 export function pythonModuleName(name: string, taken: string[]): string {

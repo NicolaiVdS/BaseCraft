@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette du lot C5 (tables liées SQL Server), sur le serveur de BASECRAFT_MSSQL_TEST_URL (sans lui : ignorée). Même scénario que
 // recette-c4, avec une table sans rowversion (Commandes), une requête SQL direct et la saisie dans une requête sur deux tables.
 // Le test crée sa propre base de données, supprimée à la fin. Deux postes simulés par deux instances sur une machine : A (application
@@ -99,7 +100,7 @@ test('C5 acceptance: link SQL Server tables, a parameter query on the server, a 
       //    restart no prompt (G2: asked again where there is no keyring); the password never in clear in credentials.json
       const remember = await canRemember(a);
       await a.page.getByTestId('ribbon-tab-externalData').click();
-      await a.page.getByTestId('cmd-linkSqlServer').click();
+      await clickDataSource(a.page, 'cmd-linkSqlServer');
       await a.page.getByTestId('srv-host').fill(params.host);
       await a.page.getByTestId('srv-port').fill(String(params.port));
       await a.page.getByTestId('srv-database').fill(params.database);
@@ -229,11 +230,11 @@ test('C5 acceptance: link SQL Server tables, a parameter query on the server, a 
       await admin.query('BEGIN TRANSACTION; SELECT 1 FROM Commandes WITH (TABLOCKX, HOLDLOCK)');
       try {
         await a.page.getByTestId('nav-item-Commandes').dblclick();
-        await expect(a.page.getByTestId('running-notice')).toContainText(fr.query.run.running);
-        await a.page.getByTestId('query-cancel').click();
+        await expect(a.page.getByTestId('export-jobs')).toBeVisible();
+        await a.page.getByTestId('export-job-cancel').first().click();
         await expect(a.page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
         await a.page.getByTestId('modal-btn-ok').click();
-        await expect(a.page.getByTestId('running-notice')).toHaveCount(0);
+        await expect(a.page.getByTestId('export-jobs')).toHaveCount(0);
       } finally {
         await admin.query('ROLLBACK');
       }

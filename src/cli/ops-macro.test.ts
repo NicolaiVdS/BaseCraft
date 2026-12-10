@@ -26,15 +26,15 @@ describe('macro.create', () => {
     expect(message(r)).toMatch(/items\[1\]\.action/);
   });
   it('refuses a shape issue with its path and code', async () => {
-    expect(message((await run([macro('M', [{ k: 'bogus' }])])).r)).toBe('items[0]: shape');
+    expect(message((await run([macro('M', [{ k: 'bogus' }])])).r)).toBe('items[0]: invalid definition');
   });
   it('refuses nesting deeper than 32 levels', async () => {
     const { r } = await run([macro('M', [nested(40)])]);
     expect(r.ok).toBe(false);
-    expect(message(r)).toMatch(/tooDeep/);
+    expect(message(r)).toMatch(/too many nested blocks/);
   });
   it('refuses non-array items, a duplicate name and an invalid name', async () => {
-    expect(message((await run([{ op: 'macro.create', name: 'M', items: 'x' }])).r)).toBe('"items" must be an array');
+    expect(message((await run([{ op: 'macro.create', name: 'M', items: 'x' }])).r)).toBe('"items" must be an array, not "x"');
     expect(message((await run([macro('M'), macro('m')])).r)).toBe('macro name already used: m');
     expect(message((await run([macro('a.b')])).r)).toBe('invalid macro name: a.b');
   });
@@ -72,11 +72,11 @@ describe('event bindings', () => {
     expect(message((await run([macro('M'), form({ OnBanana: 'M' })])).r)).toMatch(/unknown event OnBanana/);
   });
   it('refuses a bad Python call with its code', async () => {
-    expect(message((await run([form({ OnOpen: '=Foo(' })])).r)).toMatch(/design\.props\.OnOpen: badFunctionCall/);
+    expect(message((await run([form({ OnOpen: '=Foo(' })])).r)).toMatch(/design\.props\.OnOpen: .*badFunctionCall/);
   });
   it('refuses a bare text that is not a macro reference, and an invalid embedded macro', async () => {
-    expect(message((await run([form({ OnOpen: 'not a name!' })])).r)).toMatch(/OnOpen: badMacroName/);
-    expect(message((await run([form({ OnOpen: { embedded: { formatVersion: '1.0', items: [{ k: 'bogus' }] } } })])).r)).toMatch(/OnOpen\.embedded\.items\[0\]: shape/);
+    expect(message((await run([form({ OnOpen: 'not a name!' })])).r)).toMatch(/OnOpen: .*badMacroName/);
+    expect(message((await run([form({ OnOpen: { embedded: { formatVersion: '1.0', items: [{ k: 'bogus' }] } } })])).r)).toMatch(/OnOpen\.embedded\.items\[0\]: invalid definition/);
   });
   it('refuses an event on a target that does not take it', async () => {
     expect(message((await run([macro('M'), form({ OnFormat: 'M' })])).r)).toMatch(/OnFormat does not apply/);

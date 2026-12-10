@@ -96,6 +96,7 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
               <td className="ltm-path" data-testid={`ltm-path-${l.name}`}>{l.path}</td>
               <td>
                 <span data-testid={`ltm-state-${l.name}`}>{l.error ? errorText(l.error) : state(l)}</span>
+                {!!l.unreadable && <em className="muted" data-testid={`ltm-unreadable-${l.name}`}> — {t('ltm.unreadable', { count: l.unreadable })}</em>}
                 {(l.shared || (l.risk && l.risk !== 'local' && l.state !== 'syncedFolder')) && <em className="muted" data-testid={`ltm-risk-${l.name}`}> — {l.shared ? t('ltm.shared') : t(`ltm.risk.${l.risk}`)}</em>}
               </td>
             </tr>

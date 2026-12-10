@@ -51,6 +51,7 @@ export function ExpressionBuilder({ ctx, initial, label, close, validate }: Prop
   };
 
   const ok = async () => {
+    if (ctx.criteria && text.trim() === initial.trim()) { close(null); return; }   // nothing typed: nothing read again, nothing completed
     const r = check(text, ctx);
     if (!r.ok) {
       setError(t(`expr.error.${r.code}`));
@@ -89,7 +90,7 @@ export function ExpressionBuilder({ ctx, initial, label, close, validate }: Prop
         <label className="xb-list">
           <span>{t('builder.categories')}</span>
           <select size={8} data-testid="xb-categories" value={cat} onChange={(e) => { setCat(e.target.value); setPick(''); }}>
-            {categories(el).map((c) => <option key={c} value={c} data-testid={`xb-cat-${c}`}>{catLabel(c)}</option>)}
+            {categories(el, ctx).map((c) => <option key={c} value={c} data-testid={`xb-cat-${c}`}>{catLabel(c)}</option>)}
           </select>
         </label>
         <label className="xb-list">

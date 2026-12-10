@@ -182,3 +182,22 @@ it('a records-returning pass-through added or changed moves the fingerprint, nev
   expect(trusted()).toBe(false);
   expect(trustsFile('none', file, { trustedFolders: [{ path: dir, subfolders: false }] }, process.platform)).toBe(true);
 });
+
+it('a linked picture on another computer is content: the bar shows, tied to the computer name', () => {
+  const doc = (pic: string) => ({ formatVersion: '1.0', recordSource: null, props: {}, sections: [{ kind: 'detail', height: 1, props: {},
+    controls: [{ kind: 'tabControl', name: 'T', left: 0, top: 0, width: 1, height: 1, props: {}, children: [{ kind: 'image', name: 'I', left: 0, top: 0, width: 1, height: 1, props: { PictureType: 'linked', Picture: pic } }] }] }] });
+  const put = (pic: string) => { db.exec(`DELETE FROM bc_objects WHERE kind = 'form'`); save('form', 'F', doc(pic)); };
+  const own = { path: 'C:\\data\\a.basecraft', platform: 'win32' as const };
+  put('C:\\data\\x.png');
+  expect(activeContent(db, own)).toEqual({ present: false, fingerprint: '' });
+  put('\\\\evil\\share\\x.png');
+  const a = activeContent(db, own);
+  expect(a.present).toBe(true);
+  expect(a.links).toEqual({ paths: ['\\\\evil\\share\\x.png'], only: true });
+  put('//EVIL/other/y.png');
+  expect(activeContent(db, own).fingerprint).toBe(a.fingerprint);   // the computer's name alone
+  put('\\\\other\\share\\x.png');
+  expect(activeContent(db, own).fingerprint).not.toBe(a.fingerprint);
+  put('\\\\evil\\share\\x.png');
+  expect(activeContent(db, { path: '\\\\evil\\share\\a.basecraft', platform: 'win32' })).toEqual({ present: false, fingerprint: '' });   // beside the base, on its own share
+});

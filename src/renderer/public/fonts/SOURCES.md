@@ -1,9 +1,9 @@
 # Embedded fonts: sources
 
 The 24 TTF files below are shipped unmodified. Each is SIL Open Font License 1.1 data, except Caladea, which is
-Apache License 2.0 data (contract §1.5, ruling C12); the licence of each family is in `LICENSES/`. The **SHA-256 pins the version**: `src/main/fonts/ttf.test.ts` checks every file against
+Apache License 2.0 data (contract §1.5, ruling C12); the licence of each family is in `LICENSES/`. The **SHA-256 pins the version**: `src/shared/ttf.test.ts` checks every file against
 this table, and `src/shared/font-metrics.json` is regenerated from these files with
-`BC_WRITE_FONT_METRICS=1 npx vitest run src/main/fonts/ttf`. Version = `name` table, ID 5. Downloaded 2026-10-22.
+`BC_WRITE_FONT_METRICS=1 npx vitest run src/shared/ttf`. Version = `name` table, ID 5. Downloaded 2026-10-22.
 
 ## Archives
 
@@ -61,7 +61,7 @@ google/fonts files are taken at commit `45e3d5269e4a17d823f6d84470bc084dc5ae46f6
   0.24 em, and its line height is 1.150 em.
   - line height: hhea 950/-222/0 at 1000 units (1.172 em), the same as Cambria's 1946/-455/0 at 2048, in all four styles;
   - advances: for ASCII, Latin-1, €, en and em dashes, curly quotes and the ellipsis (199 code points), each advance is
-    Cambria's (`src/main/fonts/cambria-advances.json`, Cambria 6.98/6.99) rounded to 1000 units, in all four styles,
+    Cambria's (`src/shared/cambria-advances.json`, Cambria 6.98/6.99) rounded to 1000 units, in all four styles,
     except these 12 known exceptions, which `ttf.test.ts` asserts exactly:
     - Italic: U+00AD 0.332 em against 0.319 em;
     - BoldItalic: U+00AF 0.361 against 0.270 (the worst, 0.09 em), U+00A8 0.337 against 0.270, U+0060 0.208 against

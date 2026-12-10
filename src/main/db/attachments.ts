@@ -39,6 +39,32 @@ export function listAttachments(db: DatabaseSync, table: string, field: string, 
   return db.prepare('SELECT id, name, type, length(data) AS bytes FROM bc_attachments WHERE set_id = ? ORDER BY id').all(set).map((r) => ({ ...r, id: Number(r.id), name: plain(String(r.name)), type: attachmentType(plain(String(r.name))), bytes: Number(r.bytes) })) as unknown as AttachmentInfo[];
 }
 
+/** `files` added to the set `set`: a name already in it becomes "name (2).ext"; an unusable name becomes "file". Returns the names as stored. */
+function insertFiles(db: DatabaseSync, set: number, files: Iterable<{ name: string; data: Uint8Array }>): string[] {
+  const taken = new Set((db.prepare('SELECT name FROM bc_attachments WHERE set_id = ?').all(set) as { name: string }[]).map((r) => r.name.toLowerCase()));
+  const now = new Date().toISOString();
+  const names: string[] = [];
+  for (const f of files) {
+    const base = attachmentName(f.name) ?? 'file';
+    let name = base;
+    const dot = base.lastIndexOf('.');
+    const [stem, ext] = dot > 0 ? [base.slice(0, dot), base.slice(dot)] : [base, ''];
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${stem} (${i})${ext}`;
+    taken.add(name.toLowerCase());
+    db.prepare('INSERT INTO bc_attachments (set_id, name, type, data, created) VALUES (?, ?, ?, ?, ?)').run(set, name, attachmentType(name), f.data, now);
+    names.push(name);
+  }
+  return names;
+}
+
+/** An imported cell's files as a new set (or added to `into`): names cleaned (path, Windows device name, forbidden characters) and made
+ *  distinct as addAttachments does. Returns the set's id: the value of the Attachment cell. The caller checks the 25 MB limit. */
+export function putAttachmentSet(db: DatabaseSync, files: Iterable<{ name: string; data: Uint8Array }>, into?: number): number {
+  const set = into ?? Number((db.prepare('SELECT coalesce(max(set_id), 0) + 1 AS n FROM bc_attachments').get() as { n: number | bigint }).n);
+  insertFiles(db, set, files);
+  return set;
+}
+
 /** The files `files` (name + bytes) added to the row's cell. A name already in the set becomes "name (2).ext". Over 25 MB or an
  *  unusable name: bc:attachmentTooLarge / bc:invalidArgument, nothing added. Returns the names as stored. */
 export function addAttachments(db: DatabaseSync, table: string, field: string, rowid: number, files: { name: string; data: Uint8Array }[]): string[] {
@@ -54,18 +80,7 @@ export function addAttachments(db: DatabaseSync, table: string, field: string, r
       set = Number((db.prepare('SELECT coalesce(max(set_id), 0) + 1 AS n FROM bc_attachments').get() as { n: number | bigint }).n);
       db.prepare(`UPDATE ${quoteIdent(design.name)} SET ${quoteIdent(fd.name)} = ? WHERE rowid = ?`).run(set, rowid);
     }
-    const taken = new Set((db.prepare('SELECT name FROM bc_attachments WHERE set_id = ?').all(set) as { name: string }[]).map((r) => r.name.toLowerCase()));
-    const now = new Date().toISOString();
-    return files.map((f) => {
-      const base = attachmentName(f.name)!;
-      let name = base;
-      const dot = base.lastIndexOf('.');
-      const [stem, ext] = dot > 0 ? [base.slice(0, dot), base.slice(dot)] : [base, ''];
-      for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${stem} (${i})${ext}`;
-      taken.add(name.toLowerCase());
-      db.prepare('INSERT INTO bc_attachments (set_id, name, type, data, created) VALUES (?, ?, ?, ?, ?)').run(set!, name, attachmentType(name), f.data, now);
-      return name;
-    });
+    return insertFiles(db, set!, files);
   });
 }
 
@@ -116,15 +131,6 @@ export function removeAttachment(db: DatabaseSync, table: string, field: string,
     db.prepare('DELETE FROM bc_attachments WHERE id = ?').run(id);
     if (!db.prepare('SELECT 1 FROM bc_attachments WHERE set_id = ?').get(set)) db.prepare(`UPDATE ${quoteIdent(design.name)} SET ${quoteIdent(fd.name)} = NULL WHERE rowid = ?`).run(rowid);
   });
-}
-
-/** The files of the rows about to be deleted (call inside the delete's transaction, before the DELETE). */
-export function deleteSetsOf(db: DatabaseSync, design: TableDesign, ids: number[]): void {
-  const fields = attachmentFields(design);
-  if (!fields.length || !ids.length || !hasTable(db)) return;
-  for (const fd of fields) {
-    db.prepare(`DELETE FROM bc_attachments WHERE set_id IN (SELECT ${quoteIdent(fd.name)} FROM ${quoteIdent(design.name)} WHERE rowid IN (${ids.map(() => '?').join(', ')}))`).run(...ids);
-  }
 }
 
 /** Removes every set no Attachment cell references (CASCADE, dropped table or field, a delete by SQL). Skipped when a table

@@ -85,7 +85,8 @@ function refusal(src: string): [string, string] {
 }
 
 const MORE = [
-  ['SELECT DISTINCTROW TOP 5 a, T.*, [U].* FROM T, U', 'SELECT DISTINCT TOP 5 [a], [T].*, [U].*\nFROM [T], [U];'],
+  ['SELECT DISTINCTROW TOP 5 a, T.*, [U].* FROM T, U', 'SELECT DISTINCTROW TOP 5 [a], [T].*, [U].*\nFROM [T], [U];'],   // DISTINCTROW is its own word, not DISTINCT
+  ['SELECT DISTINCT TOP 5 a FROM T', 'SELECT DISTINCT TOP 5 [a]\nFROM [T];'],
   ['SELECT C.Nom FROM Clients C LEFT OUTER JOIN Commandes AS K ON C.[N°] = K.Client RIGHT JOIN Lignes L ON K.[N°] = L.Cde',
     'SELECT [C].[Nom]\nFROM [Clients] AS [C] LEFT JOIN [Commandes] AS [K] ON [C].[N°] = [K].[Client] RIGHT JOIN [Lignes] AS [L] ON [K].[N°] = [L].[Cde];'],
   ['SELECT * FROM (A INNER JOIN B ON A.x = B.x) INNER JOIN C ON B.y = C.y',
@@ -97,7 +98,7 @@ const MORE = [
   ["SELECT a FROM T WHERE Not Exists (SELECT TOP 1 * FROM U WHERE U.a = T.a ORDER BY U.b) And b Like 'x*'",
     'SELECT [a]\nFROM [T]\nWHERE Not Exists (SELECT TOP 1 *\nFROM [U]\nWHERE [U].[a] = [T].[a]\nORDER BY [U].[b]) And [b] Like "x*";'],
   ['SELECT a FROM T UNION SELECT b FROM U UNION ALL SELECT c FROM V ORDER BY 1 DESC, a',
-    'SELECT [a]\nFROM [T]\nUNION\nSELECT [b]\nFROM [U]\nUNION ALL\nSELECT [c]\nFROM [V]\nORDER BY 1 DESC, [a];'],
+    'SELECT [a]\nFROM [T]\nUNION\nSELECT [b]\nFROM [U]\nUNION ALL\nSELECT [c]\nFROM [V]\nORDER BY [a] DESC, [a];'],   // ORDER BY 1 is the first column of the UNION (it was kept as the number 1 before)
   ['select a from t order by a asc, b desc;', 'SELECT [a]\nFROM [t]\nORDER BY [a], [b] DESC;'],
   ['INSERT INTO Commandes (Client, Montant) VALUES (99, 1.5)', 'INSERT INTO [Commandes] ([Client], [Montant])\nVALUES (99, 1.5);'],
   ['INSERT INTO Archive SELECT * FROM Commandes WHERE Le < #2026-01-01#', 'INSERT INTO [Archive]\nSELECT *\nFROM [Commandes]\nWHERE [Le] < #2026-01-01#;'],
@@ -203,7 +204,7 @@ it.each([
   ['SELECT a INTO X FROM T UNION SELECT b FROM U', 'unexpectedToken', 'INTO'],
   ['SELECT a FROM T WHERE a In (SELECT b INTO X FROM U)', 'unexpectedToken', 'INTO'],
   ['SELECT a FROM T ORDER BY a UNION SELECT b FROM U', 'unexpectedToken', 'UNION'],
-  ['SELECT a FROM (SELECT a FROM T)', 'unexpectedEnd', ''],
+  ['SELECT a FROM (SELECT a FROM T) AS', 'unexpectedEnd', ''],   // a derived table may go without a name (Access names it); « AS » alone is an error
   ['SELECT a b FROM T', 'unexpectedToken', 'b'],
   ['SELECT a FROM T WHERE', 'unexpectedEnd', ''],
   ['SELECT a, FROM T', 'unexpectedToken', 'FROM'],

@@ -63,6 +63,6 @@ In a browser, the languages are those of the computer that serves the database: 
 
 ## Limits
 
-- Formulas, function names and SQL stay in English.
+- Formulas, function names and SQL stay in English (French is the only language with function names of its own).
 - The window is not mirrored for languages written from right to left.
 - The sign-in page of the web server is not translated by these files.

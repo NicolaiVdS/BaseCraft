@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSortOrder, SORT_ORDERS, sortKey, type SortOrderId } from './sort-orders';
+import { isSortOrder, SORT_ORDERS, slowKeys, sortKey, type SortOrderId } from './sort-orders';
 
 /** The texts in the order of their keys; equal keys are broken as ORDER BY does (bc_gkey: NFC, lower case). */
 const sorted = (order: SortOrderId, ...texts: string[]) => {
@@ -50,5 +50,22 @@ describe('sort orders', () => {
   });
   it('every order builds and sorts', () => {
     for (const id of SORT_ORDERS) expect(sorted(id, 'b', 'a')).toEqual(['a', 'b']);
+  });
+});
+
+describe('the ASCII path of the key', () => {
+  it('gives the key of the general path, for every order, on every ASCII text tried', () => {
+    const chars = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), String.fromCharCode(9), String.fromCharCode(10), String.fromCharCode(0), String.fromCharCode(127)];
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    const texts = ['', 'a', 'ch', 'CH', 'Ch', 'll', 'aa', 'AA', 'cs', 'gy', 'sz', 'dz', 'dzs', 'ij', 'IJ', 'I', 'i', 'zebra', 'Zebra', 'a10', 'A-1', ' ',
+      ...Array.from({ length: 400 }, () => Array.from({ length: Math.floor(rnd() * 12) }, () => chars[Math.floor(rnd() * chars.length)]).join('')),
+      ...Array.from({ length: 400 }, () => Array.from({ length: 2 + Math.floor(rnd() * 8) }, () => 'abcdefghijklmnopqrstuvwxyzACGHILSZ'[Math.floor(rnd() * 34)]).join(''))];
+    for (const id of SORT_ORDERS) {
+      if (id === 'legacy') continue;
+      const k = sortKey(id), slow = slowKeys.get(k)!;
+      expect(slow, id).toBeTypeOf('function');
+      for (const s of texts) expect(k(s), `${id} ${JSON.stringify(s)}`).toBe(slow(s));
+    }
   });
 });

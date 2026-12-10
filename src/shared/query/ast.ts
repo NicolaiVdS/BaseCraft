@@ -11,14 +11,16 @@ export type FromItem = { k: 'source'; name: string; alias?: string }            
 export type SelectItem = { e: Expr; alias?: string } | { all: true; table?: string };   // * and [T].*
 export interface OrderItem { e: Expr; dir: 'asc' | 'desc' }
 export interface SelectQuery {
-  k: 'select'; distinct: boolean; top?: { n: number; percent: boolean }; items: SelectItem[];
+  k: 'select'; distinct: boolean; /** DISTINCTROW: one row for each combination of records of the tables the select list names (Access) */ distinctRow?: true; top?: { n: number; percent: boolean }; items: SelectItem[];
   from: FromItem[] /* comma = cross product */; where?: Expr; groupBy: Expr[]; having?: Expr; orderBy: OrderItem[];
   into?: string /* SELECT … INTO */
+  /** The rewritten SELECT of a crosstab (crosstabSelect): the pivot's values are the rows it is read over (the engine joins them), not an aggregate of each record's own. */
+  crosstab?: true
 }
 export interface UnionQuery { k: 'union'; parts: SelectQuery[]; all: boolean[] /* parts.length - 1 */; orderBy: OrderItem[] }
 export interface InsertQuery { k: 'insert'; target: string; columns: string[]; source: SelectQuery | { values: Expr[] } }
-export interface UpdateQuery { k: 'update'; from: FromItem; set: { target: Expr /* id */; value: Expr }[]; where?: Expr }
-export interface DeleteQuery { k: 'delete'; target?: string /* DELETE [T].* */; from: FromItem; where?: Expr }
+export interface UpdateQuery { k: 'update'; /** UPDATE DISTINCTROW, kept as written */ distinctRow?: true; from: FromItem; set: { target: Expr /* id */; value: Expr }[]; where?: Expr }
+export interface DeleteQuery { k: 'delete'; /** DELETE DISTINCTROW, kept as written */ distinctRow?: true; target?: string /* DELETE [T].* */; from: FromItem; where?: Expr }
 /** TRANSFORM value [AS a] SELECT … PIVOT pivot [AS a] [IN (headings)] (B4 R8): `select` holds the row items, FROM, WHERE,
  *  GROUP BY, HAVING and ORDER BY, never DISTINCT, TOP or INTO; headings are literals (num, str, date, bool, Null). */
 export interface CrosstabQuery {

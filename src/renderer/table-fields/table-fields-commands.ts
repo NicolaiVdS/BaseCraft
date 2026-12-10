@@ -1,6 +1,7 @@
 // Table Fields tab (Add & Delete, Properties): each command builds a new design with the pure helpers of field-edit.ts and
 // saves it as Design view does (saveTableInteractive: data-loss, relation and rule questions), then the datasheet reloads.
 import { createElement } from 'react';
+import { criteriaTypeOf } from '../../shared/expr/criteria-text';
 import type { DisplayContext } from '../../shared/expr/localize';
 import { toDisplay } from '../../shared/expr/localize';
 import { validateDesign, sameName, LOOKUP_TYPES, type FieldProps, type FieldType, type NumberSize, type TableDesign } from '../../shared/field-types';
@@ -39,34 +40,72 @@ export const moreFieldsFor = (d: TableDesign | null): MoreField[] =>
 
 const t = (k: string, o?: Record<string, unknown>) => i18n.t(k, o) as string;
 
-/** One command at a time: a second one asked while one is in flight (dialogs, save, reload) would build from the old design. */
-const inFlight = new WeakSet<TableFieldsEnv>();
+/** One command at a time: a second one asked while one is in flight (dialogs, save, reload) waits for it, then builds from the new design. */
+const inFlight = new WeakMap<TableFieldsEnv, Promise<unknown>>();
 
 /** The common path of every command. `build` returns null when the user cancels or there is nothing to do. */
-async function run(env: TableFieldsEnv, needsField: boolean, build: (d: TableDesign, field: string | null) => Promise<FieldEdit | null> | FieldEdit | null) {
-  if (env.readOnly || inFlight.has(env)) return;
-  inFlight.add(env);
-  try {
+type Build = (d: TableDesign, field: string | null) => Promise<FieldEdit | null> | FieldEdit | null;
+const run = async (env: TableFieldsEnv, needsField: boolean, build: Build): Promise<void> => { await runSaved(env, needsField, build); };
+async function runSaved(env: TableFieldsEnv, needsField: boolean, build: Build): Promise<boolean> {
+  if (env.readOnly) return false;
+  while (inFlight.has(env)) await inFlight.get(env)!.catch(() => undefined);
+  const mine = runOnce(env, needsField, build);
+  inFlight.set(env, mine);
+  try { return await mine; } finally { if (inFlight.get(env) === mine) inFlight.delete(env); }
+}
+async function runOnce(env: TableFieldsEnv, needsField: boolean, build: Build): Promise<boolean> {
+  {
     if (env.designOpen()) {
       await env.modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: 'tableFields.designOpen', params: { name: env.table }, buttons: ['ok'] });
-      return;
+      return false;
     }
-    if (!(await env.flushPending())) return;
+    if (!(await env.flushPending())) return false;
     const d = env.design();
     const field = env.selectedField();
-    if (!d || (needsField && !field)) return;
+    if (!d || (needsField && !field)) return false;
     const e = await build(d, field);
-    if (!e) return;
-    if (!(await saveTableInteractive(env.modal, env.tabs(), env.dispatch, { originalName: env.table, design: e.design, mapping: e.mapping, allowDataLoss: false }))) return;
+    if (!e) return false;
+    if (!(await saveTableInteractive(env.modal, env.tabs(), env.dispatch, { originalName: env.table, design: e.design, mapping: e.mapping, allowDataLoss: false }))) return false;
     // The column to select again: the new field, else the edited one (renamed or not), else the one now at the deleted field's place.
     const at = field ? d.fields.findIndex((f) => sameName(f.name, field)) : -1;
     const target = e.mapping.find((m) => m.sourceName === null)?.name ?? e.mapping.find((m) => field && m.sourceName !== null && sameName(m.sourceName, field))?.name
       ?? e.design.fields[Math.min(Math.max(at, 0), e.design.fields.length - 1)]?.name ?? null;
     await env.reload(target);
-  } finally {
-    inFlight.delete(env);
+    return true;
   }
 }
+
+/** Click to Add: a field at the end of the table, of the type the menu or the typed value gave, named `spec.name` (else Field1…), saved as
+ *  Design view saves (names, data-loss and rule checks; refused while the table is open in Design view or read-only). Resolves with the new
+ *  field's name, or null when nothing was added. `lookup`: the Lookup Wizard's box is asked first. */
+export async function clickToAdd(env: TableFieldsEnv, spec: { type: FieldType; numberSize?: NumberSize; name?: string; format?: 'percent' | 'currency'; lookup?: boolean }): Promise<string | null> {
+  let made: string | null = null;
+  const saved = await runSaved(env, false, async (d) => {
+    const e = addField(d, d.fields.at(-1)?.name ?? null, spec.type, { base: t('tableFields.newField'), defaults: fieldDefaults(), ...(spec.numberSize ? { numberSize: spec.numberSize } : {}) });
+    const at = e.mapping.findIndex((m) => m.sourceName === null);
+    const fresh = e.design.fields[at]!;
+    let props = fresh.props;
+    if (spec.format) props = { ...props, ...(namedFormatPatch(props, spec.format) ?? {}) };
+    if (spec.lookup) {
+      const r = await editLookup(env.modal, { ...fresh, props });
+      if (!r) return null;
+      props = { ...props, lookup: r.lookup };
+    }
+    const name = spec.name ?? fresh.name;
+    made = name;
+    const fields = e.design.fields.map((f, i) => (i === at ? { name, props } : f));
+    return { design: { ...e.design, fields }, mapping: e.mapping.map((m, i) => (i === at ? { name, sourceName: null } : m)) };
+  });
+  return saved ? made : null;   // saved and shown again (reload resolved); the view's own design is read after its next render, so it is not asked here
+}
+
+/** A double click on a header: the field's name asked and changed (the same save as Name & Caption). */
+export const renameFieldPrompt = (env: TableFieldsEnv, field: string) => run(env, false, async (d) => {
+  const f = d.fields.find((x) => sameName(x.name, field));
+  if (!f) return null;
+  const v = await env.modal.prompt({ titleKey: 'tableFields.renameFieldTitle', labelKey: 'tableFields.renameFieldLabel', initial: f.name, validate: (x) => (x.trim() === '' ? t('tableFields.renameFieldEmpty') : null) });
+  return v === null || v.trim() === f.name ? null : renameField(d, f.name, v.trim(), f.props.caption, f.props.description);
+});
 
 /** A More Fields menu item: the field is added after the selected column. */
 export const addMoreField = (env: TableFieldsEnv, m: MoreField) => addTyped(env, m.type, m.numberSize)();
@@ -108,7 +147,7 @@ export const editValidation = (env: TableFieldsEnv, which: ValidationItem) => ru
     return e ? t(`designError.${e.code}`, { prop: t('fieldProp.validationRule') }) : null;
   };
   const v = await env.modal.custom<string>((close) => createElement(ExpressionBuilder, {
-    ctx: { ...ctx, fields: f ? [f.name] : d.fields.map((x) => x.name), criteria: true }, initial: shown, close, validate,
+    ctx: { ...ctx, fields: f ? [f.name] : d.fields.map((x) => x.name), criteria: true, ...(f && { fieldType: criteriaTypeOf(f.props.type) }) }, initial: shown, close, validate,
     label: t(f ? 'tableFields.fieldValidationRuleLabel' : 'tableFields.recordValidationRuleLabel', { field: f?.name }),
   }), { titleKey: 'builder.title' });
   return v === null ? null : patch(v);

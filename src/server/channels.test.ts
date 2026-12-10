@@ -31,7 +31,7 @@ describe('web channel classes', () => {
         tablesDesign: ['T'], tablesTestRules: ['T'], rowsCount: ['T'], rowsPage: ['T', { offset: 0, limit: 10 }], rowsLookup: ['T', 'F'], attList: ['T', 'F', 1], attPreview: ['T', 'F', 1, 2], attFaces: ['T', 'F', [1]],
         relationsList: [undefined], relationsCascadeChildren: ['T'], objectsList: ['form'], objectsGet: ['form', 'F'], sourcesDescribe: [{ kind: 'table', name: 'T' }],
         sourcesPage: [{ kind: 'table', name: 'T' }, { offset: 0, limit: 10 }], sourcesAutoLookup: [{ kind: 'query', name: 'Q' }, {}], chartsData: [{ ref: { kind: 'table', name: 'T' }, spec: undefined }],
-        resourcesGet: [['a']],
+        resourcesGet: [['a']], domainRun: [{ fn: 'DLookup', expr: 'F', domain: 'T', criteria: null }],
       };
       if (k === 'chartsData') continue; // its request shape is the chart tests' (ipc-validate.test.ts)
       await h(link, args[k] ?? []);
@@ -48,11 +48,11 @@ describe('web channel classes', () => {
     const seen: [string, unknown[]][] = [];
     const link: Link = { call: async (m, a) => { seen.push([m, a]); return null; } };
     const q = { kind: 'query', name: 'Q' };
-    const args: Record<string, unknown[]> = { rowsInsert: ['T', { a: 1 }], rowsUpdate: ['T', 3, { a: 1 }, { a: 0 }], rowsDelete: ['T', [1, 2]], sourcesSave: [q, { rowid: null, values: { a: 1 } }],
+    const args: Record<string, unknown[]> = { rowsInsert: ['T', { a: 1 }], rowsUpdate: ['T', 3, { a: 1 }, { a: 0 }], rowsUpdateMany: ['T', [{ rowid: 3, changes: { a: 1 }, expected: { a: 0 } }], true], rowsDelete: ['T', [1, 2]], sourcesSave: [q, { rowid: null, values: { a: 1 } }],
       queriesActionCount: [q, {}], queriesRunAction: [q, { P: 1 }, { skipFailures: true, replaceTable: true }], attRemove: ['T', 'F', 1, 5] };
     for (const k of ENTRY) await ENTRY_HANDLERS[k](link, args[k]!);
-    expect(seen.map(([m]) => m)).toEqual(['insert', 'update', 'delete', 'saveSource', 'actionCount', 'runAction', 'attachmentRemove']);
-    expect(seen[5]![1]).toEqual([q, { P: 1 }, { skipFailures: false, replaceTable: false }]);
+    expect(seen.map(([m]) => m)).toEqual(['insert', 'update', 'updateMany', 'delete', 'saveSource', 'actionCount', 'runAction', 'attachmentRemove']);
+    expect(seen[6]![1]).toEqual([q, { P: 1 }, { skipFailures: false, replaceTable: false }]);
   });
   it('free SQL is refused on every entry channel, and a malformed argument before the Session', async () => {
     const link: Link = { call: async () => { throw new Error('reached'); } };

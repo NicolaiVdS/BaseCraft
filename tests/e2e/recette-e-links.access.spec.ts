@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette of the Access import's linked tables, with Microsoft Access (skipped where it is not installed): a front-end that links Clients and
 // Commandes (as Cdes) of Ventes.accdb and holds one query over Clients is imported with the "relink" box; the links open as read-only datasheets,
 // the query runs; once the back-end is gone, a second import reports the tables and the query instead.
@@ -17,7 +18,7 @@ const cell = (page: Page, col: number, row: number) => page.getByTestId(`glide-c
 /** Imports the local table Locale (an import needs one picked table) with the structure read by Access, "queries" and "relink" ticked. */
 async function importFrontEnd(page: Page, fileOnly = false) {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importAccess').click();
+  await clickDataSource(page, 'cmd-importAccess');
   if (fileOnly) await page.getByTestId('import-structure-file').check(); // no Access export: the links are read from the file
   else {
     await page.getByTestId('import-structure-access').check();

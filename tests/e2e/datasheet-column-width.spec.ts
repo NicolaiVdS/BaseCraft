@@ -22,6 +22,7 @@ async function widen(page: Page, from = 0) {
   const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;
   const edge = colLeft(1) + from;
   await page.mouse.move(b.x + edge - 2, b.y + HEADER / 2);
+  await page.waitForTimeout(150);   // Glide finds the resize edge under the pointer at a move, not at the press
   await page.mouse.down();
   await page.mouse.move(b.x + edge + MORE, b.y + HEADER / 2, { steps: 5 });
   await page.mouse.up();
@@ -118,7 +119,7 @@ test('More › Hide Fields: typing goes to the field shown, Unhide brings the fi
     const nom = (await cell(page, 1, 0).textContent())!;
     await clickCell(1, 0);
     await more('more-hide');
-    await expect(cell(page, 2, 0)).toHaveCount(0);   // two columns left: N°, Ville
+    await expect(cell(page, 2, 0)).toHaveText('');   // two columns left: N°, Ville (then the empty Click to Add column)
     await expect(cell(page, 1, 0)).toHaveAttribute('aria-selected', 'true');   // the current cell moved to the next field shown
 
     // typed in the second column of the grid: written to Ville, not to the hidden Nom
@@ -144,7 +145,7 @@ test('More › Hide Fields: typing goes to the field shown, Unhide brings the fi
     await expect(page.getByTestId('doc-tab-close-Clients')).toHaveCount(0);
     await open(page, 'Clients');
     await expect(cell(page, 1, 0)).toHaveText('Zed');
-    await expect(cell(page, 2, 0)).toHaveCount(0);
+    await expect(cell(page, 2, 0)).toHaveText('');   // Click to Add
   } finally {
     await app.close();
   }
@@ -202,7 +203,8 @@ test('Home › Text Formatting on a datasheet: font, colours and the Datasheet F
   try {
     await open(page, 'Clients');
     await page.getByTestId('cmd-textFont').click();
-    await page.getByTestId('font-Liberation-Serif').click();
+    await page.getByTestId('font-name').fill('Liberation Serif');
+    await page.getByTestId('font-name').press('Enter');
     await page.getByTestId('cmd-textFontColor').click();
     await page.getByTestId('fontColor-choices-c8261a').click();
     await page.getByTestId('cmd-textBackColor').click();
@@ -361,7 +363,7 @@ test('More › Column Width › Best Fit: the column takes the width of its long
     await open(page, 'Villes');
     const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;
     const beyond = async () => {   // a click past the default width of the last column: on it only once it is wider
-      await page.mouse.click(b.x + colLeft(2) + 60, b.y + HEADER + ROW / 2);
+      await page.mouse.click(b.x + colLeft(2) + 200, b.y + HEADER + ROW / 2);   // past the Click to Add column (150 px)
       await page.waitForTimeout(300);
       return (await cell(page, 1, 0).getAttribute('aria-selected')) === 'true';
     };
@@ -385,7 +387,8 @@ test('Datasheet Formatting: Cell Effect and the font are saved with the table an
   try {
     await open(page, 'Clients');
     await page.getByTestId('cmd-textFont').click();
-    await page.getByTestId('font-Liberation-Serif').click();
+    await page.getByTestId('font-name').fill('Liberation Serif');
+    await page.getByTestId('font-name').press('Enter');
     await page.getByTestId('cmd-datasheetFormatting').click();
     await page.getByTestId('format-effect-sunken').check();
     await page.getByTestId('format-ok').click();
@@ -397,7 +400,7 @@ test('Datasheet Formatting: Cell Effect and the font are saved with the table an
     await expect(page.getByTestId('format-effect-sunken')).toBeChecked();
     await page.getByTestId('format-cancel').click();
     await page.getByTestId('cmd-textFont').click();
-    await expect(page.getByTestId('font-Liberation-Serif')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('font-name')).toHaveValue('Liberation Serif');
   } finally {
     await app.close();
   }

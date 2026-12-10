@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { hostname, tmpdir, userInfo } from 'node:os';
@@ -40,8 +41,7 @@ test('C1: link tables of a BaseCraft file, edit them, a read-only Design view, C
   try {
     // 1. External Data › BaseCraft or SQLite Database: the file's tables, both linked
     await page.getByTestId('ribbon-tab-externalData').click();
-    await expect(page.getByTestId('cmd-linkBaseCraft')).toHaveText(fr.ribbon.cmd.linkBaseCraft);
-    await page.getByTestId('cmd-linkBaseCraft').click();
+    await clickDataSource(page, 'cmd-linkBaseCraft');
     await expect(page.getByTestId('link-dialog')).toBeVisible();
     await expect(page.getByTestId('link-path')).toHaveText(fr.link.source.replace('{{path}}', data));
     await expect(page.getByTestId('link-kind')).toHaveText(fr.link.kind.basecraft);
@@ -54,12 +54,12 @@ test('C1: link tables of a BaseCraft file, edit them, a read-only Design view, C
     await expect(page.getByTestId('nav-item-link-Commandes')).toBeVisible();
     await expect(page.getByTestId('nav-item-link-Notes')).toHaveCount(0); // a local table keeps its icon
 
-    // the Relationships window: local tables only (R11)
+    // the Relationships window: the linked tables are offered too, joined but never enforced (batch 20, as Access)
     await page.getByTestId('ribbon-tab-databaseTools').click();
     await page.getByTestId('cmd-relationships').click();
     await expect(page.getByTestId('addtables-dialog')).toBeVisible();
     await expect(page.getByTestId('addtables-item-Notes')).toBeVisible();
-    await expect(page.getByTestId('addtables-item-Clients')).toHaveCount(0);
+    await expect(page.getByTestId('addtables-item-Clients')).toBeVisible();
     await page.getByTestId('addtables-close').click();
     await page.getByTestId('doc-tab-close-window-relations').click();
 
@@ -187,7 +187,7 @@ test('C1: a SQLite WITHOUT ROWID table links read-only — its rows, no new reco
   const { app, page } = await launchApp({ enterMovesDown: true, args: [front], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: plain } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-linkBaseCraft').click();
+    await clickDataSource(page, 'cmd-linkBaseCraft');
     await expect(page.getByTestId('link-kind')).toHaveText(fr.link.kind.sqlite);
     await page.getByTestId('link-select-all').click();
     await page.getByTestId('link-ok').click();
@@ -222,7 +222,7 @@ test('C1: Linked Table Manager — a moved data file relinked, a file without th
   let { app, page } = await launchApp({ enterMovesDown: true, args: [front], env: { ...FR, BASECRAFT_E2E_LINK_PATH: data } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-linkBaseCraft').click();
+    await clickDataSource(page, 'cmd-linkBaseCraft');
     await page.getByTestId('link-table-Clients').check();
     await page.getByTestId('link-table-Commandes').check();
     await page.getByTestId('link-ok').click();

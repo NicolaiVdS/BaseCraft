@@ -1,7 +1,8 @@
 // Server credentials (C4 R10, G2), main process only: in memory for the session; on disk, in <userData>/credentials.json, only
 // when the user ticks « Mémoriser » and the OS keyring encrypts (safeStorage). Never logged, never sent back to the renderer.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Credentials } from './connectors/connector';
+import { replaceFile } from './replace-file';
 
 export interface SafeStorageLike { isEncryptionAvailable(): boolean; encryptString(s: string): Buffer; decryptString(b: Buffer): string; getSelectedStorageBackend?(): string }
 type Stored = Record<string, { user: string; password: string /* base64 of safeStorage.encryptString */ }>;
@@ -70,7 +71,7 @@ export class CredentialStore {
     try {
       const tmp = `${this.file}.tmp`;
       writeFileSync(tmp, JSON.stringify(stored), { encoding: 'utf8', mode: 0o600 }); // hosts and user names: owner only (POSIX)
-      renameSync(tmp, this.file);
+      replaceFile(tmp, this.file);
     } catch (e) {
       console.error((e as Error).message); // a path error: the credential still holds for this session
     }

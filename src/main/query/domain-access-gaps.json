@@ -1,0 +1,12 @@
+{
+ "DLookup(\"Sum([Qte])\",\"Clients\")": "value right (125); only its type differs: a whole sum is a Long here, a Double in Access. No wrong value, no error",
+ "DCount(\"*\",\"MSysObjects\")": "ends in a visible error (#Error): MSysObjects is Access's own system table; BaseCraft's are bc_*",
+ "DLookup(\"ID\",\"MSysObjects\")": "ends in a visible error (#Error): MSysObjects is Access's own system table; BaseCraft's are bc_*",
+ "DMax(\"Double2\",\"QCalc\")": "value right (100); only its type differs: a number column computed by a saved query (Qte*2) is a Double here, a Long in Access",
+ "DLookup(\"Nom\",\"Clients\",\"Cree=#March 5, 2026#\")": "ends in a visible error (#Error): a date literal written with the month's name is not read",
+ "DLookup(\"Nom\",\"Clients\",\"Actif=Yes\")": "ends in a visible error (#Error): the constants Yes and No are not read inside a criterion text (True and -1 are)",
+ "DLookup(\"Nom\",\"Clients\",\"Actif=No\")": "ends in a visible error (#Error): same",
+ "DLookup(\"Nom\",\"Clients\",\"ID=TempVars!mini\")": "ends in a visible error (#Error): TempVars!name without brackets inside a criterion text is not read as a member (the bracketed form is)",
+ "DLookup(\"Nom\",\"Clients\",\"Eval(\"\"1\"\")=1\")": "ends in a visible error (#Error): Eval is not a function of the expression engine",
+ "DLast(\"Double2\",\"QCalc\")": "value right (100); only its type differs: a number column computed by a saved query (Qte*2) is a Double here, a Long in Access"
+}

@@ -4,15 +4,23 @@ import type { TFunction } from 'i18next';
 import { flattenControls, type SectionDef } from '../../shared/design/model';
 import type { Theme } from '../../shared/design/theme';
 import { PROPERTY_CATALOG } from '../../shared/design/properties';
-import { FORMATS_BY_TYPE } from '../../shared/expr/format';
-import { EMBEDDED_FONTS, isThemeFontRef } from '../../shared/fonts';
+import { FORMATS_BY_TYPE, formatValue, type NamedFormat } from '../../shared/expr/format';
+import { isThemeFontRef } from '../../shared/fonts';
+import { fontChoices } from '../shell/font-options';
 import type { CommandId, CommandState } from '../shell/ribbon-model';
 import { documentKind, type DesignerAction, type DesignerState } from './designer-model';
-import { currentValue, selectionSet, targetsFor } from './format-commands';
+import { alternateSection, currentValue, selectionSet, targetsFor } from './format-commands';
 import { fontFromLabel, fontLabel, fontWarning, themeFontChoices } from './property-sheet-model';
 import { FONT_SIZES } from './units';
+import { pageName } from './tab-pages';
 
-export const NAMED_FORMATS = [...FORMATS_BY_TYPE.number, ...FORMATS_BY_TYPE.dateTime];
+export const NAMED_FORMATS = [...FORMATS_BY_TYPE.number, ...FORMATS_BY_TYPE.dateTime, ...FORMATS_BY_TYPE.yesNo];
+
+/** What a named format makes of a sample value, shown beside its name in the list (Access's list shows the same). */
+export function formatExample(f: NamedFormat, locale: string, lang: 'fr' | 'en'): string {
+  const date = f.endsWith('Date') || f.endsWith('Time');
+  return formatValue(date ? { t: 'date', v: 45283.7183 } : f === 'percent' ? { t: 'num', v: 1.2345 } : f === 'yesNo' || f === 'trueFalse' || f === 'onOff' ? { t: 'num', v: 1 } : { t: 'num', v: 3456.789 }, f, { locale, lang });
+}
 const SIZE = PROPERTY_CATALOG.find((d) => d.name === 'FontSize' && d.appliesTo.includes('textBox'))!;
 
 export const FONT_NAME_MAX = 255;   // a text property's length, as Access's
@@ -30,6 +38,7 @@ export function parseFontSize(text: string): number | null {
 export function objectText(s: DesignerState, sectionLabel: (sec: SectionDef, i: number) => string, t: TFunction): string {
   const sel = s.selection;
   if (sel.kind === 'doc') return t(`tabs.kind.${documentKind(s)}`);
+  if (sel.kind === 'page') { const tab = flattenControls(s.doc.sections.flatMap((x) => x.controls)).find((c) => c.name === sel.tab); return tab ? pageName(s.doc, tab, sel.page) : ''; }
   if (sel.kind === 'section') return s.doc.sections[sel.index] ? sectionLabel(s.doc.sections[sel.index]!, sel.index) : '';
   return sel.kind === 'controls' && sel.names.length === 1 && !sel.cells?.length && flattenControls(s.doc.sections.flatMap((x) => x.controls)).some((c) => c.name === sel.names[0]) ? sel.names[0]! : '';
 }
@@ -49,7 +58,7 @@ const PROPERTY_OF: Partial<Record<CommandId, string>> = {
 };
 
 /** What the Format tab's boxes show and do, and its pressed buttons, for the selection `s`. */
-export function formatBoxStates(s: DesignerState, send: (a: DesignerAction) => void, sectionLabel: (sec: SectionDef, i: number) => string, theme: Theme, t: TFunction): Partial<Record<CommandId, CommandState>> {
+export function formatBoxStates(s: DesignerState, send: (a: DesignerAction) => void, sectionLabel: (sec: SectionDef, i: number) => string, theme: Theme, t: TFunction, installed: string[] = []): Partial<Record<CommandId, CommandState>> {
   const docKind = documentKind(s);
   const value = (name: string) => currentValue(s.doc, docKind, s.selection, name);
   // a choice that changes nothing is no undo step
@@ -64,7 +73,7 @@ export function formatBoxStates(s: DesignerState, send: (a: DesignerAction) => v
     format: { box: { value: formatText(value('Format'), t) } },
     font: { box: {
       value: typeof font === 'string' ? fontLabel(font, theme, t) : '',
-      options: [...themeFontChoices(theme, t).map((c) => c.label), ...EMBEDDED_FONTS.map((f) => f.family)],
+      optionList: fontChoices(themeFontChoices(theme, t).map((c) => c.label), installed, t),
       apply: (text) => { if (validFont(text)) write({ FontName: fontFromLabel(text.trim(), theme, t) }); },
       valid: validFont,
       note: (draft) => {
@@ -78,6 +87,7 @@ export function formatBoxStates(s: DesignerState, send: (a: DesignerAction) => v
       valid: (text) => parseFontSize(text) !== null,
       note: (draft) => (draft.trim() && parseFontSize(draft) === null ? { key: 'designer.format.sizeLimits', params: { min: SIZE.min, max: SIZE.max } } : null) } },
   };
+  out.alternateRowColor = { enabled: alternateSection(s) !== null };   // a Detail, group header or footer is selected, or holds the selection
   for (const [id, [name, on]] of Object.entries(PRESSED) as [CommandId, [string, unknown]][]) out[id] = { active: value(name) === on };
   // one rule for the tab: a command with nothing in the selection that can take its property is off
   for (const [id, name] of Object.entries(PROPERTY_OF) as [CommandId, string][]) {

@@ -326,3 +326,21 @@ describe('rewriteQueryDefinition', () => {
   it('null when nothing is renamed', () => expect(rewriteQueryDefinition({ formatVersion: '1.0', sql: QVENTES }, 'Q', cat, r([T('Zz', 'X')]))).toBeNull());
   it('never touches a pass-through', () => expect(rewriteQueryDefinition(PT_DEF, 'P', cat, r([T('Clients', 'X')]))).toBeNull());
 });
+
+describe('a multivalued field of a table (Field and Field.Value)', () => {
+  const multi = (name: string) => (sameName(name, 'Clients') ? [{ field: 'Couleurs', after: 'Nom', values: { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' }, props: f('Couleurs', 'shortText').props }] : []);
+  const mcat: QueryCatalog = { ...cat, multi };
+  it('follows the renamed table, in the three-part name too, and leaves the field alone', () => {
+    expect(rewriteSql('SELECT Clients.Nom, Clients.Couleurs, Clients.Couleurs.Value FROM Clients;', mcat, r([T('Clients', 'Clientèle')])))
+      .toBe('SELECT [Clientèle].[Nom], [Clientèle].[Couleurs], [Clientèle].[Couleurs].[Value]\nFROM [Clientèle];');
+    expect(rewriteSql('SELECT Nom, Couleurs.Value FROM Clients;', mcat, r([T('Clients', 'Clientèle')]))).toBe('SELECT [Nom], [Couleurs].[Value]\nFROM [Clientèle];');
+  });
+  it('a self-join reading the field twice stays valid when the table of values is renamed', () => {
+    const sql = 'SELECT A.Nom, A.Couleurs, B.Couleurs AS S2 FROM Clients AS A INNER JOIN Clients AS B ON A.N° = B.N°;';
+    expect(() => rewriteSql(sql, mcat, r([T('Clients_Couleurs', 'CC')]))).not.toThrow();
+    expect(rewriteSql(sql, mcat, r([T('Clients_Couleurs', 'CC')]))).toBeNull();
+  });
+  it('a rename that changes nothing here leaves the text alone (null)', () => {
+    expect(rewriteSql('SELECT Nom, Couleurs, Couleurs.Value FROM Clients;', mcat, r([T('Commandes', 'Ordres')]))).toBeNull();
+  });
+});

@@ -18,9 +18,9 @@ export function errorText(error: string, t: TFunction): string {
 export function reportSections(r: MigrationReport, t: TFunction): [string, string[]][] {
   const sep = t('migrate.report.sep');
   const rule = { defaultValue: 'fieldProp.defaultValue', validationRule: 'fieldProp.validationRule', allowZeroLength: 'fieldProp.allowZeroLength',
-    tableRule: 'tableFields.recordValidationRuleLabel' } as const;
+    tableRule: 'tableFields.recordValidationRuleLabel', textKey: 'migrate.report.textKey' } as const;
   const sections: [string, string[]][] = [
-    [t('migrate.report.tables'), r.tables.map((x) => [t('migrate.report.table', { name: x.name, rows: x.rows }),
+    [t('migrate.report.tables'), r.tables.map((x) => [t('migrate.report.table', { name: x.name, rows: x.rows, count: x.rows }),
       ...(x.nextId !== undefined ? [t('migrate.report.nextId', { next: x.nextId })] : []),
       ...(x.version !== undefined ? [t('migrate.report.version', { column: x.version })] : [])].join(sep))],
     [t('migrate.report.indexes'), r.indexes.map((x) => t(x.unique ? 'migrate.report.uniqueIndex' : 'migrate.report.index', { table: x.table, name: x.name }))],

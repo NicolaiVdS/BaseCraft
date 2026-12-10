@@ -5,43 +5,59 @@ import { formatCurrency, type LocaleInfo } from './locale-format';
 import type { SourceField } from './record-source';
 
 /** `neutralise` (the web): a text that a spreadsheet would read as a formula (starts with = + - @ TAB or CR) is written with a leading apostrophe; numbers and dates are untouched. */
-export interface CellTexts { info: LocaleInfo; yes: string; no: string; neutralise?: boolean }
+export interface CellTexts { info: LocaleInfo; yes: string; no: string; neutralise?: boolean; keepNumbers?: boolean }
 export const FORMULA_START = /^[=+\-@\t\r]/;
+/** A text a spreadsheet would run: it starts with = @ TAB CR, or with + - and holds more than digits and their separators (a signed
+ *  number, a phone number such as +33 6 12 34 are not formulas, and an apostrophe would damage them): `keepNumbers`, the desktop's.
+ *  The web protects every text that starts with + or -. */
+export const isFormulaText = (s: string, keepNumbers = false): boolean => FORMULA_START.test(s) && !(keepNumbers && /^[+-][\d\s.,()+\-/]*$/.test(s));
 
 const TEXT_TYPES = new Set(['shortText', 'longText', 'hyperlink', 'attachment']); // an Attachment cell is written as its files' names
 export const isTextField = (f: SourceField): boolean => TEXT_TYPES.has(f.type);
+
+/** `s` as a cell written as text: with the protection on, a text a spreadsheet would run gets a leading apostrophe, whatever the field's type
+ *  (a Number field of a received base may hold any text, a field name may be `=...`, a language file supplies the Yes/No words). */
+export const guardText = (s: string, t: Pick<CellTexts, 'neutralise' | 'keepNumbers'>): string => (t.neutralise && isFormulaText(s, t.keepNumbers) ? `'${s}` : s);
 
 /** null : champ vide. Texte : tel que stocké ; nombres : chiffres canoniques, séparateur décimal régional ; dates : date courte
  *  de la région, plus l'heure (hh:nn:ss) hors minuit ; Oui/Non : les mots de la langue de l'interface. */
 export function exportCell(v: SqlValue, f: SourceField, t: CellTexts): string | null {
   if (v === null) return null;
   switch (f.type) {
-    case 'yesNo': return v === 0 || v === '0' ? t.no : t.yes;
+    case 'yesNo': return guardText(v === 0 || v === '0' ? t.no : t.yes, t);
     case 'number': case 'currency': case 'autoNumber': {
-      const d = toDecimal(v, { ...t.info, decimalSep: '.', groupSep: '' });
-      return d === null ? String(v) : d.replace('.', t.info.decimalSep);
+      const d = typeof v === 'number' ? toDecimal(v, t.info) : toDecimal(v, { ...t.info, decimalSep: '.', groupSep: '' }); // a number's text never reads the separators
+      return d === null ? guardText(String(v), t) : d.replace('.', t.info.decimalSep);
     }
     case 'dateTime': {
       const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/.exec(String(v));
-      if (!m) return String(v);
+      if (!m) return guardText(String(v), t);
       const part: Record<string, string> = { D: m[3]!, M: m[2]!, Y: m[1]! };
       const date = [...t.info.dateOrder].map((c) => part[c]).join(t.info.dateSep);
+      if (`${m[1]}-${m[2]}-${m[3]}` === '1899-12-30') return `${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`; // a time alone: no date, as Access writes it
       const time = m[4] === undefined || `${m[4]}${m[5]}${m[6]}` === '000000' ? '' : ` ${m[4]}:${m[5]}:${m[6]}`;
       return date + time;
     }
-    default: { const s = String(v); return t.neutralise && FORMULA_START.test(s) ? `'${s}` : s; }
+    default: return guardText(String(v), t);
   }
 }
 
 /** A text field is wrapped in the qualifier (inner qualifiers doubled); an empty field (null) stays empty. A cell that is not
- *  wrapped and holds the delimiter, CR or LF is written as is and reported `ambiguous`. */
-export function csvRecord(cells: (string | null)[], quoted: boolean[], spec: ExportTextSpec): { line: string; ambiguous: boolean } {
+ *  wrapped and holds the delimiter, CR or LF is written as is and reported `ambiguous`; with `guard` (the protection on) each piece
+ *  of it that starts a new cell or a new line is protected as a cell of its own. */
+export function csvRecord(cells: (string | null)[], quoted: boolean[], spec: ExportTextSpec, guard?: Pick<CellTexts, 'neutralise' | 'keepNumbers'>): { line: string; ambiguous: boolean } {
   const q = spec.qualifier;
   let ambiguous = false;
   const out = cells.map((c, i) => {
     if (c === null) return '';
     if (q !== '' && quoted[i]) return q + c.split(q).join(q + q) + q;
-    if (c.includes(spec.delimiter) || /[\r\n]/.test(c)) ambiguous = true;
+    if (c.includes(spec.delimiter) || /[\r\n]/.test(c)) {
+      ambiguous = true;
+      if (guard?.neutralise) {
+        const cut = new RegExp(`(\r\n|[\r\n]|${spec.delimiter.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')})`);
+        return c.split(cut).map((x, k) => (k % 2 === 0 && k > 0 ? guardText(x, guard) : x)).join('');
+      }
+    }
     return c;
   });
   return { line: out.join(spec.delimiter), ambiguous };

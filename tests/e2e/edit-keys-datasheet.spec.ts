@@ -55,9 +55,10 @@ async function expectSelected(page: Page, col: number, row: number) {
   await expect(cell(page, col, row)).toHaveAttribute('aria-selected', 'true');
 }
 async function open(page: Page, item: string) {
+  await page.waitForFunction(() => !(window as unknown as { __bcBusy(): boolean }).__bcBusy());   // the keys pressed before are played (the typing gate holds them in order): the tab shown is the one the next click meets
   await page.getByTestId(`nav-item-${item}`).dblclick();
   await expect(sheet(page).getByTestId('data-grid-canvas')).toBeVisible();
-  await expect(count(page)).not.toHaveText('0');
+  await expect(count(page)).toHaveText(/^[1-9][0-9]*$/);
 }
 /** Clicks a cell (Clients' columns: N° 80 px, Nom 170, Ville 170, after the row selectors) and waits until Glide focuses it
  *  and the row left is saved (the cells are read-only meanwhile: keys typed then are dropped). */
@@ -232,7 +233,7 @@ test('Behavior entering field: typing at the start or the end, « é » after a 
     // Alt alone is a shortcut, never typed (AltGr, Ctrl+Alt, types: « é » above)
     await set(page, 'enterFieldBehavior', 'end');
     await click(page, 1, 2);
-    await page.keyboard.press('Alt+f');
+    await page.keyboard.press('Alt+q');   // no tab of the ribbon has this letter
     await page.keyboard.press('F2');
     await expect(editor(page)).toHaveValue('éDurand');
     await page.keyboard.press('Escape');

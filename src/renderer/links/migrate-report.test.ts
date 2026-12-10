@@ -5,7 +5,8 @@ import { i18n } from '../i18n';
 import { rejectedLines, reportText, resultLines } from './migrate-report';
 
 const en = i18n.getFixedT('en');
-const fr = i18n.getFixedT('fr');
+const frT = i18n.getFixedT('fr');
+const fr = ((...a: Parameters<typeof frT>) => String(frT(...a)).replace(/ /g, ' ')) as typeof frT;   // French typography uses non-breaking spaces: these tests compare words
 const REPORT: MigrationReport = {
   kind: 'sqlserver', server: 'db.example:1433/ventes', schema: 'dbo', backupPath: 'C:\\b\\Ventes.backup-1.basecraft',
   tables: [{ name: 'Clients', rows: 4, nextId: 5, version: 'bc_rowversion' }, { name: 'Journal', rows: 0 }],
@@ -22,7 +23,7 @@ it('an unreadable object is listed as not checked', () => {
 
 it('an R13 check that failed says the queries could not be checked (one line, every language)', () => {
   const r = { ...REPORT, queries: [], queriesUnchecked: 'bc:linkUnavailable|cannotConnect|db.example:1433/ventes' };
-  expect(reportText(r, fr)).toContain(`Les requêtes n'ont pas pu être vérifiées sur le serveur : ${fr('dialog.error.linkUnavailable_cannotConnect', { detail: 'db.example:1433/ventes' })}`);
+  expect(reportText(r, fr)).toContain(`Les requêtes n’ont pas pu être vérifiées sur le serveur : ${fr('dialog.error.linkUnavailable_cannotConnect', { detail: 'db.example:1433/ventes' })}`);
   expect(reportText(r, en)).toContain('The queries could not be checked against the server: ');
   for (const l of UI_LANGUAGES) expect(reportText(r, i18n.getFixedT(l)), l).not.toMatch(/migrate\.|\{\{|dialog\.error/);
   expect(reportText(REPORT, en)).not.toContain('could not be checked');
@@ -31,8 +32,8 @@ it('an R13 check that failed says the queries could not be checked (one line, ev
 it('a Stop that ended the data process (the run rejected bc:cancelled): cancelled, with the backup copy once made', () => {
   const stopped = new Error("Error invoking remote method 'bc:migrate:run': Error: bc:cancelled");
   const backupPath = 'C:\\b\\x.basecraft';
-  expect(rejectedLines(stopped, backupPath, fr)).toEqual(["Migration annulée : rien n'a été modifié.", `Copie de sauvegarde : ${backupPath}.`]);
-  expect(rejectedLines(stopped, undefined, fr)).toEqual(["Migration annulée : rien n'a été modifié."]);
+  expect(rejectedLines(stopped, backupPath, fr)).toEqual(["Migration annulée : rien n’a été modifié.", `Copie de sauvegarde : ${backupPath}.`]);
+  expect(rejectedLines(stopped, undefined, fr)).toEqual(["Migration annulée : rien n’a été modifié."]);
   expect(rejectedLines(new Error('bc:busy'), backupPath, en)).toEqual([en('dialog.error.busy')]);
 });
 
@@ -40,7 +41,7 @@ describe('migrate report (R16)', () => {
   it('one line per entry, the sections as the dialog shows them', () => {
     expect(reportText(REPORT, en).split('\n')).toEqual([
       'Move complete. Backup copy: C:\\b\\Ventes.backup-1.basecraft.', 'SQL Server server: db.example:1433/ventes, schema dbo.',
-      '', 'Tables moved', '  Clients: 4 record(s), next AutoNumber: 5, version column: bc_rowversion', '  Journal: 0 record(s)',
+      '', 'Tables moved', '  Clients: 4 records, next AutoNumber: 5, version column: bc_rowversion', '  Journal: 0 records',
       '', 'Indexes created', '  Clients: Clients_Nom (no duplicates)',
       '', 'Relationships', '  ClientsCommandes: foreign key created',
       '  R2: foreign key created without cascades (SQL Server refuses several cascade paths to one table)',
@@ -52,7 +53,7 @@ describe('migrate report (R16)', () => {
     // empty sections are left out
     expect(reportText({ ...REPORT, indexes: [], approximated: [], queries: [], frontEndOnly: [], relations: [] }, fr).split('\n')).toEqual([
       'Migration terminée. Copie de sauvegarde : C:\\b\\Ventes.backup-1.basecraft.', 'Serveur SQL Server : db.example:1433/ventes, schéma dbo.',
-      '', 'Tables déplacées', '  Clients : 4 enregistrement(s), prochain NuméroAuto : 5, colonne de version : bc_rowversion', '  Journal : 0 enregistrement(s)',
+      '', 'Tables déplacées', '  Clients : 4 enregistrements, prochain NuméroAuto : 5, colonne de version : bc_rowversion', '  Journal : 0 enregistrement',
     ]);
   });
 
@@ -76,7 +77,7 @@ describe('migrate report (R16)', () => {
       const t = i18n.getFixedT(l);
       for (const r of all) for (const line of resultLines(r, t)) expect(line, `${l} ${JSON.stringify(r)}`).not.toMatch(/migrate\.|\{\{|dialog\.error/);
     }
-    expect(resultLines(all[3]!, fr)).toEqual(['Migration annulée : rien n\'a été modifié.', `Copie de sauvegarde : ${backupPath}.`]);
+    expect(resultLines(all[3]!, fr)).toEqual(['Migration annulée : rien n’a été modifié.', `Copie de sauvegarde : ${backupPath}.`]);
     expect(resultLines(all[5]!, fr)).toEqual(['Le serveur a déjà des tables de ces noms : Clients, Commandes. Supprimez-les ou choisissez un autre schéma.']);
     expect(resultLines(all[8]!, en)[0]).toBe('The move failed (Commandes): The server counts 4 record(s) in Commandes instead of 5. Nothing was changed on the server or in the database.');
     expect(resultLines(all[10]!, en)[0]).toMatch(/^The move failed \(P\.Code\): The field P\.Code holds several Null values/);

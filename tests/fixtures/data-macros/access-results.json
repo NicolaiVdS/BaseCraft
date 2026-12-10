@@ -1,0 +1,13730 @@
+{
+ "e01-qualified": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     6
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e01-qualified",
+  "log": null
+ },
+ "e02-lookup-none": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "after"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e02-lookup-none",
+  "log": null
+ },
+ "e03-identity": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "first"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e03-identity",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{0072F22B-BC79-4473-93E7-CFCCFE36C2B2}",
+    -8987,
+    "Execution",
+    "Macro",
+    "L’identificateur « [H1].[HID] » est introuvable.",
+    "DéfinirChamp Msg, \"id=\" & [H1].[HID]",
+    "12/08/2026 07:19:15"
+   ]
+  ]
+ },
+ "e04-error-fail": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "one"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e04-error-fail",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{6AC081AF-798F-4C0D-B5A3-9AA3AD56AEF1}",
+    -8084,
+    "Execution",
+    "Macro",
+    "Division par zéro",
+    "DéfinirVarLocale x, 1/0",
+    "12/08/2026 07:19:15"
+   ]
+  ]
+ },
+ "e05-error-next": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "after"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e05-error-next",
+  "log": null
+ },
+ "e06-raise-after": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "before-raise"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e06-raise-after",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{C7E60BE7-6C05-49BE-AFD8-8C7A202C40C7}",
+    1234,
+    "Execution",
+    "Macro",
+    "boom",
+    null,
+    "12/08/2026 07:19:15"
+   ]
+  ]
+ },
+ "e07-raise-before": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "num": 3939,
+    "err": "refused",
+    "desc": "refused"
+   }
+  ],
+  "tables": {
+   "Lines": [],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e07-raise-before",
+  "log": null
+ },
+ "e08-raise-before-cond": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 0)",
+    "num": 3939,
+    "err": "Qty must be positive",
+    "desc": "Qty must be positive"
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": false,
+    "sql": "UPDATE Lines SET Qty = 0",
+    "num": 3939,
+    "err": "Qty must be positive",
+    "desc": "Qty must be positive"
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     2,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e08-raise-before-cond",
+  "log": null
+ },
+ "e09-cancel-create": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     2,
+     "after"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e09-cancel-create",
+  "log": null
+ },
+ "e10-order": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 9",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM Lines",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [],
+   "Hist": [
+    [
+     1,
+     "after-insert"
+    ],
+    [
+     2,
+     "after-update"
+    ],
+    [
+     3,
+     "after-delete"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e10-order",
+  "log": null
+ },
+ "e11-multirow": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) SELECT ID, 1 FROM Items",
+    "affected": 3
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     2,
+     1
+    ],
+    [
+     3,
+     3,
+     1
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "row"
+    ],
+    [
+     2,
+     "row"
+    ],
+    [
+     3,
+     "row"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     9
+    ],
+    [
+     2,
+     "b",
+     2
+    ],
+    [
+     3,
+     "c",
+     -1
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e11-multirow",
+  "log": null
+ },
+ "e12-updated-old": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 9",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET ItemID = 2",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 9",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     2,
+     9
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "qty-updated"
+    ],
+    [
+     2,
+     "old=4 new=9"
+    ],
+    [
+     3,
+     "item-updated"
+    ],
+    [
+     4,
+     "old=9 new=9"
+    ],
+    [
+     5,
+     "old=9 new=9"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e12-updated-old",
+  "log": null
+ },
+ "e13-isinsert": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET ItemID = 2",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     2,
+     2
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e13-isinsert",
+  "log": null
+ },
+ "e14-updated-before": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 9",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET ItemID = 2",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     2,
+     9
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e14-updated-before",
+  "log": null
+ },
+ "e16-named-b": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "mk"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e16-named-b",
+  "log": null
+ },
+ "e18-foreach-live": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Hist (Msg) VALUES (\"x\")",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "x"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e18-foreach-live",
+  "log": null
+ },
+ "e19-chain": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "item 101"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ],
+    [
+     101,
+     "n",
+     null
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e19-chain",
+  "log": null
+ },
+ "e20-delete-cascade": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM Items WHERE ID = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [],
+   "Hist": [
+    [
+     1,
+     "line gone "
+    ],
+    [
+     2,
+     "line gone "
+    ],
+    [
+     3,
+     "item gone "
+    ]
+   ],
+   "Items": [
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e20-delete-cascade",
+  "log": null
+ },
+ "e21-update-cascade": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Items SET ID = 10 WHERE ID = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     10,
+     1
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "line upd 10"
+    ],
+    [
+     2,
+     "item upd 10"
+    ]
+   ],
+   "Items": [
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ],
+    [
+     10,
+     "a",
+     10
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e21-update-cascade",
+  "log": null
+ },
+ "e22-recursion-edit": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     11
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e22-recursion-edit",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{B743D1C2-54CD-4EFD-8522-681D487D48FF}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:19:15"
+   ]
+  ]
+ },
+ "e23-recursion-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     null,
+     null
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "lvl"
+    ],
+    [
+     2,
+     "lvl"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e23-recursion-trace",
+  "log": null
+ },
+ "e24-nested-alias": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     13
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e24-nested-alias",
+  "log": null
+ },
+ "e25-edit-alias-outer": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e25-edit-alias-outer",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{5E18B814-C7A4-40B6-88E5-90A4CAC558D0}",
+    -8420,
+    "Execution",
+    "Macro",
+    "Impossible de modifier le champ « Stock » car l’enregistrement ne peut pas être mis à jour pour l’instant. Utilisez EditRecord pour rendre l’enregistrement modifiable.",
+    "DéfinirChamp Stock, [Ot].[Stock]",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "e26-set-null": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     null,
+     11
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e26-set-null",
+  "log": null
+ },
+ "e27-create-defaults": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e27-create-defaults",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{B2A0390B-00C4-46C1-BE96-2B9A9A7AC1B0}",
+    -1053,
+    "Execution",
+    "Macro",
+    "Un index ou une clé principale ne peut pas contenir une valeur Null.",
+    "CréerEnregistrement Items",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "e28-create-dup-key": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "e28-create-dup-key",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{9386D92E-E5F2-4A80-A634-321BCCB65D61}",
+    -1605,
+    "Execution",
+    "Macro",
+    "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez.",
+    "CréerEnregistrement Items",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "e29-foreach-edit-where-outer": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "A",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "e29-foreach-edit-where-outer",
+  "log": null
+ },
+ "f02-Format500": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "05"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f02-Format500",
+  "log": null
+ },
+ "f03-IIf11ab": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "a"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f03-IIf11ab",
+  "log": null
+ },
+ "f04-NzNullz": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "z"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f04-NzNullz",
+  "log": null
+ },
+ "f05-Leftabc2": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ab"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f05-Leftabc2",
+  "log": null
+ },
+ "f06-Lenabc": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f06-Lenabc",
+  "log": null
+ },
+ "f07-UCasea": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "A"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f07-UCasea",
+  "log": null
+ },
+ "f08-Abs1": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "1"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f08-Abs1",
+  "log": null
+ },
+ "f09-Round25": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f09-Round25",
+  "log": null
+ },
+ "f10-DLookupNameI": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f10-DLookupNameI",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{E7A3681A-394F-4993-84DB-3E21629EE05C}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « DLookup » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(DLookup(\"Name\",\"Items\",\"ID=1\"))",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f11-DSumStockIte": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f11-DSumStockIte",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{A70335BE-F8C0-4991-AC18-D35AE464754F}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « DSum » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(DSum(\"Stock\",\"Items\"))",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f12-Val3": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f12-Val3",
+  "log": null
+ },
+ "f13-CStr3": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f13-CStr3",
+  "log": null
+ },
+ "f16-YearDate": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2026"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f16-YearDate",
+  "log": null
+ },
+ "f17-Replaceabcbx": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "axc"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f17-Replaceabcbx",
+  "log": null
+ },
+ "f18-Switch11s": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "s"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f18-Switch11s",
+  "log": null
+ },
+ "f19-InStrabcb": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f19-InStrabcb",
+  "log": null
+ },
+ "f20-CLng35": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "4"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f20-CLng35",
+  "log": null
+ },
+ "f21-EnvironTEMP": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f21-EnvironTEMP",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{66E23384-94E0-42AB-80AD-A72933D3B806}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « Environ » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(Environ(\"TEMP\"))",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f22-CurrentUser": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f22-CurrentUser",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{CDA24FFE-C856-46CB-8719-C7E9B72358A3}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « CurrentUser » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(CurrentUser())",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f23-Eval11": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f23-Eval11",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{5DFFA6BE-6B8E-47F9-AA70-67F268BBBA18}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « Eval » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(Eval(\"1+1\"))",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f24-Int25": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f24-Int25",
+  "log": null
+ },
+ "f25-Trima": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "a"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f25-Trima",
+  "log": null
+ },
+ "f26-Midabc21": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "b"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f26-Midabc21",
+  "log": null
+ },
+ "f27-Rightabc1": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "c"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f27-Rightabc1",
+  "log": null
+ },
+ "f28-Sgn3": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "-1"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f28-Sgn3",
+  "log": null
+ },
+ "f29-Sqr4": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f29-Sqr4",
+  "log": null
+ },
+ "f30-DateDiffdDat": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "0"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f30-DateDiffdDat",
+  "log": null
+ },
+ "f31-CDate2026010": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "01/01/2026"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f31-CDate2026010",
+  "log": null
+ },
+ "f32-Chr65": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "A"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f32-Chr65",
+  "log": null
+ },
+ "f33-Choose1c": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "c"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f33-Choose1c",
+  "log": null
+ },
+ "f36-StrCompab": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "-1"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f36-StrCompab",
+  "log": null
+ },
+ "f37-Hex255": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "FF"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f37-Hex255",
+  "log": null
+ },
+ "f38-DMaxStockIte": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f38-DMaxStockIte",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{4AE60758-BA26-4E6A-B58C-3A560BEE6184}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « DMax » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(DMax(\"Stock\",\"Items\"))",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f41-TempVarsx": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "f41-TempVarsx",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{F138A5A7-195A-4D7C-93D7-B4DA847906DB}",
+    -8988,
+    "Execution",
+    "Macro",
+    "La fonction « TempVars » n’est pas valide pour des expressions utilisées dans des macros de données.",
+    "DéfinirChamp Msg, CStr(TempVars(\"x\"))",
+    "12/08/2026 07:19:16"
+   ]
+  ]
+ },
+ "f42-WeekdayDate": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f42-WeekdayDate",
+  "log": null
+ },
+ "f44-StrReverseab": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "cba"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f44-StrReverseab",
+  "log": null
+ },
+ "f46-LCaseA": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "a"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f46-LCaseA",
+  "log": null
+ },
+ "f47-Fix25": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f47-Fix25",
+  "log": null
+ },
+ "f48-CInt25": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f48-CInt25",
+  "log": null
+ },
+ "f50-CCur2": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f50-CCur2",
+  "log": null
+ },
+ "f51-AscA": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "65"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f51-AscA",
+  "log": null
+ },
+ "f53-FormatDateyy": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "2026"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f53-FormatDateyy",
+  "log": null
+ },
+ "f54-DatePartmDat": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "12"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f54-DatePartmDat",
+  "log": null
+ },
+ "f55-DateSerial20": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "01/01/2026"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f55-DateSerial20",
+  "log": null
+ },
+ "f56-UCasea": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "A"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f56-UCasea",
+  "log": null
+ },
+ "f57-Nz3": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "f57-Nz3",
+  "log": null
+ },
+ "g01-named-declared-nocall": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g01-named-declared-nocall",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{8DE749DB-9ACC-44C0-AE9B-37BF7789D0DE}",
+    -8408,
+    "Execution",
+    "Macro",
+    "Paramètre « n » manquant lors de la tentative d’exécution d’une macro de données nommée.",
+    "ExécuterMacroDonnées Lines.Mac",
+    "12/08/2026 07:21:16"
+   ]
+  ]
+ },
+ "g02-named-value-attr": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "in-mac"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g02-named-value-attr",
+  "log": null
+ },
+ "g11-return-b": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g11-return-b",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{B290EF41-1DC8-453E-811A-BDC483DEBCA7}",
+    -8987,
+    "Execution",
+    "Macro",
+    "L’identificateur « [Mac.r] » est introuvable.",
+    "DéfinirChamp Msg, \"r=\" & [Mac.r]",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g12-return-c": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g12-return-c",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{9967DE79-50F9-4604-93FD-DEDE770BCFE1}",
+    -8987,
+    "Execution",
+    "Macro",
+    "L’identificateur « [r] » est introuvable.",
+    "DéfinirChamp Msg, \"r=\" & [r]",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g13-identity-inside": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g13-identity-inside",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{7650A190-930E-447F-8AA9-5B9CF914A78C}",
+    -8427,
+    "Execution",
+    "Macro",
+    "Impossible de lire le champ [H1].[HID], car il s’agit de la clé primaire de l’enregistrement créé. La valeur de ce champ sera disponible dans la variable IdentitéDernierEnregistrementCréé après la fin du bloc CréerEnregistrement.",
+    "DéfinirVarLocale i, [H1].[HID]",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g14-after-delete-old": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM Lines",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [],
+   "Hist": [
+    [
+     1,
+     "old=4 cur="
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g14-after-delete-old",
+  "log": null
+ },
+ "g15-beforedelete-raise": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "DELETE FROM Lines",
+    "num": 3939,
+    "err": "no delete of 2",
+    "desc": "no delete of 2"
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     1,
+     2
+    ],
+    [
+     3,
+     1,
+     3
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g15-beforedelete-raise",
+  "log": null
+ },
+ "g16-before-multi-insert": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (ItemID, Qty) SELECT ID, ID FROM Items",
+    "num": 3939,
+    "err": "no 2",
+    "desc": "no 2"
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     9
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g16-before-multi-insert",
+  "log": null
+ },
+ "g17-before-multi-update": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "UPDATE Lines SET ItemID = 7",
+    "num": 3939,
+    "err": "no 2",
+    "desc": "no 2"
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     7,
+     1
+    ],
+    [
+     2,
+     1,
+     2
+    ],
+    [
+     3,
+     1,
+     3
+    ]
+   ],
+   "Hist": [],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "g17-before-multi-update",
+  "log": null
+ },
+ "g18-after-fail-multi": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) SELECT ID, ID FROM Items",
+    "affected": 3
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     2,
+     2
+    ],
+    [
+     3,
+     3,
+     3
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ok"
+    ],
+    [
+     2,
+     "ok"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g18-after-fail-multi",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{4B0F2ADC-6D5E-4182-B490-300FE47A216C}",
+    5,
+    "Execution",
+    "Macro",
+    "no 2",
+    null,
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g19-exit-foreach": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     11
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g19-exit-foreach",
+  "log": null
+ },
+ "g20-foreach-order": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g20-foreach-order",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{157E7D97-251D-4B5F-88B4-8F0404462EE8}",
+    -20340,
+    "Execution",
+    "Macro",
+    "L’action CréerEnregistrement ne peut pas être utilisée dans une action PourChaqueEnregistrement.",
+    "CréerEnregistrement Hist",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g22-clear-error": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "n=-8084"
+    ],
+    [
+     2,
+     "n2=0"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g22-clear-error",
+  "log": null
+ },
+ "g23-stopmacro-nested": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "m1"
+    ],
+    [
+     2,
+     "after"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g23-stopmacro-nested",
+  "log": null
+ },
+ "g24-stopall": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "m1"
+    ],
+    [
+     2,
+     "after"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g24-stopall",
+  "log": null
+ },
+ "g25-cancel-edit": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g25-cancel-edit",
+  "log": null
+ },
+ "g26-create-default": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "dflt"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g26-create-default",
+  "log": null
+ },
+ "g27-create-before": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g27-create-before",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{3603A254-567A-4843-B4C2-80DE647413C5}",
+    9,
+    "Execution",
+    "Macro",
+    "hist refused",
+    "CréerEnregistrement Hist",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g28-lookup-order": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "a"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g28-lookup-order",
+  "log": null
+ },
+ "g29-null-where": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (Null, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     null,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g29-null-where",
+  "log": null
+ },
+ "g30-type-conv": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     12
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g30-type-conv",
+  "log": null
+ },
+ "g31-type-bad": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g31-type-bad",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{A3278737-FDE9-4ADF-A501-3B5A0D63179E}",
+    -8978,
+    "Execution",
+    "Macro",
+    "Types incompatibles dans le champ « Stock ».",
+    "DéfinirChamp Stock, \"abc\"",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g32-before-set-key": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     10
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g32-before-set-key",
+  "log": null
+ },
+ "g33-edit-outer-different-table": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "g33-edit-outer-different-table",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{6A129B21-6904-4744-9707-63333DF41D02}",
+    -8987,
+    "Execution",
+    "Macro",
+    "L’identificateur « Stock » est introuvable.",
+    "DéfinirChamp Stock, 99",
+    "12/08/2026 07:21:17"
+   ]
+  ]
+ },
+ "g34-edit-twice": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     2
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g34-edit-twice",
+  "log": null
+ },
+ "g35-setfield-then-read": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "5",
+     5
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g35-setfield-then-read",
+  "log": null
+ },
+ "g36-edit-lookup-read-after": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "5"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     5
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g36-edit-lookup-read-after",
+  "log": null
+ },
+ "g37-if-else": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 20)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     20
+    ],
+    [
+     2,
+     1,
+     4
+    ],
+    [
+     3,
+     1,
+     1
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "big"
+    ],
+    [
+     2,
+     "mid"
+    ],
+    [
+     3,
+     "small"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g37-if-else",
+  "log": null
+ },
+ "g38-comment": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "x"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "g38-comment",
+  "log": null
+ },
+ "h01-param-read": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "n=3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h01-param-read",
+  "log": null
+ },
+ "h02-param-expr": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "n=8"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h02-param-expr",
+  "log": null
+ },
+ "h04-param-two": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "1-2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h04-param-two",
+  "log": null
+ },
+ "h05-param-extra": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "x"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h05-param-extra",
+  "log": null
+ },
+ "h06-param-named-alias-conflict": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "q=77"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h06-param-named-alias-conflict",
+  "log": null
+ },
+ "h07-macro-reads-record": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "rec=4"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h07-macro-reads-record",
+  "log": null
+ },
+ "h08-return-two": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h08-return-two",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{2B5A335E-A558-4E15-8C0A-F35837156DA4}",
+    -8987,
+    "Execution",
+    "Macro",
+    "L’identificateur « [ReturnVars]![s] » est introuvable.",
+    "DéfinirChamp Msg, [ReturnVars]![r] & [ReturnVars]![s]",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h09-return-unset": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h09-return-unset",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{8F048AFF-D5FC-4C9C-99CF-E28D2016F58D}",
+    -8987,
+    "Execution",
+    "Macro",
+    "L’identificateur « [ReturnVars]![r] » est introuvable.",
+    "DéfinirChamp Msg, \"r=\" & Nz([ReturnVars]![r],\"null\")",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h10-return-overwritten": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "r=2"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h10-return-overwritten",
+  "log": null
+ },
+ "h12-onerror-fail": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h12-onerror-fail",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{7DBD84D2-660A-4FD1-9DF4-A70A0F252F18}",
+    -8084,
+    "Execution",
+    "Macro",
+    "Division par zéro",
+    "DéfinirVarLocale y, 1/0",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h13-onerror-scope": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h13-onerror-scope",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{9DD4402C-DBF0-4D91-A037-3706D8F1502C}",
+    -8084,
+    "Execution",
+    "Macro",
+    "Division par zéro",
+    "DéfinirVarLocale y, 1/0",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h15-recursion-create-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ],
+    [
+     2,
+     1,
+     null
+    ],
+    [
+     3,
+     1,
+     null
+    ],
+    [
+     4,
+     1,
+     null
+    ],
+    [
+     5,
+     1,
+     null
+    ],
+    [
+     6,
+     1,
+     null
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "lvl 1"
+    ],
+    [
+     2,
+     "lvl 2"
+    ],
+    [
+     3,
+     "lvl 3"
+    ],
+    [
+     4,
+     "lvl 4"
+    ],
+    [
+     5,
+     "lvl 5"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h15-recursion-create-trace",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{12458101-AE98-420F-9E87-2F019014F8C6}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "CréerEnregistrement Lines",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h16-recursion-chain-tables": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ],
+    [
+     2,
+     11,
+     null
+    ],
+    [
+     3,
+     12,
+     null
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ],
+    [
+     11,
+     null,
+     null
+    ],
+    [
+     12,
+     null,
+     null
+    ],
+    [
+     13,
+     null,
+     null
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h16-recursion-chain-tables",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{D85B6DE2-F8D9-49E8-BC18-0D69590DD2A7}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "CréerEnregistrement Items",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h17-create-in-lookup-in-foreach": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h17-create-in-lookup-in-foreach",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{EFEB747A-C92E-4F1B-8651-A8EFFABF6873}",
+    -20340,
+    "Execution",
+    "Macro",
+    "L’action CréerEnregistrement ne peut pas être utilisée dans une action PourChaqueEnregistrement.",
+    "CréerEnregistrement Hist",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h18-delete-in-lookup-then-read": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "n=null"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h18-delete-in-lookup-then-read",
+  "log": null
+ },
+ "h19-delete-blocked": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h19-delete-blocked",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{C194C0AE-EDE2-42C3-AA36-73C46816C4B1}",
+    -8164,
+    "Execution",
+    "Macro",
+    "Impossible de supprimer ou de modifier l'enregistrement car la table « Lines » comprend des enregistrements connexes.",
+    "SupprimerEnregistrement ",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h20-edit-key-cascade": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h20-edit-key-cascade",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{3CCF6F7B-0091-4ED0-BB57-D52E61AE35BE}",
+    -8164,
+    "Execution",
+    "Macro",
+    "Impossible de supprimer ou de modifier l'enregistrement car la table « Lines » comprend des enregistrements connexes.",
+    "EditRecord ",
+    "12/08/2026 07:22:48"
+   ]
+  ]
+ },
+ "h21-before-runmacro-create": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "num": 3873,
+    "err": "L’action « ExécuterMacroDonnées » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification ».",
+    "desc": "L’action « ExécuterMacroDonnées » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification »."
+   }
+  ],
+  "tables": {
+   "Lines": [],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h21-before-runmacro-create",
+  "log": null
+ },
+ "h22-before-runmacro-ok": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "num": 3873,
+    "err": "L’action « ExécuterMacroDonnées » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification ».",
+    "desc": "L’action « ExécuterMacroDonnées » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification »."
+   }
+  ],
+  "tables": {
+   "Lines": [],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h22-before-runmacro-ok",
+  "log": null
+ },
+ "h23-beforedelete-setfield": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": false,
+    "sql": "DELETE FROM Lines",
+    "num": 3964,
+    "err": "L’action « DéfinirChamp » n’est pas valide en dehors de CreateRecord et EditRecord.",
+    "desc": "L’action « DéfinirChamp » n’est pas valide en dehors de CreateRecord et EditRecord."
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h23-beforedelete-setfield",
+  "log": null
+ },
+ "h24-lookup-query": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     77
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h24-lookup-query",
+  "log": null
+ },
+ "h25-lookup-query-nomatch": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h25-lookup-query-nomatch",
+  "log": null
+ },
+ "h26-updated-insert": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (Qty) VALUES (3)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     null,
+     3
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "upd-qty"
+    ],
+    [
+     2,
+     "upd-item"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h26-updated-insert",
+  "log": null
+ },
+ "h27-updated-before-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, Null)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 9 WHERE LID = 1",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 9 WHERE LID = 2",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET ItemID = 3 WHERE LID = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     3,
+     9
+    ],
+    [
+     2,
+     7,
+     9
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h27-updated-before-trace",
+  "log": null
+ },
+ "h28-old-in-before-insert": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     -1
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h28-old-in-before-insert",
+  "log": null
+ },
+ "h29-set-null-required": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     null,
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h29-set-null-required",
+  "log": null
+ },
+ "h30-beforechange-updates-after": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     40
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "q=40"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h30-beforechange-updates-after",
+  "log": null
+ },
+ "h31-calc-cond-and-or": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "A",
+     10
+    ],
+    [
+     2,
+     "B",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h31-calc-cond-and-or",
+  "log": null
+ },
+ "h32-lookup-like": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     1
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h32-lookup-like",
+  "log": null
+ },
+ "h33-lookup-bool-date": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 3)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     3
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "eq"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h33-lookup-bool-date",
+  "log": null
+ },
+ "h34-where-text": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "found-A"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h34-where-text",
+  "log": null
+ },
+ "h35-no-where": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "a"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "h35-no-where",
+  "log": null
+ },
+ "h36-foreach-nested-edit-lines": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     2,
+     2
+    ],
+    [
+     3,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     10
+    ],
+    [
+     2,
+     "b",
+     3
+    ],
+    [
+     3,
+     "c",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "h36-foreach-nested-edit-lines",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{3F842205-3479-4E5D-8FB8-0B7477502148}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "EditRecord ",
+    "12/08/2026 07:22:49"
+   ]
+  ]
+ },
+ "r1-edit-lookup-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     11
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "q=5"
+    ],
+    [
+     2,
+     "q=6"
+    ],
+    [
+     3,
+     "q=7"
+    ],
+    [
+     4,
+     "q=8"
+    ],
+    [
+     5,
+     "q=9"
+    ],
+    [
+     6,
+     "q=10"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r1-edit-lookup-trace",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{90E41DD0-FB36-4928-BF5A-F6CB8976C4D6}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:37:26"
+   ]
+  ]
+ },
+ "r2-edit-foreach-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     11
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "q=5"
+    ],
+    [
+     2,
+     "q=6"
+    ],
+    [
+     3,
+     "q=7"
+    ],
+    [
+     4,
+     "q=8"
+    ],
+    [
+     5,
+     "q=9"
+    ],
+    [
+     6,
+     "q=10"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r2-edit-foreach-trace",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{04B662DC-47C1-4C31-95C5-EE86776673D5}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:37:26"
+   ]
+  ]
+ },
+ "r3-edit-after-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     11
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r3-edit-after-trace",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{41C2C5FF-D736-4BF1-8D9A-4D94D9FF18B0}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:37:26"
+   ]
+  ]
+ },
+ "r4-create-after-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     1,
+     4
+    ],
+    [
+     3,
+     1,
+     null
+    ],
+    [
+     4,
+     1,
+     null
+    ],
+    [
+     5,
+     1,
+     null
+    ],
+    [
+     6,
+     1,
+     null
+    ],
+    [
+     7,
+     1,
+     null
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r4-create-after-trace",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{0F7C9328-C0CD-451F-9D7C-34B1941246F4}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "CréerEnregistrement Lines",
+    "12/08/2026 07:37:26"
+   ]
+  ]
+ },
+ "r5-ping-pong": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     8
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "i=1"
+    ],
+    [
+     2,
+     "i=2"
+    ],
+    [
+     3,
+     "i=3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     3
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r5-ping-pong",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{3B433CBE-4C6D-4A43-B9DB-71C8A4C2E443}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:37:26"
+   ]
+  ]
+ },
+ "r6-edit-in-before-trace": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     5
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "q=5"
+    ],
+    [
+     2,
+     "i=1"
+    ],
+    [
+     3,
+     "i=1"
+    ],
+    [
+     4,
+     "i=1"
+    ],
+    [
+     5,
+     "i=1"
+    ],
+    [
+     6,
+     "i=1"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "n",
+     1
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r6-edit-in-before-trace",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{00558477-E7B6-4531-AEB8-442ABFC46EAD}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:37:26"
+   ]
+  ]
+ },
+ "r7-identity": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "first"
+    ],
+    [
+     2,
+     "id=1"
+    ]
+   ],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r7-identity",
+  "log": null
+ },
+ "r8-return-two": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "5"
+    ],
+    [
+     2,
+     "t"
+    ]
+   ],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r8-return-two",
+  "log": null
+ },
+ "r9-onerror-callee": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "in"
+    ],
+    [
+     2,
+     "after"
+    ]
+   ],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r9-onerror-callee",
+  "log": null
+ },
+ "r10-caller-onerror": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "in"
+    ],
+    [
+     2,
+     "after"
+    ]
+   ],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r10-caller-onerror",
+  "log": null
+ },
+ "r11-param-string": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "x y"
+    ]
+   ],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r11-param-string",
+  "log": null
+ },
+ "r12-param-desc": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "n=4"
+    ]
+   ],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r12-param-desc",
+  "log": null
+ },
+ "r13-cascade-before-delete": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "DELETE FROM Items WHERE ID = 1",
+    "num": 3939,
+    "err": "child refuses",
+    "desc": "child refuses"
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "r13-cascade-before-delete",
+  "log": null
+ },
+ "r14-lookup-edit-trace-errors": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     4
+    ]
+   ],
+   "Hist": [],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "r14-lookup-edit-trace-errors",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{64D8EEDD-2418-46C0-96A3-30B03540AEE1}",
+    -8084,
+    "Execution",
+    "Macro",
+    "Division par zéro",
+    "DéfinirChamp Stock, 1/0",
+    "12/08/2026 07:37:27"
+   ]
+  ]
+ },
+ "r15-two-before-updated": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 4",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     77,
+     5
+    ]
+   ],
+   "Hist": [],
+   "Items": []
+  },
+  "logFields": [],
+  "id": "r15-two-before-updated",
+  "log": null
+ },
+ "s1-insert-then-edits": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 9)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     3
+    ],
+    [
+     2,
+     1,
+     9
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "L ins 2"
+    ],
+    [
+     2,
+     "I upd 1"
+    ],
+    [
+     3,
+     "L upd 2"
+    ],
+    [
+     4,
+     "I upd 2"
+    ],
+    [
+     5,
+     "L upd 3"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     3
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "s1-insert-then-edits",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{EF04077E-3695-4A29-A0C3-9A6E156F1FA1}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "12/08/2026 07:38:35"
+   ]
+  ]
+ },
+ "s2-update-then-create": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 5",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     8
+    ],
+    [
+     2,
+     1,
+     null
+    ],
+    [
+     3,
+     1,
+     null
+    ],
+    [
+     4,
+     1,
+     null
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "L upd 5"
+    ],
+    [
+     2,
+     "L ins 2"
+    ],
+    [
+     3,
+     "L upd 6"
+    ],
+    [
+     4,
+     "L ins 3"
+    ],
+    [
+     5,
+     "L upd 7"
+    ],
+    [
+     6,
+     "L ins 4"
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "a",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "s2-update-then-create",
+  "log": [
+   [
+    1,
+    "Lines.AfterUpdate",
+    "{EA56F7ED-E0F9-43E3-A562-F84CE1D2A0A9}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "CréerEnregistrement Lines",
+    "12/08/2026 07:38:35"
+   ]
+  ]
+ },
+ "s3-delete-chain": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM Items WHERE ID = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "del 1"
+    ],
+    [
+     2,
+     "del 2"
+    ],
+    [
+     3,
+     "del 3"
+    ],
+    [
+     4,
+     "del 4"
+    ]
+   ],
+   "Items": [
+    [
+     6,
+     "f",
+     0
+    ],
+    [
+     7,
+     "g",
+     0
+    ],
+    [
+     8,
+     "h",
+     0
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "s3-delete-chain",
+  "log": [
+   [
+    1,
+    "Items.AfterDelete",
+    "{2A6C3DD8-92B4-4B99-9BD4-20279CEF10DF}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "SupprimerEnregistrement ",
+    "12/08/2026 07:38:35"
+   ]
+  ]
+ },
+ "k01-stock-insert": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 10)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 5)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (2, 1, 20)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     3
+    ]
+   ],
+   "Lines": [
+    [
+     1,
+     1,
+     1,
+     10
+    ],
+    [
+     2,
+     1,
+     2,
+     5
+    ],
+    [
+     3,
+     2,
+     1,
+     20
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ins 10"
+    ],
+    [
+     2,
+     "ins 5"
+    ],
+    [
+     3,
+     "ins 20"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     15,
+     2
+    ],
+    [
+     2,
+     20,
+     1
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     70,
+     30
+    ],
+    [
+     2,
+     "nut",
+     45,
+     5
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k01-stock-insert",
+  "log": null
+ },
+ "k02-stock-correct": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 10)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 25 WHERE LID = 1",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = 3 WHERE LID = 1",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET OrderID = 2 WHERE LID = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     1
+    ]
+   ],
+   "Lines": [
+    [
+     1,
+     2,
+     1,
+     3
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ins 10"
+    ],
+    [
+     2,
+     "upd 10>25"
+    ],
+    [
+     3,
+     "upd 25>3"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     97,
+     3
+    ],
+    [
+     2,
+     "nut",
+     50,
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k02-stock-correct",
+  "log": null
+ },
+ "k03-stock-delete": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 10)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 7)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM Lines WHERE LID = 1",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM Lines",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     2
+    ]
+   ],
+   "Lines": [],
+   "Hist": [
+    [
+     1,
+     "ins 10"
+    ],
+    [
+     2,
+     "ins 7"
+    ],
+    [
+     3,
+     "del 10"
+    ],
+    [
+     4,
+     "del 7"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     100,
+     0
+    ],
+    [
+     2,
+     "nut",
+     50,
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k03-stock-delete",
+  "log": null
+ },
+ "k04-stock-refuse": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 60)",
+    "num": 3939,
+    "err": "Not enough stock",
+    "desc": "Not enough stock"
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 40)",
+    "affected": 1
+   },
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 11)",
+    "num": 3939,
+    "err": "Not enough stock",
+    "desc": "Not enough stock"
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     1
+    ]
+   ],
+   "Lines": [
+    [
+     2,
+     1,
+     2,
+     40
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ins 40"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     40,
+     1
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     100,
+     0
+    ],
+    [
+     2,
+     "nut",
+     10,
+     40
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k04-stock-refuse",
+  "log": null
+ },
+ "k05-stock-multirow": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) SELECT OrdNo, 1, 2 FROM Orders",
+    "affected": 2
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     2
+    ]
+   ],
+   "Lines": [
+    [
+     1,
+     9,
+     9,
+     0
+    ],
+    [
+     2,
+     1,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1,
+     2
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ins 2"
+    ],
+    [
+     2,
+     "ins 2"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     2,
+     1
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     96,
+     4
+    ],
+    [
+     2,
+     "nut",
+     50,
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k05-stock-multirow",
+  "log": null
+ },
+ "k06-parent-delete-cascade": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 10)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 5)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM Orders WHERE OrdNo = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     2
+    ]
+   ],
+   "Lines": [],
+   "Hist": [
+    [
+     1,
+     "ins 10"
+    ],
+    [
+     2,
+     "ins 5"
+    ],
+    [
+     3,
+     "del 10"
+    ],
+    [
+     4,
+     "del 5"
+    ]
+   ],
+   "Orders": [
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     100,
+     0
+    ],
+    [
+     2,
+     "nut",
+     50,
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k06-parent-delete-cascade",
+  "log": null
+ },
+ "k07-chain-three": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO A (V) VALUES (5)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO A (V) VALUES (7)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "C": [
+    [
+     1,
+     11
+    ],
+    [
+     2,
+     15
+    ]
+   ],
+   "A": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "B": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     14
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k07-chain-three",
+  "log": null
+ },
+ "k08-history-audit": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET Price = 12",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE T SET Name = \"b\", Price = 12",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE T SET Name = \"c\"",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM T",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Hist": [
+    [
+     1,
+     "price 10 -> 12"
+    ],
+    [
+     2,
+     "name a -> b"
+    ],
+    [
+     3,
+     "name b -> c"
+    ],
+    [
+     4,
+     "gone c"
+    ]
+   ],
+   "T": []
+  },
+  "logFields": [],
+  "id": "k08-history-audit",
+  "log": null
+ },
+ "k09-counter": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (Code) VALUES (\"x\")",
+    "num": 3890,
+    "err": "L’identificateur « Code » est introuvable.",
+    "desc": "L’identificateur « Code » est introuvable."
+   },
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (Code) VALUES (\"y\")",
+    "num": 3890,
+    "err": "L’identificateur « Code » est introuvable.",
+    "desc": "L’identificateur « Code » est introuvable."
+   },
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (Code) SELECT \"z\" FROM Counter",
+    "num": 3890,
+    "err": "L’identificateur « Code » est introuvable.",
+    "desc": "L’identificateur « Code » est introuvable."
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     100
+    ]
+   ],
+   "T": []
+  },
+  "logFields": [],
+  "id": "k09-counter",
+  "log": null
+ },
+ "k10-total-foreach": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, Qty) VALUES (1, 3)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, Qty) VALUES (1, 4)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Lines": [
+    [
+     1,
+     1,
+     3
+    ],
+    [
+     2,
+     1,
+     4
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     7
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k10-total-foreach",
+  "log": null
+ },
+ "k11-before-default": {
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO Lines (ItemID) VALUES (1)",
+    "num": 3966,
+    "err": "Impossible de modifier le champ Price. Dans l’événement AvantModification, seul l’enregistrement en cours de modification peut être modifié.",
+    "desc": "Impossible de modifier le champ Price. Dans l’événement AvantModification, seul l’enregistrement en cours de modification peut être modifié."
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Price) VALUES (1, 7)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID) VALUES (9)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Items": [
+    [
+     1,
+     42
+    ]
+   ],
+   "Lines": [
+    [
+     2,
+     1,
+     7
+    ],
+    [
+     3,
+     9,
+     null
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k11-before-default",
+  "log": null
+ },
+ "k12-named-stock": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 10)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 2, 5)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM Lines WHERE LID = 1",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     0
+    ]
+   ],
+   "Lines": [
+    [
+     2,
+     1,
+     2,
+     5
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "left=1"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     100,
+     0
+    ],
+    [
+     2,
+     "nut",
+     45,
+     0
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k12-named-stock",
+  "log": null
+ },
+ "k13-on-error-log": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 3)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 3)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (ItemID, Qty) VALUES (1, 2)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Items": [
+    [
+     1,
+     0
+    ]
+   ],
+   "Lines": [
+    [
+     1,
+     1,
+     3
+    ],
+    [
+     2,
+     1,
+     3
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ]
+  },
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "id": "k13-on-error-log",
+  "log": [
+   [
+    1,
+    "Lines.AfterInsert",
+    "{27C3E28F-6A25-494F-8FAB-072DB23278AC}",
+    -8263,
+    "Execution",
+    "Macro",
+    "Une ou plusieurs valeurs sont interdites par la règle de validation « >=0 » déterminée pour « Items.Stock ». Saisissez une valeur que l’expression acceptera pour ce champ.",
+    "EditRecord ",
+    "12/08/2026 08:15:41"
+   ]
+  ]
+ },
+ "k14-update-multi-parent": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 1)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (1, 1, 2)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Lines (OrderID, ItemID, Qty) VALUES (2, 2, 3)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE Lines SET Qty = Qty * 2",
+    "affected": 3
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     3
+    ]
+   ],
+   "Lines": [
+    [
+     1,
+     1,
+     1,
+     2
+    ],
+    [
+     2,
+     1,
+     1,
+     4
+    ],
+    [
+     3,
+     2,
+     2,
+     6
+    ]
+   ],
+   "Hist": [
+    [
+     1,
+     "ins 1"
+    ],
+    [
+     2,
+     "ins 2"
+    ],
+    [
+     3,
+     "ins 3"
+    ],
+    [
+     4,
+     "upd 1>2"
+    ],
+    [
+     5,
+     "upd 2>4"
+    ],
+    [
+     6,
+     "upd 3>6"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     6,
+     2
+    ],
+    [
+     2,
+     6,
+     1
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     94,
+     6
+    ],
+    [
+     2,
+     "nut",
+     44,
+     6
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k14-update-multi-parent",
+  "log": null
+ },
+ "k15-delete-none": {
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM Lines WHERE LID = 99",
+    "affected": 0
+   },
+   {
+    "ok": false,
+    "sql": "INSERT INTO Items (ID, Name, Stock, Sold) VALUES (1, 'dup', 1, 1)",
+    "num": 3022,
+    "err": "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez.",
+    "desc": "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez."
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO Items (ID, Name, Stock, Sold) VALUES (3, 'ok', 1, 1)",
+    "affected": 1
+   }
+  ],
+  "tables": {
+   "Counter": [
+    [
+     1,
+     0
+    ]
+   ],
+   "Lines": [],
+   "Hist": [
+    [
+     1,
+     "new item"
+    ]
+   ],
+   "Orders": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "Items": [
+    [
+     1,
+     "bolt",
+     100,
+     0
+    ],
+    [
+     2,
+     "nut",
+     50,
+     0
+    ],
+    [
+     3,
+     "ok",
+     1,
+     1
+    ]
+   ]
+  },
+  "logFields": [],
+  "id": "k15-delete-none",
+  "log": null
+ },
+ "u5-s01": {
+  "id": "u5-s01",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (1, 5, 5)",
+    "num": 3939,
+    "err": "upd",
+    "desc": "upd"
+   }
+  ],
+  "log": null
+ },
+ "u5-s02": {
+  "id": "u5-s02",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     7,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET A = 7",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u5-s03": {
+  "id": "u5-s03",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     1,
+     5,
+     5
+    ],
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (1, 5, 5)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterInsert",
+    "{8FC6D09F-9580-4889-B5EE-DEDF64428185}",
+    1003,
+    "Execution",
+    "Macro",
+    "upd",
+    null,
+    "2026-12-08 14:29:04"
+   ]
+  ]
+ },
+ "u5-s04": {
+  "id": "u5-s04",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     7,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET A = 7",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u5-s05": {
+  "id": "u5-s05",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (ID, B) VALUES (2, 5)",
+    "num": 3939,
+    "err": "upd",
+    "desc": "upd"
+   }
+  ],
+  "log": null
+ },
+ "u5-s06": {
+  "id": "u5-s06",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (3, 5, 5)",
+    "num": 3939,
+    "err": "upd",
+    "desc": "upd"
+   }
+  ],
+  "log": null
+ },
+ "u5-s07": {
+  "id": "u5-s07",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     7
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET B = 7",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u5-s08": {
+  "id": "u5-s08",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9
+    ]
+   ],
+   "T": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u6-t01": {
+  "id": "u6-t01",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     1,
+     5,
+     5
+    ],
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (1, 5, 5)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterInsert",
+    "{C884515E-713B-4863-82F3-5B1E50A9E15A}",
+    1003,
+    "Execution",
+    "Macro",
+    "upd",
+    null,
+    "2026-12-08 14:29:45"
+   ]
+  ]
+ },
+ "u6-t02": {
+  "id": "u6-t02",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (1, 5, 5)",
+    "num": 3939,
+    "err": "upd",
+    "desc": "upd"
+   }
+  ],
+  "log": null
+ },
+ "u6-t03": {
+  "id": "u6-t03",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterDelete",
+    "{C5A30826-5CCC-47DF-B4F2-6E1DD9E999CB}",
+    1003,
+    "Execution",
+    "Macro",
+    "upd",
+    null,
+    "2026-12-08 14:29:45"
+   ]
+  ]
+ },
+ "u6-t04": {
+  "id": "u6-t04",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "DELETE FROM T",
+    "num": 3939,
+    "err": "upd",
+    "desc": "upd"
+   }
+  ],
+  "log": null
+ },
+ "u6-t05": {
+  "id": "u6-t05",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     1,
+     5,
+     5
+    ],
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (1, 5, 5)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterInsert",
+    "{B0E7769E-3987-42F1-B942-947A8C1FD72D}",
+    1003,
+    "Execution",
+    "Macro",
+    "upd",
+    null,
+    "2026-12-08 14:29:45"
+   ]
+  ]
+ },
+ "u6-t06": {
+  "id": "u6-t06",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     7,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET A = 7",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u6-t07": {
+  "id": "u6-t07",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "INSERT INTO T (ID, A, B) VALUES (1, 5, 5)",
+    "num": 3873,
+    "err": "L’action « PourChaqueEnregistrement » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification ».",
+    "desc": "L’action « PourChaqueEnregistrement » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification »."
+   }
+  ],
+  "log": null
+ },
+ "u6-t08": {
+  "id": "u6-t08",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": false,
+    "sql": "UPDATE T SET A = 7",
+    "num": 3873,
+    "err": "L’action « PourChaqueEnregistrement » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification ».",
+    "desc": "L’action « PourChaqueEnregistrement » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification »."
+   }
+  ],
+  "log": null
+ },
+ "u6-t09": {
+  "id": "u6-t09",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     7,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET A = 7",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u6-t10": {
+  "id": "u6-t10",
+  "logFields": [],
+  "tables": {
+   "U": [
+    [
+     1,
+     9,
+     9
+    ]
+   ],
+   "T": [
+    [
+     5,
+     7,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET A = 7",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u7-v1": {
+  "id": "u7-v1",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     "b"
+    ]
+   ],
+   "T": [
+    [
+     1,
+     1,
+     "a"
+    ],
+    [
+     2,
+     5,
+     "b"
+    ],
+    [
+     3,
+     2,
+     "c"
+    ]
+   ],
+   "M": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO M (ID, X) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u7-v2": {
+  "id": "u7-v2",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     "b"
+    ]
+   ],
+   "T": [
+    [
+     1,
+     1,
+     "a"
+    ],
+    [
+     2,
+     5,
+     "b"
+    ],
+    [
+     3,
+     2,
+     "c"
+    ]
+   ],
+   "M": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO M (ID, X) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u7-v3": {
+  "id": "u7-v3",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     "b"
+    ]
+   ],
+   "T": [
+    [
+     1,
+     1,
+     "a"
+    ],
+    [
+     2,
+     5,
+     "b"
+    ],
+    [
+     3,
+     2,
+     "c"
+    ]
+   ],
+   "M": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO M (ID, X) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u7-v4": {
+  "id": "u7-v4",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     "c"
+    ]
+   ],
+   "T": [
+    [
+     1,
+     1,
+     "a"
+    ],
+    [
+     2,
+     5,
+     "b"
+    ],
+    [
+     3,
+     2,
+     "c"
+    ]
+   ],
+   "M": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO M (ID, X) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u7-v5": {
+  "id": "u7-v5",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     "a"
+    ]
+   ],
+   "T": [
+    [
+     1,
+     1,
+     "a"
+    ],
+    [
+     2,
+     5,
+     "b"
+    ],
+    [
+     3,
+     2,
+     "c"
+    ]
+   ],
+   "M": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO M (ID, X) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u7-v6": {
+  "id": "u7-v6",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     "b"
+    ]
+   ],
+   "T": [
+    [
+     1,
+     1,
+     "a"
+    ],
+    [
+     2,
+     5,
+     "b"
+    ],
+    [
+     3,
+     2,
+     "c"
+    ]
+   ],
+   "M": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO M (ID, X) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u8-a1": {
+  "id": "u8-a1",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     3,
+     1,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     0,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET B = 1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterUpdate",
+    "{7844A021-6AAE-40C5-9821-B8E5661537D2}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-a2": {
+  "id": "u8-a2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     3,
+     1,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     0,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET B = 1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterUpdate",
+    "{05988E32-EC93-48A5-96A9-586FEADC8A92}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-a3": {
+  "id": "u8-a3",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     3,
+     1,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     0,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET B = 1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterUpdate",
+    "{A1DF164D-CD0A-45A7-BE94-345668D7D114}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-a4": {
+  "id": "u8-a4",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     3,
+     1,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     0,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET B = 1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterUpdate",
+    "{76739E3D-4654-439B-85CA-049F5EFFFFC0}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-d1": {
+  "id": "u8-d1",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     2,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     2,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterDelete",
+    "{341350E1-C2CD-4FC5-B9DD-7F88A461810A}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-d2": {
+  "id": "u8-d2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     2,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     2,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterDelete",
+    "{A45F4221-E93B-453E-9FB0-DFBA18B0F8E5}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-d3": {
+  "id": "u8-d3",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [],
+   "P": [],
+   "V": [
+    [
+     1,
+     1,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     2,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM P",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterDelete",
+    "{A2660DEC-7775-4D05-BB67-F293E0C582C0}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-d4": {
+  "id": "u8-d4",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [],
+   "P": [],
+   "V": [
+    [
+     1,
+     1,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     2,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM P",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterDelete",
+    "{5FC47A13-2560-4042-9735-66A4DAC534E2}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-i1": {
+  "id": "u8-i1",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     0,
+     0,
+     1
+    ],
+    [
+     2,
+     0,
+     0,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     2,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, A, B, P) VALUES (2, 0, 0, 1)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterInsert",
+    "{7F5723F9-BCD2-41A0-912C-D305D39879C2}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:11"
+   ]
+  ]
+ },
+ "u8-i2": {
+  "id": "u8-i2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     0,
+     0,
+     1
+    ],
+    [
+     2,
+     0,
+     0,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     2,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, A, B, P) VALUES (2, 0, 0, 1)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterInsert",
+    "{B4FD7801-A267-4634-9444-76178F6B3135}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:13"
+   ]
+  ]
+ },
+ "u8-e1": {
+  "id": "u8-e1",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [],
+   "T": [],
+   "P": [],
+   "V": [
+    [
+     1,
+     1,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     2,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM P",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "W.AfterDelete",
+    "{01EE73DC-D619-404E-8A38-61C1742A2660}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:13"
+   ]
+  ]
+ },
+ "u8-e2": {
+  "id": "u8-e2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     0,
+     1,
+     1
+    ]
+   ],
+   "P": [
+    [
+     1
+    ]
+   ],
+   "V": [
+    [
+     1,
+     3,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T SET B = 1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterUpdate",
+    "{2830BB21-B5C8-453A-AE76-0C5D2077D151}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:13"
+   ]
+  ]
+ },
+ "u8-e3": {
+  "id": "u8-e3",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [
+    [
+     1,
+     0,
+     0,
+     2
+    ]
+   ],
+   "P": [
+    [
+     2
+    ]
+   ],
+   "V": [
+    [
+     1,
+     2,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     3,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE P SET ID = 2",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterUpdate",
+    "{78D09751-4D13-41AD-A726-095274D135A6}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:13"
+   ]
+  ]
+ },
+ "u8-e4": {
+  "id": "u8-e4",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "W": [
+    [
+     1,
+     0,
+     0,
+     1
+    ]
+   ],
+   "T": [],
+   "P": [],
+   "V": [
+    [
+     1,
+     1,
+     0
+    ]
+   ],
+   "U": [
+    [
+     1,
+     2,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM P",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterDelete",
+    "{E4914DD7-9CAA-48C5-BE75-7C70E21F5BC7}",
+    -20341,
+    "Execution",
+    "Macro",
+    "Une limite de ressources a été atteinte pour les macros de données. Cela peut être dû à une macro de données faisant appel à elle-même de façon récursive. Vous pouvez utiliser la fonction Mise à jour(<Champ>) pour détecter les champs mis à jour dans un enregistrement afin d’éviter les appels récursifs.",
+    "EditRecord ",
+    "2026-12-08 15:31:13"
+   ]
+  ]
+ },
+ "u9-o1": {
+  "id": "u9-o1",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [
+    [
+     1,
+     2,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE E SET A = 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o2": {
+  "id": "u9-o2",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [
+    [
+     1,
+     2,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     5
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE E SET A = 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o3": {
+  "id": "u9-o3",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [
+    [
+     1,
+     2,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE E SET A = 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o4": {
+  "id": "u9-o4",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [],
+   "K": [
+    [
+     1,
+     100,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o5": {
+  "id": "u9-o5",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     1
+    ]
+   ],
+   "E": [
+    [
+     1,
+     2,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE E SET A = 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o6": {
+  "id": "u9-o6",
+  "logFields": [],
+  "tables": {
+   "O": [
+    [
+     1,
+     1
+    ]
+   ],
+   "E": [
+    [
+     1,
+     2,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE E SET A = 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o7": {
+  "id": "u9-o7",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [
+    [
+     1,
+     2,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE E SET A = 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u9-o8": {
+  "id": "u9-o8",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [
+    [
+     1,
+     1,
+     5
+    ]
+   ],
+   "K": [
+    [
+     1,
+     100,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "sql": "UPDATE E SET A = 2",
+    "num": 3873,
+    "desc": "L’action « EditRecord » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification ».",
+    "ok": false,
+    "err": "L’action « EditRecord » a échoué car elle n’est pas prise en charge à partir d’un événement « Avant la modification »."
+   }
+  ],
+  "log": null
+ },
+ "u9-o9": {
+  "id": "u9-o9",
+  "logFields": [],
+  "tables": {
+   "O": [],
+   "E": [],
+   "K": [
+    [
+     1,
+     100,
+     5
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u10-q1": {
+  "id": "u10-q1",
+  "logFields": [],
+  "tables": {
+   "K": [
+    [
+     3,
+     15,
+     13
+    ]
+   ],
+   "E": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "u10-q2": {
+  "id": "u10-q2",
+  "logFields": [],
+  "tables": {
+   "K": [
+    [
+     3,
+     15,
+     13
+    ]
+   ],
+   "E": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "u10-q3": {
+  "id": "u10-q3",
+  "logFields": [],
+  "tables": {
+   "K": [
+    [
+     2,
+     5,
+     13
+    ],
+    [
+     3,
+     15,
+     13
+    ]
+   ],
+   "E": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "u10-q4": {
+  "id": "u10-q4",
+  "logFields": [],
+  "tables": {
+   "K": [
+    [
+     3,
+     15,
+     13
+    ]
+   ],
+   "E": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "u10-q5": {
+  "id": "u10-q5",
+  "logFields": [],
+  "tables": {
+   "K": [
+    [
+     3,
+     15,
+     13
+    ]
+   ],
+   "E": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "u10-q6": {
+  "id": "u10-q6",
+  "logFields": [],
+  "tables": {
+   "K": [
+    [
+     3,
+     13,
+     13
+    ]
+   ],
+   "E": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM E",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "k17-m1": {
+  "id": "k17-m1",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     30
+    ],
+    [
+     2,
+     30
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "T2": [
+    [
+     21,
+     0
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     23,
+     20
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A) SELECT ID + 20, A FROM T1",
+    "affected": 3
+   }
+  ],
+  "log": null
+ },
+ "k17n-n2": {
+  "id": "k17n-n2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterInsert",
+    "{31DB2D94-03D4-4375-962F-2077AE934AA7}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:00:58"
+   ]
+  ]
+ },
+ "k17n-n3": {
+  "id": "k17n-n3",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterInsert",
+    "{1600E768-B2CE-4B8D-A015-13A25F868F5B}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:00:58"
+   ]
+  ]
+ },
+ "k17n-n4": {
+  "id": "k17n-n4",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A) VALUES (1, 1)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterInsert",
+    "{53029F15-0E1F-459D-8519-430E16A0697A}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:00:58"
+   ]
+  ]
+ },
+ "k17m-r2065_6": {
+  "id": "k17m-r2065_6",
+  "logFields": [],
+  "tables": {
+   "T4": [
+    [
+     1,
+     8,
+     0,
+     null,
+     null
+    ]
+   ],
+   "T1": [
+    [
+     1,
+     12,
+     0,
+     "t3",
+     "2026-07-10 00:00:00"
+    ]
+   ],
+   "T3": [
+    [
+     1,
+     10,
+     5,
+     "t3",
+     1
+    ]
+   ],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T1 WHERE A < 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2097_6": {
+  "id": "k17m-r2097_6",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     1,
+     8,
+     null,
+     7.5,
+     null
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     21,
+     8,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A, B) SELECT ID + 20, A, B FROM T1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterInsert",
+    "{3EE5A6BE-A704-4128-9681-2EB05FF72C59}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:43:07"
+   ]
+  ]
+ },
+ "k17m-r2097_7": {
+  "id": "k17m-r2097_7",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     1,
+     8,
+     null,
+     7.5,
+     null
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     31,
+     8,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A, B) SELECT ID + 30, A, B FROM T1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterInsert",
+    "{2D5F5E5A-80AC-487E-AF4B-FD05B8DA746A}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:43:07"
+   ]
+  ]
+ },
+ "k17m-r2148_5": {
+  "id": "k17m-r2148_5",
+  "logFields": [],
+  "tables": {
+   "T4": [],
+   "T1": [
+    [
+     1,
+     8,
+     2,
+     34.5,
+     "t1"
+    ],
+    [
+     2,
+     4,
+     null,
+     31.5,
+     "t1!"
+    ],
+    [
+     3,
+     -1,
+     7,
+     72.5,
+     "t4"
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     2,
+     0,
+     1,
+     "t0",
+     "2026-06-19 00:00:00",
+     3
+    ],
+    [
+     3,
+     16,
+     17,
+     null,
+     "2026-02-18 00:00:00",
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T2 SET B = A + 1 WHERE B > 4",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2160_2": {
+  "id": "k17m-r2160_2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T4": [],
+   "T1": [],
+   "T3": [
+    [
+     1,
+     15,
+     3,
+     "t0",
+     null
+    ]
+   ],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T4 WHERE ID <> 8",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T4.AfterDelete",
+    "{B4C6A9E9-6B34-4690-800A-FC4F13D03FC7}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:43:07"
+   ]
+  ]
+ },
+ "k17m-r2179_0": {
+  "id": "k17m-r2179_0",
+  "logFields": [],
+  "tables": {
+   "T4": [],
+   "T1": [
+    [
+     65,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "T3": [],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T1 WHERE B < 2",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2179_6": {
+  "id": "k17m-r2179_6",
+  "logFields": [],
+  "tables": {
+   "T4": [],
+   "T1": [
+    [
+     65,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "T3": [],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T1 WHERE A < 4",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2210_19": {
+  "id": "k17m-r2210_19",
+  "logFields": [],
+  "tables": {
+   "T1": [],
+   "T2": [
+    [
+     97,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B, S, D) VALUES (11, 0, 0, 't4', #2026-03-16#)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE T1 SET B = 15 WHERE B <> 5",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM T1 WHERE B > 0",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2216_0": {
+  "id": "k17m-r2216_0",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     10,
+     14,
+     7,
+     null,
+     null,
+     "2026-07-19 00:00:00"
+    ]
+   ],
+   "T3": [
+    [
+     80,
+     null,
+     8,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B, C, D) VALUES (10, 14, 7, 73.5, #2026-07-19#)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2216_13": {
+  "id": "k17m-r2216_13",
+  "logFields": [],
+  "tables": {
+   "T1": [],
+   "T3": [
+    [
+     1,
+     15,
+     null,
+     12.5,
+     null,
+     "2026-06-16 00:00:00",
+     3
+    ]
+   ],
+   "T2": [
+    [
+     3,
+     22,
+     4,
+     "t4",
+     "2026-09-16 00:00:00",
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T1 WHERE ID <> 5",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2216_18": {
+  "id": "k17m-r2216_18",
+  "logFields": [],
+  "tables": {
+   "T1": [],
+   "T3": [
+    [
+     2,
+     11,
+     0,
+     null,
+     "t3!!",
+     null,
+     1
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     null,
+     7,
+     null,
+     "2026-02-18 00:00:00",
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (A, B, D) VALUES (Null, 7, #2026-02-18#)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2270_13": {
+  "id": "k17m-r2270_13",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     2,
+     0,
+     null,
+     null,
+     null
+    ]
+   ],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "sql": "UPDATE T1 SET A = 10",
+    "num": 3939,
+    "desc": "boom3",
+    "ok": false,
+    "err": "boom3"
+   }
+  ],
+  "log": null
+ },
+ "k17m-r2284_4": {
+  "id": "k17m-r2284_4",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     3,
+     15,
+     6,
+     74.5,
+     "t3!!"
+    ]
+   ],
+   "T2": [
+    [
+     23,
+     15,
+     6,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A, B) SELECT ID + 20, A, B FROM T1",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r7016_10": {
+  "id": "k17m-r7016_10",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     16,
+     5,
+     null
+    ],
+    [
+     2,
+     12,
+     null,
+     null
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     3,
+     2,
+     5.5,
+     "t3",
+     null
+    ],
+    [
+     10,
+     10,
+     6,
+     31.5,
+     "t1",
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A, B, C, S, P) VALUES (10, 10, 4, 31.5, 't1', 1)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE T1 SET A = B * 2 WHERE B > 0",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE T1 SET B = A - 3",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (A, B) VALUES (12, Null)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r8027_0": {
+  "id": "k17m-r8027_0",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     4,
+     8,
+     "t0"
+    ],
+    [
+     2,
+     11,
+     null,
+     null
+    ],
+    [
+     10,
+     0,
+     3,
+     null
+    ]
+   ],
+   "T3": [
+    [
+     1,
+     1,
+     6,
+     "t0!",
+     "2026-04-12 00:00:00",
+     2
+    ],
+    [
+     2,
+     1,
+     5,
+     "t1!",
+     null,
+     2
+    ]
+   ],
+   "T2": [
+    [
+     3,
+     4,
+     null,
+     78.5,
+     "t2",
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B) VALUES (10, 0, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r8036_6": {
+  "id": "k17m-r8036_6",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     5,
+     16,
+     null
+    ],
+    [
+     3,
+     8,
+     null,
+     "t4"
+    ]
+   ],
+   "T2": [
+    [
+     10,
+     0,
+     6,
+     51.5,
+     null,
+     3
+    ],
+    [
+     80,
+     6,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A, B, C, P) VALUES (10, 0, 6, 51.5, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r8039_13": {
+  "id": "k17m-r8039_13",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     3,
+     19,
+     1,
+     null,
+     null
+    ]
+   ],
+   "T2": [
+    [
+     24,
+     9,
+     1,
+     null,
+     null,
+     null
+    ],
+    [
+     61,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (ID, A, B) SELECT ID + 21, A, B FROM T1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterUpdate",
+    "{C70C174F-1C9F-4CA4-992D-5D2F2E60231D}",
+    -1605,
+    "Execution",
+    "Macro",
+    "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez.",
+    "CréerEnregistrement T2, C9",
+    "2026-12-08 19:43:11"
+   ],
+   [
+    2,
+    "T1.AfterUpdate",
+    "{451970B1-5ABE-4246-8802-B22D64CD4225}",
+    -1605,
+    "Execution",
+    "Macro",
+    "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez.",
+    "CréerEnregistrement T2, C9",
+    "2026-12-08 19:43:11"
+   ],
+   [
+    3,
+    "T1.AfterUpdate",
+    "{043BFADA-6125-4C35-BCD7-BD48E2C758D6}",
+    -1605,
+    "Execution",
+    "Macro",
+    "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez.",
+    "CréerEnregistrement T2, C9",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17m-r8039_8": {
+  "id": "k17m-r8039_8",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     11,
+     5,
+     10,
+     null,
+     "t0"
+    ]
+   ],
+   "T2": [
+    [
+     3,
+     12,
+     null,
+     "t0",
+     "2026-09-12 00:00:00",
+     1
+    ],
+    [
+     61,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B, S) VALUES (11, 5, 6, 't0')",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "UPDATE T1 SET B = 3 WHERE ID > 6",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterUpdate",
+    "{2CF2EAA4-90F1-410C-8D58-F3F89333101E}",
+    -1605,
+    "Execution",
+    "Macro",
+    "Modifications non effectuées : risque de doublons dans champs index, clé principale ou relation interdisant les doublons. Modifiez les données des champs contenant les doublons, enlevez ou redéfinissez l’index pour permettre les doublons et recommencez.",
+    "CréerEnregistrement T2, C9",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17m-r8069_3": {
+  "id": "k17m-r8069_3",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     5,
+     null,
+     null,
+     "t5"
+    ],
+    [
+     2,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     -1,
+     null,
+     47.5,
+     null,
+     "2026-09-15 00:00:00",
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T2 (A, B, C, D, P) VALUES (-1, Null, 47.5, #2026-09-15#, 1)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r8074_4": {
+  "id": "k17m-r8074_4",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     11,
+     null,
+     87.5,
+     "t1"
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     57,
+     6,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T3 (A, B, S, P) VALUES (8, 6, 't5', 3)",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "DELETE FROM T3 WHERE ID <> 3",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17m-r8075_1": {
+  "id": "k17m-r8075_1",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     1,
+     8,
+     0,
+     "t0"
+    ],
+    [
+     10,
+     8,
+     null,
+     null
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     3,
+     2,
+     "t2",
+     1
+    ],
+    [
+     3,
+     10,
+     null,
+     "t1",
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B) VALUES (10, 8, Null)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterInsert",
+    "{358BFBA9-1B67-49D1-BB8F-7F1DF8969043}",
+    -20339,
+    "Execution",
+    "Macro",
+    "Dans une action PourChaqueEnregistrement, seuls les enregistrements de l’action PourChaqueEnregistrement la plus éloignée peuvent être modifiés ou supprimés.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17m-r8094_1": {
+  "id": "k17m-r8094_1",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     23,
+     2,
+     2,
+     null
+    ]
+   ],
+   "T3": [
+    [
+     3,
+     2,
+     2,
+     null,
+     3
+    ]
+   ],
+   "T2": [
+    [
+     3,
+     14,
+     2,
+     null,
+     "t5",
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B) SELECT ID + 20, A, B FROM T3",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterInsert",
+    "{5CB568F6-6634-4E32-B2AE-44F12D6DF037}",
+    1003,
+    "Execution",
+    "Macro",
+    "boom3",
+    "EditRecord ",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17m-r8094_17": {
+  "id": "k17m-r8094_17",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     24,
+     15,
+     8,
+     null
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     3,
+     14,
+     2,
+     null,
+     "t5",
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B) VALUES (24, 15, 8)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterInsert",
+    "{BF8BB84D-A1BE-4559-B0A0-01CB3FDAA155}",
+    1003,
+    "Execution",
+    "Macro",
+    "boom3",
+    "EditRecord ",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17m-r8094_19": {
+  "id": "k17m-r8094_19",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     25,
+     12,
+     4,
+     "t1"
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     3,
+     14,
+     2,
+     null,
+     "t5",
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B, S) VALUES (25, 12, 4, 't1')",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterInsert",
+    "{A967259D-1470-4A4F-8412-688CE86723C2}",
+    1003,
+    "Execution",
+    "Macro",
+    "boom3",
+    "EditRecord ",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17m-r8094_2": {
+  "id": "k17m-r8094_2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     20,
+     null,
+     8,
+     null
+    ]
+   ],
+   "T3": [],
+   "T2": [
+    [
+     3,
+     14,
+     2,
+     null,
+     "t5",
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T1 (ID, A, B) VALUES (20, Null, 8)",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T1.AfterInsert",
+    "{B2BD6ADC-0BD3-432D-ACF8-4849CE29964F}",
+    1003,
+    "Execution",
+    "Macro",
+    "boom3",
+    "EditRecord ",
+    "2026-12-08 19:43:11"
+   ]
+  ]
+ },
+ "k17-q1a": {
+  "id": "k17-q1a",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     2,
+     5,
+     null,
+     "t3"
+    ]
+   ],
+   "T2": [
+    [
+     2,
+     14,
+     4,
+     45.5,
+     "t4",
+     null,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T1 WHERE ID = 1",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterDelete",
+    "{B2D27D0F-F962-49F5-9185-EA5A2F7184CD}",
+    1,
+    "User",
+    "Macro",
+    "AD",
+    null,
+    "2026-12-08 20:14:11"
+   ]
+  ]
+ },
+ "k17-q1b": {
+  "id": "k17-q1b",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     2,
+     5,
+     null,
+     "t3"
+    ]
+   ],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T2 WHERE B > 3",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterDelete",
+    "{ABE496D3-4F54-4ECD-BF72-F9AC37824CF4}",
+    1,
+    "User",
+    "Macro",
+    "AD",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    2,
+    "T2.AfterDelete",
+    "{ABE496D3-4F54-4ECD-BF72-F9AC37824CF4}",
+    1,
+    "User",
+    "Macro",
+    "L-found",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    3,
+    "T2.AfterDelete",
+    "{23D06A40-0999-4920-9EF4-960635054B14}",
+    1,
+    "User",
+    "Macro",
+    "AD",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    4,
+    "T2.AfterDelete",
+    "{23D06A40-0999-4920-9EF4-960635054B14}",
+    1,
+    "User",
+    "Macro",
+    "L-found",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    5,
+    "T2.AfterDelete",
+    "{23D06A40-0999-4920-9EF4-960635054B14}",
+    -1601,
+    "Execution",
+    "Macro",
+    "La clé de recherche n'a été trouvée dans aucun enregistrement.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 20:14:11"
+   ],
+   [
+    6,
+    "T2.AfterDelete",
+    "{ABE496D3-4F54-4ECD-BF72-F9AC37824CF4}",
+    1,
+    "User",
+    "Macro",
+    "L-after",
+    null,
+    "2026-12-08 20:14:11"
+   ]
+  ]
+ },
+ "k17-q1d": {
+  "id": "k17-q1d",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     2,
+     5,
+     null,
+     "t3"
+    ]
+   ],
+   "T2": [
+    [
+     3,
+     15,
+     null,
+     54.5,
+     "t3",
+     "2026-05-13 00:00:00",
+     1
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T2 WHERE B > 3",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterDelete",
+    "{A562D800-6443-4BC1-B799-B6F7EF107BEF}",
+    1,
+    "User",
+    "Macro",
+    "AD",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    2,
+    "T2.AfterDelete",
+    "{A562D800-6443-4BC1-B799-B6F7EF107BEF}",
+    1,
+    "User",
+    "Macro",
+    "L-found",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    3,
+    "T2.AfterDelete",
+    "{A562D800-6443-4BC1-B799-B6F7EF107BEF}",
+    1,
+    "User",
+    "Macro",
+    "L-after",
+    null,
+    "2026-12-08 20:14:11"
+   ]
+  ]
+ },
+ "k17-q1e": {
+  "id": "k17-q1e",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "T1": [
+    [
+     2,
+     5,
+     null,
+     "t3"
+    ]
+   ],
+   "T2": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "DELETE FROM T2 WHERE ID = 2",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T2.AfterDelete",
+    "{A4D86117-DF7F-4CEE-A2F1-8E11F7BA91AB}",
+    1,
+    "User",
+    "Macro",
+    "AD",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    2,
+    "T2.AfterDelete",
+    "{A4D86117-DF7F-4CEE-A2F1-8E11F7BA91AB}",
+    1,
+    "User",
+    "Macro",
+    "L-found",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    3,
+    "T2.AfterDelete",
+    "{602D4697-4044-44AA-949D-8118048902F7}",
+    1,
+    "User",
+    "Macro",
+    "AD",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    4,
+    "T2.AfterDelete",
+    "{602D4697-4044-44AA-949D-8118048902F7}",
+    1,
+    "User",
+    "Macro",
+    "L-found",
+    null,
+    "2026-12-08 20:14:11"
+   ],
+   [
+    5,
+    "T2.AfterDelete",
+    "{602D4697-4044-44AA-949D-8118048902F7}",
+    -1601,
+    "Execution",
+    "Macro",
+    "La clé de recherche n'a été trouvée dans aucun enregistrement.",
+    "SupprimerEnregistrement ",
+    "2026-12-08 20:14:11"
+   ],
+   [
+    6,
+    "T2.AfterDelete",
+    "{A4D86117-DF7F-4CEE-A2F1-8E11F7BA91AB}",
+    1,
+    "User",
+    "Macro",
+    "L-after",
+    null,
+    "2026-12-08 20:14:11"
+   ]
+  ]
+ },
+ "k17-join-j1": {
+  "id": "k17-join-j1",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     13,
+     0
+    ],
+    [
+     2,
+     23,
+     0
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     0,
+     201,
+     1
+    ],
+    [
+     2,
+     0,
+     2,
+     1
+    ],
+    [
+     3,
+     0,
+     103,
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T1 INNER JOIN T2 ON T1.ID = T2.P SET T1.A = T1.A + T2.B",
+    "affected": 3
+   }
+  ],
+  "log": null
+ },
+ "k17-join-j2": {
+  "id": "k17-join-j2",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     2010,
+     0
+    ],
+    [
+     2,
+     1020,
+     0
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     0,
+     11,
+     1
+    ],
+    [
+     2,
+     0,
+     1012,
+     1
+    ],
+    [
+     3,
+     0,
+     23,
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T2 INNER JOIN T1 ON T1.ID = T2.P SET T2.B = T2.B + T1.A",
+    "affected": 3
+   }
+  ],
+  "log": null
+ },
+ "k17-join-j5": {
+  "id": "k17-join-j5",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     11,
+     0
+    ],
+    [
+     2,
+     21,
+     0
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     0,
+     101,
+     1
+    ],
+    [
+     2,
+     0,
+     2,
+     1
+    ],
+    [
+     3,
+     0,
+     103,
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE DISTINCTROW T1 INNER JOIN T2 ON T1.ID = T2.P SET T1.A = T1.A + 1",
+    "affected": 2
+   }
+  ],
+  "log": null
+ },
+ "k17-join-j6": {
+  "id": "k17-join-j6",
+  "logFields": [],
+  "tables": {
+   "T1": [
+    [
+     1,
+     12,
+     0
+    ],
+    [
+     2,
+     21,
+     0
+    ]
+   ],
+   "T2": [
+    [
+     1,
+     0,
+     1,
+     1
+    ],
+    [
+     2,
+     0,
+     2,
+     1
+    ],
+    [
+     3,
+     0,
+     3,
+     2
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE T1 LEFT JOIN T2 ON T1.ID = T2.P SET T1.A = T1.A + 1",
+    "affected": 3
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s1": {
+  "id": "k17-self-s1",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s2": {
+  "id": "k17-self-s2",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s3": {
+  "id": "k17-self-s3",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s4": {
+  "id": "k17-self-s4",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s5": {
+  "id": "k17-self-s5",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     1
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     3,
+     1,
+     0
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "UPDATE N SET Par = 1 WHERE ID = 3",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s6": {
+  "id": "k17-self-s6",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     102
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s7": {
+  "id": "k17-self-s7",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s8": {
+  "id": "k17-self-s8",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     10
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s9": {
+  "id": "k17-self-s9",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s10": {
+  "id": "k17-self-s10",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     101
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s11": {
+  "id": "k17-self-s11",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     null
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s12": {
+  "id": "k17-self-s12",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s14": {
+  "id": "k17-self-s14",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     101
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s15": {
+  "id": "k17-self-s15",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     101
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s16": {
+  "id": "k17-self-s16",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     1
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-self-s13": {
+  "id": "k17-self-s13",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     1,
+     101
+    ],
+    [
+     3,
+     2,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (3, 2)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-type-t1": {
+  "id": "k17-type-t1",
+  "logFields": [],
+  "tables": {
+   "T": [
+    [
+     2,
+     "5"
+    ],
+    [
+     4,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "sql": "INSERT INTO T (ID, Amount) VALUES (1, 'abc')",
+    "num": 13,
+    "desc": "Types incompatibles",
+    "ok": false,
+    "err": "Types incompatibles"
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, Amount) VALUES (2, '5')",
+    "affected": 1
+   },
+   {
+    "sql": "INSERT INTO T (ID, Amount) VALUES (3, '-5')",
+    "num": 3939,
+    "desc": "neg",
+    "ok": false,
+    "err": "neg"
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, Amount) VALUES (4, Null)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-type-t3": {
+  "id": "k17-type-t3",
+  "logFields": [],
+  "tables": {
+   "T": [
+    [
+     3,
+     "-5"
+    ],
+    [
+     4,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "sql": "INSERT INTO T (ID, Amount) VALUES (1, 'abc')",
+    "num": 13,
+    "desc": "Types incompatibles",
+    "ok": false,
+    "err": "Types incompatibles"
+   },
+   {
+    "sql": "INSERT INTO T (ID, Amount) VALUES (2, '5')",
+    "num": 3939,
+    "desc": "pos",
+    "ok": false,
+    "err": "pos"
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, Amount) VALUES (3, '-5')",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (ID, Amount) VALUES (4, Null)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-gone-d1": {
+  "id": "k17-gone-d1",
+  "logFields": [],
+  "tables": {
+   "Hist": [],
+   "T": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (V) VALUES ('a')",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (V) VALUES ('b')",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-gone-d2": {
+  "id": "k17-gone-d2",
+  "logFields": [
+   "ID",
+   "SourceObject",
+   "Data Macro Instance ID",
+   "Error Number",
+   "Category",
+   "Object Type",
+   "Description",
+   "Context",
+   "Created"
+  ],
+  "tables": {
+   "Hist": [],
+   "T": []
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (V) VALUES ('a')",
+    "affected": 1
+   },
+   {
+    "ok": true,
+    "sql": "INSERT INTO T (V) VALUES ('b')",
+    "affected": 1
+   }
+  ],
+  "log": [
+   [
+    1,
+    "T.AfterInsert",
+    "{2FA172A8-716F-464F-9980-6EC9C710F3CB}",
+    1,
+    "User",
+    "Macro",
+    "\"after\"",
+    null,
+    "2026-12-09 01:59:41"
+   ],
+   [
+    2,
+    "T.AfterInsert",
+    "{30D0CCF9-C49A-424B-8792-5C7F3107CE1E}",
+    1,
+    "User",
+    "Macro",
+    "\"after\"",
+    null,
+    "2026-12-09 01:59:41"
+   ]
+  ]
+ },
+ "k17-nest-n1": {
+  "id": "k17-nest-n1",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     1,
+     99
+    ],
+    [
+     3,
+     2,
+     0
+    ],
+    [
+     4,
+     3,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (4, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-nest-n2": {
+  "id": "k17-nest-n2",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     0,
+     99
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     0
+    ],
+    [
+     4,
+     3,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (4, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-nest-n3": {
+  "id": "k17-nest-n3",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     1,
+     99
+    ],
+    [
+     3,
+     2,
+     0
+    ],
+    [
+     4,
+     3,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (4, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-nest-n4": {
+  "id": "k17-nest-n4",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     99
+    ],
+    [
+     4,
+     3,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (4, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-nest-n5": {
+  "id": "k17-nest-n5",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     2,
+     1,
+     99
+    ],
+    [
+     3,
+     2,
+     0
+    ],
+    [
+     4,
+     3,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (4, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ },
+ "k17-nest-n6": {
+  "id": "k17-nest-n6",
+  "logFields": [],
+  "tables": {
+   "N": [
+    [
+     1,
+     0,
+     99
+    ],
+    [
+     2,
+     1,
+     0
+    ],
+    [
+     3,
+     2,
+     0
+    ],
+    [
+     4,
+     3,
+     null
+    ]
+   ]
+  },
+  "loadFail": [],
+  "ops": [
+   {
+    "ok": true,
+    "sql": "INSERT INTO N (ID, Par) VALUES (4, 3)",
+    "affected": 1
+   }
+  ],
+  "log": null
+ }
+}

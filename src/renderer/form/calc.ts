@@ -100,7 +100,7 @@ export function controlValues(controls: ControlDef[], info: SourceInfo, fields: 
   const out: Record<string, CalcValue> = { ...extra };
   for (const c of flattenControls(controls)) {
     const f = boundField(c, info);
-    if (f) out[c.name] = fields[f.name];
+    if (f) out[c.name] = c.kind === 'listBox' && (c.props.MultiSelect === 'simple' || c.props.MultiSelect === 'extended') ? null : fields[f.name];   // a multi-select list has no single value
   }
   return out;
 }
@@ -140,8 +140,14 @@ export async function buildCalcEnv(controls: ControlDef[], info: SourceInfo, sto
     if ((c.kind !== 'textBox' && c.kind !== 'comboBox') || typeof c.props.FormatConditions !== 'string') continue;
     const v = ctlValues[c.name], rules = compileConditions(c.props.FormatConditions, parseExpr);
     if (!rules.length || v === FAILED) continue;
-    const fmt = await firstMatch(rules, v ?? null, { field: (n) => envValue(env, n), now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser });
+    const at = { field: (n: string) => envValue(env, n), now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser };
+    const fmt = await firstMatch(rules, v ?? null, at);
     if (fmt) results[`cf:${c.name}`] = { ok: true, value: null, text: JSON.stringify(fmt) };
+    // « field has focus » rules: the format the control takes while it has the focus, put on by the CSS of conditionStyle (no re-render on focus)
+    if (rules.some((r) => !r.expr)) {
+      const focused = await firstMatch(rules, v ?? null, at, true);
+      if (focused && focused !== fmt) results[`cff:${c.name}`] = { ok: true, value: null, text: JSON.stringify(focused) };
+    }
   }
   return { ...env, results };
 }

@@ -70,7 +70,7 @@ export type PlanLink =
   | { name: string; kind: 'access'; path: string; remote: string };
 export interface PlanProperty { name: string; type: 'text' | 'bool'; value: string | boolean }
 /** A conditional format rule (set through Access's object model after the load); colours are Access's BGR numbers. */
-export interface PlanCondition { op: 'between' | 'equal' | 'notEqual' | 'greater' | 'less' | 'greaterEqual' | 'lessEqual' | 'expression'; a: string; b?: string; bold?: boolean; italic?: boolean; underline?: boolean; fore?: number; back?: number }
+export interface PlanCondition { op: 'between' | 'notBetween' | 'hasFocus' | 'dataBar' | 'equal' | 'notEqual' | 'greater' | 'less' | 'greaterEqual' | 'lessEqual' | 'expression'; a: string; b?: string; disabled?: boolean; /** data bar: 0 automatic, 1 number, 2 percent, and Show Bar Only */ barShort?: number; barLong?: number; barOnly?: boolean; bold?: boolean; italic?: boolean; underline?: boolean; fore?: number; back?: number }
 /** A form, report, macro or module: its SaveAsText file (UTF-16, under `access/`), and for a form or report the conditional formats of its controls. */
 export interface PlanDocument { name: string; file: string; conditions?: { control: string; rules: PlanCondition[] }[]; /** the object holds code-behind; `fileNoCode`: the same text without it, loaded when Access refuses the code (VBA project access not trusted) */ code?: boolean; fileNoCode?: string }
 export interface BuildPlan {
@@ -84,6 +84,8 @@ export interface BuildPlan {
   properties: PlanProperty[];
   /** Loaded with Application.LoadFromText (forms 2, reports 3, macros 4, modules 5), in this order (a subform before the form that holds it). */
   forms: PlanDocument[]; reports: PlanDocument[]; macros: PlanDocument[]; modules: PlanDocument[];
+  /** The data macros of the tables, loaded with LoadFromText acTableDataMacro (12) once every table exists; `name` is the table. */
+  dataMacros?: PlanDocument[];
 }
 
 export type ExportReportCode =
@@ -101,12 +103,14 @@ export type ExportReportCode =
   | 'queryNotExported'     // ignored      object: query, reason: 'unreadable' | 'refused' | 'noSource'
   | 'queryPassThrough'     // approximated object: query — the connection has no password
   | 'linkNoPassword'       // approximated object: link — made without a stored password (Access asks at first use)
-  | 'linkNotExported'      // ignored      object: link, reason: 'noCredentials' | 'refused' | 'basecraft' | 'sqlite' | 'unreadable'
+  | 'linkNotExported'      // ignored      object: link, reason: 'noCredentials' | 'contentDisabled' | 'refused' | 'basecraft' | 'sqlite' | 'unreadable'
   | 'linkApproximated'     // approximated object: link, reason: 'textSpec'
   | 'startupNotCarried'    // ignored      part: option
   | 'formExported'         // carried      object: form
   | 'reportExported'       // carried      object: report
   | 'macroExported'        // carried      object: macro
+  | 'dataMacrosExported'   // carried      object: table — its data macros (events and named macros), as Access's XML
+  | 'dataMacrosNotExported' // ignored     object: table, reason: 'unreadable' | 'refused'
   | 'moduleExported'       // carried      object: module
   | 'codeFromPython'       // approximated object: module, form or report whose code was written in Python: kept as VBA comments
   | 'layoutNotCarried'     // approximated object: form or report, n: layouts (the controls keep their positions)
@@ -120,6 +124,7 @@ export type ExportReportCode =
   | 'moduleNotExported'    // ignored      object: module, reason: 'name' | 'orphan' | 'refused'
   | 'designPropertyNotCarried' // ignored   object, part: property, reason: 'tabOrder' | 'notHere' | 'unmapped'
   | 'embeddedActionNotCarried' // approximated object, part: action, event: Control.Event
+  | 'multiValuesNotCarried' // approximated object: form or report, part: control, reason: the table of its values (the control is exported as an unbound combo box)
   | 'eventMacroMissing'    // approximated object, part: control.event: the macro it names was not exported
   | 'expressionRisky'      // approximated object, part: the functions (Shell, CreateObject...) its expressions call
   | 'codeNotLoaded';       // ignored      object, reason: 'trust' | 'refused' (the VBA code was not put in the file)  // ignored      modules (P3)
@@ -130,9 +135,9 @@ export const EXPORT_LEVEL: Readonly<Record<ExportReportCode, ExportReportLevel>>
   fieldApproximated: 'approximated', queryPassThrough: 'approximated', linkNoPassword: 'approximated', linkApproximated: 'approximated',
   valuesLost: 'ignored', propertyNotCarried: 'ignored', indexNotCarried: 'ignored', tableNotExported: 'ignored', relationNotExported: 'ignored',
   queryNotExported: 'ignored', linkNotExported: 'ignored', startupNotCarried: 'ignored',
-  formExported: 'carried', reportExported: 'carried', macroExported: 'carried', moduleExported: 'carried',
+  formExported: 'carried', reportExported: 'carried', macroExported: 'carried', dataMacrosExported: 'carried', dataMacrosNotExported: 'ignored', moduleExported: 'carried',
   codeFromPython: 'approximated', layoutNotCarried: 'approximated', macroActionNotCarried: 'approximated',
-  eventNotCarried: 'ignored', controlNotCarried: 'ignored', conditionsNotCarried: 'ignored', formNotExported: 'ignored', reportNotExported: 'ignored', macroNotExported: 'ignored', moduleNotExported: 'ignored', codeNotLoaded: 'ignored', designPropertyNotCarried: 'ignored', embeddedActionNotCarried: 'approximated', eventMacroMissing: 'approximated', expressionRisky: 'approximated',
+  eventNotCarried: 'ignored', controlNotCarried: 'ignored', conditionsNotCarried: 'ignored', formNotExported: 'ignored', reportNotExported: 'ignored', macroNotExported: 'ignored', moduleNotExported: 'ignored', codeNotLoaded: 'ignored', designPropertyNotCarried: 'ignored', embeddedActionNotCarried: 'approximated', eventMacroMissing: 'approximated', multiValuesNotCarried: 'approximated', expressionRisky: 'approximated',
 };
 export interface ExportReportLine { code: ExportReportCode; object?: string; part?: string; n?: number; reason?: string; /** the event of an embedded macro: `Control.OnClick` */ event?: string }
 export interface AccessExportReport { source: string; target: string; lines: ExportReportLine[] }
@@ -146,7 +151,7 @@ export function exportReportText(r: AccessExportReport, t: (key: string, params?
     if (!lines.length) continue;
     out += `${t(`export.report.level.${level}`)}\n`;
     for (const l of lines) {
-      const params = Object.fromEntries(Object.entries({ object: l.object, part: l.part, n: l.n, event: l.event, reason: l.reason === undefined ? undefined : t(`export.report.reason.${l.reason}`) }).filter(([, v]) => v !== undefined));
+      const params = Object.fromEntries(Object.entries({ object: l.object, part: l.part, n: l.n, count: l.n, event: l.event, reason: l.reason === undefined ? undefined : t(l.reason.startsWith('dm_') ? `macro.dataProblem.${l.reason.slice(3)}` : `export.report.reason.${l.reason}`) }).filter(([, v]) => v !== undefined));
       out += `${t(`export.report.line.${l.code}`, params).trim()}\n`;
     }
   }

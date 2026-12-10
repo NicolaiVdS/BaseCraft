@@ -11,6 +11,7 @@ import { PROPERTY_CATALOG } from '../design/properties';
 import { actionDef } from '../macro/catalog';
 import type { MacroDef, MacroItem } from '../macro/model';
 import { isSqlSource } from '../query/definition';
+import { isMultiValues, type MultiValues } from '../multi-values';
 import { printSelect } from '../query/print';
 import { parseSql, QUERY_PARSE } from '../query/sql-parser';
 import type { RecordSourceRef } from '../record-source';
@@ -164,6 +165,20 @@ export function rewriteLookup(l: LookupProps, ctx: RewriteCtx, at: { table: stri
   }
 }
 
+/** A form's Order By (`Field [ASC|DESC], [Other Field] DESC`, a `[Form].[Field]` qualifier allowed) with renamed fields followed; null: unchanged. */
+export function orderByRenamed(text: string, cols: Map<string, string>): string | null {
+  let changed = false;
+  const out = text.split(/,(?![^\[]*\])/).map((part) => {
+    const m = /^(\s*(?:(?:\[[^\]]+\]|[^\s.\[\]]+)\.)*)(\[[^\]]+\]|[^\s\]]+)([\s\S]*)$/.exec(part);
+    const bare = m?.[2]!.replace(/^\[|\]$/g, '').replace(/^.*\./, '');
+    const to = bare === undefined ? undefined : cols.get(foldName(bare));
+    if (!m || to === undefined || to === bare) return part;
+    changed = true;
+    return `${m[1]}${m[2]!.startsWith('[') || /[\s\[\]]/.test(to) ? `[${to}]` : to}${m[3]}`;
+  }).join(',');
+  return changed ? out : null;
+}
+
 const EDITOR = new Map(PROPERTY_CATALOG.map((d) => [d.name, d.editor]));
 
 /** A form or report document rewritten (R4, R6); unknown keys and props kept; null: unchanged. Entries name the control
@@ -209,6 +224,7 @@ export function rewriteDesign(doc: DesignDoc, kind: 'form' | 'report', name: str
       switch (EDITOR.get(key)) {
         case 'controlSource': fix(p, key, control, key, (t) => (t.startsWith('=') ? ((x) => (x === null ? null : '=' + x))(expr(t.slice(1))) : columns.get(foldName(t.trim())) ?? null)); break;
         case 'expression': fix(p, key, control, key, (t) => expr(t)); break;
+        case 'text': if (key === 'OrderBy' && control === '') fix(p, key, control, key, (t) => orderByRenamed(t, safe)); break;
         case 'criteria': fix(p, key, control, key, (t) => expr(t, true)); break;
         case 'rowSource': if (p.RowSourceType !== 'valueList') fix(p, key, control, key, source); break;
         case 'objectName': fix(p, key, control, key, (t) => renamedName(ctx.r, kind, t.trim()) ?? null); break;
@@ -261,6 +277,15 @@ export function rewriteDesign(doc: DesignDoc, kind: 'form' | 'report', name: str
       list('ChartSeries', fs.map((v) => v.field as string), (n) => fs.forEach((v, i) => { v.field = n[i]; }));
     }
   };
+  /** A multivalued field's control: its table of values, the fields that join it to the form's source and the one that holds the value. */
+  const multi = (c: { name: string; props: Record<string, unknown> }): void => {
+    const m = c.props.MultiValues;
+    if (!isMultiValues(m)) return;
+    const own = ctx.columns({ kind: 'table', name: m.table });
+    const now: MultiValues = { table: renamedName(ctx.r, 'table', m.table) ?? m.table, value: own.get(foldName(m.value.trim())) ?? m.value,
+      keys: m.keys.map((k) => ({ parent: columns.get(foldName(k.parent.trim())) ?? k.parent, child: own.get(foldName(k.child.trim())) ?? k.child })) };
+    if (JSON.stringify(now) !== JSON.stringify(m)) { c.props.MultiValues = now; entries.push({ kind, name, control: c.name, property: 'MultiValues', old: m.table, new: now.table }); }
+  };
   props(copy, '');
   if (copy.recordSource) {
     const rs = copy.recordSource, old = rs.kind === 'sql' ? rs.sql : rs.name;
@@ -279,6 +304,7 @@ export function rewriteDesign(doc: DesignDoc, kind: 'form' | 'report', name: str
     for (const c of flattenControls(s.controls)) {
       props(c, c.name, c.kind === 'subform' ? target(c) : c.kind === 'chart' ? chartCols(c.props) : undefined);
       if (c.kind === 'chart') chart(c);
+      if (c.kind === 'comboBox' || c.kind === 'listBox') multi(c);
     }
   }
   return entries.length ? { doc: copy, entries } : null;

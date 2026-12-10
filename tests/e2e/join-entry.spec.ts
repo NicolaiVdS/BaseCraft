@@ -130,6 +130,7 @@ test('datasheet: a join query is updatable; a one-side edit shows on the other r
     expect(await rowsOf(page, 'Commandes')).toHaveLength(5);
     expect(await rowsOf(page, 'Clients')).toHaveLength(4);
     await page.getByTestId('doc-tab-close-query-QSaisie').click();
+    await page.getByTestId('modal-btn-no').click(); // sorted in step 2: the layout question, as Access
 
     // 7. a cross product stays read-only (A3's behaviour, R7)
     await page.getByTestId('nav-item-query-QVentesVirgule').dblclick();
@@ -247,7 +248,7 @@ test('datasheet: leaving the row waits for AutoLookup; a failed lookup keeps the
   }
 });
 
-test('datasheet: an outer join row without its key record is read-only and never deleted (B4 R5)', async () => {
+test('datasheet: an outer join row without its key record is editable (Access), never deleted (B4 R5)', async () => {
   const { app, page } = await launchApp({ enterMovesDown: true, args: [seedSalesE2E('saisie-externe')], env: FR });
   try {
     const sql = 'SELECT Clients.Nom, Commandes.Montant FROM Clients LEFT JOIN Commandes ON Clients.[N°] = Commandes.Client;';
@@ -263,10 +264,13 @@ test('datasheet: an outer join row without its key record is read-only and never
     await page.getByTestId('cmd-sortAsc').click();
     for (const [row, n] of ['Dupont', 'Dupont', 'Durand', 'Éric', 'Martin', 'Martin'].entries()) await expect(cell(page, 0, row)).toHaveText(n);
     await clickCell(page, montant, 1, 1);
-    // Éric's row: neither his Nom nor the empty Montant opens an editor
+    // Éric's row: his Nom and the empty Montant open an editor (Access); Escape cancels, nothing is saved
     for (const [x, col] of [[nom, 0], [montant, 1]] as const) {
       await clickCell(page, x, 3, col);
       await page.keyboard.press('5');
+      await expect(cellEditor(page)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
       await expect(cellEditor(page)).toHaveCount(0);
     }
     await expect(page.getByTestId('doc-tab-query-QExterne')).not.toContainText('•');
@@ -396,5 +400,34 @@ test('form: a combo text typed out of its list stays as typed when AutoLookup an
     await expect(ctl('Nom')).toHaveValue('Dupont');
   } finally {
     await app.close();
+  }
+});
+
+test('datasheet: pasting two names over two rows of one client saves both, the last value wins (Access); the join is inner or outer alike', async () => {
+  for (const [name, sql] of [['QSaisie', QSAISIE], ['QGauche', QSAISIE.replace('INNER JOIN', 'LEFT JOIN')]]) {
+    const { app, page } = await launchApp({ enterMovesDown: true, args: [seedSalesE2E(`saisie-colle-${name}`)], env: FR });
+    try {
+      expect(await page.evaluate(([n, q]) => (window as unknown as Win).basecraft.objects.save('query', n!, { formatVersion: '1.0', sql: q }, null), [name, sql])).toEqual({ ok: true });
+      await page.reload();
+      await page.waitForSelector('[data-testid="app-root"]', { state: 'attached' });
+      await page.getByTestId(`nav-item-query-${name}`).dblclick();
+      await expect(rowcount(page)).toHaveAttribute('aria-rowcount', name === 'QSaisie' ? '7' : '8');   // the left join shows the client without an order too
+      const nom = [0, 1, 2, 3, 4].map(async (i) => await cell(page, COL.nom, i).textContent());
+      const names = await Promise.all(nom);
+      const r0 = names.findIndex((n, i) => names.indexOf(n) !== i), r1 = r0 < 0 ? -1 : names.indexOf(names[r0]!);   // two rows of one client
+      expect(r0).toBeGreaterThan(-1);
+      const [first, second] = [Math.min(r0, r1), Math.max(r0, r1)];
+      await clickCell(page, X.client, first, COL.client);
+      await clickCell(page, X.nom, first, COL.nom);
+      await app.evaluate(({ clipboard }, x) => clipboard.writeText(x), 'Mart\r\nMarty\r\n');
+      await page.keyboard.press('Control+v');
+      await page.getByTestId('modal-btn-yes').click();   // « you are about to paste 2 records »
+      await expect.poll(async () => (await rowsOf(page, 'Clients')).map((r) => r[1])).toContain('Marty');
+      await expect(page.getByTestId('modal')).toHaveCount(0);   // no « modified by another user »
+      expect(second).toBe(first + 1);   // the rows pasted over are the two next to each other
+      expect((await rowsOf(page, 'Clients')).map((r) => r[1])).not.toContain('Mart');   // the last value wins, the first is not left behind
+    } finally {
+      await app.close();
+    }
   }
 });

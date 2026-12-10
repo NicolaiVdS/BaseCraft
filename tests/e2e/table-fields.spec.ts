@@ -13,7 +13,7 @@ const design = (page: Page) => page.evaluate(() => (window as any).basecraft.tab
 const names = async (page: Page): Promise<string[]> => (await design(page)).fields.map((x: { name: string }) => x.name);
 /** The datasheet's column titles (Glide's accessible copy of the canvas): once they show a change, its reload is done and the
  *  column it selects again is selected, so a click that follows is not undone by it. */
-const headers = (page: Page) => page.getByTestId('datasheet').locator('th[role=columnheader]');
+const headers = (page: Page) => page.getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ });
 /** Selects the cell of column `col` (0 = N°) in the first row. */
 async function pick(page: Page, col: number) {
   const b = (await page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox())!;

@@ -132,6 +132,18 @@ describe('rewriteDesign', () => {
     expect(out.entries).toContainEqual({ kind: 'form', name: 'FClients', control: 'Nom', property: 'ControlSource', old: 'Nom', new: 'NomClient' });
     expect(doc.sections[0]!.controls[0]!.props).toEqual({ ControlSource: 'Nom' });
   });
+  it("a form's Order By follows a renamed field, as written (brackets, DESC, qualifier)", () => {
+    const doc = form({ recordSource: { kind: 'table', name: 'Clients' }, props: { OrderBy: 'Nom DESC, [Ville], [Clients].[Nom] ASC, Autre' }, controls: [] });
+    const out = rewriteDesign(doc, 'form', 'FClients', c([]))!;
+    expect(out.doc.props.OrderBy).toBe('NomClient DESC, [Cité], [Clients].[NomClient] ASC, Autre');
+    expect(out.entries).toContainEqual({ kind: 'form', name: 'FClients', control: '', property: 'OrderBy', old: 'Nom DESC, [Ville], [Clients].[Nom] ASC, Autre', new: 'NomClient DESC, [Cité], [Clients].[NomClient] ASC, Autre' });
+    expect(rewriteDesign(form({ recordSource: { kind: 'table', name: 'Clients' }, props: { OrderBy: 'Autre' }, controls: [] }), 'form', 'F', c([]))).toBeNull();
+  });
+  it('Order By: a name with a comma, a table qualifier', () => {
+    const doc = form({ recordSource: { kind: 'table', name: 'Clients' }, props: { OrderBy: '[A, B], Clients.Nom DESC, [Ville]' }, controls: [] });
+    const out = rewriteDesign(doc, 'form', 'F', c([], { nom: 'NomClient', ville: 'Cité' }))!;
+    expect(out.doc.props.OrderBy).toBe('[A, B], Clients.NomClient DESC, [Cité]');
+  });
   it('renames the record source, a combo row source, a subform and its link fields', () => {
     const doc = form({ recordSource: { kind: 'table', name: 'Clients' }, controls: [
       tb('Cb', { RowSource: 'SELECT Nom FROM Clients' }, 'comboBox'), tb('Cv', { RowSource: 'Clients', RowSourceType: 'valueList' }, 'comboBox'),
@@ -141,6 +153,16 @@ describe('rewriteDesign', () => {
     expect(out.doc.recordSource).toEqual({ kind: 'table', name: 'Clientèle' });
     expect(props(out.doc)).toEqual([{ RowSource: 'SELECT Nom FROM [Clientèle]' }, { RowSource: 'Clients', RowSourceType: 'valueList' },
       { SourceObject: 'FSub2', LinkMasterFields: 'NomClient; Ville', LinkChildFields: 'Client', Autre: 1 }]);
+  });
+  it('a multivalued field control follows its table of values, the key fields of the source and the fields of that table', () => {
+    const m = { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' };
+    const doc = form({ recordSource: { kind: 'table', name: 'Clients' }, controls: [tb('Cb', { MultiValues: m }, 'comboBox'), tb('Lb', { MultiValues: { ...m, value: 'x' } }, 'listBox'), tb('Bad', { MultiValues: 'x' }, 'comboBox')] });
+    const cx: RewriteCtx = { ...c([obj('table', 'Clients_Couleurs', 'Couleurs_Client')]), columns: (ref) => new Map(ref?.kind === 'table' && ref.name === 'Clients_Couleurs' ? [['n°', 'Id'], ['couleurs', 'Couleur']] : ref ? [['n°', 'Num']] : []) };
+    const out = rewriteDesign(doc, 'form', 'F', cx)!;
+    expect(props(out.doc)[0]!.MultiValues).toEqual({ table: 'Couleurs_Client', keys: [{ parent: 'Num', child: 'Id' }], value: 'Couleur' });
+    expect(props(out.doc)[1]!.MultiValues).toMatchObject({ table: 'Couleurs_Client', value: 'x' });
+    expect(props(out.doc)[2]!.MultiValues).toBe('x');
+    expect(out.entries).toContainEqual({ kind: 'form', name: 'F', control: 'Cb', property: 'MultiValues', old: 'Clients_Couleurs', new: 'Couleurs_Client' });
   });
   describe('charts', () => {
     const ch = (props: Record<string, unknown>) => tb('G', { ChartType: 'columnClustered', ...props }, 'chart');

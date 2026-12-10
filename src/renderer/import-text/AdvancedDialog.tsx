@@ -8,6 +8,7 @@ import { trapFocus, useErrorDialog, useModal } from '../shell/Modal';
 const DELIMS: [string, string][] = [['\t', 'tab'], [';', 'semicolon'], [',', 'comma'], [' ', 'space']];
 const INDEXED = ['no', 'yesDuplicates', 'yesNoDuplicates'] as const;
 const oneChar = (s: string) => [...s].length === 1;
+const capital = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);   // the names of the formats are written for the middle of a sentence
 
 /** Fenêtre modale empilée au-dessus de l'assistant (Échap = annuler, Tab reste dedans). */
 export function StackedDialog({ titleKey, testId, onCancel, children, wide }: { titleKey: string; testId: string; onCancel(): void; children: ReactNode; wide?: boolean }) {
@@ -75,7 +76,7 @@ export function AdvancedDialog({ spec, onCancel, onOk }: { spec: ImportSpec; onC
             {(['delimited', 'fixed'] as const).map((f) => (
               <label key={f} className="iw-radio">
                 <input type="radio" name="adv-format" data-testid={`import-adv-format-${f}`} checked={d.format === f} onChange={() => set({ format: f })} />
-                {t(`importText.format.${f === 'fixed' ? 'nameFixed' : 'nameDelimited'}`)}
+                {capital(t(`importText.format.${f === 'fixed' ? 'nameFixed' : 'nameDelimited'}`))}
               </label>
             ))}
             {d.format === 'delimited' && (

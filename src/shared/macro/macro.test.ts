@@ -97,8 +97,8 @@ describe('macro definition', () => {
 });
 
 describe('action catalogue', () => {
-  it('catalogue: 38 actions, four unsafe, every label in both languages', () => {
-    expect(ACTIONS).toHaveLength(42); expect(ACTIONS.filter((a) => a.unsafe).map((a) => a.name)).toEqual(['EMailDatabaseObject', 'ExportWithFormatting', 'RunCode', 'RunSQL', 'SetValue', 'SetWarnings']);
+  it('catalogue: 77 actions, sixteen unsafe, every label in both languages', () => {
+    expect(ACTIONS).toHaveLength(77); expect(ACTIONS.filter((a) => a.unsafe).map((a) => a.name)).toEqual(['CopyObject', 'DeleteObject', 'Echo', 'EMailDatabaseObject', 'ExportWithFormatting', 'ImportExportSpreadsheet', 'ImportExportText', 'OpenModule', 'PrintOut', 'RenameObject', 'RunCode', 'RunSQL', 'RunSavedImportExport', 'SaveObject', 'SetValue', 'SetWarnings']);
     for (const a of ACTIONS) for (const cat of [fr, en]) { expect(get(cat, `macro.action.${a.name}`)).toBeTruthy();
       for (const g of a.args) { expect(get(cat, `macro.arg.${g.name}`)).toBeTruthy(); for (const o of g.options ?? []) expect(get(cat, `macro.argValue.${g.name}.${o || 'empty'}`)).toBeTruthy(); } }
     expect(fr.macro.action.OpenForm).toBe('OuvrirFormulaire'); expect(actionDef('OpenReport')?.args.find((x) => x.name === 'View')?.default).toBe('preview');
@@ -106,7 +106,7 @@ describe('action catalogue', () => {
     expect(actionDef('GoToRecord')?.args.find((a) => a.name === 'Record')?.default).toBe('next'); });
   it('names are unique; every category, block and the unknown action have a label', () => {
     const names = ACTIONS.map((a) => a.name);
-    expect(new Set(names).size).toBe(42);
+    expect(new Set(names).size).toBe(77);
     for (const cat of [fr, en]) {
       for (const c of new Set(ACTIONS.map((a) => a.category))) expect(get(cat, `macro.category.${c}`), c).toBeTruthy();
       for (const b of ['comment', 'group', 'if', 'elseIf', 'else', 'submacro']) expect(get(cat, `macro.block.${b}`), b).toBeTruthy();
@@ -140,7 +140,7 @@ describe('action catalogue', () => {
     expect(sig('RunMenuCommand')).toBe('macro Command:enum*');
     expect(sig('EMailDatabaseObject')).toBe('objects! ObjectType:enum=report ObjectName:text* OutputFormat:enum=pdf To:text Cc:text Bcc:text Subject:text MessageText:text');
     expect(sig('ExportWithFormatting')).toBe('objects! ObjectType:enum=table ObjectName:text* OutputFormat:enum=excel OutputFile:text');
-    expect(actionDef('RunMenuCommand')?.args[0]?.options).toEqual(['selectRecord', 'copy', 'paste', 'print', 'printSelection']);
+    expect(actionDef('RunMenuCommand')?.args[0]?.options).toEqual(['selectRecord', 'copy', 'paste', 'print', 'printSelection', 'undo', 'saveRecord', 'deleteRecord', 'removeFilterSort', 'findNext', 'goToFirst', 'goToLast', 'goToNext', 'goToPrevious', 'goToNew']);
     expect(sig('SetProperty')).toBe('objects ControlName:text Property:enum=enabled Value:text');
     expect(sig('SetValue')).toBe('objects! Item:reference* Expression:expression*');
     expect(sig('ShowAllRecords')).toBe('filter');
@@ -153,10 +153,74 @@ describe('action catalogue', () => {
     expect(opts('FindRecord', 'MatchCase')).toEqual(['yes', 'no']);
     expect(opts('SetProperty', 'Property')).toEqual(['enabled', 'visible', 'locked', 'left', 'top', 'width', 'height', 'foreColor', 'backColor', 'caption', 'value']);
     for (const cat of [fr, en]) expect(get(cat, 'macro.category.dataEntry')).toBeTruthy();
-    expect(fr.macro.category.dataEntry).toBe("Opérations d'entrée de données"); });
+    expect(fr.macro.category.dataEntry).toBe("Opérations d’entrée de données"); });
   it('a reference argument must parse', () => {
     const set = (a: Record<string, string>) => validateMacro({ formatVersion: '1.0', items: [{ k: 'action', action: 'SetValue', args: a }] });
     expect(set({ Item: '[Forms]![F]![C]', Expression: '1' })).toEqual([]);
     expect(set({ Item: '[Forms]![', Expression: '1' })).toContainEqual({ path: 'items[0].args.Item', code: 'badExpression' });
     expect(set({ Item: ' ', Expression: '1' })).toEqual([]); });  // blank: not set, the interpreter reports it
+});
+
+describe('macro XML (the clipboard text of the designer)', async () => {
+  const { itemsFromXml, itemsToXml } = await import('./macro-xml');
+  const items: MacroItem[] = [
+    { k: 'comment', text: 'a < b & "c"' },
+    { k: 'action', action: 'OpenForm', args: { FormName: 'F', View: 'datasheet', DataMode: 'readOnly', WhereCondition: '[ID] = 1' } },
+    { k: 'if', branches: [{ cond: '[TempVars]![x] = 1', items: [{ k: 'action', action: 'SetTempVar', args: { Name: 'x', Expression: '2' } }] }, { cond: 'True', items: [] }], else: [{ k: 'action', action: 'Beep', args: {} }] },
+    { k: 'group', name: 'G', items: [{ k: 'action', action: 'MessageBox', args: { Message: 'Hi', Beep: 'no', Type: 'warning' } }] },
+    { k: 'submacro', name: 'Sub1', items: [{ k: 'action', action: 'StopMacro', args: {} }] },
+  ];
+  it('writes Access\'s XML with the English labels of the enumerations, and reads it back as it was', () => {
+    const xml = itemsToXml(items);
+    expect(xml).toContain('<Argument Name="DataMode">Read Only</Argument>');
+    expect(xml).toContain('<Argument Name="Beep">No</Argument>');
+    expect(xml).toContain('<ConditionalBlock><If><Condition>[TempVars]![x] = 1</Condition>');
+    expect(itemsFromXml(xml)).toEqual(items);
+  });
+  it('reads what Access writes: a whole macro, the old action names, Print Preview, entities, an empty argument', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-16" standalone="no"?><UserInterfaceMacros xmlns="http://schemas.microsoft.com/office/accessservices/2009/11/application"><UserInterfaceMacro><Statements>
+      <Action Name="Maximize"/><Action Name="OpenReport"><Argument Name="ReportName">R</Argument><Argument Name="View">Print Preview</Argument><Argument Name="WhereCondition">[A]&gt;1</Argument><Argument Name="WindowMode"/></Action>
+      <Action Name="QuitAccess"><Argument Name="Options">Save All</Argument></Action></Statements></UserInterfaceMacro></UserInterfaceMacros>`;
+    expect(itemsFromXml(xml)).toEqual([
+      { k: 'action', action: 'MaximizeWindow', args: {} },
+      { k: 'action', action: 'OpenReport', args: { ReportName: 'R', View: 'preview', WhereCondition: "[A] > 1" } },
+      { k: 'action', action: 'Quit', args: {} },   // an argument BaseCraft has no place for (macros-02) is not carried
+    ]);
+  });
+  it('anything else is no macro: plain text, broken XML, XML with no statement', () => {
+    for (const t of ['hello', '', '<a>', '<a></b>', '<Statements/>', '<x><y/></x>']) expect(itemsFromXml(t), t).toBeNull();
+  });
+});
+
+describe('macro XML read as hostile text', async () => {
+  const { itemsFromXml, MacroXmlError, MAX_PASTED_BLOCKS } = await import('./macro-xml');
+  const wrap = (inner: string) => `<Statements>${inner}</Statements>`;
+  it('names that every object has are no action and no argument; the object stays a plain one', () => {
+    for (const bad of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+      const r = itemsFromXml(wrap(`<Action Name="${bad}"><Argument Name="${bad}">x</Argument></Action>`))!;
+      expect(r[0]).toMatchObject({ k: 'action', action: bad });   // an unknown action is kept as it is written (the designer shows it as unknown)
+      expect(Object.getPrototypeOf((r[0] as { args: object }).args)).toBe(Object.prototype);
+      expect(({} as Record<string, unknown>).x).toBeUndefined();
+    }
+    const known = itemsFromXml(wrap('<Action Name="OpenForm"><Argument Name="__proto__">x</Argument><Argument Name="constructor">y</Argument><Argument Name="FormName">F</Argument><Argument Name="View">toString</Argument></Action>'))!;
+    expect(known[0]).toEqual({ k: 'action', action: 'OpenForm', args: { FormName: 'F', View: 'toString' } });
+    expect(JSON.stringify(known)).not.toContain('__proto__');
+  });
+  it('the writer does not look an enumeration up on the prototype', async () => {
+    const { itemsToXml } = await import('./macro-xml');
+    const xml = itemsToXml([{ k: 'action', action: 'OpenForm', args: { FormName: 'F', View: 'constructor' } }]);
+    expect(xml).toContain('>constructor<');
+  });
+  it('element and attribute names are read without regard to case', () => {
+    const r = itemsFromXml('<STATEMENTS><action NAME="Beep"/><COMMENT>c</COMMENT><conditionalBLOCK><IF><condition>True</condition><statements><ACTION name="Beep"/></statements></IF><else><Statements/></else></conditionalBLOCK></STATEMENTS>')!;
+    expect(r.map((i) => i.k)).toEqual(['action', 'comment', 'if']);
+  });
+  it('a limit on the blocks, and a character reference that is no character is refused with its own error', () => {
+    expect(() => itemsFromXml(wrap('<Comment/>'.repeat(MAX_PASTED_BLOCKS + 1)))).toThrow(MacroXmlError);
+    expect(itemsFromXml(wrap('<Comment/>'.repeat(MAX_PASTED_BLOCKS)))).toHaveLength(MAX_PASTED_BLOCKS);
+    for (const ref of ['&#x110000;', '&#0;', '&#xD800;', '&#99999999999;', '&#1;', '&#xFFFE;']) {
+      try { itemsFromXml(wrap(`<Comment>${ref}</Comment>`)); throw new Error('accepted ' + ref); } catch (e) { expect(e, ref).toBeInstanceOf(MacroXmlError); expect((e as InstanceType<typeof MacroXmlError>).code).toBe('badReference'); }
+    }
+    expect(itemsFromXml(wrap('<Comment>&#233;&#x1F600;&#9;</Comment>'))![0]).toEqual({ k: 'comment', text: 'é😀	' });
+  });
 });

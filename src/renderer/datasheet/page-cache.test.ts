@@ -176,4 +176,47 @@ describe('PageCache', () => {
     expect(await c.rereadPages()).toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(5);
   });
+
+  describe('scroll mode', () => {
+    const slow = (ms: number) => { const calls: number[] = []; const f = vi.fn(async (o: number, n: number) => { calls.push(o); await new Promise((r) => setTimeout(r, ms)); return rows(o, n); }); return { f, calls }; };
+
+    it('reads one page at a time and never reads the pages the view moved past', async () => {
+      vi.useFakeTimers();
+      try {
+        const { f, calls } = slow(300);
+        const c = new PageCache(f, 10, true);
+        c.get(0); // first page: sent at once
+        await vi.advanceTimersByTimeAsync(0);
+        for (let p = 1; p <= 20; p++) { c.get(p * 10); await vi.advanceTimersByTimeAsync(100); } // a wheel: a step each 100 ms, a read lasts 300 ms
+        c.get(200); c.get(210); // the last paint: two pages on screen
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(calls.length).toBeLessThan(12);
+        expect(calls).toContain(200);
+        expect(calls).toContain(210);
+        expect(calls[calls.length - 1]).toBeGreaterThanOrEqual(200);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('ensure sends and waits for its pages, whatever the view does', async () => {
+      const { f, calls } = slow(5);
+      const c = new PageCache(f, 10, true);
+      c.get(50); // queued, then asked by ensure
+      await c.ensure(0, 59);
+      expect([...calls].sort((a, b) => a - b)).toEqual([0, 10, 20, 30, 40, 50]);
+      expect(c.get(55)).toEqual({ rowid: 56, values: ['55'] });
+    });
+
+    it('dispose sends no queued read and settles the waiters', async () => {
+      const { f, calls } = slow(20);
+      const c = new PageCache(f, 10, true);
+      c.get(0); await flush();
+      c.get(10); c.get(20);
+      c.dispose();
+      await new Promise((r) => setTimeout(r, 80));
+      expect(calls).toEqual([0]);
+      c.get(30);
+      await flush();
+      expect(calls).toEqual([0]);
+    });
+  });
 });

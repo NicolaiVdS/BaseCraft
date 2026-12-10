@@ -1,5 +1,5 @@
-// The designers' single way in (B5): run code imports `design` from here, never a designer (designer-modules.test.ts).
-// designerGuard (electron.vite.config.ts) checks that the bundle holds every designer module.
+// The designers' single way in (B5): run code imports `design` from here, never a designer. The designers are whatever this file
+// reaches and run code does not (src/shared/designer-modules.test.ts reads it from the imports: no list to keep).
 import { Code } from 'lucide-react';
 import { EditListDialog } from '../datasheet/EditListDialog';
 import { FormDesignView, requestFieldList as requestFormFieldList } from '../form/FormDesignView';
@@ -23,7 +23,8 @@ import { registerDocumentView } from '../shell/document-views';
 import { registerNavMenuItems } from '../shell/nav-menu';
 import { FIELD_TYPES } from '../table-design/FieldPropertiesPanel';
 import { TableDesignView } from '../table-design/TableDesignView';
-import { addMoreField, editValidation, moreFieldsFor, setDataType, setFormat, tableFieldsCommands } from '../table-fields/table-fields-commands';
+import { AdvancedFilterDialog, FilterDesignView } from '../datasheet/AdvancedFilterDialog';
+import { addMoreField, clickToAdd, renameFieldPrompt, editValidation, moreFieldsFor, setDataType, setFormat, tableFieldsCommands } from '../table-fields/table-fields-commands';
 import type { DesignHooks } from './hooks';
 import { shellDesignCommands } from './shell-design-commands';
 import { seedTemplate } from './templates';
@@ -37,6 +38,7 @@ registerDocumentView('report', 'design', ReportDesignView);
 registerDocumentView('report', 'layout', ReportDesignView);   // L3: likewise for a report
 registerDocumentView('macro', 'design', MacroDesignView);
 registerDocumentView('module', 'design', ModuleEditorView);
+registerDocumentView('filter', 'run', FilterDesignView);   // Advanced Filter/Sort, a tab of its own
 
 registerNavMenuItems('query', [
   // A3 Task 9: the SQL view (part of the Design view)
@@ -54,7 +56,7 @@ export const design: DesignHooks | null = {
   importSqliteFrom: importSqliteTables,
   ImportWizard: ImportTextWizard,
   CurrentDatabaseOptions,
-  tableFieldsCommands, FIELD_TYPES, moreFieldsFor, addMoreField, setDataType, setFormat, editValidation,
-  EditListDialog, ImmediateWindow, publishWebDialog,
+  tableFieldsCommands, FIELD_TYPES, moreFieldsFor, addMoreField, clickToAdd, renameFieldPrompt, setDataType, setFormat, editValidation,
+  EditListDialog, AdvancedFilterDialog, ImmediateWindow, publishWebDialog,
   loadRelated: async () => { const world = await loadDepWorld(api); return (objs) => relatedGroups(world, objs); },
 };

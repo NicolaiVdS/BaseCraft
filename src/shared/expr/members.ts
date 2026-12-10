@@ -1,9 +1,10 @@
 // Références membres [TempVars]![x], [Forms]![F]![C]… : racines, et remplacement par des littéraux. Module pur.
+import { fold } from '../fold';
 import type { Expr, Value } from './ast';
 import { fromSerial, infoOf } from './library';
 import { toDecimal } from '../coerce';
 
-export type MemberRoot = 'Forms' | 'Reports' | 'TempVars' | 'LocalVars' | 'MacroError' | 'Form' | 'Screen';
+export type MemberRoot = 'Forms' | 'Reports' | 'TempVars' | 'LocalVars' | 'MacroError' | 'Form' | 'Screen' | 'ReturnVars';
 
 /** Racine canonique -> nom français affiché et longueur de la chaîne (racine comprise). */
 export const MEMBER_ROOTS: Record<MemberRoot, { fr: string; arity: 2 | 3 }> = {
@@ -13,10 +14,10 @@ export const MEMBER_ROOTS: Record<MemberRoot, { fr: string; arity: 2 | 3 }> = {
   LocalVars: { fr: 'VarLocales', arity: 2 },
   MacroError: { fr: 'ErreurMacro', arity: 2 },
   Form: { fr: 'Formulaire', arity: 2 },   // macros only: the form the macro runs for
+  ReturnVars: { fr: 'ValeursRetour', arity: 2 },   // batch 17: the values a named data macro returned (SetReturnVar), read after RunDataMacro
   Screen: { fr: 'Écran', arity: 3 },   // macros only: [Screen]![PreviousControl]![Name]; [Screen]![ActiveControl] alone too (the parser)
 };
 
-const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const BY_NAME = new Map(Object.entries(MEMBER_ROOTS).flatMap(([canon, r]) => [[fold(canon), canon], [fold(r.fr), canon]]));
 
 /** Nom écrit (canonique ou français, casse et accents ignorés) -> racine canonique, ou undefined. */

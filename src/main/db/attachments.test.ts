@@ -116,6 +116,9 @@ describe('attachment names', () => {
   it('keeps the last path part, replaces what Windows refuses, flags what can run', () => {
     expect(attachmentName('C:\\a\\b\\f?.txt')).toBe('f_.txt');
     expect(attachmentName('../x/')).toBeNull();
+    // the name proposed by a save dialog (dialogs.ts pickSavePath): folders in an object's name never move the dialog
+    expect(attachmentName('..\\..\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Q.accdb')).toBe('Q.accdb');
+    expect(attachmentName('../../etc/Q.accdb')).toBe('Q.accdb');
     expect(attachmentName('con.txt')).toBe('_con.txt');
     expect(isRunnable('Setup.EXE')).toBe(true);
     expect(isRunnable('a.png')).toBe(false);

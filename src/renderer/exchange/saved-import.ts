@@ -11,7 +11,11 @@ import { SavedImportsDialog } from './SavedImportsDialog';
 /** Resolves true when rows were imported (the caller refreshes the Navigation Pane). */
 export async function runSavedImport(modal: ModalApi): Promise<boolean> {
   const name = await modal.custom<string>((close) => createElement(SavedImportsDialog, { onClose: close }), { titleKey: 'ribbon.cmd.savedImports' });
-  if (name === null) return false;
+  return name === null ? false : runSavedImportNamed(modal, name);
+}
+
+/** The saved import `name`, run as the list's choice runs it (macros: RunSavedImportExport). */
+export async function runSavedImportNamed(modal: ModalApi, name: string): Promise<boolean> {
   try {
     const s = (await api.exchange.savedImportList())[name];
     if (!s) return false;
@@ -29,7 +33,8 @@ export async function runSavedImport(modal: ModalApi): Promise<boolean> {
     const message = !r.ok
       ? r.reason === 'nameExists' ? t('dialog.op.nameExists') : r.reason === 'danglingKey' ? t('importText.error.danglingKey', { name: plan.target.table, table: r.table })
         : r.errors.map((x) => t(`designError.${x.code}`, { field: x.field ?? '' })).join('\n')
-      : [t('importText.finish.imported', { count: r.imported, table: r.table }),
+      : [t('importText.finish.imported', { count: r.imported, table: r.table }), t('importText.finish.read', { read: r.read, refused: r.refused }),
+        ...(r.changed > 0 ? [t('importText.finish.changed', { count: r.changed })] : []),
         r.errors > 0 ? t('importText.finish.errors', { count: r.errors, table: r.errorTable }) : t('importText.finish.noErrors')].join('\n');
     await modal.confirm({ titleKey: r.ok ? 'importText.finish.doneTitle' : 'dialog.errorTitle', messageKey: 'exchange.message', params: { text: message }, buttons: ['ok'] });
     return r.ok;

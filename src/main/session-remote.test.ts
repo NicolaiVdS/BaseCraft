@@ -89,8 +89,122 @@ describe('remote reads through a connector', () => {
     expect(writableColumn(await s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Villes' }), 'Region')).toBe(false);
   });
 
-  it('a query joining a local and a server table is refused', async () => {
-    await expect(s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Notes INNER JOIN Clients ON Notes.c = Clients.id' })).rejects.toThrow('bc:queryBind|mixedSources|');
+  it('a query joining a local and a server table reads the server rows it needs (batch 20)', async () => {
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    n.exec(`INSERT INTO Notes (c, Texte) VALUES (1, 'a'), (3, 'b'), (9, 'z')`);
+    n.close();
+    const page = async (sql: string) => (await s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 })).rows;
+    expect(await page('SELECT Texte, Nom FROM Notes INNER JOIN Clients ON Notes.c = Clients.id ORDER BY Texte')).toEqual([['a', 'Dupont'], ['b', 'Durand']]);
+    expect(await page('SELECT Texte, Nom FROM Notes LEFT JOIN Clients ON Notes.c = Clients.id ORDER BY Texte')).toEqual([['a', 'Dupont'], ['b', 'Durand'], ['z', null]]);
+    expect(await page('SELECT Texte FROM Notes WHERE c IN (SELECT id FROM Clients WHERE Ville = "Lyon") ORDER BY Texte')).toEqual([['a'], ['b']]);
+    // only the columns used come, and the criterion on the server table alone goes to the server
+    await page('SELECT Texte, Nom FROM Notes INNER JOIN Clients ON Notes.c = Clients.id WHERE Clients.id > 0');
+    expect(fake.lastRequest!.query.columns.map((c) => c.name)).toEqual(["id", "Nom"]);
+    expect((fake.lastRequest!.query.query.body as { where?: { k: string } }).where?.k).toBe('bin');
+    // nothing stays behind
+    expect((await s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Notes' })).fields.length).toBe(3);
+  });
+
+  it('the keys of the smaller side are sent in groups when a join drives the server table (batch 20)', async () => {
+    for (let i = 10; i < 30; i++) await s.insert('Clients', { id: i, Nom: `n${i}`, Ville: 'x' });   // the table is larger than its keys: they are worth sending
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    n.exec(`INSERT INTO Notes (c, Texte) VALUES (1, 'a'), (3, 'b'), (3, 'c'), (9, 'z'), (null, 'n')`);
+    n.close();
+    const where = () => JSON.stringify((fake.lastRequest!.query.query.body as { where?: unknown }).where ?? null);
+    const page = (sql: string) => s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 });
+    await page('SELECT Texte, Nom FROM Notes INNER JOIN Clients ON Notes.c = Clients.id');
+    expect(where()).toContain('"k":"in"');
+    expect(where()).toContain('"v":"9"');
+    expect(where()).not.toContain('null');
+    await page('SELECT Texte, Nom FROM Notes LEFT JOIN Clients ON Notes.c = Clients.id');
+    expect(where()).toContain('"k":"in"');   // a row of the server that no note names never shows
+    // the server side is the preserved one: every row of it shows, nothing is restricted
+    await page('SELECT Texte, Nom FROM Notes RIGHT JOIN Clients ON Notes.c = Clients.id');
+    expect(where()).toBe('null');
+    // a text key is compared by the front-end, never by the server's collation
+    await page('SELECT Texte, Nom FROM Notes INNER JOIN Clients ON Notes.Texte = Clients.Nom');
+    expect(where()).toBe('null');
+  });
+  it('a join on whole numbers over the rows brought in is an index lookup, not a scan (3,000 x 3,000 in well under a second)', async () => {
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    n.exec('BEGIN');
+    for (let i = 0; i < 3000; i++) n.exec(`INSERT INTO Notes (c, Texte) VALUES (${i + 100}, 't')`);
+    n.exec('COMMIT');
+    n.close();
+    for (let i = 0; i < 3000; i++) await fake.open(P as never, { user: 'ana', password: 'secret' }).then((c) => c.insert(clients, { id: i + 100, Nom: 'n', Ville: 'v' }));
+    const t0 = Date.now();
+    const r = await s.pageSource({ kind: 'sql', sql: 'SELECT Count(*) AS c FROM Notes INNER JOIN Clients ON Notes.c = Clients.id' }, { offset: 0, limit: 5 });
+    expect(r.rows).toEqual([[3000]]);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  }, 60_000);
+  it('a crosstab over a local and a server table: its headings and cells are read on the rows brought in', async () => {
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    n.exec(`INSERT INTO Notes (c, Texte) VALUES (1, 'a'), (3, 'b'), (3, 'c')`);
+    n.close();
+    const x = { kind: 'sql' as const, sql: 'TRANSFORM Count(Notes.Texte) SELECT Clients.Ville FROM Notes INNER JOIN Clients ON Notes.c = Clients.id GROUP BY Clients.Ville PIVOT Notes.Texte' };
+    expect((await s.describeSource(x)).fields.map((f) => f.name)).toEqual(['Ville', 'a', 'b', 'c']);
+    expect((await s.pageSource(x, { offset: 0, limit: 10 })).rows).toEqual([['Lyon', 1, 1, 1]]);
+  });
+  it('DCount over a server table inside a query stops the query with its reason, never a Null in its place', async () => {
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    n.exec(`INSERT INTO Notes (c, Texte) VALUES (1, 'a')`);
+    n.close();
+    await expect(s.pageSource({ kind: 'sql', sql: 'SELECT Texte, DCount("*", "Clients") AS n FROM Notes' }, { offset: 0, limit: 5 })).rejects.toThrow(/mixedSources\|Clients/);
+  });
+  it('keys that are most of the table are not sent: the table is read whole', async () => {
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    n.exec(`INSERT INTO Notes (c, Texte) VALUES (1, 'a'), (2, 'b'), (3, 'c')`);
+    n.close();
+    await s.pageSource({ kind: 'sql', sql: 'SELECT Texte, Nom FROM Notes INNER JOIN Clients ON Notes.c = Clients.id' }, { offset: 0, limit: 50 });
+    expect(JSON.stringify((fake.lastRequest!.query.query.body as { where?: unknown }).where ?? null)).toBe('null');
+  });
+
+  it('a criterion that compares a text is never sent to the server: the front-end judges (the server compares Nice and "Nice  " apart)', async () => {
+    const where = () => JSON.stringify((fake.lastRequest!.query.query.body as { where?: unknown }).where ?? null);
+    const page = (sql: string) => s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 });
+    await page('SELECT Texte, Nom FROM Notes, Clients WHERE Clients.Nom = "Nice"');
+    expect(where()).toBe('null');
+    await page('SELECT Texte, Nom FROM Notes, Clients WHERE Clients.Nom Like "n*" And Clients.id > 1');
+    expect(where()).toContain('"v":"1"');       // the number goes
+    expect(where()).not.toContain('Like');
+    await page('SELECT Texte, Nom FROM Notes, Clients WHERE Clients.Ville Is Null');
+    expect(where()).toContain('isnull');        // a Null test is exact
+  });
+
+  it('a server table past the limit is refused, never read whole', async () => {
+    const { LIMITS } = await import('./query/materialize');
+    LIMITS.pull = 2;
+    try {
+      await expect(s.pageSource({ kind: 'sql', sql: 'SELECT Texte FROM Notes INNER JOIN Clients ON Notes.Texte = Clients.Nom' }, { offset: 0, limit: 5 })).rejects.toThrow('bc:queryBind|serverTooLarge|Clients (3)');
+    } finally { LIMITS.pull = 500_000; }
+  });
+
+  it('rows of a server table are appended to a local one, and local rows to the server (batch 20)', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint);
+    expect(await s.runAction({ kind: 'sql', sql: 'INSERT INTO Notes (c, Texte) SELECT id, Nom FROM Clients WHERE Ville = "Lyon"' }, {}, opts)).toEqual({ ok: true, count: 2 });
+    expect((await s.pageSource({ kind: 'sql', sql: 'SELECT Texte FROM Notes ORDER BY Texte' }, { offset: 0, limit: 9 })).rows).toEqual([['Dupont'], ['Durand']]);
+    expect(await s.runAction({ kind: 'sql', sql: 'INSERT INTO Clients (id, Nom, Ville) SELECT c + 100, Texte, "Nice" FROM Notes' }, {}, opts)).toEqual({ ok: true, count: 2 });
+    expect((await s.page('Clients', { offset: 0, limit: 9 })).rows.map((r) => r.values[1])).toEqual(['Dupont', 'Martin', 'Durand', 'Dupont', 'Durand']);
+    expect(fake.log.filter((x) => x === 'begin' || x === 'commit')).toEqual(['begin', 'commit']);
+    expect(await s.runAction({ kind: 'sql', sql: 'SELECT Nom INTO Copie FROM Clients' }, {}, opts)).toEqual({ ok: true, count: 5 });
+    expect((await s.page('Copie', { offset: 0, limit: 9 })).rows).toHaveLength(5);
+    // server rows chosen by rows of another source: found by their key on the server, written in one transaction
+    expect(await s.actionCount({ kind: 'sql', sql: 'UPDATE Clients SET Ville = "X" WHERE id IN (SELECT c FROM Notes)' }, {})).toEqual({ count: 2, table: 'Clients' });
+    expect(await s.runAction({ kind: 'sql', sql: 'UPDATE Clients SET Ville = "X", Nom = Nom & "!" WHERE id IN (SELECT c FROM Notes)' }, {}, opts)).toEqual({ ok: true, count: 2 });
+    expect((await s.page('Clients', { offset: 0, limit: 20 })).rows.slice(0, 3).map((r) => r.values)).toEqual([[1, 'Dupont!', 'X'], [2, 'Martin', 'Brest'], [3, 'Durand!', 'X']]);
+    expect(await s.runAction({ kind: 'sql', sql: 'DELETE FROM Clients WHERE id IN (SELECT c FROM Notes)' }, {}, opts)).toEqual({ ok: true, count: 2 });
+    expect((await s.page('Clients', { offset: 0, limit: 20 })).rows.map((r) => r.values[0])).toEqual([2, 101, 103]);
+  });
+
+  it('an UPDATE through a join that reaches a server record again with other values is refused, never written with the first row alone', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint);
+    await s.runAction({ kind: 'sql', sql: 'DELETE FROM Notes' }, {}, opts);
+    for (const x of ['a', 'b']) expect(await s.runAction({ kind: 'sql', sql: `INSERT INTO Notes (c, Texte) VALUES (1, "${x}")` }, {}, opts)).toEqual({ ok: true, count: 1 });
+    const before = (await s.page('Clients', { offset: 0, limit: 20 })).rows.map((r) => r.values);
+    await expect(s.runAction({ kind: 'sql', sql: 'UPDATE Clients INNER JOIN Notes ON Clients.id = Notes.c SET Clients.Ville = Notes.Texte' }, {}, opts)).rejects.toThrow('bc:serverNotSupported|updateJoin|');
+    expect((await s.page('Clients', { offset: 0, limit: 20 })).rows.map((r) => r.values)).toEqual(before);
+    // the same value twice is one write
+    expect(await s.runAction({ kind: 'sql', sql: 'UPDATE Clients INNER JOIN Notes ON Clients.id = Notes.c SET Clients.Ville = "Z"' }, {}, opts)).toEqual({ ok: true, count: 1 });
   });
 
   it('a parameter query on a server table binds its values, a saved query works offline for design', async () => {
@@ -103,9 +217,6 @@ describe('remote reads through a connector', () => {
 
   it('SQLite-only operations refuse a server source before connecting', async () => {
     s.setContentEnabled(s.activeContent().fingerprint); // runAction checks the active content before binding
-    const makeTable: QueryRef = { kind: 'sql', sql: 'SELECT * INTO X FROM Clients' }; // C7 R14: Make-Table only
-    await expect(s.runAction(makeTable, {}, opts)).rejects.toThrow('bc:serverNotSupported|makeTable|postgresql');
-    await expect(s.actionCount(makeTable, {})).rejects.toThrow('bc:serverNotSupported|makeTable|postgresql');
     expect(() => s.convertLink('Clients')).toThrow('bc:serverNotSupported|other|postgresql');
     expect(() => s.cascadeChildren('Clients')).toThrow('bc:serverNotSupported|other|postgresql');
     await expect(s.appendTable('Clients', 'Notes')).rejects.toThrow('bc:serverNotSupported|other|postgresql');
@@ -633,8 +744,7 @@ describe('BaseCraft metadata on server links: rules, lists and defaults (C7 R11,
       expect(mf.log.filter((x) => x === 'count' || x === 'rows')).toEqual(['count', 'count']);
     });
 
-    it('Make-Table refused; disabled content refused; a read-only front-end: readOnly', async () => {
-      await expect(m.runAction(sql('SELECT * INTO X FROM Commandes'), {}, opts)).rejects.toThrow('bc:serverNotSupported|makeTable|postgresql');
+    it('disabled content refused; a read-only front-end: readOnly', async () => {
       m.setContentEnabled(null);
       await expect(m.runAction(sql('DELETE FROM Commandes'), {}, opts)).rejects.toThrow('bc:contentDisabled');
       await expect(m.actionCount(sql('DELETE FROM Commandes'), {})).rejects.toThrow('bc:contentDisabled');

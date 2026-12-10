@@ -63,7 +63,7 @@ describe('report sections (band designer)', () => {
   });
 
   it('labels a group header with its expression', () => {
-    expect(sectionLabel({ kind: 'groupHeader', groupLevel: 0, height: 0, props: {}, controls: [] }, withGroup('Client'), tFr)).toBe('En-tête de groupe : Client');
+    expect(sectionLabel({ kind: 'groupHeader', groupLevel: 0, height: 0, props: {}, controls: [] }, withGroup('Client'), tFr)).toBe('En-tête de groupe : Client');
     expect(sectionLabel({ kind: 'detail', height: 0, props: {}, controls: [] }, blankReport(), tFr)).toBe('Détail');
   });
 

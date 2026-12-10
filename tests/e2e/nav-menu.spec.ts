@@ -114,7 +114,7 @@ test('C6: a query has its Open, Design View and SQL View (A3), a form gets its i
     const query = page.getByTestId('nav-item-query-Saisie');
     await query.click({ button: 'right' });
     expect(await menuLayout(page)).toEqual(['open', 'design', 'sqlView', '|', 'export', '|', 'rename', 'hide', 'delete', '|', 'cut', 'copy', 'paste', '|', 'properties']);
-    await expect(page.getByTestId('nav-menu-properties')).toHaveText("Propriétés de l'objet");
+    await expect(page.getByTestId('nav-menu-properties')).toHaveText("Propriétés de l’objet");
     await expect(page.getByTestId('nav-menu-open')).toBeEnabled(); // A3: the query's datasheet
     await expect(page.getByTestId('nav-menu-design')).toBeEnabled(); // A3 Task 8: the design grid
     await page.keyboard.press('Escape');

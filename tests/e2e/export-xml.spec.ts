@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { launchApp, seedBase, seedSalesE2E } from './helpers';
 const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.json'), 'utf8'));
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const dir = () => mkdtempSync(join(tmpdir(), 'basecraft-xml-'));
-const done = (rows: number) => (rows === 1 ? fr.exchange.done_one : fr.exchange.done_other).replace('{{count}}', String(rows));
+const done = (rows: number) => (rows === 1 ? fr.exchange.done_one : fr.exchange.done_other).replace('{{formatted}}', String(rows));
 const rowsOf = (page: Page, table: string) => page.evaluate((t) => (window as any).basecraft.rows.page(t, { offset: 0, limit: 50 }), table);
 
 /** The end box of an export: the summary, optionally « Save export steps » under `save`. */
@@ -38,7 +39,7 @@ test('XML: export a table, import it as a new table; Saved Exports run and delet
     expect(text.match(/<Clients>/g)).toHaveLength(4);
 
     // Import XML into a new table, compared with the original rows
-    await page.getByTestId('cmd-importXml').click();
+    await clickDataSource(page, 'cmd-importXml');
     await page.getByTestId('import-browse').click();
     await expect(page.getByTestId('import-path')).toHaveValue(xml);
     await page.getByTestId('import-btn-next').click();
@@ -90,7 +91,7 @@ test('XML import refuses a DTD and a file that is not flat data', async () => {
   const { app, page } = await launchApp({ args: [seedBase('xml-bad')], env: { ...FR, BASECRAFT_E2E_XML_PATH: bad } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importXml').click();
+    await clickDataSource(page, 'cmd-importXml');
     await page.getByTestId('import-browse').click();
     await page.getByTestId('import-btn-next').click();
     await expect(page.getByTestId('import-wizard')).toContainText(fr.importText.error.xmlUnsupported);

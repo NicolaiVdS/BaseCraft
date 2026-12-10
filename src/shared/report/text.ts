@@ -1,7 +1,7 @@
 // Mesure et coupure du texte des états (pur) : somme des avances de font-metrics.json, jamais canvas.measureText.
 // Le navigateur dessine les lignes telles quelles : chaque ligne porte déjà les caractères à dessiner (C12).
 import { metricsOf, type FontMetrics } from '../font-metrics';
-import { fontFile } from '../fonts';
+import { fontFile, localMetrics, localSynthesis } from '../fonts';
 import type { FontSpec } from './types';
 
 const SHY = '­', NNBSP = ' ', THIN = ' ', NBSP = ' ';
@@ -9,22 +9,52 @@ const SHY = '­', NNBSP = ' ', THIN = ' ', NBSP = ' ';
 /** Default-ignorable code points (zero-width spaces and joiners, variation selectors, BOM): zero width in every face. */
 const IGNORABLE = /^[​-‏⁠-⁯︀-️﻿]$/;
 
-interface Face { m: FontMetrics; adv: Map<number, number> /* code point → advance in font units */ }
+interface Face { m: FontMetrics; adv: Map<number, number> /* code point → advance in font units */; px?: boolean /* installed font: advances are whole pixels */ }
 /** Where a line ends: `end` is the index after its last drawn character, `next` where the following line starts. */
 interface Break { end: number; next: number; hyphen: boolean /* a soft hyphen: draw '-' at the end */ }
 
 const faces = new Map<string, Face>();
+const faceOf = (m: FontMetrics): Face => {
+  const adv = new Map<number, number>();
+  for (const [first, a] of m.runs) a.forEach((u, k) => adv.set(first + k, u));
+  return { m, adv };
+};
 
-/** Metric table of the file `fontFile` picks for this font (a non-portable name measures as Liberation Sans). */
+/** Access lays text out in device pixels of the 600 dpi printer it exports PDF with (measured against Access 365: the advance
+ *  of every glyph is a whole number of pixels of an em rounded to whole pixels, and a line is a whole number of pixels tall;
+ *  25 to 28 line paragraphs in six fonts agree with it to 0.03 to 0.3 %, against 0.1 to 0.5 % with exact advances).
+ *  An installed font is measured that way; the bundled fonts keep their exact metrics (Arial and the like are calibrated). */
+const PX = 2.4; // twips per pixel at 600 dpi
+const emPixels = (size: number): number => Math.round((size * 600) / 72);
+const pixelFaces = new WeakMap<FontMetrics, Map<string, Face>>();
+/** The installed face with every advance replaced by the font units that make `twips` a whole number of pixels; a bold the font lacks is
+ *  made up by the system one pixel wider per character (Access 365: 24 lines of a paragraph in a font without bold break there). */
+function pixelFace(m: FontMetrics, size: number, madeBold: boolean): Face {
+  let bySize = pixelFaces.get(m);
+  if (!bySize) pixelFaces.set(m, (bySize = new Map()));
+  const key = `${size}${madeBold ? 'b' : ''}`;
+  let f = bySize.get(key);
+  if (!f) {
+    const em = emPixels(size), perPx = (PX * m.upm) / (size * 20), adv = new Map<number, number>();
+    for (const [first, a] of m.runs) a.forEach((u, k) => adv.set(first + k, (Math.round((u * em) / m.upm) + (madeBold ? 1 : 0)) * perPx));
+    bySize.set(key, (f = { m, adv, px: true }));
+  }
+  return f;
+}
+
+/** What Access keeps free at the right of a text box when it breaks lines, over the border: 68 twips, the same without a border and with a
+ *  one point one (the line breaks of six fonts agree with the 600 dpi model for 66 to 70, and Arial too), and 24 more for a bold the font
+ *  lacks (one font measured: Ink Free, 128 to 139 in all). Installed fonts only, like the model. */
+export const wrapInset = (font: FontSpec): number => (face(font).px ? 68 + (localSynthesis(font.name, font.bold, font.italic).bold ? 24 : 0) : 0);
+
+/** Metric table of the installed face when its metrics were read (src/renderer/system-fonts.ts), else of the file `fontFile`
+ *  picks for this font (a font the computer does not have measures as the bundled family of its generic kind). */
 function face(font: FontSpec): Face {
+  const local = localMetrics(font.name, font.bold, font.italic);
+  if (local) return pixelFace(local, font.size, localSynthesis(font.name, font.bold, font.italic).bold);
   const file = fontFile(font.name, font.bold, font.italic);
   let f = faces.get(file);
-  if (!f) {
-    const m = metricsOf(file);
-    const adv = new Map<number, number>();
-    for (const [first, a] of m.runs) a.forEach((u, k) => adv.set(first + k, u));
-    faces.set(file, (f = { m, adv }));
-  }
+  if (!f) faces.set(file, (f = faceOf(metricsOf(file))));
   return f;
 }
 
@@ -59,7 +89,8 @@ export function measure(text: string, font: FontSpec): { width: number; missing:
 
 /** Line height in twips: ascender − descender + lineGap of the hhea table, rounded once. */
 export function lineHeight(font: FontSpec): number {
-  const { m } = face(font);
+  const { m, px } = face(font);
+  if (px) return Math.round(Math.round(((m.ascender - m.descender + m.lineGap) * emPixels(font.size)) / m.upm) * PX);
   return Math.round(twips(m.ascender - m.descender + m.lineGap, font, m));
 }
 

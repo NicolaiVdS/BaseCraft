@@ -2,7 +2,7 @@
 import type { ServerKind } from './api';
 
 /** R5: a rule the server does not hold, kept and enforced by the front-end only (listed in the report). */
-export interface FrontEndRule { table: string; field?: string; what: 'defaultValue' | 'validationRule' | 'allowZeroLength' | 'tableRule' }
+export interface FrontEndRule { table: string; field?: string; what: 'defaultValue' | 'validationRule' | 'allowZeroLength' | 'tableRule' | 'textKey' }
 /** R1: the wizard's run: the engine, the params its login step accepted (never a password), the target schema. */
 export interface MigrateRequest { kind: ServerKind; params: unknown; schema: string /* 1–128 chars */ }
 /** R16. */
@@ -17,7 +17,14 @@ export interface MigrationReport {
   queriesUnchecked?: string; // R13's check failed (a bc: message): `queries` is empty, not checked
 }
 /** R17: the server tables copied into local tables (`remote`: the server's name, `skipped`: columns not imported), or why nothing was. */
-export type ServerImportResult = { ok: true; tables: { name: string; remote: string; rows: number; skipped: string[] }[] }
+export interface ImportedTable {
+  name: string; remote: string; skipped: string[];
+  rows: number; // rows written
+  read: number; refused: number; // rows read, rows not written
+  changed: number; // values left empty (not storable) or cut
+  errors: number; errorTable?: string; // lines of the errors table, and its name
+}
+export type ServerImportResult = { ok: true; tables: ImportedTable[] }
   | { ok: false; reason: 'nameExists' | 'missingTables'; names: string[] } | { ok: false; reason: 'cancelled' };
 /** R9: `failed` names the table (and the field when the server tells); `closed`: its ROLLBACK failed, the connection was closed
  *  (the server rolls back); `left`: server tables the run may have left (a COMMIT

@@ -72,7 +72,7 @@ test('Cut / Copy / Paste of objects: menu order, copy (structure, data, append),
     await page.keyboard.press('Escape');
     await page.getByTestId('ribbon-tab-databaseTools').click();
     await page.getByTestId('cmd-relationships').click();
-    await expect(page.getByText(/Relation entre « Clients » \(N°\) et « Cmd » \(Client\)/).first()).toBeAttached(); // the relationship follows the rename (listed under its new table name)
+    await expect(page.getByText(/Relation entre «\s*Clients\s*» \(N°\) et «\s*Cmd\s*» \(Client\)/).first()).toBeAttached(); // the relationship follows the rename (listed under its new table name)
   } finally {
     await app.close();
   }
@@ -99,12 +99,12 @@ test('Ctrl+C / Ctrl+V on the pane, and Home > Copy / Paste (pane item, or the fo
 
     // elsewhere they are the focused text field's own: the pane's search box
     const search = page.getByTestId('nav-search');
-    await search.fill('abc');
+    await search.fill('Q');
     await search.press('ControlOrMeta+a'); // Select All: Ctrl+A on macOS goes to the line start
     await page.getByTestId('cmd-copy').click();
     await search.press('ArrowRight'); // to the end: End on macOS scrolls without moving the caret
     await page.getByTestId('cmd-paste').click();
-    await expect(search).toHaveValue('abcabc');
+    await expect(search).toHaveValue('QQ');
   } finally {
     await app.close();
   }

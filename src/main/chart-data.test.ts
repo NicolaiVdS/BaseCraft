@@ -120,3 +120,13 @@ describe('Session.chartData', () => {
     expect((await b.chartData(req({ type: 'boxWhisker', axis: ['Client'], values: [{ field: 'Montant', agg: 'sum' }] }, { kind: 'table', name: 'Commandes' }))).rows).toHaveLength(5);
   });
 });
+
+describe('Session.chartData over a UNION', () => {
+  const UNION = 'SELECT Ville, Nom FROM Clients UNION ALL SELECT Ville, Nom FROM Clients';
+  it('a saved UNION query is read', async () => {
+    const s = open();
+    s.saveObject('query', 'QU', { formatVersion: '1.0', sql: UNION }, null);
+    const r = await s.chartData(req({ axis: ['Ville'], values: [{ field: 'Nom', agg: 'count' }] }, { kind: 'query', name: 'QU' }));
+    expect(r.rows.reduce((n, x) => n + Number(x[1]), 0)).toBe(8);
+  });
+});

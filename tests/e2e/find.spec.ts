@@ -360,7 +360,7 @@ test('a datasheet: Replace All also works in a number field, through its edit te
     await vis(page, 'replace-with').fill('50,5');
     await vis(page, 'replace-all').click();
     await page.getByTestId('modal-btn-yes').click();
-    await expect(page.getByTestId('modal')).toContainText('1 remplacements effectués.');
+    await expect(page.getByTestId('modal')).toContainText('1 remplacement effectué.');
     await page.getByTestId('modal-btn-ok').click();
     await expect(cell(page, 2, 3)).toContainText('50,5');
     await vis(page, 'find-what').fill('50,5');

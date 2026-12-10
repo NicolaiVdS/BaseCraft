@@ -79,7 +79,7 @@ test('the wizard moves the sales base: progress, report, links, front-end option
       await expect(report).toContainText(`Serveur PostgreSQL : ${pgLabel(params)}, schéma ${schema}.`);
       for (const line of ['Clients : 4 enregistrement(s), prochain NuméroAuto : 5', 'Commandes : 5 enregistrement(s), prochain NuméroAuto : 6',
         'ClientsCommandes : clé étrangère créée', `Commandes.Montant : ${fr.fieldProp.validationRule}`,
-        `QNoms : Format ne peut pas s'exécuter sur une source PostgreSQL`]) await expect(report).toContainText(line);
+        `QNoms : Format ne peut pas s’exécuter sur une source PostgreSQL`]) await expect(report).toContainText(line);
       await expect(report).not.toContainText('QVentes'); // the join runs on the server
       await expect(page.getByTestId('doc-tab-Clients')).toHaveCount(0);
 

@@ -9,7 +9,7 @@ import { flattenControls, type ControlDef, type ControlKind, type DesignDoc, typ
 import { ownLabel } from '../../shared/design/layout';
 import { defaultFor, effectiveProp, PROPERTY_CATALOG } from '../../shared/design/properties';
 import { sameName } from '../../shared/field-types';
-import { cssFamily, EMBEDDED_FONTS, isThemeFontRef, resolveFont } from '../../shared/fonts';
+import { cssFamily, genericOf, isThemeFontRef, resolveFont } from '../../shared/fonts';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
 import { twipsToPx } from '../designer/units';
 import type { CalcResult } from './calc';
@@ -70,13 +70,18 @@ export function errorsByControl(errs: RecordError[], doc: DesignDoc, info: Sourc
   return { byControl, orphan };
 }
 
-/** The look of the conditional format that holds for this record (calc.ts stores it in the results under `cf:<control>`), if any. */
-export function conditionStyle(c: ControlDef, results: Record<string, CalcResult>): CSSProperties {
-  const r = results[`cf:${c.name}`];
-  if (!r?.ok) return {};
-  const f = JSON.parse(r.text) as FormatCondition;
-  return { ...(f.bold ? { fontWeight: 700 } : {}), ...(f.italic ? { fontStyle: 'italic' } : {}), ...(f.underline ? { textDecoration: 'underline' } : {}),
-    ...(f.fore ? { color: colorCss(f.fore) } : {}), ...(f.back ? { background: colorCss(f.back) } : {}) };
+/** The look of the conditional format that holds for this record (calc.ts stores it in the results under `cf:<control>`), if any.
+ *  `base`: the control's own look. A « field has focus » rule that wins while the control has the focus (`cff:<control>`) is carried as CSS
+ *  variables over `base`, which form.css puts on under :focus-within. */
+export function conditionStyle(c: ControlDef, results: Record<string, CalcResult>, base: CSSProperties = {}): CSSProperties {
+  const look = (f: FormatCondition): CSSProperties => ({ ...(f.bold ? { fontWeight: 700 } : {}), ...(f.italic ? { fontStyle: 'italic' } : {}), ...(f.underline ? { textDecoration: 'underline' } : {}),
+    ...(f.fore ? { color: colorCss(f.fore) } : {}), ...(f.back ? { background: colorCss(f.back) } : {}) });
+  const r = results[`cf:${c.name}`], rf = results[`cff:${c.name}`];
+  const own = r?.ok ? look(JSON.parse(r.text) as FormatCondition) : {};
+  if (!rf?.ok) return own;
+  const on = { ...base, ...look(JSON.parse(rf.text) as FormatCondition) };   // the focus look replaces the other rule's, not adds to it
+  return { ...own, '--cff-color': on.color ?? 'inherit', '--cff-background': on.background ?? on.backgroundColor ?? 'transparent', '--cff-weight': on.fontWeight ?? 'normal', '--cff-style': on.fontStyle ?? 'normal',
+    '--cff-decoration': on.textDecoration ?? 'none' } as CSSProperties;
 }
 
 /** Position (twips -> px), the look (controlLook) and alignment, every value read through effectiveProp. */
@@ -91,7 +96,11 @@ export function controlStyle(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
 }
 
 /** A label's HyperlinkAddress (D3), trimmed; '' for any other control or a label without one. */
-export const linkAddress = (c: ControlDef): string => (c.kind === 'label' && typeof c.props.HyperlinkAddress === 'string' ? c.props.HyperlinkAddress.trim() : '');
+export const linkAddress = (c: ControlDef): string => {
+  if (c.kind !== 'label') return '';
+  const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  return s(c.props.HyperlinkAddress) || s(c.props.HyperlinkSubAddress);   // an object of the base is a Sub Address alone
+};
 /** A hyperlink label is drawn as a link, whatever its fore colour: accent, underlined. */
 export const LINK_LOOK: CSSProperties = { color: 'var(--bc-accent)', textDecoration: 'underline' };
 
@@ -103,6 +112,7 @@ const EFFECT_BORDER: Record<string, CSSProperties> = {
 /** Colours, border and font: the same in Form view and in the Design view's preview (form-host). */
 export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
   const st: CSSProperties = {};
+  if (c.kind === 'tabControl' && c.props.BackColor !== undefined) st.background = color(c, 'BackColor', ctx);   // the tab control's own colour, when it has one
   if (applies(c, 'BackStyle')) st.background = prop(c, 'BackStyle') === 'transparent' ? 'transparent' : color(c, 'BackColor', ctx);
   if (applies(c, 'BorderStyle') && c.kind !== 'line') {   // a line draws its own stroke
     const b = String(prop(c, 'BorderStyle'));
@@ -114,7 +124,7 @@ export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
   if (applies(c, 'FontName')) {
     const name = String(prop(c, 'FontName') || 'Inter');
     const f = resolveFont(name, ctx?.theme);
-    const generic = EMBEDDED_FONTS.find((x) => x.family === f.family)?.generic ?? 'sans-serif';
+    const generic = genericOf(f.family);
     Object.assign(st, {
       fontFamily: themedFamily(name, f, generic) ?? (f.family === 'Inter' ? '"Inter Variable", "Inter", sans-serif' : `"${f.family}", ${generic}`),   // the app's Inter (L9)
       fontSize: (Number(prop(c, 'FontSize')) || 10) * 4 / 3, color: color(c, 'ForeColor', ctx),

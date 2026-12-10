@@ -6,3 +6,4 @@ Dockerfile text eol=lf
 compose.yaml text eol=lf
 docker/** text eol=lf
 packaging/web/** text eol=lf
+*.snap text eol=lf

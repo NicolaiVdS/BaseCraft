@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +14,7 @@ const cellEditor = (page: Page) => page.getByTestId('grid-editor-portal').locato
 /** The wizard from External Data, the file picked, Link chosen, the steps passed to the finish step, finished. */
 async function link(page: Page, cmd: string, before?: () => Promise<void>) {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId(cmd).click();
+  await clickDataSource(page, cmd);
   await expect(page.getByTestId('import-wizard')).toBeVisible();
   await page.getByTestId('import-dest-link').check();
   await page.getByTestId('import-browse').click();

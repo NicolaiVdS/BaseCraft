@@ -34,6 +34,11 @@ describe('object dependencies', () => {
     expect(names(dependencies(world, { kind: 'form', name: 'FClients' }).iDependOn)).toEqual(['table:Clients', 'table:Villes', 'form:FCommandes']);
     expect(names(dependencies(world, { kind: 'form', name: 'FCommandes' }).iDependOn)).toEqual(['query:QTotaux']);
   });
+  it('a form depends on the table of the values of a multivalued field it shows (the web publishes it with the form)', () => {
+    const w = { tables: ['Clients', 'Clients_Couleurs'], objects: [] };
+    const f: DepObject = { kind: 'form', name: 'F', definition: form({ kind: 'table', name: 'Clients' }, [{ MultiValues: { table: 'clients_couleurs', keys: [{ parent: 'Id', child: 'Id' }], value: 'V' } }, { MultiValues: 'x' }]) };
+    expect(names(refsOf(f, w))).toEqual(['table:Clients', 'table:Clients_Couleurs']);
+  });
   it('a macro depends on what it opens, in branches and submacros; an unknown object and itself are left out', () => {
     expect(names(refsOf(objects[5], world))).toEqual(['form:FClients', 'report:RClients']);
     expect(names(dependencies(world, { kind: 'report', name: 'RClients' }).dependsOnMe)).toEqual(['macro:MOuvrir']);

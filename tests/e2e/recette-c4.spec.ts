@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // Recette du lot C4 (tables liées PostgreSQL), sur le serveur de BASECRAFT_PG_TEST_URL (sans lui : ignorée). Le test crée sa propre
 // base de données (ses tables dans public : les liens portent leur nom), supprimée à la fin. Deux postes simulés par deux instances
 // sur une machine : A (application complète) et B (Runtime, sa copie locale de l'application frontale : BASECRAFT_E2E_NETWORK_DIR),
@@ -118,7 +119,7 @@ test('C4 acceptance: link PostgreSQL tables, a parameter query on the server, a 
       //    again where there is no keyring); the password never in clear in credentials.json
       const remember = await canRemember(a);
       await a.page.getByTestId('ribbon-tab-externalData').click();
-      await a.page.getByTestId('cmd-linkPostgreSql').click();
+      await clickDataSource(a.page, 'cmd-linkPostgreSql');
       await a.page.getByTestId('srv-host').fill(params.host);
       await a.page.getByTestId('srv-port').fill(String(params.port));
       await a.page.getByTestId('srv-database').fill(params.database);
@@ -240,11 +241,11 @@ test('C4 acceptance: link PostgreSQL tables, a parameter query on the server, a 
       try {
         await db.query('LOCK TABLE "Commandes" IN ACCESS EXCLUSIVE MODE');
         await a.page.getByTestId('nav-item-Commandes').dblclick();
-        await expect(a.page.getByTestId('running-notice')).toContainText(fr.query.run.running);
-        await a.page.getByTestId('query-cancel').click();
+        await expect(a.page.getByTestId('export-jobs')).toBeVisible();
+        await a.page.getByTestId('export-job-cancel').first().click();
         await expect(a.page.getByTestId('modal')).toContainText(fr.dialog.error.cancelled);
         await a.page.getByTestId('modal-btn-ok').click();
-        await expect(a.page.getByTestId('running-notice')).toHaveCount(0);
+        await expect(a.page.getByTestId('export-jobs')).toHaveCount(0);
       } finally {
         await db.query('ROLLBACK');
       }

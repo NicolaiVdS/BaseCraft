@@ -91,6 +91,7 @@ test('File › Save As opens the copy (title bar, recent files); the open file i
     expect(await page.evaluate(() => (window as any).basecraft.base.state())).toMatchObject({ path: copy, readOnly: false });
     expect(JSON.parse(readFileSync(join(userDataDir, 'settings.json'), 'utf8')).recentFiles[0]).toBe(copy);
     await page.getByTestId('ribbon-tab-file').click();
+    await page.getByTestId('bs-recent').click();   // File opens Info for an open base
     await expect(page.getByTestId('bs-recent-0')).toHaveAttribute('title', copy);
     expect(existsSync(`${base}.lock`)).toBe(false); // the original is closed
 

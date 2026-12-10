@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
+import { cssString } from '../../shared/fonts';
 import { CLOSED, comboKey, placeList, typed, visibleOptions, type ComboOption, type ComboState } from './combobox-model';
 
 /** onChange gets the text as typed, or the label of the option picked. label: the field's name, given to the list.
@@ -32,7 +33,8 @@ export function ComboBox({ id, testId, label, value, options, disabled, onChange
     const place = () => {
       const p = placeList(box.current!.getBoundingClientRect(), innerHeight, list.current!.scrollHeight, down.current);
       down.current = p.down;
-      setPos(p.style);
+      const left = Math.max(4, Math.min(p.style.left, innerWidth - list.current!.offsetWidth - 4));   // a wide list (names with examples) stays in the window
+      setPos({ ...p.style, left });
     };
     place();
     const onScroll = ({ target }: Event) => {
@@ -79,11 +81,13 @@ export function ComboBox({ id, testId, label, value, options, disabled, onChange
       {open && createPortal(
         <ul ref={list} id={listId} role="listbox" aria-label={label} className="cbx-list" data-testid={`${testId}-list`} style={pos}
           onMouseDown={(e) => e.preventDefault()}>
-          {shown.map((o, i) => (
+          {shown.flatMap((o, i) => [
+            ...(o.group && o.group !== shown[i - 1]?.group ? [<li key={`g${o.id}`} role="presentation" className="cbx-head">{o.group}</li>] : []),
             <li key={o.id} id={optId(o)} role="option" aria-selected={i === s.active} data-testid={`${testId}-option-${o.id}`}
-              className={`cbx-opt${i === s.active ? ' is-active' : ''}${o.label === value ? ' is-current' : ''}`}
-              onMouseMove={() => { if (i !== s.active) setS({ ...s, active: i }); }} onClick={() => pick(o)}>{o.label}</li>
-          ))}
+              className={`cbx-opt${i === s.active ? ' is-active' : ''}${o.label === value ? ' is-current' : ''}${o.font ? ' cbx-own' : ''}`}
+              style={o.font ? { fontFamily: `${cssString(o.font)}, sans-serif` } : undefined}
+              onMouseMove={() => { if (i !== s.active) setS({ ...s, active: i }); }} onClick={() => pick(o)}>{o.label}{o.hint && <span className="cbx-hint">{o.hint}</span>}</li>,
+          ])}
         </ul>, document.body)}
     </div>
   );

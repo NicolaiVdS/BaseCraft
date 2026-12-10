@@ -44,12 +44,12 @@ describe('params', () => {
 describe('pgField (R13)', () => {
   it.each([
     ['bigint', { type: 'number', numberSize: 'decimal', precision: 19, scale: 0 }],
-    ['numeric(30,10)', { type: 'number', numberSize: 'decimal', precision: 28, scale: 6 }],
+    ['numeric(38,10)', { type: 'number', numberSize: 'decimal', precision: 28, scale: 10 }],
     ['character varying(80)', { type: 'shortText', size: 80 }], ['character varying(300)', { type: 'longText' }],
     ['timestamp(6) without time zone', { type: 'dateTime' }], ['uuid', { type: 'shortText', size: 36 }],
     ['smallint', { type: 'number', numberSize: 'integer' }], ['integer', { type: 'number', numberSize: 'longInteger' }],
     ['real', { type: 'number', numberSize: 'single' }], ['double precision', { type: 'number', numberSize: 'double' }],
-    ['numeric(10,2)', { type: 'number', numberSize: 'decimal', precision: 10, scale: 2 }], ['numeric', { type: 'number', numberSize: 'decimal', precision: 28, scale: 6 }],
+    ['numeric(10,2)', { type: 'number', numberSize: 'decimal', precision: 10, scale: 2 }], ['numeric', { type: 'shortText', size: 255 }], // no declared size: exact as text, never cut
     ['boolean', { type: 'yesNo' }], ['character(5)', { type: 'shortText', size: 5 }], ['character varying(255)', { type: 'shortText', size: 255 }],
     ['character varying', { type: 'longText' }], ['text', { type: 'longText' }], ['citext', { type: 'longText' }],
   ])('%s maps', (type, props) => expect(pgField(col({ type }))?.props).toMatchObject(props));
@@ -99,8 +99,8 @@ describe('pgDecode', () => {
     expect(pgDecode(key, '08:30:00')).toBe('1899-12-30 08:30:00'); // a key is read as stored
   });
   it('numbers: decimals rounded to their scale, NaN and infinities Null, Single at 7 digits, Yes/No any non-zero', () => {
-    expect(dec('numeric', '1.23456789')).toBe('1.234568'); expect(dec('numeric(10,2)', '12.50')).toBe('12.50');
-    expect(dec('numeric', 'NaN')).toBeNull(); expect(dec('numeric', 'Infinity')).toBeNull(); expect(dec('double precision', Infinity)).toBeNull();
+    expect(dec('numeric(10,6)', '1.23456789')).toBe('1.234568'); expect(dec('numeric(38,10)', '-0.0000000001')).toBe('-0.0000000001'); expect(dec('numeric', '1.23456789')).toBe('1.23456789'); expect(dec('numeric(10,2)', '12.50')).toBe('12.50');
+    expect(dec('numeric(10,2)', 'NaN')).toBeNull(); expect(dec('numeric(10,2)', 'Infinity')).toBeNull(); expect(dec('double precision', Infinity)).toBeNull();
     expect(dec('real', 0.10000000149011612)).toBe(0.1); expect(dec('integer', 42)).toBe(42); expect(dec('integer', '42')).toBe(42);
     expect(dec('boolean', false)).toBe(0); expect(dec('boolean', -1)).toBe(1); expect(dec('boolean', 0)).toBe(0); expect(dec('boolean', null)).toBeNull();
     for (const [raw, v] of [['t', 1], ['true', 1], ['f', 0], ['false', 0], ['F', 0], ['0', 0], ['-1', 1], ['', 0]] as const) expect(dec('boolean', raw)).toBe(v); // review minor 8

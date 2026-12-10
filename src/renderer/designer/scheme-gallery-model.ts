@@ -1,5 +1,5 @@
 // Galeries Couleurs et Polices, boîtes Personnaliser : sections, échange de jeu de couleurs, édition (fonctions pures).
-import { isEmbeddedFont } from '../../shared/fonts';
+import { isFontName } from '../../shared/fonts';
 import { deriveDark, isTheme, THEME_SLOTS, type Palette, type Theme, type ThemeSlot } from '../../shared/design/theme';
 
 export type ColorScheme = Theme['colors'];
@@ -52,5 +52,5 @@ export function fontSchemes(current: Theme, custom: Theme[], builtin: readonly T
 /** Les polices changent ; le nom du thème et ses couleurs restent. */
 export const swapFonts = (t: Theme, f: FontScheme): Theme => ({ ...t, fonts: f });
 
-/** Nom non vide et deux polices embarquées (un PDF ne dépend jamais de la machine). */
-export const isValidFontScheme = (f: FontScheme): boolean => f.name.trim() !== '' && isEmbeddedFont(f.major) && isEmbeddedFont(f.minor);
+/** Nom non vide et deux polices (embarquées, ou installées sur cet ordinateur : sur un autre, la police embarquée la plus proche les remplace). */
+export const isValidFontScheme = (f: FontScheme): boolean => f.name.trim() !== '' && isFontName(f.major) && isFontName(f.minor);

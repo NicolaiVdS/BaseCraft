@@ -69,3 +69,23 @@ test('the property sheet shows the linked path; Choose… keeps a file of the ba
     await expect(page.getByText("Une image liée doit se trouver dans le dossier de la base de données")).toBeVisible();
   } finally { await second.app.close(); }
 });
+
+test('a linked picture on another computer is content: the security bar shows and nothing is asked of that computer until it is enabled', async () => {
+  const { app, page } = await launchApp({ args: [await base('images-linked-network')], untrusted: true });
+  try {
+    await expect(page.getByTestId('banner-content')).toBeVisible({ timeout: 60_000 });
+    // the main process is asked for every picture of the form: the network one is answered without any file-system call
+    await app.evaluate(() => {
+      const fs = process.mainModule?.require('node:fs') ?? require('node:fs');
+      const seen: string[] = [];
+      const real = fs.realpathSync;
+      fs.realpathSync = Object.assign((p: string, o?: never) => { seen.push(String(p)); return real(p, o); }, real);
+      (globalThis as { __realpaths?: string[] }).__realpaths = seen;
+    });
+    const got = await page.evaluate(() => (window as unknown as { basecraft: { resources: { get(n: string[]): Promise<Record<string, string>> } } })
+      .basecraft.resources.get(['link:ok.png', 'link:\\\\127.0.0.1\\share\\x.png', 'link://127.0.0.1/share/x.png', 'link:\\\\?\\UNC\\127.0.0.1\\share\\x.png']));
+    expect(Object.keys(got)).toEqual(['link:ok.png']);
+    const seen = await app.evaluate(() => (globalThis as { __realpaths?: string[] }).__realpaths ?? []);
+    expect(seen.filter((p) => /127\.0\.0\.1/.test(p))).toEqual([]);
+  } finally { await app.close(); }
+});

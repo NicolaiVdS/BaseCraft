@@ -111,8 +111,8 @@ function MenuLevel({ testId, groups, ctx, onRun, onExit, autoFocus, sub, anchor,
           const subId = `${uid}-${item.id}`;
           const button = (
             <button key={item.id} data-testid={tid} tabIndex={-1}
-              disabled={!item.planned && !enabled} aria-disabled={item.planned ? true : undefined} data-planned={item.planned}
-              title={item.planned ? t(`ribbon.planned.${item.planned}`) : undefined}
+              disabled={!item.planned && !item.titleKey && !item.oneOnly && !enabled} aria-disabled={item.planned || item.titleKey || item.oneOnly ? true : undefined} data-planned={item.planned}
+              title={item.planned ? t(`ribbon.planned.${item.planned}`) : item.titleKey ? t(item.titleKey) : item.oneOnly ? t('nav.menu.oneOnly') : undefined}
               role={checked === undefined ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={checked}
               aria-haspopup={item.submenu ? 'menu' : undefined} aria-expanded={item.submenu ? open === item.id : undefined}
               aria-controls={item.submenu && open === item.id ? subId : undefined}

@@ -128,6 +128,12 @@ describe('toQbe on hand-written SQL', () => {
     same('SELECT (SELECT Max([b]) FROM [U]) AS [M] FROM [T]');
   });
 
+  it('DISTINCTROW is its own property of the grid, kept through the SQL', () => {
+    expect(grid('SELECT DISTINCTROW a FROM T')).toMatchObject({ distinctRow: true, distinct: false });
+    same('SELECT DISTINCTROW TOP 3 [T].[a] FROM [T]');
+    expect(grid('SELECT DISTINCT a FROM T')).not.toHaveProperty('distinctRow');
+  });
+
   it('PARAMETERS, DISTINCT, TOP, DELETE *, aliases needing brackets', () => {
     const g = grid('PARAMETERS [N] Long; SELECT DISTINCT TOP 5 PERCENT a AS [x: y] FROM T WHERE a > [N]');
     expect(g).toMatchObject({ distinct: true, top: { n: 5, percent: true }, params: [{ name: 'N', type: 'number', numberSize: 'longInteger' }] });
@@ -363,5 +369,30 @@ describe('crosstab (B4 R13)', () => {
     const s = normalizeQbe({ ...d, kind: 'select' });
     expect(s).not.toHaveProperty('headings');
     expect(s.columns.some((c) => 'crosstab' in c)).toBe(false);
+  });
+});
+
+describe('a multivalued field and its .Value (Access: Couleurs, Couleurs.Value)', () => {
+  const isField = (source: string, field: string): boolean => (source === 'Clients' ? ['N°', 'Nom', 'Couleurs'].includes(field) : true);
+  const grid = (c: QbeColumn[]): QbeDesign => ({ kind: 'select', tables: [{ name: 'Clients' }], joins: [], totals: false, distinct: false, params: [], columns: c });
+  it('the field and its value are columns of the table, the value as `[Couleurs].[Value]`, in the grid and back through the SQL view', () => {
+    const g = grid([col('[Nom]', 'Clients'), col('[Couleurs]', 'Clients'), col('[Couleurs].[Value]', 'Clients', { criteria: ['"a"'] })]);
+    const sql = printSql(fromQbe(g, isField));
+    expect(sql).toBe('SELECT [Clients].[Nom], [Clients].[Couleurs], [Clients].[Couleurs].[Value]\nFROM [Clients]\nWHERE [Clients].[Couleurs].[Value] = "a";');
+    expect(toQbe(parseSql(sql), isField)).toEqual(normalizeQbe(g, isField));
+  });
+  it('typed as the Access SQL view writes it, with or without the table', () => {
+    const g = grid([col('[Couleurs].[Value]', 'Clients')]);
+    for (const text of ['SELECT Clients.Couleurs.Value FROM Clients', 'SELECT Couleurs.Value FROM Clients']) {
+      expect(toQbe(parseSql(text), isField)).toEqual(normalizeQbe(g, isField));
+    }
+    expect(printSql(parseSql('SELECT Clients.Couleurs.Value AS V FROM Clients'))).toBe('SELECT [Clients].[Couleurs].[Value] AS [V]\nFROM [Clients];');
+  });
+  it('binds as the engine reads it: a source named like the field wins, the field of a source otherwise', () => {
+    const cat: QueryCatalog = { table: (n) => (n === 'Clients' ? table('Clients', [f('N°', 'autoNumber'), f('Nom', 'shortText')]) : null), query: () => null,
+      multi: () => [{ field: 'Couleurs', after: 'Nom', values: { table: 'Clients_Couleurs', keys: [{ parent: 'N°', child: 'N°' }], value: 'Couleurs' }, props: f('Couleurs', 'shortText').props }] };
+    const g = grid([col('[Couleurs].[Value]', 'Clients')]);
+    const b = bindQuery(fromQbe(g, isField), cat);
+    expect(b.columns.map((c) => c.name)).toEqual(['Clients.Couleurs.Value']);   // named as written, as the engine names `C.Couleurs.Value`
   });
 });

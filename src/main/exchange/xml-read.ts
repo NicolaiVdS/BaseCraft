@@ -7,8 +7,62 @@ import { xmlUnname } from '../../shared/export-markup';
 
 export interface FlatXml { row: string; columns: string[]; rows: string[][] }
 
-// ponytail: an attribute value holding a raw `>` ends its tag early (attributes are ignored anyway); linear, no backtracking.
-const TOKEN = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<(!DOCTYPE|!ENTITY)|<(\/?)([^\s/>!?]+)([^>]*?)(\/?)>|([^<]+)/gi;
+/** One token of the text: [cdata, dtd, close, name, attributes, selfClose, chars]. A hand scanner, linear in the size of the text (the regular
+ *  expression it replaces backtracked: a few kilobytes of `<` took minutes). Same tokens: a comment, `<?…?>`, CDATA, a DOCTYPE or ENTITY start,
+ *  a tag (name = what follows `<` or `</` up to a space, `/`, `>`, `!` or `?`; attributes = up to the first `>`, which ends the tag even in a
+ *  quoted value: attributes are ignored anyway), else text up to the next `<`. A `<` that starts nothing is skipped. */
+type Token = [cdata: string | undefined, dtd: boolean, close: boolean, name: string | undefined, attributes: string, selfClose: boolean, chars: string | undefined];
+export function* tokens(text: string): Generator<Token> {
+  const n = text.length;
+  // an end marker not found from one place is not found from any later one: asked once
+  const absent = { comment: false, pi: false, cdata: false, gt: false };
+  const NO_NAME = /[\s/>!?]/;
+  const at = (i: number, lit: string) => text.substr(i, lit.length).toUpperCase() === lit;
+  let i = 0, nextGt = -1;
+  while (i < n) {
+    if (text.charCodeAt(i) !== 60) { // text up to the next <
+      let j = text.indexOf('<', i);
+      if (j < 0) j = n;
+      yield [undefined, false, false, undefined, '', false, text.slice(i, j)];
+      i = j;
+      continue;
+    }
+    if (text.startsWith('<!--', i) && !absent.comment) {
+      const e = text.indexOf('-->', i + 4);
+      if (e >= 0) { yield [undefined, false, false, undefined, '', false, undefined]; i = e + 3; continue; }
+      absent.comment = true;
+    }
+    if (text.startsWith('<?', i) && !absent.pi) {
+      const e = text.indexOf('?>', i + 2);
+      if (e >= 0) { yield [undefined, false, false, undefined, '', false, undefined]; i = e + 2; continue; }
+      absent.pi = true;
+    }
+    if (at(i, '<![CDATA[') && !absent.cdata) {
+      const e = text.indexOf(']]>', i + 9);
+      if (e >= 0) { yield [text.slice(i + 9, e), false, false, undefined, '', false, undefined]; i = e + 3; continue; }
+      absent.cdata = true;
+    }
+    if (at(i + 1, '!DOCTYPE') || at(i + 1, '!ENTITY')) { yield [undefined, true, false, undefined, '', false, undefined]; return; }
+    // a tag: needs a `>` after its name; the first one ends it
+    const close = text.charCodeAt(i + 1) === 47;
+    const start = i + (close ? 2 : 1);
+    let end = start;
+    while (!absent.gt && end < n && !NO_NAME.test(text[end]!)) end++;
+    let gt = -1;
+    if (!absent.gt && end > start) {
+      if (nextGt < end) { nextGt = text.indexOf('>', end); if (nextGt < 0) absent.gt = true; } // the next `>` is looked for once for all the starts before it
+      gt = nextGt;
+    }
+    if (gt >= 0) {
+      const attrs = text.slice(end, gt);
+      const selfClose = attrs.endsWith('/');
+      yield [undefined, false, close, text.slice(start, end), selfClose ? attrs.slice(0, -1) : attrs, selfClose, undefined];
+      i = gt + 1;
+      continue;
+    }
+    i++; // starts nothing: skipped
+  }
+}
 const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 /** The five predefined entities and numeric references; any other `&…;` stays as written (nothing is looked up anywhere). */
@@ -38,8 +92,8 @@ export function parseFlatXml(text: string): FlatXml {
     records.push(cur!);
     cur = null;
   };
-  for (const m of body.matchAll(TOKEN)) {
-    const [, cdata, dtd, close, name, , selfClose, chars] = m;
+  const known = new Set<string>();
+  for (const [cdata, dtd, close, name, , selfClose, chars] of tokens(body)) {
     if (dtd) throw bad();
     if (name === undefined) { // text, CDATA, comment, declaration
       if (depth === 3) fieldText += cdata ?? (chars !== undefined ? xmlDecode(chars) : '');
@@ -65,11 +119,27 @@ export function parseFlatXml(text: string): FlatXml {
     }
     if (depth === 2) { // a field
       field = xmlUnname(name);
-      if (!columns.includes(field)) columns.push(field);
+      if (!known.has(field)) { known.add(field); columns.push(field); }
       if (selfClose) { if (!cur!.has(field)) cur!.set(field, ''); } else { fieldText = ''; depth = 3; }
       continue;
     }
     throw bad(); // an element inside a field
+  }
+  if (row === null && depth === 0) { // no record: the embedded schema (what an empty table exports) names the record element and its fields
+    const names: string[] = [];
+    const open = /<(xs|xsd):schema\b/i.exec(body);
+    const last = open ? new RegExp(`</${open[1]}:schema>`, 'gi') : null;
+    if (open && last) {
+      last.lastIndex = open.index;
+      const end = last.exec(body);
+      if (end) {
+        for (const [, , close, tag, attrs] of tokens(body.slice(open.index, end.index))) {
+          const nm = tag !== undefined && !close && /^(xs|xsd):element$/i.test(tag) ? /\bname="([^"]*)"/.exec(attrs) : null;
+          if (nm) names.push(xmlUnname(xmlDecode(nm[1]!)));
+        }
+      }
+    }
+    if (names.length > 2) return { row: names[1]!, columns: names.slice(2), rows: [] };
   }
   if (row === null || columns.length === 0 || depth !== 0) throw bad();
   return { row, columns, rows: records.map((m) => columns.map((c) => m.get(c) ?? '')) }; // a column first seen in a later record is empty before

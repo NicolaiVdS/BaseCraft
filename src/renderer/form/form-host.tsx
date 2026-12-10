@@ -13,16 +13,21 @@ import { findControl } from '../designer/designer-model';
 import type { Rect } from '../designer/geometry';
 import { controlSourceToDisplay } from '../designer/property-sheet-model';
 import type { PropertySheetContext } from '../designer/sheet-types';
-import { MAX_TWIPS } from '../designer/units';
+import { MAX_TWIPS, twipsToPx } from '../designer/units';
 import { nextTabIndex, TAB_KINDS } from '../designer/field-controls';
 import type { HeaderToggle } from '../designer/design-menu';
-import { formLabels, headerFooterShown, toggleHeaderFooter, type FormLabels } from './form-def';
+import { FORM_SECTIONS, FormDefError, formLabels, headerFooterShown, parseFormDoc, toggleHeaderFooter, type FormLabels } from './form-def';
 import { parseTargets } from './nav-targets';
 import { DesignChart } from './controls/ChartCtl';
 import { Caption } from './Caption';
 import { DesignButton, DesignImage } from './controls/ImageCtl';
+import { PagePicture } from './controls/TabCtl';
+import { pagePropsOf } from '../designer/tab-pages';
 import { applies, color, controlLook, gridlineStyle, linkAddress, LINK_LOOK, prop, type ThemeCtx } from './run-model';
 import { useDocTheme } from '../design/doc-theme';
+import { SubDesign } from '../design/SubDesign';
+import { dataIo, SubUnreadable, type SubIo } from '../design/sub-design';
+import { api } from '../bridge';
 
 /** Dans l'ordre de la maquette ; libellés : l'entrée de la galerie Contrôles du ruban. */
 export const FORM_TOOLS: ToolDef[] = [
@@ -112,19 +117,34 @@ function boxStyle(c: ControlDef, tc: ThemeCtx): CSSProperties {
 }
 
 /** L'aperçu d'un contrôle ; `live` (mode Page) : le texte de l'enregistrement courant au lieu de la source, l'état de la case. */
-export function preview(c: ControlDef, display: PropertySheetContext['display'], unbound: string, live?: { text?: string; checked?: boolean }): ReactNode {
-  return <Preview c={c} display={display} unbound={unbound} live={live} />;
+export function preview(c: ControlDef, display: PropertySheetContext['display'], unbound: string, live?: { text?: string; checked?: boolean }, owner = ''): ReactNode {
+  return <Preview c={c} display={display} unbound={unbound} live={live} owner={owner} />;
+}
+
+/** A subform's saved design, as the form designer reads it (the sections of a form only); read, never run. */
+export const formIo: SubIo = {
+  load: (name) => api.objects.get('form', name).then((r) => {
+    try { const { doc } = parseFormDoc(r.definition); return { ...doc, sections: doc.sections.slice(0, FORM_SECTIONS.length) }; } catch (e) { throw e instanceof FormDefError ? new SubUnreadable() : e; }
+  }),
+  data: dataIo,
+};
+/** The subform control: the design of its Source Object in its frame (the Form view's frame stays SubformCtl's). */
+function FormSub({ c, display, unbound, owner, style }: { c: ControlDef; display: PropertySheetContext['display']; unbound: string; owner: string; style: CSSProperties }) {
+  const { t } = useTranslation();
+  const render = useMemo(() => (x: ControlDef) => preview(x, display, unbound, undefined, owner), [display, unbound, owner]);
+  const label = useMemo(() => (s: SectionDef) => t(`designer.section.${s.kind}`), [t]);
+  return <SubDesign kind="form" name={String(prop(c, 'SourceObject') ?? '')} owner={owner} io={formIo} render={render} label={label} style={style} />;
 }
 
 /** Un composant (pas un appel) : il lit le thème effectif et le mode du contexte, et se redessine quand ils changent. */
-function Preview({ c, display, unbound, live }: { c: ControlDef; display: PropertySheetContext['display']; unbound: string; live?: { text?: string; checked?: boolean } }) {
+function Preview({ c, display, unbound, live, owner }: { c: ControlDef; display: PropertySheetContext['display']; unbound: string; live?: { text?: string; checked?: boolean }; owner: string }) {
   const tc = useDocTheme();
   const grid = gridlineStyle(c, c, tc);   // relative to the control's own box (the canvas wrapper), a sibling of the preview
-  const body = previewBody(c, display, unbound, tc, live);
+  const body = previewBody(c, display, unbound, tc, live, owner);
   return grid ? <>{body}<div aria-hidden data-testid={`grid-${c.name}`} style={grid} /></> : body;
 }
 
-function previewBody(c: ControlDef, display: PropertySheetContext['display'], unbound: string, tc: ThemeCtx, live?: { text?: string; checked?: boolean }): ReactNode {
+function previewBody(c: ControlDef, display: PropertySheetContext['display'], unbound: string, tc: ThemeCtx, live: { text?: string; checked?: boolean } | undefined, owner: string): ReactNode {
   const st = boxStyle(c, tc);
   const source = () => live?.text ?? (controlSourceToDisplay(typeof prop(c, 'ControlSource') === 'string' ? String(prop(c, 'ControlSource')) : undefined, display) || unbound);
   const on = live?.checked ? ' is-on' : '';
@@ -137,7 +157,7 @@ function previewBody(c: ControlDef, display: PropertySheetContext['display'], un
     case 'optionButton': return <div className={`fz fz-check fz-radio${on}`} />;
     case 'optionGroup': return <fieldset className="fz fz-group" style={st}><legend>{String(prop(c, 'Caption') ?? '')}</legend></fieldset>;
     case 'commandButton': case 'toggleButton': return <DesignButton c={c} style={st} />;
-    case 'subform': return <div className="fz fz-subform" style={st}><span className="fz-clip">{String(prop(c, 'SourceObject') ?? '')}</span></div>;
+    case 'subform': return <FormSub c={c} display={display} unbound={unbound} owner={owner} style={st} />;
     case 'image': return <DesignImage c={c} className="fz fz-image" style={st} />;
     case 'attachment': return <div className="fz fz-image" style={st}><Paperclip size={18} aria-hidden /></div>;
     case 'chart': return <DesignChart c={c} className="fz fz-chart" style={st} />;
@@ -158,7 +178,10 @@ function previewBody(c: ControlDef, display: PropertySheetContext['display'], un
     case 'tabControl': {
       const v = prop(c, 'Pages');
       const pages = Array.isArray(v) ? v.map(String) : [];
-      return <div className="fz fz-tabs" style={st}><div className="fz-tabstrip">{pages.map((x, i) => <span key={i} className={i === 0 ? 'is-on' : ''} data-tab-page={i} data-testid={`tabpage-${c.name}-${i}`}><Caption text={x} /></span>)}</div></div>;
+      const shown = typeof c.props['ShownPage'] === 'number' ? c.props['ShownPage'] : 0;   // only while designing: the page shown (tab-pages.ts), never stored
+      const fw = Number(prop(c, 'TabFixedWidth')) || 0, fh = Number(prop(c, 'TabFixedHeight')) || 0, kind = String(prop(c, 'Style'));   // Style (None still shows the strip: the pages are picked there), Multi Row and the tab sizes
+      const look: CSSProperties = { ...(fw > 0 ? { width: twipsToPx(fw), flex: 'none' } : {}), ...(fh > 0 ? { height: twipsToPx(fh) } : {}) };
+      return <div className="fz fz-tabs" style={st}><div className={`fz-tabstrip${kind === 'buttons' ? ' is-buttons' : ''}${prop(c, 'MultiRow') === true ? ' is-multirow' : ''}`}>{pages.map((x, i) => <span key={i} style={look} className={i === shown ? (c.props['PageSelected'] === true ? 'is-on is-picked' : 'is-on') : ''} data-tab-page={i} data-testid={`tabpage-${c.name}-${i}`}><PagePicture look={pagePropsOf(c)[i]} /><Caption text={x} /></span>)}</div></div>;
     }
   }
 }
@@ -169,7 +192,8 @@ export function useFormHost(sheet: PropertySheetContext, onPageTabOrder?: (contr
   const { t } = useTranslation();
   const unbound = t('form.unbound');
   const { display } = sheet;
-  const renderControl = useMemo(() => (c: ControlDef) => preview(c, display, unbound), [display, unbound]);
+  const ownerName = sheet.owner?.name ?? '';
+  const renderControl = useMemo(() => (c: ControlDef) => preview(c, display, unbound, undefined, ownerName), [display, unbound, ownerName]);
   const labels = useMemo(() => formLabels(t), [t]);
   const host = useMemo<DesignerHost>(() => ({
     target: 'form',

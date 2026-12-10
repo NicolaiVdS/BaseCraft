@@ -154,7 +154,7 @@ export class ServeManager {
   readiness(): string[] {
     const link = this.d.link();
     if (!link) return [];
-    try { return readyOfFile(link.path, peekWebApp(link.path) ?? undefined).text; } catch (e) { return [(e as Error).message]; }
+    try { return readyOfFile(link.path, peekWebApp(link.path) ?? undefined, true).text; } catch (e) { return [(e as Error).message]; }
   }
 
   /** The last `n` lines of the audit log, newest last (a tail of at most 256 KB is read). */

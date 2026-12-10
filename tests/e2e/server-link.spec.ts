@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -95,7 +96,7 @@ test('C4 R10: the login dialog — wrong password asked again, the right one sho
   }
 });
 
-const headers = (page: Page) => page.getByTestId('datasheet').locator('th[role=columnheader]');
+const headers = (page: Page) => page.getByTestId('datasheet').locator('th[role=columnheader]').filter({ hasNotText: /Click to Add|Cliquer pour ajouter/ });
 const title = (page: Page) => page.getByTestId('modal').locator('.modal-title');
 /** The connection form filled; the password typed last. */
 async function fillServer(page: Page, p: { host: string; port: number; database: string; user: string; tls: string }, password: string) {
@@ -115,8 +116,7 @@ test('C4 Task 12: External Data › PostgreSQL links a server table (fake server
     const canRemember = await app.evaluate(({ safeStorage }) => safeStorage.isEncryptionAvailable()
       && (process.platform !== 'linux' || !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend())));
     await page.getByTestId('ribbon-tab-externalData').click();
-    await expect(page.getByTestId('cmd-linkPostgreSql')).toHaveText(fr.ribbon.cmd.linkPostgreSql);
-    await page.getByTestId('cmd-linkPostgreSql').click();
+    await clickDataSource(page, 'cmd-linkPostgreSql');
     await expect(page.getByTestId('server-link-dialog')).toBeVisible();
     await expect(page.getByTestId('modal')).toContainText(fr.link.server.title);
     await expect(page.getByTestId('srv-port')).toHaveValue('5432');
@@ -154,7 +154,7 @@ test('C4 Task 12: External Data › PostgreSQL links a server table (fake server
     await page.getByTestId('doc-tab-close-Clients').click();
 
     // External Data › PostgreSQL again: Clients is taken, offered as Clients1 (never overwritten)
-    await page.getByTestId('cmd-linkPostgreSql').click();
+    await clickDataSource(page, 'cmd-linkPostgreSql');
     await fillServer(page, P, 'secret');
     await page.getByTestId('srv-connect').click();
     await expect(page.getByTestId('link-table-Clients1')).toBeVisible();
@@ -207,7 +207,7 @@ test('C4 Task 12, live server: link a table, its rows, the manager, Refresh Link
     const { app, page } = await launchApp({ args: [front], env: { BASECRAFT_REGION: 'fr-FR' } });
     try {
       await page.getByTestId('ribbon-tab-externalData').click();
-      await page.getByTestId('cmd-linkPostgreSql').click();
+      await clickDataSource(page, 'cmd-linkPostgreSql');
       await fillServer(page, params, login.password);
       await page.getByTestId('srv-connect').click();
       await expect(page.getByTestId(`link-readonly-${schema}_Journal`)).toContainText(fr.link.server.readOnly);
@@ -251,8 +251,7 @@ test('C5 Task 7: External Data › SQL Server (fake server): host\\instance disa
   const { app, page } = await launchApp({ args: [front], env: ENV });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await expect(page.getByTestId('cmd-linkSqlServer')).toHaveText(fr.ribbon.cmd.linkSqlServer);
-    await page.getByTestId('cmd-linkSqlServer').click();
+    await clickDataSource(page, 'cmd-linkSqlServer');
     await expect(page.getByTestId('server-link-dialog')).toBeVisible();
     await expect(title(page)).toHaveText(fr.link.server.titleSqlServer);
     await expect(page.getByTestId('srv-host')).toHaveAttribute('placeholder', fr.link.server.hostHint);
@@ -329,7 +328,7 @@ test('C5 Task 7, live SQL Server: link a table with a rowversion and a keyless v
     const { app, page } = await launchApp({ args: [front], env: { BASECRAFT_REGION: 'fr-FR' } });
     try {
       await page.getByTestId('ribbon-tab-externalData').click();
-      await page.getByTestId('cmd-linkSqlServer').click();
+      await clickDataSource(page, 'cmd-linkSqlServer');
       await expect(page.getByTestId('srv-port')).toHaveValue('1433');
       await fillServer(page, params, live.login.password);
       if (params.tls === 'require') await expect(page.getByTestId('srv-tls').locator('option:checked')).toHaveText(fr.link.server.tlsTrust);
@@ -362,7 +361,7 @@ test('C5 Task 7, live SQL Server: link a table with a rowversion and a keyless v
     const rt = await launchApp({ runtime: true, args: [front], env: { BASECRAFT_REGION: 'fr-FR' } });
     try {
       await expect(rt.page.getByTestId('nav-pane')).toBeVisible();
-      await expect(rt.page.getByTestId('cmd-linkSqlServer')).toHaveCount(0);
+      await expect(rt.page.getByTestId('ribbon-tab-externalData')).toHaveCount(0);
     } finally {
       await rt.app.close();
     }

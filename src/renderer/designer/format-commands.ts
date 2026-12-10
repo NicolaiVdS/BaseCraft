@@ -10,11 +10,20 @@ import { designerReducer, documentKind, findControl, initDesigner, type Designer
 export type FormatCommand = 'bold' | 'italic' | 'underline' | 'alignLeft' | 'alignCenter' | 'alignRight'
   | 'currencyFormat' | 'percentFormat' | 'commaFormat' | 'increaseDecimals' | 'decreaseDecimals';
 /** Les commandes qui ouvrent un menu sous leur bouton (format-popup-<id>). */
-export type FormatPopupId = 'objectList' | 'font' | 'fontSize' | 'fontColor' | 'backColor' | 'format' | 'shapeFill' | 'shapeOutline';
+export type FormatPopupId = 'objectList' | 'font' | 'fontSize' | 'fontColor' | 'backColor' | 'format' | 'shapeFill' | 'shapeOutline' | 'alternateRowColor';
 
 const FORMAT_COMMANDS: FormatCommand[] = ['bold', 'italic', 'underline', 'alignLeft', 'alignCenter', 'alignRight',
   'currencyFormat', 'percentFormat', 'commaFormat', 'increaseDecimals', 'decreaseDecimals'];
 const POPUPS: FormatPopupId[] = ['objectList', 'font', 'fontSize', 'fontColor', 'backColor', 'format', 'shapeFill', 'shapeOutline'];
+
+/** The section Alternate Row Color works on: the selected section, or the section of the selected controls, when it takes the property
+ *  (Detail, group header and footer); null otherwise. */
+export function alternateSection(s: Pick<DesignerState, 'doc' | 'selection'>): number | null {
+  const sel = s.selection;
+  const i = sel.kind === 'section' ? sel.index : sel.kind === 'controls' && sel.names.length ? findControl(s.doc, sel.names[0])?.section : undefined;
+  const kind = i === undefined ? undefined : s.doc.sections[i]?.kind;
+  return i !== undefined && (kind === 'detail' || kind === 'groupHeader' || kind === 'groupFooter') ? i : null;
+}
 const MAX_DECIMALS = 15;
 
 export type BorderStyle = 'transparent' | 'solid' | 'dashed' | 'dotted';
@@ -148,6 +157,7 @@ export function formatCommands(current: () => DesignerState, dispatch: (a: Desig
   const h: CommandHandlers = { selectAll: () => dispatch({ type: 'selectAll' }), objectList: () => openPopup('objectList') };
   const s0 = current().selection;
   if (!selected && s0.kind === 'controls' && s0.cells?.length) h.backColor = () => openPopup('backColor');   // empty cells alone: Fill only
+  if (alternateSection(current()) !== null) h.alternateRowColor = () => openPopup('alternateRowColor');
   if (!selected) return h;
   for (const id of POPUPS) h[id] = () => openPopup(id);
   for (const cmd of FORMAT_COMMANDS) {

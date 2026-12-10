@@ -1,15 +1,19 @@
 // Vérification des arguments venus du rendu (entrée non fiable) et traduction des erreurs en codes `bc:`.
 // Module pur, sans Electron : testé sous Node.
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, posix, resolve, win32 } from 'node:path';
 import { isLocalAbsolute } from './trust';
+import { uncPath } from './links/network';
+import { localTarget, thisMachine, type Machine } from './this-computer';
 import type { ContentState, LinkPick } from '../shared/api';
+import type { KeyedRead } from '../shared/record-source';
 import {
   MAX_CRITERIA_CHARS, MAX_FILTERS, MAX_PRINT_HTML_CHARS, MAX_WHERE_CHARS, type FieldFilter, type NameChange, type ObjectKind, type PropertyItem, type PageRequest, type PrintRequest, type RowRef, type RecordSourceRef, type Relation, type RelationsLayout, type SaveTableRequest,
   type SourcePageRequest, type SourceSaveRequest, type QueryRef, type RunActionOptions, SETTING_KEYS, type AppSettings, type SettingKey, type LinkFileInfo,
 } from '../shared/api';
 import { AGGS, CHART_MAX_AXIS, CHART_MAX_VALUES, CHART_TYPES, DATE_GROUPS, type ChartSpec } from '../shared/chart/spec';
 import type { ChartDataRequest } from '../shared/chart/query';
+import type { DomainRequest } from '../shared/expr/domain';
 import { parseWebApp, type WebApp } from '../shared/web-app';
 import { isValidObjectName, MAX_INDEX_FIELDS, MAX_TWIPS, MAX_INDEXES } from '../shared/field-types';
 import { PROPERTY_CATALOG } from '../shared/design/properties';
@@ -21,10 +25,10 @@ import { isTheme, type Theme } from '../shared/design/theme';
 import { pngSize } from '../shared/png';
 import { cleanTitle, isValidIcon, MAX_APP_TITLE, type StartupOptions } from '../shared/startup';
 import type { CellInput, SqlValue } from '../shared/coerce';
-import { validExportSpec, validSavedExport, validSavedImport, type ExportSource, type ExportTextSpec, type SavedExport, type SavedImport } from '../shared/exchange';
+import { validExportSpec, validSavedExport, validSavedImport, type ServerExportRequest, type MarkupFormat, type ExportSource, type ExportTextSpec, type SavedExport, type SavedImport } from '../shared/exchange';
 import { validFields, validSpec, type ImportField, type ImportPlan, type ImportSpec } from '../shared/import-text';
 import { parseDataMacros, type DataMacros } from '../shared/macro/data-macro';
-import { BaseFileError, FILE_EXTENSION } from './db/file-format';
+import { BaseFileError, FILE_EXTENSION, openFailureCode, pathTooLong } from './db/file-format';
 import type { AccessStructureSource, BackEndPlan } from '../shared/access-import';
 import { definitionJson, MAX_DEFINITION_CHARS } from './db/objects';
 import { SETTING_CHECKS } from './settings';
@@ -35,6 +39,7 @@ import { MAX_ODBC, type OdbcRequest } from '../shared/odbc';
 
 export { MAX_DEFINITION_CHARS };
 
+import { emptySelection, type CopyOptions, type CopySelection } from '../shared/copy-objects';
 export function bad(): never { throw new TypeError('bc:invalidArgument'); }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -73,6 +78,26 @@ export function cells(v: unknown): Record<string, CellInput> {
   return v as Record<string, CellInput>;
 }
 
+export function transactionOp(v: unknown): 'begin' | 'commit' | 'rollback' | 'end' { return v === 'begin' || v === 'commit' || v === 'rollback' || v === 'end' ? v : bad(); }
+
+/** The records of `rows.insertMany`: at most MAX_INSERT_MANY, each as `cells` reads one. */
+export const MAX_INSERT_MANY = 5000;
+export function cellRows(v: unknown): Record<string, CellInput>[] {
+  if (!Array.isArray(v) || v.length > MAX_INSERT_MANY) bad();
+  return (v as unknown[]).map(cells);
+}
+
+/** The records of `rows.updateMany`: at most MAX_UPDATE_MANY, each a reference, its changes as `cells` reads them, its `expected` record as `rows.update` takes it. */
+export const MAX_UPDATE_MANY = 1000;
+export function updateItems(v: unknown): { rowid: RowRef; changes: Record<string, CellInput>; expected?: Record<string, SqlValue> }[] {
+  if (!Array.isArray(v) || v.length > MAX_UPDATE_MANY) bad();
+  return (v as unknown[]).map((x) => {
+    if (!isObj(x)) return bad();
+    const expected = expectedValues(x.expected);
+    return { rowid: rowRef(x.rowid), changes: cells(x.changes), ...(expected ? { expected } : {}) };
+  });
+}
+
 /** The BLOB bytes of one `expected` record, in all: the bound of clipboardText, the largest payload the renderer already sends
  *  (a record whose BLOBs pass it is refused bc:invalidArgument, as before C3 any larger clipboard text). */
 export const MAX_EXPECTED_BYTES = 10 * 1024 * 1024;
@@ -104,7 +129,6 @@ export const spellWords = (v: unknown): string[] => (Array.isArray(v) && v.lengt
 /** A hyperlink to open (D3): an http:, https: or mailto: URL; anything else is refused. Returns the normalised URL. */
 export const hyperlinkUrl = (v: unknown): string => safeUrl(v) ?? bad();
 
-export const strOrNull = (v: unknown): string | null => (v === null ? null : str(v));
 /** An object's description (Properties dialog): null or at most 255 characters, as in Access. */
 export const description = (v: unknown): string | null => (v === null ? null : boundedName(v, 255));
 
@@ -128,6 +152,18 @@ export function sourceRef(v: unknown): RecordSourceRef {
   if (v.kind === 'table' || v.kind === 'query') return { kind: v.kind, name: lookupName(v.name) };
   if (v.kind === 'sql' && typeof v.sql === 'string' && v.sql.length <= MAX_SQL_CHARS) return { kind: 'sql', sql: v.sql };
   bad();
+}
+
+/** A domain function's call: the function, the three texts of its arguments (at most 4096 characters each), the locale; the data engine reads the texts and refuses what is not a column,
+ *  a literal, an operator or a library function. */
+const DOMAIN_NAMES = new Set(['DLookup', 'DCount', 'DSum', 'DAvg', 'DMin', 'DMax', 'DFirst', 'DLast', 'DStDev', 'DStDevP', 'DVar', 'DVarP']);
+export function domainRequest(v: unknown): DomainRequest {
+  if (!isObj(v) || typeof v.fn !== 'string' || !DOMAIN_NAMES.has(v.fn)) bad();
+  const text = (x: unknown): string => (typeof x === 'string' && x.length <= 4096 ? x : bad());
+  const r: DomainRequest = { fn: v.fn as string, expr: text(v.expr), domain: text(v.domain), criteria: v.criteria === null || v.criteria === undefined ? null : text(v.criteria) };
+  if (typeof v.locale === 'string' && v.locale.length <= 35) r.locale = v.locale;
+  if (v.params !== undefined) { if (!isObj(v.params) || !Object.values(v.params).every((x) => isCell(x) && (typeof x !== 'string' || x.length <= 4096))) bad(); r.params = v.params as DomainRequest['params']; }
+  return r;
 }
 
 /** F4 charts.data: a strict spec (the reader of documents is lenient, this boundary is not), at most 8 axis fields, 1 legend, 16 values
@@ -180,12 +216,24 @@ export function sourcePageRequest(v: unknown): SourcePageRequest {
   if (v.where !== undefined) r.where = typeof v.where === 'string' && v.where.length <= MAX_WHERE_CHARS ? v.where : bad();
   if (v.fresh !== undefined) r.fresh = typeof v.fresh === 'boolean' ? v.fresh : bad();
   if (v.count !== undefined) r.count = v.count === false ? false : bad();
+  if (v.byKey !== undefined) r.byKey = keyedRead(v.byKey);
+  if (v.multiKeys !== undefined) r.multiKeys = v.multiKeys === true ? true : bad();
+  if (v.multiJson !== undefined) r.multiJson = v.multiJson === true ? true : bad();
   if (v.rowids !== undefined) r.rowids = Array.isArray(v.rowids) && v.rowids.length <= 500 && v.rowids.every((x) => Number.isInteger(x)) ? v.rowids as RowRef[] : bad();
   if (v.aggregates !== undefined) {
     if (!Array.isArray(v.aggregates) || v.aggregates.length > MAX_FIELDS) bad();
     r.aggregates = Array.from(v.aggregates, (a) => (isObj(a) && (TOTAL_FNS as readonly unknown[]).includes(a.fn) ? { field: lookupName(a.field), fn: a.fn as TotalFn } : bad()));
   }
   return r;
+}
+
+const MAX_KEYS = 1000, MAX_KEY_FIELDS = 8;
+/** A read by key: 1 to MAX_KEY_FIELDS field names, at most MAX_KEYS keys of exactly that many text or number parts. */
+function keyedRead(v: unknown): KeyedRead {
+  if (!isObj(v) || !Array.isArray(v.fields) || v.fields.length < 1 || v.fields.length > MAX_KEY_FIELDS || !Array.isArray(v.keys) || v.keys.length > MAX_KEYS) bad();
+  const fields = Array.from(v.fields as unknown[], lookupName), n = fields.length;
+  const part = (x: unknown): SqlValue => (x === null || (typeof x === 'string' && x.length <= 4096) || (typeof x === 'number' && Number.isFinite(x)) ? x : bad());
+  return { fields, keys: Array.from(v.keys as unknown[], (k) => (Array.isArray(k) && k.length === n ? Array.from(k as unknown[], part) : bad())) };
 }
 
 export function pageRequest(v: unknown): PageRequest {
@@ -249,7 +297,14 @@ export function relationsLayout(v: unknown): RelationsLayout {
     if (!isObj(p) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) bad();
     tables[lookupName(k)] = { x: p.x as number, y: p.y as number };
   }
-  return { tables };
+  if (v.copies === undefined) return { tables };
+  if (!isObj(v.copies)) bad();
+  const copies: Record<string, string> = Object.create(null);
+  for (const [k, t] of Object.entries(v.copies)) {
+    if (typeof t !== 'string') bad();
+    copies[lookupName(k)] = lookupName(t);
+  }
+  return { tables, copies };
 }
 
 const BOOLEAN_STARTUP_KEYS = ['showNavPane', 'runMode', 'statusBar', 'documentTabs', 'overlappingWindows', 'specialKeys', 'compactOnClose', 'datasheetDesign', 'fullMenus', 'shortcutMenus', 'iconForForms', 'frontEnd', 'dataFile', 'fourDigitYear', 'checkTruncatedNumbers', 'filterListIndexed', 'filterListNonIndexed', 'trackNameAutoCorrect', 'performNameAutoCorrect', 'logNameAutoCorrect', 'zoomDisabled', 'layoutView', 'filterListOdbc'] as const;
@@ -421,12 +476,11 @@ export function boolOrNull(v: unknown): boolean | null {
   return v;
 }
 
-export const MAX_IMPORT_BYTES = 2 * 1024 ** 3;
 /**
  * File to import: only a path the main-side open dialog returned in this session (`chosen`), still an existing file.
- * A file over `maxBytes` (2 GiB) rejects as bc:fileTooLarge.
+ * Any size: a text file is read block by block (Excel and XML, read whole, have their own limit); a file over `maxBytes`, when given, rejects as bc:fileTooLarge.
  */
-export function importPath(v: unknown, chosen: ReadonlySet<string>, maxBytes = MAX_IMPORT_BYTES): string {
+export function importPath(v: unknown, chosen: ReadonlySet<string>, maxBytes = Infinity): string {
   if (typeof v !== 'string' || !chosen.has(v) || !isAbsolute(v)) bad();
   let size: number;
   try {
@@ -441,7 +495,7 @@ export function importPath(v: unknown, chosen: ReadonlySet<string>, maxBytes = M
 }
 /** A file to link (C1): as importPath (a path the link dialog returned, still an existing file), any size. The front-end itself
  *  is refused by the session (realpath), which answers `self`. */
-export const linkPath = (v: unknown, chosen: ReadonlySet<string>): string => importPath(v, chosen, Infinity);
+export const linkPath = (v: unknown, chosen: ReadonlySet<string>): string => importPath(v, chosen);
 /** An import report's text (E1): a string of at most 5,000,000 characters. */
 export const reportBody = (v: unknown): string => (typeof v === 'string' && v.length <= 5_000_000 ? v : bad());
 /** Where the exact structure comes from (E2): the file alone, Access, or an export folder; `dir` must be a folder `pickExport` returned. */
@@ -518,12 +572,33 @@ export function migrateRequest(v: unknown): MigrateRequest {
   if (typeof schema !== 'string' || schema.length < 1 || schema.length > 128) return bad();
   return { kind: k, params: serverParams(k, params), schema };
 }
+/** Export › ODBC Database: the migration wizard's request (kind, params, schema) with the new table's name (1 to 128 characters) and whether an existing one may be replaced. */
+export function serverExportRequest(v: unknown): ServerExportRequest {
+  if (v === null || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !['kind', 'params', 'schema', 'table', 'replace'].includes(k))) return bad();
+  const { table, replace, ...rest } = v as Record<string, unknown>;
+  if (typeof table !== 'string' || table.trim() === '' || table.length > 128 || (replace !== undefined && typeof replace !== 'boolean')) return bad();
+  return { ...migrateRequest(rest), table: table.trim(), ...(replace === true ? { replace: true } : {}) };
+}
 /** A server login's user name (C4 R10): 1 to 256 UTF-16 units. */
 export const loginUser = (v: unknown): string => (typeof v === 'string' && v.length >= 1 && v.length <= 256 ? v : bad());
 /** Link names (C1): `min` (1; 0 for the Access import, E5) to 1000 names that look up something that exists. */
 /** The tables of a file to link (0.9.1): 1 to 1000 pairs, the table's name in the file and the name it gets here. */
 export const linkPicks = (v: unknown): LinkPick[] =>
   (Array.isArray(v) && v.length >= 1 && v.length <= 1000 ? Array.from(v, (x) => (isObj(x) ? { remote: lookupName(x.remote), name: lookupName(x.name) } : bad())) : bad());
+/** What the copy window picked: the names of each kind (at most 1000 of each), whatever else is refused. */
+export function copySelection(v: unknown): CopySelection {
+  if (!isObj(v)) bad();
+  const keys = ['tables', 'queries', 'forms', 'reports', 'macros', 'modules'] as const;
+  const out = emptySelection();
+  for (const k of keys) out[k] = v[k] === undefined ? [] : nameList(v[k], 0);
+  if (Object.keys(v).some((k) => !(keys as readonly string[]).includes(k))) bad();
+  return out;
+}
+export function copyOptions(v: unknown): CopyOptions {
+  if (!isObj(v) || (v.queriesAs !== 'queries' && v.queriesAs !== 'tables')) bad();
+  return { relations: bool(v.relations), data: bool(v.data), queriesAs: v.queriesAs, groups: bool(v.groups) };
+}
+
 export const nameList = (v: unknown, min = 1): string[] => (Array.isArray(v) && v.length >= min && v.length <= 1000 ? Array.from(v, lookupName) : bad());
 export const importSpec = (v: unknown): ImportSpec => validSpec(v) ?? bad();
 export const importSpecOrNull = (v: unknown): ImportSpec | null => (v === null ? null : importSpec(v));
@@ -562,12 +637,17 @@ export function printRequest(v: unknown): PrintRequest {
   return { html: v.html, name: lookupName(v.name), landscape: v.landscape };
 }
 
-/** Opening/creating a base: BaseFileError → `bc:<code>`; anything else (ENOENT, EACCES…) is logged → `bc:cannotOpen`. */
-export function bcError(e: unknown): Error {
-  if (e instanceof BaseFileError) return new Error(`bc:${e.code}`);
+/** Opening/creating a base: BaseFileError → `bc:<code>`, with the file's path for the causes that name it (not found, in use, damaged, cannot be
+ *  opened); a disk error is told by its cause (the file is not there, another program holds it); anything else is logged → `bc:cannotOpen`. */
+export function bcError(e: unknown, path?: string): Error {
+  // a path too long for Windows is the cause of a file that « is not there » or « cannot be opened »
+  const named = (code: string, p: string | undefined) => { const c = (code === 'fileMissing' || code === 'cannotOpen') && pathTooLong(p) ? 'pathTooLong' : code; return new Error(p ? `bc:${c}|${p}` : `bc:${c}`); };
+  if (e instanceof BaseFileError) return ['fileMissing', 'fileInUse', 'fileDenied', 'damaged', 'cannotOpen'].includes(e.code) ? named(e.code, e.path ?? path) : new Error(`bc:${e.code}`);
   if (e instanceof Error && e.message.startsWith('bc:')) return new Error(e.message); // bc:busy, bc:dataFileInUse|… (C3)
+  const code = openFailureCode(e);
+  if (code) return named(code, path);
   console.error(e);
-  return new Error('bc:cannotOpen');
+  return named('cannotOpen', path);
 }
 
 /** An export's source (A6): a source ref and the datasheet's parameters, sort and filter, checked as a page request is. */
@@ -595,28 +675,70 @@ export function excelOutputPath(v: unknown): string {
   if (typeof v !== 'string' || v.length > 1024 || v.includes('\0') || !isAbsolute(v) || !/[^\\/]\.xlsx$/i.test(v)) bad();
   return v;
 }
+/** macros-01: the path a text export is written to with no dialog (ImportExportText): a string, absolute, a .csv, .txt, .tsv or .tab file. */
+export function textOutputPath(v: unknown): string {
+  if (typeof v !== 'string' || v.length > 1024 || v.includes('\0') || !isAbsolute(v) || !/[^\\/]\.(csv|txt|tsv|tab)$/i.test(v)) bad();
+  return v;
+}
+/** macros-01: the path of a file a macro reads with no dialog (the macro's import): a string, absolute, a text or workbook file. */
+export function importReadPath(v: unknown): string {
+  if (typeof v !== 'string' || v.length > 1024 || v.includes('\0') || !isAbsolute(v) || !/[^\\/]\.(csv|txt|tsv|tab|xlsx|xlsm)$/i.test(v)) bad();
+  return v;
+}
 /** The main-side guard rails on a path a macro or a script writes to with no dialog (the Excel export, an attachment saved by Python), in this
  *  order: content enabled; a local absolute path (no device path), at most 1024 characters, a path `ext` accepts; on Windows a file name with no `:` (stream), no device name (con, nul, com1...), no trailing dot or
  *  space; a network path is allowed (the content being enabled is the owner's decision); not a protected file (the open base). Returns the
  *  normalised path. The folder's existence is the caller's (it needs the disk). */
-export function checkWriteTarget(path: string, o: { content: ContentState | undefined; protectedPaths: (string | undefined)[]; platform: NodeJS.Platform; protectedFolders?: (string | undefined)[] }, ext: RegExp): string {
+/** « Show in folder » after an export: only a path this session exported AND that is a real file (an export to a server registers a `postgresql:<schema>.<table>`
+ *  text as its file, which no file manager may be given). */
+export const revealable = (p: unknown, exported: ReadonlySet<string>): p is string => typeof p === 'string' && exported.has(p) && isAbsolute(p) && existsSync(p);
+
+/** The real path of `p`, which may not exist yet: the real path of its deepest existing part (short 8.3 names, links and junctions resolved) with
+ *  the rest of the names after it. Only for the platform this process runs on (a test of another platform's paths compares text). */
+export function realTarget(p: string, platform: NodeJS.Platform, via: { realpath?: (p: string) => string; machine?: Machine } = {}): string {
+  if (platform !== process.platform) return p;
+  const pp = platform === 'win32' ? win32 : posix, rest: string[] = [], realpath = via.realpath ?? realpathSync.native;
+  let found = p;
+  for (let q = p; ; q = pp.dirname(q)) {
+    try { found = pp.join(realpath(q), ...rest.reverse()); break; } catch { /* not there yet */ }
+    if (pp.dirname(q) === q) break;
+    rest.push(pp.basename(q));
+  }
+  // a mapped drive (W:\) comes back as the share it maps (\STATION\Pro\...): a share of this computer is its folder, an administrative one is refused
+  const unc = platform === 'win32' ? uncPath(found) : null;
+  return unc === null ? found : localTarget(unc, via.machine ?? thisMachine()) ?? found;
+}
+/** Where a program or Office loads files from at its start, whatever the spelling of the path: the Startup folders of Windows (the user's and
+ *  everyone's), Excel's XLSTART, Word's STARTUP, the add-in and template folders (Normal.dotm), the Office start folders of a machine. */
+const START_FOLDER = /[\\/](?:start menu[\\/]programs[\\/]startup|microsoft[\\/](?:excel[\\/]xlstart|word[\\/]startup|addins|templates|outlook)|office\d*[\\/](?:xlstart|startup)|xlstart)(?:[\\/]|$)/i;
+/** The application's own place for approvals when a machine has one (ProgramData\BaseCraft). */
+const machineSettings = (env: NodeJS.ProcessEnv): string | undefined => (env.ProgramData ? join(env.ProgramData, 'BaseCraft') : undefined);
+
+/** The main-side guard rails on a path a macro or a script writes to with no dialog: see `checkWriteTarget`. */
+export function checkWriteTarget(path: string, o: { content: ContentState | undefined; protectedPaths: (string | undefined)[]; platform: NodeJS.Platform; protectedFolders?: (string | undefined)[]; env?: NodeJS.ProcessEnv; machine?: Machine; realpath?: (p: string) => string }, ext: RegExp): string {
   if (o.content !== 'enabled') throw new Error('bc:contentDisabled');
   const win = o.platform === 'win32', pp = win ? win32 : posix;
   if (typeof path !== 'string' || path.length > 1024 || !isLocalAbsolute(path, o.platform) || (win && /^[\\/](?![\\/])/.test(path)) || !ext.test(path)) throw new Error('bc:invalidArgument');
   const name = pp.basename(path);
   if (win && (name.includes(':') || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)$/i.test(name.split('.')[0].trim()) || /[. ]$/.test(name))) throw new Error('bc:invalidArgument');
-  const out = pp.normalize(path), key = (p: string) => (win || o.platform === 'darwin' ? pp.resolve(p).toLowerCase() : pp.resolve(p));
-  if (win && /^[\\/](?![\\/])/.test(out)) throw new Error('bc:invalidArgument');   // three backslashes normalise to a root-relative path
-  if (o.protectedPaths.some((p) => p && key(p) === key(out))) throw new Error('bc:invalidArgument');
-  // not where a program is started from: the Startup folders of Windows (the user's and everyone's), nor the application's own settings
-  const under = (f: string) => key(out).startsWith(`${key(f)}${pp.sep}`);
-  if ((win && /[\\/]start menu[\\/]programs[\\/]startup[\\/]/i.test(out)) || (o.protectedFolders ?? []).some((f) => f && under(f))) throw new Error('bc:invalidArgument');
+  const norm = pp.normalize(path), key = (p: string) => (win || o.platform === 'darwin' ? pp.resolve(p).toLowerCase() : pp.resolve(p));
+  if (win && /^[\\/](?![\\/])/.test(norm)) throw new Error('bc:invalidArgument');   // three backslashes normalise to a root-relative path
+  // a name of this very computer (\\127.0.0.1\C$\..., \\localhost\share\...) is judged as the local folder it is; an administrative share (C$) is refused for any server
+  const unc = win ? uncPath(norm) : null;
+  const out = unc === null ? norm : localTarget(unc, o.machine ?? thisMachine()) ?? norm;
+  // real paths, not the text: a short (8.3) name, a link or a junction leads to the same place (the target's deepest existing folder decides)
+  const via = { realpath: o.realpath, machine: o.machine }, real = realTarget(out, o.platform, via), realKey = (p: string) => key(realTarget(p, o.platform, via));
+  if (o.protectedPaths.some((p) => p && (key(p) === key(out) || realKey(p) === key(real)))) throw new Error('bc:invalidArgument');
+  // not where a program is started from (the Startup folders of Windows, the start folders of Office), nor the application's own settings and approvals
+  const under = (f: string) => key(out).startsWith(`${key(f)}${pp.sep}`) || key(real).startsWith(`${realKey(f)}${pp.sep}`);
+  const folders = [...(o.protectedFolders ?? []), machineSettings(o.env ?? process.env)];
+  if (START_FOLDER.test(out) || START_FOLDER.test(real) || folders.some((f) => f && under(f))) throw new Error('bc:invalidArgument');
   return out;
 }
 /** E6b (macro ExportWithFormatting): the same rules, the file ends in .xlsx (any case). */
 export const checkExcelTarget = (path: string, o: Parameters<typeof checkWriteTarget>[1]): string => checkWriteTarget(path, o, /[^\\/]\.xlsx$/i);
 export const exportSpec = (v: unknown): ExportTextSpec => validExportSpec(v) ?? bad();
-export const markupFormat = (v: unknown): 'xml' | 'html' => (v === 'xml' || v === 'html' ? v : bad());
+export const markupFormat = (v: unknown): MarkupFormat => (v === 'xml' || v === 'html' || v === 'rtf' || v === 'pdf' || v === 'dbf' || v === 'merge' ? v : bad());
 export const savedExport = (v: unknown): SavedExport => validSavedExport(v) ?? bad();
 export const savedImport = (v: unknown): SavedImport => validSavedImport(v) ?? bad();
 

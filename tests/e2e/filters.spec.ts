@@ -184,7 +184,7 @@ test('filter by selection on a Lookup field compares its stored value', async ()
     await clickCell(page, 1, 0);
     await page.getByTestId('cmd-filterSelection').click();
     await expect(page.getByTestId('filter-menu-equals')).toContainText('Dupont'); // the text shown…
-    await expect(page.getByTestId('filter-menu-contains')).toHaveCount(0); // a Number
+    await expect(page.getByTestId('filter-menu-contains')).toBeVisible(); // a Lookup field offers Contains, as its shortcut menu does: on the text shown (cell-menu.spec.ts)
     await page.getByTestId('filter-menu-notEquals').click();
     await expect(count(page)).toHaveText('1'); // …the value compared: Client <> 1
     await expect(cell(page, 1, 0)).toHaveText('Durand');

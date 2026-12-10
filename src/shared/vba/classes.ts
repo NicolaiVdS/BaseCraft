@@ -134,13 +134,29 @@ function findMember(key: string, name: string, c: Ctx): ClassMember | undefined 
   const list = key === c.name && c.kind === 'class' ? [...c.own.values()] : c.env.modules.get(key)?.members ?? []
   return list.find((x) => foldName(x.name) === foldName(name))
 }
+/** The `New T` types each variable is `Set` to in a procedure, found in one walk of its body (asked once per procedure: a search per use is quadratic in its length). */
+const newTypes = new WeakMap<object, Map<string, Set<string>>>()
+function newTypesOf(proc: NonNullable<Ctx['proc']>): Map<string, Set<string>> {
+  let m = newTypes.get(proc)
+  if (!m) {
+    m = new Map()
+    const found = m
+    walk(proc.body, (st: Stmt) => {
+      if (st.t === 'assign' && st.set && st.target.t === 'name' && st.value.t === 'new') {
+        const k = foldName(st.target.name)
+        let set = found.get(k)
+        if (!set) found.set(k, (set = new Set()))
+        set.add(foldName(st.value.type))
+      }
+    })
+    newTypes.set(proc, m)
+  }
+  return m
+}
 /** `Set v = New T` in the procedure: what an undeclared / Variant variable holds. */
 function inferNew(name: string, c: Ctx): Ref | null {
-  const types = new Set<string>()
-  if (c.proc) walk(c.proc.body, (st: Stmt) => {
-    if (st.t === 'assign' && st.set && st.target.t === 'name' && foldName(st.target.name) === foldName(name) && st.value.t === 'new') types.add(foldName(st.value.type))
-  })
-  return types.size === 1 ? asRef([...types][0], c) : null // several different `New T`: the variable holds none of them for certain
+  const types = c.proc ? newTypesOf(c.proc).get(foldName(name)) : undefined
+  return types?.size === 1 ? asRef([...types][0], c) : null // several different `New T`: the variable holds none of them for certain
 }
 
 /** The class instance or Collection `e` designates, or null (unknown). `e` null = the object of the innermost With. */

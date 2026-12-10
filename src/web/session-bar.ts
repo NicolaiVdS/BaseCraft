@@ -1,7 +1,7 @@
 // A small fixed bar over the page: who is signed in and a Sign out button (G2). Outside React, so the desktop renderer stays as it is.
 const OUT: Record<string, string> = { en: 'Sign out', fr: 'Se déconnecter', de: 'Abmelden', es: 'Cerrar sesión', it: 'Esci', pt: 'Terminar sessão', nl: 'Afmelden', pl: 'Wyloguj', ja: 'サインアウト', ko: '로그아웃', zh: '退出' };
 
-const STOPPING: Record<string, string> = { en: 'The server is stopping: save your work.', fr: "Le serveur va s'arrêter : enregistrez votre travail.", de: 'Der Server wird beendet: Speichern Sie Ihre Arbeit.', es: 'El servidor se va a detener: guarde su trabajo.', it: 'Il server si sta arrestando: salvate il lavoro.', pt: 'O servidor vai parar: salve o seu trabalho.', nl: 'De server stopt: sla uw werk op.', pl: 'Serwer się zatrzymuje: zapisz pracę.', ja: 'サーバーを停止します。作業を保存してください。', ko: '서버가 곧 중지됩니다. 작업을 저장하세요.', zh: '服务器即将停止，请保存您的工作。' };
+const STOPPING: Record<string, string> = { en: 'The server is stopping: save your work.', fr: "Le serveur va s’arrêter : enregistrez votre travail.", de: 'Der Server wird beendet: Speichern Sie Ihre Arbeit.', es: 'El servidor se va a detener: guarde su trabajo.', it: 'Il server si sta arrestando: salvate il lavoro.', pt: 'O servidor vai parar: salve o seu trabalho.', nl: 'De server stopt: sla uw werk op.', pl: 'Serwer się zatrzymuje: zapisz pracę.', ja: 'サーバーを停止します。作業を保存してください。', ko: '서버가 곧 중지됩니다. 작업을 저장하세요.', zh: '服务器即将停止，请保存您的工作。' };
 /** G8: the desktop that serves this base is stopping (push `serverStopping`): a banner, the page stays. */
 export function showStopping(doc: Document = document): void {
   if (doc.querySelector('[data-testid="web-stopping"]')) return;

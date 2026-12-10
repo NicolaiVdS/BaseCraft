@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 // A link the user makes THEMSELVES to a file on another computer is their own write: the content they had enabled stays enabled (this session and the
 // next opening), and a base with no content before is not asked either. Needs a shared folder of this PC that the test may write in: BASECRAFT_TEST_SHARE=\\localhost\<share> (Windows).
 import { test, expect, type Page } from '@playwright/test';
@@ -22,7 +23,7 @@ test.afterAll(() => { rmSync(SHARE, { recursive: true, force: true }); });
 
 async function linkCsv(page: Page) {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importText').click();
+  await clickDataSource(page, 'cmd-importText');
   await expect(page.getByTestId('import-wizard')).toBeVisible();
   await page.getByTestId('import-dest-link').check();
   await page.getByTestId('import-browse').click();

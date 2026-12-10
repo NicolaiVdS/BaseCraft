@@ -4,11 +4,12 @@
 // base's file, whose schema holds no bc_* function (any SQLite tool reads it), and each connection has its own.
 import type { DatabaseSync } from 'node:sqlite';
 import { quoteIdent } from '../../shared/field-types';
+import { attachedStamp } from './attach';
 
 /** Reserved (isReservedName): a temp table hides a main one of its name, and no user table takes this one. */
 const PREFIX = 'bcx_key_';
 /** The temp key table of `field` of `table`. Its name says what it holds: authorizedPrepare builds it from the statement alone. */
-export const textKeyTable = (table: string, field: string): string => `${PREFIX}${JSON.stringify([table, field])}`;
+export const textKeyTable = (table: string, field: string, schema?: string): string => `${PREFIX}${JSON.stringify(schema === undefined ? [table, field] : [table, field, schema])}`;
 
 /** A key table as compile.ts names it (quoteIdent); a lone `"` followed by a letter never sits inside another quoted name. */
 const REF = /temp\."(bcx_key_(?:[^"]|"")*)"/g;
@@ -24,7 +25,7 @@ const one = (db: DatabaseSync, sql: string): number => Number(Object.values(db.p
  * ponytail: any write (a union's temp snapshot too) makes every key table be built again at its next use (about 125 ms a
  * field for 170,000 rows); a stamp per table, or temp triggers that keep the keys, if that ever shows.
  */
-export function ensureTextKeys(db: DatabaseSync, sql: string, isTable: (name: string) => boolean): Set<string> {
+export function ensureTextKeys(db: DatabaseSync, sql: string, isTable: (name: string, schema?: string) => boolean): Set<string> {
   const names = new Set<string>();
   for (const m of sql.matchAll(REF)) names.add(m[1]!.replace(/""/g, '"'));
   if (!names.size) return names;
@@ -36,16 +37,18 @@ export function ensureTextKeys(db: DatabaseSync, sql: string, isTable: (name: st
     db.exec('CREATE TEMP TABLE IF NOT EXISTS bcx_keys (name TEXT PRIMARY KEY, stamp TEXT NOT NULL)');
     const known = db.prepare('SELECT stamp FROM temp.bcx_keys WHERE name = ?');
     for (const name of names) {
-      if ((known.get(name) as { stamp: string } | undefined)?.stamp === stamp) continue;
       let pair: unknown;
       try { pair = JSON.parse(name.slice(PREFIX.length)); } catch { throw new Error('bc:invalidQuery'); }
-      const [table, field] = Array.isArray(pair) ? (pair as unknown[]) : [];
-      if (typeof table !== 'string' || typeof field !== 'string' || !isTable(table)) throw new Error('bc:invalidQuery');
+      const [table, field, schema] = Array.isArray(pair) ? (pair as unknown[]) : [];
+      if (typeof table !== 'string' || typeof field !== 'string' || (schema !== undefined && typeof schema !== 'string') || !isTable(table, schema as string | undefined)) throw new Error('bc:invalidQuery');
+      // a table of another source attached to this connection (a query over several sources): its own version stamps its key table
+      const mine = schema === undefined ? stamp : attachedStamp(db, schema);
+      if ((known.get(name) as { stamp: string } | undefined)?.stamp === mine) continue;
       const t = `temp.${quoteIdent(name)}`;
       db.exec(`DROP TABLE IF EXISTS ${t}; CREATE TABLE ${t} (rid INTEGER PRIMARY KEY, k)`);
-      db.exec(`INSERT INTO ${t} SELECT rowid, bc_gkey(${quoteIdent(field)}) FROM main.${quoteIdent(table)}`);
+      db.exec(`INSERT INTO ${t} SELECT rowid, bc_gkey(${quoteIdent(field)}) FROM ${quoteIdent(schema ?? 'main')}.${quoteIdent(table)}`);
       db.exec(`CREATE INDEX temp.${quoteIdent(`${name}.k`)} ON ${quoteIdent(name)} (k)`);
-      db.prepare('INSERT OR REPLACE INTO temp.bcx_keys (name, stamp) VALUES (?, ?)').run(name, stamp);
+      db.prepare('INSERT OR REPLACE INTO temp.bcx_keys (name, stamp) VALUES (?, ?)').run(name, mine);
     }
   } finally {
     own.set(db, (own.get(db) ?? 0) + one(db, 'SELECT total_changes()') - before);

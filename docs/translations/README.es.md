@@ -28,7 +28,7 @@ Windows · macOS · Linux</p>
 
 BaseCraft recupera la forma de construir pequeñas aplicaciones de datos al estilo Access (tablas, consultas, formularios, informes, macros y código) con una interfaz moderna y sin depender de Windows. Todo lo que contiene una base de datos vive en **un único archivo**, que es una base de datos SQLite normal que cualquier herramienta SQLite puede seguir abriendo.
 
-> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.9.2, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
+> **Estado: desarrollo temprano.** Las etapas A a F están completas en la versión preliminar 0.9.3, con la importación de Access incluida. Se esperan cambios incompatibles antes de la 1.0.
 
 ## Capturas de pantalla
 
@@ -65,15 +65,16 @@ El objetivo: que un buen usuario de Excel, sin escribir código, construya en un
 - Hoja de datos: entrada, ordenación, filtros, Buscar, eliminación, guardado por fila
 - Propiedades de campo: Formato, Valor predeterminado, Regla de validación y Texto de validación, Máscara de entrada, campos de búsqueda
 - Ventana Relaciones con integridad referencial y cascadas; Generador de expresiones
-- Motor de expresiones con la semántica de Access (analizador, evaluador, generador SQLite)
+- Motor de expresiones con la semántica de Access (analizador, evaluador, generador SQLite, funciones de dominio DLookup, DCount, DSum…)
 - Consultas: cuadrícula QBE y vista SQL, consultas de selección, de agrupación, con parámetros y de acción
 - Formularios: vista Diseño, Hoja de propiedades, controles, Formulario simple, Formularios continuos, Hoja de datos, subformularios maestro/detalle, AutoFormulario
-- Informes: diseñador de bandas, agrupación y totales, Vista previa de impresión, exportación a PDF e impresión, AutoInforme
-- Importación: archivos de texto (delimitados y de ancho fijo) y Excel; exportación: archivos de texto y Excel; Cortar, Copiar y Pegar objetos
+- Informes: diseñador de bandas, agrupación y totales, Vista previa de impresión, exportación a PDF e impresión, AutoInforme; nombres de controles en expresiones, Suma continua, Ocultar duplicados, Filtro, Ordenar por, reglas del encabezado y pie de página y los eventos Al paginar, Al retroceder y Al producirse un error como en Access (véase [Reports](../reports.md))
+- Importación: archivos de texto (delimitados y de ancho fijo) y Excel; exportación: archivos de texto, Excel, XML, PDF, RTF de Word, HTML, dBASE, Combinar correspondencia con Word, base de datos ODBC y un objeto a Access; Importaciones guardadas y Exportaciones guardadas; Cortar, Copiar y Pegar objetos
 - Tablas vinculadas: vincula las tablas de otro archivo BaseCraft o de un archivo SQLite, Administrador de tablas vinculadas
 - Archivos de texto vinculados (CSV, delimitados, de ancho fijo) y hojas de Excel (`.xlsx`): de solo lectura, se actualizan cuando cambia el archivo (véase [docs/linked-files.md](../linked-files.md))
 - Exportación a Access: Archivo › Guardar como › Base de datos de Access (`.accdb`) escribe las tablas, los datos, las relaciones, las consultas, los formularios, los informes, las macros y el código VBA. Requiere Windows con Microsoft Access; los demás sistemas escriben una carpeta que se termina allí
 - En un navegador web (experimental): formularios e informes usados desde Chrome o Edge, servidos por su propio PC o por un servidor con Docker o Node.js (véase [docs/web.md](../web.md))
+- Línea de comandos: `basecraft-cli` crea y modifica bases a partir de un script JSON, para scripts y agentes de IA (véase [docs/command-line.md](../command-line.md), en inglés)
 - Guardar como, Compactar y reparar; asociación de archivos `.basecraft`
 - Cinta de opciones, panel de navegación, pestañas, temas claro y oscuro
 - Archivo › Opciones: ajustes del equipo (confirmaciones, bases de datos recientes, última base de datos al iniciar, carpeta predeterminada) y opciones de la base de datos (menús, menús contextuales, teclas especiales, barra de estado, pestañas, compactar al cerrar), además de las teclas Entrar y de dirección, las líneas de cuadrícula, el ancho y la fuente de las hojas de datos, los años de cuatro dígitos y los valores predeterminados de Buscar, los valores predeterminados de los diseñadores de objetos (tipo y tamaño de los campos nuevos, AutoIndex, AutoJoin, fuentes de los diseñadores, comportamiento de selección) y los márgenes de impresión predeterminados, la corrección automática de nombres (seguimiento, aplicación y registro de los cambios de nombre) y las opciones de actualización de propiedades
@@ -117,7 +118,7 @@ El modo runtime impide los cambios de diseño; no protege los datos. Un archivo 
 
 ### Macros, consultas de acción y carpetas de confianza
 
-Las macros y consultas de acción de una base que abres están desactivadas hasta que hagas clic en **Habilitar contenido** (« Activer le contenu ») en la barra de seguridad, o hasta que el archivo esté en una carpeta que un administrador haya marcado como de confianza. Las bases creadas antes de la 0.3 que ya contienen consultas de acción guardadas preguntan una vez.
+Las consultas de acción, Python y las acciones de macro que escriben o salen de la base (SetValue, RunSQL, RunCode, SetWarnings, Echo, importaciones y exportaciones, correo, impresión, apertura de un módulo y copiar, eliminar, cambiar de nombre o guardar objetos) de una base que abres están bloqueadas hasta que hagas clic en **Habilitar contenido** (« Activer le contenu ») en la barra de seguridad, o hasta que el archivo esté en una carpeta que un administrador haya aprobado. Como en Access, una macro que solo usa acciones seguras (abrir un formulario o informe, cuadro de mensaje, filtros, variables temporales…) se ejecuta de inmediato, AutoExec incluida. Las bases creadas antes de la 0.3 que ya contienen consultas de acción guardadas preguntan una vez.
 
 Los administradores enumeran las carpetas de confianza en un archivo de sistema que BaseCraft solo lee:
 
@@ -130,6 +131,10 @@ Los administradores enumeran las carpetas de confianza en un archivo de sistema 
 ```
 
 Crea la carpeta que contiene este archivo con permiso de escritura solo para administradores; de lo contrario, cualquier usuario podría marcar como de confianza sus propias carpetas.
+
+### Aviso de nueva versión
+
+BaseCraft nunca se conecta a la red por sí solo. En el primer inicio pregunta una vez, sin compromiso, si desea que se le avise cuando haya una nueva versión. La respuesta es No hasta que diga Sí; puede cambiarla en Archivo › Opciones › General › Nuevas versiones, donde también está **Comprobar ahora**. Cuando está activado, BaseCraft pide a GitHub la lista pública de versiones de este repositorio (`api.github.com/repos/gdsolutions-dev/BaseCraft/releases`), como máximo una vez al día, desde su proceso principal: sin cookie, sin identificador, con un `User-Agent` genérico, 10 segundos y 1 MB como máximo. No se envía nada sobre usted ni sobre sus bases de datos; GitHub ve su dirección IP, como en cualquier página web. Un fallo es silencioso. Si existe una versión más reciente, una barra discreta lo indica, con **Novedades** (abre la página de esa versión en su navegador), **Más tarde** y **Omitir esta versión**. BaseCraft no descarga ni instala nada. Una versión cuyas notas contienen la marca `<!-- basecraft:important -->` (pérdida de datos o seguridad) recibe una barra más visible que no se puede omitir de forma definitiva. Las bases de runtime (`.basecraftr`), la línea de comandos, el servidor web y los navegadores nunca comprueban. Un administrador desactiva el aviso para todos con `"updateCheck": false` en el archivo de carpetas de confianza indicado arriba.
 
 ## Compilar desde el código fuente
 

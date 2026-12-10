@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { buildExportPlan } from './access-plan';
+import { setDataMacros } from '../db/schema';
 import { addDocuments, makeFixture } from './fixture';
 
 describe('export plan: forms, reports, macros and modules', () => {
@@ -58,6 +59,33 @@ describe('export plan: hostile names, risky expressions, unreadable objects', ()
       expect(report).toContainEqual({ code: 'expressionRisky', object: 'Risky', part: 'Shell' });
       expect(report).toContainEqual({ code: 'reportNotExported', object: 'NoKey', reason: 'unreadable' });
       expect(report.filter((l) => l.code === 'expressionRisky' && l.object === 'Quoted')).toEqual([]);
+    } finally { f.close(); }
+  });
+});
+
+describe('export plan: data macros, event by event', () => {
+  it('one refused event is named in the report, the good events of the same table go out', () => {
+    const f = makeFixture();
+    try {
+      const act = (action: string, args: Record<string, string> = {}, items?: unknown[]) => ({ k: 'action' as const, action, args, ...(items && { items }) });
+      const def = (...items: unknown[]) => ({ formatVersion: '1.0', items }) as never;
+      setDataMacros(f.db, 'Orders', { events: {
+        beforeChange: def(act('RaiseError', { ErrorNumber: '7', ErrorDescription: 'no' })),
+        afterInsert: def(act('SetField', { Name: 'Qty', Value: '1' })),   // SetField outside Edit / Create: Access refuses it
+        afterDelete: def(act('LogEvent', { Description: 'gone' })),
+      } });
+      const dir = fs.mkdtempSync(join(f.dir, 'dm-'));
+      const { plan, report } = buildExportPlan(f.db, dir, 'x.basecraft');
+      expect(report).toContainEqual({ code: 'dataMacrosExported', object: 'Orders' });
+      const refused = report.filter((l) => l.code === 'dataMacrosNotExported');
+      expect(refused).toHaveLength(1);
+      expect(refused[0]).toMatchObject({ object: 'Orders', reason: 'dm_setFieldPlace' });
+      expect(refused[0]!.part).toContain('AfterInsert');
+      const file = plan.dataMacros!.find((d) => d.name === 'Orders')!.file;
+      const xml = fs.readFileSync(join(dir, file)).subarray(2).toString('utf16le');
+      expect(xml).toContain('Event="BeforeChange"');
+      expect(xml).toContain('Event="AfterDelete"');
+      expect(xml).not.toContain('Event="AfterInsert"');
     } finally { f.close(); }
   });
 });

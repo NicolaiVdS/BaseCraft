@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,8 +24,7 @@ test('External Data › Import › PostgreSQL copies a server table into a local
     const { app, page } = await launchApp({ args: [front], env: ENV });
     try {
       await page.getByTestId('ribbon-tab-externalData').click();
-      await expect(page.getByTestId('cmd-importPostgreSql')).toHaveText(fr.ribbon.cmd.importPostgreSql);
-      await page.getByTestId('cmd-importPostgreSql').click();
+      await clickDataSource(page, 'cmd-importPostgreSql');
       await expect(title(page)).toHaveText(fr.import.server.title);
       await page.getByTestId('srv-host').fill(params.host);
       await page.getByTestId('srv-port').fill(String(params.port));

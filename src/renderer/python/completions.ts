@@ -33,7 +33,7 @@ export function basecraftCompletions(before: string, cat: CompletionCatalog): Co
     const r = members('me', ME)
     return r && { ...r, options: [...r.options, ...opts(FORM_PROPS, 'property')] }
   }
-  return members('docmd', DOCMD_NAMES) ?? members('db', ['open_recordset', 'execute']) ?? members('tempvars', ['keys', 'items', 'clear'])
+  return members('docmd', DOCMD_NAMES) ?? members('db', ['open_recordset', 'execute', 'query_def', 'begin_trans', 'commit_trans', 'rollback', 'transaction', 'records_affected']) ?? members('tempvars', ['keys', 'items', 'clear'])
     ?? members('app', ['current_project', 'quit'], 'property') ?? members('event', ['new_data', 'response', 'status', 'key_code', 'shift'], 'property') ?? meMembers()
 }
 

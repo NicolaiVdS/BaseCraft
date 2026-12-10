@@ -401,28 +401,15 @@ Now, Date, Time = now, date, time
 
 # ---- domain aggregates ----
 
-def _domain(fn, expr, domain, criteria):
-    sql = f'SELECT {fn}({expr}) FROM {domain}' if fn else f'SELECT {expr} FROM {domain}'
-    if criteria:
-        sql += f' WHERE {criteria}'
-    from .data import db
-    rs = db.open_recordset(sql)
-    try:
-        for row in rs:
-            return row[rs.fields[0]]
-        return None
-    finally:
-        rs.close()  # the host keeps 64 handles: a loop of lookups must not evict the caller's recordset
-
-
-def DLookup(expr, domain, criteria=None): return _domain(None, expr, domain, criteria)
-def DCount(expr, domain, criteria=None): return _domain('Count', expr, domain, criteria) or 0
-def DSum(expr, domain, criteria=None): return _domain('Sum', expr, domain, criteria)
-def DMax(expr, domain, criteria=None): return _domain('Max', expr, domain, criteria)
-def DMin(expr, domain, criteria=None): return _domain('Min', expr, domain, criteria)
-def DAvg(expr, domain, criteria=None): return _domain('Avg', expr, domain, criteria)
-def DFirst(expr, domain, criteria=None): return _domain('First', expr, domain, criteria)
-def DLast(expr, domain, criteria=None): return _domain('Last', expr, domain, criteria)
+# The host runs them as the expression engine does (one implementation: a control's DLookup and this one are the same call).
+def DLookup(expr, domain, criteria=MISSING): return _host('DLookup', [expr, domain, criteria])
+def DCount(expr, domain, criteria=MISSING): return _host('DCount', [expr, domain, criteria])
+def DSum(expr, domain, criteria=MISSING): return _host('DSum', [expr, domain, criteria])
+def DMax(expr, domain, criteria=MISSING): return _host('DMax', [expr, domain, criteria])
+def DMin(expr, domain, criteria=MISSING): return _host('DMin', [expr, domain, criteria])
+def DAvg(expr, domain, criteria=MISSING): return _host('DAvg', [expr, domain, criteria])
+def DFirst(expr, domain, criteria=MISSING): return _host('DFirst', [expr, domain, criteria])
+def DLast(expr, domain, criteria=MISSING): return _host('DLast', [expr, domain, criteria])
 
 
 # ---- Collection ----
@@ -558,9 +545,13 @@ def Chr(code):
 
 # ---- the expression library's other built-ins (kept equal to FUNCTION_TABLE in src/shared/expr/catalog.ts by vba.test.ts) ----
 
-_LIBRARY = ('IIf Nz IsNull IsNumeric IsDate Len Left Right Mid Trim LTrim RTrim UCase LCase InStr Replace Space String StrComp Format '
-            'Round Int Fix Abs Sgn Sqr Val CStr Str CInt CLng CDbl CCur CDate CBool Date Time Now Year Month Day Hour Minute Second '
-            'Weekday DateAdd DateDiff DatePart DateSerial TimeSerial Sum Avg Count Min Max First Last StDev StDevP Var VarP').split()
+_LIBRARY = ('IIf Nz IsNull IsNumeric IsDate IsEmpty IsError IsMissing IsObject Switch Choose Len Left Right Mid Trim LTrim RTrim '
+            'UCase LCase InStr Replace Space String StrComp Format InStrRev StrReverse StrConv Chr ChrW Asc AscB AscW Hex Oct LenB '
+            'Partition FormatNumber FormatCurrency FormatPercent FormatDateTime Round Int Fix Abs Sgn Sqr Exp Log Sin Cos Tan Atn '
+            'Rnd Val CStr Str CInt CLng CDbl CCur CDate CBool CSng CByte CVar TypeName RGB QBColor VarType Date Time Now Year '
+            'Month Day Hour Minute Second Weekday DateAdd DateDiff DatePart DateValue TimeValue Timer MonthName WeekdayName '
+            'DateSerial TimeSerial Pmt IPmt PPmt NPer Rate FV PV SLN SYD DDB Sum Avg Count Min Max First Last StDev StDevP Var '
+            'VarP DLookup DCount DSum DAvg DMin DMax DFirst DLast DStDev DStDevP DVar DVarP').split()
 _BY_FOLD = {n.casefold(): n for n in _LIBRARY}
 
 

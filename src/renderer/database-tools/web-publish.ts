@@ -12,6 +12,7 @@ export interface WebWorld extends DepWorld { modules: { name: string; source: st
 export interface WebIssue { level: 'error' | 'warning'; code: string; object: DepRef | { kind: 'module'; name: string }; detail: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const find = (world: WebWorld, r: DepRef): DepObject | undefined => world.objects.find((o) => o.kind === r.kind && sameName(o.name, r.name));
 const same = (a: DepRef, b: DepRef) => a.kind === b.kind && sameName(a.name, b.name);
 
@@ -115,9 +116,13 @@ export function readiness(world: WebWorld, app: WebApp, serve = false): WebIssue
         const q = find(world, { kind: 'query', name: e.name });
         if (q && passThroughOf(q.definition) !== null) add('warning', 'actionPassThrough', q);
         else if (q) {
+          // the right the query uses is the one that counts (a delete query needs Delete); the table's column lists never limit it
+          const verb = /^\s*(insert|update|delete)\b/i.exec(str(isObj(q.definition) ? q.definition.sql : ''))?.[1]?.toLowerCase() as 'insert' | 'update' | 'delete' | undefined;
+          let wider = false;
           for (const t of tablesOfQuery(world, q)) {
             const te = app.tables.find((x) => sameName(x.name, t));
-            if (widerThan((e as WebQuery).roles, te ? [...te.insert, ...te.update, ...te.delete] : [])) { add('warning', 'actionRoles', q, t); break; }
+            if (!wider && widerThan((e as WebQuery).roles, te ? (verb ? te[verb] : [...te.insert, ...te.update, ...te.delete]) : [])) { add('warning', 'actionRoles', q, t); wider = true; }
+            if (te && (te.writeColumns || te.insertColumns || te.updateColumns)) add('warning', 'actionColumns', q, t);
           }
         }
       }

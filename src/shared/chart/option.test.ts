@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME } from '../design/theme';
-import { chartFormatIssue, chartFrame, chartOption, cumulativeShares, chartTooltip, readChartFormat, sampleFor, SAMPLE_ROWS, waterfallSteps, type ChartFormat } from './option';
+import { chartFormatIssue, chartFrame, chartHintKey, chartOption, cumulativeShares, chartTooltip, readChartFormat, sampleFor, SAMPLE_ROWS, waterfallSteps, type ChartFormat } from './option';
 import { cloudLayout } from './cloud';
 import { chartPalette } from './palette';
 import type { ChartColumn, ChartData } from './query';
@@ -20,6 +20,9 @@ const plain = (rows: ChartData['rows']): ChartData => ({ columns: [cat, val], ro
 const legended = (rows: ChartData['rows']): ChartData => ({ columns: [cat, leg, val], rows, truncated: false });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const opt = (s: ChartSpec, d: ChartData | null, f = fmt()): any => chartOption(s, d, f, pal, size);
+/** Pas de fonction dans l'option, hors celles des formatages (`formatter`, `valueFormatter`, `renderItem`) : le reste est de la donnée pure. */
+const formattersOnly = (o: unknown, k = ''): boolean => (typeof o === 'function' ? ['formatter', 'valueFormatter', 'renderItem'].includes(k)
+  : o !== null && typeof o === 'object' ? Object.entries(o).every(([key, v]) => formattersOnly(v, key)) : true);
 const golden = (name: string) => fileURLToPath(new URL(`./fixtures/${name}.svg`, import.meta.url));
 
 describe('chartOption', () => {
@@ -302,12 +305,17 @@ describe('anneau, arc et entonnoir (F5)', () => {
     const o = opt(spec('doughnut'), rows);
     expect(o.series).toHaveLength(1);
     expect(o.series[0]).toMatchObject({ type: 'pie', data: [{ name: 'A', value: 3 }, { name: 'B', value: 5 }] });
-    expect(o.series[0].radius).toEqual(['38.5%', '70%']);
-    expect(opt(spec('doughnut'), rows, fmt({ holeSize: 70 })).series[0].radius[0]).toBe('49%');
+    // taille connue : des pixels (la place des étiquettes est retranchée) ; inconnue : des pourcentages
+    expect(o.series[0].radius.map(Number).every((r: number) => r > 0)).toBe(true);
+    expect(o.series[0].radius[0]).toBeLessThan(o.series[0].radius[1]);
+    const u = (f: ChartFormat) => chartOption(spec('doughnut'), rows, f, pal, { width: 0, height: 0 }) as any;
+    expect(u(fmt()).series[0].radius).toEqual(['31.9%', '58%']);
+    expect(u(fmt({ holeSize: 70 })).series[0].radius[0]).toBe('40.6%');
   });
   it('arc : demi-anneau de 9 h à 3 h par le haut, centre bas, aucun texte au centre', () => {
     const o = opt(spec('arc'), rows);
-    expect(o.series[0]).toMatchObject({ type: 'pie', startAngle: 180, endAngle: 0, clockwise: true, center: ['50%', '80%'], radius: ['55%', '100%'] });
+    expect(o.series[0]).toMatchObject({ type: 'pie', startAngle: 180, endAngle: 0, clockwise: true, center: ['50%', '82%'] });
+    expect((chartOption(spec('arc'), rows, fmt(), pal, { width: 0, height: 0 }) as any).series[0].radius).toEqual(['39.6%', '72%']);
     expect(o.graphic).toBeUndefined();
   });
   it('arc : géométrie du SVG, première part à gauche et toutes au-dessus de la ligne du centre', () => {
@@ -343,9 +351,9 @@ describe('anneau, arc et entonnoir (F5)', () => {
   it.each(kinds)('%s : sans légende (hasLegend faux), JSON sans fonction ni undefined, info-bulle par élément', (t) => {
     const o = opt(spec(t), rows);
     expect(o.legend).toBeUndefined();
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
+    expect(formattersOnly(o)).toBe(true);
     expect(opt(spec(t), rows, fmt({ hasLegend: true })).legend.show).toBe(true);
-    expect(chartTooltip(spec(t), o)).toEqual({ trigger: 'item' });
+    expect(chartTooltip(spec(t), o)).toMatchObject({ trigger: 'item' });
   });
   it('info-bulle par élément aussi pour nuage de points, bulles et boîte, par axe pour les colonnes', () => {
     for (const t of ['scatter', 'bubble', 'boxWhisker'] as const) expect(chartTooltip(spec(t), {})).toEqual({ trigger: 'item' });
@@ -386,7 +394,7 @@ describe('mise en forme complète (T15)', () => {
   it('unités : les étiquettes sont divisées (1, 2 et non 1000)', () => {
     const f = o2({ AxisUnits: 'thousands' }).yAxis.axisLabel.formatter;
     expect([f(1000), f(2000), f(2500)]).toEqual(['1', '2', '2.5']);
-    expect(o2({}).yAxis.axisLabel.formatter).toBeUndefined();
+    expect(o2({}).yAxis.axisLabel.formatter(1000)).toBe('1,000');   // sans unité : groupé selon la région (ici en-US)
   });
   it("unités : sur barres, elles s'appliquent à l'axe horizontal", () => {
     const f = o2({ AxisUnits: 'thousands' }, spec('barClustered')).xAxis.axisLabel.formatter;
@@ -398,7 +406,7 @@ describe('mise en forme complète (T15)', () => {
     const o = o2({ AxisSecTitle: 'Taux', AxisSecRange: 'manual', AxisSecMin: 0, AxisSecMax: 20000, AxisSecUnits: 'thousands', AxisSecFontSize: 12, AxisSecFontColor: '#ff0000' }, combo, d);
     const [y1, y2] = o.yAxis;
     expect(y2).toMatchObject({ name: 'Taux', min: 0, max: 20000, axisLabel: { fontSize: 12 } });
-    expect([y2.axisLabel.formatter(5000), y1.min, y1.max, y1.axisLabel.formatter, y1.axisLabel.fontSize]).toEqual(['5', undefined, undefined, undefined, 10]);
+    expect([y2.axisLabel.formatter(5000), y1.min, y1.max, y1.axisLabel.formatter(5000), y1.axisLabel.fontSize]).toEqual(['5', undefined, undefined, '5,000', 10]);
     expect(rf({ AxisSecRange: 'manual', AxisSecMin: 'x', AxisSecMax: 5, AxisSecUnits: 'lots' }).axis2).toMatchObject({ min: null, max: 5, units: 'none' });
     expect(o2({ AxisSecRange: 'manual', AxisSecMax: 5, AxisSecUnits: 'thousands' }).yAxis.max).toBeUndefined();
   });
@@ -406,7 +414,7 @@ describe('mise en forme complète (T15)', () => {
     const f = (fm: string) => o2({ AxisFormat: fm }).yAxis.axisLabel.formatter;
     expect(f('0.00')(2)).toBe('2.00');
     expect(f('#,##0 €')(1234567)).toBe('1,234,567 €');
-    expect(o2({ AxisFormat: 'texte' }).yAxis.axisLabel.formatter).toBeUndefined();
+    expect(o2({ AxisFormat: 'texte' }).yAxis.axisLabel.formatter(1500)).toBe('1,500');   // un format sans emplacement de chiffre n'en est pas un
   });
   it("couleurs : une valeur qui n'est pas une ColorValue retombe sur le défaut", () => {
     const o = o2({ AxisFontColor: 'rouge', AxisXFontColor: '#ff0000', LegendFontColor: 42 });
@@ -527,19 +535,21 @@ describe('nuage de points et bulles (F5)', () => {
     expect(o.yAxis).toMatchObject({ min: 0, max: 50 });
     expect(o.xAxis.min).toBeUndefined();
     expect(o.xAxis.max).toBeUndefined();
-    expect(o.xAxis.axisLabel.formatter).toBeUndefined();
+    expect(o.xAxis.axisLabel.formatter(1500)).toBe('1,500');   // ni format ni unités sur l'axe X
     expect(o.xAxis.axisLabel.fontSize).toBe(13);
     expect(o.yAxis.axisLabel.formatter).toBeTypeOf('function');
   });
   it('étiquettes : chaîne `{@[1]}` (valeur Y), sinon aucune', () => {
     const lab = spec('scatter', { axis: ['Qte'], series: [{ field: 'Montant', dataLabels: true }] });
-    expect(opt(lab, xy([[1, 10]])).series[0].label).toMatchObject({ show: true, formatter: '{@[1]}' });
+    const label = opt(lab, xy([[1, 10]])).series[0].label;
+    expect(label).toMatchObject({ show: true });
+    expect(label.formatter({ value: [1, 10.5] })).toBe('10.5');   // la valeur Y, formatée, pas le couple [x, y]
     expect(opt(sc, xy([[1, 10]])).series[0].label).toBeUndefined();
   });
   it.each([['scatter', sc, xy([[1, 10], [2, 5]])], ['bubble', bu, xys([[1, 10, 3], [2, 5, 4]])]] as const)('%s : séries sans fonction, info-bulle par élément', (_t, s, d) => {
     const o = opt(s, d, fmt({ axisFormat: '0.00' }));
-    expect(JSON.parse(JSON.stringify(o.series))).toEqual(o.series);   // les axes portent un formatter (comme en F4)
-    expect(chartTooltip(s, o)).toEqual({ trigger: 'item' });
+    expect(formattersOnly(o.series)).toBe(true);   // les axes portent un formatter (comme en F4)
+    expect(chartTooltip(s, o)).toMatchObject({ trigger: 'item' });
   });
   const full = fmt({ hasTitle: true, title: 'Ventes', hasLegend: true });
   const gold: [string, () => string][] = [
@@ -606,7 +616,7 @@ describe('boîte à moustaches', () => {
     expect(o.series).toHaveLength(2);
     expect(o.series[0]).toMatchObject({ type: 'boxplot', name: 'Montant', data: [[1, 3, 5.5, 8, 9], [5, 5, 5, 5, 5]] });
     expect(o.series[1]).toMatchObject({ type: 'scatter', name: 'outliers', silent: true, data: [[0, 100]] });   // silent : jamais dans l'info-bulle
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
+    expect(formattersOnly(o)).toBe(true);
     expect(o.series[0].itemStyle).toEqual({ color: expect.stringMatching(/^rgba\(\d+, \d+, \d+, 0\.35\)$/), borderColor: pal.series[0] });
     expect(o.series[1].itemStyle.color).toBe(pal.series[0]);
   });
@@ -639,8 +649,8 @@ describe('boîte à moustaches', () => {
     const make = (): string => chartSvg(chartOption(bs, box(rows), full, pal, size), size);
     const svg = make();
     const o = opt(bs, box(rows), full);
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
-    expect(chartTooltip(bs, o)).toEqual({ trigger: 'item' });
+    expect(formattersOnly(o)).toBe(true);
+    expect(chartTooltip(bs, o)).toMatchObject({ trigger: 'item' });
     expect(svg).not.toMatch(/NaN|undefined/);
     expect(make()).toBe(svg);
     if (process.env.UPDATE_GOLDEN) writeFileSync(golden('box'), svg);
@@ -666,7 +676,7 @@ describe('Pareto', () => {
     expect(o.series[1].itemStyle.color).toBe(pal.series[1]);
     expect(o.yAxis).toHaveLength(2);
     expect(o.yAxis[1]).toMatchObject({ type: 'value', min: 0, max: 100, position: 'right', splitLine: { show: false }, axisLabel: { formatter: '{value}%' } });
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
+    expect(formattersOnly(o)).toBe(true);
   });
   it('égalités triées par libellé (points de code), le libellé de la courbe vient du format, la légende est ignorée', () => {
     const o = opt(ps, plain([['b', 5], ['B', 5], ['a', 5]]), fmt({ cumulative: 'Cumul %' }));
@@ -731,7 +741,7 @@ describe('cascade', () => {
     expect(vals(o.series[2].data)).toEqual([null, 30, null, null]);
     expect(vals(o.series[3].data)).toEqual([null, null, null, 115]);
     expect(o.tooltip.trigger).toBe('item');
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
+    expect(formattersOnly(o)).toBe(true);
   });
   it('légende : exactement Increase, Decrease, Total (base absente), localisés ; sans total, deux noms', () => {
     const o = opt(ws, plain([['A', 1], ['B', -1]]), fmt({ hasLegend: true, total: 'Gesamt', increase: 'Plus', decrease: 'Moins' }));
@@ -776,7 +786,7 @@ describe('cascade', () => {
     expect(o.series[2].data.map((x: any) => x?.label?.formatter)).toEqual([undefined, '-30', undefined]);
     expect(o.series[3].data.map((x: any) => x?.label?.formatter)).toEqual([undefined, undefined, '70']);
     expect(o.series[0].label).toBeUndefined();
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
+    expect(formattersOnly(o)).toBe(true);
   });
   it('info-bulle : chaque partie visible montre la valeur signée du pas (total : le total)', () => {
     const o = opt(ws, plain([['A', 10], ['B', -4], ['C', 6], ['D', -15]]));
@@ -793,7 +803,7 @@ describe('cascade', () => {
     const b = opt(ws, plain([['A', -8], ['B', 3]]));
     expect(byName(b, 'Increase').map((x: any) => x.data[1]?.tooltip?.formatter).find(Boolean)).toMatch(/: 3$/);
     expect(byName(b, 'Decrease').map((x: any) => x.data[0]?.tooltip?.formatter).find(Boolean)).toMatch(/: -8$/);
-    expect(JSON.parse(JSON.stringify(o))).toEqual(o);
+    expect(formattersOnly(o)).toBe(true);
   });
   it('la légende du champ est ignorée (lignes d une catégorie additionnées) ; seule la première Valeur compte', () => {
     const o = opt(spec('waterfall', { legend: 'Produit' }), legended([['A', 'X', 1], ['A', 'Y', 2], ['B', 'X', -1]]), fmt({ waterfall: { ...fmt().waterfall, showTotal: false } }));
@@ -846,5 +856,132 @@ describe('nuage de mots', () => {
     expect(make()).toBe(svg);
     if (process.env.UPDATE_GOLDEN) writeFileSync(golden('word-cloud'), svg);
     expect(svg).toBe(readFileSync(golden('word-cloud'), 'utf8'));
+  });
+});
+
+describe('batch 19: charts that hide nothing and say why', () => {
+  const rows = plain([['Lyon', 3], ['Paris', 50], ['Nice', 20], ['Metz', 7]]);
+  const fr = (o: Partial<ChartFormat> = {}) => fmt({ text: { locale: 'fr-FR', lang: 'fr' }, ...o });
+  it('sort by value, by name, and the first N (charts-12), kept in the order chosen', () => {
+    expect(opt(spec('columnClustered', { sort: 'valueDesc' }), rows).xAxis.data).toEqual(['Paris', 'Nice', 'Metz', 'Lyon']);
+    expect(opt(spec('columnClustered', { sort: 'valueAsc' }), rows).series[0].data).toEqual([3, 7, 20, 50]);
+    expect(opt(spec('columnClustered', { sort: 'nameDesc' }), rows).xAxis.data).toEqual(['Paris', 'Nice', 'Metz', 'Lyon']);
+    expect(opt(spec('columnClustered', { sort: 'nameAsc' }), rows).xAxis.data).toEqual(['Lyon', 'Metz', 'Nice', 'Paris']);
+    expect(opt(spec('columnClustered', { top: 2 }), rows).xAxis.data).toEqual(['Paris', 'Nice']);   // the two largest, in the source's order
+    expect(opt(spec('columnClustered', { top: 2, sort: 'valueDesc' }), rows).series[0].data).toEqual([50, 20]);
+    expect(opt(spec('pie', { sort: 'valueDesc', top: 3 }), rows).series[0].data.map((d: { name: string }) => d.name)).toEqual(['Paris', 'Nice', 'Metz']);
+    expect(opt(spec('columnClustered'), rows).xAxis.data).toEqual(['Lyon', 'Paris', 'Nice', 'Metz']);   // a 0.9.1 document: as the source gives them
+  });
+  it('sorting keeps every series with its category', () => {
+    const o = opt(spec('columnClustered', { legend: 'Produit', sort: 'valueDesc' }), legended([['A', 'X', 1], ['A', 'Y', 2], ['B', 'X', 10], ['B', 'Y', 5]]));
+    expect(o.xAxis.data).toEqual(['B', 'A']);
+    expect(o.series.map((x: { data: unknown }) => x.data)).toEqual([[10, 1], [5, 2]]);
+  });
+  it('a date category is written as a short date, the time only when there is one (charts-05)', () => {
+    const dated: ChartData = { columns: [{ ...cat, fmt: { type: 'dateTime' } }, val], rows: [['2026-01-15 00:00:00', 1], ['2026-02-20 14:30:00', 2]], truncated: false };
+    const o = opt(spec('columnClustered'), dated, fr());
+    expect(o.xAxis.data[0]).toBe('15/01/2026');
+    expect(o.xAxis.data[1].replace(/[\u202f\u00a0]/g, ' ')).toBe('20/02/2026 14:30:00');
+  });
+  it('data labels and the tooltip follow the property or the field format, in the region (charts-03)', () => {
+    const labelled = spec('columnClustered', { series: [{ field: 'Montant', dataLabels: true }] });
+    const money: ChartData = { columns: [cat, { ...val, fmt: { type: 'currency', format: '#,##0.00 "EUR"' } }], rows: [['A', 2077480.3267]], truncated: false };
+    const o = opt(labelled, money, fr());
+    expect(o.series[0].label.formatter({ value: 2077480.3267 }).replace(/[\u202f\u00a0]/g, ' ')).toBe('2 077 480,33 EUR');
+    expect(o.series[0].tooltip.valueFormatter(5).replace(/[\u202f\u00a0]/g, ' ')).toBe('5,00 EUR');
+    expect(opt(labelled, money, fr({ axisFormat: '0.0' })).series[0].label.formatter({ value: 2.25 })).toBe('2,3');   // the property wins
+    expect(opt(labelled, plain([['A', 100.5]]), fmt()).series[0].label.formatter({ value: 100.5 })).toBe('100.5');
+  });
+  it('gridlines and the fonts of axes and legend (charts-12)', () => {
+    const o = opt(spec('columnClustered'), rows, fmt({ gridlines: false, hasLegend: true, legendFont: 'Courier New', axisXFont: 'Times New Roman', axisFont: 'Courier New' }));
+    expect(o.yAxis.splitLine.show).toBe(false);
+    expect(opt(spec('columnClustered'), rows).yAxis.splitLine.show).toBe(true);
+    expect(o.legend.textStyle.fontFamily).toBe(pal.font('Courier New'));
+    expect(o.xAxis.axisLabel.fontFamily).toBe(pal.font('Times New Roman'));
+    expect(o.yAxis.axisLabel.fontFamily).toBe(pal.font('Courier New'));
+  });
+  it('the value axis title keeps clear of wide graduations (charts-08)', () => {
+    const wide = (v: number) => opt(spec('columnClustered'), plain([['A', v]]), fmt({ axisFormat: '$#,##0' })).yAxis.nameGap as number;
+    expect(wide(10000105)).toBeGreaterThan(wide(5));
+    expect(wide(10000105)).toBeGreaterThanOrEqual(70);
+  });
+  it('names under the axis: all of them when they fit, a regular choice when not (charts-02)', () => {
+    const many = (n: number) => plain(Array.from({ length: n }, (_, i) => [`Produit numero ${i + 1}`, i + 1]));
+    const few = opt(spec('columnClustered'), many(6)).xAxis.axisLabel;
+    expect(few.interval).toBe(0);
+    const lots = opt(spec('columnClustered'), many(120)).xAxis.axisLabel;
+    expect(lots.interval).toBeGreaterThan(0);
+    expect(opt(spec('columnClustered'), many(12)).xAxis.axisLabel.interval).toBe(0);   // 12 names in 400 px: wrapped or turned, none left out
+    expect(chartOption(spec('columnClustered'), many(12), fmt(), pal, { width: 0, height: 0 }) as never).toBeTruthy();   // size unknown: ECharts chooses
+  });
+  it('pie labels carry their percent, a small slice its decimals, 0 only for a true zero (charts-09)', () => {
+    const o = chartOption(spec('pie'), plain([['Europe', 5000], ['Africa', 30], ['Antarctica', 0]]), fmt(), pal, { width: 640, height: 420 }) as any;
+    const f = o.series[0].label.formatter;
+    expect(f({ name: 'Europe', percent: 99.4 })).toBe('Europe: 99%');
+    expect(f({ name: 'Africa', percent: 0.6 })).toBe('Africa: 1%');
+    expect(f({ name: 'Africa', percent: 0.3 })).toBe('Africa: 0.3%');
+    expect(f({ name: 'Antarctica', percent: 0 })).toBe('Antarctica: 0%');
+    expect(o.series[0].label.overflow).toBe('none');
+    expect(o.series[0].labelLine.show).toBe(true);
+  });
+  it('only negative values in a pie, doughnut, arc, funnel or word cloud: nothing drawn, and the reason (charts-10)', () => {
+    const neg = plain([['A', -5], ['B', -3]]);
+    for (const t of ['pie', 'doughnut', 'arc', 'funnel', 'wordCloud'] as const) {
+      expect(opt(spec(t), neg).series, t).toEqual([]);
+      expect(chartHintKey(spec(t), neg), t).toBe('chart.negativeOnly');
+    }
+    expect(chartHintKey(spec('pie'), plain([['A', 5], ['B', -3]]))).toBe('chart.noData');   // a mixed pie draws its positive shares
+    expect(opt(spec('pie'), plain([['A', 5], ['B', -3]])).series[0].data).toEqual([{ name: 'A', value: 5 }]);   // a negative share cannot be drawn
+    expect(chartHintKey(spec('doughnut'), neg)).toBe('chart.negativeOnly');
+    expect(chartHintKey(spec('columnClustered'), neg)).toBe('chart.noData');
+  });
+  it('legends: more rows, never one over the other', () => {
+    const names = ['Region Europe Ouest', 'Region Asie Pacifique', 'Amerique du Nord', 'Amerique Latine', 'Moyen-Orient', 'Afrique du Sud'];
+    const data = legended(names.flatMap((n) => ['A', 'B'].map((c, i) => [c, n, i + 1])));
+    const o = opt(spec('columnClustered', { legend: 'Produit' }), data, fmt({ hasLegend: true }));
+    expect(o.legend.width).toBeLessThanOrEqual(400);
+    expect(o.grid.top).toBeGreaterThan(opt(spec('columnClustered'), plain([['A', 1]]), fmt({ hasLegend: true })).grid.top);   // room for the extra rows
+  });
+});
+
+
+describe('batch 19, review corrections', () => {
+  const rows = plain([['Lyon', 3], ['Paris', 50]]);
+  it('100 % graduations are steps of 25 (50 when short or negative): never two over each other', () => {
+    expect(opt(spec('columnStacked100'), rows).yAxis.interval).toBe(25);
+    expect(chartOption(spec('columnStacked100'), rows, fmt(), pal, { width: 300, height: 150 }) as any).toMatchObject({ yAxis: { interval: 50 } });
+    expect(opt(spec('columnStacked100'), plain([['A', -3], ['B', 5]])).yAxis.interval).toBe(50);
+  });
+  it('pie: a long name is shortened, the percent is always written, the tooltip keeps the whole name', () => {
+    const long = 'Europe de l ouest et du nord continentale et ses territoires';
+    const o = chartOption(spec('pie'), plain([[long, 5], ['B', 3]]), fmt(), pal, { width: 640, height: 420 }) as any;
+    const small = chartOption(spec('pie'), plain([[long, 5], ['B', 3]]), fmt(), pal, { width: 190, height: 130 }) as any;
+    expect(small.series[0].label.formatter({ name: long, percent: 62.5 })).toBe('63%');   // cramped: the percent alone, the legend and the tooltip keep the names
+    const text = o.series[0].label.formatter({ name: long, percent: 62.5 });
+    expect(text).toMatch(/…: 63%$/);
+    expect(text.length).toBeLessThan(long.length);
+    expect(o.tooltip.formatter({ name: long, value: 5, percent: 62.5 })).toContain(long);
+  });
+  it('a small chart gives up its title, then its legend, then its axis titles', () => {
+    const f = fmt({ hasTitle: true, title: 'T', hasLegend: true });
+    const at = (h: number) => chartOption(spec('columnClustered'), rows, f, pal, { width: 300, height: h }) as any;
+    expect([at(240).title, at(240).legend].map(Boolean)).toEqual([true, true]);
+    expect([at(140).title, at(140).legend].map(Boolean)).toEqual([false, true]);
+    expect([at(110).title, at(110).legend].map(Boolean)).toEqual([false, false]);
+    expect(at(110).xAxis.name).toBeDefined();
+    expect(at(90).xAxis.name).toBeUndefined();
+  });
+  it('a value that is not zero never reads 0', async () => {
+    const { numberText } = await import('./labels');
+    expect(numberText(0.004, '', undefined, { locale: 'en-US', lang: 'en' })).toBe('0.004');
+    expect(numberText(0.00004, '', undefined, { locale: 'en-US', lang: 'en' })).toBe('0.00004');
+    expect(numberText(0, '', undefined, { locale: 'en-US', lang: 'en' })).toBe('0');
+  });
+  it('None as the aggregate draws every record: a repeated category is not overwritten', () => {
+    const d = plain([['A', 4], ['A', 2], ['B', 1]]);
+    const none = opt(spec('columnClustered', { values: [{ field: 'Montant', agg: 'none' }] }), d);
+    expect(none.xAxis.data).toEqual(['A', 'A', 'B']);
+    expect(none.series[0].data).toEqual([4, 2, 1]);
+    expect(opt(spec('columnClustered'), plain([['A', 4], ['A', 2]])).series[0].data).toEqual([2]);   // a grouped query never repeats; the last of a hand-made repeat, as before
   });
 });

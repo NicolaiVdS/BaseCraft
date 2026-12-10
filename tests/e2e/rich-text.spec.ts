@@ -59,9 +59,8 @@ test('Rich Text: field property, edit with the ribbon, kept after reopen; hostil
     await page.getByTestId('prop-textFormat').selectOption('rich');
     await page.getByTestId('ribbon-tab-home').click();
     await page.getByTestId('cmd-save').click();
-    // the hostile value is not valid Rich Text: the conversion says it is changed (sanitized)
-    await expect(page.getByTestId('modal')).toContainText(fr.designer.lossy_one.replace('{{count}}', '1'));
-    await page.getByTestId('modal-btn-yes').click();
+    // the plain text becomes Rich Text as it is (its markup shown as text, never read as markup): nothing is lost, nothing is asked
+    await expect(page.getByTestId('doc-tab-Notes')).not.toContainText('•');
     await expect(page.getByTestId('modal')).toHaveCount(0);
 
     // 2. the form: a rich box; the buttons are off in the other controls and in the datasheet, on in the box

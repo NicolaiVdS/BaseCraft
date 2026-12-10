@@ -7,7 +7,7 @@ import { safeUrl } from '../shared/hyperlink';
 import { DEFAULT_SETTINGS } from '../shared/settings-defaults';
 import type { Shape } from './preload-shape';
 import { attachmentCalls, type AttachmentEnv } from './attachments';
-import { outputCalls, type OutputEnv } from './outputs';
+import { createJobs, outputCalls, type OutputEnv } from './outputs';
 
 export interface Transport {
   /** The server's answer to one channel (a CH key), or its error with the `bc:` code as message. */
@@ -38,6 +38,8 @@ function wireArgs(a: unknown[]): unknown[] {
   while (n > 0 && a[n - 1] === undefined) n--;
   return out.slice(0, n);
 }
+
+const NO_UPDATE = { available: false, choice: 'no', ask: false, lastCheck: null, newer: null };
 
 export function buildApi(shape: Shape, t: Transport, env: BrowserEnv): BasecraftApi {
   // settings: this browser's own (study 2.3), never the server's; the language and region resolve from the browser's language
@@ -75,6 +77,8 @@ export function buildApi(shape: Shape, t: Transport, env: BrowserEnv): Basecraft
     setSetting: (k: unknown, v: unknown) => { if (typeof k !== 'string' || !KEYS.includes(k)) invalid(); update({ [k as string]: v }); },
     pickFolder: () => null,
     openExternal: () => undefined, // only the About links, which the web shows none of
+    // the update notice is the desktop's: a browser neither asks nor checks anything
+    updateState: () => NO_UPDATE, updateAnswer: () => NO_UPDATE, updateCheckNow: () => ({ ok: false, state: NO_UPDATE }), updateSkip: () => NO_UPDATE, updateWhatsNew: () => undefined,
     openHyperlink: (url: unknown) => { const u = safeUrl(url); if (u === null) invalid(); env.openUrl(u!); },
     appSetIcon: () => undefined, appReadClipboard: () => env.clipboard.readText(), appWriteClipboard: (text: unknown) => env.clipboard.writeText(String(text)),
     edit: (cmd: unknown) => { if (cmd !== 'cut' && cmd !== 'copy' && cmd !== 'paste') invalid(); env.edit(cmd as 'cut' | 'copy' | 'paste'); },
@@ -86,7 +90,8 @@ export function buildApi(shape: Shape, t: Transport, env: BrowserEnv): Basecraft
     ? attachmentCalls({ http: env.http, saveFile: env.saveFile }, (c) => t.call('attList', c) as Promise<{ id: number }[]>) : {};
   Object.assign(mine, files);
   // reports and exports: downloads on HTTP routes, the browser's own print (outputs.ts)
-  if (env.http && env.saveFile) Object.assign(mine, outputCalls({ http: env.http, saveFile: env.saveFile, printHtml: env.printHtml ?? (async () => invalid()), printPage: env.printPage ?? (() => undefined) }));
+  const jobs = createJobs();
+  if (env.http && env.saveFile) Object.assign(mine, outputCalls({ http: env.http, saveFile: env.saveFile, printHtml: env.printHtml ?? (async () => invalid()), printPage: env.printPage ?? (() => undefined) }, jobs));
   const custom: Record<string, (...a: any[]) => unknown> = { isMisspelled: () => false, spellSuggestions: () => [], onCloseRequested: () => () => undefined };
 
   const api: Record<string, unknown> = { e2e: env.e2e, web: true };
@@ -98,6 +103,8 @@ export function buildApi(shape: Shape, t: Transport, env: BrowserEnv): Basecraft
       if (m.kind === 'on') {
         g[name] = ch === 'settingsChanged'
           ? (cb: (s: SettingsView) => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; }
+          : ch === 'exportJobs' ? jobs.onJobs
+          : ch === 'exchangeLostResult' ? () => () => {} // a reload of the page loses a download: nothing to tell
           : (cb: (v: unknown) => void) => t.on((CH as Record<string, string>)[ch]!, cb);
       } else if (mine[ch]) {
         g[name] = async (...a: unknown[]) => mine[ch]!(...a);

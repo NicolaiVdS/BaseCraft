@@ -10,6 +10,7 @@
 import { ExprRuntimeError, type Expr } from '../../../shared/expr/ast';
 import { bracket } from '../../../shared/expr/lexer';
 import type { FieldType } from '../../../shared/field-types';
+import { fullYear } from '../../../shared/locale-format';
 import type { SelectQuery } from '../../../shared/query/ast';
 import { PG_REFUSED } from '../postgres/sql-expr';
 
@@ -398,10 +399,10 @@ const CALLS: Record<string, (e: Call, g: Gen) => F> = {
     return part(Object.hasOwn(PARTS, i) ? PARTS[i]! : refuse('DatePart'), g.dat(d!, 'DatePart'));
   },
   DateSerial: ({ args: [y, m, d] }, g) => {
-    // two-digit years as VBA: 0–29 → 20xx, 30–99 → 19xx
-    const year = intLiteral(y!) ? p(String(Number(y.v) + (Number(y.v) <= 29 ? 2000 : Number(y.v) <= 99 ? 1900 : 0)), 'int') : (() => {
+    // two-digit years as Windows reads them (TWO_DIGIT_YEAR_LAST): 0–49 → 20xx, 50–99 → 19xx
+    const year = intLiteral(y!) ? p(String(Number(y.v) <= 99 ? fullYear(Number(y.v)) : Number(y.v)), 'int') : (() => {
       const k = g.int(y!, 'DateSerial');
-      return A`CASE WHEN ${k} BETWEEN 0 AND 29 THEN ${k} + 2000 WHEN ${k} BETWEEN 30 AND 99 THEN ${k} + 1900 ELSE ${k} END`;
+      return A`CASE WHEN ${k} BETWEEN 0 AND 49 THEN ${k} + 2000 WHEN ${k} BETWEEN 50 AND 99 THEN ${k} + 1900 ELSE ${k} END`;
     })();
     return A`DATEADD(day, ${w(g.int(d!, 'DateSerial'))} - 1, DATEADD(month, ${w(g.int(m!, 'DateSerial'))} - 1, CAST(DATEFROMPARTS(${year}, 1, 1) AS datetime2(0))))`;
   },

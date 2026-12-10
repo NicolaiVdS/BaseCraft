@@ -17,7 +17,7 @@ describe('aggregate functions', () => {
     const agg = FUNCTIONS.filter((f) => f.category === 'aggregate').map((f) => [f.name, f.fr, f.min, f.max]);
     expect(agg).toEqual([['Sum', 'Somme', 1, 1], ['Avg', 'Moyenne', 1, 1], ['Count', 'Compte', 1, 1], ['Min', 'Min', 1, 1],
       ['Max', 'Max', 1, 1], ['First', 'Premier', 1, 1], ['Last', 'Dernier', 1, 1],
-      ['StDev', 'EcartType', 1, 1], ['StDevP', 'EcartTypeP', 1, 1], ['Var', 'Var', 1, 1], ['VarP', 'VarP', 1, 1]]);
+      ['StDev', 'StDev', 1, 1], ['StDevP', 'StDevP', 1, 1], ['Var', 'Var', 1, 1], ['VarP', 'VarP', 1, 1]]);
     expect([...AGGREGATES]).toEqual(['Sum', 'Avg', 'Count', 'Min', 'Max', 'First', 'Last', 'StDev', 'StDevP', 'Var', 'VarP']);
   });
 

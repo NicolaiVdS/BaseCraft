@@ -10,6 +10,7 @@ import { isServerKind } from '../../shared/api';
 import { api } from '../bridge';
 import { autoIndexList, fieldDefaults } from '../settings-store';
 import type { DocViewProps } from '../shell/DocumentTabs';
+import { useSaveGate } from '../shell/save-gate';
 import { useErrorDialog, useModal } from '../shell/Modal';
 import { nameErrorKey } from '../shell/NavPane';
 import { Splitter } from '../shell/Splitter';
@@ -17,6 +18,7 @@ import { SPLIT_DEFAULT, loadRatio, pxToRatio, ratioToPx, saveRatio } from '../sh
 import { registerCommands, registerModeGuard } from '../shell/ribbon-model';
 import { TABLE_KEY, designOf, designReducer, emptyDesign, fromDesign, savedModel, toSaveRequest, withDefaultPrimaryKey, type DesignAction, type DesignModel, fieldNameTooLong, longFieldNames } from './design-model';
 import { FIELD_TYPES, FieldPropertiesPanel } from './FieldPropertiesPanel';
+import { parseSheetLayout } from '../../shared/sheet-layout';
 import { TablePropertiesPanel } from './TablePropertiesPanel';
 import { exprErrorText } from '../expr/error-text';
 import { runSave } from './save-table';
@@ -63,7 +65,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
   const setGridPx = (px: number) => { const r = pxToRatio(px, avail); setRatio(r); saveRatio(SPLIT_KEY, r); };
   const lastExpression = useRef<Expression>('prop-validationRule'); // the Builder command's target (its field's test id)
   const loaded = useRef<{ name: string; token: number } | null>(null);
-  const busy = useRef<Promise<boolean> | null>(null); // the save under way, synchronous twin of `saving` (a key repeat must not start a second save)
+  const sheetLoaded = useRef<unknown>(undefined); // the datasheet layout as read, to see whether Order By / On Load changed
   const [saving, setSaving] = useState(false); // the whole save flow: grid, properties and commands are locked
   const [sheet, setSheet] = useState(false); // the table's Property Sheet, on the right
   const [region, setRegion] = useState<string | null>(null); // expressions are shown with the region's separators
@@ -84,7 +86,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
     }
     let current = true;
     api.tables.design(tab.name).then(
-      (d) => { if (current) { set({ type: 'load', model: fromDesign(d, live.current.tab.description) }); setPicked([]); } },
+      (d) => { if (current) { sheetLoaded.current = d.extra?.sheetLayout; set({ type: 'load', model: fromDesign(d, live.current.tab.description) }); setPicked([]); } },
       (e) => { if (current) void showError(e); },
     );
     return () => { current = false; };
@@ -123,7 +125,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
   const invalidLines = (m: DesignModel) => Object.entries(m.invalid).map(([k, code]) => {
     const sep = k.lastIndexOf(':');
     const r = m.rows.find((x) => x.key === k.slice(0, sep));
-    const message = t('designer.propError', { prop: t(`fieldProp.${k.slice(sep + 1)}`), message: exprErrorText(t, code) });
+    const message = t('designer.propError', { prop: k === `${TABLE_KEY}:filter` ? t('designer.tableFilter') : t(`fieldProp.${k.slice(sep + 1)}`), message: exprErrorText(t, code) });
     if (k.startsWith(`${TABLE_KEY}:`)) return t('designer.tableErrors', { message }); // the Property Sheet's
     return t('designer.fieldError', { field: r?.name || t('designer.unnamedField'), message });
   });
@@ -164,6 +166,10 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
       // Saved: the model maps each field to itself at once, so a second save, or a failed reload below, can never
       // send the old mapping (a rename would fail, a swap would swap the data back).
       set({ type: 'load', model: savedModel(m, req) });
+      // Order By, Order By On Load, Filter On Load live in the datasheet layout, saved on its own (a table save never rewrites it)
+      const sheet = parseSheetLayout(m.extra?.sheetLayout);
+      if (JSON.stringify(sheet) !== JSON.stringify(parseSheetLayout(sheetLoaded.current))) await api.tables.saveSheetLayout(name, sheet);
+      sheetLoaded.current = sheet;
       loaded.current = { name, token: doc.reloadToken + 1 }; // tableSaved bumps it; this save reloads by itself
       dispatch(isNew ? { type: 'tableSaved', name, tabId: doc.id } : { type: 'tableSaved', name });
       try {
@@ -181,7 +187,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
     }
   };
   /** One save at a time; leaving waits for the one under way (Access's save is over before the next action). */
-  const save = (): Promise<boolean> => busy.current ? Promise.resolve(false) : (busy.current = saveNow().finally(() => { busy.current = null; }));
+  const { busy, save, settled } = useSaveGate(saveNow, false);   // `busy`: synchronous twin of `saving` (a key repeat must not start a second save)
 
   const deleteRows = async () => {
     const { model: m } = live.current;
@@ -207,7 +213,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
   /** Before the view goes: true to let it go. As in Access, a change of mode requires the save (No stays in design);
    *  a close offers to drop the edits ("No"). */
   const leave = async (reason: 'mode' | 'close'): Promise<boolean> => {
-    while (busy.current) await busy.current;   // closed or switched while Ctrl+S is saving: once saved (Access)
+    await settled();   // closed or switched while Ctrl+S is saving: once saved (Access)
     await flush();
     const { model: m, tab: doc } = live.current;
     if (!m.dirty && m.originalName !== null) return true; // a new table always asks (Access)
@@ -283,7 +289,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
     const r = m.rows[i];
     if (!ctx || !r) return;
     const others = m.rows.filter((x, j) => j !== i && x.name).map((x) => x.name);
-    const built = await modal.custom<string>((close) => <ExpressionBuilder ctx={{ ...ctx, fields: others, criteria: false }} initial="" close={close} />, { titleKey: 'builder.title' });
+    const built = await modal.custom<string>((close) => <ExpressionBuilder ctx={{ ...ctx, fields: others, criteria: false, domain: false }} initial="" close={close} />, { titleKey: 'builder.title' });
     if (!built) return;
     const row = live.current.model.rows[i];
     if (row?.key !== r.key) return; // the grid changed while the builder was open

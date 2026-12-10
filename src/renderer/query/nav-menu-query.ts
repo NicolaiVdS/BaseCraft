@@ -6,19 +6,22 @@ import { queryDependents } from '../../shared/query/definition';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
 import { registerNavMenuItems, type NavMenuContext } from '../shell/nav-menu';
+import { deleteHandled } from '../shell/nav-menu-items';
 
-/** The queries, forms, reports and local tables (a lookup) that use `name` (an unreadable one is skipped). A linked table's lookup
+/** The queries, forms, reports and local tables (a lookup) that use each of `names` (an unreadable one is skipped; read once). A linked table's lookup
  *  names its own file's objects, and reading its design would open and lock that file (C1). */
-async function dependents(name: string) {
+export async function dependentsOf(names: string[]) {
   const all = (await api.objects.list()).filter((o) => o.kind === 'query' || o.kind === 'form' || o.kind === 'report');
   const objects = await Promise.all(all.map((o) => api.objects.get(o.kind, o.name).then((g) => ({ kind: o.kind, name: g.name, definition: g.definition }), () => null)));
   const tables = await Promise.all((await api.tables.list()).filter((t) => !t.link).map((t) => api.tables.design(t.name).catch(() => null)));
-  return queryDependents(name, objects.filter((o) => o !== null), tables.filter((d) => d !== null));
+  return names.flatMap((name) => queryDependents(name, objects.filter((o) => o !== null), tables.filter((d) => d !== null)));
 }
+const dependents = (name: string) => dependentsOf([name]);
 
 /** The foundation's Delete, with Access's warning when other objects use the query (Yes/No, default No). « Suppressions de documents »
  *  off (read now): no question, unless other objects use the query (they would break: that warning stays). */
 async function removeQuery(c: NavMenuContext) {
+  if (await deleteHandled(c)) return;
   const deps = await dependents(c.name);
   if (deps.length || (await api.app.getSettings()).confirmDocumentDeletions) {
     const list = deps.map((d) => `${d.name} (${i18n.t(`tabs.kind.${d.kind}`)})`).join(', ');

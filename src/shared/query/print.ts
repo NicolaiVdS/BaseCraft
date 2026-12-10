@@ -41,7 +41,7 @@ const orderBy = (o: OrderItem[]): string[] =>
 
 /** One SELECT, without the final `;` (a subquery, a derived table, a UNION part; `Dialect.sub`). */
 export function printSelect(q: SelectQuery): string {
-  const head = ['SELECT', q.distinct && 'DISTINCT', q.top && `TOP ${q.top.n}${q.top.percent ? ' PERCENT' : ''}`,
+  const head = ['SELECT', q.distinct && 'DISTINCT', q.distinctRow && 'DISTINCTROW', q.top && `TOP ${q.top.n}${q.top.percent ? ' PERCENT' : ''}`,
     q.items.map(item).join(', '), q.into !== undefined && `INTO ${id(q.into)}`].filter(Boolean).join(' ');
   return [
     head,
@@ -62,7 +62,7 @@ function body(b: Query['body']): string[] {
       'values' in b.source ? `VALUES (${b.source.values.map(ex).join(', ')})` : printSelect(b.source),
     ];
     case 'update': return [
-      `UPDATE ${from(b.from)}`, `SET ${b.set.map((s) => `${ex(s.target)} = ${ex(s.value)}`).join(', ')}`,
+      `UPDATE ${b.distinctRow ? 'DISTINCTROW ' : ''}${from(b.from)}`, `SET ${b.set.map((s) => `${ex(s.target)} = ${ex(s.value)}`).join(', ')}`,
       ...(b.where ? [`WHERE ${ex(b.where)}`] : []),
     ];
     case 'crosstab': {
@@ -74,7 +74,7 @@ function body(b: Query['body']): string[] {
       ];
     }
     case 'delete': return [
-      `DELETE ${b.target === undefined ? '*' : `${id(b.target)}.*`}`, `FROM ${from(b.from)}`, ...(b.where ? [`WHERE ${ex(b.where)}`] : []),
+      `DELETE ${b.distinctRow ? 'DISTINCTROW ' : ''}${b.target === undefined ? '*' : `${id(b.target)}.*`}`, `FROM ${from(b.from)}`, ...(b.where ? [`WHERE ${ex(b.where)}`] : []),
     ];
   }
 }

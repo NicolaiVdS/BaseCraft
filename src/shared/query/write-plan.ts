@@ -9,7 +9,8 @@ export interface WriteTable {
   table: string; alias: string;            // alias in the join level
   role: 'key' | 'one';
   readOnly: string[];                      // 'one': its join fields (R2); both: the columns its server computes (C4 M2)
-  parent?: { via: string /* child alias */; pairs: { child: string; field: string }[] };   // 'one': the ON equalities, child field -> own field
+  /** `required`: the join keeps no child without a parent (an inner join, or the parent's side preserved): a link typed on a record must find its parent (DAO, 2026-12-09) */
+  parent?: { via: string /* child alias */; pairs: { child: string; field: string }[]; required?: boolean };   // 'one': the ON equalities, child field -> own field
 }
 
 const covers = (fields: string[], names: string[]): boolean => names.every((n) => fields.some((x) => sameName(x, n)));
@@ -28,12 +29,12 @@ export function writePlan(sources: BoundSource[], from: FromItem[], refs: Map<Ex
   if (sources.some((s, i) => sources.slice(0, i).some((o) => sameName(o.name, s.name)))) return null;
   const at = (alias: string): number => sources.findIndex((s) => s.alias === alias);
   // ON conditions: conjunctions of [A].[x] = [B].[y], grouped by pair of sources (lower index first)
-  const edges = new Map<string, { a: number; b: number; pairs: [string, string][] }>();
+  const edges = new Map<string, { a: number; b: number; pairs: [string, string][]; kept?: 'a' | 'b' }>();
   const conjuncts = (e: Expr): Expr[] => (e.k === 'bin' && e.op === 'And' ? [...conjuncts(e.l), ...conjuncts(e.r)] : [e]);
-  const ons: Expr[] = [];
-  const walk = (f: FromItem): void => { if (f.k === 'join') { walk(f.l); walk(f.r); ons.push(f.on); } };
+  const ons: { c: Expr; kind: 'inner' | 'left' | 'right' }[] = [];
+  const walk = (f: FromItem): void => { if (f.k === 'join') { walk(f.l); walk(f.r); for (const c of conjuncts(f.on)) ons.push({ c, kind: f.kind as 'inner' | 'left' | 'right' }); } };
   walk(from[0]);
-  for (const c of ons.flatMap(conjuncts)) {
+  for (const { c, kind } of ons) {
     if (c.k !== 'bin' || c.op !== '=') return null;
     const [l, r] = [refs.get(c.l), refs.get(c.r)];
     if (l?.kind !== 'column' || r?.kind !== 'column' || l.depth !== 0 || r.depth !== 0 || l.alias === r.alias) return null;
@@ -41,17 +42,18 @@ export function writePlan(sources: BoundSource[], from: FromItem[], refs: Map<Ex
     const key = `${at(x.alias)}|${at(y.alias)}`;
     const edge = edges.get(key) ?? { a: at(x.alias), b: at(y.alias), pairs: [] };
     edge.pairs.push([x.field, y.field]);
+    if (kind !== 'inner') edge.kept = kind === 'left' ? 'a' : 'b';   // the side the outer join keeps whole: the one written first (left) or second
     edges.set(key, edge);
   }
   if (edges.size !== sources.length - 1) return null;
   // orient each edge "many" -> "one"; one-to-one: left -> right as written
   const parentOf = new Map<number, WriteTable['parent'] & { fields: string[] }>();
-  for (const { a, b, pairs } of edges.values()) {
+  for (const { a, b, pairs, kept } of edges.values()) {
     const [ua, ub] = [uniqueKey(sources[a].design!, pairs.map((p) => p[0])), uniqueKey(sources[b].design!, pairs.map((p) => p[1]))];
     if (!ua && !ub) return null; // many-to-many
     const [many, one, ps] = ub ? [a, b, pairs] : [b, a, pairs.map(([p, q]) => [q, p] as [string, string])];
     if (parentOf.has(one)) return null; // two parents: two "many"-most tables
-    parentOf.set(one, { via: sources[many].alias, pairs: ps.map(([child, field]) => ({ child, field })), fields: ps.map((p) => p[1]) });
+    parentOf.set(one, { via: sources[many].alias, pairs: ps.map(([child, field]) => ({ child, field })), fields: ps.map((p) => p[1]), required: !(kept === 'a' ? a === many : kept === 'b' && b === many) });
   }
   const keys = sources.map((_, i) => i).filter((i) => !parentOf.has(i));
   if (keys.length !== 1) return null;
@@ -67,6 +69,6 @@ export function writePlan(sources: BoundSource[], from: FromItem[], refs: Map<Ex
     if (!p) return { table: s.name, alias: s.alias, role: 'key', readOnly: computed };
     const joined = p.fields.filter((x, j) => p.fields.findIndex((y) => sameName(x, y)) === j);
     const readOnly = [...joined, ...computed.filter((x) => !joined.some((y) => sameName(x, y)))];
-    return { table: s.name, alias: s.alias, role: 'one', readOnly, parent: { via: p.via, pairs: p.pairs } };
+    return { table: s.name, alias: s.alias, role: 'one', readOnly, parent: { via: p.via, pairs: p.pairs, required: p.required } };
   });
 }

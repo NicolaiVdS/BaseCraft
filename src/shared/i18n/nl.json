@@ -27,6 +27,9 @@
       "dark": "Donker"
     },
     "showList": "Lijst weergeven",
+    "fontsTheme": "Themalettertypen",
+    "fontsBundled": "Op elke computer hetzelfde",
+    "fontsSystem": "Lettertypen van deze computer",
     "showCalendar": "Kalender weergeven"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "Tekstbestand",
       "refresh": "Vernieuwen",
       "paste": "Plakken",
+      "pasteAppend": "Plakken als toevoeging",
       "cut": "Knippen",
       "copy": "Kopiëren",
       "formatPainter": "Opmaak kopiëren/plakken",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "XML-bestand",
       "importAccess": "Access",
+      "importBaseCraft": "Objecten uit BaseCraft",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "ODBC-database",
+      "newDataSource": "Nieuwe gegevensbron",
+      "importModeImport": "Importeren",
+      "importModeLink": "Koppelen",
+      "importFromFile": "Uit bestand",
+      "importFromDatabase": "Uit database",
+      "importFromOnline": "Uit onlineservices",
+      "importFromOther": "Uit andere bronnen",
+      "importHtml": "HTML-document",
+      "importHtmlWhy": "Nog niet beschikbaar: BaseCraft kan de tabellen van een HTML-document niet lezen.",
+      "exportMerge": "Word-afdruk samenvoegen",
       "savedImports": "Opgeslagen importbewerkingen",
       "linkedTableManager": "Koppelingsbeheer",
       "savedExports": "Opgeslagen exportgegevens",
@@ -372,6 +387,10 @@
       "singleStep": "Macrostap",
       "convertMacros": "Macro’s converteren naar Python",
       "convertVba": "VBA naar Python converteren",
+      "moduleRun": "Uitvoeren",
+      "moduleStop": "Stoppen",
+      "moduleCompile": "Compileren",
+      "moduleFind": "Zoeken in alle modules",
       "expandActions": "Acties uitvouwen",
       "collapseActions": "Acties samenvouwen",
       "expandAll": "Alles uitvouwen",
@@ -415,7 +434,6 @@
     "new": "Nieuw",
     "open": "Openen",
     "saveAs": "Opslaan als",
-    "saveRuntime": "Opslaan voor runtime (.basecraftr)",
     "saveRuntimeDone": "Opgeslagen voor runtime: {{path}}. Geef dit bestand aan uw gebruikers: zij openen het met BaseCraft, in runtime-modus (zonder ontwerp). Uw eigen database blijft geopend.",
     "saveAsPage": {
       "fileTypes": "Bestandstypen",
@@ -446,8 +464,36 @@
     "options": "Opties",
     "recent": "Recent",
     "noRecent": "Geen recente bestanden. Maak een database of open er een.",
+    "removeRecent": "Uit lijst verwijderen",
+    "removeRecentOf": "{{name}} uit de lijst verwijderen",
     "optionsTitle": "Opties",
-    "about": "Info"
+    "about": "Info",
+    "info": "Info",
+    "infoPage": {
+      "title": "Info",
+      "copyPath": "Pad kopiëren",
+      "copyFolder": "Mappad kopiëren",
+      "copyNetwork": "Netwerkpad kopiëren",
+      "showInFolder": "Bestandslocatie openen",
+      "copied": "Pad naar het klembord gekopieerd.",
+      "security": "Beveiligingsinformatie",
+      "secNone": "Deze database bevat geen actieve inhoud (macro’s, actiequery’s, code): er is niets te blokkeren.",
+      "secTrusted": "De actieve inhoud van deze database mag worden uitgevoerd: het bestand staat in een vertrouwde map.",
+      "secApproved": "De actieve inhoud van deze database mag worden uitgevoerd: u hebt deze goedgekeurd. Actieve inhoud kan malware en andere beveiligingsrisico’s bevatten.",
+      "secBlocked": "De actieve inhoud van deze database is geblokkeerd: macro’s, actiequery’s en code worden pas uitgevoerd als u de inhoud inschakelt.",
+      "trustSettings": "Instellingen van het Vertrouwenscentrum",
+      "compactButton": "De database comprimeren en herstellen",
+      "compactDesc": "Beperk en herstel problemen met het databasebestand met Comprimeren en herstellen.",
+      "compactReadOnly": "Niet beschikbaar: deze database is alleen-lezen geopend.",
+      "facts": "Bestandseigenschappen",
+      "size": "Grootte",
+      "created": "Gemaakt",
+      "modified": "Laatst gewijzigd",
+      "readOnly": "Alleen-lezen",
+      "yes": "Ja",
+      "no": "Nee"
+    },
+    "viewLog": "Toepassingslogtabel weergeven"
   },
   "nav": {
     "options": {
@@ -483,7 +529,7 @@
       "sortBy": "S&orteren op",
       "viewBy": "&Weergeven op",
       "showAllGroups": "&Alle groepen weergeven",
-      "paste": "&Plakken",
+      "paste": "P&lakken",
       "options": "&Navigatieopties...",
       "searchBar": "Zoek&balk",
       "sortAsc": "&Oplopend sorteren",
@@ -520,7 +566,6 @@
       "custom1": "Aangepaste groep 1"
     },
     "title": "Navigatiedeelvenster",
-    "allObjects": "Alle objecten",
     "search": "Zoeken…",
     "hide": "Navigatiedeelvenster verbergen (F11)",
     "show": "Navigatiedeelvenster weergeven (F11)",
@@ -528,6 +573,7 @@
     "noMatch": "Geen overeenkomende objecten.",
     "openHint": "Dubbelklik op een object in het navigatiedeelvenster om het te openen.",
     "menu": {
+      "oneOnly": "Slechts voor één object",
       "open": "&Openen",
       "run": "&Uitvoeren",
       "design": "O&ntwerpweergave",
@@ -538,6 +584,19 @@
       "importText": "&Tekstbestand",
       "exportText": "&Tekstbestand",
       "exportExcel": "&Excel",
+      "exportBaseCraft": "&BaseCraft-database",
+      "exportDataverse": "Data&verse",
+      "exportSharePoint": "&SharePoint-lijst",
+      "exportRtf": "&Word RTF-bestand",
+      "exportAccess": "&Access",
+      "exportXml": "&XML-bestand",
+      "exportOdbc": "&ODBC-database",
+      "exportHtml": "&HTML-document",
+      "exportDbf": "&dBASE-bestand",
+      "exportMerge": "Afdruk&koppeling in Word",
+      "exportOnline": "BaseCraft gebruikt de onlineservices van Microsoft niet (Dataverse, SharePoint).",
+      "exportNotYet": "Deze export is nog niet beschikbaar in BaseCraft.",
+      "exportTableOnly": "Access biedt deze export alleen voor tabellen en query's.",
       "importExcel": "&Excel",
       "export": "E&xporteren",
       "hide": "&Verbergen in deze groep",
@@ -546,7 +605,7 @@
       "newGroupLabel": "Groepsnaam",
       "unhide": "&Tonen in deze groep",
       "cut": "Kni&ppen",
-      "paste": "&Plakken",
+      "paste": "P&lakken",
       "tableProperties": "Tabel&eigenschappen",
       "objectProperties": "Object&eigenschappen",
       "properties": "E&igenschappen",
@@ -570,6 +629,8 @@
     "macros": "Macro's",
     "modules": "Modules",
     "renameObjectTitle": "Object hernoemen",
+    "renameOpen": "Het database-object \"{{name}}\" kan niet worden hernoemd zolang het geopend is. Sluit het en wijzig daarna de naam.",
+    "deleteOpen": "Het database-object \"{{name}}\" kan niet worden verwijderd zolang het geopend is. Sluit het en verwijder het daarna.",
     "deleteObjectTitle": "Object verwijderen",
     "deleteObjectMessage": "“{{name}}” verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "paste": {
@@ -587,6 +648,24 @@
         "append": "Gegevens toevoegen aan bestaande tabel"
       }
     },
+    "multi": {
+      "selected_one": "{{count}} object geselecteerd",
+      "selected_other": "{{count}} objecten geselecteerd",
+      "deleteTitle": "Objecten verwijderen",
+      "deleteMessage_one": "Dit object verwijderen? Dit kan niet ongedaan worden gemaakt.\n\n{{list}}{{notes}}",
+      "deleteMessage_other": "Deze {{count}} objecten verwijderen? Dit kan niet ongedaan worden gemaakt.\n\n{{list}}{{notes}}",
+      "andOthers_one": "en {{count}} ander object",
+      "andOthers_other": "en {{count}} andere objecten",
+      "leftOpen": "Overgeslagen omdat ze geopend zijn: {{list}}.",
+      "usedBy": "Gebruikt door andere objecten: {{list}}. Deze objecten werken dan niet meer.",
+      "deleteReport": "Verwijderd: {{done}} van {{total}}.\n\nNiet verwijderd:\n{{list}}",
+      "openTitle": "Objecten openen",
+      "openMessage_one": "Dit object openen?",
+      "openMessage_other": "Deze {{count}} objecten openen?",
+      "pasteMessage_one": "Dit object plakken als:",
+      "pasteMessage_other": "Deze {{count}} objecten plakken als:",
+      "pasteReport": "Geplakt: {{done}} van {{total}}.\n\nNiet geplakt:\n{{list}}"
+    },
     "copyTitle": "Object kopiëren",
     "copyLabel": "Naam van de kopie",
     "copyDefault": "Kopie van {{name}}"
@@ -596,10 +675,8 @@
     "maximize": "Maximaliseren",
     "restore": "Herstellen",
     "switch": "Van venster wisselen",
-    "sizeToFit": "Grootte aanpassen aan formulier",
     "cascade": "Trapsgewijs",
-    "tile": "Naast elkaar",
-    "none": "Geen geopend venster"
+    "tile": "Naast elkaar"
   },
   "tabs": {
     "close": "“{{name}}” ({{kind}}) sluiten",
@@ -627,6 +704,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "Een script slaat zijn wijzigingen op: uw wijziging wacht tot het klaar is.",
     "ready": "Gereed",
     "views": "Weergaven",
     "mode": {
@@ -638,6 +716,27 @@
 
       "state": "Rapportweergave",
       "sql": "SQL-weergave"
+    }
+  },
+  "update": {
+    "question": "Een melding krijgen wanneer er een nieuwe versie van BaseCraft beschikbaar is?",
+    "explain": "BaseCraft raadpleegt hooguit eenmaal per dag de openbare lijst met versies op GitHub. Er wordt niets over u of uw databases verzonden; GitHub ziet uw IP-adres, zoals bij elke webpagina.",
+    "yes": "Ja",
+    "no": "Nee",
+    "available": "BaseCraft {{version}} is beschikbaar.",
+    "importantWhy": "Deze versie bevat een belangrijke correctie (gegevens of beveiliging).",
+    "whatsNew": "Wat is er nieuw",
+    "later": "Later",
+    "skip": "Deze versie overslaan",
+    "options": {
+      "title": "Nieuwe versies",
+      "on": "Een melding krijgen wanneer er een nieuwe versie van BaseCraft beschikbaar is",
+      "last": "Laatste controle: {{date}}",
+      "never": "nooit",
+      "checkNow": "Nu controleren",
+      "checking": "Bezig met controleren…",
+      "failed": "De controle is mislukt (geen verbinding, of GitHub antwoordde niet).",
+      "upToDate": "BaseCraft is up-to-date."
     }
   },
   "banner": {
@@ -679,11 +778,18 @@
       "ignore": "Negeren"
     },
     "error": {
+      "repairInUse": "De database is geopend in een ander venster of door een andere gebruiker ({{name}}): sluit hem daar en herstel hem dan.",
+      "notDatabase": "Dit bestand is geen database: er valt niets te herstellen.",
       "badLanguageFile_name": "De naam van een taalbestand is de taalcode, bijvoorbeeld uz.json voor Oezbeeks.",
       "badLanguageFile_builtIn": "BaseCraft heeft deze taal al.",
       "badLanguageFile_content": "Dit bestand is beschadigd of bevat geen vertaling die BaseCraft kan gebruiken. Er is niets toegevoegd.",
       "busy": "Het gegevensbestand is bezet door een andere werkplek. Probeer het zo meteen opnieuw.",
-      "fileDamaged": "Het gegevensbestand kon niet correct worden gelezen. Probeer het opnieuw; gebeurt het weer, laat dan de share controleren (opportunistische vergrendelingen uit) of voer Comprimeren en herstellen uit op een werkplek die het als enige geopend heeft.",
+      "diskFull": "De schijf is vol: de wijziging is niet opgeslagen. Maak ruimte vrij en probeer het opnieuw.",
+      "fileDamaged": "Het databasebestand is beschadigd: sommige pagina's kunnen niet worden gelezen. Herstel een back-upkopie van de database. Staat het bestand op een netwerkshare, laat de share dan ook controleren (opportunistische locks uitgeschakeld).",
+      "repairNoSpace": "Er is niet genoeg vrije ruimte om deze database te herstellen: ongeveer {{name}} MB is nodig en {{detail}} MB is vrij. Maak ruimte vrij en probeer het opnieuw.",
+      "repairFailed": "De database kon niet worden hersteld: de inhoud kon niet betrouwbaar worden teruggelezen. Het beschadigde bestand is niet gewijzigd.",
+      "runtimeSource": "Dit is een runtime-database (.basecraftr): het ontwerp is gesloten en de objecten kunnen niet worden gekopieerd.",
+      "sameBase": "Dit is de geopende database zelf: kies een andere.",
       "dataFileInUse": "De structuur kan niet worden gewijzigd: het gegevensbestand wordt gebruikt door {{detail}}. Vraag hen het te sluiten en probeer het opnieuw.",
       "notBasecraft": "Dit bestand is geen BaseCraft-database.",
       "newerMajor": "Deze database is gemaakt met een nieuwere versie van BaseCraft. Werk BaseCraft bij om de database te openen.",
@@ -697,6 +803,11 @@
       "webRefused_sql": "De webversie voert geen SQL-tekst uit: gebruik een opgeslagen query.",
       "webRefused_tooMany": "Te veel rijen in één aanroep (maximaal 1000).",
       "cannotOpen": "Dit bestand kan niet worden geopend.",
+      "fileMissing": "Het bestand “{{name}}” is niet gevonden. Het is mogelijk verplaatst, hernoemd of verwijderd. Zoek het met Openen of verwijder het uit de lijst met recente bestanden (de ✕ ernaast).",
+      "fileInUse": "Het bestand “{{name}}” kan nu niet worden gelezen: een ander venster of programma gebruikt het. Sluit het daar en probeer het opnieuw.",
+      "pathTooLong": "Het pad van dit bestand is te lang voor Windows (maximaal 260 tekens, en SQLite voegt er een paar toe voor zijn eigen bestanden). Verplaats het bestand naar een korter pad, dichter bij de hoofdmap van een station, en open het opnieuw.",
+      "fileDenied": "De toegang tot het bestand “{{name}}” is geweigerd: u mag het niet lezen. Controleer de machtigingen of vraag het aan de beheerder.",
+      "damaged": "Het bestand “{{name}}” is beschadigd of onvolledig (bijvoorbeeld een afgebroken kopie): BaseCraft kan het niet lezen. Herstel een back-upkopie of open een eerdere kopie van de database.",
       "exists": "Er bestaat al een bestand met deze naam.",
       "invalidArgument": "De aanvraag is ongeldig.",
       "readOnly": "De database is alleen-lezen geopend.",
@@ -728,6 +839,37 @@
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "Het argument “{{name}}” is verplicht.",
+      "recordDeleted": "Het record is verwijderd.",
+      "updateWithoutEdit": "Update of CancelUpdate zonder AddNew of Edit: roep eerst edit() of add_new() aan.",
+      "editOpen": "Er is een bewerking open: beëindig die eerst met update() of cancel_update().",
+      "badBookmark": "Geen geldige bladwijzer: het record bestaat niet meer.",
+      "recordsetClosed": "De recordset is gesloten.",
+      "readOnlyType": "Een {{detail}}-recordset kan niet worden gewijzigd: open hem als dynaset of tabel.",
+      "forwardOnly": "Een alleen-voorwaartse recordset gaat alleen vooruit.",
+      "tableNeedsTable": "Een recordset van het type tabel opent een tabel, geen query.",
+      "noSource": "Deze recordset is niet geopend vanuit een tabel of query: hij heeft geen bron om te filteren, sorteren of klonen.",
+      "noIndex": "“{{detail}}” is geen index van deze tabel.",
+      "seekNeedsIndex": "Seek vereist een recordset van het type tabel met een ingestelde index.",
+      "seekArgs": "Seek neemt één waarde voor elk van de eerste velden van een oplopende index.",
+      "badParameters": "De parameters zijn een dict van naam: waarde.",
+      "unsupportedStatement": "Deze instructie kan hier niet worden uitgevoerd: {{detail}}.",
+      "transactionLost": "De transactie is teruggedraaid (de tijd was om of het werk is geannuleerd): er wordt niets meer geschreven tot het script rollback() aanroept of eindigt.",
+      "linkedNoTransaction": "Deze tabel staat in een gekoppeld bestand of op een server: een transactie kan daar schrijfacties niet ongedaan maken.",
+      "transactionDepth": "Transacties kunnen maximaal {{detail}} niveaus diep worden genest.",
+      "transactionOpen": "Er stond nog een transactie open toen het script eindigde: ze is teruggedraaid.",
+      "readOnly_control": "“{{detail}}” is een berekend besturingselement (de waarde komt uit een expressie) of een label: er kan niet naar geschreven worden.",
+      "readOnly_calculated": "“{{detail}}” is een berekend veld: de waarde komt uit een expressie en kan niet worden geschreven.",
+      "readOnly_readOnly": "“{{detail}}” kan niet worden geschreven: de records van het formulier zijn alleen-lezen (bewerken niet toegestaan, een niet-bewerkbare query of een alleen-lezen geopende database).",
+      "readOnly_autoNumber": "“{{detail}}” is een AutoNummering-veld: de waarde wordt door de database gegeven.",
+      "readOnly_busy": "“{{detail}}” kan nu niet worden geschreven: het formulier gaat naar een ander record. Probeer het opnieuw.",
+      "badArgument_choice": "Ongeldig argument ({{first}}). De bekende waarden zijn: {{list}}.",
+      "noTransaction": "Commit of rollback zonder begonnen transactie (eerst begin_trans).",
+      "transactionTooLong": "De transactie is teruggedraaid: ze stond langer dan {{detail}} seconden open en het databasebestand is zolang voor andere gebruikers vergrendeld.",
+      "transactionWait": "De transactie van een script staat nog open: uw wijziging heeft meer dan {{detail}} seconden gewacht en is niet uitgevoerd. Probeer het opnieuw als het script klaar is.",
+      "pythonRestarted": "Python is opnieuw gestart: het script is gestopt.",
+      "noRecords": "Er is hier geen record om te lezen.",
+      "tooManyRows": "Te veel rijen voor deze bewerking (de limiet is {{detail}}).",
+      "multiNoKey": "Dit record heeft geen sleutel om te volgen: sla het eerst op.",
       "noSuchDocmd": "docmd.{{name}} bestaat niet.",
       "refusedDocmd": "docmd.{{name}} is niet beschikbaar in Python: gebruik {{detail}}.",
       "corruptObject": "De definitie van dit object kan niet worden gelezen.",
@@ -746,7 +888,13 @@
       "newOverOpen": "Een nieuwe database kan de geopende database niet vervangen. Kies een andere naam of map.",
       "copyCorrupt": "De kopie van de database is niet door de integriteitscontrole gekomen en is verwijderd. Het oorspronkelijke bestand is niet gewijzigd.",
       "copyFailed": "Het kopiëren van de database is mislukt; het oorspronkelijke bestand is niet gewijzigd. ({{detail}})",
+      "copyFailed_ENOENT": "De map bestaat niet. Maak de map aan of kies een andere map. Het oorspronkelijke bestand is niet gewijzigd.",
+      "copyFailed_ENAMETOOLONG": "Het pad is te lang (maximaal 260 tekens in Windows). Kies een kortere map- of bestandsnaam. Het oorspronkelijke bestand is niet gewijzigd.",
+      "copyFailed_EBUSY": "Het bestand wordt gebruikt door een ander venster of programma, of u mag het niet wijzigen. Sluit de andere vensters waarin deze database geopend is en probeer het opnieuw. Het oorspronkelijke bestand is niet gewijzigd.",
+      "copyFailed_ENOSPC": "De schijf is vol. Maak ruimte vrij of kies een andere schijf. Het oorspronkelijke bestand is niet gewijzigd.",
+      "copyFailed_CORRUPT": "Het databasebestand is beschadigd: sommige pagina's kunnen niet worden gelezen. Herstel een back-upkopie van de database. Het oorspronkelijke bestand is niet gewijzigd.",
       "targetInUse": "Dit bestand is geopend door een andere gebruiker of in een ander BaseCraft-venster: het kan niet worden vervangen. Kies een andere naam.",
+      "targetInUse_copy": "De database is geopend in een ander venster of door een andere gebruiker: sluit hem daar en probeer het opnieuw.",
       "reopenFailed": "De database is gecomprimeerd maar kon niet opnieuw worden geopend; hij is gesloten. Open hem opnieuw (vóór het comprimeren is een back-up gemaakt). ({{detail}})",
       "linkedTable": "De structuur van een gekoppelde tabel kan niet worden gewijzigd. Open de database die de tabel bevat om deze te wijzigen.",
       "linkUnavailable_missingFile": "Het bestand van de gekoppelde tabel is niet gevonden: {{detail}}. Geef de nieuwe locatie op in Beheer gekoppelde tabellen.",
@@ -754,13 +902,27 @@
       "linkUnavailable_needsMigration": "Het gekoppelde bestand {{detail}} is opgeslagen met een eerdere versie van BaseCraft. Open het één keer met BaseCraft om het bij te werken.",
       "linkUnavailable_newerMajor": "Het gekoppelde bestand {{detail}} is gemaakt met een nieuwere versie van BaseCraft.",
       "linkUnavailable_cannotOpen": "Het gekoppelde bestand {{detail}} kan niet worden geopend.",
+      "linkUnavailable_fileEmpty": "Het bestand {{detail}} is leeg (0 bytes). Het is waarschijnlijk niet volledig opgeslagen: herstel het vanaf een kopie.",
+      "linkUnavailable_fileNotAccess": "Het bestand {{detail}} is geen Microsoft Access-database.",
+      "linkUnavailable_fileNewer": "Het bestand {{detail}} is opgeslagen in een nieuwer Access-formaat dan deze versie van BaseCraft kan lezen.",
+      "linkUnavailable_fileTruncated": "Het bestand {{detail}} is onvolledig: het is korter dan de database die het bevat (onderbroken kopie of download). Kopieer het opnieuw.",
+      "linkUnavailable_fileDamaged": "Het bestand {{detail}} is beschadigd: sommige pagina’s zijn onleesbaar. Herstel het met Access (Compact en herstel) of herstel een kopie.",
+      "linkUnavailable_fileProtectionHeavy": "Het bestand {{detail}} vraagt om een ongewoon lange berekening voordat het wachtwoord kan worden geprobeerd, en BaseCraft voert die niet uit. Open het met Access of vraag de afzender om een kopie.",
+      "linkUnavailable_fileInUse": "Het bestand {{detail}} is in gebruik: Microsoft Access of een ander programma houdt het exclusief geopend. Sluit het daar en probeer het opnieuw.",
+      "linkUnavailable_fileDenied": "U hebt geen recht om het bestand {{detail}} te lezen.",
       "linkUnavailable_unsupportedKind": "Deze versie van BaseCraft kan deze bron niet openen: {{detail}}.",
       "linkUnavailable_readOnly": "Het gekoppelde bestand {{detail}} is geopend door een andere gebruiker of in een ander BaseCraft-venster: de gekoppelde tabellen blijven alleen-lezen.",
+      "linkUnavailable_structureChanged": "De structuur van de gekoppelde tabel “{{detail}}” is gewijzigd in het bestand. Vernieuw de koppeling in Beheer van gekoppelde tabellen.",
       "linkUnavailable_self": "{{detail}} is de geopende database: een database kan niet aan zichzelf worden gekoppeld.",
+      "invalidQuery_unknownFunction": "Deze query is ongeldig: de functie {{name}} bestaat niet.",
       "invalidQuery_subqueryRows": "Een subquery retourneert meer dan één record terwijl één enkele waarde wordt verwacht.",
       "invalidQuery_tooComplex": "Deze query is te complex (te veel tabellen, kolommen of nestingniveaus).",
       "invalidQuery_storedQuery": "De query \"{{detail}}\" kan niet worden gelezen: de SQL is ongeldig.",
       "invalidQuery_badCrosstab": "Ongeldige kruistabelquery: TRANSFORM, een gewone SELECT met GROUP BY, vervolgens PIVOT.",
+      "queryBind_orderPosition": "De database-engine herkent “{{detail}}” niet als een geldige veldnaam of expressie.",
+      "queryBind_deleteTable": "Geef de tabel op met de records die u wilt verwijderen: schrijf Tabel.* na DELETE.",
+      "queryBind_notUpdatableQuery": "De bewerking moet een bijwerkbare query gebruiken: \"{{detail}}\" is een totalen-, DISTINCT- of UNION-query.",
+      "queryBind_joinExpression": "Deze UPDATE koppelt zijn tabellen op een manier die de engine niet ondersteunt: schrijf de geneste koppelingen als (A INNER JOIN B) LEFT JOIN C, of wijzig hun volgorde.",
       "queryBind_unknownSource": "De tabel of query \"{{detail}}\" bestaat niet: mogelijk is deze hernoemd of verwijderd.",
       "queryBind_ambiguousField": "De naam \"{{detail}}\" kan naar meer dan één veld of bron verwijzen: geef de tabel op, bijvoorbeeld [Tabel].[Veld].",
       "queryBind_circular": "Deze query's roepen elkaar in een lus aan: {{detail}}.",
@@ -781,11 +943,27 @@
       "queryBind_tooManyColumns": "Deze kruistabelquery zou {{detail}} kolommen opleveren: maximaal 255, waarvan 254 kolomkoppen. Beperk de gegevens of corrigeer de kolomkoppen (IN).",
       "queryBind_crosstabAsSource": "De kruistabelquery \"{{detail}}\" kan niet de bron zijn van een andere query of van een opzoeklijst.",
       "queryBind_passThroughAsSource": "De pass-throughquery \"{{detail}}\" kan niet de bron zijn van een andere query of van een lijst. Zet het filter of de groepering in de SQL-tekst ervan.",
-      "queryBind_mixedSources": "Een query behandelt één enkele gegevensbron: “{{detail}}” komt niet uit dezelfde bron als de andere tabellen van de query.",
+      "queryBind_mixedSources": "Dit soort query kan “{{detail}}”, een servertabel, niet combineren met een andere gegevensbron: gebruik een selectiequery of toevoegquery, of zet de gegevens in één bron.",
+      "queryBind_serverTooLarge": "Voor een query die gegevensbronnen combineert zouden te veel rijen uit de servertabel {{detail}} worden gelezen. Voeg een criterium toe dat minder rijen verstuurt.",
+      "queryBind_tooManySources": "Een query kan naast deze database maximaal {{detail}} gekoppelde gegevensbronnen lezen.",
+      "queryBind_multiWhere": "Het veld met meerdere waarden “{{detail}}” kan niet worden gebruikt in WHERE of HAVING: schrijf {{detail}}.Value om de waarden te vergelijken.",
+      "queryBind_multiOrder": "Het veld met meerdere waarden “{{detail}}” kan niet worden gesorteerd: selecteer ook {{detail}}.Value en sorteer op {{detail}}.Value.",
+      "queryBind_multiGroup": "Het veld met meerdere waarden “{{detail}}” kan niet worden gegroepeerd of in een totaal worden gebruikt: groepeer op {{detail}}.Value.",
+      "queryBind_multiDistinct": "DISTINCT kan niet worden gebruikt met het veld met meerdere waarden “{{detail}}”: selecteer in plaats daarvan {{detail}}.Value.",
+      "queryBind_multiUnion": "Het veld met meerdere waarden “{{detail}}” kan niet worden gebruikt in een UNION-query: selecteer in plaats daarvan {{detail}}.Value.",
+      "queryBind_multiInto": "Het veld met meerdere waarden “{{detail}}” kan niet worden gebruikt in SELECT INTO of INSERT INTO … SELECT: selecteer in plaats daarvan {{detail}}.Value.",
+      "queryBind_multiExpression": "Het veld met meerdere waarden “{{detail}}” is niet geldig in een expressie: schrijf {{detail}}.Value voor een van de waarden.",
+      "queryBind_multiAction": "Een UPDATE-, DELETE- of INSERT-query kan het veld met meerdere waarden {{detail}} niet noemen: de waarden zijn de rijen van de tabel tussen haakjes, die een query wijzigt zoals elke tabel.",
+      "queryBind_multiStar": "INSERT INTO … SELECT * kan niet worden gebruikt als de brontabel het veld met meerdere waarden “{{detail}}” heeft: noem in plaats daarvan de kolommen.",
       "fontMissing": "Een ingesloten lettertype kon niet worden geladen: het rapport is niet afgedrukt of geëxporteerd.",
       "printFailed": "Afdrukken is mislukt.",
       "writeFailed": "Het bestand kon niet op deze locatie worden opgeslagen.",
       "invalidFilter": "Deze filtercriteria kunnen niet worden toegepast: ze zijn ongeldig of noemen een onbekend veld.",
+      "invalidFileName": "Deze bestandsnaam kan niet worden gebruikt: hij bevat een teken dat Windows niet toestaat in een naam (: < > \" | ? *), eindigt op een punt of spatie, of is een naam die Windows voor zichzelf houdt (CON, PRN, AUX, NUL, COM1, LPT1…).",
+      "writeShare": "Een bestand kan niet zonder dialoogvenster worden geschreven via een beheerdersshare (zoals C$) of via een share van deze computer. Gebruik het lokale pad van de map of een share van een andere computer.",
+      "dbtExists": "Het memobestand “{{detail}}” bestaat al naast dit bestand en hoort niet bij een dBASE-bestand dat wordt vervangen. Kies een andere bestandsnaam, of verplaats dat bestand eerst of geef het een andere naam.",
+      "tooManyColumns": "Dit blad heeft {{detail}} kolommen, en een tabel bevat maximaal {{name}} velden. Verwijder kolommen in de bron en importeer het opnieuw.",
+      "tooManyFileColumns": "Dit bestand of deze tabel heeft {{detail}} kolommen, en een import of koppeling neemt maximaal {{name}} velden aan. Verwijder kolommen in de bron en probeer het opnieuw.",
       "tooManyFilters": "Een filter kan op maximaal 20 velden worden toegepast.",
       "unsupportedValue": "Filteren op deze waarde is niet mogelijk: het zijn binaire gegevens die door een ander hulpprogramma zijn opgeslagen.",
       "notFound_unknownSource": "De tabel of query '{{detail}}' bestaat niet: mogelijk is deze hernoemd of verwijderd.",
@@ -815,6 +993,9 @@
       "serverNotSupported_makeTable": "Tabelmaakquery's worden niet uitgevoerd op een {{detail}}-bron: maak de tabel op de server en vul deze daarna met een toevoegquery.",
       "serverNotSupported_appendAutoNumber": "Een toevoegquery kan de AutoNumber-waarden van een tabel op een server ({{detail}}) niet opgeven. Verwijder dat veld uit de query: de server nummert de nieuwe records.",
       "serverNotSupported_joinSave": "Gegevensinvoer via een query met meerdere tabellen is nog niet mogelijk op een {{detail}}-bron.",
+      "serverNotSupported_updateJoin": "Een update via een join die hetzelfde record van een {{detail}}-tabel met verschillende waarden bereikt, wordt nog niet op de server uitgevoerd: er zou een onjuist totaal worden geschreven.",
+      "serverNotSupported_updateTwoFiles": "Deze query wijzigt tegelijk tabellen uit twee verschillende databasebestanden; voer voor elk bestand een aparte query uit.",
+      "serverNotSupported_noKey": "De servertabel {{detail}} heeft geen primaire sleutel: de rijen kunnen niet vanuit een andere bron worden bijgewerkt of verwijderd.",
       "serverNotSupported_crosstab": "Kruistabelquery's worden nog niet uitgevoerd op een {{detail}}-bron.",
       "serverNotSupported_passThrough": "Pass-throughqueries zijn niet beschikbaar op een {{detail}}-bron.",
       "serverNotSupported_topPercent": "TOP … PERCENT wordt nog niet ondersteund op een {{detail}}-bron.",
@@ -842,6 +1023,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "“{{name}}” is niet gevonden: geen formulier, rapport, tabel of query heeft deze naam.", "recursive": "“{{name}}” bevat dit object: het wordt niet opnieuw getekend.", "unreadable": "“{{name}}” kan niet worden gelezen." },
     "newTableName": "Tabel{{n}}",
     "defaultIdName": "ID",
     "grid": "Tabelvelden",
@@ -868,6 +1050,30 @@
     "lossy_one": "{{count}} rij heeft een waarde die door deze ontwerpwijziging verloren gaat of wordt gewijzigd. Doorgaan?",
     "lossy_other": "{{count}} rijen hebben waarden die door deze ontwerpwijziging verloren gaan of worden gewijzigd. Doorgaan?",
     "lossy": "{{count}} rijen hebben waarden die door deze ontwerpwijziging verloren gaan of worden gewijzigd. Doorgaan?",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "Bijvoorbeeld:",
+    "lossyItem": "{{field}}, record {{row}}: “{{from}}” → {{to}}",
+    "lossyEmpty": "(leeg)",
+    "convertErrorsDone": "Verloren of gewijzigde waarden: {{count}}. Ze staan in de tabel “{{table}}”.",
+    "textKeyTitle": "Teksttoetsen",
+    "textKeyCollisions": "Deze waarden zijn voor Access dezelfde sleutel (hoofdletters, accenten zoals É en é, spaties aan het eind, ß en ss worden niet onderscheiden):\n{{list}}\nTotdat ze zijn gecorrigeerd, vergelijkt deze sleutel teksten exact. Daarna komt de regel vanzelf terug bij het volgende opslaan van het ontwerp of bij Comprimeren en herstellen.",
+    "keyCollision": "De sleutel kan niet worden gemaakt: deze waarden zijn voor Access dezelfde sleutel (hoofdletters, accenten zoals É en é, spaties aan het eind, ß en ss worden niet onderscheiden):\n{{list}}\nCorrigeer ze eerst.",
+    "convert": {
+      "table": "Conversiefouten",
+      "error": "Fout",
+      "field": "Veld",
+      "row": "Record",
+      "value": "Waarde",
+      "why": {
+        "unreadable": "Typeconversie mislukt",
+        "range": "Waarde buiten bereik",
+        "rounded": "Waarde afgerond",
+        "cut": "Waarde afgekapt",
+        "yesNo": "Waarde gewijzigd in Ja of Nee",
+        "zeroLength": "Lege tekst niet toegestaan",
+        "format": "Opmaak verloren"
+      }
+    },
     "required_one": "{{count}} rij heeft geen geldige waarde voor “{{field}}”.",
     "required_other": "{{count}} rijen hebben geen geldige waarde voor “{{field}}”.",
     "required": "{{count}} rijen hebben geen geldige waarde voor “{{field}}”.",
@@ -900,6 +1106,10 @@
     "tableErrors": "Tabeleigenschappen: {{message}}",
     "tableProperties": "Tabeleigenschappen",
     "tableDescription": "Beschrijving",
+    "tableOrderBy": "Sorteren op",
+    "tableFilter": "Filter",
+    "tableOrderByOnLoad": "Sorteren bij laden",
+    "tableFilterOnLoad": "Filteren bij laden",
     "section": {
       "formHeader": "Formulierkop",
       "detail": "Details",
@@ -980,16 +1190,31 @@
       "remove": "Verwijderen",
       "add": "Nieuwe regel",
       "invalid": "Regel {{n}}: de expressie kan niet worden gelezen.",
+      "incomplete": "Regel {{n}}: vul de waarde in.",
+      "bar": {
+        "shortest": "Kortste balk",
+        "longest": "Langste balk",
+        "only": "Alleen balk weergeven",
+        "color": "Balkkleur",
+        "limit": { "auto": "Automatisch", "number": "Getal", "percent": "Percentage" }
+      },
       "noColor": "Geen kleur",
-"needOne": "Selecteer precies één tekstvak of keuzelijst met invoervak om voorwaardelijke opmaak in te stellen.",
+      "enabled": "Ingeschakeld",
+      "moveUp": "Omhoog",
+      "moveDown": "Omlaag",
+      "multiple": "Er zijn meerdere besturingselementen geselecteerd: de getoonde regels zijn die van {{name}}; OK vervangt de regels van alle.",
+      "needOne": "Selecteer tekstvakken of keuzelijsten met invoervak om hun voorwaardelijke opmaak in te stellen.",
       "op": {
         "between": "Veldwaarde ligt tussen",
+        "notBetween": "Veldwaarde ligt niet tussen",
         "equal": "Veldwaarde is gelijk aan",
         "notEqual": "Veldwaarde is niet gelijk aan",
         "greater": "Veldwaarde is groter dan",
         "less": "Veldwaarde is kleiner dan",
         "greaterEqual": "Veldwaarde is groter dan of gelijk aan",
         "lessEqual": "Veldwaarde is kleiner dan of gelijk aan",
+        "hasFocus": "Veld heeft focus",
+        "dataBar": "Vergelijken met andere records",
         "expression": "Expressie is"
       }
     }
@@ -1103,11 +1328,14 @@
     "nameDuplicate": "Een ander veld heeft al deze naam.",
     "noFields": "De tabel moet ten minste één veld hebben.",
     "autoNumberMultiple": "Een tabel kan slechts één AutoNummering-veld hebben.",
+    "tooManyFields": "Een tabel kan maximaal 1.999 velden hebben.",
+    "tableDamaged": "de definitie kan niet worden gelezen: het bestand lijkt beschadigd",
     "autoNumberNotPrimaryKey": "Een AutoNummering-veld moet de enige primaire sleutel van de tabel zijn.",
     "shortTextSize": "De grootte van een veld Korte tekst is een geheel getal van 1 tot 255.",
     "decimalPrecision": "De precisie van een decimaal getal is een geheel getal van 1 tot 28 en de schaal een geheel getal van 0 tot de precisie.",
     "reservedFieldName": "De veldnamen rowid, oid en _rowid_ zijn gereserveerd.",
     "invalidExpression": "de expressie {{prop}} is ongeldig of verwijst naar een ander veld.",
+    "domainFunction": "Functie “{{name}}” is niet gedefinieerd in de validatie-expressie, de standaardwaarde of het berekende veld.",
     "invalidMask": "het invoermasker is ongeldig.",
     "nameTooLong": "Een naam bevat maximaal 64 tekens.",
     "validationTextSize": "de validatietekst bevat maximaal 255 tekens.",
@@ -1115,6 +1343,7 @@
   },
   "fieldError": {
     "invalidNumber": "Dit is geen geldig getal.",
+    "invalidYesNo": "Dit is geen geldige Ja/Nee-waarde.",
     "outOfRange": "De waarde valt buiten het bereik van dit veld.",
     "invalidDate": "Dit is geen geldige datum.",
     "tooLong": "De tekst is te lang voor dit veld.",
@@ -1131,7 +1360,9 @@
     "related_unnamed": "Dit record heeft gerelateerde records: de sleutel ervan kan niet worden gewijzigd.",
     "tableRuleError": "De validatieregel van de tabel “{{table}}” kon niet worden berekend.",
     "tableRule": "Een of meer waarden zijn niet toegestaan volgens de validatieregel “{{rule}}” die voor “{{table}}” is ingesteld.",
-    "tableRule_short": "Een of meer waarden zijn niet toegestaan volgens de validatieregel die voor “{{table}}” is ingesteld."
+    "tableRule_short": "Een of meer waarden zijn niet toegestaan volgens de validatieregel die voor “{{table}}” is ingesteld.",
+    "macroRunaway": "Een gegevensmacro van de tabel “{{table}}” duurde te lang en is gestopt. Er is niets opgeslagen.",
+    "macroFail": {"limit":"Er is een resourcelimiet bereikt voor gegevensmacro’s. Dit kan komen doordat een gegevensmacro zichzelf recursief aanroept. Gebruik Updated(<Veld>) om te zien welke velden van een record zijn gewijzigd en zo recursieve aanroepen te voorkomen.","notInEvent":"De actie kan in deze gebeurtenis niet worden uitgevoerd.","queryNotFound":"De gegevensmacro kon een query niet uitvoeren omdat een naam niet is gevonden.","cannotModify":"De gegevensmacro kan dit record nu niet wijzigen."}
   },
   "datasheet": {
     "more": { "rowHeight": "Rijhoogte…", "columnWidth": "Veldbreedte…", "rowHeightLabel": "Rijhoogte (punten):", "columnWidthLabel": "Kolombreedte:", "standardHeight": "Standaardhoogte", "standardWidth": "Standaardbreedte", "bestFit": "Best passend", "hide": "Velden verbergen", "unhide": "Velden zichtbaar maken…", "freeze": "Velden blokkeren", "unfreeze": "Blokkering van alle velden opheffen", "unhideTitle": "Kolommen zichtbaar maken" },
@@ -1165,8 +1396,64 @@
     "spellDone": "De spellingcontrole is voltooid.",
     "spellUnavailable": "Er is geen spellingwoordenboek beschikbaar voor de taal van de interface. Het wordt de eerste keer gedownload, daarvoor is een internetverbinding nodig.",
     "pasteOneRow": "Plakken is beperkt tot één rij tegelijk.",
+    "paste": {
+      "about_one": "U staat op het punt {{count}} record te plakken.",
+      "about_other": "U staat op het punt {{count}} records te plakken.",
+      "summary": "Geplakte records: {{count}}. Geweigerde records: {{failed}}. De onderstaande rijen konden niet worden geplakt.",
+      "errorsTitle": "Plakfouten",
+      "colRow": "Rij",
+      "colField": "Veld",
+      "colReason": "Reden",
+      "nothing": "Geen van de geplakte waarden kan hier in de velden worden geschreven.",
+      "noRecord": "Dit record kan hier niet worden gewijzigd (het heeft geen sleutelrecord).",
+      "deleted": "Het record is door een andere gebruiker verwijderd.",
+      "changed": "Het record is door een andere gebruiker gewijzigd.",
+      "progress": "Plakken… {{done}} van {{total}}",
+      "webLimit": "In de browser is plakken beperkt tot {{count}} records tegelijk: de server wordt voor elk record gevraagd. Er is niets geplakt.",
+      "undoTitle": "Plakken ongedaan maken",
+      "undoSummary": "Teruggezette records: {{count}}. Ongewijzigd gelaten records: {{failed}}. Ze zijn na het plakken gewijzigd of verwijderd (recordverwijzing in de eerste kolom):",
+      "undoRefused": "Het record weigert de oude waarden.",
+      "undoGone": "Verwijderd na het plakken.",
+      "undoEdited": "Gewijzigd na het plakken.",
+      "ignored": "Deze kolom kan niet worden beschreven (AutoNummering, berekend, bijlage of meerwaardig): de geplakte waarden zijn niet gebruikt."
+    },
     "discardTitle": "Record kan niet worden opgeslagen",
     "saveTableLayout": "Wilt u de wijzigingen in de indeling van tabel '{{name}}' opslaan?",
+    "clickToAdd": "Klik om toe te voegen",
+    "clickToAddLookup": "Opzoeken en relatie",
+    "clickToAddValue": "Typ de waarde voor het nieuwe veld (het type wordt eruit afgeleid)",
+    "clickToAddPaste": "Plakken als velden",
+    "filterForm": {
+      "title": "Filteren op formulier",
+      "advancedTitle": "Geavanceerd filteren/sorteren",
+      "lookFor": "Zoeken naar",
+      "or": "Of",
+      "apply": "Filter toepassen",
+      "clearGrid": "Raster wissen",
+      "deleteTab": "Tabblad verwijderen",
+      "subTooMany": "Meer dan {{count}} records van het subformulier “{{name}}” komen overeen: beperk de criteria.",
+      "tabName": "{{source}}: Filter{{n}}",
+      "subLink": "Het subformulier “{{name}}” is via meer dan één veld gekoppeld: de criteria ervan kunnen dit formulier niet filteren.",
+      "loadFromQuery": "Laden vanuit query",
+      "closeView": "Sluiten",
+      "loadRefused": "De query “{{name}}” heeft geen filter dat dit raster kan bevatten (totalen, joins of een andere bron).",
+      "badGrid": "Een criterium van het raster kan niet worden gelezen: corrigeer het eerst.",
+      "noQueries": "Er kan geen query van deze bron worden geladen.",
+      "saveAsQuery": "Opslaan als query",
+      "field": "Veld",
+      "sort": "Sorteren",
+      "sortAsc": "Oplopend",
+      "sortDesc": "Aflopend",
+      "criteria": "Criteria",
+      "badCriterion": "Het criterium van “{{field}}” kan niet worden gelezen: {{message}}",
+      "noSource": "Deze bron heeft geen naam waarop een query kan worden gebouwd.",
+      "menu": {
+        "byForm": "Filteren op formulier",
+        "applyFilter": "Filter/sortering toepassen",
+        "advanced": "Geavanceerd filteren/sorteren...",
+        "saveAsQuery": "Opslaan als query..."
+      }
+    },
     "saveQueryLayout": "Wilt u de wijzigingen in de indeling van query '{{name}}' opslaan?",
     "discard": "Het record dat in “{{name}}” wordt bewerkt, kan niet worden opgeslagen. De wijzigingen negeren?",
     "shapeChanged": "De structuur van “{{name}}” is gewijzigd: het record in bewerking kan niet worden opgeslagen en wordt genegeerd.",
@@ -1182,6 +1469,7 @@
       "next": "Volgende record",
       "last": "Laatste record",
       "new": "Nieuw record",
+      "newHint": "Nieuw",
       "current": "Nummer van huidig record",
       "of": "van",
       "position": "Record {{current}} van {{count}}",
@@ -1321,7 +1609,9 @@
       "date": "Datum en tijd",
       "logic": "Logica",
       "conversion": "Conversie",
-      "aggregate": "Aggregatie"
+      "finance": "Financieel",
+      "aggregate": "Aggregatie",
+      "domain": "Domeinaggregaat"
     },
     "error": {
       "unexpectedToken": "Onverwacht item in de expressie.",
@@ -1331,6 +1621,7 @@
       "badDate": "Ongeldige datum tussen #-tekens.",
       "badNumber": "Ongeldig getal.",
       "unknownFunction": "Onbekende functie.",
+      "unknownFunctionNamed": "Onbekende functie: {{name}}.",
       "pythonNotAllowed": "De Python-functie {{name}} kan hier niet worden gebruikt: query's, filters en tabelregels worden door de data-engine berekend.",
       "contentDisabled": "Python-code is geblokkeerd totdat de inhoud is ingeschakeld.",
       "pythonError": "Python-fout: {{detail}}",
@@ -1416,7 +1707,70 @@
       "StDev": "Retourneert de standaarddeviatie van de waarden in de groep (steekproef).",
       "StDevP": "Retourneert de standaarddeviatie van de waarden in de groep (populatie).",
       "Var": "Retourneert de variantie van de waarden in de groep (steekproef).",
-      "VarP": "Retourneert de variantie van de waarden in de groep (populatie)."
+      "VarP": "Retourneert de variantie van de waarden in de groep (populatie).",
+      "DLookup": "Geeft de waarde van een veld uit het eerste record van een tabel of query dat aan het criterium voldoet.",
+      "DCount": "Telt de records van een tabel of query die aan het criterium voldoen.",
+      "DSum": "Geeft de som van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DAvg": "Geeft het gemiddelde van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DMin": "Geeft de kleinste waarde van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DMax": "Geeft de grootste waarde van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DFirst": "Geeft de waarde van een veld uit het eerste record van een tabel of query dat aan het criterium voldoet.",
+      "DLast": "Geeft de waarde van een veld uit het laatste record van een tabel of query dat aan het criterium voldoet.",
+      "DStDev": "Geeft de standaarddeviatie (steekproef) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DStDevP": "Geeft de standaarddeviatie (populatie) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DVar": "Geeft de variantie (steekproef) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "DVarP": "Geeft de variantie (populatie) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "IsEmpty": "Geeft aan of de waarde Empty is (geen waarde opgegeven).",
+      "IsError": "Geeft aan of de waarde een foutwaarde is.",
+      "IsMissing": "Geeft aan of een optioneel argument is weggelaten.",
+      "IsObject": "Geeft aan of de waarde een object is.",
+      "Switch": "Geeft de waarde bij de eerste ware voorwaarde, of Null als geen enkele waar is.",
+      "Choose": "Geeft het item op de opgegeven positie in een lijst met keuzes, of Null als er geen is.",
+      "InStrRev": "Geeft de positie van een tekst in een andere, vanaf het einde gezocht.",
+      "StrReverse": "Keert de tekens van een tekst om.",
+      "StrConv": "Zet een tekst om naar hoofdletters, kleine letters of elk woord met een hoofdletter.",
+      "Chr": "Geeft het teken van een code (0 tot 255).",
+      "ChrW": "Geeft het Unicode-teken van een code.",
+      "Asc": "Geeft de code van het eerste teken van een tekst.",
+      "AscB": "Geeft de eerste byte van een tekst.",
+      "AscW": "Geeft de Unicode-code van het eerste teken van een tekst.",
+      "Hex": "Geeft een getal hexadecimaal geschreven.",
+      "Oct": "Geeft een getal octaal geschreven.",
+      "LenB": "Geeft het aantal bytes van een tekst.",
+      "Partition": "Geeft aan in welk bereik van een reeks een getal valt, als tekst (bijvoorbeeld \" 10: 19\").",
+      "FormatNumber": "Maakt een getal op met een vast aantal decimalen.",
+      "FormatCurrency": "Maakt een getal op als geldbedrag.",
+      "FormatPercent": "Maakt een getal op als percentage (met 100 vermenigvuldigd, met %-teken).",
+      "FormatDateTime": "Maakt een datum of tijd op in een van de standaardvormen van de regio (algemeen, lange datum, korte datum, lange tijd, korte tijd).",
+      "Exp": "Geeft e tot een macht verheven.",
+      "Log": "Geeft de natuurlijke logaritme van een getal.",
+      "Sin": "Geeft de sinus van een hoek in radialen.",
+      "Cos": "Geeft de cosinus van een hoek in radialen.",
+      "Tan": "Geeft de tangens van een hoek in radialen.",
+      "Atn": "Geeft de arctangens van een getal, als hoek in radialen.",
+      "Rnd": "Geeft een willekeurig getal tussen 0 en 1.",
+      "CSng": "Zet een waarde om in een getal met enkele precisie.",
+      "CByte": "Zet een waarde om in een byte (0 tot 255).",
+      "CVar": "Zet een waarde om in een Variant.",
+      "TypeName": "Geeft de naam van het type van een waarde (Long, Double, String, Date, Null ...).",
+      "RGB": "Geeft een kleurnummer uit de rode, groene en blauwe delen (0 tot 255).",
+      "QBColor": "Geeft het kleurnummer van een van de 16 QuickBasic-kleuren (0 tot 15).",
+      "VarType": "Geeft een getal dat het type van een waarde aangeeft (3 Long, 5 Double, 8 String, 7 Date, 1 Null ...).",
+      "DateValue": "Geeft het datumdeel van een tekst die een datum is.",
+      "TimeValue": "Geeft het tijddeel van een tekst die een tijd is.",
+      "Timer": "Geeft het aantal seconden sinds middernacht.",
+      "MonthName": "Geeft de naam van een maand (1 tot 12), voluit of afgekort.",
+      "WeekdayName": "Geeft de naam van een dag van de week, voluit of afgekort.",
+      "Pmt": "Geeft de betaling van een lening of annuïteit tegen een vaste rente.",
+      "IPmt": "Geeft het rentedeel van een betaling van een lening of annuïteit.",
+      "PPmt": "Geeft het aflossingsdeel van een betaling van een lening of annuïteit.",
+      "NPer": "Geeft het aantal perioden van een lening of annuïteit.",
+      "Rate": "Geeft de rente per periode van een lening of annuïteit.",
+      "FV": "Geeft de toekomstige waarde van een annuïteit tegen een vaste rente.",
+      "PV": "Geeft de huidige waarde van een annuïteit tegen een vaste rente.",
+      "SLN": "Geeft de lineaire afschrijving van een bezit voor één periode.",
+      "SYD": "Geeft de afschrijving volgens de som van de jaarcijfers van een bezit voor een periode.",
+      "DDB": "Geeft de degressieve afschrijving van een bezit voor een periode."
     },
     "args": {
       "IIf": [
@@ -1472,11 +1826,17 @@
         "begin",
         "tekenreeks1",
         "tekenreeks2"
+,
+        "vergelijken"
       ],
       "Replace": [
         "expressie",
         "zoeken",
         "vervangen"
+,
+        "begin",
+        "aantal",
+        "vergelijken"
       ],
       "Space": [
         "aantal"
@@ -1493,6 +1853,9 @@
       "Format": [
         "expressie",
         "opmaak"
+,
+        "eerstedagvanweek",
+        "eerstweekvanjaar"
       ],
       "Round": [
         "getal",
@@ -1574,10 +1937,16 @@
         "interval",
         "datum1",
         "datum2"
+,
+        "eerstedagvanweek",
+        "eerstweekvanjaar"
       ],
       "DatePart": [
         "interval",
         "datum"
+,
+        "eerstedagvanweek",
+        "eerstweekvanjaar"
       ],
       "DateSerial": [
         "jaar",
@@ -1621,6 +1990,288 @@
       ],
       "VarP": [
         "expressie"
+      ],
+      "DLookup": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DCount": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DSum": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DAvg": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DMin": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DMax": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DFirst": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DLast": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DStDev": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DStDevP": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DVar": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "DVarP": [
+        "expressie",
+        "domein",
+        "criteria"
+      ],
+      "IsEmpty": [
+        "waarde"
+      ],
+      "IsError": [
+        "waarde"
+      ],
+      "IsMissing": [
+        "argument"
+      ],
+      "IsObject": [
+        "waarde"
+      ],
+      "Switch": [
+        "voorwaarde",
+        "waarde",
+        "voorwaarde",
+        "waarde"
+      ],
+      "Choose": [
+        "index",
+        "keuze",
+        "keuze"
+      ],
+      "InStrRev": [
+        "tekenreeks",
+        "zoeken",
+        "begin",
+        "vergelijken"
+      ],
+      "StrReverse": [
+        "tekenreeks"
+      ],
+      "StrConv": [
+        "tekenreeks",
+        "conversie",
+        "taal"
+      ],
+      "Chr": [
+        "code"
+      ],
+      "ChrW": [
+        "code"
+      ],
+      "Asc": [
+        "tekenreeks"
+      ],
+      "AscB": [
+        "tekenreeks"
+      ],
+      "AscW": [
+        "tekenreeks"
+      ],
+      "Hex": [
+        "getal"
+      ],
+      "Oct": [
+        "getal"
+      ],
+      "LenB": [
+        "tekenreeks"
+      ],
+      "Partition": [
+        "getal",
+        "begin",
+        "einde",
+        "interval"
+      ],
+      "FormatNumber": [
+        "expressie",
+        "aantaldecimalen",
+        "voorloopnul",
+        "haakjes",
+        "groeperen"
+      ],
+      "FormatCurrency": [
+        "expressie",
+        "aantaldecimalen",
+        "voorloopnul",
+        "haakjes",
+        "groeperen"
+      ],
+      "FormatPercent": [
+        "expressie",
+        "aantaldecimalen",
+        "voorloopnul",
+        "haakjes",
+        "groeperen"
+      ],
+      "FormatDateTime": [
+        "datum",
+        "opmaak"
+      ],
+      "Exp": [
+        "getal"
+      ],
+      "Log": [
+        "getal"
+      ],
+      "Sin": [
+        "getal"
+      ],
+      "Cos": [
+        "getal"
+      ],
+      "Tan": [
+        "getal"
+      ],
+      "Atn": [
+        "getal"
+      ],
+      "Rnd": [
+        "getal"
+      ],
+      "CSng": [
+        "expressie"
+      ],
+      "CByte": [
+        "expressie"
+      ],
+      "CVar": [
+        "expressie"
+      ],
+      "TypeName": [
+        "waarde"
+      ],
+      "RGB": [
+        "rood",
+        "groen",
+        "blauw"
+      ],
+      "QBColor": [
+        "kleur"
+      ],
+      "VarType": [
+        "waarde"
+      ],
+      "DateValue": [
+        "datum"
+      ],
+      "TimeValue": [
+        "tijd"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "maand",
+        "afkorten"
+      ],
+      "WeekdayName": [
+        "weekdag",
+        "afkorten",
+        "eerstedagvanweek"
+      ],
+      "Pmt": [
+        "rente",
+        "aantalperioden",
+        "hw",
+        "tw",
+        "type"
+      ],
+      "IPmt": [
+        "rente",
+        "periode",
+        "aantalperioden",
+        "hw",
+        "tw",
+        "type"
+      ],
+      "PPmt": [
+        "rente",
+        "periode",
+        "aantalperioden",
+        "hw",
+        "tw",
+        "type"
+      ],
+      "NPer": [
+        "rente",
+        "betaling",
+        "hw",
+        "tw",
+        "type"
+      ],
+      "Rate": [
+        "aantalperioden",
+        "betaling",
+        "hw",
+        "tw",
+        "type",
+        "schatting"
+      ],
+      "FV": [
+        "rente",
+        "aantalperioden",
+        "betaling",
+        "hw",
+        "type"
+      ],
+      "PV": [
+        "rente",
+        "aantalperioden",
+        "betaling",
+        "tw",
+        "type"
+      ],
+      "SLN": [
+        "kosten",
+        "restwaarde",
+        "levensduur"
+      ],
+      "SYD": [
+        "kosten",
+        "restwaarde",
+        "levensduur",
+        "periode"
+      ],
+      "DDB": [
+        "kosten",
+        "restwaarde",
+        "levensduur",
+        "periode",
+        "factor"
       ]
     }
   },
@@ -1728,6 +2379,8 @@
       "errors_other": "{{count}} fouten: details staan in de tabel {{table}}.",
       "errors": "{{count}} fouten: details staan in de tabel {{table}}.",
       "noErrors": "Geen fouten.",
+      "changed": "Leeg gelaten of afgekapte waarden: {{count}}.",
+      "read": "Gelezen rijen: {{read}}, geweigerd: {{refused}}.",
       "linked": "Gekoppelde tabel {{name}} gemaakt."
     },
     "button": {
@@ -1746,7 +2399,8 @@
         "auto": "Automatisch detecteren",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252 (West-Europees)",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "Datums, tijden en getallen",
       "dateOrder": "Datumvolgorde",
@@ -1770,14 +2424,14 @@
       "delete": "Verwijderen",
       "noSpecs": "Er is geen specificatie opgeslagen in deze database.",
       "specList": "Opgeslagen specificaties",
-      "saved": "Specificatie \"{{name}}\" opgeslagen.",
       "thousandsSep": "Scheidingsteken voor duizendtallen"
     },
     "error": {
       "excelUnsupported": "Dit bestand is geen leesbare Excel-werkmap (.xlsx of .xlsm).",
       "xmlUnsupported": "Dit bestand is geen XML-gegevensbestand dat BaseCraft kan lezen (een hoofdelement met herhaalde recordelementen, elk met eenvoudige veldelementen; maximaal 100 MB; geen DTD).",
+      "excelBeyondLimits": "Deze werkmap bevat meer dan Excel zelf toestaat (een cel van veel meer dan 32.767 tekens, veel meer dan 1.048.576 rijen of 16.384 kolommen): ze kan niet worden geïmporteerd.",
       "fileTooLarge": "Deze werkmap is groter dan 100 MB.",
-      "linkTooLarge": "Dit bestand is groter dan 100 MB en kan niet worden gekoppeld.",
+      "linkTooLarge": "Dit bestand is groter dan 100 MB en kan niet worden gekoppeld. U kunt het wel in een tabel importeren.",
       "noFile": "Geef het te importeren bestand op.",
       "fileNotFound": "Het bestand is niet gevonden of kan niet worden gelezen.",
       "noTable": "Kies de tabel waarin de records worden opgenomen.",
@@ -1803,6 +2457,8 @@
     "filterAll": "Alle bestanden",
     "log": {
       "unclosed": "Niet-afgesloten tekstaanduiding: de rij is gelezen met de aanduiding als tekst",
+      "emptied": "De waarde is leeg gelaten.",
+      "nullToNo": "Lege waarden opgeslagen als Nee (een Ja/Nee-veld kan geen Null bevatten): {{count}}.",
       "truncated": "Veld ingekort"
     }
   },
@@ -1869,6 +2525,15 @@
     "CanShrink": "Te verkleinen",
     "KeepTogether": "Bijeenhouden",
     "RepeatSection": "Sectie herhalen",
+    "RunningSum": "Lopend totaal",
+    "HideDuplicates": "Dubbele waarden verbergen",
+    "PageHeader": "Paginakop",
+    "PageFooter": "Paginavoet",
+    "NewRowOrCol": "Nieuwe rij of kolom",
+    "GrpKeepTogether": "Groep bij elkaar houden",
+    "Filter": "Filter",
+    "FilterOnLoad": "Filteren bij laden",
+    "OrderByOnLoad": "Sorteren bij laden",
     "ForceNewPage": "Nieuwe pagina forceren",
     "RecordSource": "Recordbron",
     "AllowAdditions": "Toevoegingen toestaan",
@@ -1886,6 +2551,7 @@
     "ControlSource": "Besturingselementbron",
     "RowSourceType": "Type rijbron",
     "RowSource": "Rijbron",
+    "InheritValueList": "Waardelijst overnemen",
     "BoundColumn": "Afhankelijke kolom",
     "LimitToList": "Alleen lijst",
     "DefaultValue": "Standaardwaarde",
@@ -1924,7 +2590,9 @@
     "NavigationTargets": "Navigatiedoelen",
     "Pages": "Pagina's",
     "Name": "Naam",
+    "PageIndex": "Pagina-index",
     "Tag": "Extra info",
+    "LabelName": "Labelnaam",
     "TabStop": "Tabstop",
     "TabIndex": "Tabvolgorde",
     "ControlTipText": "Knopinfo",
@@ -1950,9 +2618,45 @@
     "AfterDelConfirm": "Bevestigen na verwijderen",
     "OnNotInList": "Bij niet in lijst",
     "OnKeyDown": "Bij toets omlaag",
+    "MultiSelect": "Meervoudige selectie",
+    "HyperlinkSubAddress": "Subadres van hyperlink",
+    "Moveable": "Verplaatsbaar",
+    "FitToScreen": "Aanpassen aan scherm",
+    "NavigationCaption": "Navigatiebijschrift",
+    "DividingLines": "Scheidingslijnen",
+    "SeparatorCharacters": "Scheidingstekens",
+    "TripleState": "Drie standen",
+    "OnFilter": "Bij filter",
+    "Style": "Stijl",
+    "MultiRow": "Meerdere rijen",
+    "TabFixedWidth": "Vaste tabbladbreedte",
+    "TabFixedHeight": "Vaste tabbladhoogte",
+    "RecordsetType": "Recordsettype",
+    "KeyPreview": "Toetsvoorbeeld",
+    "TimerInterval": "Timerinterval",
+    "OnTimer": "Bij timer",
+    "OnResize": "Bij formaatwijziging",
+    "OnUnload": "Bij verwijderen uit geheugen",
+    "OnActivate": "Bij activeren",
+    "OnDeactivate": "Bij deactiveren",
+    "OnApplyFilter": "Bij toepassen filter",
+    "OnKeyUp": "Bij toets omhoog",
+    "OnKeyPress": "Bij toets",
+    "OnMouseDown": "Bij muis omlaag",
+    "OnMouseUp": "Bij muis omhoog",
+    "OnMouseMove": "Bij muisbeweging",
+    "OnMouseWheel": "Bij muiswiel",
+    "OnUndo": "Bij ongedaan maken",
+    "ListRows": "Aantal rijen in lijst",
+    "ListWidth": "Lijstbreedte",
+    "AutoExpand": "Automatisch aanvullen",
+    "AutoTab": "Automatische tab",
     "OnNoData": "Bij geen gegevens",
     "OnFormat": "Bij opmaak",
     "OnPrint": "Bij afdrukken",
+    "OnPage": "Bij pagina",
+    "OnRetreat": "Bij terugkeren",
+    "OnError": "Bij fout",
     "HasTitle": "Heeft titel",
     "ChartTitle": "Titel van de grafiek",
     "HasLegend": "Heeft legenda",
@@ -1963,6 +2667,7 @@
     "AxisSecTitle": "Titel van de secundaire waardeas",
     "ChartType": "Grafiektype",
     "ChartSource": "Gegevensbron",
+    "MultiValues": "Meerdere waarden (tabel)",
     "ChartAxis": "As (categorieën)",
     "ChartDateGroup": "Datums groeperen",
     "ChartLegend": "Legenda (reeksen)",
@@ -1998,6 +2703,13 @@
     "AxisSecFontColor": "Letterkleur van de secundaire waardeas",
     "AxisFontSize": "Lettergrootte van de waardeas",
     "AxisSecFontSize": "Lettergrootte van de secundaire waardeas",
+    "ChartGridlines": "Rasterlijnen",
+    "ChartSort": "Sortering van categorieën",
+    "ChartTop": "Alleen eerste categorieën (0 = alle)",
+    "LegendFontName": "Lettertype van de legenda",
+    "AxisXFontName": "Lettertype van de horizontale as",
+    "AxisFontName": "Lettertype van de waardeas",
+    "AxisSecFontName": "Lettertype van de secundaire waardeas",
     "DoughnutHoleSize": "Grootte van het gat van de donut (%)",
     "BubbleMaxSize": "Grootte van de grootste bel (px)",
     "WaterfallIncreaseColor": "Kleur van de toenames in de watervalgrafiek",
@@ -2016,9 +2728,13 @@
     "MinMaxButtons": {"none": "Geen", "min": "Minimalisatie beschikbaar", "max": "Maximalisatie beschikbaar", "both": "Beide beschikbaar"},
     "ScrollBars": {"neither": "Geen", "horizontal": "Alleen horizontaal", "vertical": "Alleen verticaal", "both": "Beide"},
     "Cycle": {"allRecords": "Alle records", "currentRecord": "Huidige record", "currentPage": "Huidige pagina"},
+    "MultiSelect": {"none": "Geen", "simple": "Eenvoudig", "extended": "Uitgebreid"},
+    "Style": {"tabs": "Tabbladen", "buttons": "Knoppen", "none": "Geen"},
+    "RecordsetType": {"dynaset": "Dynaset", "dynasetInconsistent": "Dynaset (inconsistente updates)", "snapshot": "Snapshot"},
     "LegendPosition": {"top": "Boven", "bottom": "Onder", "left": "Links", "right": "Rechts"},
     "ChartType": {"columnClustered": "Gegroepeerde kolom", "columnStacked": "Kolom, gestapeld", "columnStacked100": "Kolom, gestapeld 100%", "barClustered": "Gegroepeerde balk", "barStacked": "Balk, gestapeld", "barStacked100": "Balk, gestapeld 100%", "line": "Lijn", "lineStacked": "Lijn, gestapeld", "lineStacked100": "Lijn, gestapeld 100%", "area": "Vlak, gegroepeerd", "areaStacked": "Vlak, gestapeld", "areaStacked100": "Vlak, gestapeld 100%", "pie": "Cirkel", "radar": "Radar", "radarFilled": "Gevulde radar", "combo": "Combinatie", "doughnut": "Donut", "arc": "Boog", "scatter": "Spreiding", "bubble": "Bellen", "boxWhisker": "Box-and-whisker", "funnel": "Trechter", "pareto": "Pareto", "waterfall": "Waterval", "wordCloud": "Woordenwolk"},
     "ChartDateGroup": {"none": "Geen", "year": "Jaar", "quarter": "Kwartaal", "month": "Maand", "day": "Dag"},
+    "ChartSort": {"none": "Zoals de bron ze geeft", "valueDesc": "Waarde, grootste eerst", "valueAsc": "Waarde, kleinste eerst", "nameAsc": "Naam, A tot Z", "nameDesc": "Naam, Z tot A"},
     "ChartBackStyle": {"normal": "Standaard", "transparent": "Transparant"},
     "ChartBorderStyle": {"transparent": "Transparant", "solid": "Doorlopend", "dashed": "Streepjes", "dotted": "Stippen"},
     "AxisRange": {"auto": "Automatisch", "manual": "Handmatig"},
@@ -2073,6 +2789,33 @@
       "before": "Vóór sectie",
       "after": "Na sectie",
       "beforeAndAfter": "Vóór en na"
+    },
+    "NewRowOrCol": {
+      "none": "Geen",
+      "before": "Vóór sectie",
+      "after": "Na sectie",
+      "beforeAndAfter": "Vóór en na"
+    },
+    "RunningSum": {
+      "no": "Nee",
+      "overGroup": "Over groep",
+      "overAll": "Over alles"
+    },
+    "PageHeader": {
+      "allPages": "Alle pagina's",
+      "notWithReportHeader": "Niet met rapportkop",
+      "notWithReportFooter": "Niet met rapportvoet",
+      "notWithBoth": "Niet met rapportkop/-voet"
+    },
+    "PageFooter": {
+      "allPages": "Alle pagina's",
+      "notWithReportHeader": "Niet met rapportkop",
+      "notWithReportFooter": "Niet met rapportvoet",
+      "notWithBoth": "Niet met rapportkop/-voet"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "Per kolom",
+      "perPage": "Per pagina"
     },
     "RowSourceType": {
       "tableQuery": "Tabel/query",
@@ -2175,7 +2918,7 @@
       "groupingInvalid": "Groeperen op \"{{detail}}\" is ongeldig.",
       "widthExceedsPage": "Het rapport is breder dan het afdrukbare gedeelte van de pagina.",
       "glyphMissing": "Het teken \"{{detail}}\" ontbreekt in het lettertype.",
-      "fontNotPortable": "Het lettertype \"{{detail}}\" is niet ingesloten: de tekst wordt gemeten en afgedrukt in Liberation Sans.",
+      "fontNotPortable": "Het lettertype \"{{detail}}\" wordt niet met BaseCraft meegeleverd: waar het is geïnstalleerd wordt het gebruikt, op een andere computer neemt een vergelijkbaar meegeleverd lettertype het over.",
       "unsupportedControl": "Dit soort besturingselement wordt niet afgedrukt.",
       "pictureMissing": "De gedeelde afbeelding „{{detail}}” staat niet meer in de galerij: de afbeelding wordt niet getoond en niet afgedrukt.",
       "subreportMissing": "Het subrapport “{{detail}}” is niet gevonden of kan niet worden gelezen.",
@@ -2189,6 +2932,9 @@
     "error": "#Fout",
     "name": "#Naam?",
     "invalidDefinition": "De definitie van dit rapport is ongeldig:",
+    "unknownWhereField": "De voorwaarde “{{where}}” noemt een veld dat dit rapport niet heeft: {{field}}.",
+    "badWhere": "De voorwaarde “{{where}}” kan niet worden gelezen.",
+    "failedWith": "{{message}}",
     "pdfSaved": "Het pdf-bestand is opgeslagen.",
     "pdfFilter": "Pdf-bestanden",
     "paper": {
@@ -2279,7 +3025,8 @@
     "pageSize": {
       "a4": "A4 (21 × 29,7 cm)"
     },
-    "perView": "{{count}} pagina's",
+    "perView_one": "{{count}} pagina",
+    "perView_other": "{{count}} pagina's",
     "sourceError": "De recordbron '{{name}}' kan niet worden gelezen: {{message}}",
     "unbound": "Ongebonden",
     "grouping": {
@@ -2412,7 +3159,7 @@
       "readOnly": "De database is alleen-lezen geopend.",
       "nameExists": "Er bestaat al een relatie met deze naam.",
       "nameInvalid": "Deze relatienaam is ongeldig.",
-      "sameTable": "Een relatie koppelt twee verschillende tabellen.",
+      "rewrite": "Te herschrijven waarden: {{count}} tekst(en) van “{{child}}” zijn de sleutel van “{{parent}}” anders geschreven (hoofdletters, accenten, spaties aan het eind). Ze worden geschreven zoals in “{{parent}}”. Klik nogmaals op Opslaan om te bevestigen.",
       "external": "De tabel “{{table}}” is buiten BaseCraft om gewijzigd; de relaties ervan kunnen hier niet worden gewijzigd.",
       "violations_one": "Referentiële integriteit kan niet worden afgedwongen: 1 record van “{{child}}” heeft geen overeenkomend record in “{{parent}}”.",
       "violations_other": "Referentiële integriteit kan niet worden afgedwongen: {{count}} records van “{{child}}” hebben geen overeenkomend record in “{{parent}}”.",
@@ -2458,6 +3205,7 @@
     "multiple": "Meervoudige selectie",
     "section": "Sectie",
     "kind": {
+      "page": "Pagina",
       "label": "Label",
       "textBox": "Tekstvak",
       "checkBox": "Selectievakje",
@@ -2526,7 +3274,7 @@
     "saveFirstTitle": "Formulier opslaan",
     "saveFirst": "Wilt u de wijzigingen in het formulier “{{name}}” opslaan?",
     "saveLayout": "Wilt u de wijzigingen in de indeling van formulier '{{name}}' opslaan?",
-    "mustSaveFirst": "U moet het formulier “{{name}}” eerst opslaan. Nu opslaan?",
+    "saveViewDesign": "Wilt u de wijzigingen in het ontwerp van formulier '{{name}}' opslaan?",
     "sourceError": "Recordbron “{{name}}”: {{message}}",
     "tabOrder": {
       "up": "Omhoog",
@@ -2540,6 +3288,7 @@
       "pageMenu": "Tabbladpagina"
     },
     "headerFooterConfirm": "De formulierkop en -voet verwijderen? De besturingselementen die ze bevatten, worden verwijderd.",
+    "pageEdit": {"insert": "Pagina invoegen", "delete": "Pagina verwijderen", "moveLeft": "Pagina naar links verplaatsen", "moveRight": "Pagina naar rechts verplaatsen", "rename": "Pagina een andere naam geven", "renameLabel": "Bijschrift van de pagina:", "deleteConfirm": "Deze pagina en de besturingselementen erop verwijderen?"},
     "calc": {
       "error": "#Fout",
       "name": "#Naam?"
@@ -2548,11 +3297,16 @@
     "message": "Formulierberichten",
     "controlValidation": "De waarde voldoet niet aan de validatieregel van dit besturingselement.",
     "invalidDefinition": "De definitie van dit formulier kan niet worden gelezen: het formulier kan niet worden geopend.",
+    "sourceMissing": "De recordbron “{{name}}” die in dit formulier is opgegeven, bestaat niet: de tabel of query is verwijderd of hernoemd. Open het formulier in de ontwerpweergave en kies een andere recordbron.",
     "closeDiscard": "Het huidige record in “{{name}}” kan niet worden opgeslagen. Toch sluiten? De invoer gaat verloren.",
     "closeUnsaved": "U kunt dit record op dit moment niet opslaan. Wilt u toch sluiten (uw wijzigingen gaan verloren)?",
     "list": {
-      "truncated": "Lijst beperkt tot de eerste {{count}} rijen.",
+      "truncated_one": "Lijst beperkt tot de eerste rij.",
+      "truncated_other": "Lijst beperkt tot de eerste {{count}} rijen.",
       "sourceError": "De rijbron van de lijst kan niet worden gelezen: {{message}}"
+    },
+    "multi": {
+      "left": "Deze waarde staat niet meer in de lijst; ze blijft bij het record tot het vinkje wordt weggehaald."
     },
     "subform": {
       "missing": "Het subformulier “{{name}}” is niet gevonden of kan niet worden gelezen.",
@@ -2564,6 +3318,7 @@
     },
     "autoFormSource": "Formulier: kies een tabel of query",
     "readOnlySource": "Deze recordset kan niet worden bijgewerkt.",
+    "savingWait": "Het record wordt opgeslagen: wat u typt wacht erop.",
     "typeAheadDropped": "De tekens die zijn getypt terwijl het record veranderde, zijn genegeerd."
   },
   "query": {
@@ -2731,6 +3486,7 @@
       "badTop": "Voer \"Alle\", een positief geheel getal of een percentage van 1 tot 100 in (bijvoorbeeld 25 of 5%).",
       "outputAll": "Alle velden weergeven",
       "distinct": "Unieke waarden",
+      "distinctRow": "Unieke records",
       "columnHeadings": "Kolomkoppen",
       "badHeadings": "Elke kop moet een waarde zijn (getal, tekst tussen aanhalingstekens, datum)."
     },
@@ -2759,13 +3515,71 @@
       "fields_other": "{{count}} velden op Null gezet",
       "inUse": "De database-engine kon de tabel \"{{table}}\" niet vergrendelen omdat deze al in gebruik is door een andere persoon of een ander proces. Sla het record dat erin wordt bewerkt op of maak het ongedaan, of sla het ontwerp op, en voer de query daarna opnieuw uit.",
       "contentDisabled": "Deze actiequery is geblokkeerd: de inhoud van de database is niet ingeschakeld. Klik op \"Inhoud inschakelen\" in de beveiligingsbalk."
-    },
-    "run": {
-      "running": "Bezig met uitvoeren…",
-      "stop": "Stoppen"
     }
   },
   "exchange": {
+    "serverIntro": "Het resultaat wordt als nieuwe tabel op een PostgreSQL- of SQL Server-server geschreven, in één transactie: als er iets misgaat, blijft er niets op de server achter.",
+    "serverTable": "Tabelnaam op de server",
+    "serverStart": "Exporteren",
+    "serverExists": "De tabel {{name}} bestaat al in {{schema}} op de server. Vervangen? De gegevens gaan verloren, evenals de refererende sleutels die ernaar verwijzen.",
+    "serverDone": "{{formatted}} records geschreven naar {{schema}}.{{table}} op {{server}}.",
+    "serverSkipped": "Weggelaten, omdat een serverkolom ze niet kan bevatten: {{names}}.",
+    "serverNoSchema": "Het schema {{schema}} bestaat niet op de server.",
+    "serverNameTooLong": "De server kan deze namen niet bevatten (te lang): {{names}}.",
+    "serverNoColumns": "Niets om te schrijven: alle kolommen zijn bijlagen of velden met meerdere waarden.",
+    "rtfFilter": "Word RTF-bestanden",
+    "dbfFilter": "dBASE-bestanden",
+    "mergeFilter": "Gegevensbestanden voor Word-afdrukkoppeling (tekst)",
+    "pdfTooManyRows": "Een pdf van deze bron zou meer dan {{limit}} records bevatten. Filter de bron eerst, of exporteer naar Excel of een tekstbestand.",
+    "mergeHowTo": "Open in Word Verzendlijsten > Geadresseerden selecteren > Bestaande lijst gebruiken en kies dit bestand: de eerste regel bevat de veldnamen.",
+    "dbfNote": "dBASE-beperkingen: veldnamen worden afgekapt op 10 tekens (A-Z, 0-9, _), teksten op 254 tekens, datums hebben geen tijd en lange teksten komen in een .dbt-bestand naast het .dbf-bestand.",
+    "accessExists": "Het bestand bestaat al. Er is niets geëxporteerd: een bestaand Access-bestand wordt nooit gewijzigd. Kies een nieuwe bestandsnaam.",
+    "reportRecordsOnly": "Alleen de records worden geëxporteerd, niet de opmaak van het rapport.",
+    "fmtRtf": "Word RTF-bestand",
+    "fmtPdf": "PDF-document",
+    "fmtDbf": "dBASE-bestand",
+    "fmtMerge": "Word-afdrukkoppeling",
+    "running": "{{object}} wordt geëxporteerd naar {{file}}",
+    "cancel": "Annuleren",
+    "stopped": "Export geannuleerd. Er is geen onvolledig bestand achtergebleven; een bestaand bestand blijft behouden.",
+    "stopExportsAsk": "Er loopt nog een export. Als u nu sluit, wordt die geannuleerd: er blijft geen onvolledig bestand achter en het bestaande bestand blijft behouden.",
+    "stopExportsStop": "Export annuleren en sluiten",
+    "stopExportsKeep": "Export voortzetten",
+    "progressOf": "{{done}} van {{total}} records",
+    "progressDone": "{{done}} records",
+    "cancelling": "Bezig met annuleren…",
+    "jobs": {
+      "of": "{{done}} van {{total}}",
+      "elapsed": "Verstreken tijd: {{time}}",
+      "started": "{{label}}: gestart",
+      "percent": "{{label}}: {{percent}}%",
+      "ended": "{{label}}: voltooid",
+      "accdb": "Exporteren naar Access: {{object}}",
+      "import": "Importeren: {{object}}",
+      "migrate": "Migreren naar een server",
+      "split": "Database splitsen naar {{object}}",
+      "compact": "{{object}} comprimeren en herstellen",
+      "repair": "{{object}} herstellen",
+      "backup": "Back-up van de database maken in {{object}}",
+      "saveAs": "Kopie opslaan als {{object}}",
+      "copyObjects": "Objecten kopiëren: {{object}}",
+      "actionQuery": "Actiequery {{object}} uitvoeren",
+      "structure": "Structuur van tabel {{object}} wijzigen",
+      "open": "{{object}} openen",
+      "refreshLinks": "Gekoppelde tabellen vernieuwen: {{object}}",
+      "serve": "Delen op het netwerk voorbereiden",
+      "print": "Rapport {{object}} voorbereiden",
+      "query": "Query {{object}} uitvoeren",
+      "read": "Tabel {{object}} lezen",
+      "write": "Record opslaan in {{object}}"
+    },
+    "keptNote": "Er is geen onvolledig bestand achtergebleven; een bestaand bestand blijft behouden.",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "Weergeven in map",
+    "doneFile": "Bestand: {{file}}",
+    "alreadyRunning": "Dit object wordt al naar dit bestand geëxporteerd, of een andere export schrijft ernaar.",
+    "changedByOthers": "De database is tijdens het exporteren door een andere gebruiker gewijzigd: het bestand kan records van vóór en na de wijziging bevatten.",
+    "exportAgain": "Opnieuw exporteren",
     "message": "{{text}}",
     "saveImportSteps": "Importstappen opslaan",
     "savedImportDefault": "Import - {{name}}",
@@ -2782,6 +3596,11 @@
     "savedEmpty": "Geen opgeslagen export.",
     "savedRun": "Uitvoeren",
     "savedDelete": "Verwijderen",
+    "savedExists": "Er bestaat al een opgeslagen taak met deze naam.",
+    "savedSave": "Opslaan",
+    "savedDescription": "Beschrijving",
+    "savedName": "Naam",
+    "savedEdit": "Bewerken",
     "fmtText": "Tekstbestand",
     "fmtExcel": "Excel-werkmap",
     "fmtXml": "XML-bestand",
@@ -2792,10 +3611,15 @@
     "noSource": "Dit rapport heeft geen recordbron: er is niets om te exporteren.",
     "selectObject": "Selecteer eerst een tabel of query in het navigatiedeelvenster.",
     "summary": "{{text}}",
-    "done_one": "{{count}} record geëxporteerd.",
-    "done_other": "{{count}} records geëxporteerd.",
+    "done_one": "{{formatted}} record geëxporteerd.",
+    "done_other": "{{formatted}} records geëxporteerd.",
     "warnUnmappable_one": "{{count}} teken dat in de gekozen codering ontbreekt, is vervangen door “?”.",
     "warnUnmappable_other": "{{count}} tekens die in de gekozen codering ontbreken, zijn vervangen door “?”.",
+    "warnRemoved_one": "{{count}} stuurteken dat XML niet kan bevatten is weggelaten.",
+    "warnRemoved_other": "{{count}} stuurtekens die XML niet kan bevatten zijn weggelaten.",
+    "warnRenamed": "Veldnamen die aan het formaat zijn aangepast: {{count}}.",
+    "warnTimes": "Weggelaten tijden (dBASE-datums hebben er geen): {{count}}.",
+    "warnRounded": "Afgeronde of leeg gelaten getallen (te lang voor het veld): {{count}}.",
     "warnAmbiguous_one": "{{count}} waarde bevat het scheidingsteken of een regeleinde zonder tekstaanduiding: het bestand wordt mogelijk verkeerd teruggelezen.",
     "warnAmbiguous_other": "{{count}} waarden bevatten het scheidingsteken of een regeleinde zonder tekstaanduiding: het bestand wordt mogelijk verkeerd teruggelezen.",
     "truncated_one": "{{count}} tekst was langer dan 32.767 tekens (de limiet van een Excel-cel) en is afgekapt.",
@@ -2808,6 +3632,8 @@
       "semicolon": "Puntkomma",
       "tab": "Tab",
       "pipe": "Verticale streep",
+      "protectFormulas": "Tekst beschermen die een spreadsheet als formule zou uitvoeren (er wordt een apostrof voor geschreven)",
+      "protectFormulasHint": "Aanvinken als het bestand door iemand anders in Excel wordt geopend.",
       "qualifier": "Tekstscheidingsteken",
       "qualifierNone": "(geen)",
       "header": "Eerste rij bevat veldnamen",
@@ -2843,11 +3669,13 @@
   "tableFields": {
     "calculatedLabel": "Expressie van \"{{field}}\" (berekend veld; leeg: opgeslagen veld)",
     "newField": "Veld",
+    "renameFieldTitle": "Veld hernoemen",
+    "renameFieldLabel": "Veldnaam:",
+    "renameFieldEmpty": "Een veld heeft een naam nodig.",
     "newTable": "Tabel",
     "designOpen": "De tabel \"{{name}}\" is geopend in de ontwerpweergave. Sluit of sla de tabel op voordat u de velden hier wijzigt.",
     "confirmDeleteTitle": "Veld verwijderen",
     "confirmDelete": "Het veld \"{{name}}\" en alle bijbehorende gegevens definitief verwijderen?",
-    "moreFields": "Meer velden",
     "nameCaptionTitle": "Veldeigenschappen invoeren",
     "name": "Naam",
     "caption": "Bijschrift",
@@ -2874,9 +3702,132 @@
   "compact": {
     "title": "Comprimeren en herstellen",
     "done": "Database gecomprimeerd: {{before}} → {{after}}. Back-up: {{backup}}",
-    "repaired": "Database gecomprimeerd: {{before}} → {{after}}. Back-up: {{backup}}\n{{count}} probleem/problemen die de integriteitscontrole heeft gevonden, zijn hersteld:\n{{problems}}",
-    "corrupt": "De database is beschadigd en kon niet worden hersteld. Het oorspronkelijke bestand is niet gewijzigd.\nGevonden problemen:\n{{problems}}\nBack-up: {{backup}}",
+    "repaired_one": "Database gecomprimeerd: {{before}} → {{after}}. Back-up: {{backup}}\n{{count}} probleem dat de integriteitscontrole heeft gevonden, is hersteld:\n{{problems}}",
+    "repaired_other": "Database gecomprimeerd: {{before}} → {{after}}. Back-up: {{backup}}\n{{count}} problemen die de integriteitscontrole heeft gevonden, zijn hersteld:\n{{problems}}",
+    "corrupt": "De database is beschadigd en kon niet worden gecomprimeerd. Het oorspronkelijke bestand is niet gewijzigd.\nGevonden problemen:\n{{problems}}\nBack-up: {{backup}}\nBaseCraft kan wat nog leesbaar is opslaan in een nieuwe database en zeggen wat verloren is. Nu doen?",
     "more": "… en nog {{count}}"
+  },
+  "repair": {
+    "doneRebuilt": "Er is niets verloren, maar delen van het bestand zijn opnieuw opgebouwd (lijst hieronder). Nieuwe database: {{target}}",
+    "title": "Database herstellen",
+    "offer": "De database “{{name}}” is beschadigd. BaseCraft kan alles wat nog leesbaar is opslaan in een nieuwe database en precies zeggen wat verloren is gegaan. Het beschadigde bestand wordt niet gewijzigd. Wat leesbaar is opslaan?",
+    "working": "Wat leesbaar is wordt opgeslagen…",
+    "errorsTable": "Herstelfouten",
+    "reportTitle": "Herstelrapport",
+    "doneComplete": "Alles kon worden gelezen. De nieuwe database is een volledige kopie: {{target}}",
+    "doneLost": "De database kon niet volledig worden hersteld: een deel van de gegevens is verloren (lijst hieronder). Het beschadigde bestand is niet gewijzigd. Nieuwe database: {{target}}",
+    "colTable": "Tabel",
+    "colSaved": "Opgeslagen rijen",
+    "colLost": "Verloren rijen",
+    "lostUnknown": "onbekend (rijnummers {{where}})",
+    "objects": "Opgeslagen objecten: {{objects}}. Opgeslagen afbeeldingen: {{pictures}}.",
+    "problems": "Wat verloren of gewijzigd is",
+    "openNow": "De nieuwe database nu openen?",
+    "entry": {
+      "sourceCheck": "De integriteitscontrole van het beschadigde bestand meldt problemen: rijen uit beschadigde gebieden zijn niet van die van de tabel te onderscheiden waar geen index ze kan controleren.",
+      "typesMayChange": "Het ontwerp van sommige tabellen was verloren: de kolomtypen zijn uit de gegevens afgeleid en kunnen veranderd zijn.",
+      "walRecovered": "Naast het bestand stond een write-ahead-log, dat op de kopie is toegepast.",
+      "journalIgnored": "Naast het bestand stond een “{{detail}}” dat er niet bij hoort of beschadigd is: het is genegeerd, sommige waarden zijn mogelijk niet de laatst bevestigde.",
+      "journalRolledBack": "Naast het bestand stond een journaal van onvoltooide wijzigingen: die zijn op de kopie teruggedraaid, zoals bij het openen van de database.",
+      "rowRejected": "Tabel “{{name}}”: rij {{n}} past niet bij de tabel ({{why}}) en is niet opgeslagen. Inhoud: {{detail}}",
+      "tableUnreadable": "Tabel “{{name}}”: kon niet worden gelezen, geen enkele rij is opgeslagen.",
+      "rowsLost": "Tabel “{{name}}”: {{count}} rijen zijn verloren (rijnummers {{where}}); {{saved}} rijen zijn opgeslagen.",
+      "rowsLostRange": "Tabel “{{name}}”: enkele rijen zijn verloren, het aantal is onbekend (rijnummers {{where}}); {{saved}} rijen zijn opgeslagen.",
+      "rowsRefused": "Tabel “{{name}}”: {{count}} rijen zijn gelezen maar geweigerd door de regels van de tabel.",
+      "rowsSuspect": "Tabel “{{name}}”: {{count}} rijen zijn opgeslagen met een waarde die beschadigd lijkt (rijnummers {{where}}).",
+      "objectLost": "Het object “{{name}}” ({{kind}}) kon niet worden gelezen en is niet opgeslagen.",
+      "objectsLost": "Enkele objecten van het soort “{{kind}}” konden niet worden gelezen en hun namen zijn verloren.",
+      "headerRebuilt": "De koptekst van het bestand was beschadigd en is opnieuw opgebouwd.",
+      "schemaScanned": "De lijst met tabellen kon niet worden gelezen en is opnieuw opgebouwd door het bestand te doorzoeken.",
+      "tableFromDesign": "Tabel “{{name}}”: de definitie was verloren en is opnieuw gemaakt uit het ontwerp dat BaseCraft bewaart.",
+      "tableNotLocated": "Tabel “{{name}}”: de rijen zijn niet in het bestand gevonden en zijn verloren.",
+      "indexNotRebuilt": "Tabel “{{name}}”: een index kon niet opnieuw worden gemaakt ({{detail}}).",
+      "orphans": "Tabel “{{name}}”: {{n}} rijen verwijzen naar verloren rijen van “{{detail}}”. Ze zijn bewaard.",
+      "attachmentsEmptied": "Tabel “{{name}}”: {{n}} bijlagecellen wezen naar verloren bestanden; ze zijn leeggemaakt.",
+      "metaLost": "De eigenschappen van de database waren verloren en staan weer op hun standaardwaarden.",
+      "designRebuilt": "{{n}} veldbeschrijvingen waren verloren en zijn opnieuw gemaakt uit de tabellen.",
+      "relationDowngraded": "Een relatie heeft haar referentiële integriteit verloren: {{detail}}"
+    },
+    "kind": {
+      "query": "query",
+      "form": "formulier",
+      "report": "rapport",
+      "macro": "macro",
+      "module": "module",
+      "picture": "afbeelding",
+      "attachment": "bijlage",
+      "table": "tabel",
+      "relation": "relatie",
+      "link": "koppeling",
+      "source": "bron"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}} “{{name}}”",
+    "importTitle": "Objecten importeren",
+    "exportTitle": "Objecten exporteren",
+    "source": "Bron: {{file}}",
+    "target": "Doel: {{file}}",
+    "tab": {
+      "tables": "Tabellen",
+      "queries": "Query’s",
+      "forms": "Formulieren",
+      "reports": "Rapporten",
+      "macros": "Macro’s",
+      "modules": "Modules"
+    },
+    "selectAll": "Alles selecteren",
+    "deselectAll": "Selectie opheffen",
+    "options": "Opties",
+    "optRelations": "Relaties",
+    "optTables": "Tabellen",
+    "optDefData": "Definitie en gegevens",
+    "optDefOnly": "Alleen definitie",
+    "optQueries": "Query’s",
+    "optAsQueries": "Als query’s",
+    "optAsTables": "Als tabellen",
+    "optGroups": "Groepen van het navigatiedeelvenster",
+    "empty": "Niets op dit tabblad.",
+    "linked": "De gekoppelde tabel “{{name}}” wordt niet aangeboden: ze wijst naar een bestand, niet naar gegevens van deze database.",
+    "unsupported": "De tabel “{{name}}” kan niet door BaseCraft worden gekopieerd.",
+    "upgraded": "Deze database heeft een ouder formaat: ze wordt gelezen via een bijgewerkte kopie, het bestand zelf blijft ongewijzigd.",
+    "needsTitle": "Benodigde objecten",
+    "needsQuestion": "De geselecteerde objecten gebruiken andere objecten die de doeldatabase niet heeft en de bron wel: {{list}}. Ook kopiëren?",
+    "resultTitle": "Gekopieerde objecten",
+    "resultSummary": "Gekopieerde objecten: {{count}}.",
+    "busy": "Bezig met kopiëren…",
+    "line": {
+      "renamed": "{{kind}} “{{name}}” is gekopieerd als “{{as}}”: de naam was al in gebruik.",
+      "tableUnsupported": "De tabel “{{name}}” kan niet worden gekopieerd.",
+      "nameInvalid": "{{kind}} “{{name}}” heeft een naam die BaseCraft niet accepteert en is niet gekopieerd.",
+      "objectInvalid": "{{kind}} “{{name}}” kon niet worden gelezen en is niet gekopieerd.",
+      "rowsRefused": "Tabel “{{name}}”: {{n}} rijen zijn geweigerd door de regels en niet gekopieerd.",
+      "relationCopied": "De relatie “{{name}}” is gekopieerd.",
+      "relationSkipped": "De relatie “{{name}}” is niet gekopieerd ({{detail}}).",
+      "needsMissing": "{{kind}} “{{name}}” gebruikt {{what}}, dat de doeldatabase niet heeft.",
+      "pictureCopied": "De afbeelding “{{name}}” van de galerij is gekopieerd.",
+      "pictureRenamed": "De afbeelding “{{name}}” van de galerij is gekopieerd als “{{as}}”: het doel heeft al een andere afbeelding met die naam.",
+      "pictureMissing": "{{kind}} “{{name}}” gebruikt de afbeelding “{{detail}}”, die de bron niet heeft.",
+      "themeCarried": "{{kind}} “{{name}}” behoudt het thema “{{detail}}” van zijn database.",
+      "groupCopied": "De groep “{{name}}” van het navigatiedeelvenster is gekopieerd.",
+      "notFound": "{{kind}} “{{name}}” staat niet meer in de bron.",
+      "companion": "De tabel “{{name}}” bevat de waarden van een veld met meerdere waarden en is met haar tabel gekopieerd."
+    },
+    "kind": {
+      "table": "Tabel",
+      "query": "Query",
+      "form": "Formulier",
+      "report": "Rapport",
+      "macro": "Macro",
+      "module": "Module",
+      "picture": "afbeelding"
+    },
+    "queryNotRun": {
+      "tooLarge": "De query “{{name}}” is maar gedeeltelijk als tabel bewaard: ze geeft meer rijen dan een kopie aankan (een miljoen).",
+      "parameters": "De query “{{name}}” is niet als tabel bewaard: ze vraagt om parameters.",
+      "passThrough": "De query “{{name}}” is niet als tabel bewaard: het is een pass-through-query, die nooit van hieruit wordt uitgevoerd.",
+      "invalid": "De query “{{name}}” is niet als tabel bewaard: ze kan niet worden uitgevoerd."
+    }
   },
   "split": {
     "title": "Database splitsen",
@@ -2898,7 +3849,8 @@
     "schema": "Schema",
     "start": "Verplaatsen",
     "connecting": "Verbinding maken met de server en reservekopie van de database maken…",
-    "progress": "{{table}} kopiëren: {{done}} van {{total}} records",
+    "progress_one": "{{table}} kopiëren: {{done}} van {{total}} record",
+    "progress_other": "{{table}} kopiëren: {{done}} van {{total}} records",
     "finishing": "Voltooien…",
     "stop": "Stoppen",
     "done": "Verplaatsen voltooid. Reservekopie: {{backup}}.",
@@ -2907,7 +3859,8 @@
     "copy": "Kopiëren naar Klembord",
     "report": {
       "tables": "Verplaatste tabellen",
-      "table": "{{name}}: {{rows}} record(s)",
+      "table_one": "{{name}}: {{rows}} record",
+      "table_other": "{{name}}: {{rows}} records",
       "nextId": "volgende AutoNummering: {{next}}",
       "version": "versiekolom: {{column}}",
       "sep": ", ",
@@ -2921,6 +3874,7 @@
       "frontEndOnly": "Alleen door de toepassing afgedwongen (niet door de server)",
       "rule": "{{name}}: {{what}}",
       "approximated": "Op de server als ander type opgeslagen",
+      "textKey": "Teksttoets zoals in Access (hoofdletters, accenten, spaties aan het eind, ß/ss: één sleutel): alleen door BaseCraft gecontroleerd; de server vergelijkt op zijn eigen manier",
       "approx": "{{name}}: {{type}}",
       "queries": "Query's die de server weigert",
       "query": "{{name}}: {{error}}",
@@ -2959,6 +3913,33 @@
     "badName": "Een modulenaam moet een Python-naam zijn: letters, cijfers en _, niet beginnend met een cijfer en geen gereserveerd Python-woord.",
     "syntaxError": "Syntaxisfout, regel {{line}}: {{message}}",
     "exportsUnavailable": "De module is opgeslagen, maar de functies ervan konden niet worden gelezen: Python is niet gestart.",
+    "findMatchCase": "Hoofdlettergevoelig",
+    "findWholeWord": "Volledig woord",
+    "findConfirm": "{{count}} voorkomen(s) in {{modules}} module(s) vervangen? U kunt ze allemaal samen ongedaan maken.",
+    "findUndo": "Alles vervangen ongedaan maken",
+    "findUndone": "Ongedaan gemaakt: {{modules}} module(s) hersteld.",
+    "findFailed": "Niet opgeslagen: {{names}}.",
+    "procedures": "Procedures",
+    "declarations": "(Declaraties)",
+    "runTitle": "Procedure uitvoeren",
+    "runPick": "Uit te voeren procedure:",
+    "runNone": "Deze module heeft geen procedure die zonder argumenten kan worden uitgevoerd: voeg er een toe of roep de functie aan in het Direct-venster.",
+    "runEnded": "{{name}} is beëindigd.",
+    "runReturned": "{{name}} gaf {{value}} terug.",
+    "variables": "Variabelen: {{vars}}",
+    "compileTitle": "Compileren",
+    "compileOk": "Gecontroleerde modules: {{count}}. Geen fout gevonden.",
+    "compileErrors": "Gecontroleerde modules: {{count}}. Gevonden fouten:",
+    "compileGo": "Naar de eerste fout",
+    "findTitle": "Zoeken in alle modules",
+    "findWhat": "Zoeken naar",
+    "findWith": "Vervangen door",
+    "findGo": "Zoeken",
+    "findReplaceAll": "Alles vervangen",
+    "findNone": "Geen overeenkomsten.",
+    "findCount": "Overeenkomsten: {{count}}. Modules: {{modules}}.",
+    "findReplaced": "Vervangen: {{count}}. Gewijzigde modules: {{modules}}.",
+    "findSkipped": "Niet gewijzigd, geopend in een editor: {{names}}. Sla ze op en sluit ze en vervang daarna opnieuw.",
     "convertVba": { "title": "VBA naar Python converteren", "confirm": "De VBA in commentaar wordt vervangen door Python. Maak ongedaan met Ctrl+Z in de editor.", "confirmSaved": "De VBA in commentaar wordt vervangen door Python.", "notCommented": "Deze module is bewerkt; alleen een ongewijzigde geïmporteerde VBA-module kan worden geconverteerd.", "changed": "De module is tijdens de conversie gewijzigd: er is niets vervangen. Voer de opdracht opnieuw uit." },
     "saveFirstTitle": "Module opslaan",
     "saveFirst": "Wilt u de wijzigingen in de module '{{name}}' opslaan?"
@@ -2978,7 +3959,14 @@
     "nameLabel": "Macronaam",
     "nameExists": "Er bestaat al een benoemde macro met deze naam.",
     "deleteAsk": "De gegevensmacro “{{name}}” van “{{table}}” verwijderen?",
-    "saveFailed": "De gegevensmacro's konden niet worden opgeslagen:\n{{detail}}"
+    "saveFailed": "De gegevensmacro's konden niet worden opgeslagen:\n{{detail}}",
+    "params": "Parameters…",
+    "paramsTitle": "Parameters van “{{name}}”",
+    "noParams": "Geen parameter.",
+    "paramName": "Parameternaam",
+    "paramDescription": "Beschrijving",
+    "paramAdd": "Een parameter toevoegen",
+    "paramRemove": "Verwijderen"
   },
   "macro": {
     "convert": {
@@ -2987,9 +3975,10 @@
       "comments": "Inclusief macrobeschrijving",
       "saveFirst": "De macro moet worden opgeslagen voordat deze wordt geconverteerd. Nu opslaan?",
       "done": "Conversie van macro '{{macro}}' voltooid: module '{{module}}' gemaakt.",
-      "todo": "{{count}} item(s) vragen uw aandacht: zoek naar TODO in de module."
+      "todo_one": "{{count}} item vraagt uw aandacht: zoek naar TODO in de module.",
+      "todo_other": "{{count}} items vragen uw aandacht: zoek naar TODO in de module."
     },
-    "convertEvents": { "none": "Er is geen ingesloten macro om te converteren.", "done": "De ingesloten macro's van '{{object}}' zijn geconverteerd: {{count}} gebeurtenis(sen) voeren nu de procedures van module '{{module}}' uit." },
+    "convertEvents": { "none": "Er is geen ingesloten macro om te converteren.", "done_one": "De ingesloten macro's van '{{object}}' zijn geconverteerd: {{count}} gebeurtenis voert nu de procedures van module '{{module}}' uit.", "done_other": "De ingesloten macro's van '{{object}}' zijn geconverteerd: {{count}} gebeurtenissen voeren nu de procedures van module '{{module}}' uit." },
     "embedded": {
       "title": "{{object}} : {{control}} : {{event}}",
       "deleteAsk": "De ingesloten macro verwijderen?",
@@ -3030,6 +4019,7 @@
       "EMailDatabaseObject": "DatabaseobjectVerzenden",
       "FindRecord": "RecordZoeken",
       "GoToControl": "NaarBesturingselement",
+      "GoToPage": "GaNaarPagina",
       "GoToRecord": "NaarRecord",
       "RefreshRecord": "RecordVernieuwen",
       "Requery": "OpnieuwUitvoeren",
@@ -3038,7 +4028,41 @@
       "SetProperty": "EigenschapInstellen",
       "SetValue": "WaardeInstellen",
       "ShowAllRecords": "AlleRecordsWeergeven",
-      "UndoRecord": "RecordOngedaanMaken"
+      "UndoRecord": "RecordOngedaanMaken",
+      "CopyObject": "ObjectKopiëren",
+      "DeleteObject": "ObjectVerwijderen",
+      "DisplayHourglassPointer": "WachtcursorWeergeven",
+      "Echo": "Echo",
+      "FindNextRecord": "VolgendRecordZoeken",
+      "ImportExportSpreadsheet": "SpreadsheetImporterenExporteren",
+      "LockNavigationPane": "NavigatiedeelvensterVergrendelen",
+      "MaximizeWindow": "VensterMaximaliseren",
+      "MinimizeWindow": "VensterMinimaliseren",
+      "MoveAndSizeWindow": "VensterVerplaatsenEnGrootteAanpassen",
+      "NavigateTo": "NavigerenNaar",
+      "OpenModule": "ModuleOpenen",
+      "PrintObject": "ObjectAfdrukken",
+      "PrintOut": "Afdrukken",
+      "PrintPreview": "AfdrukvoorbeeldWeergeven",
+      "RemoveFilterSort": "FilterSorteringVerwijderen",
+      "RenameObject": "ObjectHernoemen",
+      "RepaintObject": "ObjectOpnieuwTekenen",
+      "RestoreWindow": "VensterHerstellen",
+      "SaveObject": "ObjectOpslaan",
+      "SelectObject": "ObjectSelecteren",
+      "SetFilter": "FilterInstellen",
+      "SetOrderBy": "SorterenOpInstellen",
+      "SingleStep": "StapVoorStap",
+      "ImportExportText": "TekstImporterenExporteren",
+      "RunSavedImportExport": "OpgeslagenImportExportUitvoeren",
+      "SetDisplayedCategories": "WeergegevenCategorieënInstellen",
+      "CancelRecordChange": "RecordWijzigingAnnuleren",
+      "EditRecord": "RecordBewerken",
+      "ExitForEachRecord": "ForEachRecordVerlaten",
+      "ForEachRecord": "VoorElkRecord",
+      "LogEvent": "GebeurtenisLoggen",
+      "LookUpRecord": "RecordOpzoeken",
+      "SetReturnVar": "RetourwaardeInstellen"
     },
     "arg": {
       "Values": "Waarden (Veld = expressie, één per regel)",
@@ -3074,6 +4098,7 @@
       "OnlyCurrentField": "Alleen in huidig veld zoeken",
       "FindFirst": "Eerste zoeken",
       "ControlName": "Naam van besturingselement",
+      "PageNumber": "Paginanummer",
       "Command": "Opdracht",
       "OutputFormat": "Uitvoerindeling",
       "OutputFile": "Uitvoerbestand",
@@ -3087,7 +4112,42 @@
       "Property": "Eigenschap",
       "Value": "Waarde",
       "Item": "Item",
-      "WindowMode": "Venstermodus"
+      "WindowMode": "Venstermodus",
+      "HourglassOn": "Wachtcursor aan",
+      "EchoOn": "Echo aan",
+      "StatusBarText": "Tekst statusbalk",
+      "Right": "Rechts",
+      "Down": "Omlaag",
+      "Width": "Breedte",
+      "Height": "Hoogte",
+      "OrderBy": "Sorteren op",
+      "InDatabaseWindow": "In het navigatiedeelvenster",
+      "SourceObjectType": "Brontype object",
+      "SourceObjectName": "Bronobjectnaam",
+      "DestinationDatabase": "Doeldatabase",
+      "NewName": "Nieuwe naam",
+      "OldName": "Oude naam",
+      "ModuleName": "Modulenaam",
+      "ProcedureName": "Procedurenaam",
+      "TransferType": "Overdrachtstype",
+      "SpreadsheetType": "Type spreadsheet",
+      "FileName": "Bestandsnaam",
+      "HasFieldNames": "Bevat veldnamen",
+      "PrintRange": "Afdrukbereik",
+      "PageFrom": "Van pagina",
+      "PageTo": "Tot pagina",
+      "PrintQuality": "Afdrukkwaliteit",
+      "Copies": "Exemplaren",
+      "CollateCopies": "Sorteren",
+      "Category": "Categorie",
+      "Group": "Groep",
+      "Lock": "Vergrendelen",
+      "SpecificationName": "Naam specificatie",
+      "SavedImportExportName": "Naam opgeslagen import/export",
+      "Show": "Weergeven",
+      "Alias": "Alias",
+      "Parameters": "Parameters (naam = expressie, één per regel)",
+      "Description": "Beschrijving"
     },
     "argValue": {
       "View": {
@@ -3137,7 +4197,17 @@
         "copy": "Kopiëren",
         "paste": "Plakken",
         "print": "Afdrukken",
-        "printSelection": "Selectie afdrukken"
+        "printSelection": "Selectie afdrukken",
+        "undo": "Ongedaan maken",
+        "saveRecord": "Record opslaan",
+        "deleteRecord": "Record verwijderen",
+        "removeFilterSort": "Filter/sortering verwijderen",
+        "findNext": "Volgende zoeken",
+        "goToFirst": "Naar eerste record",
+        "goToLast": "Naar laatste record",
+        "goToNext": "Naar volgend record",
+        "goToPrevious": "Naar vorig record",
+        "goToNew": "Naar nieuw record"
       },
       "Record": {
         "previous": "Vorige",
@@ -3185,7 +4255,19 @@
       "WindowMode": {
         "normal": "Normaal",
         "dialog": "Dialoogvenster"
-      }
+      },
+      "HourglassOn": {"yes": "Ja", "no": "Nee"},
+      "EchoOn": {"yes": "Ja", "no": "Nee"},
+      "InDatabaseWindow": {"yes": "Ja", "no": "Nee"},
+      "HasFieldNames": {"yes": "Ja", "no": "Nee"},
+      "CollateCopies": {"yes": "Ja", "no": "Nee"},
+      "Lock": {"yes": "Ja", "no": "Nee"},
+      "TransferType": {"export": "Exporteren", "import": "Importeren"},
+      "SpreadsheetType": {"excel": "Excel-werkmap (*.xlsx)"},
+      "PrintRange": {"all": "Alles", "selection": "Selectie", "pages": "Pagina's"},
+      "PrintQuality": {"high": "Hoog", "medium": "Gemiddeld", "low": "Laag", "draft": "Concept"},
+      "SourceObjectType": {"empty": "(Actief venster)", "table": "Tabel", "query": "Query", "form": "Formulier", "report": "Rapport", "macro": "Macro"},
+      "Show": {"yes": "Ja", "no": "Nee"}
     },
     "category": {
       "dataMacro": "Acties voor gegevensmacro's",
@@ -3242,7 +4324,20 @@
       "folderMissing": "De map van het uitvoerbestand bestaat niet.",
       "writeFailed": "Het uitvoerbestand kon niet worden geschreven. Het is mogelijk geopend in een ander programma.",
       "mailUnavailable": "Er kon geen e-mailprogramma worden geopend. De pdf staat in de getoonde map.",
-      "readOnly": "Het formulier of de record is alleen-lezen."
+      "readOnly": "Het formulier of de record is alleen-lezen.",
+      "notFoundForm": "De formuliernaam \"{{name}}\" is verkeerd gespeld of verwijst naar een formulier dat niet bestaat.",
+      "notFoundReport": "De rapportnaam \"{{name}}\" die is ingevoerd in het eigenschappenvenster of in een macro, is verkeerd gespeld of verwijst naar een rapport dat niet bestaat.",
+      "notAvailable": "De opdracht of actie \"{{action}}\" is nu niet beschikbaar.",
+      "noRecordForm": "U kunt de actie GaNaarRecord of ZoekRecord niet gebruiken in de ontwerpweergave.",
+      "repeatCount": "De waarde van een argument Aantal herhalingen moet groter zijn dan nul.",
+      "unknownFilterField": "De database-engine herkent \"{{name}}\" niet als een geldige veldnaam of expressie.",
+      "expr": {"divByZero": "Deling door nul", "overflow": "Overloop", "typeMismatch": "Typen komen niet overeen", "badArgument": "Ongeldige procedureaanroep of ongeldig argument", "unknownField": "De expressie verwijst naar een veld, besturingselement of functie dat of die niet bestaat.", "unknownFunction": "De expressie verwijst naar een veld, besturingselement of functie dat of die niet bestaat."},
+      "objectNotOpen": "Het object \"{{name}}\" is niet geopend.",
+      "objectInUseDelete": "Het database-object \"{{name}}\" kan niet worden verwijderd zolang het geopend is.",
+      "objectInUseRename": "Het database-object \"{{name}}\" kan niet worden hernoemd zolang het geopend is.",
+      "fileNotFound": "Het bestand \"{{name}}\" is niet gevonden.",
+      "busy": "Er loopt al een andere import of export: probeer het opnieuw als die klaar is.",
+      "atLeastOneValue": "U moet voor ten minste één argument een waarde invoeren."
     },
     "findRecord": {
       "notFound": "Het gezochte item is niet gevonden."
@@ -3261,6 +4356,7 @@
     "saveFirstTitle": "Macro opslaan",
     "saveFirst": "Wilt u de wijzigingen in de macro '{{name}}' opslaan?",
     "issues": "De macro kan niet worden opgeslagen:\n{{list}}",
+    "dataProblem": {"shape":"de definitie is niet geldig","unknownAction":"deze actie is hier niet beschikbaar","badExpression":"een expressie kan niet worden gelezen","badCondition":"de voorwaarde kan niet worden gelezen","setFieldPlace":"SetField werkt alleen binnen CreateRecord of EditRecord (of op het hoogste niveau van Vóór wijziging)","needsRecord":"hij moet binnen een LookUpRecord of ForEachRecord staan","needsForEach":"hij moet binnen een ForEachRecord staan","needsWriter":"hij werkt alleen binnen CreateRecord of EditRecord","createInForEach":"CreateRecord kan niet binnen ForEachRecord worden gebruikt","noStatements":"deze actie bevat geen instructies","noGroup":"een gegevensmacro heeft geen groep","sameParam":"twee parameters hebben dezelfde naam","at":"{{what}} (positie {{place}}): {{reason}}","ifBlock":"Als"},
     "issue": {
       "shape": "{{path}}: ongeldige definitie",
       "tooMany": "{{path}}: te veel items (maximaal 10.000)",
@@ -3291,7 +4387,9 @@
       "title": "Actiecatalogus",
       "search": "Zoeken",
       "flow": "Programmaverloop"
-    }
+    },
+    "duplicate": "Dupliceren",
+    "paste": {"tooMany": "De tekst bevat meer dan {{max}} blokken: er is niets geplakt.", "badReference": "De tekst bevat een tekenverwijzing die geen teken is: er is niets geplakt."}
   },
   "options": {
     "qat": {
@@ -3302,12 +4400,12 @@
       "up": "Omhoog",
       "down": "Omlaag",
       "reset": "Beginwaarden",
+      "full": "De werkbalk Snelle toegang bevat maximaal 30 opdrachten: verwijder er een om een andere toe te voegen.",
       "current": "Opdrachten op de werkbalk"
     },
     "trust": {
       "header": "Vertrouwenscentrum: waar deze computer de actieve inhoud van een database vertrouwt.",
       "locations": "Vertrouwde locaties",
-      "locationsNote": "Door de beheerder ingesteld in een systeembestand; BaseCraft leest het alleen.",
       "none": "Geen vertrouwde locatie.",
       "subfolders": "met submappen",
       "approvalsTitle": "Goedkeuringen",
@@ -3502,6 +4600,13 @@
       "header": "Pas het uiterlijk van gegevensbladen in {{product}} aan.",
       "gridSection": "Rasterlijnen en celeffecten",
       "defaultCellEffect": "Standaardceleffect",
+      "defaultFontName": "Lettertype:",
+      "autoColor": "Automatisch",
+      "colorsSection": "Standaardkleuren",
+      "defFontColor": "Letterkleur:",
+      "defBackColor": "Achtergrondkleur:",
+      "defAltBackColor": "Alternatieve achtergrondkleur:",
+      "defGridColor": "Kleur van rasterlijnen:",
       "gridlines": "Standaardweergave van rasterlijnen",
       "horizontal": "Horizontaal",
       "vertical": "Verticaal",
@@ -3522,7 +4627,13 @@
         "800": "Extra vet",
         "900": "Zwaar"
       }
-    }
+    },
+    "refusedRange": "Voer een waarde in tussen {{min}} en {{max}}.",
+    "refusedNumber": "Voer een getal in.",
+    "refusedFolder": "Voer het volledige pad van een map in, beginnend met een stationsletter (C:\\…) of een netwerknaam (\\\\server\\…): een relatief pad wordt niet geaccepteerd.",
+    "refusedFontName": "Een lettertypenaam heeft 1 tot 64 tekens, zonder een van deze: \" \\ ; { } < >.",
+    "refusedText": "Deze tekst is te lang (maximaal 255 tekens) of bevat een besturingsteken.",
+    "refusedTemplate": "Een sjabloonnaam heeft maximaal 64 tekens en geen besturingstekens."
   },
   "startup": {
     "formNotFound": "Het weer te geven formulier “{{name}}” is niet gevonden."
@@ -3542,13 +4653,15 @@
         "ignored": "Niet geëxporteerd"
       },
       "line": {
-        "tableExported": "Tabel “{{object}}”: {{n}} rijen geëxporteerd.",
+        "tableExported_one": "Tabel “{{object}}”: {{n}} rij geëxporteerd.",
+        "tableExported_other": "Tabel “{{object}}”: {{n}} rijen geëxporteerd.",
         "relationExported": "Relatie “{{object}}” geëxporteerd.",
         "queryExported": "Query “{{object}}” geëxporteerd.",
         "linkExported": "Gekoppelde tabel “{{object}}” geëxporteerd.",
         "startupExported": "De opstartopties zijn geëxporteerd.",
         "fieldApproximated": "Tabel “{{object}}”, veld “{{part}}”: met een verschil geëxporteerd ({{reason}}).",
-        "valuesLost": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden zijn leeg gebleven ({{reason}}).",
+        "valuesLost_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde is leeg gebleven ({{reason}}).",
+        "valuesLost_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden zijn leeg gebleven ({{reason}}).",
         "propertyNotCarried": "Tabel “{{object}}”: een eigenschap is niet overgenomen ({{reason}}).",
         "indexNotCarried": "Tabel “{{object}}”: de index “{{part}}” is niet overgenomen.",
         "tableNotExported": "Tabel “{{object}}” is niet geëxporteerd ({{reason}}).",
@@ -3564,7 +4677,8 @@
         "macroExported": "Macro “{{object}}” geëxporteerd.",
         "moduleExported": "Module “{{object}}” geëxporteerd.",
         "codeFromPython": "“{{object}}”: de code is in Python geschreven en staat als VBA-opmerking in het bestand, om in VBA te herschrijven.",
-        "layoutNotCarried": "“{{object}}”: {{n}} besturingselementlay-outs zijn niet overgenomen; de besturingselementen behouden hun positie.",
+        "layoutNotCarried_one": "“{{object}}”: {{n}} besturingselementlay-out is niet overgenomen; de besturingselementen behouden hun positie.",
+        "layoutNotCarried_other": "“{{object}}”: {{n}} besturingselementlay-outs zijn niet overgenomen; de besturingselementen behouden hun positie.",
         "macroActionNotCarried": "Macro “{{object}}”: de actie {{part}} heeft geen equivalent in Access; ze blijft als opmerking bewaard.",
         "eventNotCarried": "“{{object}}”, {{part}}: de gebeurtenis is niet overgenomen ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” is niet overgenomen ({{reason}}).",
@@ -3576,14 +4690,18 @@
         "codeNotLoaded": "“{{object}}”: Access nam de VBA-code niet aan ({{reason}}).",
         "designPropertyNotCarried": "“{{object}}”: de eigenschap {{part}} is niet overgenomen ({{reason}}).",
         "embeddedActionNotCarried": "“{{object}}”, {{event}}: de actie {{part}} heeft geen equivalent in Access; ze blijft als opmerking bewaard.",
+        "multiValuesNotCarried": "“{{object}}”: het besturingselement “{{part}}” bevat meerdere waarden uit de tabel “{{reason}}”; het wordt geëxporteerd als een ongebonden keuzelijst met invoervak, zonder die waarden.",
         "eventMacroMissing": "“{{object}}”, {{part}}: de gebeurtenis noemt een macro die niet is geëxporteerd; ze wordt ongewijzigd geschreven.",
-        "expressionRisky": "“{{object}}”: de expressies roepen {{part}} aan. Controleer ze voordat u het bestand vertrouwt: Access voert ze alleen uit vanaf een vertrouwde locatie."
+        "expressionRisky": "“{{object}}”: de expressies roepen {{part}} aan. Controleer ze voordat u het bestand vertrouwt: Access voert ze alleen uit vanaf een vertrouwde locatie.",
+        "dataMacrosExported": "Gegevensmacro’s van tabel “{{object}}” geëxporteerd.",
+        "dataMacrosNotExported": "Gegevensmacro’s van tabel “{{object}}”: {{part}} niet geëxporteerd ({{reason}})."
       },
       "reason": {
         "refused": "Access heeft het geweigerd",
         "name": "de naam is niet toegestaan in Access",
         "unreadable": "het kon niet worden gelezen",
         "noCredentials": "er is geen wachtwoord opgeslagen voor de server",
+        "contentDisabled": "het is een bestand op een andere computer en de inhoud van de database is niet ingeschakeld",
         "basecraft": "het is gekoppeld aan een BaseCraft-bestand, dat Access niet kan lezen",
         "sqlite": "het is gekoppeld aan een SQLite-bestand, dat Access niet kan lezen",
         "textSpec": "de importspecificatie van het tekstbestand wordt niet overgenomen",
@@ -3617,6 +4735,7 @@
       "ok": "Importeren",
       "done": "Geïmporteerde tabellen: {{names}}.",
       "skippedInline": "niet-geïmporteerde kolommen: {{names}}",
+      "counts": "{{table}}: gelezen rijen {{read}}, geschreven {{rows}}, geweigerd {{refused}}, leeg gelaten of afgekapte waarden {{changed}}.",
 
       "skipped": "Niet geïmporteerde kolommen ({{table}}): {{names}}."
     },
@@ -3625,6 +4744,7 @@
     "access": {
       "title": "Importeren uit Access",
       "fileOnly": "Alles wordt uit het bestand zelf gelezen: tabellen en hun gegevens, sleutels, indexen, veldregels, formulieren, rapporten, macro's en modules. Een bestand dat in het Access 97-formaat is opgeslagen, geeft op deze manier geen sleutels, indexen en veldregels: gebruik daarvoor Microsoft Access (Windows met Access) of een exportmap die is bewaard (“De exportmap bewaren”) bij een import op zo'n pc.",
+      "noTables": "Dit Access-bestand bevat geen tabel om te importeren.",
       "linked": "Gekoppelde tabellen van dit bestand worden niet aangeboden: {{names}}.",
       "warnSize": "Dit bestand is groot: het importeren kan even duren.",
       "missingTables": "Het bestand bevat niet meer: {{names}}. Er is niets gewijzigd.",
@@ -3648,9 +4768,11 @@
       "backEndMigrateNote": "Tabellen, records, sleutels, indexen en relaties worden gekopieerd: formulieren en query’s blijven werken, op bewerkbare tabellen. Dit is een kopie: wat later in de Access-toepassing wordt ingevoerd, verschijnt hier niet. Kies “Gekoppelde tabellen opnieuw koppelen” als anderen die blijven gebruiken.",
       "backEndNone": "De gekoppelde tabellen weglaten",
       "backEndSplit": "Daarna de gegevens in een apart BaseCraft-gegevensbestand bewaren",
-      "backEndRow": "Back-end “{{name}}” ({{n}} gekoppelde tabellen):",
+      "backEndRow_one": "Back-end “{{name}}” ({{n}} gekoppelde tabel):",
+      "backEndRow_other": "Back-end “{{name}}” ({{n}} gekoppelde tabellen):",
       "backEndFound": "gevonden",
       "backEndMissing": "niet gevonden",
+      "backEndRemote": "op een andere computer (niet opgezocht)",
       "backEndLocate": "Zoeken…",
       "backEndLarge": "De back-end “{{name}}” is groter dan 1 GB: hij wordt in zijn geheel gelezen en de import kan even duren.",
       "keepExport": "De exportmap bewaren",
@@ -3675,6 +4797,9 @@
       },
       "reason": {
         "tableNotImported": "Een tabel van deze relatie is niet geïmporteerd.",
+        "required": "Het veld is verplicht maar dit record heeft geen waarde.",
+        "allowZeroLength": "Het veld staat geen lege tekenreeks toe maar dit record bevat er een.",
+        "unique": "Het veld is geïndexeerd zonder dubbele waarden maar deze waarde komt in meerdere records voor.",
         "violations": "Sommige records hebben geen overeenkomend record in de hoofdtabel.",
         "defaultValue": "BaseCraft kan deze standaardwaarde niet behouden.",
         "validationRule": "BaseCraft kan deze validatieregel niet behouden.",
@@ -3703,13 +4828,35 @@
         "keyAssumed": "Tabel “{{object}}”: het AutoNummering-veld “{{part}}” wordt als primaire sleutel genomen.",
         "keyNotRead": "Tabel “{{object}}”: geen AutoNummering-veld, zonder primaire sleutel geïmporteerd.",
         "relationNotEnforced": "Relatie “{{object}}” gemaakt zonder referentiële integriteit. {{reason}}",
+        "valuesRewritten": "Relatie “{{object}}”: {{n}} waarden geschreven zoals in de bovenliggende tabel (dezelfde sleutel, andere hoofdletters, accenten of spaties aan het eind).",
         "structureNotRead": "Indexen, veldregels, standaardwaarden, bijschriften en opzoeklijsten worden niet gelezen.",
         "fieldSkipped": "Tabel “{{object}}”: kolom “{{part}}” niet geïmporteerd (een type dat BaseCraft niet leest).",
-        "valuesLost": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden pasten niet en zijn leeg gelaten.",
+        "valuesLost_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde paste niet en is leeg gelaten.",
+        "valuesLost_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden pasten niet en zijn leeg gelaten.",
+        "fractionsDropped_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde is zijn fractie van een seconde kwijt (BaseCraft bewaart hele seconden).",
+        "fractionsDropped_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden zijn hun fractie van een seconde kwijt (BaseCraft bewaart hele seconden).",
+        "filesImported_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} bestand als bijlage geïmporteerd.",
+        "filesImported_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} bestanden als bijlagen geïmporteerd.",
+        "fieldToAttachment_one": "Tabel “{{object}}”, veld “{{part}}”: veld Ole-object geïmporteerd als bijlagenveld ({{n}} bestand).",
+        "fieldToAttachment_other": "Tabel “{{object}}”, veld “{{part}}”: veld Ole-object geïmporteerd als bijlagenveld ({{n}} bestanden).",
+        "oleKept_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} Ole-object kon niet in een bestand worden omgezet en is ongewijzigd bewaard als .ole-bestand.",
+        "oleKept_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} Ole-objecten konden niet in een bestand worden omgezet en zijn ongewijzigd bewaard als .ole-bestanden.",
+        "fileTooLarge": "Tabel “{{object}}”, bestand “{{part}}” niet geïmporteerd: {{n}} MB, boven de grens van 25 MB per bestand.",
+        "fileDamaged_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} bestand kon niet worden gelezen en is weggelaten.",
+        "fileDamaged_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} bestanden konden niet worden gelezen en zijn weggelaten.",
+        "fieldToTable": "Tabel “{{object}}”, veld “{{part}}”: veld met meerdere waarden geïmporteerd als de tabel “{{reason}}”, één rij per waarde, met “{{object}}” verbonden door een relatie.",
+        "keyAdded": "De tabel “{{object}}” had geen primaire sleutel: het AutoNummering-veld “{{part}}” is toegevoegd, zodat de waarden van haar velden met meerdere waarden te onderscheiden zijn.",
+        "valuesWithoutKey_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde hoort bij een record met een lege sleutel; ze kan niet aan een record worden gekoppeld en is niet geïmporteerd.",
+        "valuesWithoutKey_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden horen bij records met een lege sleutel; ze kunnen niet aan een record worden gekoppeld en zijn niet geïmporteerd.",
+        "valuesLeftOut_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde is niet in zijn tabel opgenomen (ze past niet in het veld, of hetzelfde record heeft ze al).",
+        "valuesLeftOut_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden zijn niet in zijn tabel opgenomen (ze passen niet in het veld, of hetzelfde record heeft ze al).",
+        "valuesUnattached_one": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde kon aan geen enkel record worden gekoppeld (geen record gebruikt ze, of twee records claimen dezelfde) en is weggelaten.",
+        "valuesUnattached_other": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarden konden aan geen enkel record worden gekoppeld (geen record gebruikt ze, of twee records claimen dezelfde) en zijn weggelaten.",
         "tableUnsupported": "Tabel “{{object}}” niet geïmporteerd. {{reason}}",
         "tableLinked": "Tabel “{{object}}” is een gekoppelde tabel van het Access-bestand: ze wordt niet geïmporteerd.",
         "tableRelinked": "Tabel “{{object}}” gekoppeld aan {{part}}.",
-        "backEndMigrated": "Back-end “{{object}}” gemigreerd: {{n}} tabellen naar deze database gekopieerd.",
+        "backEndMigrated_one": "Back-end “{{object}}” gemigreerd: {{n}} tabel naar deze database gekopieerd.",
+        "backEndMigrated_other": "Back-end “{{object}}” gemigreerd: {{n}} tabellen naar deze database gekopieerd.",
         "dataFileSplit": "De gegevens zijn verplaatst naar het BaseCraft-gegevensbestand “{{object}}”.",
         "splitRefused": "De gegevens konden niet naar een apart bestand worden verplaatst: ze blijven in deze database.",
         "splitSkipped": "De documenten konden niet worden gesloten: de gegevens blijven in deze database. Databasehulpmiddelen › Database splitsen verplaatst ze later.",
@@ -3725,6 +4872,7 @@
         "queryImportedAs": "Query “{{part}}” geïmporteerd als “{{object}}”.",
         "queryKeptAsText": "Query “{{object}}”: bewaard als SQL-tekst, ze wordt niet uitgevoerd: {{reason}}.",
         "querySourceMissing": "Query “{{object}}”: de bron “{{part}}” is er niet mee geïmporteerd; controleer wat de query leest.",
+        "queryUsesMulti": "De query “{{object}}” noemt het veld met meerdere waarden “{{part}}”, dat nu de tabel “{{reason}}” is: koppel die tabel om de waarden te lezen. De query blijft zoals ze is geschreven.",
         "queryPassThrough": "Query “{{object}}” draait op een server ({{part}}): bewaard als SQL-tekst, de bron moet opnieuw worden gekozen.",
         "queryPassThroughPlain": "Query “{{object}}” draait op een server: bewaard als SQL-tekst, de bron moet opnieuw worden gekozen.",
         "querySkipped": "Query “{{object}}” niet geïmporteerd: {{reason}}.",
@@ -3736,7 +4884,10 @@
         "designSkipped": "Formulier of rapport “{{object}}” niet geïmporteerd: {{reason}}.",
         "designPropertiesIgnored": "“{{object}}”: eigenschapswaarden niet overgenomen ({{n}}): {{part}}.",
         "designControlReplaced": "“{{object}}”: het besturingselement “{{part}}” ({{reason}}) heeft geen equivalent; een label neemt zijn plaats in.",
+        "designMultiValues": "“{{object}}”: het besturingselement “{{part}}” toont nu de waarden uit de tabel “{{reason}}” als keuzelijst met invoervak en selectievakjes.",
+        "designMultiNoKey": "“{{object}}”: het besturingselement “{{part}}” noemt een veld met meerdere waarden, maar de bron van “{{object}}” geeft de sleutel van de records niet; het besturingselement blijft ongewijzigd.",
         "designPivotChart": "“{{object}}”: de weergave Draaigrafiek is een grafiekbesturingselement geworden ({{part}}). Niet overgenomen: {{reason}}.",
+        "designModernChart": "“{{object}}”: de moderne grafiek is een grafiekbesturingselement geworden ({{part}}). Niet overgenomen: {{reason}}.",
         "designPivotChartNotRead": "“{{object}}”: de weergave Draaigrafiek kon niet worden gelezen; de grafiek wordt niet geïmporteerd.",
         "pivotLost_otherType": "grafiektype {{a}} (vervangen door een gegroepeerd kolomdiagram)",
         "pivotLost_combined": "de overige grafiektypen van een combinatiegrafiek",
@@ -3747,10 +4898,14 @@
         "pivotLost_filters": "de filtervelden (de grafiek toont alle records)",
         "pivotLost_yearsAdded": "maanden en kwartalen van alle jaren opgeteld (de grafiek groepeert per jaar en maand)",
         "pivotLost_style": "de kleuren, lettertypen, asindelingen en titels van de grafiek",
+        "pivotLost_seriesFormat": "de kleuren, gegevenslabels en trendlijnen van de reeksen",
+        "pivotLost_distinct": "het aantal unieke waarden (in plaats daarvan opgeteld)",
+        "pivotLost_units": "de weergave-eenheden ({{a}}) van een as",
         "pivotLost_total": "het totaal {{a}} (er wordt gesommeerd)",
         "pivotLost_dataNoField": "een gegevensveld zonder bronveld",
         "pivotLost_rawPoints": "de totalen (de punten zijn de records zelf)",
-        "designPivotHidden": "“{{object}}”: {{n}} besturingselementen gekoppeld aan velden van de draaitabel zijn achter de grafiek verborgen.",
+        "designPivotHidden_one": "“{{object}}”: {{n}} besturingselement gekoppeld aan een veld van de draaitabel is achter de grafiek verborgen.",
+        "designPivotHidden_other": "“{{object}}”: {{n}} besturingselementen gekoppeld aan velden van de draaitabel zijn achter de grafiek verborgen.",
         "designPivotTable": "“{{object}}”: de weergave Draaitabel wordt niet overgenomen (er zijn hier geen draaitabellen).",
         "designEventDropped_procedure": "“{{object}}”: de gebeurtenisprocedure {{part}} wordt niet omgezet; de gebeurtenis blijft leeg.",
         "designEventDropped_expression": "“{{object}}”: de gebeurtenisexpressie {{part}} wordt niet omgezet; de gebeurtenis blijft leeg.",
@@ -3778,12 +4933,15 @@
         "macroConditionKeptIn": "“{{object}}”: voorwaarde {{part}} ongewijzigd bewaard.",
         "macroArgumentDroppedIn": "“{{object}}”: argument {{part}} niet overgenomen.",
         "macroSkipped": "Macro “{{object}}” niet geïmporteerd: {{reason}}.",
-        "moduleConverted": "Module “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
-        "moduleConvertedAs": "Module “{{part}}” geïmporteerd als “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
+        "moduleConverted_one": "Module “{{object}}”: VBA omgezet naar Python ({{n}} regel, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
+        "moduleConverted_other": "Module “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
+        "moduleConvertedAs_one": "Module “{{part}}” geïmporteerd als “{{object}}”: VBA omgezet naar Python ({{n}} regel, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
+        "moduleConvertedAs_other": "Module “{{part}}” geïmporteerd als “{{object}}”: VBA omgezet naar Python ({{n}} regels, {{todo}} met de hand af te maken, gemarkeerd met TODO).",
         "moduleNotConverted": "Module “{{object}}”: VBA kon niet worden omgezet, bewaard als opmerkingen.",
         "moduleSkipped": "Module “{{object}}” niet geïmporteerd: {{reason}}.",
         "vbaSkipped": "De VBA-code van het bestand is niet geïmporteerd: {{reason}}.",
-        "codeBehindConverted": "“{{object}}”: code omgezet naar Python in {{part}} ({{n}} regels, {{todo}} TODO).",
+        "codeBehindConverted_one": "“{{object}}”: code omgezet naar Python in {{part}} ({{n}} regel, {{todo}} TODO).",
+        "codeBehindConverted_other": "“{{object}}”: code omgezet naar Python in {{part}} ({{n}} regels, {{todo}} TODO).",
         "codeBehindSkipped": "“{{object}}”: de VBA-code is niet geïmporteerd: {{reason}}.",
         "designEventProcedure": "“{{object}}”: gebeurtenisprocedure {{part}} te herschrijven in Python.",
         "noQueries": "Query's worden niet geïmporteerd.",
@@ -3795,7 +4953,17 @@
         "propertyDroppedTable": "Tabel “{{object}}”: een tabeleigenschap is niet geïmporteerd. {{reason}}",
         "indexDropped": "Tabel “{{object}}”: index “{{part}}” niet geïmporteerd (hij betreft een niet-geïmporteerde kolom, of BaseCraft weigert hem).",
         "indexDroppedTable": "Tabel “{{object}}”: andere indexen zijn niet geïmporteerd (BaseCraft accepteert er niet meer).",
-        "structureNotReadTable": "Tabel “{{object}}”: de structuur kon niet worden toegepast. Indexen, veldregels, standaardwaarden, bijschriften en opzoeklijsten worden niet gelezen."
+        "structureNotReadTable": "Tabel “{{object}}”: de structuur kon niet worden toegepast. Indexen, veldregels, standaardwaarden, bijschriften en opzoeklijsten worden niet gelezen.",
+        "dataMacrosImported": "Tabel “{{object}}”: gegevensmacro’s geïmporteerd ({{n}}).",
+        "dataMacrosNotImported": "Tabel “{{object}}”: de gegevensmacro {{part}} is niet geïmporteerd ({{reason}}).",
+        "dataMacroActionLeft": "Tabel “{{object}}”: de actie {{part}} bestaat hier niet; ze is als opmerking bewaard.",
+        "propertyRelaxed": "Tabel “{{object}}”, veld “{{part}}”: record {{n}} van het bestand is in strijd met een eigenschap van het veld. {{reason}} De eigenschap is versoepeld zodat de tabel sleutel, indexen, regels en bijschriften behoudt; corrigeer het record en stel de eigenschap daarna opnieuw in.",
+        "currencyRounded": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde(n) zijn hun laatste decimalen kwijt. Een veld van het type Valuta wordt opgeslagen als een getal met ongeveer 15 significante cijfers.",
+        "hyperlinkKept": "Tabel “{{object}}”, veld “{{part}}”: een Hyperlink-veld is als Lange tekst geïmporteerd, het adres blijft bewaard (tekst#adres#subadres#tip). Koppelingen komen in een latere versie.",
+        "relationsUnread": "De relaties van het bestand konden niet worden gelezen, dus er is er geen gemaakt. Het bestand lijkt beschadigd.",
+        "fieldUnread": "Tabel “{{object}}”: de waarden van het veld “{{part}}” konden niet worden gelezen. Het bestand lijkt beschadigd.",
+        "rowsUnread": "Tabel “{{object}}”: een deel van de records kon niet worden gelezen ({{n}} gelezen). Het bestand lijkt beschadigd en de overige records staan niet in de kopie. Herstel een back-up of herstel het bestand met Access (Compact en herstel) en importeer het opnieuw.",
+        "systemUnread": "Het bestand is beschadigd: de systeemtabel {{object}} kon niet helemaal worden gelezen, dus er kunnen query’s, formulieren, rapporten, macro’s, code, thema’s of koppelingen ontbreken in de kopie."
       }
     }
   },
@@ -3835,7 +5003,7 @@
     "designWarning": "“{{name}}” is een gekoppelde tabel: de structuur ervan hoort bij het bronbestand en kan hier niet worden gewijzigd. Wilt u de tabel toch openen, alleen-lezen?",
     "designBanner": "Gekoppelde tabel, alleen-lezen: de structuur ervan hoort bij {{path}}.",
     "designBannerServer": "Aan een server gekoppelde tabel: de structuur ervan hoort bij {{path}}. Gewijzigde BaseCraft-eigenschappen worden in deze database opgeslagen.",
-    "skippedNote": "Niet-gekoppelde kolommen, van een type dat BaseCraft niet leest (bijlage, OLE-object, meerwaardig veld, binair, Datum/tijd uitgebreid).",
+    "skippedNote": "Niet-gekoppelde kolommen, van een type dat BaseCraft niet leest (bijlage, OLE-object, meerwaardig veld, binair).",
     "unsupported": "Tabel niet ondersteund: {{reason}}",
     "password": {
       "title": "Databasewachtwoord",
@@ -3879,6 +5047,7 @@
   },
   "ltm": {
     "title": "Koppelingsbeheer",
+  "unreadable": "{{count}} waarden konden niet worden gelezen",
     "col": {
       "name": "Tabel",
       "kind": "Type",
@@ -3930,7 +5099,8 @@
       "empty": "De recordbron bevat geen records.",
       "unreadable": "De recordbron kan niet worden gelezen: de besturingselementen tonen geen gegevens.",
       "parameters": "De parameters zijn niet ingevoerd: de besturingselementen tonen geen gegevens.",
-      "truncated": "Voorbeeld van de eerste {{count}} records van de bron; totalen en groepen gelden alleen voor deze rijen.",
+      "truncated_one": "Voorbeeld van de eerste record van de bron; totalen en groepen gelden alleen voor deze rij.",
+      "truncated_other": "Voorbeeld van de eerste {{count}} records van de bron; totalen en groepen gelden alleen voor deze rijen.",
       "report": {
         "noSource": "Dit rapport heeft geen recordbron: het wordt zonder gegevens weergegeven.",
         "empty": "De recordbron bevat geen records: het rapport wordt zonder gegevens weergegeven.",
@@ -3948,7 +5118,8 @@
     "replace": "Vervangen",
     "replaceAll": "Alles vervangen",
     "replaceAllWarning": "Deze bewerking Alles vervangen kan niet ongedaan worden gemaakt. Doorgaan?",
-    "replacedCount": "{{count}} vervangingen uitgevoerd.",
+    "replacedCount_one": "{{count}} vervanging uitgevoerd.",
+    "replacedCount_other": "{{count}} vervangingen uitgevoerd.",
     "what": "Zoeken naar:",
     "lookIn": "Zoeken in:",
     "lookInField": "Huidig veld",
@@ -4129,13 +5300,51 @@
     "roles": "Rollen",
     "rolesHint": "Rolnamen gescheiden door komma’s. Leeg: niemand. *: elk aangemeld account.",
     "actionNote": "Een actiequery draait met de bevoegdheden van de ontwerper, zoals in Access: de rollen ervan zijn het recht om te wijzigen wat de query raakt.",
+    "actionBeyond": "Een actiequery (of een gegevensmacro) wijzigt wat ze als doel heeft, wat de vakjes Toevoegen, Wijzigen en Verwijderen en de kolomlijsten ook zeggen: alleen haar eigen rollen beperken haar.",
     "formats": "Exporteren",
     "addRequired": "Vereiste toevoegen",
+    "rights": {
+      "read": "Lezen",
+      "add": "Toevoegen",
+      "change": "Wijzigen",
+      "delete": "Verwijderen",
+      "columns": "Beschrijfbare kolommen",
+      "allColumns": "Alle kolommen",
+      "forms": "Rechten",
+      "readOnly": "alleen-lezen",
+      "asForms": "Zoals de formulieren toestaan...",
+      "proposalForm": "Formulier ‘{{name}}’: {{rights}}.",
+      "proposalTable": "Tabel ‘{{name}}’: toevoegen voor {{add}}; wijzigen voor {{change}}; verwijderen voor {{delete}}.",
+      "proposalPublish": "De tabel is nog niet gepubliceerd: ze wordt gepubliceerd, leesbaar voor {{roles}}.",
+      "accept": "Accepteren",
+      "dismiss": "Negeren",
+      "whereServer": "Via deze webserver schrijven browsers alleen in tabellen die aan PostgreSQL of SQL Server zijn gekoppeld (en in BaseCraft-gegevensbestanden naast de database). Een lokale tabel is daar alleen-lezen: gebruik Serveren op het netwerk om ze te beschrijven. Elke tabel blijft alleen-lezen tot u Toevoegen, Wijzigen of Verwijderen aanvinkt.",
+      "whereServe": "Serveren op het netwerk schrijft in de tabellen van de geopende database, ook lokale tabellen, zoals uw eigen venster. Elke tabel blijft alleen-lezen tot u Toevoegen, Wijzigen of Verwijderen aanvinkt.",
+      "someColumns_one": "{{count}} kolom van {{total}}",
+      "someColumns_other": "{{count}} kolommen van {{total}}",
+      "everyone": "elk aangemeld account",
+      "nobody": "niemand",
+      "noColumn": "geen kolom",
+      "proposalTitle": "Dit gebruiken de gepubliceerde formulieren. Accepteren stelt de vakjes Toevoegen / Wijzigen / Verwijderen van de formulieren in en, voor de hier genoemde tabellen, de rollen en de kolommen. Elke andere tabel en wie mag lezen blijft zoals het is.",
+      "proposalColumnsAdd": "Kolommen van een nieuw record: {{columns}}.",
+      "proposalColumnsChange": "Kolommen van een wijziging: {{columns}}.",
+      "proposalKept": "Niet verruimd: de formulieren schrijven ook {{columns}}, die de kolomlijst van deze tabel weigert. Vink ze zelf aan als u ze wilt.",
+      "skippedQuery": "Formulier ‘{{name}}’: er kan niet via zijn query worden geschreven, of ze is hier niet bekend; het krijgt dus geen recht.",
+      "skippedReadOnly": "Formulier ‘{{name}}’: macro’s openen het telkens alleen-lezen; het krijgt dus geen recht.",
+      "unusedTitle": "Deze tabellen hebben schrijfrechten die geen gepubliceerd formulier gebruikt. Accepteren laat ze zoals ze zijn:",
+      "unusedRemove": "Deze rechten ook verwijderen",
+      "noReader": "‘{{name}}’ kreeg geen recht: niemand mag ze nog lezen. Noem de rollen die mogen lezen en vink daarna opnieuw aan.",
+      "localNote": "Lokale tabellen met een schrijfrecht: {{tables}}. Een lokale tabel is alleen-lezen op de afzonderlijke webserver: koppel ze aan PostgreSQL of SQL Server, of gebruik Serveren op het netwerk.",
+      "columnsSame": "Dezelfde kolommen voor Toevoegen en Wijzigen",
+      "columnsSplit": "Andere kolommen voor Wijzigen",
+      "widerTitle": "Sommige tabellen zijn leesbaar voor meer rollen dan de objecten die ze nodig hebben:",
+      "widerLine": "‘{{name}}’: leesbaar voor {{roles}}; nodig voor {{needed}}.",
+      "narrow": "Beperken tot wat nodig is"
+    },
     "checks": "Controles",
     "noIssues": "Niets te melden.",
     "publish": "Publiceren",
     "cancel": "Annuleren",
-    "done": "Gepubliceerd voor het web: {{path}}. Uw eigen database blijft open en behoudt deze lijst.",
     "kind": {
       "form": "Formulieren",
       "report": "Rapporten",
@@ -4162,8 +5371,14 @@
       "dataFileOutside": "“{{name}}” leest {{detail}}, een tabel die is gekoppeld aan een BaseCraft-gegevensbestand dat niet naast de database staat: de webserver leest een gegevensbestand alleen in de map van de aangeboden database of daaronder. Zet het gegevensbestand naast de database.",
       "dataFile": "“{{name}}” leest {{detail}}, een tabel die aan een BaseCraft-gegevensbestand is gekoppeld: op de webserver moet het gegevensbestand in de map van de gepubliceerde database of daaronder staan. Zet het naast de database.",
       "actionRoles": "Actiequery \"{{name}}\" kan worden uitgevoerd door rollen die \"{{detail}}\" niet rechtstreeks mogen schrijven: de rollen ervan zijn het recht.",
+      "actionColumns": "De actiequery ‘{{name}}’ wijzigt ‘{{detail}}’ wat de kolomlijsten van die tabel ook zeggen: een query wordt er niet door beperkt.",
       "actionPassThrough": "Actiequery \"{{name}}\" is een pass-throughquery: ze voert native SQL ongewijzigd uit, dus de rollen ervan zijn het recht.",
-      "pythonSql": "Module “{{name}}” lijkt SQL-tekst uit te voeren, die het web weigert."
+      "pythonSql": "Module “{{name}}” lijkt SQL-tekst uit te voeren, die het web weigert.",
+      "formNeedsAdd": "Formulier ‘{{name}}’ laat toe records toe te voegen, maar tabel ‘{{detail}}’ staat dat voor de rollen van het formulier niet toe: de browser toont de knop en de server weigert.",
+      "formNeedsEdit": "Formulier ‘{{name}}’ laat toe records te wijzigen, maar tabel ‘{{detail}}’ staat dat voor de rollen van het formulier niet toe: de browser toont het veld en de server weigert.",
+      "formNeedsDelete": "Formulier ‘{{name}}’ laat toe records te verwijderen, maar tabel ‘{{detail}}’ staat dat voor de rollen van het formulier niet toe: de browser toont de knop en de server weigert.",
+      "writeBeyondRead": "Sommige rollen die in ‘{{name}}’ mogen schrijven, mogen de tabel niet lezen: ze worden geweigerd.",
+      "columnNotWritable": "Formulier ‘{{name}}’ heeft besturingselementen die aan kolommen zijn gebonden die een browser niet mag beschrijven ({{detail}}): de server weigert ze."
     }
   },
   "dbtools": {
@@ -4199,7 +5414,8 @@
     "browse": "Bladeren...",
     "replace": "Afbeelding vervangen…",
     "delete": "Verwijderen",
-    "deleteInUse": "Deze afbeelding wordt gebruikt door {{count}} opgeslagen formulier(en) of rapport(en) en kan niet worden verwijderd."
+    "deleteInUse_one": "Deze afbeelding wordt gebruikt door {{count}} opgeslagen formulier of rapport en kan niet worden verwijderd.",
+    "deleteInUse_other": "Deze afbeelding wordt gebruikt door {{count}} opgeslagen formulieren of rapporten en kan niet worden verwijderd."
   },
   "themeGallery": {
     "current": "In deze database",
@@ -4241,12 +5457,12 @@
     "name": "Naam:",
     "save": "Opslaan"
   },
-  "themes": {
-    "browseLater": "Binnenkort beschikbaar."
-  },
   "chart": {
     "noSource": "Gegevensbron niet gedefinieerd",
     "noData": "Geen gegevens om weer te geven",
+    "sourceMissing": "De bron van deze grafiek, of een van de velden ervan, is niet gevonden: mogelijk is deze verwijderd of hernoemd.",
+    "readError": "De gegevens van deze grafiek konden niet worden gelezen.",
+    "negativeOnly": "Dit grafiektype toont alleen positieve waarden: hier zijn alle waarden nul of negatief.",
     "waterfall": {"total": "Totaal", "increase": "Toename", "decrease": "Afname"},
     "pareto": {"cumulative": "Cumulatief %"},
     "badLink": "De hoofd-/subvelden komen niet overeen",
@@ -4259,6 +5475,9 @@
       "title": "Grafiekinstellingen",
       "tabData": "Gegevens",
       "tabFormat": "Opmaak",
+      "sortSection": "Sorteren en beperken",
+      "sortBy": "Categorieën sorteren op",
+      "top": "Alleen de eerste N categorieën (0 = alle)",
       "noChart": "Selecteer een grafiek om de instellingen te bewerken.",
       "source": "Gegevensbron",
       "sourceTables": "Tabellen",
@@ -4281,7 +5500,7 @@
       "collapse": "Sectie samenvouwen",
       "expand": "Sectie uitvouwen",
       "close": "Sluiten",
-      "format": {"series": "Gegevensreeks", "heading": "Gegevensreeks opmaken: {{name}}", "fullName": "Volledige naam", "seriesType": "Reekstype", "seriesTypes": {"column": "Kolom", "line": "Lijn", "area": "Vlak"}, "plotOn": "Reeks uitzetten op", "primary": "Primair", "secondary": "Secundair", "fill": "Opvulkleur van de reeks", "border": "Randkleur van de reeks", "labels": "Gegevenslabel weergeven", "trend": "Opties voor trendlijn", "trendName": "Naam van de trendlijn", "noValues": "Selecteer eerst een waarde op het tabblad Gegevens.", "legendHint": "Met een legendaveld geldt de opmaak voor alle reeksen samen: uitgeschakeld.", "roundHint": "Geen effect bij dit grafiektype (cirkel, radar).", "axisHint": "Geen secundaire as bij staaf- of gestapelde grafieken.", "trendHint": "Geen trendlijn bij staaf- of gestapelde grafieken.", "noEffect": "Geen effect bij dit diagramtype.", "noTrend": "Geen trendlijn bij dit diagramtype.", "noAxis": "Geen secundaire as bij dit diagramtype.", "waterfallColors": "Waterval-kleuren", "lineOptions": "Lijnopties", "lineWidth": "Lijndikte", "dash": "Lijnstijl", "marker": "Markeringen weergeven", "gap": "Ontbrekende waarden", "trendKinds": {"none": "Geen", "linear": "Lineair", "exponential": "Exponentieel", "logarithmic": "Logaritmisch", "polynomial": "Polynomiaal", "power": "Macht", "movingAverage": "Voortschrijdend gemiddelde"}, "dashes": {"solid": "Ononderbroken", "dashed": "Gestreept", "dotted": "Gestippeld"}, "gaps": {"gap": "Een gat laten", "zero": "Als nul weergeven", "connect": "Punten verbinden"}}
+      "format": {"gridlines": "Rasterlijnen weergeven", "series": "Gegevensreeks", "heading": "Gegevensreeks opmaken: {{name}}", "fullName": "Volledige naam", "seriesType": "Reekstype", "seriesTypes": {"column": "Kolom", "line": "Lijn", "area": "Vlak"}, "plotOn": "Reeks uitzetten op", "primary": "Primair", "secondary": "Secundair", "fill": "Opvulkleur van de reeks", "border": "Randkleur van de reeks", "labels": "Gegevenslabel weergeven", "trend": "Opties voor trendlijn", "trendName": "Naam van de trendlijn", "noValues": "Selecteer eerst een waarde op het tabblad Gegevens.", "legendHint": "Met een legendaveld geldt de opmaak voor alle reeksen samen: uitgeschakeld.", "roundHint": "Geen effect bij dit grafiektype (cirkel, radar).", "axisHint": "Geen secundaire as bij staaf- of gestapelde grafieken.", "trendHint": "Geen trendlijn bij staaf- of gestapelde grafieken.", "noEffect": "Geen effect bij dit diagramtype.", "noTrend": "Geen trendlijn bij dit diagramtype.", "noAxis": "Geen secundaire as bij dit diagramtype.", "waterfallColors": "Waterval-kleuren", "lineOptions": "Lijnopties", "lineWidth": "Lijndikte", "dash": "Lijnstijl", "marker": "Markeringen weergeven", "gap": "Ontbrekende waarden", "trendKinds": {"none": "Geen", "linear": "Lineair", "exponential": "Exponentieel", "logarithmic": "Logaritmisch", "polynomial": "Polynomiaal", "power": "Macht", "movingAverage": "Voortschrijdend gemiddelde"}, "dashes": {"solid": "Ononderbroken", "dashed": "Gestreept", "dotted": "Gestippeld"}, "gaps": {"gap": "Een gat laten", "zero": "Als nul weergeven", "connect": "Punten verbinden"}}
     }
   },
   "customize": {
@@ -4381,7 +5600,8 @@
       "export": "Schrijft een exportbestand",
       "odbc": "Praat rechtstreeks met een andere database",
       "menu": "Gebruikt een menuopdracht",
-      "localWrite": "Lokale tabel is op het web alleen-lezen",
+      "dataMacro": "Voert een gegevensmacro van een tabel uit",
+      "localWrite": "Lokale tabel is alleen-lezen op de afzonderlijke webserver",
       "attachUpload": "Bijlagen: niet uploaden",
       "notPublished": "Gebruikt een niet-gepubliceerd object",
       "exportColumns": "Export laat kolommen weg:"
@@ -4397,7 +5617,8 @@
       "export": "Publiceer het rapport in plaats daarvan met het exportformaat.",
       "odbc": "Koppel de tabel in plaats daarvan via een serverkoppeling.",
       "menu": "Verwijder het uit de code die het web uitvoert.",
-      "localWrite": "Koppel de tabel aan PostgreSQL of SQL Server om te schrijven, of publiceer hem alleen-lezen.",
+      "dataMacro": "Verwijder het: een gegevensmacro draait alleen in de gegevensengine van het bureaublad.",
+      "localWrite": "Koppel de tabel aan PostgreSQL of SQL Server om ze te beschrijven, zet ze in een gegevensbestand (Database splitsen) naast de database, publiceer ze alleen-lezen of gebruik Serveren op het netwerk.",
       "attachUpload": "Voeg de bestanden toe in de desktoptoepassing.",
       "notPublished": "Publiceer dat object of verwijder de aanroep.",
       "exportColumns": "Ter informatie: voeg de kolommen toe aan het rapport als de export ze nodig heeft."
@@ -4409,8 +5630,10 @@
     "intro": "Python en macro’s draaien in de browser en kunnen worden omzeild. Dit script kopieert de regels die BaseCraft bijhoudt (vereist, validatieregels, unieke indexen, opzoeklijsten, standaardwaarden) naar de database. Controleer het en voer het zelf uit: BaseCraft voert het nooit uit.",
     "dialect": "Server:",
     "none": "Deze database heeft geen tabel die aan dit soort server is gekoppeld.",
-    "statements": "{{count}} instructie(s).",
-    "untranslated": "{{count}} regel(s) konden niet worden vertaald; ze staan aan het einde van het script.",
+    "statements_one": "{{count}} instructie.",
+    "statements_other": "{{count}} instructies.",
+    "untranslated_one": "{{count}} regel kon niet worden vertaald; hij staat aan het einde van het script.",
+    "untranslated_other": "{{count}} regels konden niet worden vertaald; ze staan aan het einde van het script.",
     "copy": "Kopiëren",
     "copied": "Gekopieerd",
     "save": "Opslaan als...",
@@ -4450,6 +5673,8 @@
     "formProps": "&Formulier-eigenschappen",
     "reportProps": "&Rapporteigenschappen",
     "props": "&Eigenschappen",
+    "subformNewWindow": "&Subformulier in nieuw venster",
+    "subreportNewWindow": "&Subrapport in nieuw venster",
     "altBack": "&Alternatieve achtergrond-/opvulkleur",
     "ruler": "&Liniaal",
     "grid": "Ra&ster",
@@ -4510,7 +5735,6 @@
     "audit": "Auditlogboek (laatste regels)",
     "auditNone": "Nog niets vastgelegd.",
     "refresh": "Vernieuwen",
-    "close": "Sluiten",
     "networkChanged": "De netwerkadressen van deze pc zijn gewijzigd sinds het starten. Stop en start het delen opnieuw om de nieuwe adressen te geven.",
     "stopNote": "Een lopende query op deze pc stoppen (Stop) herstart de data-engine en stopt ook het delen: browsers worden losgekoppeld.",
     "serverTables": "Browsergebruikers bereiken deze tabellen met de verbinding van deze pc en uw rechten op de server; de beperkingen per gebruiker van de server gelden niet: {{tables}}. Publiceer alleen wat elk account mag zien, of gebruik de aparte webserver met databaseaccounts.",

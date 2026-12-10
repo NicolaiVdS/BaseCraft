@@ -1,9 +1,10 @@
 // Table data macros (T2): the Table tab's five event buttons open the macro designer on « <Table> : <Event> » (an embedded macro
 // tab whose Save writes into the table's metadata); Named Macro, Create Data Macros and Rename/Delete Macro open one list dialog.
 // ponytail: one dialog serves all three buttons (events: Edit / Delete, named macros: Edit / Rename / Delete / New).
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sameName } from '../../shared/field-types';
-import { DATA_EVENTS, type DataEvent, type DataMacros } from '../../shared/macro/data-macro';
+import { DATA_EVENTS, type DataEvent, type DataMacroDef, type DataMacros, type DataParam } from '../../shared/macro/data-macro';
 import { emptyMacro, type MacroDef } from '../../shared/macro/model';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
@@ -18,7 +19,7 @@ import '../database-tools/database-tools.css';
 export interface DataMacroEnv { modal: ModalApi; dispatch: AppDispatch; table(): string | null }
 
 type Target = { event: DataEvent } | { named: string };
-type Choice = { act: 'edit' | 'delete' | 'rename'; target: Target } | { act: 'new' };
+type Choice = { act: 'edit' | 'delete' | 'rename' | 'params'; target: Target } | { act: 'new' };
 
 const eventLabel = (e: DataEvent): string => i18n.t(`ribbon.cmd.${e}`);
 const isEmpty = (d: MacroDef | undefined): boolean => !d || d.items.every((i) => i.k === 'comment');
@@ -30,7 +31,7 @@ function withMacro(dm: DataMacros, target: Target, def: MacroDef | null): DataMa
     return { ...dm, events: def && !isEmpty(def) ? { ...events, [target.event]: def } : events };
   }
   const named = Object.fromEntries(Object.entries(dm.named ?? {}).filter(([n]) => n !== target.named));
-  return { ...dm, named: def ? { ...named, [target.named]: def } : named };
+  return { ...dm, named: def ? { ...named, [target.named]: def } : named };   // def: with its own `params` (the designer keeps them)
 }
 
 /** Reads the table's current set, applies `change`, writes it back (a refusal rejects: the caller shows it). */
@@ -45,7 +46,7 @@ export async function editDataMacro(env: DataMacroEnv, table: string, target: Ta
   const label = 'event' in target ? eventLabel(target.event) : target.named;
   openEmbedded(env.dispatch, {
     owner: `data:${table}`, title: `${table} : ${label}`, def: def ?? emptyMacro(), data: 'event' in target ? target.event : 'named',
-    save: async (d) => { await update(table, (cur) => withMacro(cur, target, d)); return true; },
+    save: async (d) => { await update(table, (cur) => withMacro(cur, target, 'named' in target ? { ...d, ...(((d as DataMacroDef).params ?? cur.named?.[target.named]?.params) && { params: (d as DataMacroDef).params ?? cur.named![target.named]!.params }) } as DataMacroDef : d)); return true; },
   });
 }
 
@@ -84,6 +85,11 @@ export async function dataMacrosDialog(env: DataMacroEnv, table: string, scope: 
         const name = await askName(env.modal, '', dm);
         if (name) { await editDataMacro(env, table, { named: name }); return; }
       } else if (c.act === 'edit') { await editDataMacro(env, table, c.target); return; }
+      else if (c.act === 'params' && 'named' in c.target) {
+        const name = c.target.named, cur = dm.named?.[name];
+        const params = await env.modal.custom<DataParam[]>((close) => <ParamsEditor initial={cur?.params ?? []} onDone={close} />, { titleKey: 'dataMacro.paramsTitle', titleParams: { name } });
+        if (params) await update(table, (all) => ({ ...all, named: { ...all.named, [name]: { ...all.named![name]!, ...(params.length ? { params } : { params: undefined }) } } }));
+      }
       else if (c.act === 'delete') {
         const label = 'event' in c.target ? eventLabel(c.target.event) : c.target.named;
         if (await env.modal.confirm({ titleKey: 'dataMacro.title', messageKey: 'dataMacro.deleteAsk', params: { name: label, table }, buttons: ['yes', 'no'], defaultButton: 'no' }) === 'yes') {
@@ -116,6 +122,7 @@ function DataMacrosList({ dm, scope, onChoose }: { dm: DataMacros; scope: 'all' 
     <li key={key}>
       <span>{label}</span>{!defined && <small className="muted"> {t('dataMacro.empty')}</small>}{' '}
       <button type="button" className="btn" data-testid={`datamacro-edit-${key}`} onClick={() => onChoose({ act: 'edit', target })}>{t('dataMacro.edit')}</button>
+      {rename && <button type="button" className="btn" data-testid={`datamacro-params-${key}`} onClick={() => onChoose({ act: 'params', target })}>{t('dataMacro.params')}</button>}
       {rename && <button type="button" className="btn" data-testid={`datamacro-rename-${key}`} onClick={() => onChoose({ act: 'rename', target })}>{t('dataMacro.rename')}</button>}
       <button type="button" className="btn" data-testid={`datamacro-delete-${key}`} disabled={!defined} onClick={() => onChoose({ act: 'delete', target })}>{t('dataMacro.delete')}</button>
     </li>
@@ -136,6 +143,33 @@ function DataMacrosList({ dm, scope, onChoose }: { dm: DataMacros; scope: 'all' 
       </section>
       <div className="modal-buttons">
         <button type="button" className="btn" data-testid="datamacro-close" onClick={() => onChoose(null)}>{t('dataMacro.close')}</button>
+      </div>
+    </div>
+  );
+}
+
+/** A named macro's parameters: a name and a description each (Access's Create Parameters), checked as a name is. */
+function ParamsEditor({ initial, onDone }: { initial: DataParam[]; onDone(p: DataParam[] | null): void }) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<DataParam[]>(initial);
+  const bad = (i: number): boolean => { const n = rows[i]!.name.trim(); return nameErrorKey(n) !== null || rows.some((r, j) => j !== i && sameName(r.name.trim(), n)); };
+  const ok = rows.every((r, i) => r.name.trim() !== '' && !bad(i));
+  const set = (i: number, patch: Partial<DataParam>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div data-testid="datamacro-params">
+      {rows.length === 0 && <p className="muted">{t('dataMacro.noParams')}</p>}
+      {rows.map((r, i) => (
+        <div key={i} className="datamacro-param">
+          <input data-testid={`datamacro-param-name-${i}`} aria-label={t('dataMacro.paramName')} aria-invalid={bad(i)} spellCheck={false} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+          <input data-testid={`datamacro-param-desc-${i}`} aria-label={t('dataMacro.paramDescription')} value={r.description ?? ''} onChange={(e) => set(i, { description: e.target.value })} />
+          <button type="button" className="btn" data-testid={`datamacro-param-remove-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('dataMacro.paramRemove')}</button>
+        </div>
+      ))}
+      <button type="button" className="btn" data-testid="datamacro-param-add" onClick={() => setRows([...rows, { name: '' }])}>{t('dataMacro.paramAdd')}</button>
+      <div className="modal-buttons">
+        <button type="button" className="btn btn-primary" data-testid="datamacro-params-ok" disabled={!ok}
+          onClick={() => onDone(rows.map((r) => ({ name: r.name.trim(), ...(r.description?.trim() ? { description: r.description.trim() } : {}) })))}>{t('dialog.button.ok')}</button>
+        <button type="button" className="btn" data-testid="datamacro-params-cancel" onClick={() => onDone(null)}>{t('dialog.button.cancel')}</button>
       </div>
     </div>
   );

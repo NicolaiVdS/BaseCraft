@@ -8,7 +8,7 @@ const methods = Object.entries(shape).flatMap(([g, ms]) => Object.entries(ms).ma
 
 describe('the preload shape', () => {
   it('finds the groups and methods of the preload', () => {
-    expect(Object.keys(shape)).toHaveLength(24);
+    expect(Object.keys(shape)).toHaveLength(26);
     expect(methods.length).toBeGreaterThanOrEqual(160);
     expect(shape.rows!.page).toEqual({ kind: 'invoke', ch: 'rowsPage' });
     expect(shape.autoCorrect!.applyProperties).toEqual({ kind: 'invoke', ch: 'autoCorrectApplyProperties' });

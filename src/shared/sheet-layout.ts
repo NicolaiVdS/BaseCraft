@@ -15,6 +15,13 @@ export interface SheetLayout {
   fontSize?: number; bold?: boolean; italic?: boolean; underline?: boolean; font?: string;
   textColor?: string; backColor?: string; gridColor?: string; gridlines?: { horizontal: boolean; vertical: boolean };
   aligns?: Record<string, SheetAlign>;
+  /** the widths (px, 0: hidden) of the multivalued columns, which are no field of the table */ multiWidths?: Record<string, number>;
+  /** The table's or query's Order By as Access writes it (`[T].[Name] DESC, [City]`), kept with the layout */ orderBy?: string;
+  /** Order By On Load (absent: yes): the sort is applied when the datasheet opens */ orderByOnLoad?: boolean;
+  /** The Filter kept: one canonical criterion per field, as the datasheet's filter holds them (the same reader as the query grid's) */ filter?: { field: string; criteria: string }[];
+  /** The Filter as a canonical expression typed in the table's property sheet (instead of `filter` / `filterTabs`) */ filterText?: string;
+  /** A Filter By Form with several tabs (Or): the criteria of each tab by field; instead of `filter` */ filterTabs?: Record<string, string>[];
+  /** Filter On Load (absent: no): the saved filter is applied when the datasheet opens; else it waits behind Toggle Filter */ filterOnLoad?: boolean;
   /** Datasheet Formatting's Cell Effect (absent: the Options' default; 'flat' kept when that default is not flat) */ cellEffect?: 'flat' | 'raised' | 'sunken';
 }
 
@@ -43,6 +50,20 @@ export function parseSheetLayout(v: unknown): SheetLayout {
   for (const k of ['textColor', 'backColor', 'gridColor'] as const) if (color(v[k])) out[k] = v[k].toLowerCase();
   if (isObject(v.gridlines) && typeof v.gridlines.horizontal === 'boolean' && typeof v.gridlines.vertical === 'boolean') out.gridlines = { horizontal: v.gridlines.horizontal, vertical: v.gridlines.vertical };
   if (v.cellEffect === 'flat' || v.cellEffect === 'raised' || v.cellEffect === 'sunken') out.cellEffect = v.cellEffect;
+  if (typeof v.orderBy === 'string' && v.orderBy.trim() && v.orderBy.length <= 2000) out.orderBy = v.orderBy;
+  if (v.orderByOnLoad === false) out.orderByOnLoad = false;
+  if (Array.isArray(v.filter)) {
+    const f = v.filter.flatMap((x) => (isObject(x) && name(x.field) && typeof x.criteria === 'string' && x.criteria.length > 0 && x.criteria.length <= 65_536 ? [{ field: x.field, criteria: x.criteria }] : [])).slice(0, 20);
+    if (f.length) out.filter = f;
+  }
+  if (Array.isArray(v.filterTabs)) {
+    const tabs = v.filterTabs.slice(0, 20).map((t) => (isObject(t) ? Object.fromEntries(Object.entries(t).filter(([k, c]) => name(k) && typeof c === 'string' && c.length > 0 && c.length <= 65_536).slice(0, 20)) as Record<string, string> : {})).filter((t) => Object.keys(t).length);
+    if (tabs.length > 1) out.filterTabs = tabs;
+  }
+  if (typeof v.filterText === 'string' && v.filterText.trim() && v.filterText.length <= 65_536 && !out.filter && !out.filterTabs) out.filterText = v.filterText;
+  if (v.filterOnLoad === true) out.filterOnLoad = true;
+  const multiWidths = entries(v.multiWidths, (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 4000);
+  if (multiWidths && Object.keys(multiWidths).length) out.multiWidths = multiWidths;
   const aligns = entries(v.aligns, (x): x is SheetAlign => x === 'left' || x === 'center' || x === 'right');
   if (aligns && Object.keys(aligns).length) out.aligns = aligns;
   return out;

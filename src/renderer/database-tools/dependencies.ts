@@ -2,6 +2,7 @@
 import { flattenControls, type DesignDoc } from '../../shared/design/model';
 import { sameName } from '../../shared/field-types';
 import { isSqlSource } from '../../shared/query/definition';
+import { isMultiValues } from '../../shared/multi-values';
 import { parseSql } from '../../shared/query/sql-parser';
 import { parseTargets } from '../form/nav-targets';
 import { fold, type NavGroup, type NavObject } from '../../shared/nav-view';
@@ -66,11 +67,12 @@ function designRaw(kind: 'form' | 'report', d: unknown, out: Raw[]): void {
     if (str(p.SourceObject)) out.push({ kinds: [kind], name: str(p.SourceObject).trim() });   // a form's subform is a form, a report's a report
     if (p.RowSourceType !== 'valueList' && str(p.RowSource)) out.push(...sourceOf(str(p.RowSource)));
     for (const x of parseTargets(p.NavigationTargets)) out.push({ kinds: [x.kind], name: x.name });
+    if (isMultiValues(p.MultiValues)) out.push({ kinds: ['table'], name: p.MultiValues.table });   // the values of a multivalued field live in a table of their own
   }
 }
 
-/** The objects `o` names that exist in `world`, once each and never itself. Not read: a command button's event, a field's lookup. */
-export function refsOf(o: DepObject, world: DepWorld): DepRef[] {
+/** What `o` names, found or not: a name, and the kinds it may be (a table or a query; a subform is a form). */
+export function rawRefs(o: DepObject): { kinds: DepKind[]; name: string }[] {
   const raw: Raw[] = [];
   const d = o.definition;
   if (isObj(d)) {
@@ -78,6 +80,12 @@ export function refsOf(o: DepObject, world: DepWorld): DepRef[] {
     else if (o.kind === 'macro') macroRaw(d.items, raw);
     else if (o.kind === 'form' || o.kind === 'report') designRaw(o.kind, d, raw);
   }
+  return raw;
+}
+
+/** The objects `o` names that exist in `world`, once each and never itself. Not read: a command button's event, a field's lookup. */
+export function refsOf(o: DepObject, world: DepWorld): DepRef[] {
+  const raw = rawRefs(o);
   const names = (kind: DepKind): string[] => (kind === 'table' ? world.tables : world.objects.filter((x) => x.kind === kind).map((x) => x.name));
   const out: DepRef[] = [];
   for (const r of raw) {

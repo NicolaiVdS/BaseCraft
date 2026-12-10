@@ -17,18 +17,24 @@ import { groupReport, openGroups, webReport, type ReadyItem, type ReadyWorld } f
 /** The report of a world: what the web refuses, with the data the table checks need (server tables, attachments, columns). */
 export async function loadReadyWorld(base: { tables: string[]; objects: ReadyWorld['objects']; modules: ReadyWorld['modules'] }): Promise<ReadyWorld> {
   const [links, designs] = await Promise.all([api.links.list().catch(() => []), Promise.all(base.tables.map((n) => api.tables.design(n).catch(() => null)))]);
-  const attachments: NonNullable<ReadyWorld['attachments']> = [], columns: Record<string, string[]> = {};
+  const attachments: NonNullable<ReadyWorld['attachments']> = [], columns: Record<string, string[]> = {}, sources: NonNullable<ReadyWorld['sources']> = {};
   designs.forEach((d, i) => {
     if (!d) return;
     columns[base.tables[i]!] = d.fields.map((f) => f.name);
     for (const f of d.fields) if (f.props.type === 'attachment') attachments.push({ table: base.tables[i]!, field: f.name });
   });
-  return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), fileTables: links.filter((l) => !isServerKind(l.kind) && l.kind !== 'odbc' && l.kind !== 'basecraft').map((l) => l.name), dataFileTables: links.filter((l) => l.kind === 'basecraft').map((l) => l.name), attachments, columns };
+  // what the application says of each query a form is bound to: the web rights follow the way it writes through it
+  const queries = [...new Set(base.objects.flatMap((o) => { const rs = o.kind === 'form' && typeof o.definition === 'object' && o.definition ? (o.definition as { recordSource?: { kind?: string; name?: string } }).recordSource : null; return rs?.kind === 'query' && rs.name ? [rs.name] : []; }))];
+  await Promise.all(queries.map(async (name) => {
+    const i = await api.sources.describe({ kind: 'query', name }).catch(() => null);
+    if (i) sources[name.toLowerCase()] = { updatable: i.updatable, keyTable: i.keyTable, tables: i.tables, fields: i.fields.map((f) => ({ name: f.name, origin: f.origin })) };
+  }));
+  return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), fileTables: links.filter((l) => !isServerKind(l.kind) && l.kind !== 'odbc' && l.kind !== 'basecraft').map((l) => l.name), dataFileTables: links.filter((l) => l.kind === 'basecraft').map((l) => l.name), attachments, columns, sources };
 }
 
-export function WebReadyPanel({ world, app, onChanged }: { world: ReadyWorld; app: WebApp; onChanged(run: { name: string; kind: 'action' | 'select'; roles: string[] }[]): void | Promise<void> }) {
+export function WebReadyPanel({ world, app, serve = false, onChanged }: { world: ReadyWorld; app: WebApp; serve?: boolean; onChanged(run: { name: string; kind: 'action' | 'select'; roles: string[] }[]): void | Promise<void> }) {
   const { t } = useTranslation();
-  const items = useMemo(() => webReport(world, app), [world, app]);
+  const items = useMemo(() => webReport(world, app, serve), [world, app, serve]);
   const groups = useMemo(() => groupReport(items), [items]);
   // the groups the reader opened or closed by hand, by object; the others follow the default (all open when few findings, else the first ones)
   const [toggled, setToggled] = useState<Record<string, boolean>>({});

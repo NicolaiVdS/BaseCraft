@@ -256,6 +256,20 @@ export function findCondition(t: RemoteTable, where: Record<string, SqlValue>, d
   };
   return msNumber(msCondition(cond, ctx));
 }
+/** find()'s `exact` condition: each key column equal, by the server's own `=` (its collation), to its value cast as the reads bind it (@p0…). */
+export function exactCondition(t: RemoteTable, where: Record<string, SqlValue>): { sql: string; params: MsParam[] } {
+  const params: MsParam[] = [];
+  const sql = Object.entries(where).map(([name, value], i) => {
+    const fd = t.design.fields.find((x) => x.name === name);
+    if (!fd) invalid();
+    const p = paramOf(value, { name: fd!.name, type: fd!.props.type, props: fd!.props });
+    const q: MsParam = /^bigint$/i.test(String(fd!.props.msType)) && (p.cast === 'int' || fitsBigint(p.value)) ? { ...p, cast: 'bigint' } : p;
+    params.push(q);
+    return `${present(`a.${msIdent(fd!.name)}`, fd!.props)} = ${q.cast === 'nvarchar' ? `@p${i}` : `CAST(@p${i} AS ${q.cast})`}`;
+  }).join(' AND ');
+  if (!sql) invalid();
+  return { sql, params };
+}
 /** A token read under another key (M3): never a delete by its values. */
 const stale = (): never => { throw new Error('bc:notFound'); };
 const DELETE_PARAMS = 2000; // per request (a DELETE, a migration's INSERT page): under sp_executesql's 2 100 parameters
@@ -531,8 +545,8 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
       }
       return { ok: true, count };
     },
-    async find(t, where, limit, lock) {
-      const c = findCondition(t, where, dbCi);
+    async find(t, where, limit, lock, exact) {
+      const c = exact ? exactCondition(t, where) : findCondition(t, where, dbCi);
       const rs = await exec(`SELECT TOP (CAST(@p${c.params.length} AS int)) ${outputs(t)} FROM ${tableSql(t)} AS a${lock ? ' WITH (UPDLOCK, ROWLOCK)' : ''} WHERE ${c.sql}`,
         [...c.params.map((q) => q.value), String(limit)]);
       return rs.map((r) => decoded(t, r));

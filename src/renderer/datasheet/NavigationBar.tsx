@@ -21,9 +21,11 @@ interface Props {
   /** A move under way (a form): the buttons' targets are counted from the record it will leave, so a press meanwhile is not
    *  taken (aria-disabled: no greying, the focus stays). ponytail: dropped, not queued; queue relative moves if a slow server needs it. */
   busy?: boolean;
+  /** The form's Navigation Caption: the text before the record number (blank: « Record: »). */
+  caption?: string;
 }
 
-export function NavigationBar({ current, count, more = false, canAdd, filter, onGo, onNew, onToggleFilter, note, busy = false }: Props) {
+export function NavigationBar({ current, count, more = false, canAdd, filter, onGo, onNew, onToggleFilter, note, busy = false, caption }: Props) {
   const { t } = useTranslation();
   const shown = current === null ? '' : String(current + 1);
   const [draft, setDraft] = useState(shown);
@@ -43,7 +45,7 @@ export function NavigationBar({ current, count, more = false, canAdd, filter, on
   const last = count > 0 ? (more ? Number.MAX_SAFE_INTEGER : count - 1) : null; // more: onGo counts first
   return (
     <div className="recnav" role="group" aria-label={t('datasheet.nav.region')}>
-      <span className="lbl" aria-hidden>{t('datasheet.nav.label')}</span>
+      <span className="lbl" aria-hidden>{caption || t('datasheet.nav.label')}</span>
       {btn('first', ChevronFirst, last === null ? null : 0)}
       {btn('prev', ChevronLeft, current !== null && current > 0 ? Math.min(current, count) - 1 : null)}
       <span className="recpos">

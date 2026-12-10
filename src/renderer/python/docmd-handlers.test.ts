@@ -122,7 +122,7 @@ describe('docmd handlers', () => {
     expect(await h['expr.eval']!(['2', 'bool'])).toBe(true)
     await expect(h['expr.eval']!(['"abc"', 'bool'])).rejects.toThrow()
     expect(await h['expr.eval']!(['Null', 'text'])).toBe('')
-    expect(await h['expr.eval']!(['True', 'text'])).toBe('True')
+    expect(await h['expr.eval']!(['True', 'text'])).toBe('-1')
     expect(await h['expr.eval']!(['3', 'text'])).toBe('3')
   })
 })

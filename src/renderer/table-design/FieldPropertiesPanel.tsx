@@ -7,7 +7,7 @@ import { MaskSyntaxError, parseMask, type MaskErrorCode } from '../../shared/exp
 import type { DisplayContext } from '../../shared/expr/localize';
 import type { LocaleInfo } from '../../shared/locale-format';
 import {
-  accessColumns, cmToTwips, isCalculated, RESULT_TYPES, columnWidthsText, LIST_ROWS, LOOKUP_TYPES, MASK_TYPES, parseColumnWidths, sameName, splitValueList, twipsToCm, wizardColumns, withRowSourceType,
+  accessColumns, cmToTwips, isCalculated, RESULT_TYPES, columnWidthsText, LIST_ROWS, LOOKUP_TYPES, MASK_TYPES, parseColumnWidths, sameName, joinValueList, splitValueList, twipsToCm, wizardColumns, withRowSourceType,
   type FieldProps, type FieldType, type LookupProps, type NumberSize,
 } from '../../shared/field-types';
 import { api } from '../bridge';
@@ -79,7 +79,7 @@ function ValuesField({ id, values, type, region, disabled, onCommit }: {
     if (next.join(';') !== values.join(';')) onCommit(next);
     setDraft(null);
   };
-  const shown = values.map((x) => (region ? listItemText(type, x, region) : x)).join(';');
+  const shown = joinValueList(values.map((x) => (region ? listItemText(type, x, region) : x)));
   return <input id={id} data-testid="prop-rowSource" disabled={disabled} spellCheck={false} value={draft ?? shown}
     onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />;
 }
@@ -161,7 +161,7 @@ export function FieldPropertiesPanel({ props: p, disabled, fixed, onProp, onResu
     if (calc && ctx) {
       control('calculated', (
         <ExpressionField key={rowKey + 'calculated'} id={uid + 'calculated'} testId="prop-calculated" value={p.calculated} ctx={ctx}
-          fields={siblings.filter((n) => !sameName(n, fieldName))} disabled={disabled} error={invalid.calculated}
+          fields={siblings.filter((n) => !sameName(n, fieldName))} domain={false} disabled={disabled} error={invalid.calculated}
           onCommit={(v) => onProp('calculated', v)} onInvalid={(code) => onInvalid('calculated', code)} />
       ));
       control('resultType', (
@@ -205,7 +205,7 @@ export function FieldPropertiesPanel({ props: p, disabled, fixed, onProp, onResu
       // default value none (validateDesign).
       const expression = (key: 'defaultValue' | 'validationRule') => control(key, (
         <ExpressionField key={rowKey + key} id={uid + key} testId={`prop-${key}`} value={p[key]} criteria={key === 'validationRule'} ctx={ctx}
-          fields={key === 'validationRule' && fieldName ? [fieldName] : []}
+          fields={key === 'validationRule' && fieldName ? [fieldName] : []} domain={false}
           disabled={disabled} error={invalid[key]} onCommit={(v) => onProp(key, v)} onInvalid={(code) => onInvalid(key, code)} />
       ));
       expression('defaultValue');

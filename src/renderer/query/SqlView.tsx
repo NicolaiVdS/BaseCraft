@@ -1,14 +1,14 @@
 // Mode SQL d'une requête, comme dans Access : un éditeur de texte à chasse fixe qui tient le SQL canonique (printSql), jamais
 // traduit (spec 4.5). Une erreur de lecture s'affiche sous l'éditeur et sa plage est sélectionnée.
-import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, completionStatus, type CompletionContext } from '@codemirror/autocomplete';
 import { Annotation, Compartment, EditorState, RangeSetBuilder } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, keymap, ViewPlugin, type DecorationSet } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Span } from '../../shared/expr/ast';
 import { exprErrorText } from '../expr/error-text';
-import { complete, highlight, wordAt } from './sql-highlight';
+import { complete, fromContext, highlight, wordAt } from './sql-highlight';
 
 /** The tolerant colouring pass of sql-highlight as marks (the parser's lexer throws on half-typed text). */
 const colours = ViewPlugin.fromClass(class {
@@ -26,6 +26,16 @@ const colours = ViewPlugin.fromClass(class {
   }
 }, { decorations: (p) => p.decorations });
 
+/** Tab takes the proposed word. Pressed just before the list shows (it comes a moment after the typing), it takes it once shown instead of leaving the
+ *  editor; with no list coming, Tab leaves the editor as before. */
+const acceptByTab = (v: EditorView): boolean => {
+  if (acceptCompletion(v)) return true;
+  if (completionStatus(v.state) === null) return false;
+  const typed = v.state.doc;
+  setTimeout(() => { if (v.state.doc === typed) acceptCompletion(v); }, 200);
+  return true;
+};
+
 const editable = new Compartment();
 const external = Annotation.define<boolean>();   // the text came from the props: not a user edit
 
@@ -38,27 +48,29 @@ interface Props {
   readOnly?: boolean;
   /** Tables, queries and fields offered by the autocompletion (with the SQL keywords). */
   names?: readonly string[];
+  /** The tables and queries among `names`: offered first after FROM and JOIN. */
+  sources?: readonly string[];
   /** The Format command (absent: not offered). */
   onFormat?(): void;
 }
 
-export function SqlView({ sql, onChange, error, notice, readOnly, names = [], onFormat }: Props) {
+export function SqlView({ sql, onChange, error, notice, readOnly, names = [], sources = [], onFormat }: Props) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const errorId = useId(); // tabs stay mounted: one id per view
-  const live = useRef({ onChange, names, label: t('ribbon.cmd.viewSql'), errorId });
-  live.current = { onChange, names, label: t('ribbon.cmd.viewSql'), errorId };
+  const live = useRef({ onChange, names, sources, label: t('ribbon.cmd.viewSql'), errorId });
+  live.current = { onChange, names, sources, label: t('ribbon.cmd.viewSql'), errorId };
   useEffect(() => {
     // keywords, tables, queries, fields: the word before the caret (a `[name` too), as the Ctrl+Space of Access
     const source = (ctx: CompletionContext) => {
       const w = wordAt(ctx.state.doc.sliceString(0, ctx.pos), ctx.pos);
-      const items = w ? complete(w.word, live.current.names, 12) : [];
+      const items = w ? complete(w.word, live.current.names, 12, fromContext(ctx.state.doc.toString(), ctx.pos) ? live.current.sources : []) : [];
       return w && items.length ? { from: w.start, options: items.map((label) => ({ label })), filter: false } : null;
     };
     const ev = new EditorView({
       parent: host.current!,
-      state: EditorState.create({ doc: sql, extensions: [minimalSetup, editable.of(EditorView.editable.of(!readOnly)), colours, autocompletion({ override: [source] }),
+      state: EditorState.create({ doc: sql, extensions: [minimalSetup, editable.of(EditorView.editable.of(!readOnly)), colours, autocompletion({ override: [source] }), keymap.of([{ key: 'Tab', run: acceptByTab }]),
         EditorView.contentAttributes.of(() => ({ 'data-testid': 'query-sql', 'aria-label': live.current.label, spellcheck: 'false' })),
         EditorView.updateListener.of((u) => { if (u.docChanged && !u.transactions.some((tr) => tr.annotation(external))) live.current.onChange(u.state.doc.toString()); })] }),
     });
@@ -91,7 +103,7 @@ export function SqlView({ sql, onChange, error, notice, readOnly, names = [], on
       <div className="qd-sql-edit" ref={host} />
       {error && (
         <p id={errorId} className="modal-error" role="alert" data-testid="query-sql-error">
-          {error.code.startsWith('pythonNotAllowed:') ? exprErrorText(t, error.code) : t([`query.error.${error.code}`, `expr.error.${error.code}`])}
+          {/^(pythonNotAllowed|unknownFunction):/.test(error.code) ? exprErrorText(t, error.code) : t([`query.error.${error.code}`, `expr.error.${error.code}`])}
         </p>
       )}
       {notice && <p className="muted" data-testid="query-sql-notice">{notice}</p>}

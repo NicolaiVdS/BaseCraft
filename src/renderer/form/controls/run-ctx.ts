@@ -9,7 +9,9 @@ import { sameName } from '../../../shared/field-types';
 import type { Value } from '../../../shared/expr/ast';
 import { infoOf, num, str, toText } from '../../../shared/expr/library';
 import type { RecordSourceRef, SourceField, SourceInfo } from '../../../shared/record-source';
-import { editText, type LookupList } from '../../datasheet/datasheet-cells';
+import { editText } from '../../datasheet/cell-texts';
+import type { LookupList } from '../../datasheet/datasheet-cells';
+import type { LookupData } from '../../../shared/api';
 import type { ComboOption } from '../../shell/combobox-model';
 import { typedValue, type CalcResult } from '../calc';
 import type { FormInstance } from '../form-instances';
@@ -42,9 +44,17 @@ export interface RunCtx {
   /** The form's event (no control) or the control's, after those raised before it; resolves true when its macro cancels it. */
   raise(event: EventName, control?: string): Promise<boolean>;
   input(c: ControlDef): void;                  // typed in a text box or a combo: On Change, its update events when it is left
+  /** The values ticked in a multivalued control (MultiValues): an edit of the record, written with it. */
+  editMulti(c: ControlDef, values: SqlValue[]): void;
+  /** « Edit List Items » of a combo box that inherits its field's list of values: opens the box that changes the field's list; undefined when this user cannot (no designers: a runtime base, a browser; a read-only base) or the list is not the field's. */
+  editList?(c: ControlDef): (() => void) | undefined;
   update(c: ControlDef, apply: () => void): void;   // a value chosen at once (check box, option group, list, a combo's pick): Before / After Update
   pages: Record<string, number>;          // the page shown of each tab control (the first by default)
   setPage(tabControl: string, page: number): void;
+  picks: Readonly<Record<string, readonly number[]>>;   // the rows picked in each multi-select list box (never stored)
+  setPicks(name: string, rows: readonly number[]): void;
+  /** Read the next rows of a long list (a list box scrolled to its end), or the row of a value beyond the rows read (a combo box showing it). */
+  moreRows?: (name: string) => void; valueRow?: (name: string, value: SqlValue) => void;
   lists: Record<string, ListState>;       // each combo and list box's rows, by control name (absent until read)
   typed: Record<string, string>;          // a bound combo's text typed that matched no row, by control name (its entry while it is the pending value)
   setTyped(name: string, text: string | undefined): void;
@@ -91,7 +101,13 @@ export interface RunnerApi {
 
 /** A combo or list box's rows (LookupData with the text of each value), what AutoExpand compares, and how the reading went. */
 /** `cells`: every column of every row (hidden ones too), what Python's column(n) reads. */
-export interface ListState { data: LookupList; options: ComboOption[]; truncated: boolean; cells: SqlValue[][]; error?: unknown }
+export interface ListState { data: LookupList; options: ComboOption[]; truncated: boolean; cells: SqlValue[][]; error?: unknown;
+  /** A list cut at its row limit: whether the source has a row whose first shown column is this text (the rows read are not all of them): its bound value. */
+  check?: (text: string) => Promise<{ value: SqlValue } | null>;
+  /** A list cut at its row limit: the next rows (`done`: none left), and the row of a bound value stored or picked beyond the rows read. */
+  more?: () => Promise<{ rows: LookupData['rows']; cells: SqlValue[][]; done: boolean }>; byValue?: (v: SqlValue) => Promise<{ rows: LookupData['rows']; cells: SqlValue[][] }>;
+  /** The list is its field's (Inherit Value List) and the field allows Edit List Items: the table and field the dialog changes. */
+  edit?: { table: string; field: string } }
 export const NO_LIST: ListState = { data: { rows: [], widths: [], text: new Map() }, options: [], truncated: false, cells: [] };
 
 /** An unbound input's value, and the text typed in a text box (shown as typed). */
@@ -142,7 +158,7 @@ export function ctlAttrs(c: ControlDef, x: RunCtx) {
 }
 
 /** The control's error and its list's reading error (form.list.sourceError), shown under it. */
-export function describedBy(c: ControlDef, x: RunCtx): { 'aria-describedby'?: string } {
+function describedBy(c: ControlDef, x: RunCtx): { 'aria-describedby'?: string } {
   const ids = [x.errors[c.name] !== undefined && `${x.id(c.name)}-err`, x.lists[c.name]?.error !== undefined && `${x.id(c.name)}-note`].filter(Boolean);
   return ids.length ? { 'aria-describedby': ids.join(' ') } : {};
 }
@@ -177,6 +193,14 @@ export function listCurrent(c: ControlDef, x: RunCtx): { row: number; text: stri
   }
   if (!x.lists[c.name]) return { row: -1, text: '' };   // the list is still being read: never a flash of the hidden bound N°
   return at(rowOfValue(data, b.stored, editOf), controlTexts(c, b.f, b.stored, undefined, x.display).display);
+}
+
+/** The value a bound control holds that no row of its long list shows (the list was cut at its row limit): its row is read on its own. */
+export function beyondRows(c: ControlDef, x: RunCtx, row: number): SqlValue | undefined {
+  if (row >= 0 || !x.lists[c.name]?.byValue || x.snap.status !== 'ready') return undefined;
+  const b = fieldOf(c, x);
+  const v = b ? (b.pending !== undefined ? b.pending : b.stored) : undefined;
+  return v === null || v === undefined || v === '' ? undefined : (v as SqlValue);
 }
 
 /** A row chosen (row >= 0), else a text typed that is in no row: the field gets the row's bound value (as its edit text, as the

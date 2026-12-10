@@ -29,7 +29,7 @@ export interface QbeJoin { l: string; lField: string; r: string; rField: string;
  *  Without it, a bare name is taken for a field of the only source; with it, any other name (a parameter) stays bare. */
 export type IsField = (source: string, field: string) => boolean;
 export interface QbeDesign {
-  kind: QbeKind; target?: string /* makeTable, append */; tables: QbeTable[]; joins: QbeJoin[]; totals: boolean; distinct: boolean;
+  kind: QbeKind; target?: string /* makeTable, append */; tables: QbeTable[]; joins: QbeJoin[]; totals: boolean; distinct: boolean; distinctRow?: boolean;
   top?: { n: number; percent: boolean }; params: ParamDecl[]; columns: QbeColumn[];
   headings?: string[];           // crosstab: Column Headings, canonical literals (PIVOT … IN)
 }
@@ -114,8 +114,12 @@ export function plainField(display: string, reads: (candidate: string) => boolea
 function columnExpr(c: QbeColumn): { alias?: string; e: Expr } {
   const { alias, expr } = splitAlias(c.field);
   const e = parseCanonical(expr, QUERY_PARSE);
+  // `[Couleurs].[Value]` in the cell of a column of the table `T`: one value of the multivalued field Couleurs of T (the cell's `T.Couleurs.Value`), not a field `Value` of a table `Couleurs`
+  if (e.k === 'id' && !e.value && e.table !== undefined && c.table !== undefined && sameName(e.name, 'Value') && !sameName(e.table, c.table)) return { alias, e: { k: 'id', name: e.table, table: c.table, value: true } };
   return { alias, e: c.table !== undefined && e.k === 'id' && e.table === undefined ? { ...e, table: c.table } : e };
 }
+/** The cell text of a field: `[Nom]`, `[Couleurs].[Value]` for one value of a multivalued field. */
+const fieldText = (e: Extract<Expr, { k: 'id' }>): string => (e.value ? `${bracket(e.name)}.${bracket('Value')}` : bracket(e.name));
 
 /** What a column puts in WHERE ('where'), or in SELECT, HAVING and ORDER BY ('output'); null when it takes no part. */
 function exprOf(c: QbeColumn, part: 'where' | 'output', totals: boolean): Expr | null {
@@ -189,7 +193,7 @@ export function fromQbe(design: QbeDesign, isField?: IsField): Query {
     return alias === undefined ? { e } : { e, alias };
   });
   const select = (into?: string): SelectQuery => ({
-    k: 'select', distinct: d.distinct, ...(d.top && { top: d.top }), items, from,
+    k: 'select', distinct: d.distinct, ...(d.distinctRow && { distinctRow: true as const }), ...(d.top && { top: d.top }), items, from,
     groupBy: d.totals ? d.columns.filter((c) => c.total === 'groupBy' && !isStar(c) && c.crosstab !== 'columnHeading').map((c) => columnExpr(c).e) : [],
     orderBy: d.columns.filter((c) => c.sort).map((c) => ({ e: exprOf(c, 'output', d.totals)!, dir: c.sort! })),
     ...(into !== undefined && { into }), ...(where && { where }), ...(having && { having }),
@@ -280,6 +284,10 @@ export function toQbe(q: Query, isField?: IsField): QbeDesign | null {
   const oneName = src.tables[0]?.name;
   const aliases = sel?.items.flatMap((i) => ('e' in i && i.alias !== undefined ? [i.alias] : [])) ?? [];
   const qualify = (e: Expr, own?: string): Expr => {
+    // `Couleurs.Value`, as the parser reads it: the table part is the field when no source has that name (only a query of one source: else the binder asks which)
+    if (e.k === 'id' && !e.value && e.table !== undefined && one !== undefined && sameName(e.name, 'Value') && !src.tables.some((t) => sameName(aliasOf(t), e.table!)) && isField?.(oneName!, e.table)) {
+      return { k: 'id', name: e.table, table: one, value: true };
+    }
     if (e.k !== 'id' || e.table !== undefined || one === undefined || (isField && !isField(oneName!, e.name))) return e;
     const n = aliases.filter((a) => sameName(a, e.name)).length - (own !== undefined && sameName(own, e.name) ? 1 : 0);
     return n > 0 ? e : { ...e, table: one };
@@ -288,7 +296,7 @@ export function toQbe(q: Query, isField?: IsField): QbeDesign | null {
   const same = (a: Expr | null, e: Expr): boolean => a !== null && sameTree(key(a), key(e));
   const fieldOf = (e: Expr, alias?: string): { field: string; table?: string } => {
     const k = qualify(e, alias);
-    return k.k === 'id' && k.table !== undefined ? { field: named(alias, bracket(k.name)), table: k.table } : { field: named(alias, text(e)) };
+    return k.k === 'id' && k.table !== undefined ? { field: named(alias, fieldText(k)), table: k.table } : { field: named(alias, text(e)) };
   };
 
   const cols: QbeColumn[] = [];
@@ -388,7 +396,7 @@ export function toQbe(q: Query, isField?: IsField): QbeDesign | null {
   }
   const target = b.k === 'insert' ? b.target : b.k === 'select' ? b.into : undefined;
   return normalizeQbe({
-    kind, ...(target !== undefined && { target }), ...src, totals, distinct: sel?.distinct ?? false, ...(sel?.top && { top: sel.top }),
+    kind, ...(target !== undefined && { target }), ...src, totals, distinct: sel?.distinct ?? false, ...(sel?.distinctRow && { distinctRow: true }), ...(sel?.top && { top: sel.top }),
     params: q.params, columns: cols, ...(b.k === 'crosstab' && b.headings?.length && { headings: b.headings.map(text) }),
   }, isField);
 }
@@ -434,19 +442,19 @@ export function normalizeQbe(d: QbeDesign, isField?: IsField): QbeDesign {
     if (isStar(c)) return;
     try {
       const { alias, expr } = splitAlias(c.field);
-      const e = parseCanonical(expr, QUERY_PARSE);
+      const { e } = columnExpr({ ...c, field: expr });
       if (e.k !== 'id') { delete c.table; return; }
       const isAlias = outputs.some((a, j) => j !== k && a !== undefined && sameName(a, e.name));
       const notField = isField !== undefined && one !== undefined && !isField(tables[0].name, e.name);
       const table = e.table ?? c.table ?? (isAlias || notField ? undefined : one);
-      if (table !== undefined) Object.assign(c, { field: named(alias, bracket(e.name)), table });
+      if (table !== undefined) Object.assign(c, { field: named(alias, fieldText(e)), table });
     } catch { /* a bad cell stays as typed; fromQbe reports it */ }
   });
   const rows = Math.max(0, ...columns.map((c) => c.criteria.findLastIndex((s) => s !== '') + 1));
   for (const c of columns) c.criteria = Array.from({ length: rows }, (_, i) => c.criteria[i] ?? '');
   return {
     kind: d.kind, ...((d.kind === 'makeTable' || d.kind === 'append') && d.target !== undefined && { target: d.target }),
-    tables, joins, totals, distinct: sel && !ct && d.distinct, ...(sel && !ct && d.top && { top: d.top }), params: d.params, columns,
+    tables, joins, totals, distinct: sel && !ct && d.distinct, ...(sel && !ct && d.distinctRow && { distinctRow: true }), ...(sel && !ct && d.top && { top: d.top }), params: d.params, columns,
     ...(ct && d.headings?.length && { headings: d.headings }),
   };
 }

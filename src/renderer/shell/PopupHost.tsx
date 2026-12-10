@@ -12,6 +12,7 @@ import { isPopup, type DocTab } from '../state/app-state';
 import { GuardedDocumentView } from './document-views';
 import { chrome, DEFAULT_WIN } from './form-window';
 import { inertRef } from './modal-tab';
+import { clampGeo, registerWindow } from './window-ops';
 import type { AppDispatch } from './nav-menu';
 
 interface Geo { x: number | null; y: number | null; w: number | null; h: number | null; min: boolean; max: boolean }
@@ -27,6 +28,7 @@ function PopupWindow({ tab, index, active, dispatch, readOnly, onClose, inert, f
   const w = tab.win ?? DEFAULT_WIN, ch = chrome(w);
   const [g, setG] = useState<Geo>({ x: null, y: null, w: null, h: null, min: false, max: false });
   const [caption, setCaption] = useState('');
+  useEffect(() => registerWindow(tab.id, { patch: (q) => setG((v) => ({ ...v, ...clampGeo(q, { w: window.innerWidth, h: window.innerHeight }) })) }), [tab.id]);   // macros: MaximizeWindow…
   useEffect(() => { void api.objects.get('form', tab.name).then((r) => { try { setCaption(String(effectiveProp(parseFormDoc(r.definition).doc.props, 'Caption', 'form') ?? '')); } catch { /* the name */ } }, () => {}); }, [tab.name, tab.reloadToken]);
   const el = useRef<HTMLDivElement | null>(null);
   const op = useRef<{ kind: 'move' | 'size'; px: number; py: number; x: number; y: number; w: number; h: number } | null>(null);

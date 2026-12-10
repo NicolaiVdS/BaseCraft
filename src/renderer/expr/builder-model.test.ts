@@ -30,7 +30,7 @@ describe('functionSnippet', () => {
     expect(functionSnippet('Now', FR)).toBe('Maintenant()');
   });
   it('every function names each of its arguments, in both languages', () => {
-    for (const f of FUNCTIONS) for (const c of [fr, en]) expect((c.expr.args as Record<string, string[]>)[f.name], f.name).toHaveLength(f.max);
+    for (const f of FUNCTIONS) for (const c of [fr, en]) { const a = (c.expr.args as Record<string, string[]>)[f.name]!; if (f.max > 20) expect(a.length, f.name).toBeGreaterThanOrEqual(f.min); else expect(a, f.name).toHaveLength(f.max); } // Switch and Choose: a pair, an item and its follower
   });
 });
 

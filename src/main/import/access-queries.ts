@@ -7,12 +7,13 @@ import { rewriteSql, toRenames } from '../../shared/autocorrect/sql';
 import { foldName, sameName } from '../../shared/field-types';
 import { uniqueName } from '../../shared/import-text';
 import type { NameChange } from '../../shared/api';
-import { danglingNames, listTables } from '../db/schema';
+import { danglingNames, listTables, tableDesign } from '../db/schema';
 import { getObject, listObjects, saveObject } from '../db/objects';
 import { bindQuery, QueryBindError } from '../../shared/query/bind';
 import { parseSql } from '../../shared/query/sql-parser';
 import { linkRows } from '../links/store';
 import { checkQueryDefinition, queryCatalog } from '../query/source';
+import { multiUses } from './access-multi-uses';
 import type { QueryCatalog } from '../../shared/query/bind';
 
 const PASS_THROUGH = [112, 144];
@@ -45,22 +46,47 @@ export function renameContext(db: DatabaseSync, tables: { remote: string; name: 
   const renames = toRenames(changes);
   const base = importCatalog(db, catalog);
   // (a design keeps the Access name it was asked for, as the rewrite expects of the catalog before the rename)
-  const old = { ...base, table: (n: string) => { const d = base.table(renames.objects.table.get(foldName(n)) ?? n); return d && { ...d, name: n }; }, query: (n: string) => base.query(renames.objects.query.get(foldName(n)) ?? n) };
+  const old = { ...base, table: (n: string) => { const d = base.table(renames.objects.table.get(foldName(n)) ?? n); return d && { ...d, name: n }; }, query: (n: string) => base.query(renames.objects.query.get(foldName(n)) ?? n),
+    multi: (n: string) => base.multi?.(renames.objects.table.get(foldName(n)) ?? n) ?? [] };   // the multivalued fields of a table renamed by this import
   const lenient: typeof base = { ...old, table: (n) => old.table(n) ?? (old.query(n) === null ? { name: n, fields: [] } : null) };
   return { changes, renames, old, lenient };
 }
 
+/** The queries Access keeps beside one that uses a multivalued field's `.Value`: named after that query and a GUID, they join the hidden table (`f_<GUID>_<field>`),
+ *  or, for a query over another query, name the other one's companion. They are Access's own, not the user's: never imported.
+ *  A name that only ends with a GUID is not enough (a user may name a query so): the query it is named after must exist, or its SQL must say what it is. */
+function companions(queries: readonly ExportQuery[]): Set<ExportQuery> {
+  const guid = /^(.+)_[0-9a-f]{32}$/i;
+  const found = new Set<ExportQuery>();
+  const hidden = (q: ExportQuery) => /\[f_[0-9a-f]{32}_/i.test(q.sql ?? '');
+  const isOf = (q: ExportQuery) => { const m = guid.exec(q.name); return m !== null && queries.some((o) => o !== q && sameName(o.name, m[1])); };
+  for (const q of queries) if (guid.test(q.name) && (isOf(q) || hidden(q))) found.add(q);
+  // a query whose SQL names a companion (`FROM [QP1_<GUID>] AS [QP1]`) is one too, when it is named like one; repeated while it finds more
+  for (let more = true; more;) {
+    more = false;
+    for (const q of queries) {
+      if (found.has(q) || !guid.test(q.name) || q.sql === null) continue;
+      if ([...found].some((c) => q.sql!.toLowerCase().includes(`[${c.name.toLowerCase()}]`))) { found.add(q); more = true; }
+    }
+  }
+  return found;
+}
+
 /** Saves the queries of an Access export in `db` and says what became of each. Never throws for a query; never runs one.
- *  `tables`: the tables of this import ({ remote: name in Access, name: name in BaseCraft }). */
-export function importQueries(db: DatabaseSync, queries: ExportQuery[], tables: { remote: string; name: string }[], catalog?: QueryCatalog):
+ *  `tables`: the tables of this import ({ remote: name in Access, name: name in BaseCraft }). `multi`: the tables this import made of multivalued fields:
+ *  a query that names such a field (or its `.Value`) is a query like any other when it binds (the field is one column of it, as in Access), with no line; one that does not (an
+ *  action query on `.Value`, which a query cannot do here) is kept as written, and its line says which table to change instead. */
+export function importQueries(db: DatabaseSync, queries: ExportQuery[], tables: { remote: string; name: string }[], catalog?: QueryCatalog, multi: { parent: string; field: string; table: string }[] = []):
   { queries: { name: string; remote: string }[]; lines: ReportLine[] } {
   const taken = [...listTables(db).map((t) => t.name), ...listObjects(db, 'query').map((o) => o.name), ...linkRows(db).map((l) => l.name), ...danglingNames(db)];
   const seen: string[] = [];
+  const hiddenOnes = companions(queries);
   const lines: (ReportLine | undefined)[] = []; // by query; undefined: judged below
   const saved: { i: number; q: ExportQuery; name: string }[] = [];
   // 1 and 2: names, then every query saved before any is judged (a query over a later one binds)
   queries.forEach((q, i) => {
     const skip = (reason: string): void => { lines[i] = { code: 'querySkipped', object: q.name, reason }; };
+    if (hiddenOnes.has(q)) return; // no line either: the query it belongs to says what became of the field
     const duplicate = seen.some((x) => sameName(x, q.name));
     seen.push(q.name);
     if (duplicate) return skip('duplicate');
@@ -102,5 +128,20 @@ export function importQueries(db: DatabaseSync, queries: ExportQuery[], tables: 
       lines[i] = part !== undefined ? { code: 'querySourceMissing', object: name, part } : { code: 'queryImported', object: name, ...(name !== q.name ? { part: q.name } : {}) };
     } catch (e) { lines[i] = errorLine(e, name, q.queryType); }
   }
-  return { queries: saved.map(({ q, name }) => ({ name: getObject(db, 'query', name)!.name, remote: q.name })), lines: lines as ReportLine[] };
+  // a query that names a multivalued field says so in one line, which names the field and the table that holds its values now
+  const sources = multi.map((m) => ({ remote: tables.find((t) => t.name === m.parent)?.remote ?? m.parent, field: m.field, table: m.table }));
+  const fieldsOf = (name: string) => { const t = tables.find((x) => sameName(x.remote, name)); try { return t ? tableDesign(db, t.name).fields.map((f) => f.name) : undefined; } catch { return undefined; } };
+  const uses: ReportLine[] = [];
+  if (sources.length) {
+    for (const { i, q, name } of saved) {
+      if (PASS_THROUGH.includes(q.queryType)) continue;
+      const found = multiUses(q.sql!, sources, fieldsOf).map((m): ReportLine => ({ code: 'queryUsesMulti', object: name, part: `${m.remote}.${m.field}`, reason: m.table }));
+      if (!found.length) continue;
+      const own = lines[i];
+      if (own?.code === 'queryImported') continue;   // it binds: the engine runs it, the field is one of its columns
+      if (own && own.code === 'queryKeptAsText') lines[i] = found.shift(); // its own line says less than this one
+      uses.push(...found);
+    }
+  }
+  return { queries: saved.map(({ q, name }) => ({ name: getObject(db, 'query', name)!.name, remote: q.name })), lines: [...(lines.filter((l) => l !== undefined) as ReportLine[]), ...uses] };
 }

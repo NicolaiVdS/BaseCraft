@@ -72,7 +72,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
     );
   };
   return (
-    <div className={selectors ? "frun frun-sel" : "frun"} ref={root} data-testid="form-run">
+    <div className={selectors ? "frun frun-sel" : "frun"} ref={root} data-testid="form-run" data-record-keys>
       {header && <div className="frun-fixed"><FormSection doc={doc} section={header} x={x} width={width} /></div>}
       <div className="frun-body" ref={body} style={scrollStyle(design, overflow)} data-testid="form-rows" onScroll={(e) => setPort({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}>
         {detail && (
@@ -81,7 +81,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
           // any press forgets the last one's row: a right click or a drag released elsewhere never swallows the next click
           <div className="frun-rows" style={{ height: count * rowH, width: width + (selectors ? 18 : 0) }} onMouseDownCapture={() => { armed.current = null; }}>
             {rows.map((i) => (
-              <div key={i} className="frun-detail frun-row" data-testid={`form-row-${i}`} data-current={i === current} data-row-other={i === current ? undefined : ''}
+              <div key={i} className={effectiveProp(doc.props, 'DividingLines', 'form') === true ? 'frun-detail frun-row frun-divided' : 'frun-detail frun-row'} data-testid={`form-row-${i}`} data-current={i === current} data-row-other={i === current ? undefined : ''}
                 style={{ top: i * rowH }}
                 onMouseDown={i === current ? undefined : (e) => {
                   if (e.button !== 0) return;
@@ -112,7 +112,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
       )}
       {nav && (
         <NavigationBar current={snap.status === 'ready' ? snap.index : null} count={snap.total} canAdd={snap.canAdd}
-          filter={filter} onGo={onGo} onNew={onNew} onToggleFilter={onToggleFilter} note={readOnlyNote(x)} busy={snap.busy} />
+          filter={filter} onGo={onGo} onNew={onNew} onToggleFilter={onToggleFilter} note={readOnlyNote(x)} busy={snap.busy} caption={String(effectiveProp(doc.props, 'NavigationCaption', 'form') ?? '')} />
       )}
     </div>
   );

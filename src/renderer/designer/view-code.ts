@@ -29,12 +29,6 @@ export function firstCode(doc: DesignDoc, selection: Selection, kind: 'form' | '
   return hitIn(doc.props, kind) ?? doc.sections.map((s) => hitIn(s.props, kind, sectionName(s.kind, s.groupLevel))).find(Boolean) ?? all.map(([c]) => hitIn(c.props, kind, c.name)).find(Boolean) ?? null
 }
 
-/** The function of the first `=fn()` event (see firstCode); `[Event Procedure]` events are not calls. */
-export const firstPythonCall = (doc: DesignDoc, selection: Selection): string | null => {
-  const h = firstCode(doc, selection)
-  return h && 'call' in h ? h.call : null
-}
-
 /** Opens the function's module at its `def` line; an event procedure, or nothing bound, opens the object's code-behind module. A missing function throws `bc:pythonFunctionNotFound|name`. */
 export async function viewCode(hit: Hit | null, kind: 'form' | 'report', object: string, open: (module: string, line: number) => void): Promise<void> {
   if (!hit || 'proc' in hit) { const r = await ensureCodeBehind(kind, object, hit?.proc ?? null); return open(r.module, r.line) }

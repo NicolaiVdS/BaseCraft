@@ -46,7 +46,7 @@ it('a select query (a saved query it reads became an action query: bc:notSelectQ
   expect(actionCount).not.toHaveBeenCalled();
 });
 
-it('asks each missing parameter, confirms the count (No by default), then runs', async () => {
+it('asks each missing parameter, confirms the count (Yes by default), then runs', async () => {
   actionCount.mockReset().mockRejectedValueOnce(new Error("Error invoking remote method 'bc:queries:actionCount': Error: bc:missingParameter||V"))
     .mockRejectedValueOnce(new Error('bc:missingParameter||N')).mockResolvedValueOnce({ count: 4, table: 'Commandes' });
   runAction.mockReset().mockResolvedValueOnce({ ok: true, count: 4 } satisfies ActionResult);
@@ -54,7 +54,7 @@ it('asks each missing parameter, confirms the count (No by default), then runs',
   const d = deps(m.modal);
   expect(await runActionFlow(ref, d)).toBe('done');
   expect(m.labels).toEqual(['V', 'N']);
-  expect(m.asked[0]).toMatchObject({ messageKey: 'query.action.confirm_delete', params: { count: 4 }, defaultButton: 'no' });
+  expect(m.asked[0]).toMatchObject({ messageKey: 'query.action.confirm_delete', params: { count: 4 }, defaultButton: 'yes' });
   expect(runAction).toHaveBeenCalledWith(ref, { V: 'lyon', N: 'Dupont' }, { skipFailures: false, replaceTable: false });
   expect(d.dispatch).toHaveBeenCalledWith({ type: 'tableDataChanged', name: 'Commandes' });
   expect(d.showError).not.toHaveBeenCalled();

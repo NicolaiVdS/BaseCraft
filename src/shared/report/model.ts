@@ -1,7 +1,8 @@
 // Définition normalisée d'un état (pur) : le DesignDoc (contrat 1.3) lu par le catalogue (props.ts), sections rangées,
 // sources analysées, avertissements. readReport ne lève jamais : une valeur invalide prend son défaut, une structure
 // invalide est ignorée, et chaque écart devient un ReportIssue.
-import { compileConditions, type CompiledCondition } from '../design/format-conditions';
+import { isMultiField, isMultiValues, multiField } from '../multi-values';
+import { compileConditions, dataBarsOf, type CompiledCondition, type FormatCondition } from '../design/format-conditions';
 import { CONTROL_KINDS, type ControlKind, type DesignDoc, type SectionDef, type SectionKind } from '../design/model';
 import { cellControl, cellItemName, emptyCellsOf, sectionRef } from '../design/layout';
 import type { Expr } from '../expr/ast';
@@ -9,17 +10,17 @@ import { fieldRefs, parseCanonical } from '../expr/parser';
 import { withUserFunctions } from '../expr/user-functions';
 import { MAX_TWIPS, sameName } from '../field-types';
 import { defaultFor, PROPERTY_CATALOG } from '../design/properties';
-import { resolveFont, resolveThemeFont } from '../fonts';
+import { embeddedFamily, resolveFont, resolveThemeFont } from '../fonts';
 import { DEFAULT_THEME, type Theme } from '../design/theme';
 import type { SourceField } from '../record-source';
 import { readColor, readProp } from './props';
 import { readAlignment, readPictureSpec, type PictureAlignment, type PictureSpec } from '../design/picture-css';
 import { readPictureType, resolvePicture, type ResourceMap } from '../pictures';
 import { extractAggregates, type AggSpec } from './totals';
-import { readChartFormat, type ChartFormat, type ChartLabels } from '../chart/option';
+import { chartHintKey, readChartFormat, type ChartFormat, type ChartLabels } from '../chart/option';
 import { chartPalette, type ChartPalette } from '../chart/palette';
 import type { ChartData, ChartDataMap } from '../chart/query';
-import { readChartSpec, typeHintKey, type ChartSpec } from '../chart/spec';
+import { readChartSpec, type ChartSpec } from '../chart/spec';
 import type { Border, FontSpec, Gridlines } from './types';
 
 // props du DesignDoc propres aux états (contrat 1.3, clés A5)
@@ -81,13 +82,20 @@ export interface ControlSpec { kind: ControlKind; name: string; left: number; to
   picture?: string /* data: URI */; sizeMode?: 'clip' | 'stretch' | 'zoom'; pictureAlign?: PictureAlignment; tiling?: true; slant?: boolean;
   /** Conditional formatting rules of a text box or combo box (absent: none), evaluated per record by formatBand. */
   conditions?: CompiledCondition[];
+  /** the enabled data bars (« Compare to other records ») of a text box or combo box */
+  dataBars?: FormatCondition[];
   chart?: { spec: ChartSpec; data: ChartData | null; format: ChartFormat; palette: ChartPalette; fontFamily: string; titleFamily: string; hint?: string };
   /** A subreport: its Source Object (a report's name; '': an empty frame) and its Link Master / Child Fields. */
   sub?: { source: string; master: string[]; child: string[] };
+  /** Running Sum of a text box (Access): its value adds up over the group (reset at each enclosing group) or over the whole report. */
+  runningSum?: 'overGroup' | 'overAll';
+  /** Hide Duplicates: the box prints nothing when its value is that of the previous record of the same section. */
+  hideDuplicates?: true;
   /** A tab control: its page captions (Pages). */
   pages?: string[] }
 export interface SectionSpec { kind: SectionKind; groupLevel?: number; height: number; visible: boolean; canGrow: boolean; canShrink: boolean;
   keepTogether: boolean; repeatSection: boolean; forceNewPage: 'none' | 'before' | 'after' | 'beforeAndAfter'; back: string | null;
+  /** New Row Or Col (several columns): a break before and / or after the section. */ newRowOrCol: 'none' | 'before' | 'after' | 'beforeAndAfter';
   /** Alternate Back Color (Detail, group header and footer): the back colour of every other one (layout.ts bandSequence); absent: none. */ altBack?: string; controls: ControlSpec[] }
 /** Columns (Access's Page Setup > Columns): the body's Detail and group bands flow in `count` columns of the printable width,
  *  `spacing` twips apart. `across`: Across, then Down (a row of records, then the next row), else Down, then Across. One column
@@ -109,7 +117,22 @@ export const columnWidth = (width: number, count: number, spacing: number): numb
 
 export interface ReportSpec { background?: PictureSpec; width: number; page: PageSetup; columns: ColumnSetup; grouping: (GroupLevel & { key: ControlSource })[];
   reportHeader?: SectionSpec; pageHeader?: SectionSpec; groupHeaders: (SectionSpec | undefined)[]; detail?: SectionSpec;
-  groupFooters: (SectionSpec | undefined)[]; pageFooter?: SectionSpec; reportFooter?: SectionSpec; issues: ReportIssue[] }
+  groupFooters: (SectionSpec | undefined)[]; pageFooter?: SectionSpec; reportFooter?: SectionSpec; issues: ReportIssue[];
+  /** Page Header / Page Footer: on which pages they print (Access's « All Pages », « Not with Rpt Hdr », « Not with Rpt Ftr », both). */
+  pageHeaderMode: PageRule; pageFooterMode: PageRule;
+  /** Order By (applied when Order By On Load is Yes): the sort inside the groups, after the grouping levels. */
+  orderBy: { field: string; desc: boolean }[];
+  /** Grp Keep Together: a group that does not fit starts the next page, or the next column. */ groupKeep: 'perColumn' | 'perPage' }
+export type PageRule = 'allPages' | 'notWithReportHeader' | 'notWithReportFooter' | 'notWithBoth';
+
+/** `Field [DESC], [Other Field] ASC` -> the fields of the source it names (any other word is dropped), `[T].[F]` read as F. */
+export function parseOrderBy(text: string, fields: SourceField[]): { field: string; desc: boolean }[] {
+  return text.split(',').flatMap((part) => {
+    const m = /^\s*(?:\[[^\]]+\]\.)*(\[[^\]]+\]|[^\s\]]+)(?:\s+(asc|desc))?\s*$/i.exec(part);
+    const f = m && fields.find((x) => sameName(x.name, m[1]!.replace(/^\[|\]$/g, '').replace(/^.*\./, '')));
+    return m && f ? [{ field: f.name, desc: (m[2] ?? '').toLowerCase() === 'desc' }] : [];
+  });
+}
 
 /** A4 portrait, 1 cm margins. Frozen: readReport hands out copies. */
 export const DEFAULT_PAGE_SETUP: PageSetup = Object.freeze({ orientation: 'portrait', paper: 'a4', margins: Object.freeze({ top: 567, right: 567, bottom: 567, left: 567 }) });
@@ -151,6 +174,9 @@ function readPageSetup(v: unknown): PageSetup {
     ...(p.dataOnly === true ? { dataOnly: true as const } : {}) };
 }
 
+/** The controls that hold a value, the ones an expression can name (a label or a line named like a field is not read in its place). */
+export const VALUE_KINDS: readonly ControlKind[] = ['textBox', 'comboBox', 'listBox', 'checkBox', 'optionGroup', 'optionButton', 'toggleButton'];
+
 /** A field name as typed, with or without brackets (`Client`, `[Client]`). */
 export const bareName = (text: string): string => (/^\[[^\]]*\]$/.test(text) ? text.slice(1, -1) : text);
 
@@ -186,12 +212,16 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     add('sizeClamped', control, detail);
     return MAX_TWIPS;
   };
-  const known = (name: string) => fields.some((f) => sameName(f.name, name));
+  // the report's own control names are known names: an expression may read a control of any section (Access)
+  const controlNames: string[] = [];
+  const collect = (list: unknown): void => { for (const v of arr(list)) { const c = obj(v); if (typeof c.name === 'string' && isIn(c.kind, VALUE_KINDS)) controlNames.push(c.name); collect(c.children); } };
+  for (const s of arr(obj(doc).sections)) collect(obj(s).controls);
+  const known = (name: string) => isMultiField(name) || fields.some((f) => sameName(f.name, name)) || controlNames.some((n) => sameName(n, name));   // a multivalued control's text is a column the loader adds
   /** Page or Pages when the source has no such field. */
   const pageRef = (name: string) => !known(name) && (sameName(name, 'Page') || sameName(name, 'Pages'));
 
   /** La police de corps du thème, embarquée (une non portable : Liberation Sans), comme chartPalette. */
-  const embeddedBody = (theme: Theme, name = '(Body)'): string => { const f = resolveFont(name, theme); return f.portable ? f.family : 'Liberation Sans'; };
+  const embeddedBody = (theme: Theme, name = '(Body)'): string => embeddedFamily(resolveThemeFont(name, theme));
 
   /** A field name (`Client` or `[Client]`) or `=` + canonical expression; `noAgg`: the code when aggregates are not allowed. */
   const source = (text: string, control: string | undefined, bad: ReportIssue['code'], noAgg?: ReportIssue['code']): ControlSource => {
@@ -202,7 +232,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
       return { kind: 'field', name };
     }
     let x: { expr: Expr; aggs: AggSpec[] };
-    try { x = extractAggregates(parseCanonical(text.slice(1), { functions: withUserFunctions() })); } catch { add(bad, control, text); return { kind: 'error' }; }
+    try { x = extractAggregates(parseCanonical(text.slice(1), { functions: withUserFunctions(), controlRefs: true })); } catch { add(bad, control, text); return { kind: 'error' }; }
     if (noAgg && x.aggs.length > 0) { add(noAgg, control, text); return { kind: 'error' }; }
     const refs = fieldRefs(x.expr);
     const page = (n: string) => !known(n) && refs.some((r) => sameName(r, n));
@@ -233,7 +263,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     const conditions = kind === 'textBox' || kind === 'comboBox' ? compileConditions(p.FormatConditions, (text, criteria) => parseCanonical(text, { criteria, functions: withUserFunctions() })) : [];
     return {
       kind, name, left: twips(c.left, name), top: twips(c.top, name), width: twips(c.width, name), height: twips(c.height, name),
-      source: source(r('ControlSource') as string, name, 'invalidExpression', pageSection ? 'aggregateNotAllowed' : undefined),
+      source: source((kind === 'comboBox' || kind === 'listBox') && isMultiValues(p.MultiValues) ? multiField(name) : r('ControlSource') as string, name, 'invalidExpression', pageSection ? 'aggregateNotAllowed' : undefined),
       caption: r('Caption') as string, ...(format === '' ? {} : { format }), ...(kind === 'textBox' && p.InputMask ? { inputMask: String(p.InputMask) } : {}),
       ...(kind === 'textBox' && (p.TextFormat === 'rich' || p.TextFormat === 'plain') ? { textFormat: p.TextFormat } : {}), decimalPlaces: places === 'auto' ? 'auto' : Number(places),
       visible: r('Visible') as boolean, canGrow: r('CanGrow') as boolean, canShrink: r('CanShrink') as boolean,
@@ -251,11 +281,20 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
         // absents par défaut : un état sans ces propriétés s'imprime à l'identique
         ...(readAlignment(p.PictureAlignment) !== 'center' ? { pictureAlign: readAlignment(p.PictureAlignment) } : {}), ...(p.PictureTiling === true ? { tiling: true as const } : {}) } : {}),
       ...(conditions.length ? { conditions } : {}),
+      ...(kind === 'textBox' || kind === 'comboBox' ? (() => { const d = dataBarsOf(p.FormatConditions); return d.length ? { dataBars: d } : {}; })() : {}),
       // un état se dessine toujours en clair ; la police du graphique est celle de la palette (embarquée)
-      ...(kind === 'chart' ? { chart: { spec: readChartSpec(p), data: opts.charts?.[name] ?? null,
-        format: readChartFormat(p, opts.chartLabels ?? { title: 'Chart Title', empty: '(empty)' }), palette: chartPalette(theme, 'light'),
-        ...(opts.chartLabels?.hints ? { hint: opts.chartLabels.hints[typeHintKey(readChartSpec(p)) ?? 'chart.noData'] } : {}),
-        fontFamily: embeddedBody(theme), titleFamily: embeddedBody(theme, readChartFormat(p, { title: '', empty: '' }).titleFont) } } : {}),
+      ...(kind === 'chart' ? (() => {
+        const cspec = readChartSpec(p), cdata = opts.charts?.[name] ?? null, cfmt = readChartFormat(p, opts.chartLabels ?? { title: 'Chart Title', empty: '(empty)' });
+        // what to print when nothing draws: the source or a field gone, another failure, no source, no row, or the type's own reason (charts-06, 10)
+        const why = cdata?.error === 'notFound' ? 'chart.sourceMissing' : cdata?.error ? 'chart.readError' : !cdata ? (cspec.source || doc.recordSource ? 'chart.noData' : 'chart.noSource') : cdata.rows.length === 0 ? 'chart.noData' : chartHintKey(cspec, cdata);
+        return { chart: { spec: cspec, data: cdata, format: cfmt, palette: chartPalette(theme, 'light'),
+          ...(opts.chartLabels?.hints ? { hint: opts.chartLabels.hints[why] } : {}),
+          // the families of every font the chart writes with, embedded in the print (legend, axes and title may each have their own)
+          fontFamily: embeddedBody(theme), titleFamily: embeddedBody(theme, cfmt.titleFont),
+          fontFamilies: [cfmt.legendFont, cfmt.axisXFont, cfmt.axisFont, cfmt.axis2.font].map((f) => embeddedBody(theme, f)) } };
+      })() : {}),
+      ...(kind === 'textBox' && r('RunningSum') !== 'no' ? { runningSum: r('RunningSum') as 'overGroup' | 'overAll' } : {}),
+      ...(kind === 'textBox' && r('HideDuplicates') === true ? { hideDuplicates: true as const } : {}),
       ...(kind === 'line' ? { slant: r('LineSlant', false) === true } : {}),
       ...(kind === 'tabControl' ? { pages: arr(p.Pages).map(String) } : {}),
       ...(kind === 'subform' ? { sub: { source: (r('SourceObject') as string).trim(), master: names(r('LinkMasterFields')), child: names(r('LinkChildFields')) } } : {}),
@@ -281,7 +320,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
       kind, ...(groupLevel === undefined ? {} : { groupLevel }), height: twips(s.height, undefined, kind),
       visible: r('Visible') as boolean, canGrow: r('CanGrow') as boolean, canShrink: r('CanShrink') as boolean,
       keepTogether: r('KeepTogether') as boolean, repeatSection: r('RepeatSection') as boolean,
-      forceNewPage: r('ForceNewPage') as SectionSpec['forceNewPage'], back: readColor(p, 'BackColor', kind, theme),
+      forceNewPage: r('ForceNewPage') as SectionSpec['forceNewPage'], newRowOrCol: r('NewRowOrCol') as SectionSpec['newRowOrCol'], back: readColor(p, 'BackColor', kind, theme),
       ...(r('AlternateBackColor') === undefined ? {} : { altBack: readColor(p, 'AlternateBackColor', kind, theme) }),
       controls: [...cells(s, kind === 'pageHeader' || kind === 'pageFooter'), ...controls(s.controls, kind === 'pageHeader' || kind === 'pageFooter')],
     };
@@ -302,7 +341,10 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     return { expression, order, header, footer, keepTogether, key };
   });
 
-  const spec: ReportSpec = { width: 0, page, columns: readColumns(props.columns), grouping, groupHeaders: grouping.map(() => undefined), groupFooters: grouping.map(() => undefined), issues };
+  const rp = (name: string) => readProp(props, name, 'report');
+  const spec: ReportSpec = { width: 0, page, columns: readColumns(props.columns), grouping, groupHeaders: grouping.map(() => undefined), groupFooters: grouping.map(() => undefined), issues,
+    pageHeaderMode: rp('PageHeader') as PageRule, pageFooterMode: rp('PageFooter') as PageRule, groupKeep: rp('GrpKeepTogether') as 'perColumn' | 'perPage',
+    orderBy: rp('OrderByOnLoad') === true && typeof rp('OrderBy') === 'string' ? parseOrderBy(rp('OrderBy') as string, fields) : [] };
   for (const v of arr(d.sections)) {
     const s = obj(v), kind = s.kind, level = s.groupLevel;
     if (isIn(kind, SINGLE)) {

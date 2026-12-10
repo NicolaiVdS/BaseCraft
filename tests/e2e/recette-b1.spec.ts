@@ -85,8 +85,8 @@ test('recette B1: macros, Where Condition on a TempVar, RunSQL without warnings,
     await page.getByTestId('modal-btn-ok').click();
     await page.getByTestId('nav-item-form-Clients').click({ button: 'right' });
     await page.getByTestId('nav-menu-rename').click();
-    await page.getByTestId('modal-input').fill('FClients');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('nav-rename').fill('FClients');
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('nav-item-form-FClients')).toBeVisible();
     expect(await names(page, 'form')).toEqual(['FClients']);
 

@@ -3,13 +3,13 @@
 import { statSync } from 'node:fs';
 import { extname } from 'node:path';
 import { EXCEL_SPEC, MAX_EXCEL_BYTES, type ExcelPreview } from '../../shared/exchange';
-import { specLocale } from '../../shared/import-text';
+import { MAX_IMPORT_FIELDS, plainNumber, specLocale } from '../../shared/import-text';
 import type { LocaleInfo } from '../../shared/locale-format';
 import { detectHeader, inferFields, SAMPLE } from '../import/infer';
 import type { ImportSource } from '../import/text-import';
 import { tag, type Rec } from '../import/text-parse';
 import { readFlatXml } from './xml-read';
-import { openXlsx, type XSheet, type XValue } from './xlsx-read';
+import { LIMITS, openXlsx, type XSheet, type XValue } from './xlsx-read';
 
 const PREVIEW_ROWS = 50;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -23,14 +23,14 @@ export function cellText(v: XValue | undefined): string {
   }
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (typeof v === 'object') return v.error;
-  return String(v);
+  return typeof v === 'number' ? plainNumber(String(v)) : String(v); // a number written with an exponent (-2.5e-7) as its digits
 }
 
 /** A workbook that cannot be read: too large (once inflated, or as a table) says so, anything else is « not a workbook ». */
-const unreadable = (e: unknown) => new Error(e instanceof Error && e.message === 'bc:fileTooLarge' ? e.message : 'bc:excelUnsupported');
+const unreadable = (e: unknown) => new Error(e instanceof Error && (e.message === 'bc:fileTooLarge' || e.message === 'bc:excelBeyondLimits' || e.message.startsWith('bc:tooManyColumns|')) ? e.message : 'bc:excelUnsupported');
 /** The most cells (rows x columns of the used area) a sheet may fill when read as a table: a sheet of rows with one cell in the last column is
  *  not read as a million wide rows. 1,048,575 rows of 47 columns, more than a workbook of real data reaches. */
-const MAX_TABLE_CELLS = 50_000_000;
+const MAX_TABLE_CELLS = LIMITS.tableCells;
 
 // ponytail: whole-workbook read (100 MiB cap), one workbook kept; a streaming reader if larger files become common.
 let loaded: { key: string; sheets: XSheet[] } | null = null;
@@ -73,15 +73,24 @@ export async function readSheet(path: string, sheet: string | null): Promise<{ s
 /** Source d'import : les enregistrements sans l'en-tête (le plan est alors exécuté avec `hasHeader` faux). */
 export function excelSource(records: Rec[], hasHeader: boolean): ImportSource {
   const rows = hasHeader ? records.slice(1) : records;
-  return { size: rows.length, records: function* (progress) { for (let i = 0; i < rows.length; i++) { progress?.(i + 1, rows.length); yield rows[i]; } } };
+  return { size: rows.length, exact: true, records: function* (progress) { for (let i = 0; i < rows.length; i++) { progress?.(i + 1, rows.length); yield rows[i]; } } };
 }
 
 /** Cellules d'erreur (#DIV/0!…) : ignorées du seul échantillon de typage, pour qu'une colonne de nombres reste de nombres. */
 const ERROR_CELL = /^#(DIV\/0!|N\/A|VALUE!|REF!|NAME\?|NUM!|NULL!|GETTING_DATA)$/;
 const blankErrors = (r: string[]) => r.map((x) => (ERROR_CELL.test(x) ? '' : x));
 
+/** A table holds MAX_TABLE_FIELDS fields at most (SQLite stores 2,000 columns and the datasheet reads the rowid besides): a wider sheet is refused before anything starts, with a message of ours (bc:tooManyColumns|limit|count). */
+export const MAX_SHEET_COLUMNS = MAX_IMPORT_FIELDS;
+export function checkSheetWidth(records: readonly (readonly unknown[])[]): void {
+  let width = 0;
+  for (const r of records) if (r.length > width) width = r.length;
+  if (width > MAX_SHEET_COLUMNS) throw new Error(`bc:tooManyColumns|${MAX_SHEET_COLUMNS}|${width}`);
+}
+
 export async function previewExcel(path: string, sheet: string | null, hasHeader: boolean | null, region: LocaleInfo, prefix: string): Promise<ExcelPreview> {
   const { sheets, sheet: name, records, header: named } = await readSheet(path, sheet);
+  checkSheetWidth(records);
   const info = specLocale(EXCEL_SPEC, region);
   const sample = records.slice(0, SAMPLE + 1).map(blankErrors);
   // a header-only sheet is a header: detectHeader wants a row below it

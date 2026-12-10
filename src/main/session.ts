@@ -7,9 +7,10 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { openMemory } from './db/memory-db';
 import type {
-  ActionResult, AutoCorrectReport, PropertyItem, PropertyUpdate, CascadeChild, CompactResult, DeleteResult, QueryRef, RunActionOptions, FieldFilter, LinkFileInfo, LinkInfo, LinkPick, LinkResult, LinkState, LogLabels, LookupData, NameChange, ObjectKind, ObjectSummary, ObjRef, OpResult, Relation,
+  ActionResult, AutoCorrectReport, ConvertTexts, InsertManyResult, UpdateManyAnswer, PropertyItem, PropertyUpdate, CascadeChild, CompactResult, DeleteResult, QueryRef, RunActionOptions, FieldFilter, LinkFileInfo, LinkInfo, LinkPick, LinkResult, LinkState, LogLabels, LookupData, NameChange, ObjectKind, ObjectSummary, ObjRef, OpResult, Relation,
   RelationResult, RelationsLayout, RenameResult, RowRef, SaveTableRequest, SaveTableResult, ServerLinkInfo, SessionState, SplitResult,
 } from '../shared/api';
 import type { RecordSourceRef, SourceField, SourceInfo, SourcePage, SourcePageRequest, SourceSaveRequest, SourceSaveResult } from '../shared/record-source';
@@ -18,26 +19,31 @@ import { defaultProps, foldName, isCalculated, isValidObjectName, isReservedName
 import { sanitizeTableName, uniqueName, type ImportField, type ImportPlan, type ImportProgress, type ImportResult, type ImportSpec, type TextPreview } from '../shared/import-text';
 import type { OdbcRequest } from '../shared/odbc';
 import { CACHE_TEXTS, connectionString, defaultRunner, importOdbcTable, linkConnection, odbcCredKey, odbcLabel, odbcNativeResult, splitPassword, type OdbcRunner, type OdbcTable } from './import/odbc';
-import type { MigrateRequest, MigrateResult, ServerImportResult } from '../shared/migrate';
+import { unreadableOf } from './connectors/lost';
+import type { ImportedTable, MigrateRequest, MigrateResult, ServerImportResult } from '../shared/migrate';
 import { localeInfo, type LocaleInfo } from '../shared/locale-format';
 import type MDBReader from 'mdb-reader';
 import { alterTable } from './db/alter';
 import { applyAutoCorrect, applyPropertyUpdates } from './db/autocorrect';
 import { planAutoCorrect, propertyTargets, type AutoCorrectPlan, type AutoCorrectWorld } from '../shared/autocorrect/plan';
 import { saveTableChanges } from '../shared/autocorrect/sql';
-import { compactBase, vacuumInto, type CopyDeps } from './db/copy-file';
+import { applyTextKeys, moveTextKeys, purgeTextKeys, restampTextKeys, settleTextKeys, trustNextOpening, takeKeyNotices } from './db/text-keys';
+import { compactBase, resetAutoNumbers, vacuumInto, type CopyDeps } from './db/copy-file';
 import { backupCopy, BaseFileError, createBaseFile, openBaseFile, registerFunctions, SYSTEM_DDL } from './db/file-format';
+import { gateTriggers, resyncGate } from './db/trigger-gate';
 import { navForget } from './db/navigation';
 import { clearThemeOverrides, copyObject, deleteObject, getObject, listObjects, renameObject, saveObject, setObjectDescription } from './db/objects';
 import { acquireLock, peekLock, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo } from './db/lock';
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from './db/location-risk';
 import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceEntry, sharedRefusal, type ExclusiveResult, type PresenceDeps } from './db/presence';
 import { capped } from './db/read-cap';
-import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
+import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByKey, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
-  getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, usableProps, ViewBrokenError, type TableSummary,
+  getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, tableNames, usableProps, ViewBrokenError, type TableSummary,
 } from './db/schema';
+import { multiColumnsOf, multiFieldsOf } from './db/multi-columns';
+import { keyFilters } from '../shared/multi-values';
 import { splitDatabase } from './db/split';
 import { importTables } from './migrate/import';
 import { importAccess } from './import/access-import';
@@ -50,9 +56,10 @@ import { readVbaStorage } from './import/access-vba-storage';
 import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../shared/access-export';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource } from '../shared/access-import';
 import { copyRows, deleteRowsWithMacros, insertRow, updateRow, type RowWriteResult } from './db/write-layer';
-import { inTransaction, inTransactionAsync } from './db/tx';
+import { beginScriptTransaction, commitScriptTransaction, inTransaction, inTransactionAsync, notifyRollback, rollbackScriptTransaction, setWriteHook } from './db/tx';
+import { MAX_SCRIPT_TRANSACTION_DEPTH, SCRIPT_TRANSACTION_LIMIT_MS, UPDATE_MANY_MS } from '../shared/api';
 import { countViolations } from './db/rules';
-import { deleteRelation, listRelations, relationsLayout, saveRelation, saveRelationsLayout } from './db/relations';
+import { deleteRelation, listRelations, relationsLayout, saveLinkedRelation, saveRelation, saveRelationsLayout } from './db/relations';
 import { baseTheme, saveBaseTheme } from './db/theme';
 import { attachmentNames, addAttachments, facesOf, purgeOrphanSets, getAttachment, listAttachments, previewAttachment, removeAttachment, type AttachmentInfo } from './db/attachments';
 import type { AttachmentFace } from '../shared/attachments';
@@ -70,23 +77,37 @@ import type { SheetLayout } from '../shared/sheet-layout';
 import { writeTextExport } from './exchange/export-text';
 import { writeExcelExport } from './exchange/export-excel';
 import { writeMarkupExport } from './exchange/export-markup';
+import { writeRtfExport } from './exchange/export-rtf';
+import { writeDbfExport } from './exchange/export-dbf';
+import { runServerExport } from './migrate/export';
 import { deleteSavedExport, deleteSavedImport, loadSavedExports, loadSavedImports, saveSavedExport, saveSavedImport } from './exchange/saved';
-import { EXCEL_SPEC, type ExcelPreview, type ExportResult, type ExportSource, type ExportTextSpec, type SavedExport, type SavedImport } from '../shared/exchange';
+import { EXCEL_SPEC, type ExcelPreview, type ExportResult, type ExportSource, type ExportWarnings, type ExportTextSpec, type SavedExport, type SavedImport, type ServerExportRequest, type ServerExportResult } from '../shared/exchange';
 import { deleteSpec, loadSpecs, saveSpec } from './import/specs';
 import { previewText, runImport, type ImportTexts } from './import/text-import';
-import { excelSource, previewExcel, readSheet } from './exchange/excel-read';
+import { checkSheetWidth, excelSource, previewExcel, readSheet } from './exchange/excel-read';
 import { sniffEncoding } from './import/text-parse';
 import { buildExcelCache, buildTextCache } from './links/file-link';
 import { remoteExpandCrosstab } from './query/crosstab';
-import { checkQueryDefinition, queryCatalog, describeQuerySource, pageQuerySource, paramValues, resolve, sourceHasValue, type QueryConn, type QueryCtx } from './query/source';
-import { LOCAL_SOURCE, toSourceInfo, type BoundQuery } from '../shared/query/bind';
+import { checkQueryDefinition, queryCatalog, describeQuerySource, pageQuerySource, compile, paramValues, resolve, run as runSql, sourceHasValue, tableOfSource, type QueryConn, type QueryCtx } from './query/source';
+import { isMixed, LOCAL_SOURCE, QueryBindError, sourcesOf, toSourceInfo, type BoundQuery } from '../shared/query/bind';
+import { attachSources, detachAll, type AttachSpec } from './query/attach';
+import { materializeServers, serverSourcesOf } from './query/materialize';
+import { hasDomainScope, setDomainScope } from './query/scope';
+import { compileAction } from './query/compile';
+import { bindQuery } from '../shared/query/bind';
+import type { Expr } from '../shared/expr/ast';
+import type { SqlOut } from '../shared/expr/sql';
 import type { PassThroughProps } from '../shared/query/ast';
 import { parseQueryDefinition, passThroughOf } from '../shared/query/definition';
 import { loadSnapshot, passThroughServers, PT_TABLE, runNative, snapshotDesign } from './query/pass-through';
 import { autoLookup, saveSourceRow } from './query/join-write';
+import { keylessRow } from '../shared/record-source';
 import { actionCount, runAction } from './query/action';
 import { MAX_PAGE_ROWS } from './ipc-validate';
-import { activeContent, type ActiveContent } from './db/active-content';
+import { activeContent, linkedStamp, type ActiveContent } from './db/active-content';
+import { copyObjects, listingOf, needsOf } from './db/copy-objects';
+import { withSource, withTarget } from './db/copy-source';
+import type { CopyListing, CopyNeed, CopyOptions, CopyResult, CopySelection } from '../shared/copy-objects';
 import { isWritable, isZip, LinkedSources, sourceKindOf, type SourceConn } from './links/connections';
 import {
   addFileLinks, addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkFileRows, relinkRows, patchLinkMeta, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setServerDesign, serverSourceFor, sourceRows,
@@ -101,13 +122,21 @@ import {
 } from './connectors/remote-data';
 import { remoteActionCount, remoteRunAction } from './connectors/remote-action';
 import { inspectAccess } from './links/access';
+import { FileDamaged, takeUnread } from './links/access-guard';
 import { accessLinkedTables, isAttachmentTable } from './import/access-links';
 import { META_KEYS, withMetadata } from './links/meta';
 import { refusedQueries, relinkData, runMigration, runMigrationFiles, switchLocal, type DataFile } from './migrate/run';
 import { fold } from '../shared/expr/sql';
+import { ExprRuntimeError, type Value } from '../shared/expr/ast';
+import { domainSelect, type DomainAnswer, type DomainRequest } from '../shared/expr/domain';
+import { fromStored } from '../shared/expr/evaluate';
+import { LIBRARY } from '../shared/expr/library';
+import { printSql } from '../shared/query/print';
+import { domainAnswer } from './query/domain';
 import { isModuleName, parseModuleDef } from '../shared/python/module-def';
 import { codeBehindRefusal, copyCodeBehind, deleteCodeBehind, hasCodeBehind, renameCodeBehind } from './db/code-behind';
 import { dataMacrosIssue, type DataMacros } from '../shared/macro/data-macro';
+import { runNamedMacro } from './db/data-macro-run';
 import { chartData } from './chart-data';
 import type { ChartData, ChartDataRequest } from '../shared/chart/query';
 
@@ -160,6 +189,25 @@ const isPlaceholder = (i: LockInfo) => i.pid === 0 && i.sessionId === '?';
  *  peak of 1.4 GB, so 1 GiB, the largest size tried, is the ceiling. */
 export const ACCESS_WARN_BYTES = 1024 * 1024 * 1024;
 
+/** The script transaction of each connection (scriptTransaction): the write hook refuses a write once it was lost and counts a write as its activity. */
+type ScriptTx = { depth: number; timer: NodeJS.Timeout | null; lost: boolean; last: number; linked: Set<DatabaseSync> };
+const scriptTxByDb = new WeakMap<DatabaseSync, ScriptTx>();
+/** The script transaction under way: a write to ANOTHER connection of the session (a linked BaseCraft file) joins it, with the same levels, committed and rolled back with it. */
+let activeScript: { db: DatabaseSync; tx: ScriptTx } | null = null;
+function joinLinked(act: { db: DatabaseSync; tx: ScriptTx }, db: DatabaseSync): void {
+  beginScriptTransaction(db);
+  for (let i = 1; i < act.tx.depth; i++) db.exec(`SAVEPOINT bcs_${i}`);
+  act.tx.linked.add(db);
+}
+setWriteHook((db) => {
+  const act = activeScript;
+  if (act && act.tx.depth > 0 && db !== act.db && !act.tx.linked.has(db)) joinLinked(act, db);
+  const tx = scriptTxByDb.get(db);
+  if (!tx) return;
+  if (tx.lost) throw new Error('bc:transactionLost');
+  if (tx.depth > 0) tx.last = Date.now();
+});
+
 export class Session {
   private db: DatabaseSync | null = null;
   private lock: HeldLock | null = null;
@@ -186,7 +234,12 @@ export class Session {
   private readonly openFile: typeof openBaseFile;
   /** Write sequence of the cached query totals and sorted-order snapshots (readRows): moved by writeDb(), by another connection's commit, by a new connection. */
   private seq = 0;
+  /** How many of the writes counted in `seq` changed no record (layouts). */
+  private layoutWrites = 0;
+  /** A script's transaction (scriptTransaction): its open levels, its limit's timer, and whether the limit rolled it back (said at the next call). */
+  private scriptTx: ScriptTx = { depth: 0, timer: null, lost: false, last: 0, linked: new Set() };
   private seen: [DatabaseSync | null, string] = [null, ''];
+  private seenOwn = '';
   /** The active content the main process enabled (trust.ts), by its fingerprint ('' : a base with none); null: disabled, until
    *  the main process says otherwise. */
   private enabledContent: string | null = null;
@@ -227,7 +280,7 @@ export class Session {
     this.openFile = deps.openFile ?? openBaseFile;
     this.frontEndPath = deps.origin ?? path;
     this.links = new LinkedSources(() => this.conn(), {
-      frontEnd: this.frontEndPath, appVersion: deps.appVersion, sessionId: this.sessionId, ...(deps.lockDeps ? { lockDeps: deps.lockDeps } : {}), probe: deps.probe, region: this.info,
+      frontEnd: this.frontEndPath, appVersion: deps.appVersion, sessionId: this.sessionId, contentOk: () => this.contentOn(), ...(deps.lockDeps ? { lockDeps: deps.lockDeps } : {}), probe: deps.probe, region: this.info,
     });
     this.remote = new RemoteSources(() => this.conn(), deps.connectors ?? CONNECTORS, () => passThroughServers(this.conn()));
     this.presenceDeps = { ...deps.lockDeps, ...deps.presence };
@@ -279,6 +332,7 @@ export class Session {
       if (r.status === 'inUse') throw dataFileInUse(r.users);
       return this.apply(r);
     }
+    try { settleTextKeys(db); } catch (e) { db.close(); entry.release(); throw e; }
     this.db?.close();
     this.db = db;
     this.presence = entry;
@@ -308,6 +362,7 @@ export class Session {
         const o = this.openFile(this.path, 'write', this.deps.appVersion, { migrate: this.deps.migrate }); // rolls a hot journal back, migrates
         db = o.db;
         const report = reconcile(db); // write mode only
+        settleTextKeys(db); // keys another program's writes left out of date are built again now, not at the first write
         const s: SessionState = { ...this.readOnlyState(), readOnly: false };
         if (Object.values(report).some((a) => a.length > 0)) s.reconcileReport = report;
         if (o.backupPath) s.migratedBackupPath = o.backupPath;
@@ -421,6 +476,8 @@ export class Session {
   close(): Promise<void> {
     if (this.closed) return Promise.resolve();
     this.closed = true;
+    if (this.scriptTx.timer) clearTimeout(this.scriptTx.timer);   // closing the file rolls an open transaction back and gives the lock back
+    if (activeScript?.tx === this.scriptTx) activeScript = null;   // the script of a closed base must not make the next base's writes join its transaction
     this.links.close();
     for (const k of [...this.snapshots.keys()]) this.dropSnapshot(k);
     try { this.db?.close(); } catch { /* already unusable */ } finally { this.lock?.release(); this.presence?.release(); }
@@ -428,19 +485,44 @@ export class Session {
     return this.remote.close();
   }
 
+  /** The gate of the persistent triggers (trigger-gate.ts): content enabled AND still the content approved (a trigger added by another process changes it). Read by key: no more than a PRAGMA when nothing changed. */
+  private gateKey = '';
+  private gateFp = false;
+  private readonly contentOn = (): boolean => {
+    const fp = this.enabledContent;
+    const db = this.db;
+    if (fp === null || !db) return false;
+    const v = (q: string): unknown => (Object.values(db.prepare(q).get() as Record<string, unknown>)[0]);
+    const key = `${fp}|${String(v('PRAGMA schema_version'))}|${String(v('PRAGMA data_version'))}|${linkedStamp(db, { path: this.frontEndPath, platform: this.deps.probe.platform })}`;
+    if (key !== this.gateKey) { this.gateKey = key; this.gateFp = activeContent(db, { path: this.frontEndPath, platform: this.deps.probe.platform }).fingerprint === fp; }
+    return this.gateFp;
+  };
   private conn(): DatabaseSync {
     if (!this.db) throw new Error(this._state.needsRecovery ? 'bc:needsRecovery' : 'bc:cannotOpen');
+    gateTriggers(this.db, this.contentOn);   // a trigger of the file runs only once its content is enabled
+    if (!hasDomainScope(this.db)) setDomainScope(this.db, () => this.qc());   // lookups and domain functions read the front-end's catalog with its links
     return this.db;
   }
 
   /** Server sources are writable when the front-end is, or for the web server (G1), whose front-end is read-only by design. */
   private get remoteWritable(): boolean { return !this._state.readOnly || this.web; }
 
-  private writeDb(): DatabaseSync {
+  /** `data` false: a write that changes no record (a datasheet's column widths and layout): the sequence moves for the caches, not for dataSequence(). */
+  private writeDb(data = true): DatabaseSync {
     this.tick();
     if (this._state.readOnly) throw new ReadOnlyError();
     this.seq++;
-    return this.conn();
+    if (!data) this.layoutWrites++;
+    const db = this.conn();
+    detachAll(db);   // a write transaction would start on every attached file, and block its other writers (query/attach.ts)
+    return db;
+  }
+
+  /** A write that changes no record (a layout): its row changes are not a write of data, so the sequence of the views does not move for them (the writeSeq's own-changes key is settled after it). */
+  private layoutWrite<T>(run: (db: DatabaseSync) => T): T {
+    const db = this.writeDb(false);
+    const settled = this.seenOwn === this.ownChanges(db);
+    try { return run(db); } finally { if (settled) this.seenOwn = this.ownChanges(db); }
   }
 
   /** C3 R4: a structure call. In shared mode it first takes the exclusive lock, kept until close (newcomers then open
@@ -467,12 +549,28 @@ export class Session {
   private writeSeq(): number {
     const db = this.conn();
     const v = this.localStamp();
-    if (this.seen[0] !== db || this.seen[1] !== v) {
+    const own = this.ownChanges(db);
+    if (this.seen[0] !== db || this.seen[1] !== v || this.seenOwn !== own) {
       this.seen = [db, v];
+      this.seenOwn = own;
       this.seq++;
     }
     return this.seq;
   }
+  /** What this connection did itself: its row changes, and whether a transaction is open (a rollback leaves the changes as they were, and ends it).
+   *  writeDb() moves the sequence BEFORE the write, and a read between the two (a macro or a script inside the write) keeps its answer under the new
+   *  sequence: the write, when it is done, moves this, so that the sequence moves again and that answer is not served. */
+  private ownChanges(db: DatabaseSync): string {
+    return `${(db.prepare('SELECT total_changes() AS n').get() as { n: number }).n}/${db.isTransaction}${this.links.ownChanges().map((x) => `|${x}`).join('')}`;   // and each linked file's: its own writes move no data_version
+  }
+  /** A read that keeps answers by write sequence. The temp tables it builds are row changes too, and are not writes: nothing else runs during a
+   *  synchronous read, so what changed meanwhile is its own, and is taken into account (else every page would find the sequence moved and build again). */
+  private settled<T>(read: () => T): T {
+    try { return read(); } finally { this.seenOwn = this.ownChanges(this.conn()); }
+  }
+  /** What an open view compares to know that a record may have changed meanwhile (batch 35): moves on every write of data, by this
+   *  process, by another connection or by a link; not for a layout. Tied to this process: a restarted data process never repeats one. */
+  dataSequence(): string { return `${process.pid}:${this.writeSeq() - this.layoutWrites}`; }
   /** The writeSeq key: the front-end's PRAGMA data_version and links.dataVersions(), as one string. Reads only (C3 R10: the
    *  main process's refresh timer compares it; own commits leave it unchanged). '' with no connection (needsRecovery, a failed
    *  read-only reopen): asked every interval, it must not throw then. */
@@ -532,6 +630,7 @@ export class Session {
   private sourceDb(sourceId: string, write: boolean): SourceConn & { db: DatabaseSync } {
     const c = this.source(sourceId);
     if (!c.db) throw new Error(`bc:linkUnavailable|${c.state}|${c.path}`);
+    setDomainScope(c.db, () => this.qc());   // a domain function in a query on this file asks this front-end's catalog
     if (write && !c.writable) throw new ReadOnlyError();
     return c as SourceConn & { db: DatabaseSync };
   }
@@ -539,6 +638,7 @@ export class Session {
    *  its source; a bound query runs on its source's connection (where()'s rules: write needs a writable front-end too). */
   private qc(): QueryConn {
     const front = this.conn();
+    setDomainScope(front, () => this.qc());
     return {
       front,
       catalog: {
@@ -553,10 +653,13 @@ export class Session {
           const at = this.where(name);
           return tableDesign(at.db, at.table);
         },
+        multi: (name) => (isTableName(front, name) ? multiFieldsOf(front, name) : []),   // a linked table's values are not tables of this base
         query: queryCatalog(front).query,
         sourceOf: (name) => this.linkOf(name)?.sourceId ?? LOCAL_SOURCE,
       },
+      linkedFile: (source) => this.links.isFile(source),
       dbOf: (source, write) => {
+        if (isMixed(source) || (this.mixServers && this.serverRow(source))) return this.mixedDb(source, write);
         const server = this.serverRow(source);
         if (server) throw new Error(`bc:serverNotSupported|other|${server.kind}`);
         if (source === LOCAL_SOURCE) {
@@ -567,7 +670,7 @@ export class Session {
         return this.sourceDb(source, write).db;
       },
       // a local query: as a local table's (describeSource); a server source: when the front-end is writable (as a link's file, PF5)
-      writable: (source) => (source === LOCAL_SOURCE ? !this.localReadOnly : this.serverRow(source) ? this.remoteWritable : this.source(source).writable),
+      writable: (source) => (isMixed(source) ? false : source === LOCAL_SOURCE ? !this.localReadOnly : this.serverRow(source) ? this.remoteWritable : this.source(source).writable),
       remote: (source) => {
         const server = this.serverRow(source);
         return server && {
@@ -580,6 +683,74 @@ export class Session {
         };
       },
     };
+  }
+  /** > 0 while a query that mixes server tables runs on the rows brought into the front-end (withServers). */
+  private mixServers = 0;
+  /** An action query that runs on a server: its rows are the server's and so is its target. */
+  private serverRun(ctx: RemoteCtx, b: BoundQuery): boolean { return ctx.qc.remote!(b.source) !== undefined && (b.targetSource ?? b.source) === b.source; }
+  /** An Append, Update or Delete of a server table whose rows come from, or are chosen by, other sources: the rows are read on the front-end (their server tables brought in first,
+   *  the target's too), written on the server in its own transaction (remoteRunAction). An Update or Delete finds the rows to write by their key: the select returns the key of the
+   *  target and the new values, and each row's token is looked up on the server. */
+  private appendToServer(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInput>, opts: RunActionOptions): Promise<ActionResult> {
+    const body = b.query.body;
+    if (body.k === 'update' || body.k === 'delete') {
+      const t = ctx.qc.remote!(b.targetSource!)!.table(b.keyTable!);
+      if (!t.key.length || ctx.qc.writable?.(b.targetSource!) === false) return Promise.resolve({ ok: false, reason: 'readOnly' });
+      const items = [...t.key.map((name) => ({ e: { k: 'id', name, table: b.keyAlias } as Expr })), ...(body.k === 'update' ? body.set.map((x) => ({ e: x.value })) : [])];
+      const b2 = bindQuery({ params: b.query.params, body: { k: 'select', distinct: false, items, from: [body.from], ...(body.where ? { where: body.where } : {}), groupBy: [], orderBy: [] } }, ctx.qc.catalog);
+      return this.withServers(ctx, b2, async () => {
+        const c = compile(b2, paramValues(b2, params, this.info), this.info);
+        const rows = runSql(ctx.qc.dbOf(b2.source, false), c.sql, c.params) as unknown as SqlOut[][];
+        return remoteRunAction(ctx, b, params, opts, c.hasRowid ? rows.map((r) => r.slice(1)) : rows);   // an updatable select leads with its row number
+      });
+    }
+    if (body.k !== 'insert' || 'values' in body.source) throw new QueryBindError('mixedSources', tableOfSource(b, b.source) ?? b.keyTable ?? '');
+    return this.withServers(ctx, b, async () => {
+      const { select } = compileAction(b, paramValues(b, params, this.info), { locale: this.info.locale });
+      return remoteRunAction(ctx, b, params, opts, runSql(ctx.qc.dbOf(b.source, false), select.sql, select.params) as unknown as SqlOut[][]);
+    });
+  }
+  /** The rows an action query would write in a server table when other sources feed it: counted on the front-end. */
+  private async serverCount(ctx: RemoteCtx, ref: QueryRef, b: BoundQuery, params: Record<string, CellInput>): Promise<{ count: number; table: string }> {
+    const body = b.query.body;
+    if (body.k === 'insert' && 'values' in body.source) throw new QueryBindError('mixedSources', b.keyTable ?? '');
+    const table = ctx.qc.remote!(b.targetSource!)!.table(b.keyTable!).name;
+    if (body.k === 'insert') return this.withServers(ctx, b, async () => ({ ...actionCount(ctx.qc, ref, params, this.queryCtx(), b), table }));
+    if (body.k !== 'update' && body.k !== 'delete') throw new Error('bc:invalidArgument');
+    const t = ctx.qc.remote!(b.targetSource!)!.table(b.keyTable!);
+    if (!t.key.length) throw new Error(`bc:serverNotSupported|noKey|${table}`); // rows are found again by key: refused before any count is shown
+    const key = t.key.map((name) => ({ e: { k: 'id', name, table: b.keyAlias } as Expr }));
+    const b2 = bindQuery({ params: b.query.params, body: { k: 'select', distinct: false, items: key, from: [body.from], ...(body.where ? { where: body.where } : {}), groupBy: [], orderBy: [] } }, ctx.qc.catalog);
+    return this.withServers(ctx, b2, async () => {
+      const c = compile(b2, paramValues(b2, params, this.info), this.info);
+      const rows = runSql(ctx.qc.dbOf(b2.source, false), c.sql, c.params).map((r) => (c.hasRowid ? r.slice(1) : r));
+      return { count: new Set(rows.map((r) => JSON.stringify(r))).size, table };
+    });
+  }
+  /** `run` over the front-end after the server tables `b` reads were brought into temp tables (materialize.ts); `run` alone when it reads none. */
+  private async withServers<T>(ctx: RemoteCtx, b: BoundQuery, run: () => T | Promise<T>): Promise<T> {
+    if (!serverSourcesOf(ctx, b).length) return run();
+    const end = await materializeServers(ctx, b, this.conn());
+    this.mixServers++;
+    try { return await run(); } finally { this.mixServers--; end(); }
+  }
+  /** A query over several sources (batch 20) reads on the front-end with each other source attached; it never writes there
+   *  (an action query writes in its target's own source). Each source comes through sourceDb: the rules of linked files apply. */
+  private mixedDb(source: string, write: boolean): DatabaseSync {
+    if (write) throw new Error('bc:invalidArgument');
+    const specs: AttachSpec[] = [];
+    for (const id of sourcesOf(source)) {
+      if (id === LOCAL_SOURCE) continue;
+      if (this.serverRow(id)) {   // a server's rows are read into temp tables first (withServers): never from here
+        if (!this.mixServers) throw new QueryBindError('mixedSources', linkRows(this.conn()).find((l) => l.sourceId === id)?.name ?? '');
+        continue;
+      }
+      const c = this.sourceDb(id, false);
+      specs.push({ source: id, db: c.db, path: c.path });
+    }
+    const front = this.conn();
+    attachSources(front, specs);
+    return front;
   }
   /** `sourceId`'s row when it is a server source (C4). */
   private serverRow(sourceId: string): (SourceRow & { kind: ServerKind }) | undefined {
@@ -611,8 +782,11 @@ export class Session {
     if (!this.remoteWritable) return undefined; // the caller's where(name, true) refuses it (even when the file cannot be read)
     const r = this.remoteOf(name);
     if (!r) return undefined;
+    if (this.scriptTx.depth > 0) throw new Error('bc:linkedNoTransaction');   // a server's tables take no part in a script's transaction: refused, never half done
+    const t = this.remoteTable(r.link, r.source);
+    if (!t.key.length) throw new ReadOnlyError();   // a table without a key, a view: its rows cannot be found again, nothing is written to it (links-06)
     this.remoteTick();
-    return { sourceId: r.source.id, t: this.remoteTable(r.link, r.source) };
+    return { sourceId: r.source.id, t };
   }
   /** `hasValue` (C7 R12): Limit To List of a server link's field reads its Row Source where that source is. */
   private remoteCtx(): RemoteCtx {
@@ -656,7 +830,10 @@ export class Session {
     const server = link && this.serverRow(link.sourceId);
     if (server) return this.remoteTable(link!, server).design; // C4 R6: the cached design, no connection
     const at = this.where(name);
-    return this.linkDesign(at);
+    const d = this.linkDesign(at);
+    if (at.link) return d;   // a linked table: the values of its multivalued fields are not tables of this base
+    const multiColumns = multiColumnsOf(at.db, at.table);   // not stored: the columns the datasheet draws from the tables of values (it has no other way to know)
+    return multiColumns.length ? { ...d, extra: { ...d.extra, multiColumns } } : d;
   }
   /** A link's design as the front-end knows it: under the link's own name, not its table's name in the file (0.9.1). What runs as SQL on
    *  `at.db` (queries, rows, lookups) keeps `at.table`. */
@@ -676,7 +853,8 @@ export class Session {
   }
   private autoCorrectWorld(o: StartupOptions): AutoCorrectWorld {
     const db = this.conn();
-    const world: AutoCorrectWorld = { objects: [], corrupt: [], tables: listTables(db).map((x) => tableDesign(db, x.name)), catalog: this.qc().catalog, startupForm: o.startupForm };
+    const world: AutoCorrectWorld = { objects: [], corrupt: [], tables: listTables(db).map((x) => tableDesign(db, x.name)), catalog: this.qc().catalog, startupForm: o.startupForm, dataMacros: [] };
+    for (const x of world.tables) { const m = getDataMacros(db, x.name); if (m.events || m.named) world.dataMacros!.push({ table: x.name, macros: m }); }
     for (const kind of ['query', 'form', 'report', 'macro'] as const) {
       for (const { name } of listObjects(db, kind)) {
         try { world.objects.push({ kind, name, definition: getObject(db, kind, name)!.definition }); } catch { world.corrupt.push({ kind, name }); }
@@ -725,24 +903,27 @@ export class Session {
   }
 
   /** `labels`: the log table's texts (O4 R9), in the UI language; without them nothing is logged (tests only; ipc always passes labels). */
-  async saveTable(req: SaveTableRequest, labels?: LogLabels, offerPropertyUpdates = false): Promise<SaveTableResult> {
+  async saveTable(req: SaveTableRequest, labels?: LogLabels, offerPropertyUpdates = false, convertTexts?: ConvertTexts): Promise<SaveTableResult> {
     if (req.originalName !== null && this.remoteOf(req.originalName)) return this.saveLinkMeta(req.originalName, req.design);
     if (req.originalName !== null) this.noLink(req.originalName);
     const db = this.structureDb();
     try {
       if (req.originalName === null) {
-        createTable(db, req.design);
+        inTransaction(db, () => { createTable(db, req.design); applyTextKeys(db, tableDesign(db, req.design.name.normalize('NFC'))); }); // a new table is empty: under the rule at once
         return { ok: true };
       }
       const originalName = req.originalName;
       const old = offerPropertyUpdates ? tableDesign(db, originalName) : null;
       const changes = saveTableChanges(req);
       const { r, autoCorrect } = await this.autoCorrected(changes, labels, (beforeCommit) => alterTable(db, originalName, req.design, req.mapping, {
-        allowDataLoss: req.allowDataLoss, info: this.info, acceptExistingViolations: req.acceptExistingViolations === true, ...(beforeCommit && { beforeCommit }),
+        allowDataLoss: req.allowDataLoss, info: this.info, acceptExistingViolations: req.acceptExistingViolations === true, ...(beforeCommit && { beforeCommit }), ...(convertTexts && { convertTexts }),
       }));
       if (!r.ok) return r as SaveTableResult;
       const propertyUpdates = old ? this.propertyUpdates(old, req) : [];
-      return autoCorrect || propertyUpdates.length ? { ok: true, ...(autoCorrect && { autoCorrect }), ...(propertyUpdates.length && { propertyUpdates }) } : { ok: true };
+      const convertErrors = 'convertErrors' in r ? r.convertErrors : undefined;
+      const textKeyCollisions = 'textKeyCollisions' in r ? r.textKeyCollisions : undefined;
+      return autoCorrect || propertyUpdates.length || convertErrors || textKeyCollisions
+        ? { ok: true, ...(autoCorrect && { autoCorrect }), ...(propertyUpdates.length && { propertyUpdates }), ...(convertErrors && { convertErrors }), ...(textKeyCollisions && { textKeyCollisions }) } : { ok: true };
     } catch (e) {
       if (e instanceof DesignValidationError) return { ok: false, reason: 'design', errors: e.errors };
       if (e instanceof NameExistsError) return { ok: false, reason: 'nameExists' };
@@ -774,7 +955,7 @@ export class Session {
     try {
       const to = newName.normalize('NFC');
       const { r, autoCorrect } = await this.autoCorrected(oldName === to ? [] : [{ k: 'object', kind: 'table', from: oldName, to }], labels, (then) =>
-        inTransactionAsync(db, async () => { renameTable(db, oldName, newName); await then?.(db); return { ok: true as const }; }));
+        inTransactionAsync(db, async () => { renameTable(db, oldName, newName); moveTextKeys(db, oldName, to); await then?.(db); return { ok: true as const }; }));
       return r.ok && autoCorrect ? { ok: true, autoCorrect } : r as RenameResult;
     } catch (e) {
       if (e instanceof DesignValidationError) return { ok: false, reason: 'nameInvalid' };
@@ -803,7 +984,9 @@ export class Session {
     try {
       inTransaction(db, () => {
         createTable(db, { ...source, name: to, fields });
+        setDataMacros(db, to, getDataMacros(db, source.name)); // the data macros go with the copy, as in Access (measured: CopyObject and TransferDatabase, with or without the data); they do not run for the copied rows
         if (mode === 'data') copyRows(db, source, to);
+        applyTextKeys(db, tableDesign(db, to)); // the copy has its own keys (a copy that collides, no: it holds the original's values)
       });
       return { ok: true };
     } catch (e) {
@@ -841,7 +1024,7 @@ export class Session {
       for (const row of rows) {
         const values: Record<string, CellInput> = {};
         map.forEach((m, i) => { values[m.to] = row[i]!; });
-        if ((await insertRow(db, dst, values, this.info)).ok) appended++;
+        if ((await insertRow(db, dst, values, this.info, undefined, { bulk: true })).ok) appended++;
       }
     });
     this.seq++;
@@ -851,7 +1034,7 @@ export class Session {
   /** A link's Delete deletes the link only (R8, as Access). */
   dropTable(name: string): OpResult {
     const link = this.linkOf(name);
-    if (!link) return dropTable(this.structureDb(), name);
+    if (!link) { const db = this.structureDb(); const r = dropTable(db, name); if (r.ok) purgeTextKeys(db); return r; }
     const db = this.writeDb();
     inTransaction(db, () => { removeLink(db, link.name); navForget(db, 'table', link.name); });
     this.closeUnused([link.sourceId]);
@@ -900,7 +1083,7 @@ export class Session {
     }
     const c = conn();
     const state = c.db && !isTableName(c.db, cacheTable(l)) ? 'missingTable' : c.state;
-    return { name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(kind === ODBC ? { params: odbcParams(s!) } : {}), ...(!l.file && !l.odbc && !sameName(l.remote, l.name) ? { remote: l.remote } : {}), ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
+    return { ...(unreadableOf(l.sourceId) > 0 ? { unreadable: unreadableOf(l.sourceId) } : {}), name: l.name, sourceId: l.sourceId, kind, path: kind === ODBC ? odbcParams(s!).label : c.path, state, ...(kind === ODBC ? { params: odbcParams(s!) } : {}), ...(!l.file && !l.odbc && !sameName(l.remote, l.name) ? { remote: l.remote } : {}), ...(c.holder ? { holder: c.holder, stale: c.stale ?? false } : {}), risk: c.risk,
       ...(c.shared ? { shared: true as const } : {}) };
   }
   /** Closes the sources of `ids` no link uses any more (their locks released); linkedLocks follows. */
@@ -1035,14 +1218,16 @@ export class Session {
   }
   private odbcRunner(): OdbcRunner { return this.deps.odbcRunner ?? defaultRunner(this.deps.odbcScript ?? ''); }
   /** One in-memory SQLite (query_only, as an Access link's) holding `items`, each read through the ODBC runner. */
-  private async odbcCache(connection: string, items: { name: string; table: string; schema: string }[], runner: OdbcRunner): Promise<DatabaseSync> {
-    const db = new DatabaseSync(':memory:');
+  private async odbcCache(connection: string, items: { name: string; table: string; schema: string }[], runner: OdbcRunner, notes?: ImportedTable[]): Promise<DatabaseSync> {
+    const db = openMemory();
     try {
       registerFunctions(db);
       for (const ddl of SYSTEM_DDL) db.exec(ddl);
       for (const it of items) {
         const r = await importOdbcTable(db, runner, connection, { name: it.table, schema: it.schema }, it.name, this.info, CACHE_TEXTS, async () => {});
         if (!r.result.ok) throw new Error('bc:unsupportedTable');
+        const x = r.result;
+        if (notes && x.changed > 0) notes.push({ name: it.name, remote: it.table, rows: x.imported, read: x.read, refused: x.refused, changed: x.changed, errors: x.errors, skipped: [] });
       }
       db.exec('PRAGMA query_only=ON');
       return db;
@@ -1063,7 +1248,11 @@ export class Session {
     const { base, password } = splitPassword(connectionString({ ...req, user: '', password: '' }));
     const cred = { user: req.user, password: req.password || password };
     const items = wanted.map((name, i) => ({ name, table: (picked[i] as OdbcTable).name, schema: (picked[i] as OdbcTable).schema }));
-    const cache = await this.odbcCache(linkConnection(base, cred.user, cred.password), items, runner); // nothing is stored when the read fails
+    // The source's earlier links share its one in-memory copy (setOdbc replaces it): the copy holds them all, or they stop reading.
+    const sameSource = sourceRows(front).find((s) => s.kind === ODBC && JSON.stringify(s.params) === JSON.stringify({ connection: base, user: req.user, label: odbcLabel(req) }));
+    const earlier = sameSource ? linkRows(front).filter((l) => l.sourceId === sameSource.id && l.odbc).map((l) => ({ name: l.name, table: l.odbc!.table, schema: l.odbc!.schema })) : [];
+    const notes: ImportedTable[] = [];
+    const cache = await this.odbcCache(linkConnection(base, cred.user, cred.password), [...earlier, ...items], runner, notes); // nothing is stored when the read fails
     try {
       const id = addOdbcLinks(front, { connection: base, user: req.user, label: odbcLabel(req) }, items);
       const key = odbcCredKey(base, req.user);
@@ -1071,7 +1260,8 @@ export class Session {
       this.links.setOdbc(id, cache);
       this.odbcLoaded.add(id);
     } catch (e) { cache.close(); throw e; }
-    return { ok: true };
+    const said = notes.filter((n) => items.some((i) => i.name === n.name)); // values of the tables linked now, not of the earlier ones read again
+    return said.length ? { ok: true, notes: said } : { ok: true };
   }
   /** D1: the login dialog's answer for an ODBC key (`odbc://<hash of string and user>`): the tables of every source with that key read
    *  with it (true); a login the source refuses (bc:odbc|failed|...) is false; anything else rejects. A pass-through's key with no
@@ -1389,19 +1579,27 @@ export class Session {
     const server = this.remoteOf(table); // a server link keeps them in bc_links.props.meta (C7 R11)
     if (server) return patchLinkMeta(this.writeDb(), server.link.name, Object.fromEntries(Object.entries(widths).map(([k, w]) => [k, { columnWidth: w }])));
     this.noLink(table);
-    setColumnWidths(this.writeDb(), table, widths);
+    this.layoutWrite((db) => setColumnWidths(db, table, widths));
   }
 
   /** The rest of a local table's datasheet layout (see setSheetLayout). */
   saveSheetLayout(table: string, layout: SheetLayout): void {
     if (this.linkOf(table)) return; // ponytail: a link keeps its column widths only (saveColumnWidths); the rest of its layout lasts the session
-    if (!setSheetLayout(this.writeDb(), table, layout)) throw new Error('bc:notFound');
+    if (!this.layoutWrite((db) => setSheetLayout(db, table, layout))) throw new Error('bc:notFound');
   }
 
   /** The table's data macros (T2). */
   dataMacros(table: string): DataMacros {
     this.noLink(table);
     return getDataMacros(this.conn(), tableDesign(this.conn(), table).name);
+  }
+  /** A user macro's RunDataMacro: the named macro `Table.Macro`, run in one transaction with its parameters (no record: the table's fields read Null). */
+  async runDataMacro(macro: string, params: Record<string, CellInput>): ReturnType<typeof runNamedMacro> {
+    const dot = macro.indexOf('.');
+    if (dot < 1) throw new Error('bc:notFound');
+    const db = this.writeDb(), design = tableDesign(db, macro.slice(0, dot)), name = macro.slice(dot + 1);
+    if (!Object.keys(getDataMacros(db, design.name).named ?? {}).some((n) => sameName(n, name))) throw new Error('bc:notFound');
+    return runNamedMacro(db, design, name, params, this.info);
   }
   /** Replaces them: the caller's set is checked (dataMacrosIssue) before anything is written. */
   saveDataMacros(table: string, macros: DataMacros): void {
@@ -1443,21 +1641,131 @@ export class Session {
       return capped(req.maxBytes, { rows: p.rows.map((values) => ({ rowid: NaN, values })) }); // no rowid: nothing to write back (R7)
     }
     const { db, table: t } = this.where(table);
-    return readRows(db, dataDesign(db, t), req, this.info.locale, undefined, this.writeSeq());
+    return this.settled(() => readRows(db, dataDesign(db, t), req, this.info.locale, undefined, this.writeSeq()));
   }
 
-  async insert(table: string, values: Record<string, CellInput>): Promise<RowWriteResult> {
+  /** Python's begin_trans / commit_trans / rollback, DAO's: one transaction for the session (what the script drives through forms joins it), levels nested with
+   *  savepoints, an inner rollback undoing its level only. The first level holds the write lock: one with no write for SCRIPT_TRANSACTION_LIMIT_MS (a message box
+   *  left open, a script that waits) is rolled back and LOST: every write after it is refused (bc:transactionLost) until the script calls rollback or ends
+   *  (`end`: rolls back what is open and clears the loss), so « all or none » is never broken. Every write inside goes through the usual write layer. */
+  scriptTransaction(op: 'begin' | 'commit' | 'rollback' | 'end'): { depth: number; lost?: boolean } {
+    const tx = this.scriptTx, db = this.conn();
+    scriptTxByDb.set(db, tx);
+    const dbs = (): DatabaseSync[] => [db, ...tx.linked];
+    const finish = (): void => { tx.depth = 0; tx.linked.clear(); activeScript = null; if (tx.timer) { clearTimeout(tx.timer); tx.timer = null; } };
+    const rollbackAll = (): void => { for (const d of dbs()) { try { rollbackScriptTransaction(d); } catch { /* a linked file that went away */ } } };
+    if (op === 'end' || (op === 'rollback' && tx.lost && tx.depth === 0)) {
+      const had = tx.depth, lost = tx.lost;
+      if (had > 0) rollbackAll();
+      finish();
+      tx.lost = false;
+      if (had || lost) this.seq++;
+      return { depth: had, lost };
+    }
+    if (tx.lost) throw new Error(op === 'begin' ? 'bc:transactionLost' : `bc:transactionTooLong||${SCRIPT_TRANSACTION_LIMIT_MS / 1000}`);
+    if (op === 'begin') {
+      if (tx.depth >= MAX_SCRIPT_TRANSACTION_DEPTH) throw new Error(`bc:transactionDepth||${MAX_SCRIPT_TRANSACTION_DEPTH}`);
+      if (tx.depth === 0) {
+        beginScriptTransaction(db);
+        tx.last = Date.now();
+        activeScript = { db, tx };
+        const arm = (wait: number): void => {
+          tx.timer = setTimeout(() => {
+            tx.timer = null;
+            if (tx.depth === 0) return;
+            const idle = Date.now() - tx.last;
+            if (idle < SCRIPT_TRANSACTION_LIMIT_MS) return arm(SCRIPT_TRANSACTION_LIMIT_MS - idle);   // written since: the limit counts from the last write
+            rollbackAll(); finish(); tx.lost = true; this.seq++;
+          }, wait);
+          tx.timer.unref?.();
+        };
+        arm(SCRIPT_TRANSACTION_LIMIT_MS);
+      } else for (const d of dbs()) d.exec(`SAVEPOINT bcs_${tx.depth}`);
+      tx.depth++;
+      return { depth: tx.depth };
+    }
+    if (tx.depth === 0) throw new Error('bc:noTransaction');
+    tx.last = Date.now();
+    const level = tx.depth - 1;
+    if (op === 'commit') {
+      if (level === 0) { for (const d of tx.linked) commitScriptTransaction(d); commitScriptTransaction(db); }
+      else for (const d of dbs()) d.exec(`RELEASE bcs_${level}`);
+    } else if (level === 0) rollbackAll();
+    else { for (const d of dbs()) { d.exec(`ROLLBACK TO bcs_${level}; RELEASE bcs_${level}`); notifyRollback(d); } }
+    if (op === 'rollback') this.seq++;   // what was read inside is not the data any more (the domain functions' cache follows writeSeq)
+    if (level === 0) finish(); else tx.depth = level;
+    return { depth: level };
+  }
+
+  /** The write's result with the collisions another program's writes left in a key (told once, by the window). */
+  private withNotices<R extends RowWriteResult>(db: DatabaseSync, r: R): R {
+    const n = takeKeyNotices(db);
+    return n.length && r.ok ? { ...r, keyNotices: n } : r;
+  }
+  async insert(table: string, values: Record<string, CellInput>, exact = false): Promise<RowWriteResult> {
     const r = this.remoteWritten(table);
-    if (r) return remoteInsert(this.remoteCtx(), r.sourceId, r.t, values, { enforceMask: true });
-    const { db, table: t } = this.where(table, true);
-    return insertRow(db, dataDesign(db, t), values, this.info, undefined, { enforceMask: true }); // datasheet entry: masked
+    if (r) return remoteInsert(this.remoteCtx(), r.sourceId, r.t, values, { enforceMask: true, typed: !exact });
+    const { db, table: t, link } = this.where(table, true);
+    return this.withNotices(db, this.linkNamed(link, await this.inLink(link, () => insertRow(db, dataDesign(db, t), values, this.info, undefined, { enforceMask: true, typed: !exact })))); // datasheet entry: masked
+  }
+  /** A write to a linked file whose structure changed since the link's design was read (a column renamed by another user): the
+   *  write layer meets the real schema and says `unknown field`; the user is told the link needs a refresh, in plain words (links-04). */
+  private async inLink<T>(link: LinkRow | undefined, fn: () => Promise<T>): Promise<T> {
+    try { return await fn(); } catch (e) {
+      if (link && e instanceof Error && /^unknown field: /.test(e.message)) throw new Error(`bc:linkUnavailable|structureChanged|${link.name}`, { cause: e });
+      throw e;
+    }
+  }
+  /** A refusal that names a table of a linked file by the name the file gives it: told by the link's name, which the user sees (links-05). */
+  private linkNamed<T extends RowWriteResult>(link: LinkRow | undefined, r: T): T {
+    if (!link || r.ok || !('errors' in r)) return r;
+    const links = linkRows(this.conn()).filter((l) => l.sourceId === link.sourceId);
+    return { ...r, errors: r.errors.map((e) => { const l = e.table === undefined ? undefined : links.find((x) => cacheTable(x) === e.table); return l ? { ...e, table: l.name } : e; }) };
+  }
+  /** A paste: the records of `rows`, each as `insert` writes it, in one transaction (the write layer's bulk run: its data macros read once, no read back); a refused record is answered where it stands. */
+  async insertMany(table: string, rows: Record<string, CellInput>[]): Promise<InsertManyResult[]> {
+    const one = (x: RowWriteResult): InsertManyResult => (x.ok ? { ok: true, rowid: x.rowid, ...(x.gone && { gone: true as const }) } : 'errors' in x ? { ok: false, errors: x.errors } : { ok: false, errors: [] });
+    const r = this.remoteWritten(table);
+    if (r) { const out: InsertManyResult[] = []; for (const v of rows) out.push(one(await remoteInsert(this.remoteCtx(), r.sourceId, r.t, v, { enforceMask: true, typed: true }))); return out; }
+    const { db, table: t, link } = this.where(table, true);
+    const design = dataDesign(db, t);
+    return this.inLink(link, () => inTransactionAsync(db, async () => {
+      const out: InsertManyResult[] = [];
+      for (const v of rows) out.push(one(await insertRow(db, design, v, this.info, undefined, { enforceMask: true, typed: true, bulk: true })));
+      return out;
+    }));
   }
   /** expected: the record as read when editing began, by field name (C3 R8). */
-  async update(table: string, rowid: RowRef, changes: Record<string, CellInput>, expected?: Record<string, SqlValue>): Promise<RowWriteResult> {
+  async update(table: string, rowid: RowRef, changes: Record<string, CellInput>, expected?: Record<string, SqlValue>, exact = false): Promise<RowWriteResult> {
     const r = this.remoteWritten(table);
-    if (r) return remoteUpdate(this.remoteCtx(), r.sourceId, r.t, rowid, changes, { enforceMask: true, expected });
-    const { db, table: t } = this.where(table, true);
-    return updateRow(db, dataDesign(db, t), localRowid(rowid), changes, this.info, undefined, { enforceMask: true, expected });
+    if (r) return remoteUpdate(this.remoteCtx(), r.sourceId, r.t, rowid, changes, { enforceMask: true, typed: !exact, expected });
+    const { db, table: t, link } = this.where(table, true);
+    return this.withNotices(db, this.linkNamed(link, await this.inLink(link, () => updateRow(db, dataDesign(db, t), localRowid(rowid), changes, this.info, undefined, { enforceMask: true, typed: !exact, expected }))));
+  }
+  /** Replace All: the records of `items`, each as `update` writes it (its own savepoint inside the group's transaction: a refused record leaves its neighbours),
+   *  until one is refused or UPDATE_MANY_MS of work is spent; the caller asks again for the rest, so the write lock is let go between two groups. A failure ends the group, kept up to there. */
+  async updateMany(table: string, items: { rowid: RowRef; changes: Record<string, CellInput>; expected?: Record<string, SqlValue> }[], exact = false): Promise<UpdateManyAnswer> {
+    const out: UpdateManyAnswer = { results: [] };
+    const start = Date.now();
+    const more = () => out.results.at(-1)?.ok !== false && Date.now() - start < UPDATE_MANY_MS;
+    const r = this.remoteWritten(table);
+    if (r) { // a table on a server: one update a record
+      try { for (const it of items) { if (!more()) break; const x = await remoteUpdate(this.remoteCtx(), r.sourceId, r.t, it.rowid, it.changes, { enforceMask: true, typed: !exact, expected: it.expected }); out.results.push(x.ok ? { ok: true, rowid: x.rowid } : x); } } catch (e) { out.error = e instanceof Error ? e.message : String(e); }
+      return out;
+    }
+    const { db, table: t, link } = this.where(table, true);
+    const design = dataDesign(db, t);
+    await this.inLink(link, () => inTransactionAsync(db, async () => {
+      try {
+        for (const it of items) {
+          if (!more()) break;
+          const x = this.linkNamed(link, await updateRow(db, design, localRowid(it.rowid), it.changes, this.info, undefined, { enforceMask: true, typed: !exact, expected: it.expected }));
+          out.results.push(x.ok ? { ok: true, rowid: x.rowid } : x);
+        }
+      } catch (e) { out.error = e instanceof Error ? e.message : String(e); }   // the records before it are kept
+    }));
+    takeKeyNotices(db);
+    return out;
   }
   async delete(table: string, rowids: RowRef[]): Promise<DeleteResult> {
     const r = this.remoteWritten(table);
@@ -1539,8 +1847,17 @@ export class Session {
     }
     return out;
   }
-  saveRelation(rel: Relation, originalName: string | null): RelationResult { return saveRelation(this.structureDb(), rel, originalName, this.info); }
-  deleteRelation(name: string): OpResult { return deleteRelation(this.structureDb(), name, this.info); }
+  saveRelation(rel: Relation, originalName: string | null, rewrite = false): RelationResult {
+    const link = [rel.parentTable, rel.childTable].find((n) => this.linkOf(n));
+    if (link === undefined) return saveRelation(this.structureDb(), rel, originalName, this.info, { rewrite });
+    const design = (n: string): TableDesign => { const d = this.qc().catalog.table(n); if (!d) throw new Error('bc:notFound'); return { ...d, name: this.linkOf(n)?.name ?? d.name }; };   // a link by the name it has here
+    return saveLinkedRelation(this.writeDb(), rel, originalName, design(rel.parentTable), design(rel.childTable), link, this.info);
+  }
+  deleteRelation(name: string): OpResult {
+    const r = listRelations(this.conn()).find((x) => sameName(x.name, name));
+    if (r && !r.enforce && [r.parentTable, r.childTable].some((n) => this.linkOf(n))) { this.writeDb().prepare('DELETE FROM bc_relations WHERE name = ?').run(r.name); return { ok: true }; }   // a relation to a linked table has no key to take away
+    return deleteRelation(this.structureDb(), name, this.info);
+  }
   relationsLayout(): RelationsLayout { return relationsLayout(this.conn()); }
   saveRelationsLayout(layout: RelationsLayout): void { saveRelationsLayout(this.writeDb(), layout); }
   cascadeChildren(table: string): CascadeChild[] {
@@ -1568,7 +1885,9 @@ export class Session {
   async importExcelRun(path: string, sheet: string, hasHeader: boolean, plan: ImportPlan, texts: ImportTexts, tick?: (done: number, total: number) => Promise<void>): Promise<ImportResult> {
     this.noLink(plan.target.table);
     const db = this.structureDb();
+    await tick?.(0, 0); // the box shows at once: reading a long sheet takes a while before the first block
     const { records } = await readSheet(path, sheet);
+    checkSheetWidth(records);
     const spec = { ...EXCEL_SPEC, fields: plan.spec.fields };
     return runImport(db, excelSource(records, hasHeader), { ...plan, spec }, this.info, texts, tick).finally(() => { this.seq++; });
   }
@@ -1644,7 +1963,7 @@ export class Session {
   /** A table record source: where it lives, and its data design (bc:notFound for neither a table nor a link of that name). */
   private sourceTable(name: string): { db: DatabaseSync; d: TableDesign } {
     const at = this.where(name);
-    if (!at.link && !listTables(at.db).some((x) => sameName(x.name, name))) throw new Error('bc:notFound');
+    if (!at.link && !tableNames(at.db).some((x) => sameName(x, name))) throw new Error('bc:notFound');
     return { db: at.db, d: dataDesign(at.db, at.table) };
   }
   /** `query` and `sql`: src/main/query/source.ts (A3). A link is updatable when its source is writable and its table has a real
@@ -1658,7 +1977,7 @@ export class Session {
     if (ref.kind !== 'table') {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref);
-      if (!b.crosstab || !ctx.qc.remote!(b.source)) return describeQuerySource(ctx.qc, ref, this.info, params, b);
+      if (!b.crosstab || !ctx.qc.remote!(b.source)) return b.crosstab ? this.withServers(ctx, b, () => describeQuerySource(ctx.qc, ref, this.info, params, b)) : describeQuerySource(ctx.qc, ref, this.info, params, b);
       // C7 R15: a crosstab on a server source: headings read on the server
       if (b.crosstab.headings !== 'fixed' && b.params.length && !params) return { ...toSourceInfo(b), crosstab: { headings: 'needsParameters' } };
       return toSourceInfo(await remoteExpandCrosstab(ctx, b, b.crosstab.headings === 'fixed' ? {} : paramValues(b, params ?? {}, this.info)));
@@ -1678,6 +1997,13 @@ export class Session {
     const readOnly = d.fields.filter((x) => isCalculated(x.props)).map((x) => x.name); // Calculated fields: stored by the write layer, read-only in a form
     return { fields, updatable, keyTable: d.name, parameters: [], ...(readOnly.length && !at.link ? { tables: [{ table: d.name, role: 'key' as const, readOnly, lookupBy: [] }] } : {}) };
   }
+  /** A local or linked BaseCraft table read by key (readRowsByKey); undefined for a server table, a link without a rowid, or keys no foreign key joins. */
+  private pageByKey(name: string, by: NonNullable<SourcePageRequest['byKey']>, offset: number, limit: number, maxBytes?: number): SourcePage | undefined {
+    if (this.remoteOf(name) || this.noRowidLink(name)) return undefined;
+    const { db, d } = this.sourceTable(name);
+    const page = readRowsByKey(db, d, by, offset, limit, maxBytes);
+    return page && { rows: page.rows.map((r) => r.values), rowids: page.rows.map((r) => r.rowid), total: -1 };
+  }
   /** Filtered as rows.page filters (compileFilter), and by `req.where`; `total` counts the kept rows. Contract 1.2: a sort or filter field the
    *  table lacks rejects bc:notFound, a criterion compileFilter refuses rejects bc:invalidArgument (rows.page keeps
    *  bc:invalidArgument for an unknown sort field and bc:invalidFilter). A table has no params. */
@@ -1693,10 +2019,17 @@ export class Session {
       const s = await this.snapshotOf(pt, req, req.fresh === true, false);
       return pageQuerySource(s.db, ref as QueryRef, { ...req, params: {} }, { info: this.info, writeSeq: () => 0 }, s.bound);
     }
+    if (req.byKey) {   // the values of a multivalued field by their parent's key: through the index when the table can say it is exact, else by criteria (a superset: the caller keeps the exact keys)
+      if (ref.kind !== 'table' || req.rowids) throw new Error('bc:invalidArgument');
+      if (!req.byKey.keys.length) return { rows: [], rowids: [], total: -1 };
+      const fast = this.pageByKey(ref.name, req.byKey, req.offset, req.limit, req.maxBytes);
+      if (fast) return fast;
+      req = { ...req, filter: [...(req.filter ?? []), ...keyFilters(req.byKey)] };
+    }
     if (ref.kind !== 'table') {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref);
-      if (!ctx.qc.remote!(b.source)) return pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b);
+      if (!ctx.qc.remote!(b.source)) return this.withServers(ctx, b, () => this.settled(() => pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b)));
       if (req.rowids) throw new Error('bc:invalidArgument');   // ponytail: no read by key on a server query (the caller scans); a key criterion in remotePageSource if it matters
       if (!b.crosstab) return remotePageSource(ctx, b, req);
       // C7 R15: headings read on the server; a heading gone: its sort and criteria go, the page brings the columns (as pageQuerySource, B4 R14)
@@ -1711,22 +2044,41 @@ export class Session {
     const { db, d } = this.sourceTable(ref.name);
     if (req.rowids) {
       if (req.rowids.some((x) => typeof x !== 'number')) throw new Error('bc:invalidArgument');
-      const { rows } = readRowsByRowid(db, d, req.rowids as number[]);
+      const { rows } = readRowsByRowid(db, d, req.rowids as number[], req.maxBytes);
       return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: rows.length };
     }
     const filter = req.filter ?? [];
     const missing = (name: string) => !d.fields.some((x) => sameName(x.name, name));
-    if (filter.some((f) => missing(f.field)) || (req.sort ?? []).some((s) => missing(s.field))) throw new Error('bc:notFound');
+    const drawn = filter.some((f) => missing(f.field)) ? multiColumnsOf(db, d.name).map((c) => c.field) : [];   // a criterion on a multivalued column the datasheet draws (rows.ts)
+    if (filter.some((f) => missing(f.field) && !drawn.some((n) => sameName(n, f.field))) || (req.sort ?? []).some((s) => missing(s.field))) throw new Error('bc:notFound');
     try {
       const { where } = req;
-      if (req.keysOnly) { const ids = readRowIds(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq()); return { rows: [], rowids: ids, total: -1 }; }
-      const { rows } = readRows(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}), ...(req.maxBytes !== undefined ? { maxBytes: req.maxBytes } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq());
+      if (req.keysOnly) { const ids = this.settled(() => readRowIds(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq())); return { rows: [], rowids: ids, total: -1 }; }
+      const { rows } = this.settled(() => readRows(db, d, { offset: req.offset, limit: req.limit, filter, ...(where !== undefined ? { where } : {}), ...(req.maxBytes !== undefined ? { maxBytes: req.maxBytes } : {}) }, this.info.locale, req.sort ?? [], this.writeSeq()));
       const aggregates = req.aggregates && aggregateRows(db, d, req.aggregates, filter, this.info.locale, where);
-      return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: countRows(db, d.name, filter, this.info.locale, where), ...(aggregates ? { aggregates } : {}) };
+      // a page shorter than its limit shows where the rows end: no second read to count them
+      return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: req.limit > 0 && rows.length < req.limit && (rows.length > 0 || req.offset === 0) ? req.offset + rows.length : countRows(db, d.name, filter, this.info.locale, where), ...(aggregates ? { aggregates } : {}) };
     } catch (e) {
       if (e instanceof Error && e.message.startsWith('bc:invalidFilter')) throw new Error(e.message.startsWith('bc:invalidFilter|') ? e.message.replace('invalidFilter', 'invalidArgument') : 'bc:invalidArgument');   // R6: the unknown function's name stays
       throw e;
     }
+  }
+  /** A domain function (DLookup, DCount…) of an expression: the value over a table or saved query, local, linked file or server. Reads only. */
+  async domain(req: DomainRequest): Promise<DomainAnswer> {
+    const r = { ...req, locale: req.locale ?? this.info.locale };
+    try {
+      return domainAnswer(this.qc(), r, r.params, true);
+    } catch (e) {
+      // a saved query that asks for a parameter: the renderer knows the value (a control, a TempVar) and asks again
+      if (e instanceof ExprRuntimeError && e.detail?.startsWith('bc:missingParameter||')) throw new Error(e.detail);
+      if (!(e instanceof ExprRuntimeError && e.detail === 'serverDomain')) throw e;
+    }
+    // a server's table: the same SELECT, read through the connector (a page of one row)
+    const ref: RecordSourceRef = { kind: 'sql', sql: printSql({ params: [], body: domainSelect(r, (n) => Object.hasOwn(LIBRARY, n)) }) };
+    const [info, page] = await Promise.all([this.describeSource(ref), this.pageSource(ref, { offset: 0, limit: 1, count: false })]);
+    const f = info.fields[0];
+    const v = page.rows.length && f ? fromStored({ name: '', props: defaultProps(f.type) }, page.rows[0]![0] ?? null) : null;
+    return { value: r.fn === 'DCount' && v === null ? { t: 'num', v: 0 } : v, keep: false };
   }
   /** F4: the grouped rows of a chart (src/main/chart-data.ts). Reads only, so it works on a read-only base. */
   chartData(req: ChartDataRequest): Promise<ChartData> {
@@ -1780,8 +2132,13 @@ export class Session {
     const ctx = this.remoteCtx();
     const qc = ctx.qc;
     const b = resolve(qc, ref);
-    if (qc.remote!(b.source)) { if (this.web) this.remoteTick(); return remoteSaveSource(ctx, b, req, { enforceMask: true }); } // R9, C5 R16
-    return saveSourceRow(qc.dbOf(b.source, true), b, { ...req, rowid: req.rowid === null ? null : localRowid(req.rowid) }, this.info);
+    if (qc.remote!(b.source)) { if (this.web) this.remoteTick(); return remoteSaveSource(ctx, b, req, { enforceMask: true, typed: true }); } // R9, C5 R16
+    const keyless = keylessRow(req.rowid);   // a row of an outer join with no key record: its reference names the record it has
+    const rowid = req.rowid === null || keyless ? null : localRowid(req.rowid);
+    const kl = keyless ? { ...keyless, ref: req.rowid as string } : undefined;
+    // over several sources the key table is this base's (resolve): it is written on the front-end, the others on their own source
+    if (isMixed(b.source)) { const front = qc.dbOf(LOCAL_SOURCE, true); qc.dbOf(b.source, false); return saveSourceRow(front, b, { ...req, rowid, ...(kl && { keyless: kl }) }, this.info, { of: (source) => qc.dbOf(source, true), attach: () => { qc.dbOf(b.source, false); } }); }   // attached first: the locator reads the other sources
+    return saveSourceRow(qc.dbOf(b.source, true), b, { ...req, rowid, ...(kl && { keyless: kl }) }, this.info);
   }
   /** B4 R4: AutoLookup; reads only. On a server source, by the connector's find (C5 R16). */
   async autoLookup(ref: QueryRef, values: Record<string, CellInput>): Promise<Record<string, SqlValue>> {
@@ -1790,12 +2147,31 @@ export class Session {
     if (ctx.qc.remote!(b.source)) return remoteAutoLookup(ctx, b, values);
     return autoLookup(ctx.qc.dbOf(b.source, false), b, values, this.info);
   }
-  /** `fields`: the source's columns; an Attachment column of a table is exported as its files' names (a query's: its raw value, ponytail). */
+  /** `fields`: the source's columns; an Attachment column of a table is exported as its files' names (a query's: its raw value, ponytail).
+   *  One pass over a table of this base or of a linked file read in its own order (no sort): a page asked right after the one
+   *  before it is read after that page's last record (readRows `after`, `total` -1), where an offset walks the table from its
+   *  start, and counts it, again for every page (1,000,000 records of 200 fields: 200 pages that read as much as 100 passes
+   *  over the table, 6 minutes for a text file). Each page is still a statement of its own, nothing stays open between two
+   *  pages: a record deleted meanwhile no longer shifts the next page, one added after the last record written comes in its turn.
+   *  ponytail: a query, and a table sorted through an index, still page by offset; a key on the query's own order if a big one is exported. */
   private exportPager(src: ExportSource, fields: SourceField[] = []): (offset: number, limit: number) => Promise<SourcePage> {
     const { ref, params, sort, filter, where } = src;
     const att = ref.kind === 'table' && !this.remoteOf(ref.name) ? fields.flatMap((f, i) => (f.type === 'attachment' ? [i] : [])) : [];
+    let next = -1, last = NaN; // the offset that follows the page just read, and its last rowid: -1 when the next page cannot be read by key
     return async (offset, limit) => {
-      const p = await this.pageSource(ref, { offset, limit, ...(sort ? { sort } : {}), ...(filter ? { filter } : {}), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}) });
+      const keyed = ref.kind === 'table' && offset > 0 && offset === next;
+      let p: SourcePage;
+      if (keyed) {
+        const { db, d } = this.sourceTable(ref.name);
+        const { rows } = readRows(db, d, { offset: 0, limit, after: last, ...(filter ? { filter } : {}), ...(where !== undefined ? { where } : {}) }, this.info.locale, []);
+        p = { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid as number), total: -1 };
+      } else p = await this.pageSource(ref, { offset, limit, ...(sort ? { sort } : {}), ...(filter ? { filter } : {}), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}) });
+      if (limit > 0) {
+        const id = p.rowids[p.rowids.length - 1];
+        const byKey = ref.kind === 'table' && !sort?.length && typeof id === 'number' && Number.isFinite(id) && !this.remoteOf(ref.name) && !this.noRowidLink(ref.name);
+        next = byKey ? offset + p.rows.length : -1;
+        if (byKey) last = id;
+      }
       if (!att.length || ref.kind !== 'table') return p;
       const { db, d } = this.sourceTable(ref.name);
       return { ...p, rows: p.rows.map((row, r) => row.map((v, i) => (att.includes(i) && typeof p.rowids[r] === 'number' ? attachmentNames(db, d, d.fields.find((x) => x.name === fields[i]!.name)!, p.rowids[r] as number) : v))) };
@@ -1812,25 +2188,66 @@ export class Session {
   }
   /** Writes the source (the datasheet's pages: pageSource, with its parameters, sort and filter) to `path`, a path the main
    *  process got from a save dialog. Reads only: allowed on a read-only base. Throws bc:writeFailed; the old file is kept. */
-  async exportText(src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean },
+  async exportText(src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean; keepNumbers?: boolean },
     tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    const { fields, page } = await this.exportParts(src);
-    return writeTextExport({ fields, spec, path, tick, texts: { ...texts, info: this.info }, page });
+    return this.consistent(async () => {
+      const { fields, page } = await this.exportParts(src);
+      return writeTextExport({ fields, spec, path, tick, texts: { ...texts, info: this.info }, page });
+    });
+  }
+  /** The pages of an export are short reads, one after the other, never one read transaction held (a colleague's save would wait for it, then fail as busy). The window
+   *  that exports is blocked, so alone on its data the file is one exact state. The stamp (this connection's writes, other connections' commits: PRAGMA data_version,
+   *  the linked files' versions) is taken before the first page and after the last: moved, somebody wrote meanwhile, and the result says so (warnings.changed) instead of
+   *  pretending. No automatic retry. A failure or a refusal ends as it is. */
+  private async consistent<T extends { ok: boolean; warnings?: ExportWarnings }>(run: () => Promise<T>): Promise<T> {
+    const before = this.exportStamp();
+    const r = await run();
+    if (r.ok && r.warnings && !this.sameStamp(before, this.exportStamp())) r.warnings.changed = true;
+    return r;
+  }
+  /** The front-end's data_version, this connection's writes, and the data_version of each linked source already open: a source the export opens itself (its first
+   *  use in the session) moves no stamp, only a commit of somebody else does. */
+  private exportStamp(): { local: string; links: Map<string, number> } {
+    return { local: `${(this.conn().prepare('PRAGMA data_version').get() as { data_version: number }).data_version}|${(this.conn().prepare('SELECT total_changes() AS c').get() as { c: number }).c}`, links: this.links.versionsById() };
+  }
+  private sameStamp(a: { local: string; links: Map<string, number> }, b: { local: string; links: Map<string, number> }): boolean {
+    if (a.local !== b.local) return false;
+    for (const [id, v] of a.links) if (b.links.get(id) !== v) return false;
+    return true;
   }
   /** The rows an export of `src` holds (the main process refuses an Excel export above the sheet limit before asking where). */
   async exportRowCount(src: ExportSource): Promise<number> { return (await this.exportPager(src)(0, 0)).total; }
   /** As exportText, to an .xlsx workbook with one sheet named `sheet`: typed cells, never formulas. A source above the Excel row
    *  limit resolves { ok: false, reason: 'tooManyRows' } and writes nothing. */
   async exportExcel(src: ExportSource, path: string, sheet: string, tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    const { fields, page } = await this.exportParts(src);
-    return writeExcelExport({ fields, path, sheet, tick, info: this.info, page });
+    return this.consistent(async () => {
+      const { fields, page } = await this.exportParts(src);
+      return writeExcelExport({ fields, path, sheet, tick, info: this.info, page });
+    });
   }
   /** As exportText, to an XML file in Access's data format (`format` xml: `name`, the table or query, is the record element) or an
    *  HTML table (F1, F5). */
-  async exportMarkup(src: ExportSource, format: 'xml' | 'html', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean },
+  async exportMarkup(src: ExportSource, format: 'xml' | 'html' | 'rtf' | 'dbf', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean },
     tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
+    return this.consistent(async () => {
+      const { fields, page } = await this.exportParts(src);
+      if (format === 'rtf') return writeRtfExport({ name, fields, path, tick, texts: { ...texts, info: this.info }, page });
+      if (format === 'dbf') return writeDbfExport({ fields, path, tick, page });
+      return writeMarkupExport({ format, name, fields, path, tick, texts: { ...texts, info: this.info }, page });
+    });
+  }
+  /** Export › ODBC Database: the source written as a new table on a PostgreSQL or SQL Server server (reads this base only; the server's
+   *  transaction rolls back on a failure or a Cancel, which `tick` signals by throwing bc:exportCancelled). */
+  async exportToServer(src: ExportSource, req: ServerExportRequest, tick: (done: number, total: number) => Promise<void>): Promise<ServerExportResult> {
     const { fields, page } = await this.exportParts(src);
-    return writeMarkupExport({ format, name, fields, path, tick, texts: { ...texts, info: this.info }, page });
+    const { connector, p } = this.connectorOf(req.kind, req.params);
+    try {
+      return await this.remote.once(req.kind, { ...(p as object), timeout: 0 }, true, (c, caps) => runServerExport({
+        c, caps, label: connector.label(p), schema: req.schema, table: req.table, replace: req.replace === true, fields, isTable: src.ref.kind === 'table', page, tick }));
+    } catch (e) {
+      if (isLost(e)) throw new Error(`bc:linkUnavailable|cannotConnect|${connector.label(p)}`, { cause: e });
+      throw e;
+    }
   }
   /** F4: the saved exports (reads), saved and deleted by name (a read-only base: ReadOnlyError). */
   savedExports(): Record<string, SavedExport> { return loadSavedExports(this.conn()); }
@@ -1857,7 +2274,7 @@ export class Session {
   setSortOrder(id: SortOrderId): void { setPendingSortOrder(this.writeDb(), id); }
   /** Navigation Pane options: read-only allowed. */
   navOptions(): NavOptions { return navOptions(this.conn()); }
-  saveNavOptions(o: NavOptions): void { saveNavOptions(this.writeDb(), o); }
+  saveNavOptions(o: NavOptions): void { this.layoutWrite((db) => saveNavOptions(db, o)); }
   /** Default theme of the base (F2): read-only allowed; an invalid stored value reads as the built-in theme. */
   baseTheme(): Theme { return baseTheme(this.conn()); }
   saveBaseTheme(t: Theme): void { saveBaseTheme(this.writeDb(), t); }
@@ -1877,7 +2294,7 @@ export class Session {
   dbUuid(): string {
     return (this.conn().prepare(`SELECT value FROM bc_meta WHERE key = 'db_uuid'`).get() as { value: string } | undefined)?.value ?? '';
   }
-  setContentEnabled(fingerprint: string | null, trusted = false): void { this.enabledContent = fingerprint; this.trusted = trusted; this.links.allowForeign(fingerprint !== null); }
+  setContentEnabled(fingerprint: string | null, trusted = false): void { this.enabledContent = fingerprint; this.trusted = trusted; if (this.db) resyncGate(this.db); this.links.allowForeign(fingerprint !== null); }
   /** Read again at every call: content changed by another connection since it was enabled (an action query or a macro added
    *  or edited elsewhere) is not the content enabled, and is refused until approved. */
   private needContent(): void {
@@ -1891,9 +2308,10 @@ export class Session {
     this.needContent();
     const ctx = this.remoteCtx();
     const b = resolve(ctx.qc, ref, true);
-    return ctx.qc.remote!(b.source) ? remoteActionCount(ctx, b, params) : actionCount(ctx.qc, ref, params, this.queryCtx(), b);
+    if ((b.targetSource ?? b.source) !== b.source && ctx.qc.remote!(b.targetSource!)) return this.serverCount(ctx, ref, b, params);
+    return this.serverRun(ctx, b) ? remoteActionCount(ctx, b, params) : this.withServers(ctx, b, () => actionCount(ctx.qc, ref, params, this.queryCtx(), b));
   }
-  async runAction(ref: QueryRef, params: Record<string, CellInput>, opts: RunActionOptions): Promise<ActionResult> {
+  async runAction(ref: QueryRef, params: Record<string, CellInput>, opts: RunActionOptions, tick?: (done: number, total: number) => Promise<void>): Promise<ActionResult> {
     const q = this.passThrough(ref);
     if (q?.pt.returnsRecords) throw new Error('bc:invalidArgument'); // C6 G1: Yes is read through describeSource/pageSource, never checks content
     this.needContent();
@@ -1905,7 +2323,9 @@ export class Session {
     try {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref, true);
-      if (!ctx.qc.remote!(b.source)) return await runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date() }, b);
+      const at = b.targetSource ?? b.source;
+      if (at !== b.source && ctx.qc.remote!(at)) return await this.appendToServer(ctx, b, params, opts);   // rows of other sources into a server table
+      if (!this.serverRun(ctx, b)) return await this.withServers(ctx, b, () => runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date(), ...(tick && { tick }) }, b));
       this.remoteTick(); // a read-only front-end writes no server table (R9; the web one does); the write sequence moves (PF6)
       return await remoteRunAction(ctx, b, params, opts);
     } catch (e) {
@@ -1997,7 +2417,7 @@ export class Session {
   /** External Data › Import › PostgreSQL / SQL Server (C7 R17): a structure call. `names` are names inspectServer offered (a name the
    *  front-end uses: nameExists; one the server no longer offers: missingTables, nothing created). The tables are read on a connection
    *  of their own (Stop cancels its statement) with the dialog's login, and created in one SQLite transaction. */
-  async importServerTables(kind: ServerKind, params: unknown, names: string[], tick: (p: ImportProgress) => Promise<void> = async () => {}): Promise<ServerImportResult> {
+  async importServerTables(kind: ServerKind, params: unknown, names: string[], tick: (p: ImportProgress) => Promise<void> = async () => {}, texts: ImportTexts = CACHE_TEXTS): Promise<ServerImportResult> {
     const front = this.structureDb();
     const { connector, p } = this.connectorOf(kind, params);
     try {
@@ -2009,7 +2429,7 @@ export class Session {
         const picked = wanted.map((n) => tables.find((t) => !t.unsupported && t.name === n));
         const missing = wanted.filter((_, i) => !picked[i]);
         if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
-        return importTables({ front, c, tables: picked as RemoteTable[], tick });
+        return importTables({ front, c, tables: picked as RemoteTable[], texts, region: this.info, tick });
       });
     } catch (e) {
       if (e instanceof Error && e.message === 'bc:cancelled') return { ok: false, reason: 'cancelled' };
@@ -2062,7 +2482,8 @@ export class Session {
         const name = wanted[i]!;
         const r = await importOdbcTable(db, runner, connection, t!, name, this.info, texts, (d, total) => tick({ done: d, total, label: name }));
         if (!r.result.ok) throw new Error('bc:unsupportedTable'); // a design BaseCraft refuses (the name was free a moment ago)
-        done.push({ name, remote: t!.name, rows: r.rows, skipped: r.skipped });
+        const x = r.result;
+        done.push({ name, remote: t!.name, rows: x.imported, read: x.read, refused: x.refused, changed: x.changed, errors: x.errors, ...(x.errorTable ? { errorTable: x.errorTable } : {}), skipped: r.skipped });
       }
     } finally {
       this.seq++; // tables were created
@@ -2072,11 +2493,8 @@ export class Session {
 
   /** External Data › Import › Access (E1): the tables of the Access file `path` (a path the dialog picked) with the names they would take. */
   inspectAccessImport(path: string): AccessImportInfo {
-    let kind: string | undefined;
-    try { kind = sourceKindOf(path); } catch { /* not readable: cannotOpen below */ }
-    if (kind !== 'access') throw new Error(`bc:linkUnavailable|cannotOpen|${path}`);
-    const { r } = this.links.accessReader(path);
-    const found = inspectAccess(r);
+    const { r } = this.links.accessReader(path); // says the true cause when the file cannot be read (empty, cut short, damaged, in use, not an Access file…)
+    const found = inspectAccess(r, { files: true });
     const names = this.freeNames(found.map((t) => t.name));
     return {
       tables: found.map((t, i) => ({ name: names[i]!, remote: t.name, taken: false as const,
@@ -2097,14 +2515,14 @@ export class Session {
     structure?: AccessStructureSource, keepDir?: string, script?: string, queries?: boolean, designs?: boolean, relink?: boolean, macros?: boolean): Promise<AccessImportResult> {
     const front = this.structureDb();
     const { r, jet3 } = this.links.accessReader(path);
-    const found = inspectAccess(r);
+    const found = inspectAccess(r, { files: true });
     const wanted = remotes.filter((n, i) => remotes.findIndex((m) => sameName(m, n)) === i);
     const picked = wanted.map((n) => found.find((t) => !t.unsupported && t.name === n));
     const missing = wanted.filter((_, i) => !picked[i]);
     if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
     const names = this.freeNames(wanted);
     this.stopAccessImport = false;
-    this.accessImporting = true;
+    this.accessImporting = true; takeUnread();
     let temp: string | undefined;
     try {
       let exported: AccessExport | undefined;
@@ -2159,10 +2577,12 @@ export class Session {
       }
       // a compiled file (ACCDE, MDE) has no VBA source whoever exports the rest: said once, whichever structure source was chosen
       if (macros && vbaRefused === undefined && structure !== undefined && structure.kind !== 'file' && readVbaStorage(r).refused === 'compiled') vbaRefused = 'compiled';
+      try {
       return await importAccess({ front, r, jet3, source: basename(path), tables: wanted.map((remote, i) => ({ remote, name: names[i]! })),
         linked: r.getTableNames({ normalTables: false, linkedTables: true }).filter((n) => !isAttachmentTable(n)), info: this.info, tick, stopped: () => this.stopAccessImport,
         ...(exported ? { structure: exported } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}), ...(vbaRefused ? { vbaRefused } : {}),
         ...(relink ? { relink: { frontEndPath: this.frontEndPath, importedFile: path, open: (p: string) => this.links.accessReader(p).r, catalog: this.qc().catalog } } : {}) });
+      } catch (e) { throw e instanceof FileDamaged ? new Error(`bc:linkUnavailable|fileDamaged|${path}`) : e; } // a read of the file that failed outside a table's rows: said as damaged, nothing is imported
     } finally {
       this.exportAbort = null;
       // Access may still hold its copy for a moment after being ended: the async rm retries (rmSync does not). Best effort.
@@ -2172,6 +2592,43 @@ export class Session {
     }
   }
 
+  private keyCollisions: { field: string; values: string[] }[] = [];
+  /** Compact and Repair: every table with a text key comes under the rule when no two of its values collide (a table that collides stays as it is). */
+  private keyRuleAtCompact(): void {
+    const db = this.conn();
+    this.keyCollisions = [];
+    inTransaction(db, () => { for (const t of listTables(db)) { try { const r = applyTextKeys(db, tableDesign(db, t.name)); if (!r.ok) this.keyCollisions.push(...r.collisions.map((c) => ({ field: `${t.name}.${c.field}`, values: c.values }))); } catch { /* a table of another tool: left as it is */ } } });
+  }
+
+  /** Copying objects between databases (copy-objects.ts): the lists of this base (the export window), of another BaseCraft file (the import window), what
+   *  a selection of that file names that this base lacks, the copy into this base, and the copy of this base's objects into another file. The other file is
+   *  only read, or written under its lock in one transaction; nothing of it runs. */
+  objectsListing(file?: string): CopyListing {
+    if (file === undefined) return listingOf(this.conn(), basename(this.path));
+    return withSource(file, this.deps.appVersion, (db, upgraded) => listingOf(db, basename(file), upgraded));
+  }
+  objectsNeeds(file: string, sel: CopySelection): CopyNeed[] {
+    const db = this.conn();
+    return withSource(file, this.deps.appVersion, (src) => needsOf(src, db, sel));
+  }
+  /** What this base's selection names that the base at `file` lacks (the export window). */
+  objectsNeedsTo(file: string, sel: CopySelection): CopyNeed[] {
+    const src = this.conn();
+    return withSource(file, this.deps.appVersion, (dst) => needsOf(src, dst, sel));
+  }
+  objectsCopyFrom(file: string, sel: CopySelection, opts: CopyOptions, tick?: (done: number, total: number, label?: string) => void): CopyResult {
+    const db = this.structureDb();
+    try {
+      return withSource(file, this.deps.appVersion, (src) => copyObjects(src, db, sel, opts, tick ? { tick } : {}));
+    } finally {
+      this.seq++; // tables and objects were added
+    }
+  }
+  objectsCopyTo(file: string, sel: CopySelection, opts: CopyOptions): CopyResult {
+    const src = this.conn();
+    return withTarget(file, this.deps.appVersion, (dst) => copyObjects(src, dst, sel, opts));
+  }
+
   /** Compact and Repair (A6): needs the write lock, which it keeps; the handle is closed for the swap, then reopened. */
   async compact(): Promise<CompactResult> {
     this.structureDb();
@@ -2179,16 +2636,18 @@ export class Session {
     try {
       const r = await compactBase({
         db: () => this.conn(), path: this.path,
-        beforeCopy: () => { purgeOrphanSets(this.conn()); order = applyPendingSortOrder(this.conn()); }, // unreferenced files go first. C7: the copy, and the reopened base, take the new order; the backup keeps the old
+        beforeCopy: () => { purgeOrphanSets(this.conn()); resetAutoNumbers(this.conn()); this.keyRuleAtCompact(); purgeTextKeys(this.conn()); order = applyPendingSortOrder(this.conn()); }, // unreferenced files go first. C7: the copy, and the reopened base, take the new order; the backup keeps the old
         close: () => { this.db?.close(); this.db = null; },
         reopen: () => {
+          trustNextOpening(); // the compacted copy is BaseCraft's own
           const db = this.openFile(this.path, 'write', this.deps.appVersion, { migrate: this.deps.migrate }).db;
           try { reconcile(db); } catch (e) { db.close(); throw e; }
           this.db = db;
+          restampTextKeys(db); inTransaction(db, () => undefined); // the file is BaseCraft's own again: its keys are good
         },
       });
       if (!r.ok && order && this.db) restoreSortOrder(this.db, order); // corrupt: nothing was replaced
-      return r;
+      return r.ok && this.keyCollisions.length ? { ...r, textKeyCollisions: this.keyCollisions } : r;
     } catch (e) {
       if (order && this.db) { try { restoreSortOrder(this.db, order); } catch (e2) { console.error(e2); } } // the compact failed: the order chosen stays pending
       // No connection left (the reopen failed): the main process closes the base (BaseLostError, kept across the host).

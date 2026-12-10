@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detectLocationRisk, systemProbe } from './location-risk';
 
@@ -47,5 +49,15 @@ describe('detectLocationRisk', () => {
 describe('systemProbe', () => {
   it('renvoie la plateforme courante', () => {
     expect(systemProbe().platform).toBe(process.platform);
+  });
+  it.runIf(process.platform === 'win32')('Windows: a fixed drive is 3, a letter with no drive is null, in no time (no process is started)', () => {
+    const probe = systemProbe();
+    const own = path.parse(process.cwd()).root.slice(0, 2).toUpperCase();
+    const free = [...'ZYXWVUTSRQPONMLKJIHGFED'].map((c) => `${c}:`).find((d) => !fs.existsSync(`${d}\\`))!;
+    const t0 = performance.now();
+    expect(probe.windowsDriveType!(own)).toBe(3);
+    expect(probe.windowsDriveType!(free)).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(100);
+    expect(probe.windowsDriveType!('C:\\x')).toBeNull();
   });
 });

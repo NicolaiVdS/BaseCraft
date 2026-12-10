@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,11 +29,58 @@ afterEach(() => {
 });
 
 describe('write layer (brief)', () => {
+  it('a bulk insert on a table with a calculated field, an AutoNumber, a unique key and an Attachment gives what one by one gives', async () => {
+    const d = t('Mix', [f('N', 'autoNumber'), f('Code', 'shortText', { indexed: 'yesNoDuplicates' }), f('Qty', 'number'), f('Price', 'currency'), f('Total', 'currency', { calculated: '[Qty]*[Price]' }), f('Pj', 'attachment')]);
+    createTable(db, d);
+    const rows: Record<string, string | number>[] = [{ Code: 'a', Qty: 2, Price: 3 }, { Code: 'a', Qty: 1, Price: 1 }, { Code: 'b', Qty: 'x', Price: 1 }, { Code: 'c', Qty: 4, Price: 2.5 }, { N: 10, Code: 'd', Qty: 1, Price: 1 }, { Code: 'e', Qty: 5, Price: 1 }];
+    const run = async (bulk: boolean) => {
+      const design = tableDesign(db, 'Mix');
+      const out = [];
+      for (const r of rows) { const x = await insertRow(db, design, r, fr, undefined, bulk ? { bulk, allowAutoNumber: true } : { allowAutoNumber: true }); out.push(x.ok ? { ok: true, rowid: x.rowid } : x); }
+      return { out, table: db.prepare('SELECT * FROM Mix ORDER BY rowid').all() };
+    };
+    const one = await run(false);
+    db.exec('DELETE FROM Mix; DELETE FROM sqlite_sequence');
+    expect(await run(true)).toEqual(one);
+    expect(one.out.filter((x) => !x.ok)).toHaveLength(2); // the duplicate key and the text in a number
+  });
+  it('a bulk insert gives the same stored rows and errors as one by one, prepares once, and follows a schema change', async () => {
+    const rows: Record<string, string>[] = [{ Nom: 'a', Âge: '7' }, { Nom: 'b', Âge: '300' }, { Nom: '', Âge: '1' }, { Nom: 'c', Email: 'x@y' }, { Nom: 'd', Email: 'x@y' }, { Nom: 'e' }];
+    const run = async (bulk: boolean) => {
+      const out = [];
+      for (const r of rows) { const x = await insertRow(db, tableDesign(db, 'Clients'), r, fr, undefined, bulk ? { bulk } : {}); out.push(x.ok ? { ok: true, rowid: x.rowid } : x); }
+      return { out, table: db.prepare('SELECT * FROM Clients ORDER BY rowid').all() };
+    };
+    const one = await run(false);
+    db.exec('DELETE FROM Clients; DELETE FROM sqlite_sequence');
+    const spy = vi.spyOn(db, 'prepare');
+    const bulk = await run(true);
+    expect(bulk).toEqual(one);
+    expect(spy.mock.calls.filter(([sql]) => /^INSERT OR ABORT INTO "Clients" \("Nom", "Âge"\)/.test(String(sql))).length).toBeLessThanOrEqual(1);
+    spy.mockRestore();
+    db.exec('ALTER TABLE Clients ADD COLUMN Plus TEXT');
+    expect(await insertRow(db, tableDesign(db, 'Clients'), { Nom: 'z', Plus: 'ok' }, fr, undefined, { bulk: true })).toMatchObject({ ok: true });
+    expect(db.prepare("SELECT Plus FROM Clients WHERE Nom = 'z'").get()).toEqual({ Plus: 'ok' });
+  });
   it('insert returns stored row with autonumber', async () => expect(await insertRow(db, clients, { Nom: 'Dupont', Solde: '1 234,5' }, fr)).toEqual({ ok: true, rowid: 1, values: [1, 'Dupont', null, 0, 1234.5, null] }));
   it('collects all field errors and writes nothing', async () => {
-    const r = await insertRow(db, clients, { Nom: '', Âge: '300' }, fr);
+    const r = await insertRow(db, clients, { Nom: null, Âge: '300' }, fr);
     expect(r).toEqual({ ok: false, errors: [{ field: 'Nom', code: 'required' }, { field: 'Âge', code: 'outOfRange' }] });
     expect(countRows(db, 'Clients')).toBe(0);
+    // typed in a datasheet or a form, a cleared cell is Null: Required says so; written by a script, '' is the empty text (Access)
+    expect(await insertRow(db, clients, { Nom: '  ' }, fr, undefined, { typed: true })).toEqual({ ok: false, errors: [{ field: 'Nom', code: 'required' }] });
+  });
+  it('spaces: typed text keeps the spaces before and loses those after; a script or an update query stores it exactly; "" is the empty text', async () => {
+    const nom = async (v: string, opts: Parameters<typeof insertRow>[5] = {}) => {
+      const r = await insertRow(db, clients, { Nom: v }, fr, undefined, opts);
+      return r.ok ? r.values[1] : r;
+    };
+    expect(await nom('  ab  ', { typed: true })).toBe('  ab');
+    expect(await nom('  ab  ')).toBe('  ab  ');
+    expect(await nom('""', { typed: true })).toBe('');
+    expect(await nom('')).toBe('');
+    expect(await nom('   ')).toBe('   ');
+    expect(await nom('" "', { typed: true })).toBe('" "');
   });
   it('maps unique violations to the field', async () => {
     await insertRow(db, clients, { Nom: 'a', Email: 'x@y' }, fr);
@@ -62,7 +109,7 @@ describe('write layer (extra)', () => {
   it('autoNumber in values gives readOnly', async () =>
     expect(await insertRow(db, clients, { 'N°': 5, Nom: 'a' }, fr)).toEqual({ ok: false, errors: [{ field: 'N°', code: 'readOnly' }] }));
   it('unknown field throws', async () => await expect(insertRow(db, clients, { Nom: 'a', Zzz: 1 }, fr)).rejects.toThrow());
-  it('update of unknown rowid throws', async () => await expect(updateRow(db, clients, 42, { Nom: 'a' }, fr)).rejects.toThrow('row not found'));
+  it('update of a rowid that is gone answers the deleted conflict, not an error', async () => expect(await updateRow(db, clients, 42, { Nom: 'a' }, fr)).toEqual({ ok: false, conflict: 'deleted' }));
   it('update duplicate maps to field and leaves row unchanged', async () => {
     await insertRow(db, clients, { Nom: 'a', Email: 'x@y' }, fr); await insertRow(db, clients, { Nom: 'b', Email: 'z@y' }, fr);
     expect(await updateRow(db, clients, 2, { Email: 'x@y' }, fr)).toEqual({ ok: false, errors: [{ field: 'Email', code: 'duplicate' }] });
@@ -267,6 +314,14 @@ describe('write layer: nullOnConversion (A3 action queries run anyway)', () => {
     expect(await insertRow(db, d, { Code: 1, N: 'abc', Le: 'pas une date', Req: 1, NN: 2 }, fr, undefined, on))
       .toEqual({ ok: true, rowid: 1, values: [1, null, null, 1, 2], nulled: [{ field: 'N', code: 'invalidNumber' }, { field: 'Le', code: 'invalidDate' }] });
     expect(await updateRow(db, d, 1, { N: '99999999999' }, fr, undefined, on)).toMatchObject({ ok: true, nulled: [{ field: 'N', code: 'outOfRange' }] });
+  });
+  it('a text too long keeps its beginning, as in Access, and is reported; an update never empties it', async () => {
+    const d2 = t('Cut', [f('Code', 'number', { primaryKey: true }), f('S', 'shortText', { size: 5, required: true })]);
+    createTable(db, d2);
+    expect(await insertRow(db, d2, { Code: 1, S: 'abcdefgh' }, fr, undefined, on)).toMatchObject({ ok: true, values: [1, 'abcde'], nulled: [{ field: 'S', code: 'tooLong' }] });
+    expect(await updateRow(db, d2, 1, { S: 'é😀xyzuv' }, fr, undefined, on)).toMatchObject({ ok: true, values: [1, 'é😀xyz'] });
+    expect(await updateRow(db, d2, 1, { S: 1234567 }, fr, undefined, on)).toMatchObject({ ok: true, values: [1, '12345'] });
+    expect(await updateRow(db, d2, 1, { S: 'abcdefgh' }, fr)).toEqual({ ok: false, errors: [{ field: 'S', code: 'tooLong' }] });
   });
   it('a Required field, a primary key (not AutoNumber) or an Is Not Null rule refuses the Null', async () => {
     expect(await insertRow(db, d, { Code: 2, Req: 'abc', NN: 1 }, fr, undefined, on)).toEqual({ ok: false, errors: [{ field: 'Req', code: 'required' }] });

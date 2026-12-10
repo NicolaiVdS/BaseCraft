@@ -23,8 +23,9 @@ it('reads `bc:<code>|<sub-code>|<detail>`: the code, then the sub-code key with 
 });
 
 it('every query error code has its message', () => {
-  const bind: Record<QueryBindErrorCode, 0> = { unknownSource: 0, ambiguousField: 0, circular: 0, tooDeep: 0, notGrouped: 0, aggregateInWhere: 0,
-    nestedAggregate: 0, unionArity: 0, updateTarget: 0, unknownTarget: 0, duplicateOutput: 0, insertArity: 0, subqueryArity: 0, memberNotAllowed: 0, mixedSources: 0 };
+  const bind = { unknownSource: 0, ambiguousField: 0, circular: 0, tooDeep: 0, notGrouped: 0, aggregateInWhere: 0,
+    nestedAggregate: 0, unionArity: 0, updateTarget: 0, unknownTarget: 0, duplicateOutput: 0, insertArity: 0, subqueryArity: 0, memberNotAllowed: 0, mixedSources: 0, serverTooLarge: 0, tooManySources: 0,
+    multiWhere: 0, multiOrder: 0, multiGroup: 0, multiDistinct: 0, multiUnion: 0, multiInto: 0, multiExpression: 0, multiAction: 0, multiStar: 0 } as Record<QueryBindErrorCode, 0>;
   const keys = [...['invalidQuery', 'queryBind', 'notSelectQuery', 'missingParameter', 'invalidParameter', 'cancelled', 'hostCrashed',
     'invalidQuery_subqueryRows', 'invalidQuery_tooComplex', 'invalidQuery_storedQuery'], ...Object.keys(bind).map((c) => `queryBind_${c}`)];
   for (const lng of ['fr', 'en']) for (const k of keys) expect(i18n.exists(`dialog.error.${k}`, { lng }), `${lng} ${k}`).toBe(true);
@@ -43,8 +44,8 @@ it('server errors name the function and the product', () => {
   expect(errorMessage(new Error('bc:serverNotSupported|actionQuery|postgresql'))).toMatchObject({ key: 'dialog.error.serverNotSupported_actionQuery', params: { detail: 'PostgreSQL' } });
   // `other` is the bare key: i18next reads a `_other` suffix as a plural form
   expect(errorMessage(new Error('bc:serverNotSupported|other|postgresql'))).toMatchObject({ key: 'dialog.error.serverNotSupported', params: { detail: 'PostgreSQL' } });
-  for (const lng of ['fr', 'en']) for (const k of ['serverFunction', 'serverNotSupported', ...['actionQuery', 'joinSave', 'crosstab', 'topPercent', 'makeTable', 'appendAutoNumber'].map((x) => `serverNotSupported_${x}`)]) {
+  for (const lng of ['fr', 'en']) for (const k of ['serverFunction', 'serverNotSupported', ...['actionQuery', 'updateJoin', 'updateTwoFiles', 'joinSave', 'crosstab', 'topPercent', 'makeTable', 'appendAutoNumber'].map((x) => `serverNotSupported_${x}`)]) {
     expect(i18n.exists(`dialog.error.${k}`, { lng }), `${lng} ${k}`).toBe(true);
   }
-  expect(i18n.t('dialog.error.serverFunction', { lng: 'fr', name: 'Format', detail: 'PostgreSQL' })).toBe('Format ne peut pas s\'exécuter sur une source PostgreSQL : BaseCraft ne sait pas le traduire pour ce serveur.');
+  expect(i18n.t('dialog.error.serverFunction', { lng: 'fr', name: 'Format', detail: 'PostgreSQL' })).toBe('Format ne peut pas s’exécuter sur une source PostgreSQL : BaseCraft ne sait pas le traduire pour ce serveur.');
 });

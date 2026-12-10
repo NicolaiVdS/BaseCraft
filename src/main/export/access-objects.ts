@@ -18,9 +18,11 @@ import { parseModuleDef, type ModuleDef } from '../../shared/python/module-def';
 import { printAccessSql } from '../../shared/query/print';
 import { parseSql } from '../../shared/query/sql-parser';
 import { getObject, listObjects } from '../db/objects';
-import { listTables } from '../db/schema';
+import { getDataMacros, listTables } from '../db/schema';
+import { dataFaultLine, dataMacrosFaults, withoutFaults } from '../../shared/macro/data-macro';
+import { dataMacrosToXml } from '../../shared/macro/data-macro-xml';
 
-export interface Documents { forms: PlanDocument[]; reports: PlanDocument[]; macros: PlanDocument[]; modules: PlanDocument[] }
+export interface Documents { forms: PlanDocument[]; reports: PlanDocument[]; macros: PlanDocument[]; modules: PlanDocument[]; dataMacros: PlanDocument[] }
 
 const bgr = (hex: string): number | undefined => {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
@@ -43,8 +45,8 @@ function sourceText(rs: DesignDoc['recordSource']): string | null {
 const subSources = (doc: DesignDoc): string[] => doc.sections.flatMap((s) => flattenControls(s.controls)).flatMap((c) => (c.kind === 'subform' && typeof c.props.SourceObject === 'string' ? [c.props.SourceObject] : []));
 
 export function writeDocuments(db: DatabaseSync, dir: string, theme: Theme, accessName: (n: string) => boolean, report: ExportReportLine[]): Documents {
-  const out: Documents = { forms: [], reports: [], macros: [], modules: [] };
-  const dirs = { forms: 'access/forms', reports: 'access/reports', macros: 'access/macros', modules: 'access/modules' };
+  const out: Documents = { forms: [], reports: [], macros: [], modules: [], dataMacros: [] };
+  const dirs = { forms: 'access/forms', reports: 'access/reports', macros: 'access/macros', modules: 'access/modules', datamacros: 'access/datamacros' };
   for (const d of Object.values(dirs)) fs.mkdirSync(join(dir, d), { recursive: true });
   const names = (kind: 'form' | 'report' | 'query'): string[] => listObjects(db, kind).map((o) => o.name);
   const forms = names('form'), reports = names('report'), queries = names('query'), tables = listTables(db).map((t) => t.name);
@@ -57,7 +59,7 @@ export function writeDocuments(db: DatabaseSync, dir: string, theme: Theme, acce
   const vbaFunction = vbaFunctionIndex([...moduleDefs.values()]);
   let n = 0;
   const risky = (object: string, texts: string[]): void => { const f = riskyFunctions(texts); if (f.length) report.push({ code: 'expressionRisky', object, part: f.join(', ') }); };
-  const put = (sub: keyof typeof dirs, text: string): string => { const file = `${dirs[sub]}/${++n}.txt`; fs.writeFileSync(join(dir, file), utf16(text)); return file; };
+  const put = (sub: keyof typeof dirs, text: string, ext = 'txt'): string => { const file = `${dirs[sub]}/${++n}.${ext}`; fs.writeFileSync(join(dir, file), utf16(text)); return file; };
 
   // modules (standard modules; the code of a form or report goes with it)
   const owners = new Set([...forms.map((f) => codeBehindModule('form', f)), ...reports.map((r) => codeBehindModule('report', r))]);
@@ -84,6 +86,18 @@ export function writeDocuments(db: DatabaseSync, dir: string, theme: Theme, acce
       for (const l of r.lines) report.push({ ...l, object: o.name });
       risky(o.name, macroExpressions(def));
     } catch { report.push({ code: 'macroNotExported', object: o.name, reason: 'unreadable' }); }
+  }
+  // the data macros of the tables (XML, as Access's SaveAsText writes them: LoadFromText acTableDataMacro reads them back)
+  for (const t of tables) {
+    const dm = safe(() => getDataMacros(db, t));
+    if (!dm || (!Object.keys(dm.events ?? {}).length && !Object.keys(dm.named ?? {}).length)) continue;
+    if (!accessName(t)) { report.push({ code: 'dataMacrosNotExported', object: t, part: '*', reason: 'name' }); continue; }
+    // event by event: one the checks refuse is named in the report, the others of the table go
+    const faults = dataMacrosFaults(dm), kept = withoutFaults(dm, faults);
+    for (const x of faults) report.push({ code: 'dataMacrosNotExported', object: t, ...dataFaultLine(x) });
+    if (!Object.keys(kept.events ?? {}).length && !Object.keys(kept.named ?? {}).length) continue;
+    out.dataMacros.push({ name: t, file: put('datamacros', dataMacrosToXml(kept), 'xml') });
+    report.push({ code: 'dataMacrosExported', object: t });
   }
   const exportedMacros = new Set(out.macros.map((m) => m.name.toLowerCase()));
 
@@ -115,7 +129,7 @@ export function writeDocuments(db: DatabaseSync, dir: string, theme: Theme, acce
       const withCode = code ? designToAccessText(doc, ctx, sourceText(doc.recordSource), codeBehindVba(name, code, first.procedures).text) : designToAccessText(doc, ctx, sourceText(doc.recordSource), null);
       const conditions = withCode.conditions.map((c) => ({
         control: c.control,
-        rules: c.rules.map((r): PlanCondition => ({ op: r.op, a: r.a, ...(r.b !== undefined ? { b: r.b } : {}), ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}),
+        rules: c.rules.filter((r) => kind === 'form' || r.op !== 'hasFocus').map((r): PlanCondition => ({ op: r.op, a: r.a, ...(r.b !== undefined ? { b: r.b } : {}), ...(r.enabled === false ? { disabled: true } : {}), ...(r.op === 'dataBar' ? { barShort: r.bar?.short === 'number' ? 1 : r.bar?.short === 'percent' ? 2 : 0, barLong: r.bar?.long === 'number' ? 1 : r.bar?.long === 'percent' ? 2 : 0, ...(r.bar?.only ? { barOnly: true } : {}) } : {}), ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}),
           ...(r.fore ? { fore: bgr(resolveColor(r.fore, 'light', 'transparent', theme)) } : {}), ...(r.back ? { back: bgr(resolveColor(r.back, 'light', 'transparent', theme)) } : {}) })),
       }));
       const list = kind === 'form' ? out.forms : out.reports;

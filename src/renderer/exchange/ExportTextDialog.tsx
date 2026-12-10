@@ -38,6 +38,11 @@ export function ExportTextDialog({ initial, onClose }: { initial: ExportTextSpec
         <input type="checkbox" data-testid="export-text-header" checked={spec.hasHeader} onChange={(e) => set('hasHeader', e.target.checked)} />
         {t('exchange.text.header')}
       </label>
+      <label className="modal-field">
+        <input type="checkbox" data-testid="export-text-protect" checked={spec.protectFormulas === true} onChange={(e) => set('protectFormulas', e.target.checked)} />
+        {t('exchange.text.protectFormulas')}
+      </label>
+      <p className="muted" data-testid="export-text-protect-hint">{t('exchange.text.protectFormulasHint')}</p>
       <div className="modal-buttons">
         <button type="submit" className="btn btn-primary" data-testid="export-text-ok">{t('dialog.button.ok')}</button>
         <button type="button" className="btn" data-testid="export-text-cancel" onClick={() => onClose(null)}>{t('dialog.button.cancel')}</button>

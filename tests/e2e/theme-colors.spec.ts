@@ -15,7 +15,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const tab = (page: Page) => page.getByTestId('doc-tab-form-Fiche');
 const look = (page: Page) => page.locator('.doc:not([hidden])').getByTestId('ctl-Nom').locator('.fz-text').evaluate((e) => { const s = getComputedStyle(e); return { color: s.color, back: s.backgroundColor, font: s.fontFamily }; });
-const openGallery = async (page: Page) => { await page.getByTestId('ribbon-tab-design').click().catch(() => undefined); await page.getByTestId('cmd-themeColors').click(); };
+const openGallery = async (page: Page) => { await page.getByTestId('ribbon-tab-formDesign').click(); await page.getByTestId('cmd-themeColors').click(); };
 async function dark(page: Page, mode: 'light' | 'dark') {
   await page.getByTestId('ribbon-tab-file').click();
   await page.getByTestId('bs-options').click();

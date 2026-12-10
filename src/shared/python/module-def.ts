@@ -8,8 +8,6 @@ const KEYWORDS = new Set(('False None True and as assert async await break class
 /** A module name is a Python name (it is imported by it) and not a Python keyword (R7). */
 export const isModuleName = (name: string): boolean => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(name) && !KEYWORDS.has(name)
 
-export const newModuleDef = (): ModuleDef => ({ formatVersion: '1.0', source: '', exports: [] })
-
 export function parseModuleDef(v: unknown): ModuleDef {
   const d = v as Partial<ModuleDef> | null
   const ok = typeof d === 'object' && d !== null && d.formatVersion === '1.0' && typeof d.source === 'string' && Array.isArray(d.exports)
@@ -21,4 +19,4 @@ export function parseModuleDef(v: unknown): ModuleDef {
 
 /** The definition to save: `stored` (the module as loaded, null for a new one) keeps its original VBA; a new module has none. */
 export const moduleDefForSave = (stored: Pick<ModuleDef, 'vba'> | null, source: string, exports: ModuleExport[]): ModuleDef =>
-  ({ formatVersion: '1.0', source, exports, ...(stored?.vba ? { vba: stored.vba } : {}) })
+  ({ formatVersion: '1.0', source, exports: exports.map(({ name, params }) => ({ name, params })), ...(stored?.vba ? { vba: stored.vba } : {}) })   // `required` is read again when a module runs: the stored shape is unchanged

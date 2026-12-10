@@ -31,3 +31,5 @@ Split the base with Split Database, put the data file and the front-end on a sha
 ## Security model
 
 Runtime mode is a per-file mode enforced by the application: for a `.basecraftr` base, BaseCraft hides the design tools and its main process refuses every design call (such a call fails with `bc:runtimeBase`). It is not data protection: the file is an ordinary SQLite database that anyone can open with other tools, and a user can rename it to `.basecraft` to design it. Use it to keep users from changing the design by accident, not to keep them from reading or copying the data.
+
+A `.basecraftr` base never triggers the notice of a new version (nothing is asked and nothing is checked while one is open); see the README.

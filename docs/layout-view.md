@@ -49,6 +49,7 @@ The editor is the same as in Design view: selection, resize handles, Property Sh
 
 - The controls show the current record. The record navigation bar is there, so you can change records while you edit.
 - A Continuous form repeats its Detail over several records. At most 25 records are loaded.
+- A **subform** shows its own design in Design view, and in Layout view its records: the ones linked to the current record of the main form, read only. A subform that cannot be read, or that asks for parameters, keeps the drawing of its design.
 - The Toolbox and the controls gallery work as in Design view. A control placed over a layout joins it: a new row in Stacked, a new column in Tabular.
 - Not available: the section height bars, the Event tab of the Property Sheet, Tab Order and View Code.
 - A form with no record source, an empty one, or one that cannot be read still opens. A notice at the top says the controls show no data.

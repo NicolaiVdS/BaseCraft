@@ -1,5 +1,6 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTable } from '../../src/main/db/schema';
@@ -26,17 +27,18 @@ test('External Data › Access imports tables with their rows and ends on the re
   const { app, page } = await launchApp({ args: [seeded()], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: plain, BASECRAFT_E2E_REPORT_PATH: savedPath } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     await expect(title(page)).toHaveText(fr.import.access.title);
     await page.getByTestId('import-structure-file').check(); // this PC may have Access, which would be the default: the file alone is tested here
     await expect(page.getByTestId('import-file-only')).toHaveText(fr.import.access.fileOnly);
     await expect(page.getByTestId('link-table-Clients1')).toBeVisible(); // the name in use is numbered
-    await expect(page.getByTestId('link-skipped-Clients1')).toContainText('Photo');
+    await expect(page.getByTestId('link-skipped-Clients1')).toHaveCount(0); // the Attachment field is imported, no longer listed as not read
     await page.getByTestId('link-table-Clients1').check();
     await page.getByTestId('link-table-Commandes').check();
     await page.getByTestId('link-ok').click();
     await expect(page.getByTestId('import-report')).toContainText(fr.import.server.done.replace('{{names}}', 'Clients1, Commandes'));
-    await expect(page.getByTestId('report-ignored').getByTestId('report-line-fieldSkipped')).toContainText('Photo');
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-filesImported')).toContainText('Photo'); // the photo attached to Dupont comes with its file
+    await expect(page.getByTestId('report-line-fieldSkipped')).toHaveCount(0);
     await expect(page.getByTestId('report-carried').getByTestId('report-line-structureExact')).toHaveCount(2); // the keys, indexes and rules read from the file itself
     await expect(page.getByTestId('report-line-structureNotRead')).toHaveCount(0);
     await page.getByTestId('report-save').click();
@@ -54,13 +56,57 @@ test('External Data › Access imports tables with their rows and ends on the re
   }
 });
 
+/** Damaged copies of Ventes.accdb made from its bytes (nothing damaged is stored): a data page lost, a table definition chain that loops, the catalog lost. */
+function damaged() {
+  const dir = mkdtempSync(join(tmpdir(), 'basecraft-import-damaged-'));
+  const good = readFileSync(join(FIXTURES, 'Ventes.accdb')), PAGE = 4096;
+  const pages = (type: number) => { const out: number[] = []; for (let p = 1; p < good.length / PAGE; p++) if (good[p * PAGE] === type) out.push(p); return out; };
+  const holding = (type: number, text: string) => pages(type).find((p) => { const b = good.subarray(p * PAGE, (p + 1) * PAGE); return b.includes(Buffer.from(text, 'utf16le')) || b.includes(Buffer.from(text, 'latin1')); })!;
+  const write = (name: string, edit: (b: Buffer) => void) => { const b = Buffer.from(good); edit(b); const f = join(dir, name); writeFileSync(f, b); return f; };
+  return {
+    rows: write('rows.accdb', (b) => b.fill(0, holding(1, 'Dupont') * PAGE, (holding(1, 'Dupont') + 1) * PAGE)),
+    loop: write('loop.accdb', (b) => { for (const p of pages(2)) b.writeUInt32LE(p, p * PAGE + 4); }),
+    catalog: write('catalog.accdb', (b) => b.fill(0, holding(1, 'MSysObjects') * PAGE, (holding(1, 'MSysObjects') + 1) * PAGE)),
+  };
+}
+
+test('a file with a lost page says how many records were read, a file whose pointers loop ends, a lost catalog is damaged, not empty', async () => {
+  test.setTimeout(150_000);
+  const d = damaged();
+  const { app, page } = await launchApp({ args: [seeded()], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: `${d.rows}|${d.loop}|${d.catalog}` } });
+  try {
+    await page.getByTestId('ribbon-tab-externalData').click();
+    await clickDataSource(page, 'cmd-importAccess');
+    await expect(page.getByTestId('link-dialog')).toBeVisible();
+    await page.getByTestId('import-structure-file').check();
+    await page.getByTestId('link-table-Clients1').check();
+    await page.getByTestId('link-table-Commandes').check();
+    await page.getByTestId('link-ok').click();
+    await expect(page.getByTestId('import-report')).toContainText(fr.import.server.done.replace('{{names}}', 'Clients1, Commandes'));
+    const sentence = fr.import.report.line.rowsUnread.replace('{{n}}', '0');
+    await expect(page.getByTestId('report-line-rowsUnread')).toContainText(sentence.slice(sentence.indexOf('{{object}}') + '{{object}}'.length)); // the sentence after the table name, with n = 0
+    await expect(page.getByTestId('report-line-rowsUnread')).not.toContainText('Cannot read'); // never the library's words
+    await page.getByTestId('import-close').click();
+    // the file whose definition pages point to themselves, then the file whose catalog is lost: both are said as damaged (the loop ends, the lost catalog is not an empty file)
+    const damagedSentence = fr.dialog.error.linkUnavailable_fileDamaged.slice(fr.dialog.error.linkUnavailable_fileDamaged.indexOf('}}') + 2);
+    for (const file of [d.loop, d.catalog]) {
+      await clickDataSource(page, 'cmd-importAccess');
+      await expect(page.getByTestId('modal')).toContainText(damagedSentence, { timeout: 60_000 });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('modal')).toHaveCount(0);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('a protected file asks its password: wrong, then right', async () => {
   test.setTimeout(120_000);
   const { locked, report: savedPath } = copies();
   const { app, page } = await launchApp({ args: [seeded()], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: locked, BASECRAFT_E2E_REPORT_PATH: savedPath } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     await expect(page.getByTestId('modal')).toContainText(fr.link.password.label.replace('{{path}}', locked));
     const input = page.getByTestId('modal-input');
     await expect(input).toHaveAttribute('type', 'password');
@@ -90,7 +136,7 @@ test('closing the report with Escape still refreshes the Navigation Pane', async
   const { app, page } = await launchApp({ args: [seeded()], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: plain } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     await page.getByTestId('import-structure-file').check();
     await page.getByTestId('link-table-Commandes').check();
     await page.getByTestId('link-ok').click();
@@ -115,7 +161,7 @@ test('an export folder gives the keys and rules in Table Design', async () => {
   const { app, page } = await launchApp({ args: [seedBase('Front', (db) => createTable(db, t('Notes', [f('N°', 'autoNumber')])))], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: copy, BASECRAFT_E2E_EXPORT_DIR: EXPORT_DIR } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     await page.getByTestId('import-structure-folder').check();
     await expect(page.getByTestId('import-export-dir')).toHaveText(EXPORT_DIR);
     await expect(page.getByTestId('import-queries')).toBeChecked();
@@ -153,7 +199,7 @@ test('the file alone brings its forms and reports, read from the file itself', a
   const { app, page } = await launchApp({ args: [seedBase('Front', () => {})], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: copy } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     await page.getByTestId('import-structure-file').check();
     await expect(page.getByTestId('import-file-only')).toHaveText(fr.import.access.fileOnly);
     await expect(page.getByTestId('import-designs-note')).toBeVisible();
@@ -182,7 +228,7 @@ test('the queries box unticked imports no query', async () => {
   const { app, page } = await launchApp({ args: [seedBase('Front', (db) => createTable(db, t('Notes', [f('N°', 'autoNumber')])))], env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_LINK_PATH: copy, BASECRAFT_E2E_EXPORT_DIR: EXPORT_DIR } });
   try {
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importAccess').click();
+    await clickDataSource(page, 'cmd-importAccess');
     await page.getByTestId('import-structure-folder').check();
     await expect(page.getByTestId('import-export-dir')).toHaveText(EXPORT_DIR);
     await page.getByTestId('import-queries').uncheck();
@@ -201,7 +247,7 @@ test('the queries box unticked imports no query', async () => {
 // The macro and the modules of the committed export folder, imported into an empty base (no table picked, no query, no form).
 async function importCode(page: Page) {
   await page.getByTestId('ribbon-tab-externalData').click();
-  await page.getByTestId('cmd-importAccess').click();
+  await clickDataSource(page, 'cmd-importAccess');
   await page.getByTestId('import-structure-folder').check();
   await expect(page.getByTestId('import-export-dir')).toHaveText(EXPORT_DIR);
   await expect(page.getByTestId('import-macros')).toBeChecked();

@@ -202,7 +202,7 @@ describe.skipIf(!mssqlUrl)('sessions on a SQL Server (live)', () => {
       expect(await s.insert('Commandes', { Client: '999' })).toMatchObject({ ok: false, errors: [{ field: 'Client', code: 'noParent' }] });
       const [martin] = (await s.page('Clients', { offset: 1, limit: 1 })).rows;
       expect(await s.delete('Clients', [martin!.rowid])).toEqual({ ok: false, reason: 'related', table: 'Commandes' });
-      await expect(s.insert('V', { x: '1' })).rejects.toThrow('bc:serverError|notWritten|V');
+      await expect(s.insert('V', { x: '1' })).rejects.toThrow('read-only base');   // a view has no key: refused before the server (links-06)
       expect(await s.insert('Clients', { Nom: 'Zoé', Ville: 'Nice' })).toMatchObject({ ok: true, values: [expect.any(Number), 'Zoé', 'Nice'] });
     });
   });
@@ -483,8 +483,9 @@ describe.skipIf(!mssqlUrl)('action queries on the migrated sales base (live, C7 
     expect(await rows(s, 'Journal')).toEqual([[7, 'x'], [8, 'y']]);
   }), 60_000);
 
-  it('Make-Table on a server source is refused', () => migrated(async (s) => {
-    await expect(s.runAction(sql('SELECT * INTO X FROM Clients'), {}, OPTS)).rejects.toThrow('bc:serverNotSupported|makeTable|sqlserver');
+  it('Make-Table from a server source writes a local table (batch 20)', () => migrated(async (s) => {
+    expect(await s.runAction(sql('SELECT * INTO X FROM Clients'), {}, OPTS)).toMatchObject({ ok: true });
+    expect(s.listTables().map((t) => t.name)).toContain('X');
   }), 60_000);
 
   it('actionCount counts on the server', () => migrated(async (s) => {

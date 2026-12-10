@@ -2,9 +2,14 @@
 from . import modules
 from ._bridge import call
 
-_PROPS = {'value', 'visible', 'enabled', 'locked', 'caption', 'fore_color', 'back_color', 'left', 'top', 'width', 'height', 'row_source', 'list_count', 'list_index'}
+_PROPS = {'value', 'text', 'visible', 'enabled', 'locked', 'caption', 'fore_color', 'back_color', 'left', 'top', 'width', 'height', 'row_source', 'list_count', 'list_index'}
 _WIRE = {'fore_color': 'foreColor', 'back_color': 'backColor', 'row_source': 'rowSource', 'list_count': 'listCount', 'list_index': 'listIndex'}
 _SUB = ''  # joins a form's name and its subform controls' (Me.Sub.form): the host resolves the path
+
+
+def _is_runtime(control):
+    # the other properties of a form's control (list_rows, style, auto_tab…) are the host's table (runtime-props.ts): it refuses a name it does not have
+    return control._k[0] == 'form'
 
 
 class Control:
@@ -35,6 +40,15 @@ class Control:
     def set_focus(self):
         return self._call('setFocus')
 
+    @property
+    def items_selected(self):
+        """The rows (0-based, ascending) picked in a list box whose Multi Select is Simple or Extended."""
+        return self._call('itemsSelected')
+
+    def selected(self, row, on=None):
+        """Whether row `row` of a multi-select list box is picked; `selected(row, True)` picks it, `selected(row, False)` drops it."""
+        return self._call('selected', row) if on is None else self._call('selected', row, bool(on))
+
     def column(self, n, row=None):
         """Column `n` (0-based, hidden ones too) of the selected row of a combo or list box, or of row `row`; None when there is none."""
         return self._call('column', n, row)
@@ -49,7 +63,7 @@ class Control:
         return modules.call(call('form.module', [owner]), name, args, kw, me=owner)
 
     def __getattr__(self, prop):
-        if prop not in _PROPS:
+        if prop.startswith('_') or (prop not in _PROPS and not _is_runtime(self)):
             raise AttributeError(prop)
         kind, owner, name = self._k
         if kind == 'form':
@@ -59,7 +73,7 @@ class Control:
         return call('report.get', [owner, name])
 
     def __setattr__(self, prop, v):
-        if prop not in _PROPS:
+        if prop.startswith('_') or (prop not in _PROPS and not _is_runtime(self)):
             raise AttributeError(prop)
         kind, owner, name = self._k
         if prop == 'list_count':
@@ -91,7 +105,8 @@ class _Owner:
         return self[control]
 
 
-FORM_RW = ('record_source', 'filter', 'filter_on', 'order_by', 'order_by_on', 'caption', 'data_entry', 'dirty', 'bookmark')
+FORM_RW = ('record_source', 'filter', 'filter_on', 'order_by', 'order_by_on', 'caption', 'data_entry', 'dirty', 'bookmark',
+           'timer_interval', 'key_preview', 'recordset_type', 'filter_on_load', 'order_by_on_load')
 FORM_RO = ('open_args', 'new_record')
 
 
@@ -129,6 +144,8 @@ class Form(_Owner):
         """A Recordset on the form's records that starts at its current record and moves on its own (the form does not follow)."""
         from .data import Recordset
         return Recordset(call('form.recordset', [self._name, True]), form=self._name)
+
+    record_clone = recordset_clone   # the spelling of the property in the Access API (RecordsetClone)
 
     @property
     def parent(self):
@@ -198,10 +215,20 @@ class Report(_Owner):
 
 
 class _Collection:
+    """The open forms or reports, as Access's `Forms` and `Reports`: `len`, `in` (by name), `[name]` and `[number]` (0 first, in the order
+    they were opened), iteration (the objects, as `For Each f In Forms`), `names()`."""
     _cls = Form
     _what = 'forms'
 
+    def names(self):
+        return list(call(f'{self._what}.list', []))
+
     def __getitem__(self, name):
+        if isinstance(name, int) and not isinstance(name, bool):
+            names = self.names()
+            if not -len(names) <= name < len(names):
+                raise IndexError(f'{self._what}[{name}]: only {len(names)} open')
+            return self._cls(names[name])
         stored = call(f'{self._what}.name', [name])
         if stored is None:
             raise KeyError(name)
@@ -218,13 +245,15 @@ class _Collection:
     def __contains__(self, name):
         return call(f'{self._what}.name', [name]) is not None
 
-
-class Forms(_Collection):
     def __len__(self):
-        return len(call('forms.list', []))
+        return len(self.names())
 
     def __iter__(self):
-        return iter([Form(n) for n in call('forms.list', [])])
+        return iter([self._cls(n) for n in self.names()])
+
+
+class Forms(_Collection):
+    pass
 
 
 class Reports(_Collection):

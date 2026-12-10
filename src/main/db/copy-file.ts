@@ -1,10 +1,14 @@
 // Save As and Compact and Repair (data process): one copy primitive, VACUUM INTO a temporary file checked by
 // PRAGMA integrity_check, then renamed into place. The original is never modified before the copy has passed the check,
 // and Compact makes a backup first (spec 6, data safety).
+import { clearAuthorizer } from './trigger-gate';
 import fs from 'node:fs';
+import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { CompactResult } from '../../shared/api';
 import { backupCopy } from './file-format';
+import { replaceFile } from '../replace-file';
+import { exportTargetProblem, tempBeside } from '../exchange/atomic-file';
 
 export type { CompactResult };
 
@@ -21,23 +25,35 @@ function integrityProblems(db: DatabaseSync): string[] {
   return rows.length === 1 && rows[0] === 'ok' ? [] : rows;
 }
 
-/** A `bc:` error stays; anything else (disk full, permission, locked file) becomes `bc:copyFailed|<errno>|<message>`. */
-function typed(e: unknown): Error {
+/** A `bc:` error stays; anything else becomes `bc:copyFailed|<cause>|<message>`, the cause being what the user can act on: ENOENT (the folder
+ *  does not exist), ENAMETOOLONG, EBUSY (in use by another window or program, or not ours to change: EPERM, EACCES), ENOSPC, CORRUPT
+ *  (SQLite's own words are never shown); else the errno or `error`. `target`: the file written, to tell what SQLite's « unable to open » means. */
+export function typed(e: unknown, target?: string): Error {
   if (e instanceof Error && e.message.startsWith('bc:')) return e;
-  const code = (e as NodeJS.ErrnoException)?.code ?? 'error';
+  const x = e as NodeJS.ErrnoException & { errcode?: number };
+  let code = x?.code ?? 'error';
+  if (x?.errcode !== undefined) {
+    const primary = x.errcode % 256;
+    if (primary === 11 || primary === 26) code = 'CORRUPT'; // SQLITE_CORRUPT, SQLITE_NOTADB
+    else if (primary === 14 && target) code = target.length >= 260 && process.platform === 'win32' ? 'ENAMETOOLONG' : !fs.existsSync(dirname(target)) ? 'ENOENT' : 'EBUSY'; // SQLITE_CANTOPEN
+    else if (primary === 5 || primary === 6 || primary === 8) code = 'EBUSY'; // SQLITE_BUSY, SQLITE_LOCKED, SQLITE_READONLY
+    else if (primary === 13) code = 'ENOSPC'; // SQLITE_FULL
+  }
+  if (code === 'EPERM' || code === 'EACCES') code = 'EBUSY';
   return new Error(`bc:copyFailed|${code}|${e instanceof Error ? e.message : String(e)}`);
 }
 const remove = (f: string) => { try { fs.rmSync(f, { force: true }); } catch (e) { console.error(e); } };
 
-/** A consistent copy of the open base at `target`: written to `${target}.bc-tmp`, checked, then renamed over `target`
+/** A consistent copy of the open base at `target`: written to a temporary file beside it (tempBeside), checked, then renamed over `target`
  *  (an existing target is replaced only then). The temporary file is removed on any failure. */
 export function vacuumInto(db: DatabaseSync, target: string, deps: CopyDeps = {}): void {
-  const rename = deps.rename ?? fs.renameSync;
+  const rename = deps.rename ?? ((from: string, to: string) => replaceFile(from, to));
   const check = deps.check ?? integrityProblems;
-  const tmp = `${target}.bc-tmp`;
+  const problem = exportTargetProblem(target);
+  if (problem) throw new Error(problem);
+  const tmp = tempBeside(target); // a name no file of the user's can have (VACUUM INTO refuses an existing file)
   try {
-    fs.rmSync(tmp, { force: true }); // left by a crash: VACUUM INTO refuses an existing file
-    db.setAuthorizer(null); // A3's authorizer (which denies VACUUM) acts only inside authorizedPrepare: never here
+    clearAuthorizer(db); // A3's authorizer (which denies VACUUM) acts only inside authorizedPrepare: never here
     db.prepare('VACUUM INTO ?').run(tmp);
     const copy = new DatabaseSync(tmp, { readOnly: true });
     let problems: string[];
@@ -49,7 +65,22 @@ export function vacuumInto(db: DatabaseSync, target: string, deps: CopyDeps = {}
     rename(tmp, target);
   } catch (e) {
     remove(tmp);
-    throw typed(e);
+    throw typed(e, target);
+  }
+}
+
+/**
+ * As Access, a compaction sets every AutoNumber to continue from the largest number of its table (the numbers of deleted last
+ * records are given again); never below one that exists. SQLite keeps a table's last number in sqlite_sequence (AUTOINCREMENT).
+ */
+export function resetAutoNumbers(db: DatabaseSync): void {
+  const names = (db.prepare('SELECT name FROM sqlite_sequence').all() as { name: string }[]).map((r) => r.name);
+  for (const name of names) {
+    const q = `"${name.replace(/"/g, '""')}"`;
+    try {
+      const max = (db.prepare(`SELECT coalesce(max(rowid), 0) AS m FROM ${q}`).get() as { m: number }).m;
+      db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ? AND seq > ?').run(max, name, max);
+    } catch { /* a table that no longer exists, or cannot be read: left as it is */ }
   }
 }
 
@@ -63,7 +94,7 @@ export function vacuumInto(db: DatabaseSync, target: string, deps: CopyDeps = {}
 export async function compactBase(
   s: { db(): DatabaseSync; path: string; reopen(): void; close(): void; beforeCopy?(): void }, deps: CopyDeps & { now?: Date } = {},
 ): Promise<CompactResult> {
-  const rename = deps.rename ?? fs.renameSync;
+  const rename = deps.rename ?? ((from: string, to: string) => replaceFile(from, to));
   const problems = (deps.check ?? integrityProblems)(s.db());
   let sizeBefore: number;
   let backupPath: string;

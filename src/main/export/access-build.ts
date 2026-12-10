@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AccessExportReport, ExportReportLine } from '../../shared/access-write/model';
 import { hasAccess, runAccessExport } from '../import/access-export';
 import { buildExportPlan, type PlanOptions } from './access-plan';
+import { exportTargetProblem, tempBeside } from '../exchange/atomic-file';
 
 export const BUILD_SCRIPT_NAME = 'Build-Accdb.ps1';
 const README = `This folder is a BaseCraft export of a database, to finish into a Microsoft Access .accdb file.
@@ -35,7 +36,7 @@ export function writeExportFolder(db: DatabaseSync, folder: string, source: stri
 const OBJECT_OF: Partial<Record<string, string[]>> = {
   tableNotExported: ['tableExported'], relationNotExported: ['relationExported'], queryNotExported: ['queryExported', 'queryPassThrough'],
   linkNotExported: ['linkExported', 'linkNoPassword', 'linkApproximated'],
-  formNotExported: ['formExported'], reportNotExported: ['reportExported'], macroNotExported: ['macroExported'], moduleNotExported: ['moduleExported'],
+  dataMacrosNotExported: ['dataMacrosExported'], formNotExported: ['formExported'], reportNotExported: ['reportExported'], macroNotExported: ['macroExported'], moduleNotExported: ['moduleExported'],
 };
 /** The plan's lines, with those the build's lines contradict (a table or query Access refused) replaced by the build's own. */
 export function mergeReports(plan: ExportReportLine[], build: ExportReportLine[]): ExportReportLine[] {
@@ -58,6 +59,8 @@ export async function exportToAccdb(d: {
   /** Tests: never run Access (write the folder only) / run the build with this instead of PowerShell. */
   folderOnly?: boolean; command?: { file: string; args: string[] }
 }): Promise<ExportOutcome> {
+  const problem = exportTargetProblem(d.target);
+  if (problem) throw new Error(problem);
   const access = d.command !== undefined || (!d.folderOnly && hasAccess());
   const base = (kind: 'accdb' | 'folder', path: string, lines: ExportReportLine[]): ExportOutcome => ({ ok: true, kind, path, report: { source: d.source, target: basename(path), lines } });
   if (!access) {
@@ -85,7 +88,7 @@ export async function exportToAccdb(d: {
     if (!r.ok) return { ok: false, reason: r.reason === 'noAccess' ? 'noAccess' : r.reason === 'timeout' ? 'timeout' : 'failed' };
     let lines: ExportReportLine[] = [];
     try { lines = JSON.parse(fs.readFileSync(join(folder, 'build-report.json'), 'utf8')) as ExportReportLine[]; } catch { /* no report: the script ended before writing it */ }
-    const staged = `${d.target}.${process.pid}.tmp`;
+    const staged = tempBeside(d.target); // a name no file of the user's can have
     try { fs.copyFileSync(built, staged); fs.renameSync(staged, d.target); } catch { fs.rmSync(staged, { force: true }); return { ok: false, reason: 'failed' }; }
     return base('accdb', d.target, mergeReports(report, lines));
   } finally { fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }

@@ -28,6 +28,16 @@ describe('table copy modes and append', () => {
     expect(await count('C3')).toBe(1);
   });
 
+  it('the data macros go with the copy, with or without the rows, and do not run for them (measured in Access)', async () => {
+    await save(t('Clients', [f('Nom', 'shortText')]));
+    s.saveDataMacros('Clients', { events: { afterInsert: { formatVersion: '1.0', items: [{ k: 'action', action: 'LogEvent', args: { Description: '"x"' } }] } } });
+    await s.insert('Clients', { Nom: 'A' });
+    expect(s.copyTable('Clients', 'C2')).toEqual({ ok: true });
+    expect(s.copyTable('Clients', 'C3', 'structure')).toEqual({ ok: true });
+    for (const n of ['C2', 'C3']) expect(s.dataMacros(n)).toEqual(s.dataMacros('Clients'));   // the text as it is (Access: the table names in it are not rewritten, measured)
+    expect(await count('C2')).toBe(1);
+  });
+
   it('append maps by name, renumbers AutoNumber and counts refusals', async () => {
     await save(t('Src', [f('Nom', 'shortText'), f('Montant', 'currency'), f('Jour', 'dateTime'), f('Ok', 'yesNo')]));
     await save(t('Dst', [f('N', 'autoNumber'), f('nom', 'shortText'), f('Montant', 'currency', { validationRule: '>0' }), f('Extra', 'shortText'), f('Jour', 'dateTime'), f('Ok', 'yesNo')]));
@@ -49,5 +59,27 @@ describe('table copy modes and append', () => {
     db.prepare('INSERT INTO "Src" ("Nb") VALUES (?)').run(9007199254740993n);
     await expect(s.appendTable('Src', 'Dst')).rejects.toMatchObject({ code: 'ERR_OUT_OF_RANGE' });
     expect(await count('Dst')).toBe(0); // read before any insert: nothing appended, never a rounded copy
+  });
+
+  it('AutoNumber of a copy: with data it goes on from its own largest number, structure only starts at 1, never a number that exists (table-design-10)', async () => {
+    await save(t('Orig', [f('N', 'autoNumber'), f('x', 'shortText')]));
+    for (const x of ['a', 'b', 'c', 'd']) await s.insert('Orig', { x });
+    await s.delete('Orig', [3, 4]); // the counter of Orig stays at 4
+    expect(s.copyTable('Orig', 'CopyData')).toEqual({ ok: true });
+    expect(s.copyTable('Orig', 'CopyStruct', 'structure')).toEqual({ ok: true });
+    expect((await s.insert('CopyData', { x: 'n' })) as { rowid: number }).toMatchObject({ rowid: 3 }); // its own maximum (2) + 1
+    expect((await s.insert('CopyStruct', { x: 'n' })) as { rowid: number }).toMatchObject({ rowid: 1 });
+    expect((await s.insert('Orig', { x: 'n' })) as { rowid: number }).toMatchObject({ rowid: 5 }); // the original never reuses a number before a compaction
+  });
+
+  it('Compact and Repair gives the numbers of deleted last records again: the next is the largest + 1', async () => {
+    await save(t('Orig', [f('N', 'autoNumber'), f('x', 'shortText')]));
+    for (const x of ['a', 'b', 'c', 'd']) await s.insert('Orig', { x });
+    await s.delete('Orig', [3, 4]);
+    expect(((await s.compact()) as { ok: boolean }).ok).toBe(true);
+    expect((await s.insert('Orig', { x: 'n' })) as { rowid: number }).toMatchObject({ rowid: 3 });
+    await s.delete('Orig', [1]); // a hole before the largest: never filled
+    expect(((await s.compact()) as { ok: boolean }).ok).toBe(true);
+    expect((await s.insert('Orig', { x: 'm' })) as { rowid: number }).toMatchObject({ rowid: 4 });
   });
 });

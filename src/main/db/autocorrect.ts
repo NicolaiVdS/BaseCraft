@@ -7,7 +7,7 @@ import { defaultProps, sameName, type FieldType } from '../../shared/field-types
 import type { LocaleInfo } from '../../shared/locale-format';
 import { getObject } from './objects';
 import { inTransaction } from './tx';
-import { createTable, dataDesign, listTables, NameExistsError, setFieldLookup } from './schema';
+import { createTable, dataDesign, listTables, NameExistsError, setDataMacros, setFieldLookup } from './schema';
 import { saveStartupOptions, startupOptions } from './startup';
 import { insertRow } from './write-layer';
 
@@ -22,6 +22,7 @@ export async function applyAutoCorrect(db: DatabaseSync, plan: AutoCorrectPlan, 
     if (Number(upd.run(JSON.stringify(o.definition), now, o.kind, o.name).changes) !== 1) throw new Error(`unknown object: ${o.kind} ${o.name}`);
   }
   for (const l of plan.lookups) setFieldLookup(db, l.table, l.field, l.lookup);
+  for (const m of plan.dataMacros ?? []) setDataMacros(db, m.table, m.macros);
   if (plan.startupForm !== undefined) saveStartupOptions(db, { ...startupOptions(db), startupForm: plan.startupForm });
   return log && plan.entries.length ? writeLog(db, plan, log, info) : {};
 }
@@ -43,7 +44,7 @@ async function writeLog(db: DatabaseSync, plan: AutoCorrectPlan, log: LogLabels,
   for (const e of plan.entries) {
     const kind = (log.kinds as Record<string, string>)[e.kind] ?? e.kind;
     const values = [kind, e.name, e.control, e.property, e.old, e.new ?? log.failed[e.reason ?? 'unreadable']];
-    const r = await insertRow(db, design, Object.fromEntries(values.map((v, i) => [names[i]!, v])), info);
+    const r = await insertRow(db, design, Object.fromEntries(values.map((v, i) => [names[i]!, v])), info, undefined, { keepSpaces: 'trim' }); // an empty text is Null here
     if (!r.ok) throw new Error(`bc:autoCorrectLog|${design.name}|${r.errors[0]?.field ?? ''}`);
   }
   return { logTable: design.name };

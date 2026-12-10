@@ -32,7 +32,8 @@ async function fits(page: Page, what: string) {
 const widest = async (page: Page, i: number) => {
   await page.getByTestId('cond-add').click();
   await page.getByTestId(`cond-op-${i}`).selectOption('greaterEqual');   // the longest operator text, with a colour set below
-  await page.getByTestId(`cond-back-${i}`).fill('#ffcc00');
+  await page.getByTestId(`cond-back-${i}`).click();
+  await page.getByTestId(`cond-picker-${i}`).getByTestId('colorpicker-more').locator('input').fill('#ffcc00');
 };
 
 test('report: Conditional Formatting works, says why it is greyed, and its dialog fits', async ({}, info) => {
@@ -45,17 +46,16 @@ test('report: Conditional Formatting works, says why it is greyed, and its dialo
     await page.getByTestId('nav-item-report-Factures par client').click({ button: 'right' });
     await page.getByTestId('nav-menu-design').click();
     await page.getByTestId('ribbon-tab-format').click();
-    // greyed: nothing selected, then two controls; the tooltip says what is needed
+    // greyed: nothing selected (the tooltip says what is needed); several text boxes take the same rules at once
     const button = page.getByTestId('cmd-conditionalFormatting');
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('title', /une seule zone de texte/);
+    await expect(button).toHaveAttribute('title', /zones de texte/);
     await cur.getByTestId('ctl-Client').click();
     await cur.getByTestId('ctl-Montant').click({ modifiers: ['Shift'] });
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('title', /une seule zone de texte/);
+    await expect(button).toBeEnabled();
     await cur.getByTestId('ctl-Montant').click();
     await expect(button).toBeEnabled();
-    await expect(button).not.toHaveAttribute('title', /une seule/);
+    await expect(button).not.toHaveAttribute('title', /zones de texte/);
 
     // empty: the dialog is not a strip
     await button.click();
@@ -67,7 +67,8 @@ test('report: Conditional Formatting works, says why it is greyed, and its dialo
     await page.getByTestId('cond-add').click();
     await page.getByTestId('cond-op-0').selectOption('greater');
     await page.getByTestId('cond-a-0').fill('0,05');
-    await page.getByTestId('cond-back-0').fill('#ffcc00');
+    await page.getByTestId('cond-back-0').click();
+    await page.getByTestId('cond-picker-0').getByTestId('colorpicker-more').locator('input').fill('#ffcc00');
     await fits(page, 'one rule');
     await page.getByTestId('cond-ok').click();
     await expect(page.getByTestId('cond-dialog')).toHaveCount(0);

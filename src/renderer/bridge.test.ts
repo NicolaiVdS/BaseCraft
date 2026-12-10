@@ -18,6 +18,13 @@ async function load() {
 beforeEach(() => { unlocked = false; unlock.mockClear(); page.mockClear(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it('a method of `app` that answers at once still does (the Spelling dialog takes the suggestions as an array)', async () => {
+  vi.resetModules();
+  vi.stubGlobal('window', { basecraft: { app: { isMisspelled: () => true, spellSuggestions: () => ['phrase'] } } });
+  const { api } = await import('./bridge') as { api: BasecraftApi };
+  expect([api.app.isMisspelled('phrse'), api.app.spellSuggestions('phrse')]).toEqual([true, ['phrase']]);
+});
+
 describe('withPassword', () => {
   it('right password: unlocks, then the call resolves on its retry', async () => {
     const { api, setPasswordPrompt } = await load();

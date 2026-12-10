@@ -52,6 +52,18 @@ it('update through the write layer, rules checked', async () => {
   expect(montants()).toEqual([9.1, 0.1, 0.2, 99.99, 0.1]);
 });
 
+it('an update reports its rows to the status bar every 500 rows, the total being the rows of the read', async () => {
+  createTable(db, t('Gros', [f('N', 'number')]));
+  db.exec('BEGIN');
+  const ins = db.prepare('INSERT INTO "Gros" ("N") VALUES (?)');
+  for (let i = 0; i < 1200; i++) ins.run(i);
+  db.exec('COMMIT');
+  const ticks: [number, number][] = [];
+  const r = await runAction(db, sqlRef('UPDATE Gros SET N = N + 1'), {}, opts0, { ...ctx, tick: async (d, n) => { ticks.push([d, n]); } });
+  expect(r).toEqual({ ok: true, count: 1200 });
+  expect(ticks).toEqual([[500, 1200], [1000, 1200]]);
+});
+
 it('masks are not enforced by action queries', async () => {
   createTable(db, t('Contacts', [f('Nom', 'shortText'), f('Tel', 'shortText', { inputMask: '00\\ 00\\ 00\\ 00\\ 00;0;_' })]));
   db.prepare('INSERT INTO "Contacts" ("Nom") VALUES (?)').run('a');
@@ -59,11 +71,11 @@ it('masks are not enforced by action queries', async () => {
   expect(rowsOf('Contacts')).toEqual([['a', '12']]);
 });
 
-it('update with a join: one write per target row, values converted as the target field stores them', async () => {
-  // Commandes 1 and 2 belong to client 1: each is written once; Le gets a date computed by the expression
+it('update with a join: one write per join row (DAO: a parent with two orders is written twice, reading its own field again), values converted as the target field stores them', async () => {
+  // Commandes 1 and 2 belong to client 1: Clients 1 is written twice (count 2), Ville read again the second time, Nom (the order's date + 1) from the last order; Le gets a date computed by the expression
   expect(await runAction(db, sqlRef('UPDATE Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client SET Clients.Ville = Clients.Ville & "!", Clients.Nom = Commandes.Le + 1 WHERE Commandes.Client = 1'), {}, opts0, ctx))
-    .toEqual({ ok: true, count: 1 });
-  expect(rowsOf('Clients')[0]).toEqual([1, '02/10/2026', 'Lyon!']);
+    .toEqual({ ok: true, count: 2 });
+  expect(rowsOf('Clients')[0]).toEqual([1, '06/10/2026', 'Lyon!!']);
 });
 
 it('delete respects referential integrity', async () => {
@@ -230,6 +242,11 @@ it('run anyway: a Required field, a primary key or an Is Not Null rule refuses t
 it('conversion counts only fields set to Null: another refusal (an AutoNumber changed) is a rule violation', async () => {
   expect(await runAction(db, sqlRef('UPDATE Clients SET [N°] = 9 WHERE [N°] = 1'), {}, opts0, ctx))
     .toMatchObject({ reason: 'rowErrors', failed: 1, byCause: { conversion: 0, key: 0, lock: 0, validation: 1 }, errors: [{ code: 'readOnly' }] });
+});
+
+it('an UPDATE setting an AutoNumber is refused even when no row matches (Access 3113)', async () => {
+  expect(await runAction(db, sqlRef('UPDATE Clients SET [N°] = 9 WHERE [N°] = 12345'), {}, opts0, ctx))
+    .toMatchObject({ ok: false, reason: 'rowErrors', errors: [{ code: 'readOnly' }] });
 });
 
 it('IIf runs only its chosen branch: 1/0 on the other rows gives no error', async () => {

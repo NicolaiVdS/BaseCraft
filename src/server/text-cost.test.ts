@@ -9,12 +9,6 @@ import { emptyWebApp } from '../shared/web-app';
 const ms = (f: () => void) => { const t = performance.now(); f(); return performance.now() - t; };
 const refused = (f: () => void) => { try { f(); return false; } catch (e) { if (e instanceof Refused) return true; throw e; } };
 
-const DOMAIN = /\bd(lookup|count|sum|avg|min|max|first|last|stdev|stdevp|var|varp)\s*\(/i;
-function refScreenText(t: string): void {
-  const bare = t.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'|#[^#]*#|\[[^\]]*\]/g, ' ');
-  if (/\b(select|insert|update|delete|union|attach|pragma)\b/i.test(bare) || DOMAIN.test(bare)) throw new Refused('x', 'bc:invalidArgument');
-}
-
 function refSanitize(html: string, keepOrigin = 'http://bc-print.invalid'): string {
   const external = (u: string) => { const v = u.replace(/[\s\u0000-\u001f]+/g, '').toLowerCase(); return /^(?:[a-z][a-z0-9+.-]*:|\/\/)/.test(v) && !v.startsWith('data:') && !v.startsWith(keepOrigin.toLowerCase() + '/'); };
   let h = html;
@@ -40,26 +34,12 @@ function rng(seed: number): () => number { // mulberry32
 }
 const soup = (r: () => number, parts: readonly string[], max: number) => Array.from({ length: Math.floor(r() * max) }, () => parts[Math.floor(r() * parts.length)]!).join('');
 
-const WHERE_PARTS = ['"', "'", '""', "''", '#', '[', ']', '(', ')', ' ', 'a', 'select', ' Select ', 'DSum(', 'dlookup (', 'union', 'x', '=', '"a"', "'b'", '#1/1/2024#', '[Nom]', '\n', '&', 'in'];
 const HTML_PARTS = ['<', '>', '"', "'", '=', ' ', '\t', '\n', '\u0000', '<!--', '-->', '<script', '</script>', '</script ', '<meta', ' http-equiv', 'url(', ')', ' src', ' href', ' onclick', ' onx=', 'javascript:', 'http://x/', '//e/', 'data:', 'a', '<img', '<a', '@import', ';', '{', 'expression(', '<svg', '<style>', '</style>', '&amp;', '&#106;', 'JAVASCRIPT', ' SRC=', '<iframe', '<form', ' on', 'bc-print.invalid/', 'http://bc-print.invalid/f.ttf'];
 
 describe('screenText', () => {
-  it('refuses and accepts exactly what the regular expressions did (generated texts)', () => {
-    const r = rng(7);
-    let nref = 0;
-    for (let i = 0; i < 150_000; i++) {
-      const t = soup(r, WHERE_PARTS, 40);
-      const want = refused(() => refScreenText(t));
-      if (want) nref++;
-      expect(refused(() => screenText(t)), JSON.stringify(t)).toBe(want);
-    }
-    expect(nref).toBeGreaterThan(5000);
-  });
-  it('and on the cases the rules were written for', () => {
-    for (const ok of ['[Age] > 3', '[Select] = 1', '"select" & [delete]', "'it''s' = [x]", '#1/2/2024# < [d]', '"a""select"', '[a', 'a]', '"unclosed select'.slice(0, 0) + '"abc', "x = 'it's"]) expect(refused(() => screenText(ok)), ok).toBe(refused(() => refScreenText(ok)));
-    for (const bad of ['(select 1)', 'DLookup("a","T")', '"a" & select', '[x] and "unclosed select', '"a"" select', '[a] union [b] x union y']) expect(refused(() => screenText(bad)), bad).toBe(refused(() => refScreenText(bad)));
-    expect(refused(() => screenText('1 union 2'))).toBe(true);
-    expect(refused(() => screenText('"1 union 2"'))).toBe(false);
+  it('accepts a plain expression and refuses a subquery, a domain function or a text that does not parse, read on the tree', () => {
+    for (const ok of ['[Age] > 3', '[Select] = 1', '"select" & [delete]', "'it''s' = [x]", '#1/2/2024# < [d]', '"a""select"', '"1 union 2"', '[a]]b] = 1']) expect(refused(() => screenText(ok)), ok).toBe(false);
+    for (const bad of ['(select 1)', 'DLookup("a","T")', 'dcount("*","T")', '[x] and "unclosed select', '1 union 2', '[a', 'a]', '[a]]"] & (SELECT 1) & ""', 'x In (Select a From b)']) expect(refused(() => screenText(bad)), bad).toBe(true);
   });
   it('a text longer than the Where Condition limit is refused before it is read; one at the limit is read in linear time', () => {
     expect(refused(() => screenText('a'.repeat(MAX_WHERE_CHARS + 1)))).toBe(true);

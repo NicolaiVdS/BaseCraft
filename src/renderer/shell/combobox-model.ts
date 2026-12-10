@@ -1,16 +1,24 @@
 // Liste modifiable (combobox ARIA) : ce que montre la liste et ce que font les touches. Module pur, testé sans DOM.
 import type { LookupData } from '../../shared/api';
+import { fold } from '../../shared/fold';
 
-export interface ComboOption { id: string; label: string }
+export interface ComboOption {
+  id: string; label: string; hint?: string /* shown beside the label in the list, never typed (an example) */
+  group?: string /* a heading shown above the first option of each run of the same group */
+  font?: string /* the label is drawn in this font (a CSS family name): the font lists */
+  byStart?: boolean /* typing finds this option by the beginning of its label, not anywhere in it */
+}
 /** filter: the typed text the list is narrowed to, or null (opened from the button or the arrows: every option). */
 export interface ComboState { open: boolean; filter: string | null; active: number }
 export const CLOSED: ComboState = { open: false, filter: null, active: -1 };
 
 const MAX_HEIGHT = 240;
-export const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+export { fold };
 
 export function visibleOptions(options: ComboOption[], filter: string | null): ComboOption[] {
-  return filter === null ? options : options.filter((o) => fold(o.label).includes(fold(filter)));
+  if (filter === null) return options;
+  const f = fold(filter);
+  return options.filter((o) => (o.byStart ? fold(o.label).startsWith(f) : fold(o.label).includes(f)));
 }
 
 /** A lookup list's options: each row's shown text (its first visible column), what filtering and AutoExpand compare. */

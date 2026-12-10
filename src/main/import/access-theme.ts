@@ -4,6 +4,7 @@
 // with no limit on the size. The bytes come from a file of unknown origin: every size is capped, any defect gives "no theme".
 import { inflateSync } from 'node:zlib';
 import type MDBReader from 'mdb-reader';
+import { noteUnread } from '../links/access-guard';
 import type { AccessTheme } from '../../shared/access-theme';
 import type { ThemeSlot } from '../../shared/design/theme';
 import { thmxTheme } from '../thmx';
@@ -43,7 +44,7 @@ export async function readAccessTheme(r: MDBReader): Promise<AccessTheme | null>
       .map((x) => x.Name).filter((n): n is string => typeof n === 'string' && FLAT.test(n)).slice(0, MAX_TABLES);
     for (const name of names) {
       let t;
-      try { t = r.getTable(name); } catch { continue; }
+      try { t = r.getTable(name); } catch (e) { noteUnread(e, name); continue; }
       if (!t.getColumns().some((c) => c.name === OWNER)) continue;
       // The types first (short), then the bytes of the rows that can be the theme: a file can hold many large shared pictures.
       // The theme's row is typed `thmx`, or not typed at all (seen in files of two real applications): the one that reads as a theme.
@@ -61,6 +62,6 @@ export async function readAccessTheme(r: MDBReader): Promise<AccessTheme | null>
       }
       return found.length === 1 ? found[0]! : null;
     }
-  } catch { /* no theme */ }
+  } catch (e) { noteUnread(e, 'MSysResources'); /* no theme */ }
   return null;
 }

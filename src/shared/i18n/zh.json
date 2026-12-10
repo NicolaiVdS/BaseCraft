@@ -27,6 +27,9 @@
       "dark": "深色"
     },
     "showList": "显示列表",
+    "fontsTheme": "主题字体",
+    "fontsBundled": "在所有计算机上显示一致",
+    "fontsSystem": "此计算机的字体",
     "showCalendar": "显示日历"
   },
   "ribbon": {
@@ -132,6 +135,7 @@
       "importText": "文本文件",
       "refresh": "刷新",
       "paste": "粘贴",
+      "pasteAppend": "粘贴追加",
       "cut": "剪切",
       "copy": "复制",
       "formatPainter": "格式刷",
@@ -188,9 +192,20 @@
       "importExcel": "Excel",
       "importXml": "XML 文件",
       "importAccess": "Access",
+      "importBaseCraft": "BaseCraft 对象",
       "importSqlServer": "SQL Server",
       "importPostgreSql": "PostgreSQL",
       "importOdbc": "ODBC 数据库",
+      "newDataSource": "新建数据源",
+      "importModeImport": "导入",
+      "importModeLink": "链接",
+      "importFromFile": "从文件",
+      "importFromDatabase": "从数据库",
+      "importFromOnline": "从联机服务",
+      "importFromOther": "从其他源",
+      "importHtml": "HTML 文档",
+      "importHtmlWhy": "尚不可用：BaseCraft 还不能读取 HTML 文档中的表格。",
+      "exportMerge": "Word 邮件合并",
       "savedImports": "已保存的导入",
       "linkedTableManager": "链接表管理器",
       "savedExports": "已保存的导出",
@@ -372,6 +387,10 @@
       "singleStep": "单步",
       "convertMacros": "将宏转换为 Python",
       "convertVba": "将 VBA 转换为 Python",
+      "moduleRun": "运行",
+      "moduleStop": "停止",
+      "moduleCompile": "编译",
+      "moduleFind": "在所有模块中查找",
       "expandActions": "展开操作",
       "collapseActions": "折叠操作",
       "expandAll": "全部展开",
@@ -415,7 +434,6 @@
     "new": "新建",
     "open": "打开",
     "saveAs": "另存为",
-    "saveRuntime": "另存为运行时文件 (.basecraftr)",
     "saveRuntimeDone": "已另存为运行时文件:{{path}}。请把此文件交给用户:他们用 BaseCraft 以运行时模式(无设计功能)打开。您自己的数据库仍保持打开。",
     "saveAsPage": {
       "fileTypes": "文件类型",
@@ -446,8 +464,36 @@
     "options": "选项",
     "recent": "最近使用",
     "noRecent": "没有最近使用的文件。请创建或打开数据库。",
+    "removeRecent": "从列表中移除",
+    "removeRecentOf": "将 {{name}} 从列表中移除",
     "optionsTitle": "选项",
-    "about": "关于"
+    "about": "关于",
+    "info": "信息",
+    "infoPage": {
+      "title": "信息",
+      "copyPath": "复制路径",
+      "copyFolder": "复制文件夹路径",
+      "copyNetwork": "复制网络路径",
+      "showInFolder": "打开文件位置",
+      "copied": "路径已复制到剪贴板。",
+      "security": "安全信息",
+      "secNone": "此数据库没有活动内容(宏、操作查询、代码): 没有需要阻止的内容。",
+      "secTrusted": "此数据库的活动内容允许运行: 该文件位于受信任的文件夹中。",
+      "secApproved": "此数据库的活动内容允许运行: 您已批准。活动内容可能包含恶意软件和其他安全风险。",
+      "secBlocked": "此数据库的活动内容已被阻止: 在您启用之前，宏、操作查询和代码不会运行。",
+      "trustSettings": "信任中心设置",
+      "compactButton": "压缩和修复数据库",
+      "compactDesc": "使用“压缩和修复”来减少并修复数据库文件的任何问题。",
+      "compactReadOnly": "不可用: 此数据库以只读方式打开。",
+      "facts": "文件属性",
+      "size": "大小",
+      "created": "创建时间",
+      "modified": "最后修改时间",
+      "readOnly": "只读",
+      "yes": "是",
+      "no": "否"
+    },
+    "viewLog": "查看应用程序日志表"
   },
   "nav": {
     "options": {
@@ -520,7 +566,6 @@
       "custom1": "自定义组 1"
     },
     "title": "导航窗格",
-    "allObjects": "所有对象",
     "search": "搜索…",
     "hide": "隐藏导航窗格 (F11)",
     "show": "显示导航窗格 (F11)",
@@ -528,6 +573,7 @@
     "noMatch": "没有匹配的对象。",
     "openHint": "双击导航窗格中的对象即可将其打开。",
     "menu": {
+      "oneOnly": "仅适用于单个对象",
       "open": "打开(&O)",
       "run": "运行(&R)",
       "design": "设计视图(&D)",
@@ -538,6 +584,19 @@
       "importText": "文本文件(&T)",
       "exportText": "文本文件(&T)",
       "exportExcel": "Excel(&E)",
+      "exportBaseCraft": "BaseCraft 数据库(&B)",
+      "exportDataverse": "Dataverse(&V)",
+      "exportSharePoint": "SharePoint 列表(&S)",
+      "exportRtf": "Word RTF 文件(&W)",
+      "exportAccess": "Access(&A)",
+      "exportXml": "XML 文件(&X)",
+      "exportOdbc": "ODBC 数据库(&O)",
+      "exportHtml": "HTML 文档(&H)",
+      "exportDbf": "dBASE 文件(&D)",
+      "exportMerge": "Word 邮件合并(&M)",
+      "exportOnline": "BaseCraft 不使用 Microsoft 的在线服务(Dataverse、SharePoint)。",
+      "exportNotYet": "此导出在 BaseCraft 中尚不可用。",
+      "exportTableOnly": "Access 仅为表和查询提供此导出。",
       "importExcel": "Excel(&E)",
       "export": "导出(&X)",
       "hide": "在此组中隐藏(&H)",
@@ -570,6 +629,8 @@
     "macros": "宏",
     "modules": "模块",
     "renameObjectTitle": "重命名对象",
+    "renameOpen": "无法重命名处于打开状态的数据库对象“{{name}}”。请先将其关闭，然后再重命名。",
+    "deleteOpen": "无法删除处于打开状态的数据库对象“{{name}}”。请先将其关闭，然后再删除。",
     "deleteObjectTitle": "删除对象",
     "deleteObjectMessage": "要删除“{{name}}”吗？此操作无法撤销。",
     "paste": {
@@ -587,6 +648,19 @@
         "append": "将数据追加到已有的表(A)"
       }
     },
+    "multi": {
+      "selected_other": "已选择 {{count}} 个对象",
+      "deleteTitle": "删除对象",
+      "deleteMessage_other": "要删除这 {{count}} 个对象吗？此操作无法撤销。\n\n{{list}}{{notes}}",
+      "andOthers_other": "以及另外 {{count}} 个对象",
+      "leftOpen": "因已打开而被跳过：{{list}}。",
+      "usedBy": "被其他对象使用：{{list}}。这些对象将无法再正常工作。",
+      "deleteReport": "已删除：{{total}} 个中的 {{done}} 个\n\n未删除：\n{{list}}",
+      "openTitle": "打开对象",
+      "openMessage_other": "要打开这 {{count}} 个对象吗？",
+      "pasteMessage_other": "将这 {{count}} 个对象粘贴为：",
+      "pasteReport": "已粘贴：{{total}} 个中的 {{done}} 个\n\n未粘贴：\n{{list}}"
+    },
     "copyTitle": "复制对象",
     "copyLabel": "副本的名称",
     "copyDefault": "{{name}} 的副本"
@@ -596,10 +670,8 @@
     "maximize": "最大化",
     "restore": "还原",
     "switch": "切换窗口",
-    "sizeToFit": "调整为窗体大小",
     "cascade": "层叠",
-    "tile": "平铺",
-    "none": "没有打开的窗口"
+    "tile": "平铺"
   },
   "tabs": {
     "close": "关闭“{{name}}”（{{kind}}）",
@@ -627,6 +699,7 @@
     }
   },
   "status": {
+    "scriptWaiting": "脚本正在保存其更改:您的更改将等待脚本结束。",
     "ready": "就绪",
     "views": "视图",
     "mode": {
@@ -638,6 +711,27 @@
 
       "state": "报表视图",
       "sql": "SQL 视图"
+    }
+  },
+  "update": {
+    "question": "有新版本的 BaseCraft 时通知您吗？",
+    "explain": "BaseCraft 每天最多一次查看 GitHub 上公开的版本列表。不会发送任何有关您或您的数据库的信息；与访问任何网页一样，GitHub 会看到您的 IP 地址。",
+    "yes": "是",
+    "no": "否",
+    "available": "BaseCraft {{version}} 现已推出。",
+    "importantWhy": "此版本包含重要修复（数据或安全）。",
+    "whatsNew": "新增功能",
+    "later": "稍后",
+    "skip": "跳过此版本",
+    "options": {
+      "title": "新版本",
+      "on": "有新版本的 BaseCraft 时通知我",
+      "last": "上次检查：{{date}}",
+      "never": "从未",
+      "checkNow": "立即检查",
+      "checking": "正在检查…",
+      "failed": "检查失败（无网络连接，或 GitHub 未响应）。",
+      "upToDate": "BaseCraft 已是最新版本。"
     }
   },
   "banner": {
@@ -679,11 +773,18 @@
       "ignore": "忽略(I)"
     },
     "error": {
+      "repairInUse": "该数据库已在另一个窗口或由其他用户（{{name}}）打开：请先在那里关闭，然后再修复。",
+      "notDatabase": "此文件不是数据库：没有可修复的内容。",
       "badLanguageFile_name": "语言文件的名称必须是语言代码，例如乌兹别克语为 uz.json。",
       "badLanguageFile_builtIn": "BaseCraft 已包含此语言。",
       "badLanguageFile_content": "此文件已损坏，或不包含 BaseCraft 可用的翻译。未添加任何内容。",
       "busy": "数据文件正被另一台工作站占用。请稍后重试。",
-      "fileDamaged": "无法正确读取数据文件。请重试；如果问题再次出现，请检查共享设置（关闭机会锁），或在单独打开该文件的工作站上运行压缩和修复。",
+      "diskFull": "磁盘已满：更改未保存。请释放一些空间后重试。",
+      "fileDamaged": "数据库文件已损坏：部分页面无法读取。请还原数据库的备份副本。如果文件位于网络共享上，也请检查该共享（已关闭机会锁）。",
+      "repairNoSpace": "可用空间不足，无法修复此数据库：大约需要 {{name}} MB，当前仅有 {{detail}} MB 可用。请释放一些空间后重试。",
+      "repairFailed": "无法修复数据库：无法可靠地读回其内容。受损文件未被更改。",
+      "runtimeSource": "这是运行时数据库 (.basecraftr)：其设计已关闭，无法复制其对象。",
+      "sameBase": "这是当前打开的数据库本身：请选择另一个。",
       "dataFileInUse": "无法修改结构：数据文件正由 {{detail}} 使用。请让他们关闭该文件，然后重试。",
       "notBasecraft": "此文件不是 BaseCraft 数据库。",
       "newerMajor": "此数据库由更新版本的 BaseCraft 创建。请更新 BaseCraft 后再打开。",
@@ -697,6 +798,11 @@
       "webRefused_sql": "网页版不执行 SQL 文本：请使用已保存的查询。",
       "webRefused_tooMany": "一次调用的行数过多（最多 1000）。",
       "cannotOpen": "无法打开此文件。",
+      "fileMissing": "找不到文件“{{name}}”。它可能已被移动、重命名或删除。请用“打开”查找，或将它从最近使用的文件列表中移除（旁边的 ✕ 按钮）。",
+      "fileInUse": "现在无法读取文件“{{name}}”：另一个窗口或程序正在使用它。请在那边关闭它，然后重试。",
+      "pathTooLong": "此文件的路径对 Windows 来说太长（最多 260 个字符，而 SQLite 还会为其自身文件多加几个字符）。请将文件移到更短、更靠近驱动器根目录的路径，然后重新打开。",
+      "fileDenied": "访问文件“{{name}}”被拒绝：您无权读取。请检查权限，或咨询管理人员。",
+      "damaged": "文件“{{name}}”已损坏或不完整（例如复制中断）：BaseCraft 无法读取。请还原备份副本，或打开数据库的较早副本。",
       "exists": "已存在同名文件。",
       "invalidArgument": "请求无效。",
       "readOnly": "数据库以只读方式打开。",
@@ -728,6 +834,37 @@
       "saveRefused": "“{{name}}”：{{detail}}",
       "saveRefused_record": "{{detail}}",
       "missingArgument": "参数“{{name}}”为必填项。",
+      "recordDeleted": "记录已被删除。",
+      "updateWithoutEdit": "未调用 AddNew 或 Edit 就调用了 Update 或 CancelUpdate:请先调用 edit() 或 add_new()。",
+      "editOpen": "有未结束的编辑:请先用 update() 或 cancel_update() 结束。",
+      "badBookmark": "书签无效:记录已不存在。",
+      "recordsetClosed": "记录集已关闭。",
+      "readOnlyType": "{{detail}} 记录集不能更改:请以动态集或表打开。",
+      "forwardOnly": "仅向前的记录集只能向前移动。",
+      "tableNeedsTable": "表类型记录集打开的是表,而不是查询。",
+      "noSource": "此记录集不是从表或查询打开的:没有可筛选、排序或克隆的源。",
+      "noIndex": "“{{detail}}”不是此表的索引。",
+      "seekNeedsIndex": "Seek 需要设置了索引的表类型记录集。",
+      "seekArgs": "Seek 需要为升序索引的前几个字段各给一个值。",
+      "badParameters": "参数是 名称: 值 的 dict。",
+      "unsupportedStatement": "此语句不能在这里运行:{{detail}}。",
+      "transactionLost": "事务已回滚(超时或工作已取消):在脚本调用 rollback() 或结束之前不再写入任何内容。",
+      "linkedNoTransaction": "此表位于链接文件或服务器中:事务无法撤销在那里的写入。",
+      "transactionDepth": "事务最多可嵌套 {{detail}} 层。",
+      "transactionOpen": "脚本结束时仍有事务未结束,已回滚。",
+      "readOnly_control": "“{{detail}}”是计算控件(其值来自表达式)或标签,不能写入。",
+      "readOnly_calculated": "“{{detail}}”是计算字段,其值来自表达式,不能写入。",
+      "readOnly_readOnly": "无法写入“{{detail}}”:窗体的记录是只读的(不允许编辑、查询不可更新,或数据库以只读方式打开)。",
+      "readOnly_autoNumber": "“{{detail}}”是自动编号字段,其值由数据库给出。",
+      "readOnly_busy": "现在无法写入“{{detail}}”:窗体正在移到另一条记录。请重试。",
+      "badArgument_choice": "参数无效({{first}})。已知的值有:{{list}}。",
+      "noTransaction": "没有开始事务就提交或回滚(请先调用 begin_trans)。",
+      "transactionTooLong": "事务已回滚:它保持打开超过 {{detail}} 秒,期间数据库文件对其他用户是锁定的。",
+      "transactionWait": "脚本的事务仍处于打开状态:您的更改等待了超过 {{detail}} 秒,但未执行。请在脚本结束后重试。",
+      "pythonRestarted": "Python 已重新启动,脚本已停止。",
+      "noRecords": "这里没有可读取的记录。",
+      "tooManyRows": "此操作的行数过多(上限为 {{detail}})。",
+      "multiNoKey": "此记录没有可跟随的键,请先保存。",
       "noSuchDocmd": "docmd.{{name}} 不存在。",
       "refusedDocmd": "docmd.{{name}} 在 Python 中不可用：请使用 {{detail}}。",
       "corruptObject": "无法读取此对象的定义。",
@@ -746,7 +883,13 @@
       "newOverOpen": "新数据库不能替换已打开的数据库。请选择其他名称或文件夹。",
       "copyCorrupt": "数据库副本未通过完整性检查，已被删除。原文件未更改。",
       "copyFailed": "复制数据库失败；原文件未更改。（{{detail}}）",
+      "copyFailed_ENOENT": "文件夹不存在。请创建该文件夹，或选择其他文件夹。原文件未被更改。",
+      "copyFailed_ENAMETOOLONG": "路径太长（Windows 中最多 260 个字符）。请选择更短的文件夹名或文件名。原文件未被更改。",
+      "copyFailed_EBUSY": "文件正被另一个窗口或程序使用，或者您无权更改。请关闭打开此数据库的其他窗口，然后重试。原文件未被更改。",
+      "copyFailed_ENOSPC": "磁盘已满。请释放空间或选择其他磁盘。原文件未被更改。",
+      "copyFailed_CORRUPT": "数据库文件已损坏：部分页面无法读取。请还原数据库的备份副本。原文件未被更改。",
       "targetInUse": "此文件正由其他用户或另一个 BaseCraft 窗口打开，无法替换。请选择其他名称。",
+      "targetInUse_copy": "该数据库已在另一个窗口或由其他用户打开：请先在那里关闭，然后重试。",
       "reopenFailed": "数据库已压缩，但无法重新打开，现已关闭。请再次打开它（压缩前已创建备份）。（{{detail}}）",
       "linkedTable": "无法更改链接表的结构。请打开包含该表的数据库进行更改。",
       "linkUnavailable_missingFile": "找不到链接表的文件：{{detail}}。请在链接表管理器中指定其新位置。",
@@ -754,13 +897,27 @@
       "linkUnavailable_needsMigration": "链接文件 {{detail}} 由早期版本的 BaseCraft 保存。请先用 BaseCraft 打开一次以升级。",
       "linkUnavailable_newerMajor": "链接文件 {{detail}} 由更新版本的 BaseCraft 创建。",
       "linkUnavailable_cannotOpen": "无法打开链接文件 {{detail}}。",
+      "linkUnavailable_fileEmpty": "文件 {{detail}} 为空(0 字节)。它可能没有完整保存: 请从副本还原。",
+      "linkUnavailable_fileNotAccess": "文件 {{detail}} 不是 Microsoft Access 数据库。",
+      "linkUnavailable_fileNewer": "文件 {{detail}} 以比此版本 BaseCraft 可读取的更新的 Access 格式保存。",
+      "linkUnavailable_fileTruncated": "文件 {{detail}} 不完整: 它比其中包含的数据库短(复制或下载被中断)。请重新复制。",
+      "linkUnavailable_fileDamaged": "文件 {{detail}} 已损坏: 其中一些页面无法读取。请用 Access 修复(压缩和修复),或还原副本。",
+      "linkUnavailable_fileProtectionHeavy": "文件 {{detail}} 在验证密码之前要求进行异常漫长的计算，BaseCraft 不会执行。请用 Access 打开它，或向发送者索取副本。",
+      "linkUnavailable_fileInUse": "文件 {{detail}} 正在使用中: Microsoft Access 或其他程序以独占方式打开了它。请在那里关闭后重试。",
+      "linkUnavailable_fileDenied": "您无权读取文件 {{detail}}。",
       "linkUnavailable_unsupportedKind": "此版本的 BaseCraft 无法打开此数据源：{{detail}}。",
       "linkUnavailable_readOnly": "链接文件 {{detail}} 正由其他用户或另一个 BaseCraft 窗口打开：其链接表保持只读。",
+      "linkUnavailable_structureChanged": "链接表“{{detail}}”的结构在其文件中已更改。请在链接表管理器中刷新该链接。",
       "linkUnavailable_self": "{{detail}} 是当前打开的数据库：数据库不能链接到自身。",
+      "invalidQuery_unknownFunction": "此查询无效：函数 {{name}} 不存在。",
       "invalidQuery_subqueryRows": "子查询返回了多条记录，而此处应为单个值。",
       "invalidQuery_tooComplex": "此查询过于复杂（表、列或嵌套层级过多）。",
       "invalidQuery_storedQuery": "无法读取查询“{{detail}}”：其 SQL 无效。",
       "invalidQuery_badCrosstab": "交叉表查询无效：应依次为 TRANSFORM、带 GROUP BY 的普通 SELECT，然后是 PIVOT。",
+      "queryBind_orderPosition": "数据库引擎无法将“{{detail}}”识别为有效的字段名或表达式。",
+      "queryBind_deleteTable": "请指定包含要删除记录的表：在 DELETE 后写 表.*。",
+      "queryBind_notUpdatableQuery": "操作必须使用可更新的查询：“{{detail}}”是汇总、DISTINCT 或 UNION 查询。",
+      "queryBind_joinExpression": "此 UPDATE 以引擎不支持的方式联接表：请把嵌套联接写成 (A INNER JOIN B) LEFT JOIN C，或调整其顺序。",
       "queryBind_unknownSource": "表或查询“{{detail}}”不存在：它可能已被重命名或删除。",
       "queryBind_ambiguousField": "名称“{{detail}}”可能指向多个字段或数据源：请指明表名，例如 [表].[字段]。",
       "queryBind_circular": "这些查询相互循环调用：{{detail}}。",
@@ -781,11 +938,27 @@
       "queryBind_tooManyColumns": "此交叉表查询将产生 {{detail}} 列：最多 255 列，其中列标题最多 254 列。请限制数据或修正列标题 (IN)。",
       "queryBind_crosstabAsSource": "交叉表查询“{{detail}}”不能作为其他查询或查阅列表的数据源。",
       "queryBind_passThroughAsSource": "传递查询“{{detail}}”不能作为其他查询或列表的数据源。请将筛选或分组写在它的 SQL 文本中。",
-      "queryBind_mixedSources": "一个查询只能涉及单个数据源：“{{detail}}”与查询中其他表不属于同一数据源。",
+      "queryBind_mixedSources": "这种查询不能把服务器表“{{detail}}”与其他数据源混用：请使用选择查询或追加查询，或把数据放在同一个数据源中。",
+      "queryBind_serverTooLarge": "混合数据源的查询会从服务器表 {{detail}} 读取过多的行。请添加一个可减少发送行数的条件。",
+      "queryBind_tooManySources": "一个查询除本数据库外最多可读取 {{detail}} 个已链接的数据源。",
+      "queryBind_multiWhere": "多值字段“{{detail}}”不能用于 WHERE 或 HAVING：请写 {{detail}}.Value 来比较它的值。",
+      "queryBind_multiOrder": "多值字段“{{detail}}”不能排序：请同时选择 {{detail}}.Value，并按 {{detail}}.Value 排序。",
+      "queryBind_multiGroup": "多值字段“{{detail}}”不能分组，也不能用于汇总：请按 {{detail}}.Value 分组。",
+      "queryBind_multiDistinct": "DISTINCT 不能用于多值字段“{{detail}}”：请改为选择 {{detail}}.Value。",
+      "queryBind_multiUnion": "多值字段“{{detail}}”不能用于 UNION 查询：请改为选择 {{detail}}.Value。",
+      "queryBind_multiInto": "多值字段“{{detail}}”不能用于 SELECT INTO 或 INSERT INTO … SELECT：请改为选择 {{detail}}.Value。",
+      "queryBind_multiExpression": "多值字段“{{detail}}”不能用于表达式：要取它的某个值，请写 {{detail}}.Value。",
+      "queryBind_multiAction": "UPDATE、DELETE 或 INSERT 查询不能指定多值字段 {{detail}}：它的值是括号中那个表的行，查询可以像修改其他表一样修改它们。",
+      "queryBind_multiStar": "源表含有多值字段“{{detail}}”时，不能使用 INSERT INTO … SELECT *：请改为列出各列。",
       "fontMissing": "无法加载嵌入字体：报表既未打印也未导出。",
       "printFailed": "打印失败。",
       "writeFailed": "无法将文件保存到此位置。",
       "invalidFilter": "无法应用此筛选条件：它无效或指定了未知字段。",
+      "invalidFileName": "无法使用此文件名：其中含有 Windows 不允许出现在名称中的字符（: < > \" | ? *），或以句点或空格结尾，或是 Windows 保留的名称（CON、PRN、AUX、NUL、COM1、LPT1 等）。",
+      "writeShare": "不能在没有对话框的情况下通过管理共享（如 C$）或本计算机的共享写入文件。请使用该文件夹的本地路径，或其他计算机的共享。",
+      "dbtExists": "备注文件“{{detail}}”已存在于此文件旁边，且不属于正在被替换的 dBASE 文件。请选择其他文件名，或先移动或重命名该文件。",
+      "tooManyColumns": "此工作表有 {{detail}} 列，而一个表最多只能包含 {{name}} 个字段。请先删除源中的部分列，然后重新导入。",
+      "tooManyFileColumns": "此文件或表有 {{detail}} 列，而导入或链接最多只能接受 {{name}} 个字段。请先删除源中的部分列，然后重试。",
       "tooManyFilters": "一个筛选器最多可应用于 20 个字段。",
       "unsupportedValue": "无法按此值筛选：它是由其他工具存储的二进制数据。",
       "notFound_unknownSource": "表或查询“{{detail}}”不存在：它可能已被重命名或删除。",
@@ -815,6 +988,9 @@
       "serverNotSupported_makeTable": "生成表查询不能在 {{detail}} 源上运行：请先在服务器上创建该表，再用追加查询填充。",
       "serverNotSupported_appendAutoNumber": "追加查询不能为服务器 ({{detail}}) 上的表提供自动编号字段的值。请从查询中移除该字段：服务器会为新记录编号。",
       "serverNotSupported_joinSave": "尚不能通过多表查询在 {{detail}} 数据源中输入数据。",
+      "serverNotSupported_updateJoin": "通过联接更新时，如果以不同的值多次到达 {{detail}} 表的同一条记录，服务器上暂不执行：这会写入错误的合计。",
+      "serverNotSupported_updateTwoFiles": "此查询同时更改两个不同数据库文件中的表；请对每个文件分别运行一个查询。",
+      "serverNotSupported_noKey": "服务器表 {{detail}} 没有主键，无法从其他数据源更新或删除其行。",
       "serverNotSupported_crosstab": "交叉表查询尚不能在 {{detail}} 数据源上运行。",
       "serverNotSupported_passThrough": "{{detail}} 数据源上不能使用传递查询。",
       "serverNotSupported_topPercent": "{{detail}} 数据源尚不支持 TOP … PERCENT。",
@@ -842,6 +1018,7 @@
     }
   },
   "designer": {
+    "sub": { "missing": "找不到“{{name}}”：没有同名的窗体、报表、表或查询。", "recursive": "“{{name}}”包含此对象：不再重复绘制。", "unreadable": "无法读取“{{name}}”。" },
     "newTableName": "表{{n}}",
     "defaultIdName": "ID",
     "grid": "表字段",
@@ -866,6 +1043,30 @@
     "mustSaveFirst": "必须先保存表“{{name}}”。是否现在保存？",
     "lossyTitle": "数据丢失",
     "lossy": "有 {{count}} 行的值将因此次设计更改而丢失或改变。是否继续？",
+    "lossyDetail": "{{summary}}\n\n{{first}}\n{{list}}",
+    "lossyFirst": "例如:",
+    "lossyItem": "{{field}},记录 {{row}}:“{{from}}” → {{to}}",
+    "lossyEmpty": "(空)",
+    "convertErrorsDone": "丢失或更改的值:{{count}}。已列在表“{{table}}”中。",
+    "textKeyTitle": "文本键",
+    "textKeyCollisions": "这些值在 Access 中是同一个键(不区分大小写、É 与 é 这样的重音、末尾空格、ß 与 ss):\n{{list}}\n在更正之前,此键按原样精确比较文本。更正后,下次保存设计或“压缩和修复”时规则会自动恢复。",
+    "keyCollision": "无法创建键:这些值在 Access 中是同一个键(不区分大小写、É 与 é 这样的重音、末尾空格、ß 与 ss):\n{{list}}\n请先更正。",
+    "convert": {
+      "table": "转换错误",
+      "error": "错误",
+      "field": "字段",
+      "row": "记录",
+      "value": "值",
+      "why": {
+        "unreadable": "类型转换失败",
+        "range": "值超出范围",
+        "rounded": "值已四舍五入",
+        "cut": "值已截断",
+        "yesNo": "值已更改为是或否",
+        "zeroLength": "不允许空字符串",
+        "format": "格式丢失"
+      }
+    },
     "required": "有 {{count}} 行在“{{field}}”中没有有效值。",
     "duplicate": "字段“{{field}}”包含重复值：无法将其设为无重复索引或主键。",
     "external": "此表是在 BaseCraft 之外创建或更改的；无法在此更改其设计。",
@@ -892,6 +1093,10 @@
     "tableErrors": "表属性：{{message}}",
     "tableProperties": "表格属性",
     "tableDescription": "描述",
+    "tableOrderBy": "排序依据",
+    "tableFilter": "筛选器",
+    "tableOrderByOnLoad": "加载时排序",
+    "tableFilterOnLoad": "加载时筛选",
     "section": {
       "formHeader": "窗体页眉",
       "detail": "主体",
@@ -972,16 +1177,31 @@
       "remove": "删除",
       "add": "新建规则",
       "invalid": "规则 {{n}}: 无法读取表达式。",
+      "incomplete": "规则 {{n}}：请填写值。",
+      "bar": {
+        "shortest": "最短条",
+        "longest": "最长条",
+        "only": "仅显示条",
+        "color": "条形颜色",
+        "limit": { "auto": "自动", "number": "数字", "percent": "百分比" }
+      },
       "noColor": "无颜色",
-"needOne": "请仅选择一个文本框或组合框以设置条件格式。",
+      "enabled": "已启用",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "multiple": "已选择多个控件：显示的规则属于 {{name}}；单击“确定”将替换所有控件的规则。",
+      "needOne": "请选择文本框或组合框来设置其条件格式。",
       "op": {
         "between": "字段值介于",
+        "notBetween": "字段值不介于",
         "equal": "字段值等于",
         "notEqual": "字段值不等于",
         "greater": "字段值大于",
         "less": "字段值小于",
         "greaterEqual": "字段值大于或等于",
         "lessEqual": "字段值小于或等于",
+        "hasFocus": "字段具有焦点",
+        "dataBar": "与其他记录比较",
         "expression": "表达式为"
       }
     },
@@ -1098,11 +1318,14 @@
     "nameDuplicate": "已有其他字段使用此名称。",
     "noFields": "表必须至少有一个字段。",
     "autoNumberMultiple": "一个表只能有一个自动编号字段。",
+    "tooManyFields": "一个表最多可以有 1,999 个字段。",
+    "tableDamaged": "无法读取其定义：文件似乎已损坏",
     "autoNumberNotPrimaryKey": "自动编号字段必须是表的唯一主键。",
     "shortTextSize": "短文本字段的大小为 1 到 255 之间的整数。",
     "decimalPrecision": "小数的精度为 1 到 28 之间的整数，其小数位数为 0 到精度之间的整数。",
     "reservedFieldName": "字段名 rowid、oid 和 _rowid_ 为保留名称。",
     "invalidExpression": "{{prop}} 表达式无效或引用了其他字段。",
+    "domainFunction": "有效性表达式、默认值或计算字段中未定义函数“{{name}}”。",
     "invalidMask": "输入掩码无效。",
     "nameTooLong": "名称最多 64 个字符。",
     "validationTextSize": "验证文本最多 255 个字符。",
@@ -1110,6 +1333,7 @@
   },
   "fieldError": {
     "invalidNumber": "这不是有效的数字。",
+    "invalidYesNo": "这不是有效的“是/否”值。",
     "outOfRange": "该值超出此字段的范围。",
     "invalidDate": "这不是有效的日期。",
     "tooLong": "文本对于此字段而言过长。",
@@ -1126,7 +1350,9 @@
     "related_unnamed": "此记录有相关记录：无法更改其键。",
     "tableRuleError": "无法计算表“{{table}}”的验证规则。",
     "tableRule": "“{{table}}”设置的验证规则“{{rule}}”禁止一个或多个值。",
-    "tableRule_short": "“{{table}}”设置的验证规则禁止一个或多个值。"
+    "tableRule_short": "“{{table}}”设置的验证规则禁止一个或多个值。",
+    "macroRunaway": "表“{{table}}”的数据宏运行时间过长，已被停止。未写入任何内容。",
+    "macroFail": {"limit":"已达到数据宏的资源限制。原因可能是数据宏递归调用了自身。请使用 Updated(<字段>) 判断记录中哪些字段已更改，以避免递归调用。","notInEvent":"此事件中无法运行该操作。","queryNotFound":"找不到名称，数据宏无法运行查询。","cannotModify":"数据宏现在无法更改此记录。"}
   },
   "datasheet": {
     "more": { "rowHeight": "行高…", "columnWidth": "字段宽度…", "rowHeightLabel": "行高(磅):", "columnWidthLabel": "列宽:", "standardHeight": "标准高度(S)", "standardWidth": "标准宽度(S)", "bestFit": "最佳匹配(B)", "hide": "隐藏字段", "unhide": "取消隐藏字段…", "freeze": "冻结字段", "unfreeze": "取消冻结所有字段", "unhideTitle": "取消隐藏列" },
@@ -1160,8 +1386,63 @@
     "spellDone": "拼写检查已完成。",
     "spellUnavailable": "界面语言没有可用的拼写词典。词典会在第一次使用时下载，需要连接到 Internet。",
     "pasteOneRow": "一次只能粘贴一行。",
+    "paste": {
+      "about_other": "您即将粘贴 {{count}} 条记录。",
+      "summary": "已粘贴的记录: {{count}}。被拒绝的记录: {{failed}}。下面的行无法粘贴。",
+      "errorsTitle": "粘贴错误",
+      "colRow": "行",
+      "colField": "字段",
+      "colReason": "原因",
+      "nothing": "粘贴的值都无法写入此处的字段。",
+      "noRecord": "此记录无法在此更改(它没有键记录)。",
+      "deleted": "该记录已被其他用户删除。",
+      "changed": "该记录已被其他用户更改。",
+      "progress": "正在粘贴… {{done}} / {{total}}",
+      "webLimit": "在浏览器中,一次最多粘贴 {{count}} 条记录(每条记录都要询问服务器)。未粘贴任何内容。",
+      "undoTitle": "撤消粘贴",
+      "undoSummary": "已还原的记录: {{count}}。保持原样的记录: {{failed}}。它们在粘贴后已被更改或删除 (第一列为记录引用):",
+      "undoRefused": "该记录拒绝旧值。",
+      "undoGone": "粘贴后已被删除。",
+      "undoEdited": "粘贴后已被更改。",
+      "ignored": "此列无法写入 (自动编号、计算、附件或多值): 粘贴的值未被使用。"
+    },
     "discardTitle": "无法保存记录",
     "saveTableLayout": "是否保存对表“{{name}}”布局的更改?",
+    "clickToAdd": "单击以添加",
+    "clickToAddLookup": "查阅和关系",
+    "clickToAddValue": "键入新字段的值（其类型将据此推断）",
+    "clickToAddPaste": "粘贴为字段",
+    "filterForm": {
+      "title": "按窗体筛选",
+      "advancedTitle": "高级筛选/排序",
+      "lookFor": "查找",
+      "or": "或",
+      "apply": "应用筛选",
+      "clearGrid": "清除网格",
+      "deleteTab": "删除选项卡",
+      "subTooMany": "子窗体“{{name}}”有超过 {{count}} 条记录匹配：请缩小其条件。",
+      "tabName": "{{source}}: 筛选{{n}}",
+      "subLink": "子窗体“{{name}}”通过多个字段链接：其条件无法筛选此窗体。",
+      "loadFromQuery": "从查询加载",
+      "closeView": "关闭",
+      "loadRefused": "查询“{{name}}”没有此网格可容纳的筛选器（汇总、联接或其他数据源）。",
+      "badGrid": "网格中的某个条件无法读取，请先更正。",
+      "noQueries": "没有可加载的此数据源的查询。",
+      "saveAsQuery": "另存为查询",
+      "field": "字段",
+      "sort": "排序",
+      "sortAsc": "升序",
+      "sortDesc": "降序",
+      "criteria": "条件",
+      "badCriterion": "无法读取“{{field}}”的条件: {{message}}",
+      "noSource": "此数据源没有可用于创建查询的名称。",
+      "menu": {
+        "byForm": "按窗体筛选",
+        "applyFilter": "应用筛选/排序",
+        "advanced": "高级筛选/排序...",
+        "saveAsQuery": "另存为查询..."
+      }
+    },
     "saveQueryLayout": "是否保存对查询“{{name}}”布局的更改?",
     "discard": "无法保存“{{name}}”中正在编辑的记录。要放弃更改吗？",
     "shapeChanged": "“{{name}}”的结构已更改：正在编辑的记录无法保存，已被放弃。",
@@ -1175,6 +1456,7 @@
       "next": "下一条记录",
       "last": "尾记录",
       "new": "新建记录",
+      "newHint": "新建",
       "current": "当前记录编号",
       "of": "/",
       "position": "第 {{current}} 条记录，共 {{count}} 条",
@@ -1312,7 +1594,9 @@
       "date": "日期和时间",
       "logic": "逻辑",
       "conversion": "转换",
-      "aggregate": "聚合"
+      "finance": "财务",
+      "aggregate": "聚合",
+      "domain": "域聚合"
     },
     "error": {
       "unexpectedToken": "表达式中有意外的项。",
@@ -1322,6 +1606,7 @@
       "badDate": "# 符号之间的日期无效。",
       "badNumber": "数字无效。",
       "unknownFunction": "未知函数。",
+      "unknownFunctionNamed": "未知函数：{{name}}",
       "pythonNotAllowed": "此处不能使用 Python 函数 {{name}}：查询、筛选器和表规则由数据引擎计算。",
       "contentDisabled": "在启用内容之前，Python 代码被阻止。",
       "pythonError": "Python 错误：{{detail}}",
@@ -1407,7 +1692,70 @@
       "StDev": "返回组内值的标准偏差（样本）。",
       "StDevP": "返回组内值的标准偏差（总体）。",
       "Var": "返回组内值的方差（样本）。",
-      "VarP": "返回组内值的方差（总体）。"
+      "VarP": "返回组内值的方差（总体）。",
+      "DLookup": "返回表或查询中第一条满足条件的记录的字段值。",
+      "DCount": "统计表或查询中满足条件的记录数。",
+      "DSum": "返回表或查询中满足条件的记录的字段值之和。",
+      "DAvg": "返回表或查询中满足条件的记录的字段值的平均值。",
+      "DMin": "返回表或查询中满足条件的记录的字段最小值。",
+      "DMax": "返回表或查询中满足条件的记录的字段最大值。",
+      "DFirst": "返回表或查询中第一条满足条件的记录的字段值。",
+      "DLast": "返回表或查询中最后一条满足条件的记录的字段值。",
+      "DStDev": "返回表或查询中满足条件的记录的字段值的标准偏差（样本）。",
+      "DStDevP": "返回表或查询中满足条件的记录的字段值的标准偏差（总体）。",
+      "DVar": "返回表或查询中满足条件的记录的字段值的方差（样本）。",
+      "DVarP": "返回表或查询中满足条件的记录的字段值的方差（总体）。",
+      "IsEmpty": "指示值是否为 Empty（未提供值）。",
+      "IsError": "指示值是否为错误值。",
+      "IsMissing": "指示是否省略了可选参数。",
+      "IsObject": "指示值是否为对象。",
+      "Switch": "返回第一个为真的条件所对应的值，若都不为真则返回 Null。",
+      "Choose": "返回选项列表中指定位置的项目，若没有则返回 Null。",
+      "InStrRev": "从末尾开始查找，返回一个文本在另一个文本中的位置。",
+      "StrReverse": "反转文本中的字符顺序。",
+      "StrConv": "将文本转换为大写、小写或每个单词首字母大写。",
+      "Chr": "返回代码（0 到 255）对应的字符。",
+      "ChrW": "返回代码对应的 Unicode 字符。",
+      "Asc": "返回文本第一个字符的代码。",
+      "AscB": "返回文本的第一个字节。",
+      "AscW": "返回文本第一个字符的 Unicode 代码。",
+      "Hex": "返回以十六进制表示的数字。",
+      "Oct": "返回以八进制表示的数字。",
+      "LenB": "返回文本占用的字节数。",
+      "Partition": "以文本（如 \" 10: 19\"）形式指出数字落在序列的哪个范围。",
+      "FormatNumber": "以固定的小数位数设置数字格式。",
+      "FormatCurrency": "将数字设置为货币金额格式。",
+      "FormatPercent": "将数字设置为百分比格式（乘以 100 并带 % 符号）。",
+      "FormatDateTime": "按区域的标准形式（常规、长日期、短日期、长时间、短时间）设置日期或时间格式。",
+      "Exp": "返回 e 的指定次幂。",
+      "Log": "返回数字的自然对数。",
+      "Sin": "返回以弧度表示的角度的正弦值。",
+      "Cos": "返回以弧度表示的角度的余弦值。",
+      "Tan": "返回以弧度表示的角度的正切值。",
+      "Atn": "返回数字的反正切值（以弧度表示）。",
+      "Rnd": "返回 0 到 1 之间的随机数。",
+      "CSng": "将值转换为单精度数。",
+      "CByte": "将值转换为字节（0 到 255）。",
+      "CVar": "将值转换为 Variant。",
+      "TypeName": "返回值的类型名称（Long、Double、String、Date、Null 等）。",
+      "RGB": "根据红、绿、蓝分量（0 到 255）返回颜色编号。",
+      "QBColor": "返回 16 种 QuickBasic 颜色（0 到 15）之一的颜色编号。",
+      "VarType": "返回表示值类型的数字（3 Long、5 Double、8 String、7 Date、1 Null 等）。",
+      "DateValue": "返回表示日期的文本的日期部分。",
+      "TimeValue": "返回表示时间的文本的时间部分。",
+      "Timer": "返回自午夜起经过的秒数。",
+      "MonthName": "返回月份（1 到 12）的名称，完整或缩写。",
+      "WeekdayName": "返回星期几的名称，完整或缩写。",
+      "Pmt": "返回固定利率下贷款或年金的付款额。",
+      "IPmt": "返回贷款或年金某期付款额中的利息部分。",
+      "PPmt": "返回贷款或年金某期付款额中的本金部分。",
+      "NPer": "返回贷款或年金的期数。",
+      "Rate": "返回贷款或年金每期的利率。",
+      "FV": "返回固定利率下年金的终值。",
+      "PV": "返回固定利率下年金的现值。",
+      "SLN": "返回资产一个期间的直线折旧额。",
+      "SYD": "返回资产某期按年数总和法计算的折旧额。",
+      "DDB": "返回资产某期按双倍余额递减法计算的折旧额。"
     },
     "args": {
       "IIf": [
@@ -1463,11 +1811,17 @@
         "起始位置",
         "字符串1",
         "字符串2"
+,
+        "比较"
       ],
       "Replace": [
         "表达式",
         "查找",
         "替换"
+,
+        "起始位置",
+        "次数",
+        "比较"
       ],
       "Space": [
         "数量"
@@ -1484,6 +1838,9 @@
       "Format": [
         "表达式",
         "格式"
+,
+        "每周第一天",
+        "每年第一周"
       ],
       "Round": [
         "数字",
@@ -1565,10 +1922,16 @@
         "间隔",
         "日期1",
         "日期2"
+,
+        "每周第一天",
+        "每年第一周"
       ],
       "DatePart": [
         "间隔",
         "日期"
+,
+        "每周第一天",
+        "每年第一周"
       ],
       "DateSerial": [
         "年",
@@ -1612,6 +1975,288 @@
       ],
       "VarP": [
         "表达式"
+      ],
+      "DLookup": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DCount": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DSum": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DAvg": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DMin": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DMax": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DFirst": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DLast": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DStDev": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DStDevP": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DVar": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "DVarP": [
+        "表达式",
+        "域",
+        "条件"
+      ],
+      "IsEmpty": [
+        "值"
+      ],
+      "IsError": [
+        "值"
+      ],
+      "IsMissing": [
+        "参数"
+      ],
+      "IsObject": [
+        "值"
+      ],
+      "Switch": [
+        "条件",
+        "值",
+        "条件",
+        "值"
+      ],
+      "Choose": [
+        "索引",
+        "选项",
+        "选项"
+      ],
+      "InStrRev": [
+        "字符串",
+        "查找",
+        "起始位置",
+        "比较"
+      ],
+      "StrReverse": [
+        "字符串"
+      ],
+      "StrConv": [
+        "字符串",
+        "转换",
+        "区域设置"
+      ],
+      "Chr": [
+        "代码"
+      ],
+      "ChrW": [
+        "代码"
+      ],
+      "Asc": [
+        "字符串"
+      ],
+      "AscB": [
+        "字符串"
+      ],
+      "AscW": [
+        "字符串"
+      ],
+      "Hex": [
+        "数字"
+      ],
+      "Oct": [
+        "数字"
+      ],
+      "LenB": [
+        "字符串"
+      ],
+      "Partition": [
+        "数字",
+        "起始位置",
+        "结束",
+        "间隔"
+      ],
+      "FormatNumber": [
+        "表达式",
+        "小数位数",
+        "前导零",
+        "括号",
+        "分组"
+      ],
+      "FormatCurrency": [
+        "表达式",
+        "小数位数",
+        "前导零",
+        "括号",
+        "分组"
+      ],
+      "FormatPercent": [
+        "表达式",
+        "小数位数",
+        "前导零",
+        "括号",
+        "分组"
+      ],
+      "FormatDateTime": [
+        "日期",
+        "格式"
+      ],
+      "Exp": [
+        "数字"
+      ],
+      "Log": [
+        "数字"
+      ],
+      "Sin": [
+        "数字"
+      ],
+      "Cos": [
+        "数字"
+      ],
+      "Tan": [
+        "数字"
+      ],
+      "Atn": [
+        "数字"
+      ],
+      "Rnd": [
+        "数字"
+      ],
+      "CSng": [
+        "表达式"
+      ],
+      "CByte": [
+        "表达式"
+      ],
+      "CVar": [
+        "表达式"
+      ],
+      "TypeName": [
+        "值"
+      ],
+      "RGB": [
+        "红",
+        "绿",
+        "蓝"
+      ],
+      "QBColor": [
+        "颜色"
+      ],
+      "VarType": [
+        "值"
+      ],
+      "DateValue": [
+        "日期"
+      ],
+      "TimeValue": [
+        "时间"
+      ],
+      "Timer": [],
+      "MonthName": [
+        "月",
+        "缩写"
+      ],
+      "WeekdayName": [
+        "星期",
+        "缩写",
+        "每周第一天"
+      ],
+      "Pmt": [
+        "利率",
+        "期数",
+        "现值",
+        "终值",
+        "类型"
+      ],
+      "IPmt": [
+        "利率",
+        "期次",
+        "期数",
+        "现值",
+        "终值",
+        "类型"
+      ],
+      "PPmt": [
+        "利率",
+        "期次",
+        "期数",
+        "现值",
+        "终值",
+        "类型"
+      ],
+      "NPer": [
+        "利率",
+        "付款额",
+        "现值",
+        "终值",
+        "类型"
+      ],
+      "Rate": [
+        "期数",
+        "付款额",
+        "现值",
+        "终值",
+        "类型",
+        "估计值"
+      ],
+      "FV": [
+        "利率",
+        "期数",
+        "付款额",
+        "现值",
+        "类型"
+      ],
+      "PV": [
+        "利率",
+        "期数",
+        "付款额",
+        "终值",
+        "类型"
+      ],
+      "SLN": [
+        "成本",
+        "残值",
+        "使用寿命"
+      ],
+      "SYD": [
+        "成本",
+        "残值",
+        "使用寿命",
+        "期间"
+      ],
+      "DDB": [
+        "成本",
+        "残值",
+        "使用寿命",
+        "期间",
+        "因子"
       ]
     }
   },
@@ -1645,8 +2290,8 @@
       "intro": "向导认为您的数据为{{format}}格式。如果不是，请选择最能描述您数据的格式。",
       "delimited": "带分隔符：用逗号或制表符等字符分隔各字段",
       "fixed": "固定宽度：字段按列对齐，字段之间以空格间隔",
-      "nameDelimited": "分隔符(D)",
-      "nameFixed": "固定宽度(X)",
+      "nameDelimited": "分隔符",
+      "nameFixed": "固定宽度",
       "encoding": "读取的编码：{{encoding}}"
     },
     "sheet": {
@@ -1715,6 +2360,8 @@
       "imported": "已向表 {{table}} 导入 {{count}} 条记录。",
       "errors": "{{count}} 个错误：详细信息在表 {{table}} 中。",
       "noErrors": "没有错误。",
+      "changed": "留空或截断的值：{{count}}。",
+      "read": "读取的行数：{{read}}，拒绝：{{refused}}。",
       "linked": "已创建链接表 {{name}}。",
       "imported_other": "已向表 {{table}} 导入 {{count}} 条记录。",
       "errors_other": "{{count}} 个错误：详细信息在表 {{table}} 中。"
@@ -1735,7 +2382,8 @@
         "auto": "自动检测",
         "utf-8": "UTF-8",
         "windows-1252": "Windows-1252（西欧语言）",
-        "utf-16le": "UTF-16 LE"
+        "utf-16le": "UTF-16 LE",
+        "utf-16be": "UTF-16 BE"
       },
       "dates": "日期、时间和数字",
       "dateOrder": "日期顺序(O)",
@@ -1759,14 +2407,14 @@
       "delete": "删除",
       "noSpecs": "此数据库中没有已保存的规格。",
       "specList": "已保存的规格",
-      "saved": "规格“{{name}}”已保存。",
       "thousandsSep": "千位分隔符"
     },
     "error": {
       "excelUnsupported": "此文件不是可读取的 Excel 工作簿（.xlsx 或 .xlsm）。",
       "xmlUnsupported": "此文件不是 BaseCraft 可读取的 XML 数据文件（根元素包含重复的记录元素，每个记录含简单的字段元素；最大 100 MB；不允许 DTD）。",
+      "excelBeyondLimits": "此工作簿包含的内容超出 Excel 自身允许的范围（单元格远超 32,767 个字符，行数远超 1,048,576 或列数远超 16,384）：无法导入。",
       "fileTooLarge": "此工作簿大于 100 MB。",
-      "linkTooLarge": "此文件超过 100 MB，无法链接。",
+      "linkTooLarge": "此文件超过 100 MB，无法链接。您可以将其导入到表中。",
       "noFile": "请指定要导入的文件。",
       "fileNotFound": "找不到该文件或无法读取。",
       "noTable": "请选择接收记录的表。",
@@ -1792,6 +2440,8 @@
     "filterAll": "所有文件",
     "log": {
       "unclosed": "文本识别符未闭合：该行已将识别符作为文本读取",
+      "emptied": "该值已留空。",
+      "nullToNo": "空值已存为“否”（是/否字段不能包含 Null）：{{count}}。",
       "truncated": "字段被截断"
     }
   },
@@ -1858,6 +2508,15 @@
     "CanShrink": "可以缩小",
     "KeepTogether": "同页",
     "RepeatSection": "重复节",
+    "RunningSum": "累计求和",
+    "HideDuplicates": "隐藏重复内容",
+    "PageHeader": "页面页眉",
+    "PageFooter": "页面页脚",
+    "NewRowOrCol": "新行或新列",
+    "GrpKeepTogether": "组保持在一起",
+    "Filter": "筛选",
+    "FilterOnLoad": "加载时筛选",
+    "OrderByOnLoad": "加载时排序",
     "ForceNewPage": "强制分页",
     "RecordSource": "记录源",
     "AllowAdditions": "允许添加",
@@ -1875,6 +2534,7 @@
     "ControlSource": "控件来源",
     "RowSourceType": "行来源类型",
     "RowSource": "行来源",
+    "InheritValueList": "继承值列表",
     "BoundColumn": "绑定列",
     "LimitToList": "限于列表",
     "DefaultValue": "默认值",
@@ -1913,7 +2573,9 @@
     "NavigationTargets": "导航目标",
     "Pages": "页(G)",
     "Name": "名称",
+    "PageIndex": "页面索引",
     "Tag": "标签",
+    "LabelName": "标签名称",
     "TabStop": "制表位",
     "TabIndex": "Tab 键索引",
     "ControlTipText": "控件提示文本",
@@ -1939,9 +2601,45 @@
     "AfterDelConfirm": "确认删除后",
     "OnNotInList": "不在列表中",
     "OnKeyDown": "键按下",
+    "MultiSelect": "多重选择",
+    "HyperlinkSubAddress": "超链接子地址",
+    "Moveable": "可移动",
+    "FitToScreen": "适应屏幕",
+    "NavigationCaption": "导航标题",
+    "DividingLines": "分隔线",
+    "SeparatorCharacters": "分隔符",
+    "TripleState": "三态",
+    "OnFilter": "筛选时",
+    "Style": "样式",
+    "MultiRow": "多行",
+    "TabFixedWidth": "选项卡固定宽度",
+    "TabFixedHeight": "选项卡固定高度",
+    "RecordsetType": "记录集类型",
+    "KeyPreview": "键预览",
+    "TimerInterval": "计时器间隔",
+    "OnTimer": "计时器触发",
+    "OnResize": "调整大小",
+    "OnUnload": "卸载",
+    "OnActivate": "激活",
+    "OnDeactivate": "停用",
+    "OnApplyFilter": "应用筛选",
+    "OnKeyUp": "键释放",
+    "OnKeyPress": "击键",
+    "OnMouseDown": "鼠标按下",
+    "OnMouseUp": "鼠标释放",
+    "OnMouseMove": "鼠标移动",
+    "OnMouseWheel": "鼠标滚轮",
+    "OnUndo": "撤消",
+    "ListRows": "列表行数",
+    "ListWidth": "列表宽度",
+    "AutoExpand": "自动扩展",
+    "AutoTab": "自动 Tab",
     "OnNoData": "无数据",
     "OnFormat": "格式化时",
     "OnPrint": "打印时",
+    "OnPage": "页时",
+    "OnRetreat": "退回时",
+    "OnError": "出错时",
     "HasTitle": "有标题",
     "ChartTitle": "图表标题",
     "HasLegend": "有图例",
@@ -1952,6 +2650,7 @@
     "AxisSecTitle": "次要数值轴标题",
     "ChartType": "图表类型",
     "ChartSource": "数据源",
+    "MultiValues": "多值（表）",
     "ChartAxis": "轴 (类别)",
     "ChartDateGroup": "日期分组",
     "ChartLegend": "图例 (系列)",
@@ -1987,6 +2686,13 @@
     "AxisSecFontColor": "次要数值轴字体颜色",
     "AxisFontSize": "数值轴字号",
     "AxisSecFontSize": "次要数值轴字号",
+    "ChartGridlines": "网格线",
+    "ChartSort": "类别排序",
+    "ChartTop": "仅前几个类别（0 = 全部）",
+    "LegendFontName": "图例字体名称",
+    "AxisXFontName": "横轴字体名称",
+    "AxisFontName": "数值轴字体名称",
+    "AxisSecFontName": "次要数值轴字体名称",
     "DoughnutHoleSize": "圆环孔大小 (%)",
     "BubbleMaxSize": "最大气泡大小 (px)",
     "WaterfallIncreaseColor": "瀑布图增加颜色",
@@ -2005,9 +2711,13 @@
     "MinMaxButtons": {"none": "无", "min": "最小化按钮", "max": "最大化按钮", "both": "两者都有"},
     "ScrollBars": {"neither": "两者均无", "horizontal": "只水平", "vertical": "只垂直", "both": "两者都有"},
     "Cycle": {"allRecords": "所有记录", "currentRecord": "当前记录", "currentPage": "当前页"},
+    "MultiSelect": {"none": "无", "simple": "简单", "extended": "扩展"},
+    "Style": {"tabs": "选项卡", "buttons": "按钮", "none": "无"},
+    "RecordsetType": {"dynaset": "动态集", "dynasetInconsistent": "动态集 (不一致的更新)", "snapshot": "快照"},
     "LegendPosition": {"top": "顶部", "bottom": "底部", "left": "左侧", "right": "右侧"},
     "ChartType": {"columnClustered": "簇状柱形图", "columnStacked": "堆积柱形图", "columnStacked100": "百分比堆积柱形图", "barClustered": "簇状条形图", "barStacked": "堆积条形图", "barStacked100": "百分比堆积条形图", "line": "折线图", "lineStacked": "堆积折线图", "lineStacked100": "百分比堆积折线图", "area": "簇状面积图", "areaStacked": "堆积面积图", "areaStacked100": "百分比堆积面积图", "pie": "饼图", "radar": "雷达图", "radarFilled": "填充雷达图", "combo": "组合图", "doughnut": "圆环图", "arc": "弧形图", "scatter": "散点图", "bubble": "气泡图", "boxWhisker": "箱形图", "funnel": "漏斗图", "pareto": "帕累托图", "waterfall": "瀑布图", "wordCloud": "词云"},
     "ChartDateGroup": {"none": "无", "year": "年", "quarter": "季度", "month": "月", "day": "日"},
+    "ChartSort": {"none": "按数据源顺序", "valueDesc": "值（从大到小）", "valueAsc": "值（从小到大）", "nameAsc": "名称（A 到 Z）", "nameDesc": "名称（Z 到 A）"},
     "ChartBackStyle": {"normal": "标准", "transparent": "透明"},
     "ChartBorderStyle": {"transparent": "透明", "solid": "实线", "dashed": "虚线", "dotted": "点线"},
     "AxisRange": {"auto": "自动", "manual": "手动"},
@@ -2062,6 +2772,33 @@
       "before": "节前",
       "after": "节后",
       "beforeAndAfter": "节前和节后"
+    },
+    "NewRowOrCol": {
+      "none": "无",
+      "before": "节前",
+      "after": "节后",
+      "beforeAndAfter": "节前和节后"
+    },
+    "RunningSum": {
+      "no": "否",
+      "overGroup": "组内",
+      "overAll": "全部"
+    },
+    "PageHeader": {
+      "allPages": "所有页",
+      "notWithReportHeader": "报表页眉除外",
+      "notWithReportFooter": "报表页脚除外",
+      "notWithBoth": "报表页眉/页脚除外"
+    },
+    "PageFooter": {
+      "allPages": "所有页",
+      "notWithReportHeader": "报表页眉除外",
+      "notWithReportFooter": "报表页脚除外",
+      "notWithBoth": "报表页眉/页脚除外"
+    },
+    "GrpKeepTogether": {
+      "perColumn": "每列",
+      "perPage": "每页"
     },
     "RowSourceType": {
       "tableQuery": "表/查询",
@@ -2164,7 +2901,7 @@
       "groupingInvalid": "按“{{detail}}”分组无效。",
       "widthExceedsPage": "报表宽于页面的可打印区域。",
       "glyphMissing": "字体中缺少字符“{{detail}}”。",
-      "fontNotPortable": "字体“{{detail}}”未嵌入：文本将以 Liberation Sans 测量和打印。",
+      "fontNotPortable": "字体“{{detail}}”不随 BaseCraft 提供：在已安装它的计算机上按原样使用，在其他计算机上由相近的内置字体代替。",
       "unsupportedControl": "此类控件不会被打印。",
       "pictureMissing": "共享图片“{{detail}}”已不在图库中：图片既不显示也不打印。",
       "subreportMissing": "找不到或无法读取子报表“{{detail}}”。",
@@ -2178,6 +2915,9 @@
     "error": "#Error",
     "name": "#Name?",
     "invalidDefinition": "此报表的定义无效：",
+    "unknownWhereField": "条件“{{where}}”指定了此报表没有的字段：{{field}}。",
+    "badWhere": "无法读取条件“{{where}}”。",
+    "failedWith": "{{message}}",
     "pdfSaved": "PDF 文件已保存。",
     "pdfFilter": "PDF 文件",
     "paper": {
@@ -2401,7 +3141,7 @@
       "readOnly": "数据库以只读方式打开。",
       "nameExists": "已有关系使用此名称。",
       "nameInvalid": "此关系名称无效。",
-      "sameTable": "关系必须联接两个不同的表。",
+      "rewrite": "将重写的值:“{{child}}”中有 {{count}} 个文本是“{{parent}}”的键的另一种写法(大小写、重音、末尾空格)。将按“{{parent}}”中的写法重写。再次单击“保存”以确认。",
       "external": "表“{{table}}”已在 BaseCraft 之外被更改；无法在此更改其关系。",
       "violations_other": "无法实施参照完整性：“{{child}}”中有 {{count}} 条记录在“{{parent}}”中没有匹配的记录。",
       "duplicate": "关系“{{relation}}”已联接这些表的这些字段。"
@@ -2446,6 +3186,7 @@
     "multiple": "多项选择",
     "section": "节",
     "kind": {
+      "page": "页",
       "label": "标签",
       "textBox": "文本框",
       "checkBox": "复选框",
@@ -2512,7 +3253,7 @@
     "saveFirstTitle": "保存窗体",
     "saveFirst": "是否保存对窗体“{{name}}”的更改？",
     "saveLayout": "是否保存对窗体“{{name}}”布局的更改?",
-    "mustSaveFirst": "必须先保存窗体“{{name}}”。是否现在保存？",
+    "saveViewDesign": "是否保存对窗体“{{name}}”设计的更改?",
     "sourceError": "记录源“{{name}}”：{{message}}",
     "tabOrder": {
       "up": "上移",
@@ -2526,6 +3267,7 @@
       "pageMenu": "选项卡页"
     },
     "headerFooterConfirm": "要删除窗体页眉和页脚吗？其中包含的控件也将被删除。",
+    "pageEdit": {"insert": "插入页", "delete": "删除页", "moveLeft": "向左移动页", "moveRight": "向右移动页", "rename": "重命名页", "renameLabel": "页的标题：", "deleteConfirm": "是否删除此页及其上的控件？"},
     "calc": {
       "error": "#Error",
       "name": "#Name?"
@@ -2534,11 +3276,15 @@
     "message": "窗体消息",
     "controlValidation": "该值不满足此控件的验证规则。",
     "invalidDefinition": "无法读取此窗体的定义：无法打开该窗体。",
+    "sourceMissing": "此窗体中指定的记录源“{{name}}”不存在：表或查询已被删除或重命名。请在设计视图中打开窗体，并选择其他记录源。",
     "closeDiscard": "无法保存“{{name}}”中的当前记录。仍要关闭吗？输入的内容将丢失。",
     "closeUnsaved": "此时无法保存该记录。是否仍要关闭（您的更改将丢失）？",
     "list": {
       "truncated": "列表仅限于前 {{count}} 行。",
       "sourceError": "无法读取列表的行来源：{{message}}"
+    },
+    "multi": {
+      "left": "此值已不在列表中；取消勾选之前它仍保留在记录上。"
     },
     "subform": {
       "missing": "找不到或无法读取子窗体“{{name}}”。",
@@ -2550,6 +3296,7 @@
     },
     "autoFormSource": "窗体：选择表或查询",
     "readOnlySource": "此记录集不可更新。",
+    "savingWait": "正在保存记录：您键入的内容将等待保存完成。",
     "typeAheadDropped": "记录更改期间键入的字符已被丢弃。",
     "dropped_other": "已忽略 {{count}} 个无法读取的控件；保存后它们将消失。"
   },
@@ -2718,6 +3465,7 @@
       "badTop": "请输入“全部”、正整数或 1 到 100 的百分比（例如 25 或 5%）。",
       "outputAll": "输出所有字段",
       "distinct": "唯一值",
+      "distinctRow": "唯一的记录",
       "columnHeadings": "列标题",
       "badHeadings": "每个标题必须是一个值（数字、带引号的文本、日期）。"
     },
@@ -2740,13 +3488,71 @@
       "fields_other": "{{count}} 个字段被设为 Null",
       "inUse": "数据库引擎无法锁定表“{{table}}”，因为它正被其他人员或进程使用。请保存或撤销其中正在编辑的记录，或保存其设计，然后再次运行查询。",
       "contentDisabled": "此操作查询已被阻止：数据库的内容未启用。请单击安全栏中的“启用内容”。"
-    },
-    "run": {
-      "running": "正在运行…",
-      "stop": "停止"
     }
   },
   "exchange": {
+    "serverIntro": "结果将在一个事务中写入 PostgreSQL 或 SQL Server 服务器上的新表；如果失败，服务器上不会留下任何内容。",
+    "serverTable": "服务器上的表名",
+    "serverStart": "导出",
+    "serverExists": "表 {{name}} 已存在于服务器的 {{schema}} 中。要替换吗？它的数据以及引用它的外键都会丢失。",
+    "serverDone": "已将 {{formatted}} 条记录写入 {{server}} 上的 {{schema}}.{{table}}。",
+    "serverSkipped": "已忽略，因为服务器列无法容纳它们: {{names}}。",
+    "serverNoSchema": "服务器上不存在架构 {{schema}}。",
+    "serverNameTooLong": "服务器无法容纳这些名称(过长): {{names}}。",
+    "serverNoColumns": "没有可写入的内容：所有列都是附件或多值字段。",
+    "rtfFilter": "Word RTF 文件",
+    "dbfFilter": "dBASE 文件",
+    "mergeFilter": "Word 邮件合并数据文件(文本)",
+    "pdfTooManyRows": "此数据源的 PDF 将包含超过 {{limit}} 条记录。请先筛选，或导出为 Excel 或文本文件。",
+    "mergeHowTo": "在 Word 中打开“邮件”>“选择收件人”>“使用现有列表”，然后选择此文件: 第一行是字段名。",
+    "dbfNote": "dBASE 限制: 字段名截断为 10 个字符(A-Z、0-9、_)，文本截断为 254 个字符，日期不含时间，长文本存放在 .dbf 旁边的 .dbt 文件中。",
+    "accessExists": "文件 已存在。未导出任何内容：现有的 Access 文件绝不会被更改。请选择新的文件名。",
+    "reportRecordsOnly": "仅导出记录，不导出报表的版式。",
+    "fmtRtf": "Word RTF 文件",
+    "fmtPdf": "PDF 文档",
+    "fmtDbf": "dBASE 文件",
+    "fmtMerge": "Word 邮件合并",
+    "running": "正在将 {{object}} 导出到 {{file}}",
+    "cancel": "取消",
+    "stopped": "导出已取消。未留下不完整的文件；原有文件（如有）已保留。",
+    "stopExportsAsk": "仍有导出正在进行。现在关闭将取消导出：不会留下不完整的文件，原有文件会保留。",
+    "stopExportsStop": "取消导出并关闭",
+    "stopExportsKeep": "继续导出",
+    "progressOf": "共 {{total}} 条记录，已完成 {{done}} 条",
+    "progressDone": "{{done}} 条记录",
+    "cancelling": "正在取消…",
+    "jobs": {
+      "of": "{{done}} / {{total}}",
+      "elapsed": "已用时间：{{time}}",
+      "started": "{{label}}：已开始",
+      "percent": "{{label}}：{{percent}}%",
+      "ended": "{{label}}：已完成",
+      "accdb": "正在导出到 Access: {{object}}",
+      "import": "正在导入: {{object}}",
+      "migrate": "正在迁移到服务器",
+      "split": "正在将数据库拆分到 {{object}}",
+      "compact": "正在压缩和修复 {{object}}",
+      "repair": "正在修复 {{object}}",
+      "backup": "正在将数据库备份到 {{object}}",
+      "saveAs": "正在将副本保存为 {{object}}",
+      "copyObjects": "正在复制对象: {{object}}",
+      "actionQuery": "正在运行操作查询 {{object}}",
+      "structure": "正在更改表 {{object}} 的结构",
+      "open": "正在打开 {{object}}",
+      "refreshLinks": "正在刷新链接表: {{object}}",
+      "serve": "正在准备网络共享",
+      "print": "正在准备报表 {{object}}",
+      "query": "正在运行查询 {{object}}",
+      "read": "正在读取表 {{object}}",
+      "write": "正在 {{object}} 中保存记录"
+    },
+    "keptNote": "未留下不完整的文件；原有文件（如有）已保留。",
+    "failedAndKept": "{{message}} {{note}}",
+    "reveal": "在文件夹中显示",
+    "doneFile": "文件：{{file}}",
+    "alreadyRunning": "此对象已在导出到该文件，或另一个导出正在写入该文件。",
+    "changedByOthers": "导出期间另一位用户更改了数据库：文件中可能混有更改前后的记录。",
+    "exportAgain": "重新导出",
     "message": "{{text}}",
     "saveImportSteps": "保存导入步骤",
     "savedImportDefault": "导入 - {{name}}",
@@ -2763,6 +3569,11 @@
     "savedEmpty": "没有已保存的导出。",
     "savedRun": "运行",
     "savedDelete": "删除",
+    "savedExists": "已存在同名的已保存任务。",
+    "savedSave": "保存",
+    "savedDescription": "说明",
+    "savedName": "名称",
+    "savedEdit": "编辑",
     "fmtText": "文本文件",
     "fmtExcel": "Excel 工作簿",
     "fmtXml": "XML 文件",
@@ -2773,8 +3584,12 @@
     "noSource": "此报表没有记录源：没有可导出的内容。",
     "selectObject": "请先在导航窗格中选择表或查询。",
     "summary": "{{text}}",
-    "done_other": "已导出 {{count}} 条记录。",
+    "done_other": "已导出 {{formatted}} 条记录。",
     "warnUnmappable_other": "所选编码中缺失的 {{count}} 个字符已替换为“?”。",
+    "warnRemoved_other": "已省略 {{count}} 个 XML 无法容纳的控制字符。",
+    "warnRenamed": "为适应格式而更改的字段名：{{count}} 个。",
+    "warnTimes": "已丢弃的时间（dBASE 日期不含时间）：{{count}} 个。",
+    "warnRounded": "被舍入或留空的数字（超出字段长度）：{{count}} 个。",
     "warnAmbiguous_other": "{{count}} 个值包含分隔符或换行符但没有文本识别符：该文件可能会被错误地读回。",
     "truncated_other": "{{count}} 个文本长度超过 32,767 个字符（Excel 单元格的上限），已被截断。",
     "tooManyRows": "Excel 最多容纳 {{limit}} 行数据；此数据源行数更多。请将其导出为文本文件，或先对其筛选。",
@@ -2785,6 +3600,8 @@
       "semicolon": "分号(S)",
       "tab": "制表符(T)",
       "pipe": "竖线",
+      "protectFormulas": "保护电子表格会当作公式执行的文本（在前面加上撇号）",
+      "protectFormulasHint": "如果文件将由其他人在 Excel 中打开，请选中此项。",
       "qualifier": "文本识别符(Q)",
       "qualifierNone": "（无）",
       "header": "第一行包含字段名称(R)",
@@ -2820,11 +3637,13 @@
   "tableFields": {
     "calculatedLabel": "“{{field}}”的表达式 (计算字段；为空：存储字段)",
     "newField": "字段",
+    "renameFieldTitle": "重命名字段",
+    "renameFieldLabel": "字段名称：",
+    "renameFieldEmpty": "字段需要名称。",
     "newTable": "表",
     "designOpen": "表“{{name}}”已在设计视图中打开。请先关闭或保存它，然后再在此更改其字段。",
     "confirmDeleteTitle": "删除字段",
     "confirmDelete": "要永久删除字段“{{name}}”及其所有数据吗？",
-    "moreFields": "其他字段",
     "nameCaptionTitle": "输入字段属性",
     "name": "名称",
     "caption": "标题(N)",
@@ -2852,8 +3671,130 @@
     "title": "压缩和修复",
     "done": "数据库已压缩：{{before}} → {{after}}。备份：{{backup}}",
     "repaired": "数据库已压缩：{{before}} → {{after}}。备份：{{backup}}\n完整性检查发现的 {{count}} 个问题已修复：\n{{problems}}",
-    "corrupt": "数据库已损坏，无法修复。原文件未更改。\n发现的问题：\n{{problems}}\n备份：{{backup}}",
+    "corrupt": "数据库已损坏，无法压缩。原文件未更改。\n发现的问题：\n{{problems}}\n备份：{{backup}}\nBaseCraft 可以将仍可读取的内容保存到新数据库中，并告知丢失了什么。现在执行吗？",
     "more": "… 另有 {{count}} 项"
+  },
+  "repair": {
+    "doneRebuilt": "没有丢失任何数据，但文件的部分内容已重建（见下方列表）。新数据库：{{target}}",
+    "title": "修复数据库",
+    "offer": "数据库“{{name}}”已损坏。BaseCraft 可以将仍可读取的所有内容保存到新数据库中，并准确告知丢失了什么。损坏的文件不会被更改。要保存可读取的内容吗？",
+    "working": "正在保存可读取的内容…",
+    "errorsTable": "恢复错误",
+    "reportTitle": "恢复报告",
+    "doneComplete": "所有内容均可读取。新数据库是完整副本：{{target}}",
+    "doneLost": "无法完全修复数据库：部分数据已丢失（见下方列表）。损坏的文件未被更改。新数据库：{{target}}",
+    "colTable": "表",
+    "colSaved": "已保存的行",
+    "colLost": "丢失的行",
+    "lostUnknown": "未知（行号 {{where}}）",
+    "objects": "已保存的对象：{{objects}}。已保存的图片：{{pictures}}。",
+    "problems": "丢失或更改的内容",
+    "openNow": "现在打开新数据库吗？",
+    "entry": {
+      "sourceCheck": "受损文件的完整性检查列出了问题：在没有索引可核对的地方，从受损区域读取的行无法与该表自身的行区分。",
+      "typesMayChange": "部分表的设计已丢失：列类型是根据数据推测的，可能已发生变化。",
+      "walRecovered": "在文件旁发现预写日志，已应用到副本上。",
+      "journalIgnored": "在文件旁发现“{{detail}}”，但它不属于该文件或已损坏：已忽略，部分值可能不是最后提交的值。",
+      "journalRolledBack": "在文件旁发现未完成更改的日志：已在副本上回滚这些更改，与打开数据库时相同。",
+      "rowRejected": "表“{{name}}”：第 {{n}} 行与该表不符（{{why}}），未保存。内容：{{detail}}",
+      "tableUnreadable": "表“{{name}}”：无法读取，其中没有任何行被保存。",
+      "rowsLost": "表“{{name}}”：丢失了 {{count}} 行（行号 {{where}}）；已保存 {{saved}} 行。",
+      "rowsLostRange": "表“{{name}}”：丢失了一些行，数量未知（行号 {{where}}）；已保存 {{saved}} 行。",
+      "rowsRefused": "表“{{name}}”：有 {{count}} 行已读取，但被表的规则拒绝。",
+      "rowsSuspect": "表“{{name}}”：有 {{count}} 行保存时带有看起来已损坏的值（行号 {{where}}）。",
+      "objectLost": "{{kind}}“{{name}}”无法读取，未被保存。",
+      "objectsLost": "“{{kind}}”类的一些对象无法读取，其名称已丢失。",
+      "headerRebuilt": "文件头已损坏，已重建。",
+      "schemaScanned": "无法读取表的列表，已通过扫描文件重建。",
+      "tableFromDesign": "表“{{name}}”：其定义已丢失，已根据 BaseCraft 保存的设计重新生成。",
+      "tableNotLocated": "表“{{name}}”：在文件中找不到它的行，这些行已丢失。",
+      "indexNotRebuilt": "表“{{name}}”：无法重新生成一个索引（{{detail}}）。",
+      "orphans": "表“{{name}}”：有 {{n}} 行引用了“{{detail}}”中已丢失的行。这些行已保留。",
+      "attachmentsEmptied": "表“{{name}}”：有 {{n}} 个附件单元格指向已丢失的文件，已清空。",
+      "metaLost": "数据库的属性已丢失，恢复为默认值。",
+      "designRebuilt": "有 {{n}} 条字段说明已丢失，已根据表重新生成。",
+      "relationDowngraded": "某个关系失去了参照完整性：{{detail}}"
+    },
+    "kind": {
+      "query": "查询",
+      "form": "窗体",
+      "report": "报表",
+      "macro": "宏",
+      "module": "模块",
+      "picture": "图片",
+      "attachment": "附件",
+      "table": "表",
+      "relation": "关系",
+      "link": "链接",
+      "source": "源"
+    }
+  },
+  "copyObjects": {
+    "named": "{{kind}}“{{name}}”",
+    "importTitle": "导入对象",
+    "exportTitle": "导出对象",
+    "source": "源：{{file}}",
+    "target": "目标：{{file}}",
+    "tab": {
+      "tables": "表",
+      "queries": "查询",
+      "forms": "窗体",
+      "reports": "报表",
+      "macros": "宏",
+      "modules": "模块"
+    },
+    "selectAll": "全选",
+    "deselectAll": "全部取消",
+    "options": "选项",
+    "optRelations": "关系",
+    "optTables": "表",
+    "optDefData": "定义和数据",
+    "optDefOnly": "仅定义",
+    "optQueries": "查询",
+    "optAsQueries": "作为查询",
+    "optAsTables": "作为表",
+    "optGroups": "导航窗格组",
+    "empty": "此选项卡中没有内容。",
+    "linked": "链接表“{{name}}”不提供：它指向文件，而不是此数据库的数据。",
+    "unsupported": "BaseCraft 无法复制表“{{name}}”。",
+    "upgraded": "此数据库是较旧的格式：通过升级后的副本读取，文件本身不会被更改。",
+    "needsTitle": "所需对象",
+    "needsQuestion": "所选对象使用了目标数据库没有而源数据库有的其他对象：{{list}}。是否一并复制？",
+    "resultTitle": "已复制的对象",
+    "resultSummary": "已复制的对象：{{count}}。",
+    "busy": "正在复制…",
+    "line": {
+      "renamed": "{{kind}}“{{name}}”已复制为“{{as}}”：该名称已被使用。",
+      "tableUnsupported": "表“{{name}}”无法复制。",
+      "nameInvalid": "{{kind}}“{{name}}”的名称 BaseCraft 不接受，未复制。",
+      "objectInvalid": "{{kind}}“{{name}}”无法读取，未复制。",
+      "rowsRefused": "表“{{name}}”：有 {{n}} 行被其规则拒绝，未复制。",
+      "relationCopied": "关系“{{name}}”已复制。",
+      "relationSkipped": "关系“{{name}}”未复制（{{detail}}）。",
+      "needsMissing": "{{kind}}“{{name}}”使用了目标数据库没有的{{what}}。",
+      "pictureCopied": "库中的图片“{{name}}”已复制。",
+      "pictureRenamed": "库中的图片“{{name}}”已复制为“{{as}}”：目标中已有同名的另一张图片。",
+      "pictureMissing": "{{kind}}“{{name}}”使用了源中没有的图片“{{detail}}”。",
+      "themeCarried": "{{kind}}“{{name}}”保留其数据库的主题“{{detail}}”。",
+      "groupCopied": "导航窗格组“{{name}}”已复制。",
+      "notFound": "{{kind}}“{{name}}”已不在源中。",
+      "companion": "表“{{name}}”保存多值字段的值，已与其主表一起复制。"
+    },
+    "kind": {
+      "table": "表",
+      "query": "查询",
+      "form": "窗体",
+      "report": "报表",
+      "macro": "宏",
+      "module": "模块",
+      "picture": "图片"
+    },
+    "queryNotRun": {
+      "tooLarge": "查询“{{name}}”仅部分保留为表：其行数超过一次复制可容纳的数量（一百万）。",
+      "parameters": "查询“{{name}}”未保留为表：它需要参数。",
+      "passThrough": "查询“{{name}}”未保留为表：它是传递查询，不会从这里运行。",
+      "invalid": "查询“{{name}}”未保留为表：它无法运行。"
+    }
   },
   "split": {
     "title": "数据库拆分器",
@@ -2898,6 +3839,7 @@
       "frontEndOnly": "仅由应用程序实施（不由服务器实施）",
       "rule": "{{name}}：{{what}}",
       "approximated": "在服务器上以其他类型存储",
+      "textKey": "与 Access 相同的文本键(大小写、重音、末尾空格、ß/ss 视为同一键):仅由 BaseCraft 检查;服务器按自己的方式比较",
       "approx": "{{name}}：{{type}}",
       "queries": "服务器拒绝的查询",
       "query": "{{name}}：{{error}}",
@@ -2936,6 +3878,33 @@
     "badName": "模块名必须是 Python 名称：由字母、数字和 _ 组成，不能以数字开头，也不能是 Python 保留字。",
     "syntaxError": "语法错误，第 {{line}} 行：{{message}}",
     "exportsUnavailable": "模块已保存，但无法读取其函数：Python 未启动。",
+    "findMatchCase": "区分大小写",
+    "findWholeWord": "全字匹配",
+    "findConfirm": "要替换 {{modules}} 个模块中的 {{count}} 处吗?可以一并撤销。",
+    "findUndo": "撤销全部替换",
+    "findUndone": "已撤销:已还原 {{modules}} 个模块。",
+    "findFailed": "未能保存:{{names}}。",
+    "procedures": "过程",
+    "declarations": "(声明)",
+    "runTitle": "运行过程",
+    "runPick": "要运行的过程:",
+    "runNone": "此模块没有无需参数即可运行的过程:请添加一个,或在“立即窗口”中调用函数。",
+    "runEnded": "{{name}} 已结束。",
+    "runReturned": "{{name}} 返回了 {{value}}。",
+    "variables": "变量:{{vars}}",
+    "compileTitle": "编译",
+    "compileOk": "已检查的模块:{{count}}。未发现错误。",
+    "compileErrors": "已检查的模块:{{count}}。发现的错误:",
+    "compileGo": "转到第一个错误",
+    "findTitle": "在所有模块中查找",
+    "findWhat": "查找内容",
+    "findWith": "替换为",
+    "findGo": "查找",
+    "findReplaceAll": "全部替换",
+    "findNone": "没有匹配项。",
+    "findCount": "匹配项:{{count}}。模块:{{modules}}。",
+    "findReplaced": "已替换:{{count}}。已更改的模块:{{modules}}。",
+    "findSkipped": "未更改,已在编辑器中打开:{{names}}。请保存并关闭后再次替换。",
     "convertVba": { "title": "将 VBA 转换为 Python", "confirm": "注释形式的 VBA 将被 Python 替换。可在编辑器中按 Ctrl+Z 撤消。", "confirmSaved": "注释形式的 VBA 将被 Python 替换。", "notCommented": "此模块已被编辑；只有未修改的已导入 VBA 模块才能转换。", "changed": "转换期间模块已更改：未替换任何内容。请再次运行该命令。" },
     "saveFirstTitle": "保存模块",
     "saveFirst": "是否保存对模块“{{name}}”的更改？"
@@ -2955,7 +3924,14 @@
     "nameLabel": "宏名称",
     "nameExists": "已存在同名的命名宏。",
     "deleteAsk": "删除“{{table}}”的数据宏“{{name}}”吗?",
-    "saveFailed": "无法保存数据宏:\n{{detail}}"
+    "saveFailed": "无法保存数据宏:\n{{detail}}",
+    "params": "参数…",
+    "paramsTitle": "“{{name}}”的参数",
+    "noParams": "没有参数。",
+    "paramName": "参数名称",
+    "paramDescription": "说明",
+    "paramAdd": "添加参数",
+    "paramRemove": "删除"
   },
   "macro": {
     "convert": {
@@ -3007,6 +3983,7 @@
       "EMailDatabaseObject": "通过电子邮件发送数据库对象",
       "FindRecord": "查找记录",
       "GoToControl": "转到控件",
+      "GoToPage": "转到页",
       "GoToRecord": "转到记录",
       "RefreshRecord": "刷新记录",
       "Requery": "重新查询",
@@ -3015,7 +3992,41 @@
       "SetProperty": "设置属性",
       "SetValue": "设置值",
       "ShowAllRecords": "显示所有记录",
-      "UndoRecord": "撤销记录"
+      "UndoRecord": "撤销记录",
+      "CopyObject": "复制对象",
+      "DeleteObject": "删除对象",
+      "DisplayHourglassPointer": "显示沙漏指针",
+      "Echo": "回显",
+      "FindNextRecord": "查找下一条记录",
+      "ImportExportSpreadsheet": "导入导出电子表格",
+      "LockNavigationPane": "锁定导航窗格",
+      "MaximizeWindow": "最大化窗口",
+      "MinimizeWindow": "最小化窗口",
+      "MoveAndSizeWindow": "移动并调整窗口大小",
+      "NavigateTo": "导航到",
+      "OpenModule": "打开模块",
+      "PrintObject": "打印对象",
+      "PrintOut": "打印",
+      "PrintPreview": "打印预览",
+      "RemoveFilterSort": "删除筛选排序",
+      "RenameObject": "重命名对象",
+      "RepaintObject": "重绘对象",
+      "RestoreWindow": "还原窗口",
+      "SaveObject": "保存对象",
+      "SelectObject": "选择对象",
+      "SetFilter": "设置筛选",
+      "SetOrderBy": "设置排序依据",
+      "SingleStep": "单步执行",
+      "ImportExportText": "导入导出文本",
+      "RunSavedImportExport": "运行已保存的导入导出",
+      "SetDisplayedCategories": "设置显示的类别",
+      "CancelRecordChange": "取消记录更改",
+      "EditRecord": "编辑记录",
+      "ExitForEachRecord": "退出 ForEachRecord",
+      "ForEachRecord": "对每条记录",
+      "LogEvent": "记录事件",
+      "LookUpRecord": "查找记录",
+      "SetReturnVar": "设置返回值"
     },
     "arg": {
       "Values": "值（字段 = 表达式，每行一个）",
@@ -3051,6 +4062,7 @@
       "OnlyCurrentField": "仅搜索当前字段",
       "FindFirst": "查找第一个",
       "ControlName": "控件名称",
+      "PageNumber": "页码",
       "Command": "命令(C)",
       "OutputFormat": "输出格式",
       "OutputFile": "输出文件",
@@ -3064,7 +4076,42 @@
       "Property": "属性",
       "Value": "值",
       "Item": "项",
-      "WindowMode": "窗口模式"
+      "WindowMode": "窗口模式",
+      "HourglassOn": "沙漏开启",
+      "EchoOn": "回显开启",
+      "StatusBarText": "状态栏文本",
+      "Right": "右",
+      "Down": "下",
+      "Width": "宽度",
+      "Height": "高度",
+      "OrderBy": "排序依据",
+      "InDatabaseWindow": "在导航窗格中",
+      "SourceObjectType": "源对象类型",
+      "SourceObjectName": "源对象名称",
+      "DestinationDatabase": "目标数据库",
+      "NewName": "新名称",
+      "OldName": "旧名称",
+      "ModuleName": "模块名称",
+      "ProcedureName": "过程名称",
+      "TransferType": "传输类型",
+      "SpreadsheetType": "电子表格类型",
+      "FileName": "文件名",
+      "HasFieldNames": "包含字段名",
+      "PrintRange": "打印范围",
+      "PageFrom": "起始页",
+      "PageTo": "结束页",
+      "PrintQuality": "打印质量",
+      "Copies": "份数",
+      "CollateCopies": "逐份打印",
+      "Category": "类别",
+      "Group": "组",
+      "Lock": "锁定",
+      "SpecificationName": "规范名称",
+      "SavedImportExportName": "已保存导入导出的名称",
+      "Show": "显示",
+      "Alias": "别名",
+      "Parameters": "参数（名称 = 表达式，每行一个）",
+      "Description": "说明"
     },
     "argValue": {
       "View": {
@@ -3114,7 +4161,17 @@
         "copy": "复制",
         "paste": "粘贴",
         "print": "打印",
-        "printSelection": "打印所选内容"
+        "printSelection": "打印所选内容",
+        "undo": "撤消",
+        "saveRecord": "保存记录",
+        "deleteRecord": "删除记录",
+        "removeFilterSort": "删除筛选/排序",
+        "findNext": "查找下一个",
+        "goToFirst": "转到第一条记录",
+        "goToLast": "转到最后一条记录",
+        "goToNext": "转到下一条记录",
+        "goToPrevious": "转到上一条记录",
+        "goToNew": "转到新记录"
       },
       "Record": {
         "previous": "上一条",
@@ -3162,7 +4219,19 @@
       "WindowMode": {
         "normal": "常规",
         "dialog": "对话框"
-      }
+      },
+      "HourglassOn": {"yes": "是", "no": "否"},
+      "EchoOn": {"yes": "是", "no": "否"},
+      "InDatabaseWindow": {"yes": "是", "no": "否"},
+      "HasFieldNames": {"yes": "是", "no": "否"},
+      "CollateCopies": {"yes": "是", "no": "否"},
+      "Lock": {"yes": "是", "no": "否"},
+      "TransferType": {"export": "导出", "import": "导入"},
+      "SpreadsheetType": {"excel": "Excel 工作簿 (*.xlsx)"},
+      "PrintRange": {"all": "全部", "selection": "所选内容", "pages": "页"},
+      "PrintQuality": {"high": "高", "medium": "中", "low": "低", "draft": "草稿"},
+      "SourceObjectType": {"empty": "（活动窗口）", "table": "表", "query": "查询", "form": "窗体", "report": "报表", "macro": "宏"},
+      "Show": {"yes": "是", "no": "否"}
     },
     "category": {
       "dataMacro": "数据宏操作",
@@ -3219,7 +4288,20 @@
       "folderMissing": "输出文件所在的文件夹不存在。",
       "writeFailed": "无法写入输出文件。它可能已在其他程序中打开。",
       "mailUnavailable": "无法打开任何邮件程序。PDF 位于所显示的文件夹中。",
-      "readOnly": "窗体或记录为只读。"
+      "readOnly": "窗体或记录为只读。",
+      "notFoundForm": "窗体名称“{{name}}”拼写错误，或引用了不存在的窗体。",
+      "notFoundReport": "在属性表或宏中输入的报表名称“{{name}}”拼写错误，或引用了不存在的报表。",
+      "notAvailable": "命令或操作“{{action}}”现在不可用。",
+      "noRecordForm": "不能在设计视图中使用 GoToRecord 或 SearchForRecord 操作。",
+      "repeatCount": "“重复次数”参数的值必须大于零。",
+      "unknownFilterField": "数据库引擎无法将“{{name}}”识别为有效的字段名或表达式。",
+      "expr": {"divByZero": "除以零", "overflow": "溢出", "typeMismatch": "类型不匹配", "badArgument": "无效的过程调用或参数", "unknownField": "表达式引用了不存在的字段、控件或函数。", "unknownFunction": "表达式引用了不存在的字段、控件或函数。"},
+      "objectNotOpen": "对象“{{name}}”未打开。",
+      "objectInUseDelete": "无法删除处于打开状态的数据库对象“{{name}}”。",
+      "objectInUseRename": "无法重命名处于打开状态的数据库对象“{{name}}”。",
+      "fileNotFound": "找不到文件“{{name}}”。",
+      "busy": "另一个导入或导出正在运行，请在其结束后重试。",
+      "atLeastOneValue": "必须至少为一个参数输入值。"
     },
     "findRecord": {
       "notFound": "未找到搜索项。"
@@ -3238,6 +4320,7 @@
     "saveFirstTitle": "保存宏",
     "saveFirst": "是否保存对宏“{{name}}”的更改？",
     "issues": "无法保存宏：\n{{list}}",
+    "dataProblem": {"shape":"定义无效","unknownAction":"此操作在这里不可用","badExpression":"无法读取表达式","badCondition":"无法读取条件","setFieldPlace":"SetField 只能在 CreateRecord 或 EditRecord 内（或“更改前”的顶层）使用","needsRecord":"它必须位于 LookUpRecord 或 ForEachRecord 内","needsForEach":"它必须位于 ForEachRecord 内","needsWriter":"它只能在 CreateRecord 或 EditRecord 内使用","createInForEach":"CreateRecord 不能在 ForEachRecord 内使用","noStatements":"此操作不能包含语句","noGroup":"数据宏没有组","sameParam":"两个参数同名","at":"{{what}}（位置 {{place}}）：{{reason}}","ifBlock":"如果"},
     "issue": {
       "shape": "{{path}}：定义无效",
       "tooMany": "{{path}}：项目过多（最多 10,000 个）",
@@ -3268,7 +4351,9 @@
       "title": "操作目录",
       "search": "搜索",
       "flow": "程序流程"
-    }
+    },
+    "duplicate": "复制",
+    "paste": {"tooMany": "文本包含超过 {{max}} 个块，未粘贴任何内容。", "badReference": "文本包含不是字符的字符引用，未粘贴任何内容。"}
   },
   "options": {
     "qat": {
@@ -3279,12 +4364,12 @@
       "up": "上移",
       "down": "下移",
       "reset": "重置",
+      "full": "快速访问工具栏最多容纳 30 个命令：请先删除一个，再添加其他命令。",
       "current": "工具栏上的命令"
     },
     "trust": {
       "header": "信任中心: 此计算机信任数据库活动内容的位置。",
       "locations": "受信任位置",
-      "locationsNote": "由管理员在系统文件中设置; BaseCraft 仅读取。",
       "none": "没有受信任位置。",
       "subfolders": "包含子文件夹",
       "approvalsTitle": "批准",
@@ -3479,6 +4564,13 @@
       "header": "自定义 {{product}} 中数据表的外观。",
       "gridSection": "网格线和单元格效果",
       "defaultCellEffect": "默认单元格效果",
+      "defaultFontName": "字体：",
+      "autoColor": "自动",
+      "colorsSection": "默认颜色",
+      "defFontColor": "字体颜色：",
+      "defBackColor": "背景颜色：",
+      "defAltBackColor": "交替背景颜色：",
+      "defGridColor": "网格线颜色：",
       "gridlines": "默认网格线显示方式",
       "horizontal": "水平",
       "vertical": "垂直",
@@ -3499,7 +4591,13 @@
         "800": "特粗",
         "900": "极粗"
       }
-    }
+    },
+    "refusedRange": "请输入介于 {{min}} 和 {{max}} 之间的值。",
+    "refusedNumber": "请输入数字。",
+    "refusedFolder": "请输入文件夹的完整路径，以驱动器号（C:\\…）或网络名称（\\\\服务器\\…）开头：不接受相对路径。",
+    "refusedFontName": "字体名称为 1 到 64 个字符，且不能包含以下字符：\" \\ ; { } < >。",
+    "refusedText": "此文本太长（最多 255 个字符）或包含控制字符。",
+    "refusedTemplate": "模板名称最多 64 个字符，且不能包含控制字符。"
   },
   "startup": {
     "formNotFound": "找不到显示窗体“{{name}}”。"
@@ -3553,14 +4651,18 @@
         "codeNotLoaded": "“{{object}}”: Access 未接受 VBA 代码({{reason}})。",
         "designPropertyNotCarried": "“{{object}}”: 属性 {{part}} 未带过来({{reason}})。",
         "embeddedActionNotCarried": "“{{object}}”,{{event}}: 操作 {{part}} 在 Access 中没有对应项,已作为注释保留。",
+        "multiValuesNotCarried": "“{{object}}”：控件“{{part}}”包含保存在表“{{reason}}”中的多个值；它将作为未绑定的组合框导出，不带这些值。",
         "eventMacroMissing": "“{{object}}”,{{part}}: 该事件指向的宏未导出;按原样写入。",
-        "expressionRisky": "“{{object}}”: 其表达式调用了 {{part}}。信任此文件之前请先检查:Access 只在受信任的位置运行它们。"
+        "expressionRisky": "“{{object}}”: 其表达式调用了 {{part}}。信任此文件之前请先检查:Access 只在受信任的位置运行它们。",
+        "dataMacrosExported": "已导出表“{{object}}”的数据宏。",
+        "dataMacrosNotExported": "未导出表“{{object}}”的数据宏：{{part}}（{{reason}}）。"
       },
       "reason": {
         "refused": "Access 拒绝了它",
         "name": "该名称在 Access 中不允许使用",
         "unreadable": "无法读取",
         "noCredentials": "未保存其服务器的密码",
+        "contentDisabled": "它是另一台计算机上的文件，且数据库的内容未启用",
         "basecraft": "它链接到 Access 无法读取的 BaseCraft 文件",
         "sqlite": "它链接到 Access 无法读取的 SQLite 文件",
         "textSpec": "文本文件的导入规格未保留",
@@ -3594,6 +4696,7 @@
       "ok": "导入",
       "done": "已导入的表：{{names}}。",
       "skippedInline": "未导入的列：{{names}}",
+      "counts": "{{table}}：读取 {{read}} 行，写入 {{rows}} 行，拒绝 {{refused}} 行，留空或截断的值 {{changed}} 个。",
 
       "skipped": "未导入的列（{{table}}）：{{names}}。"
     },
@@ -3602,6 +4705,7 @@
     "access": {
       "title": "从 Access 导入",
       "fileOnly": "全部内容都从文件本身读取：表及其数据、键、索引、字段规则、窗体、报表、宏和模块。以 Access 97 格式保存的文件，用这种方式得不到键、索引和字段规则：请使用 Microsoft Access（安装了 Access 的 Windows），或在这样的电脑上导入时保留（“保留导出文件夹”）的导出文件夹。",
+      "noTables": "此 Access 文件不包含可导入的表。",
       "linked": "此文件中的链接表不提供导入：{{names}}。",
       "warnSize": "此文件较大，导入可能需要一些时间。",
       "missingTables": "文件不再包含：{{names}}。未更改任何内容。",
@@ -3628,6 +4732,7 @@
       "backEndRow": "后端“{{name}}”({{n}} 个链接表)：",
       "backEndFound": "已找到",
       "backEndMissing": "未找到",
+      "backEndRemote": "位于另一台计算机上（未查找）",
       "backEndLocate": "定位…",
       "backEndLarge": "后端“{{name}}”超过 1 GB：将整体读取，导入可能需要一些时间。",
       "keepExport": "保留导出文件夹",
@@ -3652,6 +4757,9 @@
       },
       "reason": {
         "tableNotImported": "此关系中的一个表未被导入。",
+        "required": "该字段为必填，但此记录没有值。",
+        "allowZeroLength": "该字段不允许空字符串，但此记录包含空字符串。",
+        "unique": "该字段已建立无重复索引，但此值出现在多条记录中。",
         "violations": "部分记录在主表中没有对应的记录。",
         "defaultValue": "BaseCraft 无法保留此默认值。",
         "validationRule": "BaseCraft 无法保留此验证规则。",
@@ -3680,9 +4788,21 @@
         "keyAssumed": "表“{{object}}”：自动编号字段“{{part}}”被用作主键。",
         "keyNotRead": "表“{{object}}”：没有自动编号字段，已在没有主键的情况下导入。",
         "relationNotEnforced": "已创建关系“{{object}}”，但未启用参照完整性。{{reason}}",
+        "valuesRewritten": "关系“{{object}}”:{{n}} 个值已按父表中的写法重写(同一键,大小写、重音或末尾空格不同)。",
         "structureNotRead": "索引、字段规则、默认值、标题和查阅列表不会被读取。",
         "fieldSkipped": "表“{{object}}”：列“{{part}}”未导入（BaseCraft 不读取的类型）。",
         "valuesLost": "表“{{object}}”，字段“{{part}}”：{{n}} 个值放不下，已留空。",
+        "fractionsDropped": "表“{{object}}”，字段“{{part}}”：{{n}} 个值丢失了秒的小数部分（BaseCraft 只保留整秒）。",
+        "filesImported": "表“{{object}}”，字段“{{part}}”：已将 {{n}} 个文件导入为附件。",
+        "fieldToAttachment": "表“{{object}}”，字段“{{part}}”：已将 OLE 对象字段导入为附件字段（{{n}} 个文件）。",
+        "oleKept": "表“{{object}}”，字段“{{part}}”：有 {{n}} 个 OLE 对象无法转换为文件，已原样保存为 .ole 文件。",
+        "fileTooLarge": "表“{{object}}”，文件“{{part}}”未导入：{{n}} MB，超过每个文件 25 MB 的限制。",
+        "fileDamaged": "表“{{object}}”，字段“{{part}}”：{{n}} 个文件无法读取，已忽略。",
+        "fieldToTable": "表“{{object}}”，字段“{{part}}”：已将多值字段导入为表“{{reason}}”，每个值一行，并通过关系与“{{object}}”相连。",
+        "keyAdded": "表“{{object}}”没有主键：已为它添加自动编号字段“{{part}}”，以便区分其多值字段的值。",
+        "valuesWithoutKey": "表“{{object}}”，字段“{{part}}”：{{n}} 个值所属的记录键为空，无法关联到记录，未导入。",
+        "valuesLeftOut": "表“{{object}}”，字段“{{part}}”：{{n}} 个值未放入其表中（它们不适合该字段，或同一记录已包含它们）。",
+        "valuesUnattached": "表“{{object}}”，字段“{{part}}”：{{n}} 个值无法关联到任何记录（没有记录使用它们，或两条记录声明了相同的值），已忽略。",
         "tableUnsupported": "表“{{object}}”未导入。{{reason}}",
         "tableLinked": "表“{{object}}”是 Access 文件中的链接表，不会被导入。",
         "tableRelinked": "表“{{object}}”已链接到 {{part}}。",
@@ -3702,6 +4822,7 @@
         "queryImportedAs": "查询“{{part}}”已导入为“{{object}}”。",
         "queryKeptAsText": "查询“{{object}}”：已保留为 SQL 文本，无法运行：{{reason}}。",
         "querySourceMissing": "查询“{{object}}”：其来源“{{part}}”未随之导入；请检查它读取的内容。",
+        "queryUsesMulti": "查询“{{object}}”引用了多值字段“{{part}}”，该字段现已成为表“{{reason}}”：请联接该表以读取其值。查询保持原样。",
         "queryPassThrough": "查询“{{object}}”在服务器（{{part}}）上运行：已保留为 SQL 文本，需要重新选择其数据源。",
         "queryPassThroughPlain": "查询“{{object}}”在服务器上运行：已保留为 SQL 文本，需要重新选择其数据源。",
         "querySkipped": "查询“{{object}}”未导入：{{reason}}。",
@@ -3713,7 +4834,10 @@
         "designSkipped": "窗体或报表“{{object}}”未导入：{{reason}}。",
         "designPropertiesIgnored": "“{{object}}”：未带入的属性值（{{n}}）：{{part}}。",
         "designControlReplaced": "“{{object}}”：控件“{{part}}”({{reason}}) 没有对应项，以标签代替。",
+        "designMultiValues": "“{{object}}”：控件“{{part}}”现在以带复选框的组合框显示保存在表“{{reason}}”中的值。",
+        "designMultiNoKey": "“{{object}}”：控件“{{part}}”指向一个多值字段，但“{{object}}”的数据源没有给出记录的键；该控件保持原样。",
         "designPivotChart": "“{{object}}”：数据透视图视图已变为图表控件（{{part}}）。未带入：{{reason}}。",
+        "designModernChart": "“{{object}}”：新式图表已变为图表控件（{{part}}）。未带入：{{reason}}。",
         "designPivotChartNotRead": "“{{object}}”：无法读取数据透视图视图，图表未导入。",
         "pivotLost_otherType": "图表类型 {{a}}（以簇状柱形图代替）",
         "pivotLost_combined": "组合图表的其他图表类型",
@@ -3724,6 +4848,9 @@
         "pivotLost_filters": "筛选字段（图表显示所有记录）",
         "pivotLost_yearsAdded": "各年份的月和季度相加（图表按年和月分组）",
         "pivotLost_style": "图表的颜色、字体、坐标轴格式和标题",
+        "pivotLost_seriesFormat": "系列的颜色、数据标签和趋势线",
+        "pivotLost_distinct": "非重复计数（改为求和）",
+        "pivotLost_units": "坐标轴的显示单位（{{a}}）",
         "pivotLost_total": "汇总 {{a}}（改为求和）",
         "pivotLost_dataNoField": "没有源字段的数据字段",
         "pivotLost_rawPoints": "汇总值（点即记录本身）",
@@ -3772,7 +4899,17 @@
         "propertyDroppedTable": "表“{{object}}”：有一个表属性未导入。{{reason}}",
         "indexDropped": "表“{{object}}”：索引“{{part}}”未导入（它涉及未导入的列，或被 BaseCraft 拒绝）。",
         "indexDroppedTable": "表“{{object}}”：其他索引未导入（BaseCraft 不接受更多索引）。",
-        "structureNotReadTable": "表“{{object}}”：无法应用其结构。索引、字段规则、默认值、标题和查阅列表不会被读取。"
+        "structureNotReadTable": "表“{{object}}”：无法应用其结构。索引、字段规则、默认值、标题和查阅列表不会被读取。",
+        "dataMacrosImported": "表“{{object}}”：已导入数据宏（{{n}}）。",
+        "dataMacrosNotImported": "表“{{object}}”：未导入其数据宏 {{part}}（{{reason}}）。",
+        "dataMacroActionLeft": "表“{{object}}”：此处没有操作 {{part}}，已保留为注释。",
+        "propertyRelaxed": "表“{{object}}”的字段“{{part}}”: 文件中的第 {{n}} 条记录与该字段的属性相矛盾。{{reason}} 为使表保留主键、索引、规则和标题，该属性已放宽；请更正该记录，然后重新设置该属性。",
+        "currencyRounded": "表“{{object}}”的字段“{{part}}”: {{n}} 个值丢失了最后的小数位。货币字段以大约保留 15 位有效数字的数值存储。",
+        "hyperlinkKept": "表“{{object}}”的字段“{{part}}”: 超链接字段已作为长文本导入,地址已保留 (文本#地址#子地址#提示)。链接功能将在以后的版本中提供。",
+        "relationsUnread": "无法读取文件的关系，因此未创建任何关系。文件似乎已损坏。",
+        "fieldUnread": "表“{{object}}”: 无法读取字段“{{part}}”的值。文件似乎已损坏。",
+        "rowsUnread": "表“{{object}}”: 有一部分记录无法读取（已读取 {{n}} 条）。文件似乎已损坏，其余记录不在副本中。请还原备份，或用 Access 修复该文件（压缩和修复），然后重新导入。",
+        "systemUnread": "文件已损坏：其系统表 {{object}} 无法完整读取，副本中可能缺少部分查询、窗体、报表、宏、代码、主题或链接。"
       }
     }
   },
@@ -3812,7 +4949,7 @@
     "designWarning": "“{{name}}”是链接表：其结构属于源文件，无法在此处修改。仍要以只读方式打开吗？",
     "designBanner": "链接表，只读：其结构属于 {{path}}。",
     "designBannerServer": "链接到服务器的表：其结构属于 {{path}}。所做的 BaseCraft 属性更改将保存在此数据库中。",
-    "skippedNote": "未链接的列（BaseCraft 不读取的类型：附件、OLE 对象、多值字段、二进制、扩展的日期/时间）。",
+    "skippedNote": "未链接的列（BaseCraft 不读取的类型：附件、OLE 对象、多值字段、二进制）。",
     "unsupported": "不支持的表：{{reason}}",
     "password": {
       "title": "数据库密码",
@@ -3856,6 +4993,7 @@
   },
   "ltm": {
     "title": "链接表管理器",
+  "unreadable": "有 {{count}} 个值无法读取",
     "col": {
       "name": "表",
       "kind": "类型",
@@ -3925,7 +5063,7 @@
     "replace": "替换",
     "replaceAll": "全部替换(A)",
     "replaceAllWarning": "无法撤销此“全部替换”操作。是否继续？",
-    "replacedCount": "已完成 {{count}} 处替换。",
+    "replacedCount_other": "已完成 {{count}} 处替换。",
     "what": "查找内容(N)：",
     "lookIn": "查找范围(L)：",
     "lookInField": "当前字段",
@@ -4106,13 +5244,50 @@
     "roles": "角色",
     "rolesHint": "以逗号分隔的角色名称。留空：无人可用。*：任何已登录的账户。",
     "actionNote": "操作查询以其设计者的权限运行，与 Access 相同：其角色即是更改其目标的权限。",
+    "actionBeyond": "操作查询（或数据宏）会更改其目标，不受“添加 / 更改 / 删除”复选框和列列表的影响：唯一的限制是它自身的角色。",
     "formats": "导出",
     "addRequired": "添加所需内容",
+    "rights": {
+      "read": "读取",
+      "add": "添加",
+      "change": "更改",
+      "delete": "删除",
+      "columns": "可写入的列",
+      "allColumns": "所有列",
+      "forms": "权限",
+      "readOnly": "只读",
+      "asForms": "按窗体允许的设置...",
+      "proposalForm": "窗体“{{name}}”：{{rights}}。",
+      "proposalTable": "表“{{name}}”：{{add}} 可添加；{{change}} 可更改；{{delete}} 可删除。",
+      "proposalPublish": "该表尚未发布：将被发布，{{roles}} 可读取。",
+      "accept": "接受",
+      "dismiss": "忽略",
+      "whereServer": "通过此 Web 服务器，浏览器只能写入链接到 PostgreSQL 或 SQL Server 的表（以及数据库旁边的 BaseCraft 数据文件）。本地表在那里是只读的：要写入请使用“通过网络提供”。在您勾选添加、更改或删除之前，每个表都保持只读。",
+      "whereServe": "“通过网络提供”会写入已打开数据库的表（包括本地表），与您自己的窗口一样。在您勾选添加、更改或删除之前，每个表都保持只读。",
+      "someColumns_other": "{{total}} 列中的 {{count}} 列",
+      "everyone": "所有已登录的帐户",
+      "nobody": "无人",
+      "noColumn": "无列",
+      "proposalTitle": "这是已发布的窗体所使用的内容。接受将设置窗体的“添加 / 更改 / 删除”复选框，以及此处所列各表的角色和列。其他表以及谁可以读取保持不变。",
+      "proposalColumnsAdd": "新记录的列：{{columns}}。",
+      "proposalColumnsChange": "更改的列：{{columns}}。",
+      "proposalKept": "未扩大：窗体还会写入 {{columns}}，但此表的列列表拒绝它们。如需要，请自行勾选。",
+      "skippedQuery": "窗体“{{name}}”：无法通过其查询写入，或此处无法识别，因此不授予任何权限。",
+      "skippedReadOnly": "窗体“{{name}}”：宏每次都以只读方式打开它，因此不授予任何权限。",
+      "unusedTitle": "下列表具有任何已发布窗体都未使用的写入权限。接受后保持不变：",
+      "unusedRemove": "同时删除这些权限",
+      "noReader": "未授予“{{name}}”任何权限：目前无人可读取它。请先指定可读取它的角色，然后再次勾选。",
+      "localNote": "具有写入权限的本地表：{{tables}}。本地表在独立的 Web 服务器上是只读的。请将其链接到 PostgreSQL 或 SQL Server，或使用“通过网络提供”。",
+      "columnsSame": "添加和更改使用相同的列",
+      "columnsSplit": "更改使用不同的列",
+      "widerTitle": "有些表可被比需要它们的对象更多的角色读取：",
+      "widerLine": "“{{name}}”：{{roles}} 可读取；{{needed}} 需要。",
+      "narrow": "缩小到所需范围"
+    },
     "checks": "检查",
     "noIssues": "没有需要报告的内容。",
     "publish": "发布",
     "cancel": "取消",
-    "done": "已发布到网页：{{path}}。您自己的数据库保持打开并保留此列表。",
     "kind": {
       "form": "窗体",
       "report": "报表",
@@ -4139,8 +5314,14 @@
       "dataFileOutside": "“{{name}}”读取了链接到 BaseCraft 数据文件的表 {{detail}}，该文件不在数据库旁边：Web 服务器只读取所服务数据库所在文件夹或其子文件夹中的数据文件。请将数据文件放在数据库旁边。",
       "dataFile": "“{{name}}”读取了链接到 BaseCraft 数据文件的表 {{detail}}：在 Web 服务器上，数据文件必须位于所发布数据库所在的文件夹或其子文件夹中。请将其放在数据库旁边。",
       "actionRoles": "操作查询“{{name}}”可由无权直接写入“{{detail}}”的角色运行：其角色即是权限。",
+      "actionColumns": "操作查询“{{name}}”会更改“{{detail}}”，不受该表列列表的限制：查询不受它们约束。",
       "actionPassThrough": "操作查询“{{name}}”是传递查询：它按原样运行原生 SQL，因此其角色即是权限。",
-      "pythonSql": "模块“{{name}}”似乎执行了 SQL 文本，网页会拒绝。"
+      "pythonSql": "模块“{{name}}”似乎执行了 SQL 文本，网页会拒绝。",
+      "formNeedsAdd": "窗体“{{name}}”允许添加记录，但表“{{detail}}”不允许窗体的角色添加：浏览器会显示按钮，服务器会拒绝。",
+      "formNeedsEdit": "窗体“{{name}}”允许更改记录，但表“{{detail}}”不允许窗体的角色更改：浏览器会显示字段，服务器会拒绝。",
+      "formNeedsDelete": "窗体“{{name}}”允许删除记录，但表“{{detail}}”不允许窗体的角色删除：浏览器会显示按钮，服务器会拒绝。",
+      "writeBeyondRead": "一些可写入“{{name}}”的角色不能读取它：它们会被拒绝。",
+      "columnNotWritable": "窗体“{{name}}”有绑定到浏览器不可写入的列的控件（{{detail}}）：服务器会拒绝。"
     }
   },
   "dbtools": {
@@ -4218,12 +5399,12 @@
     "name": "名称：",
     "save": "保存"
   },
-  "themes": {
-    "browseLater": "即将推出。"
-  },
   "chart": {
     "noSource": "未定义数据源",
     "noData": "没有可显示的数据",
+    "sourceMissing": "找不到此图表的数据源或其某个字段：它可能已被删除或重命名。",
+    "readError": "无法读取此图表的数据。",
+    "negativeOnly": "此图表类型仅显示正值：此处所有值均为零或负数。",
     "waterfall": {"total": "合计", "increase": "增加", "decrease": "减少"},
     "pareto": {"cumulative": "累计 %"},
     "badLink": "主/子链接字段不匹配",
@@ -4236,6 +5417,9 @@
       "title": "图表设置",
       "tabData": "数据",
       "tabFormat": "格式",
+      "sortSection": "排序和限制",
+      "sortBy": "类别排序方式",
+      "top": "仅前 N 个类别（0 = 全部）",
       "noChart": "选择图表以编辑其设置。",
       "source": "数据源",
       "sourceTables": "表",
@@ -4258,7 +5442,7 @@
       "collapse": "折叠部分",
       "expand": "展开部分",
       "close": "关闭",
-      "format": {"series": "数据系列", "heading": "设置数据系列格式: {{name}}", "fullName": "全名", "seriesType": "系列类型", "seriesTypes": {"column": "柱形", "line": "折线", "area": "面积"}, "plotOn": "将系列绘制在", "primary": "主坐标轴", "secondary": "次坐标轴", "fill": "系列填充颜色", "border": "系列边框颜色", "labels": "显示数据标签", "trend": "趋势线选项", "trendName": "趋势线名称", "noValues": "请先在“数据”选项卡中选择一个值。", "legendHint": "设置了图例字段时,格式对所有系列统一生效:已禁用。", "roundHint": "对此图表类型(饼图、雷达图)无效。", "axisHint": "条形图或堆积图没有次坐标轴。", "trendHint": "条形图或堆积图没有趋势线。", "noEffect": "此图表类型不适用。", "noTrend": "此图表类型没有趋势线。", "noAxis": "此图表类型没有次坐标轴。", "waterfallColors": "瀑布图颜色", "lineOptions": "线条选项", "lineWidth": "线条粗细", "dash": "线条样式", "marker": "显示标记", "gap": "缺失值", "trendKinds": {"none": "无", "linear": "线性", "exponential": "指数", "logarithmic": "对数", "polynomial": "多项式", "power": "乘幂", "movingAverage": "移动平均"}, "dashes": {"solid": "实线", "dashed": "虚线", "dotted": "点线"}, "gaps": {"gap": "留空", "zero": "按零绘制", "connect": "连接数据点"}}
+      "format": {"gridlines": "显示网格线", "series": "数据系列", "heading": "设置数据系列格式: {{name}}", "fullName": "全名", "seriesType": "系列类型", "seriesTypes": {"column": "柱形", "line": "折线", "area": "面积"}, "plotOn": "将系列绘制在", "primary": "主坐标轴", "secondary": "次坐标轴", "fill": "系列填充颜色", "border": "系列边框颜色", "labels": "显示数据标签", "trend": "趋势线选项", "trendName": "趋势线名称", "noValues": "请先在“数据”选项卡中选择一个值。", "legendHint": "设置了图例字段时,格式对所有系列统一生效:已禁用。", "roundHint": "对此图表类型(饼图、雷达图)无效。", "axisHint": "条形图或堆积图没有次坐标轴。", "trendHint": "条形图或堆积图没有趋势线。", "noEffect": "此图表类型不适用。", "noTrend": "此图表类型没有趋势线。", "noAxis": "此图表类型没有次坐标轴。", "waterfallColors": "瀑布图颜色", "lineOptions": "线条选项", "lineWidth": "线条粗细", "dash": "线条样式", "marker": "显示标记", "gap": "缺失值", "trendKinds": {"none": "无", "linear": "线性", "exponential": "指数", "logarithmic": "对数", "polynomial": "多项式", "power": "乘幂", "movingAverage": "移动平均"}, "dashes": {"solid": "实线", "dashed": "虚线", "dotted": "点线"}, "gaps": {"gap": "留空", "zero": "按零绘制", "connect": "连接数据点"}}
     }
   },
   "customize": {
@@ -4358,7 +5542,8 @@
       "export": "写入导出文件",
       "odbc": "直接访问另一个数据库",
       "menu": "使用菜单命令",
-      "localWrite": "本地表在网页上为只读",
+      "dataMacro": "运行表的数据宏",
+      "localWrite": "本地表在独立的 Web 服务器上是只读的",
       "attachUpload": "附件：不能上传",
       "notPublished": "使用未发布的对象",
       "exportColumns": "导出省略的列："
@@ -4374,7 +5559,8 @@
       "export": "改为使用导出格式发布报表。",
       "odbc": "改为通过服务器链接来链接该表。",
       "menu": "将其从 Web 运行的代码中删除。",
-      "localWrite": "将表链接到 PostgreSQL 或 SQL Server 以便写入，或以只读方式发布。",
+      "dataMacro": "请删除：数据宏只能在桌面的数据引擎中运行。",
+      "localWrite": "将表链接到 PostgreSQL 或 SQL Server 才能写入，或把它放进数据库旁边的数据文件（拆分数据库），或以只读方式发布，或使用“通过网络提供”。",
       "attachUpload": "在桌面应用程序中添加文件。",
       "notPublished": "发布该对象，或删除该调用。",
       "exportColumns": "仅供参考：如果导出需要这些列，请将其添加到报表中。"
@@ -4427,6 +5613,8 @@
     "formProps": "窗体属性(&F)",
     "reportProps": "报表属性(&R)",
     "props": "属性(&P)",
+    "subformNewWindow": "新窗口中的子窗体(&W)",
+    "subreportNewWindow": "新窗口中的子报表(&W)",
     "altBack": "备用背景/填充颜色(&A)",
     "ruler": "标尺(&U)",
     "grid": "网格(&G)",
@@ -4487,7 +5675,6 @@
     "audit": "审核日志（最后几行）",
     "auditNone": "尚未记录任何内容。",
     "refresh": "刷新",
-    "close": "关闭",
     "networkChanged": "自开始提供服务以来，此电脑的网络地址已更改。请停止后重新开始，以使用新地址。",
     "stopNote": "在此电脑上停止正在运行的查询（Stop）会重启数据引擎并同时停止服务：浏览器将断开连接。",
     "serverTables": "浏览器用户将通过此电脑的连接和您在服务器上的权限访问这些表，服务器按用户设置的限制不会生效：{{tables}}。请只发布每个账户都可以查看的内容，或使用带数据库账户的独立 Web 服务器。",

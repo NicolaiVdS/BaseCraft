@@ -8,6 +8,8 @@ import type { QueryDefinition } from '../query/ast';
 import { bindQuery, LOCAL_SOURCE, type QueryCatalog } from '../query/bind';
 import { parseQueryDefinition, passThroughOf } from '../query/definition';
 import { parseSql } from '../query/sql-parser';
+import type { DataMacros } from '../macro/data-macro';
+import { rewriteDataMacros } from './data-macros';
 import { mentionsRenamed, reasonOf, Refused, rewriteDesign, rewriteLookup, rewriteMacro, type LogEntry, type RewriteCtx } from './objects';
 import { outputRenames, renamedName, rewriteQueryDefinition, rewriteSql, sameMeaning, toRenames, type Renames } from './sql';
 
@@ -17,9 +19,11 @@ export interface AutoCorrectWorld {
   tables: TableDesign[];                                                // local tables, before the change (their lookups)
   catalog: QueryCatalog;                                                // the base before the change (Session.qc().catalog)
   startupForm: string;
+  dataMacros?: { table: string /* before the change */; macros: DataMacros }[];   // the tables that have data macros
 }
 export interface AutoCorrectPlan {
   objects: { kind: ObjectKind; name: string /* after the change */; definition: unknown }[];
+  dataMacros?: { table: string /* after the change */; macros: DataMacros }[];
   lookups: { table: string /* after the change */; field: string; lookup: LookupProps }[];
   startupForm?: string;
   entries: LogEntry[];          // in object order, failed ones included
@@ -57,6 +61,13 @@ function overlayOf(world: AutoCorrectWorld, r: Renames, sqlOf: (name: string) =>
     },
     query: (n) => { const old = oldOf('query', n); return old === null ? null : sqlOf(old); },
     sourceOf: (n) => { const old = oldOf('table', n); return (old !== null && world.catalog.sourceOf?.(old)) || LOCAL_SOURCE; },
+    // the multivalued fields of a table, with the names of the base as it will be: the parent's key fields, the table of values and its fields
+    multi: (n) => {
+      const old = oldOf('table', n);
+      const fieldOf = (table: string, field: string): string => r.fields.get(foldName(table))?.get(foldName(field)) ?? field;
+      return old === null ? [] : (world.catalog.multi?.(old) ?? []).map((m) => ({ ...m, values: { table: renamedName(r, 'table', m.values.table) ?? m.values.table,
+        keys: m.values.keys.map((k) => ({ parent: fieldOf(old, k.parent), child: fieldOf(m.values.table, k.child) })), value: fieldOf(m.values.table, m.values.value) } }));
+    },
   };
 }
 
@@ -66,7 +77,8 @@ function readOnce(c: QueryCatalog): QueryCatalog {
   const seen = new Map<string, unknown>();
   const once = <T>(k: string, read: () => T): T => { if (!seen.has(k)) seen.set(k, read()); return seen.get(k) as T; };
   return { table: (n) => once(`t|${foldName(n)}`, () => c.table(n)), query: (n) => once(`q|${foldName(n)}`, () => c.query(n)),
-    ...(c.sourceOf && { sourceOf: (n: string) => once(`s|${foldName(n)}`, () => c.sourceOf!(n)) }) };
+    ...(c.sourceOf && { sourceOf: (n: string) => once(`s|${foldName(n)}`, () => c.sourceOf!(n)) }),
+    ...(c.multi && { multi: (n: string) => once(`m|${foldName(n)}`, () => c.multi!(n)) }) };
 }
 
 /** Every rewrite of the dependents of `changes` (R4), each checked (R7). ponytail: every saved query is bound twice per
@@ -149,7 +161,7 @@ export function planAutoCorrect(world: AutoCorrectWorld, changes: NameChange[]):
     }
   }
 
-  const plan: AutoCorrectPlan = { objects: [], lookups: [], entries: [], corrected: [], failed: [] };
+  const plan: AutoCorrectPlan = { objects: [], dataMacros: [], lookups: [], entries: [], corrected: [], failed: [] };
   /** An object with a failure is left unchanged and keeps only its failures; otherwise it is written. */
   const record = (ref: ObjRef, entries: LogEntry[], write: () => void): void => {
     if (!entries.length) return;
@@ -185,6 +197,12 @@ export function planAutoCorrect(world: AutoCorrectWorld, changes: NameChange[]):
   }
   for (const c of world.corrupt) {
     if (c.kind !== 'module') record({ kind: c.kind, name: newName(c.kind, c.name) }, [unreadable(c.kind, newName(c.kind, c.name))], () => {});
+  }
+
+  // The data macros of every table (batch 17): its blocks, SetField names and expressions follow the renames
+  for (const t of world.dataMacros ?? []) {
+    const x = rewriteDataMacros(t.table, t.macros, r);
+    if (x) record({ kind: 'table', name: newName('table', t.table) }, x.entries, () => plan.dataMacros!.push({ table: newName('table', t.table), macros: x.macros }));
   }
 
   // Lookups of other tables (R4): the saved table's own are the designer's.

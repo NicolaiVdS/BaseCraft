@@ -28,7 +28,7 @@ export async function importAccessTables(modal: ModalApi, opened?: string, close
 }
 
 // The reason of these lines is shown as it is: a control's Access type, a control's new name (the event kind only picks the sentence)
-const RAW_REASONS = ['designControlReplaced', 'designControlRenamed', 'designEventDropped', 'designSubformMade', 'designPivotChart'];
+const RAW_REASONS = ['fieldToTable', 'queryUsesMulti', 'designControlReplaced', 'designMultiValues', 'designControlRenamed', 'designEventDropped', 'designSubformMade', 'designPivotChart', 'designModernChart'];
 
 function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, onImported }: { path: string; info: AccessImportInfo; allPicked: boolean; closeDocuments?: () => Promise<boolean>; onClose(v: true | null): void; onImported(): void }) {
   const { t } = useTranslation();
@@ -152,7 +152,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
             const where = located[b.stored] ?? b.path;
             return (
               <p key={b.stored} className="muted path-text" data-testid={`import-backend-row-${i}`}>
-                {t('import.access.backEndRow', { name: b.name, n: b.tables })} <span data-testid={`import-backend-state-${i}`}>{where !== undefined ? t('import.access.backEndFound') : t('import.access.backEndMissing')}</span>{' '}
+                {t('import.access.backEndRow', { name: b.name, n: b.tables, count: b.tables })} <span data-testid={`import-backend-state-${i}`}>{where !== undefined ? t('import.access.backEndFound') : b.remote ? t('import.access.backEndRemote') : t('import.access.backEndMissing')}</span>{' '}
                 <button type="button" className="btn" data-testid={`import-backend-locate-${i}`} onClick={() => { void locate(b.stored); }}>{t('import.access.backEndLocate')}</button>
               </p>
             );
@@ -196,7 +196,8 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
     </>
   );
   // Nothing picked is an import when something else comes with it: the front-end's links, or the file's queries, forms, macros
-  const extras = (info.relinkable > 0 && mode !== 'none') || queries || designs || macros;
-  return <LinkForm server header={header} allPicked={allPicked} canSubmitEmpty={extras} tables={info.tables} create={create} okKey="import.server.ok" skippedKey="import.server.skippedInline" missingKey="import.access.missingTables"
+  // (a file with no table of its own and no linked table has no query, form or macro worth importing: nothing to import then; a front-end of linked tables only still has its forms and queries)
+  const extras = (info.relinkable > 0 && mode !== 'none') || ((info.tables.length > 0 || info.linked.length > 0) && (queries || designs || macros));
+  return <LinkForm server header={header} allPicked={allPicked} canSubmitEmpty={extras} tables={info.tables} create={create} okKey="import.server.ok" skippedKey="import.server.skippedInline" missingKey="import.access.missingTables" noTablesKey="import.access.noTables"
     busyNote={<ImportBusy progress={progress} />} onClose={(v) => { if (v === null) onClose(null); }} />;
 }

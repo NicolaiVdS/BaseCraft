@@ -37,7 +37,7 @@ export function ParametersDialog({ params, onClose }: { params: ParamDecl[]; onC
   };
   return (
     <div data-testid="query-params" className="query-params">
-      <table className="qp-grid">
+      <div className="dialog-list"><table className="qp-grid">
         <thead><tr><th scope="col">{t('query.params.name')}</th><th scope="col">{t('query.params.type')}</th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
@@ -55,7 +55,7 @@ export function ParametersDialog({ params, onClose }: { params: ParamDecl[]; onC
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {error && <p className="modal-error" role="alert" data-testid="query-params-error">{error}</p>}
       <div className="modal-buttons">
         <button className="btn btn-primary" data-testid="query-params-ok" onClick={ok}>{t('dialog.button.ok')}</button>

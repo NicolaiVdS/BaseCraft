@@ -1,9 +1,10 @@
 // Générateur d'expressions, partie pure : les listes (éléments, catégories, valeurs), l'insertion au curseur et le contrôle
 // du texte avant « OK ». Le texte est en forme affichée (langue de l'interface, région) ; OK rend la forme canonique.
 import { ExprSyntaxError, type ExprErrorCode, type Span } from '../../shared/expr/ast';
-import { FUNCTIONS, KEYWORDS, type KeywordName } from '../../shared/expr/catalog';
+import { FUNCTIONS, KEYWORDS, RULE_FUNCTION_TABLE, type KeywordName } from '../../shared/expr/catalog';
 import { tokenize } from '../../shared/expr/lexer';
 import { lexConfig, listSeparator, toCanonical, type LocalizeOptions } from '../../shared/expr/localize';
+import { fieldRefs, parseCanonical } from '../../shared/expr/parser';
 import { sameName } from '../../shared/field-types';
 import en from '../../shared/i18n/en.json';
 import fr from '../../shared/i18n/fr.json';
@@ -12,7 +13,8 @@ import type { LocaleInfo } from '../../shared/locale-format';
 /** fields: the names an expression may use here (a rule: its own field; a default value: none; a filter: the table's). */
 /** aggregates: a group exists (A3 totals query, A5 report group); otherwise aggregates are neither offered nor accepted. */
 /** query: a query grid cell (A3): these parse options (qualified names, subqueries), and any name is accepted (a parameter). */
-export interface BuilderContext { fields: string[]; lang: 'fr' | 'en'; region: LocaleInfo; criteria: boolean; aggregates?: boolean
+/** domain: false where Access refuses the domain functions (a table's validation rule, default value, calculated field): neither offered nor accepted. */
+export interface BuilderContext { fields: string[]; lang: 'fr' | 'en'; region: LocaleInfo; criteria: boolean; aggregates?: boolean; domain?: boolean; fieldType?: LocalizeOptions['fieldType']
   query?: Pick<LocalizeOptions, 'qualified' | 'subquery' | 'printSub'> }
 export type BuilderElement = 'functions' | 'fields' | 'operators' | 'constants';
 /** fn: the canonical name of a function (its description is `expr.fn.<fn>`). */
@@ -21,7 +23,7 @@ export interface BuilderItem { label: string; snippet: string; fn?: string }
 const OPERATORS: Record<string, string[]> = {
   arithmetic: ['+', '-', '*', '/', '\\', '^', 'Mod'],
   comparison: ['=', '<>', '<', '<=', '>', '>=', 'Between', 'Like', 'In'],
-  logical: ['And', 'Or', 'Not', 'Xor'],
+  logical: ['And', 'Or', 'Not', 'Xor', 'Eqv', 'Imp'],
   string: ['&'],
 };
 const word = (k: string, ctx: BuilderContext): string => (ctx.lang === 'fr' && k in KEYWORDS ? KEYWORDS[k as KeywordName].fr : k);
@@ -32,18 +34,19 @@ export function elements(ctx: BuilderContext): BuilderElement[] {
 }
 
 /** 'all' first; function categories are `expr.cat.<c>`, operator ones `builder.op.<c>`. */
-export function categories(el: BuilderElement): string[] {
-  if (el === 'functions') return ['all', 'text', 'number', 'date', 'logic', 'conversion'];
+export function categories(el: BuilderElement, ctx?: Pick<BuilderContext, 'domain'>): string[] {
+  if (el === 'functions') return ['all', 'text', 'number', 'date', 'logic', 'conversion', 'finance', ...(ctx?.domain === false ? [] : ['domain'])];
   return el === 'operators' ? ['all', ...Object.keys(OPERATORS)] : ['all'];
 }
 
 export function items(el: BuilderElement, cat: string, ctx: BuilderContext): BuilderItem[] {
   switch (el) {
     case 'functions':
-      return FUNCTIONS.filter((f) => (cat === 'all' || f.category === cat) && (ctx.aggregates || f.category !== 'aggregate'))
+      return FUNCTIONS.filter((f) => (cat === 'all' || f.category === cat) && (ctx.aggregates || f.category !== 'aggregate') && (ctx.domain !== false || f.category !== 'domain'))
         .map((f) => ({ label: ctx.lang === 'fr' ? f.fr : f.name, snippet: functionSnippet(f.name, ctx), fn: f.name }))
         .sort((a, b) => a.label.localeCompare(b.label, ctx.lang));
-    case 'fields': return ctx.fields.map((n) => ({ label: n, snippet: `[${n}]` }));
+    // a data macro's names are qualified: `Old.Qty` is [Old].[Qty] (batch 17)
+    case 'fields': return ctx.fields.map((n) => ({ label: n, snippet: ctx.query?.qualified && n.includes('.') ? n.split('.').map((p) => `[${p}]`).join('.') : `[${n}]` }));
     case 'operators':
       return Object.entries(OPERATORS).filter(([c]) => cat === 'all' || c === cat)
         .flatMap(([, ops]) => ops.map((o) => ({ label: word(o, ctx), snippet: word(o, ctx) })));
@@ -84,13 +87,19 @@ export function check(text: string, ctx: BuilderContext): { ok: true; canonical:
   if (!text.trim()) return { ok: true, canonical: '' };
   let canonical: string;
   try {
-    canonical = toCanonical(text, ctx, { ...ctx.query, criteria: ctx.criteria, aggregates: !!ctx.aggregates });
+    canonical = toCanonical(text, ctx, { ...ctx.query, criteria: ctx.criteria, aggregates: !!ctx.aggregates, ...(ctx.domain === false ? { functions: RULE_FUNCTION_TABLE } : {}), ...(ctx.criteria && { fields: ctx.fields, ...(ctx.fieldType && { fieldType: ctx.fieldType }) }) });
   } catch (e) {
     if (e instanceof ExprSyntaxError) return { ok: false, code: e.code, span: faultyPart(text, e.code, e.span, ctx) };
     if (e instanceof RangeError) return { ok: false, code: 'tooComplex', span: { start: 0, end: text.length } }; // nesting too deep
     throw e;
   }
   if (ctx.query) return { ok: true, canonical };
+  if (ctx.criteria) {   // a criterion is read after Access completed it (D* is a Like, not a name): the names left in what was stored must be fields
+    const bad = fieldRefs(parseCanonical(canonical, { criteria: true })).find((n) => !ctx.fields.some((f) => sameName(f, n)));
+    if (bad === undefined) return { ok: true, canonical };
+    const at = tokenize(text, lexConfig(ctx, true)).find((x) => x.t === 'id' && sameName(x.v, bad));
+    return { ok: false, code: 'unknownField', span: at ? { start: at.start, end: at.end } : { start: 0, end: text.length } };
+  }
   // A name not followed by « ( » is a field (Access ignores its case).
   const toks = tokenize(text, lexConfig(ctx));
   const bad = toks.find((x, i) => x.t === 'id' && !(x.bare && toks[i + 1].t === 'op' && toks[i + 1].v === '(') && !ctx.fields.some((n) => sameName(n, x.v)));

@@ -66,6 +66,17 @@ describe('savedQuerySql', () => {
       'DELETE T.*\r\nFROM T INNER JOIN U ON T.id = U.tid\r\nWHERE U.a = "k";\r\n');
     same([row(6, 0, null, null, 'a'), row(1, 2, 'V', 'C:\\other.mdb'), row(5, null, 'T')], "SELECT a INTO V IN 'C:\\other.mdb'\r\nFROM T;\r\n");
   });
+  it('names stored with their brackets (the query designer) or without (DAO) give the same text, never a doubled bracket', () => {
+    for (const target of ['BT.[AO nb]', 'BT.AO nb', '[BT].[AO nb]']) {
+      expect(savedQuerySql([row(1, 4), row(5, null, 'BT'), row(6, 0, null, target, '0')])).toBe('UPDATE [BT] SET [BT].[AO nb] = 0;\r\n');
+    }
+    expect(savedQuerySql([row(1, 3, 'BT'), row(6, 0, null, '[AO nb]', 'x'), row(6, 0, null, 'Café', 'y'), row(5, null, 'P')])).toContain('INSERT INTO [BT] ( [AO nb], [Café] )');
+  });
+  it('a delete without any column is `DELETE *`, an append of a row without a source is a VALUES row', () => {
+    expect(savedQuerySql([row(1, 5), row(5, null, 'Plain'), row(8, null, null, null, 'A = 1')])).toBe('DELETE *\r\nFROM [Plain]\r\nWHERE A = 1;\r\n');
+    expect(savedQuerySql([row(1, 5), row(6, 0, null, null, '[Tab A].[Vál ue]'), row(6, 0, null, null, '[Tab A].Val'), row(5, null, 'Tab A')])).toBe('DELETE [Tab A].[Vál ue], [Tab A].Val\r\nFROM [Tab A];\r\n');
+    expect(savedQuerySql([row(1, 3, 'Tab A'), row(6, 0, 'Expr1', 'AO nb', '99'), row(6, 0, 'Expr2', 'Vál ue', "'vv'")])).toBe("INSERT INTO [Tab A] ( [AO nb], [Vál ue] )\r\nVALUES (99, 'vv');\r\n");
+  });
   it('union, data definition, pass-through: the text Access kept', () => {
     same([row(5, null, null, 'X7YZ_____1', 'SELECT a FROM T UNION SELECT a FROM U '), row(1, 9), row(5, null, null, 'X7YZ_____2', 'SELECT b FROM T'), row(11, null, null, null, 'a'), row(3, 1)],
       'SELECT a FROM T UNION SELECT a FROM U UNION ALL SELECT b FROM T\r\nORDER BY a;\r\n');

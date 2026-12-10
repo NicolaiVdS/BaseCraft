@@ -1,14 +1,15 @@
 // Whether a base's active content is enabled (spec 4.8, rulings R4 and R5): an administrator's trusted folders (a system file,
 // read, never written) or this user's approvals (<userData>/trust.json, tied to db_uuid + fingerprint). Nothing read from the
 // base itself decides trust.
-import { readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, posix, sep, win32 } from 'node:path';
 import type { ContentState } from '../shared/api';
 import type { ActiveContent } from './db/active-content';
 import { lexicallyIn } from './links/network';
+import { replaceFile } from './replace-file';
 
 export type { ContentState };
-export interface TrustConfig { trustedFolders: { path: string; subfolders: boolean }[] }
+export interface TrustConfig { trustedFolders: { path: string; subfolders: boolean }[]; /** `"updateCheck": false` in the administrator's file: no notice of new versions for anyone (batch 30). */ updateCheckOff?: true }
 
 const MAX_APPROVALS = 500;
 
@@ -24,8 +25,10 @@ export function readTrustConfig(path: string): TrustConfig {
   let raw: unknown;
   try { raw = JSON.parse(readFileSync(path, 'utf8')); } catch { return { trustedFolders: [] }; }
   const folders = (raw as { trustedFolders?: unknown } | null)?.trustedFolders;
-  if (!Array.isArray(folders)) return { trustedFolders: [] };
+  const off = (raw as { updateCheck?: unknown } | null)?.updateCheck === false ? { updateCheckOff: true as const } : {};
+  if (!Array.isArray(folders)) return { trustedFolders: [], ...off };
   return {
+    ...off,
     trustedFolders: folders.flatMap((f: unknown) => {
       const { path: p, subfolders } = (f ?? {}) as { path?: unknown; subfolders?: unknown };
       return typeof p === 'string' && p !== '' ? [{ path: p, subfolders: subfolders === true }] : [];
@@ -102,7 +105,7 @@ export class ApprovalStore {
     try {
       const tmp = `${this.file}.tmp`;
       writeFileSync(tmp, JSON.stringify({ approvals: this.list }), 'utf8');
-      renameSync(tmp, this.file);
+      replaceFile(tmp, this.file);
     } catch (e) {
       console.error(e);
     }

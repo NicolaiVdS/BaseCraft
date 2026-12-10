@@ -62,3 +62,42 @@ describe('Replace (Find dialog, Replace tab)', () => {
     expect(tabs).toEqual(['find', 'replace']);
   });
 });
+
+describe('Find wildcards (Access: * ? # [list] [!list])', () => {
+  const m = (text: string, what: string, match: 'anywhere' | 'whole' | 'start' = 'whole', matchCase = false) => matchText(text, what, match, matchCase, 'fr-FR');
+  it('* any run, ? one character, # one digit', () => {
+    expect(m('Dupont', 'Du*')).toBe(true);
+    expect(m('Dupont', 'D*t')).toBe(true);
+    expect(m('Dupont', '*pon*')).toBe(true);
+    expect(m('Dupont', 'Dup?nt')).toBe(true);
+    expect(m('Dupnt', 'Dup?nt')).toBe(false);
+    expect(m('A12', 'A##')).toBe(true);
+    expect(m('A1b', 'A##')).toBe(false);
+  });
+  it('[list], ranges and [!list]', () => {
+    expect(m('Bat', '[BC]at')).toBe(true);
+    expect(m('Dat', '[BC]at')).toBe(false);
+    expect(m('Cat', '[A-C]at')).toBe(true);
+    expect(m('Eat', '[!A-C]at')).toBe(true);
+    expect(m('Bat', '[!A-C]at')).toBe(false);
+  });
+  it('the match mode still anchors; case and accents as without wildcards', () => {
+    expect(m('Dupont', 'D*', 'start')).toBe(true);
+    expect(m('xDupont', 'D*', 'start')).toBe(false);
+    expect(m('xDupont', 'D?p', 'anywhere')).toBe(true);
+    expect(m('dupont', 'DU*', 'whole', true)).toBe(false);
+    expect(m('dupont', 'DU*', 'whole', false)).toBe(true);
+    expect(m('Élodie', 'e*', 'whole', false)).toBe(false);
+  });
+  it('[*] [?] [#] and an unclosed [ are the characters themselves', () => {
+    expect(m('a*b', 'a[*]b')).toBe(true);
+    expect(m('axb', 'a[*]b')).toBe(false);
+    expect(m('a[b', 'a[b')).toBe(true);
+    expect(m('x?', '[?]', 'anywhere')).toBe(true);
+  });
+  it('replace with a wildcard: the matched part only', () => {
+    expect(replaceText('Dupont et Durand', { what: 'Du*d', match: 'anywhere', matchCase: false }, 'X', false)).toBe('X');
+    expect(replaceText('a1 b22 c', { what: '#', match: 'anywhere', matchCase: false }, '_', true)).toBe('a_ b__ c');
+    expect(replaceText('Dupont', { what: 'D?', match: 'start', matchCase: false }, 'X', false)).toBe('Xpont');
+  });
+});

@@ -1,6 +1,7 @@
 // Lexèmes de la forme canonique et de la forme affichée. Module pur (aucune API Node).
 import { localeInfo, parseDateTime } from '../locale-format';
 import { ExprSyntaxError } from './ast';
+import { trimEndOf } from '../trim-end';
 
 export type TokenType = 'num' | 'str' | 'date' | 'id' | 'kw' | 'op' | 'eof';
 
@@ -38,22 +39,18 @@ const PAREN_WORD = /\(\s*([\p{L}_][\p{L}\p{M}\p{Nd}_]*)/uy;
 const ISO_DATE = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}:\d{2}))?$/;
 const EN = localeInfo('en-US');
 const TIME = String.raw`\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?`;
-/** Access SQL's US literals: m/d/yyyy, an optional time (10:30 PM), or a time alone. */
-const US_LITERAL = new RegExp(String.raw`^(?:\d{1,2}/\d{1,2}/\d{4}(?: ${TIME})?|${TIME})$`);
-
 export const CANONICAL_LEX: LexConfig = {
   keywords: new Map(
-    ['And', 'Or', 'Xor', 'Not', 'Mod', 'Like', 'Between', 'In', 'Is', 'Null', 'True', 'False'].map((k) => [k.toLowerCase(), k]),
+    ['And', 'Or', 'Xor', 'Eqv', 'Imp', 'Not', 'Mod', 'Like', 'Between', 'In', 'Is', 'Null', 'True', 'False'].map((k) => [k.toLowerCase(), k]),
   ),
   functions: new Map(),
-  fold: (w) => w.toLowerCase(),
+  fold: (w) => asciiLower(w),
   decimalSep: '.',
   listSep: ',',
   parseDate: (text) => {
     const m = ISO_DATE.exec(text);
-    // also Access SQL's own literals, US order (#1/5/2026#) or time alone (#10:30#); printed back in ISO
-    return m ? parseDateTime(m[1] + (m[2] ? ` ${m[2]}` : ''), EN)
-      : US_LITERAL.test(text) ? parseDateTime(text, EN) : null;
+    // also what Access reads between #: US order (#1/5/2026#), a time alone, month names, two-digit years; printed back in ISO
+    return m ? parseDateTime(m[1] + (m[2] ? ` ${m[2]}` : ''), EN) : parseDateTime(text, EN, true);
   },
 };
 
@@ -64,11 +61,15 @@ export const asciiLower = (s: string): string => s.replace(/[A-Z]+/g, (m) => m.t
 /** A name in brackets, `]` written `]]` (as tokenize reads it back). */
 export const bracket = (name: string): string => `[${name.replace(/]/g, ']]')}]`;
 
-/** '007.50' -> '7.5', '0.0' -> '0', '.5' -> '0.5' */
-function canonicalNumber(int: string, frac: string): string {
-  const i = int.replace(/^0+/, '') || '0';
-  const f = frac.replace(/0+$/, '');
-  return f ? `${i}.${f}` : i;
+/** '007.50' -> '7.5', '0.0' -> '0', '.5' -> '0.5'; `exp`: the decimal exponent (1.5E3 -> '1500', 1E-3 -> '0.001'), shifted exactly. */
+function canonicalNumber(int: string, frac: string, exp = 0): string {
+  const digits = int + frac;
+  const point = int.length + exp; // digits before the decimal point
+  const text = point <= 0 ? `0.${'0'.repeat(-point)}${digits}` : point >= digits.length ? digits + '0'.repeat(point - digits.length) : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  const [i = '', f = ''] = text.split('.');
+  const ip = i.replace(/^0+/, '') || '0';
+  const fp = trimEndOf(f, '0');
+  return fp ? `${ip}.${fp}` : ip;
 }
 
 /** The `(` at `i` opens a subquery: `(SELECT`, not after a function name (a bare name other than Exists). */
@@ -127,28 +128,33 @@ export function tokenize(text: string, display: LexConfig = CANONICAL_LEX): Toke
       if (!v) throw new ExprSyntaxError('badDate', { start, end: i });
       out.push({ t: 'date', v, start, end: i });
     } else if (/\d/.test(c) || (text.startsWith(cfg.decimalSep, i) && /\d/.test(text[i + cfg.decimalSep.length] ?? ''))) {
-      let int = '', frac = '';
+      let int = '', frac = '', exp = 0;
       while (/\d/.test(text[i] ?? '')) int += text[i++];
       if (text.startsWith(cfg.decimalSep, i)) {
         i += cfg.decimalSep.length;
         while (/\d/.test(text[i] ?? '')) frac += text[i++];
-        if (!frac) throw new ExprSyntaxError('badNumber', { start, end: i });
+        // `5.` is 5 (a trailing point, Access's spelling); with a decimal comma it would swallow a list separator
+        if (!frac && (cfg.decimalSep !== '.' || !int)) throw new ExprSyntaxError('badNumber', { start, end: i });
       }
-      if (/[\p{L}_.]/u.test(text[i] ?? '')) { // 12abc, 1..2, 1.2.3
+      const e = /^[eE]([+-]?\d+)/.exec(text.slice(i, i + 12)); // 1E3, 1.5E+3, 1e-3: a number, as in Access
+      if (e) { exp = Number(e[1]); i += e[0].length; if (Math.abs(exp) > 400) throw new ExprSyntaxError('badNumber', { start, end: i }); }
+      if (/[\p{L}_.]/u.test(text[i] ?? '')) { // 12abc, 1..2, 1.2.3, 1E3.5
         while (/[\p{L}\p{Nd}_.]/u.test(text[i] ?? '')) i++;
         throw new ExprSyntaxError('badNumber', { start, end: i });
       }
-      out.push({ t: 'num', v: canonicalNumber(int, frac), start, end: i });
+      out.push({ t: 'num', v: canonicalNumber(int, frac, exp), start, end: i });
     } else {
       WORD.lastIndex = i;
       const w = WORD.exec(text);
       if (w) {
         i += w[0].length;
-        const folded = cfg.fold(w[0]);
+        let word = w[0];
+        if (text[i] === '$' && /^\$\s*\(/.test(text.slice(i))) { word += '$'; i++; } // Left$(, Format$( : the text-returning forms of the old names
+        const folded = cfg.fold(word);
         const kw = cfg.keywords.get(folded);
         const fn = cfg.functions.get(folded);
         if (kw) out.push({ t: 'kw', v: kw, start, end: i });
-        else out.push({ t: 'id', v: fn && /^\s*\(/.test(text.slice(i)) ? fn : w[0], bare: true, start, end: i });
+        else out.push({ t: 'id', v: fn && /^\s*\(/.test(text.slice(i)) ? fn : word, bare: true, start, end: i });
         continue;
       }
       if (c === cfg.listSep) { out.push({ t: 'op', v: ',', start, end: ++i }); continue; }

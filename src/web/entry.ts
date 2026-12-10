@@ -2,4 +2,7 @@
 import './install';
 import '../renderer/main';
 import { showSessionBar } from './session-bar';
+import { installPhone } from './phone';
+import './phone.css';
 void showSessionBar();
+installPhone();

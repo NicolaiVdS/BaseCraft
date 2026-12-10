@@ -1,26 +1,29 @@
 // Lecture des fichiers texte à importer : encodage, découpage en enregistrements (délimité façon RFC 4180, largeur fixe),
 // détection du format. Le fichier est lu par blocs : un fichier de 100 Mo ne passe jamais en entier en mémoire.
+import { isUtf8 } from 'node:buffer';
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import type { ImportSpec, ResolvedEncoding } from '../../shared/import-text';
 
 const CHUNK = 1 << 20;
+const SNIFF_CHUNK = 1 << 24; // the encoding check reads larger blocks: it only validates bytes
 
 /** BOM d'abord ; sinon UTF-8 si tous les octets en sont, sinon Windows-1252 (jamais de « QuantitÃ© »). */
 export function detectEncoding(head: Uint8Array, utf8Valid: boolean): ResolvedEncoding {
   if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) return 'utf-8';
   if (head[0] === 0xff && head[1] === 0xfe) return 'utf-16le';
+  if (head[0] === 0xfe && head[1] === 0xff) return 'utf-16be';
   return utf8Valid ? 'utf-8' : 'windows-1252';
 }
 
 /** Parcourt le fichier par blocs : `fn(bloc, octetsLus, total)` ; `false` arrête la lecture. */
-function eachChunk(path: string, fn: (chunk: Uint8Array, done: number, total: number) => boolean | void): void {
+function eachChunk(path: string, fn: (chunk: Uint8Array, done: number, total: number) => boolean | void, size = CHUNK): void {
   const fd = openSync(path, 'r');
   try {
     const total = fstatSync(fd).size;
-    const buf = Buffer.alloc(CHUNK);
+    const buf = Buffer.alloc(size);
     let done = 0;
     for (;;) {
-      const n = readSync(fd, buf, 0, CHUNK, null);
+      const n = readSync(fd, buf, 0, size, null);
       if (n === 0) return;
       done += n;
       if (fn(buf.subarray(0, n), done, total) === false) return;
@@ -30,28 +33,55 @@ function eachChunk(path: string, fn: (chunk: Uint8Array, done: number, total: nu
   }
 }
 
+/** Number of bytes of `c` that end on a character boundary (an UTF-8 sequence cut by the block's end is left for the next block). */
+function wholeChars(c: Uint8Array): number {
+  for (let k = 1; k <= 3 && k <= c.length; k++) {
+    const b = c[c.length - k]!;
+    if ((b & 0xc0) === 0x80) continue; // a continuation byte: look further back
+    return b >= 0xc0 && (b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : 2) > k ? c.length - k : c.length;
+  }
+  return c.length;
+}
+
 /** Encodage du fichier : tout le fichier est vérifié (un « é » à la ligne 100 000 compte autant qu'à la première). */
 export function sniffEncoding(path: string): ResolvedEncoding {
   let head: Uint8Array | null = null;
+  let wide: ResolvedEncoding | null = null;
   let valid = true;
-  const dec = new TextDecoder('utf-8', { fatal: true });
-  eachChunk(path, (c) => {
-    head ??= c.slice(0, 4);
-    if (head[0] === 0xff && head[1] === 0xfe) return false;
-    try { dec.decode(c, { stream: true }); } catch { valid = false; return false; }
-  });
-  if (valid) try { dec.decode(); } catch { valid = false; } // séquence tronquée en fin de fichier
+  let carry: Uint8Array = new Uint8Array();
+  eachChunk(path, (block) => {
+    if (!head) {
+      const c = block;
+      head = c.slice(0, 4);
+      // UTF-16 without a mark: a text in a Western language has a zero byte beside most letters (at the odd places: little-endian)
+      if (!((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff) || (head[0] === 0xef && head[1] === 0xbb))) {
+        const n = Math.min(c.length, 4096) & ~1;
+        let odd = 0, even = 0;
+        for (let i = 0; i < n; i += 2) { if (c[i] === 0) even++; if (c[i + 1] === 0) odd++; }
+        if (n >= 4 && odd > n / 2 * 0.3 && even === 0) { wide = 'utf-16le'; return false; }
+        if (n >= 4 && even > n / 2 * 0.3 && odd === 0) { wide = 'utf-16be'; return false; }
+      }
+    }
+    if ((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff)) return false;
+    const c = carry.length ? Buffer.concat([carry, block]) : block;
+    const end = wholeChars(c);
+    if (!isUtf8(c.subarray(0, end))) { valid = false; return false; }
+    carry = Buffer.from(c.subarray(end)); // the cut sequence (copied: the read buffer is reused)
+  }, SNIFF_CHUNK);
+  if (wide) return wide;
+  if (valid && carry.length && !isUtf8(carry)) valid = false; // séquence tronquée en fin de fichier
   return detectEncoding(head ?? new Uint8Array(), valid);
 }
 
 /** Un enregistrement : ses champs, sa première ligne physique, et `unclosed` si un qualificateur n'y a jamais été fermé. */
-export type Rec = string[] & { line: number; unclosed?: true };
+export type Rec = string[] & { line: number; unclosed?: true; quoted?: boolean[] };
 /** Bornes d'un champ qualifié : au-delà, son qualificateur ouvrant est tenu pour du texte (mémoire bornée, rien d'avalé). */
 export const QUOTED_MAX_CHARS = 1 << 20;
 export const QUOTED_MAX_LINES = 1000;
 /** Ligne et marque hors des champs énumérables : un enregistrement reste un simple tableau de textes (IPC, comparaisons). */
-export const tag = (fields: string[], line: number, unclosed = false): Rec => {
+export const tag = (fields: string[], line: number, unclosed = false, quoted?: boolean[]): Rec => {
   Object.defineProperty(fields, 'line', { value: line });
+  if (quoted?.includes(true)) Object.defineProperty(fields, 'quoted', { value: quoted });
   if (unclosed) Object.defineProperty(fields, 'unclosed', { value: true });
   return fields as Rec;
 };
@@ -75,13 +105,14 @@ export function recordSplitter(delim: string, qual: string) {
   let started = false;
   let recLine = 1;
   let unclosed = false;
+  let qFlags: boolean[] = []; // per field of the record: began with a qualifier
   let qRaw = ''; // texte lu depuis le qualificateur ouvrant, pour le relire s'il n'est jamais fermé
   let qLines = 0;
   let qLine = 1;
-  const endField = () => { rec.push(field); field = ''; afterQ = false; quoted = false; };
+  const endField = () => { rec.push(field); qFlags.push(quoted); field = ''; afterQ = false; quoted = false; };
   const endRecord = (out: string[][]) => {
-    if (!(rec.length === 1 && rec[0] === '' && !anyQuoted)) out.push(tag(rec, recLine, unclosed));
-    rec = []; anyQuoted = false; unclosed = false; started = false;
+    if (!(rec.length === 1 && rec[0] === '' && !anyQuoted)) out.push(tag(rec, recLine, unclosed, qFlags));
+    rec = []; qFlags = []; anyQuoted = false; unclosed = false; started = false;
   };
   /** The opening qualifier of the current field is data: what followed it is read again, unqualified for that field. */
   const fail = (out: string[][]) => {
@@ -90,8 +121,36 @@ export function recordSplitter(delim: string, qual: string) {
     qRaw = ''; qLines = 0; line = qLine; prevCR = false;
     feed(text, out);
   };
+  const delimCode = delim.length === 1 ? delim.charCodeAt(0) : -1; // runs of ordinary characters are taken in one slice (an astral separator: char by char)
+  const qualCode = qual.length === 1 ? qual.charCodeAt(0) : -1;
+  const runs = delim.length <= 1 && qual.length <= 1;
   function feed(text: string, out: string[][]): void {
-    for (let i = 0; i < text.length; i++) {
+    const n = text.length;
+    for (let i = 0; i < n; i++) {
+      if (runs && !skipLF) {
+        let j = i;
+        if (inQ) {
+          // inside a qualified field: up to the next qualifier or line end, never past the bound the per-character check enforces
+          const end = Math.min(n, i + QUOTED_MAX_CHARS - qRaw.length + 1);
+          for (; j < end; j++) { const d = text.charCodeAt(j); if (d === qualCode || d === 10 || d === 13) break; }
+          if (j > i) {
+            const chunk = text.slice(i, j);
+            prevCR = false; qRaw += chunk; field += chunk;
+            if (qRaw.length > QUOTED_MAX_CHARS || qLines > QUOTED_MAX_LINES) fail(out);
+            i = j - 1;
+            continue;
+          }
+        } else if (!afterQ) {
+          for (; j < n; j++) { const d = text.charCodeAt(j); if (d === delimCode || d === qualCode || d === 10 || d === 13) break; }
+          if (j > i) {
+            if (!started) { started = true; recLine = line; }
+            prevCR = false; qRaw = ''; qLines = 0; field += text.slice(i, j);
+            if (field.length > QUOTED_MAX_CHARS) throw new Error('bc:fieldTooLong');
+            i = j - 1;
+            continue;
+          }
+        }
+      }
       const c = text[i];
       const at = line;
       if (c === '\r' || (c === '\n' && !prevCR)) line++;
@@ -222,6 +281,8 @@ export function detectFormat(lines: readonly string[]): Pick<ImportSpec, 'format
   const text = lines.join('\n');
   const d = detectDelimiter(text, '"');
   if (d && d !== ' ') return { format: 'delimited', delimiter: d, breaks: [] };
+  // a tab in most lines is a delimiter, never the padding of a fixed-width file (rows of a tab file need not all have the same number of fields)
+  if (lines.length && lines.filter((l) => l.includes('	')).length * 2 >= lines.length) return { format: 'delimited', delimiter: '	', breaks: [] };
   const breaks = proposeBreaks(lines);
   if (breaks.length > 0 && lines.some((l) => /\S {2,}\S/.test(l))) return { format: 'fixed', delimiter: ',', breaks };
   return { format: 'delimited', delimiter: d ?? ',', breaks };

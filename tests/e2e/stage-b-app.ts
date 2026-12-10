@@ -63,8 +63,8 @@ async function instantForm(page: Page, navItem: string, source: string, name: st
   await page.getByTestId('modal-btn-ok').click();
   await page.getByTestId(`nav-item-form-${source}`).click({ button: 'right' });
   await page.getByTestId('nav-menu-rename').click();
-  await page.getByTestId('modal-input').fill(name);
-  await page.getByTestId('modal-btn-ok').click();
+  await page.getByTestId('nav-rename').fill(name);
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId(`nav-item-form-${name}`)).toBeVisible();
 }
 /** « Ajouter une nouvelle action » of a block (`root` or an If branch `i.b`): `id` picked from its list. */
@@ -150,7 +150,7 @@ async function buildMenu(page: Page) {
     await vis(page, 'sheet-tab-event').click();
     await vis(page, 'prop-OnClick-build').click();
     await page.getByTestId('choose-macro').click();   // an empty event asks which builder (D2 R11)
-    const tab = `doc-tab-macro-FMenu : ${b.name} : ${fr.prop.OnClick}`;
+    const tab = `doc-tab-macro-FMenu\u00a0: ${b.name}\u00a0: ${fr.prop.OnClick}`;
     await expect(page.getByTestId(tab)).toHaveAttribute('aria-selected', 'true');
     await add(page, 'root', b.action);
     await expect(vis(page, 'macro-item-0')).toContainText(fr.macro.action[b.action]);
@@ -176,7 +176,7 @@ export async function buildStageBApp(userDataDir?: string): Promise<string> {
     await vis(page, 'sheet-tab-event').click();
     await vis(page, 'prop-BeforeUpdate-build').click();
     await page.getByTestId('choose-macro').click();   // an empty event asks which builder (D2 R11)
-    const beforeUpdate = `doc-tab-macro-FCommandes : ${fr.tabs.kind.form} : ${fr.prop.BeforeUpdate}`;
+    const beforeUpdate = `doc-tab-macro-FCommandes\u00a0: ${fr.tabs.kind.form}\u00a0: ${fr.prop.BeforeUpdate}`;
     await expect(page.getByTestId(beforeUpdate)).toHaveAttribute('aria-selected', 'true');
     await add(page, 'root', 'block-if');
     await vis(page, 'macro-if-0-0').fill('[Montant]>1000');

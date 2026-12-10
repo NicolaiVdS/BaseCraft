@@ -14,3 +14,6 @@ declare module 'mdb-reader-lib/Table.js' {
 declare module 'mdb-reader-lib/data/index.js' {
   export function readFieldValue(buffer: Buffer, column: { type: import('mdb-reader').Column['type'] }, database: { format: unknown }): unknown;
 }
+declare module 'mdb-reader-lib/usage-map.js' {
+  export function findMapPages(buffer: Buffer, database: object): number[];
+}

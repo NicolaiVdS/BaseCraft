@@ -11,7 +11,7 @@ import path from 'node:path';
 import type { ExportResult, ExportTextSpec } from '../shared/exchange';
 import { DATA_FORMATS, DEFAULT_LIMITS, FILE_EXTENSION, FILE_TYPE, fileStem, sheetName, type OutputLimits } from './output';
 import { uint } from '../main/ipc-validate';
-import { guard, guardLookup, guardOutput, guardSave, Refused, type Bound, type Entered, type Exports, type Output, type Principal } from './authorize';
+import { guard, guardColumns, guardLookup, guardOutput, guardSave, Refused, type Bound, type Entered, type Exports, type Output, type Principal } from './authorize';
 import type { WebApp } from '../shared/web-app';
 import type { LanguagePack } from '../shared/i18n';
 import { foldName } from '../shared/field-types';
@@ -66,7 +66,7 @@ export const MAX_ROWS_PER_CALL = 1000;
 /** What a write touched, for the audit log: how many rows and which (their references, never values). */
 function written(ch: Entered, args: unknown[], v: unknown): { n: number; ids: string } {
   const r = isObj(v) ? v : {};
-  const ids = ch === 'rowsDelete' ? args[1] : ch === 'rowsUpdate' ? [args[1]] : ch === 'rowsInsert' || ch === 'sourcesSave' ? [r.rowid ?? null] : ch === 'attRemove' ? [args[2]] : [];
+  const ids = ch === 'rowsDelete' ? args[1] : ch === 'rowsUpdate' ? [args[1]] : ch === 'rowsUpdateMany' ? (isObj(v) && Array.isArray(v.results) ? v.results.flatMap((x) => (isObj(x) && x.ok === true ? [x.rowid] : [])) : []) : ch === 'rowsInsert' || ch === 'sourcesSave' ? [r.rowid ?? null] : ch === 'attRemove' ? [args[2]] : [];
   const n = ch === 'rowsDelete' && typeof r.count === 'number' ? r.count : ch === 'queriesRunAction' && typeof r.count === 'number' ? r.count : Array.isArray(ids) ? ids.length : 0;
   return { n, ids: JSON.stringify(ids).slice(0, 190) };
 }
@@ -155,6 +155,7 @@ export class BrowserSession {
       try {
         post = guard(this.o.app, this.o.principal, ch as (typeof SERVED)[number], args, this.o.resources ?? null, this.o.bound ?? null);
         if (ch === 'rowsLookup') await guardLookup(this.o.app, this.o.principal, this.host, args);
+        await guardColumns(this.o.app, this.o.principal, this.host, ch, args);   // a drawn multivalued column the account may not read is an unknown field
       } catch (e) {
         if (e instanceof Refused) { this.o.onRefuse?.(ch, e.what); throw new Error(e.message); }
         throw e;
@@ -185,6 +186,11 @@ export class BrowserSession {
       throw new Error('bc:webRefused|tooMany');
     }
     if (ch === 'rowsUpdate') await this.refuseKeyChange(args);
+    if (ch === 'rowsUpdateMany') {   // a bound on one request's work, then the key check of each record
+      const items = Array.isArray(args[1]) ? args[1] : [];
+      if (items.length > MAX_ROWS_PER_CALL) { this.o.onRefuse?.(ch, `too many rows (${items.length})`); throw new Error('bc:webRefused|tooMany'); }
+      for (const it of items) if (isObj(it)) await this.refuseKeyChange([args[0], it.rowid, it.changes]);
+    }
     let v: unknown;
     try { v = await ENTRY_HANDLERS[ch](this.host, args); } catch (e) { throw e instanceof Error && e.name === 'ReadOnlyError' ? new Error('bc:readOnly') : e; } // a local table: read-only on the web
     if (!(isObj(v) && v.ok === false)) this.o.onWrote?.(this, ch, what, written(ch, args, v));
@@ -252,6 +258,7 @@ export class BrowserSession {
     const spec: ExportTextSpec = b.spec === undefined || b.spec === null ? { delimiter: ',', qualifier: '"', hasHeader: true, encoding: 'utf-8-bom' } : webExportSpec(b.spec);
     const label = src.ref.kind === 'table' || src.ref.kind === 'query' ? src.ref.name : '';
     const columns = this.check({ kind: 'export', format: format as 'csv', source: src.ref, where: src.where, filter: src.filter }, `export ${format}`);
+    try { await guardColumns(this.o.app, this.o.principal, this.host, 'export', [src]); } catch (e) { this.refuse(e, `export ${format}`); }
     if (columns) src.columns = columns;
     const lim = this.o.limits ?? DEFAULT_LIMITS;
     const count = (await this.host.call('exportRowCount', [src])) as number;

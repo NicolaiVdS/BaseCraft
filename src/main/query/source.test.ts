@@ -92,6 +92,26 @@ it('a UNION dedups once per write: its pages, count, sort and filter read a snap
   expect(snaps()).toBe(1); // the old one dropped
 });
 
+it('a totals query without GROUP BY is computed once per write: its count and pages read a snapshot', () => {
+  saveQ('QAll', 'SELECT Montant FROM Commandes UNION ALL SELECT Montant FROM Commandes');
+  const snaps = () => (db.prepare("SELECT count(*) AS n FROM temp.sqlite_schema WHERE type = 'table'").get() as { n: number }).n;
+  const sum = { kind: 'sql', sql: 'SELECT Sum(Montant) AS S FROM QAll' } as const;
+  expect(pageQuerySource(db, sum, { offset: 0, limit: 1 }, ctx)).toMatchObject({ rows: [[220.98]], total: 1 });
+  expect(snaps()).toBe(1);
+  db.exec(`INSERT INTO "Commandes" ("Client", "Montant") VALUES (1, 1000)`);   // behind the session's back: the sequence did not move
+  expect(pageQuerySource(db, sum, { offset: 0, limit: 1 }, ctx)).toMatchObject({ rows: [[220.98]], total: 1 });
+  expect(pageQuerySource(db, sum, { offset: 0, limit: 0 }, ctx).total).toBe(1);
+  expect(pageQuerySource(db, sum, { offset: 0, limit: 5 }, ctx).rows).toEqual([[220.98]]);
+  expect(snaps()).toBe(1);
+  seq++;
+  expect(pageQuerySource(db, sum, { offset: 0, limit: 1 }, ctx).rows[0]![0]).toBeCloseTo(2220.98, 6);
+  expect(snaps()).toBe(1);   // the old one dropped
+  // a HAVING without GROUP BY is a group context too
+  const having = { kind: 'sql', sql: 'SELECT Sum(Montant) AS S FROM Commandes HAVING Sum(Montant) > 1' } as const;
+  pageQuerySource(db, having, { offset: 0, limit: 1 }, ctx);
+  expect(snaps()).toBe(2);
+});
+
 it("an updatable join's rowids are the key table's, also through a saved query (P2); a row without its key record has none (R5)", () => {
   const QV = 'SELECT Commandes.[N°], Clients.Nom, Commandes.Montant FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client';
   saveQ('QV', QV);
@@ -102,7 +122,7 @@ it("an updatable join's rowids are the key table's, also through a saved query (
   }
   const left = { kind: 'sql', sql: 'SELECT Nom, Commandes.[N°] FROM Clients LEFT JOIN Commandes ON Clients.[N°] = Commandes.Client' } as const;
   expect(pageQuerySource(db, left, { offset: 0, limit: 10, filter: [{ field: 'Nom', criteria: '"Éric"' }] }, ctx))
-    .toEqual({ rows: [['Éric', null]], rowids: [null], total: 1 });
+    .toEqual({ rows: [['Éric', null]], rowids: ['~1:4'], total: 1 });   // no key record: the first record it has, Clients 4 (a datasheet edit of it writes that record)
 });
 
 it('a joined table without a real rowid makes the join read-only', () => {

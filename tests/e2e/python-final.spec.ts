@@ -61,8 +61,8 @@ test('Python state does not survive another base nor a module rename; Ctrl+G fro
     // rename in the Navigation Pane: the old name is gone from the session
     await page.getByTestId('nav-item-module-Foo').click({ button: 'right' })
     await page.getByTestId('nav-menu-rename').click()
-    await page.getByTestId('modal-input').fill('Bar')
-    await page.getByTestId('modal-btn-ok').click()
+    await page.getByTestId('nav-rename').fill('Bar')
+    await page.keyboard.press('Enter')
     await expect(page.getByTestId('nav-item-module-Bar')).toBeVisible()
     await imm(page, 'import Foo')
     await expect(lastLine(page)).toContainText('ModuleNotFoundError')

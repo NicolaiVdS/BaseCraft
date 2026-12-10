@@ -95,7 +95,7 @@ describe.skipIf(!installed)('export to .accdb: forms, reports, macros, modules (
       expect(back.doc.sections.map((s) => s.height), name).toEqual(orig.sections.map((s) => s.height));
       const flat = (doc: DesignDoc) => doc.sections.flatMap((s) => flattenControls(s.controls));
       expect(flat(back.doc).map((c) => [c.name, c.props.ControlSource ?? null, c.props.Caption ?? null]), name).toEqual(flat(orig).map((c) => [c.name, c.props.ControlSource ?? null, c.props.Caption ?? null]));
-      // Access snaps a tab control to its grid (a few twips)
+      // Access snaps a tab control to its pixel grid (a few twips). It also grows the tab to hold what is on its pages: the fixture's text box sits inside the page area (the pages start 135 twips inside the tab), else Access moved the tab 30 twips left
       flat(orig).forEach((c, i) => { const g = flat(back.doc)[i]!; for (const k of ['left', 'top', 'width', 'height'] as const) expect(Math.abs(g[k] - c[k]), `${name}.${c.name}.${k}`).toBeLessThanOrEqual(c.kind === 'tabControl' ? 5 : 0); });
     }
     const form = convertAccessDesign(by['form:CustomerForm']!.text!, 'form', { keepProcedures: true });

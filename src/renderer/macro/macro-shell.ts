@@ -7,10 +7,12 @@ import { sectionName, type EventBinding } from '../../shared/design/events';
 import type { Value } from '../../shared/expr/ast';
 import type { CellInput } from '../../shared/coerce';
 import { evaluate, type EvalEnv } from '../../shared/expr/evaluate';
-import { bool, fail, num, str } from '../../shared/expr/library';
+import { bool, fail, fromSerial, num, str } from '../../shared/expr/library';
 import { parseCanonical } from '../../shared/expr/parser';
 import { foldName, sameName } from '../../shared/field-types';
 import type { LocaleInfo } from '../../shared/locale-format';
+import type { NavOptions } from '../../shared/nav-view';
+import type { ActionName } from '../../shared/macro/catalog';
 import { parseMacroDef, submacroNames, type MacroDef } from '../../shared/macro/model';
 import { isSelectBody, type Query } from '../../shared/query/ast';
 import { isActionDefinition } from '../../shared/query/definition';
@@ -18,6 +20,7 @@ import { parseSql } from '../../shared/query/sql-parser';
 import { api } from '../bridge';
 import { i18n } from '../i18n';
 import { parseCm } from '../designer/units';
+import { runtimeName } from '../../shared/design/runtime-props';
 import { formNamed, formOfTab, formOpening, memberValue, resolveObjectMember, SUB_SEP, whenFormOpened, type FormInstance, type RecordTarget, type SettableProperty } from '../form/form-instances';
 import { promptParameters } from '../query/prompt-parameters';
 import { runActionFlow } from '../query/run-action';
@@ -29,7 +32,7 @@ import { bcErrorCode, type ModalApi } from '../shell/Modal';
 import type { AppDispatch } from '../shell/nav-menu';
 import { isDoc, type DocMode, type DocTab, type OpenArgs } from '../state/app-state';
 import { FAILURE_NUMBERS, runMacro, runMacroDef, type ActionCall, type EventContext, type MacroHost, type RunOutcome, type StepInfo } from './engine';
-import { showMacroFailed as showFailed } from './MacroFailedDialog';
+import { failureMessage, showMacroFailed as showFailed } from './MacroFailedDialog';
 import { PythonError } from '../python/python-host';
 import { showPythonError, type PythonErrorOptions } from '../python/PythonErrorDialog';
 import { showMessageBox, type MessageBoxType } from './MessageBoxDialog';
@@ -37,6 +40,8 @@ import { askStep } from './SingleStepDialog';
 import { callUserFunction } from '../python/expr-call';
 import { runProcedure, runPythonFunction } from '../python/run-function';
 import { tempVars } from './temp-vars';
+import { endRun, newRunState, performObjects } from './macro-objects';
+import { runSavedTransfer, transferSpreadsheet, transferText } from './macro-transfer';
 
 export interface MacroShellDeps {
   dispatch: AppDispatch; modal: ModalApi; tabs(): readonly DocTab[]; active(): DocTab | null; contentEnabled(): boolean;
@@ -46,6 +51,10 @@ export interface MacroShellDeps {
   canDebug?(): boolean;
   /** Resolves when the tab leaves the state: OpenForm in Dialog mode waits for it (R12). Absent: the macro does not wait. */
   whenClosed?(tabId: string): Promise<void>;
+  /** NavigateTo / LockNavigationPane: the Navigation Pane's view options and their change. */
+  nav?(): NavOptions; setNav?(patch: Partial<NavOptions>): void;
+  /** The object selected in the Navigation Pane (what a blank DeleteObject, RenameObject or CopyObject acts on), and SelectObject's selection of one there. */
+  navSelected?(): { kind: string; name: string } | null; selectNav?(kind: string, name: string): void;
 }
 
 /** R10: « Débogage » only where a module editor exists (not in a runtime base); it opens the module at the error's line. */
@@ -54,6 +63,8 @@ const pyDebug = (d: MacroShellDeps): PythonErrorOptions => ({ debug: !!d.canDebu
 
 let shell: MacroShellDeps | null = null;
 export function setMacroShell(d: MacroShellDeps | null): void { shell = d; }
+/** The base's content is not enabled (the security bar is up): no event of a form runs, but a click's. */
+export const contentDisabled = (): boolean => !!shell && !shell.contentEnabled();
 /** The shell App set (Python's docmd runs through it); null: no base open. */
 export function currentShell(): MacroShellDeps | null { return shell; }
 
@@ -129,6 +140,41 @@ async function storedName(kind: 'table' | 'form' | 'report' | 'query', name: str
   return found.name;
 }
 
+/** The last FindRecord's options, which FindNextRecord repeats (Access keeps them for the session). */
+let lastFind: Parameters<FormInstance['find']>[0] | null = null;
+/** RunMenuCommand's commands that are an action of their own. */
+const MENU_ACTIONS: Record<string, { action: string; args?: Record<string, string> }> = {
+  undo: { action: 'UndoRecord' }, saveRecord: { action: 'SaveRecord' }, deleteRecord: { action: 'DeleteRecord' }, removeFilterSort: { action: 'RemoveFilterSort' },
+  findNext: { action: 'FindNextRecord' }, goToFirst: { action: 'GoToRecord', args: { Record: 'first' } }, goToLast: { action: 'GoToRecord', args: { Record: 'last' } },
+  goToNext: { action: 'GoToRecord', args: { Record: 'next' } }, goToPrevious: { action: 'GoToRecord', args: { Record: 'previous' } }, goToNew: { action: 'GoToRecord', args: { Record: 'new' } },
+};
+const subformOf = (f: FormInstance, control: string): FormInstance => f.subform(control) ?? ((): never => { throw notFound(control); })();
+
+/** A Where Condition on a form: a field the form's source does not have is refused with its name (Access 3070), not as a record that cannot be saved. */
+async function applyWhere(f: FormInstance, where: string): Promise<void> {
+  const req = f.recordsRequest?.();
+  if (req) {
+    let e;
+    try { e = parseCanonical(where); } catch { e = null; }
+    if (e) {
+      const fields = new Set((await api.sources.describe(req.ref)).fields.map((x) => foldName(x.name)));
+      const missing = idsOf(e).find((n) => !fields.has(foldName(n)));
+      if (missing !== undefined) throw new Error(`bc:unknownFilterField||${missing}`);
+    }
+  }
+  return f.applyFilter(where);
+}
+/** The bare field names an expression reads (not qualified, not members). */
+function idsOf(node: unknown, out: string[] = []): string[] {
+  if (Array.isArray(node)) node.forEach((x) => idsOf(x, out));
+  else if (typeof node === 'object' && node !== null) {
+    const n = node as { k?: string; name?: string; table?: string };
+    if (n.k === 'id' && !n.table && typeof n.name === 'string') out.push(n.name);
+    else Object.values(node).forEach((x) => idsOf(x, out));
+  }
+  return out;
+}
+
 /** Bumped by Quit, CloseDatabase and StopAllMacros: every run in progress (an opener waiting for its dialog, a macro whose
  *  action raised an event) ends after its current action, as Access stops all macros. */
 let haltEpoch = 0;
@@ -136,6 +182,7 @@ let haltEpoch = 0;
 /** The macro host of one top-level run: SetWarnings lasts for this run only (Access: warnings come back on at its end). */
 export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): MacroHost {
   let warnings = true;
+  const run = newRunState();
   const epoch = haltEpoch;
   const halted = () => haltEpoch !== epoch;
   const open = async (kind: 'table' | 'query' | 'form' | 'report', name: string, mode: DocMode, args: OpenArgs = {}) => {
@@ -186,7 +233,7 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
     return c !== null && sameName(prop, 'Name') ? str(c) : fail('unknownField');   // no previous control: a failure, never an empty name
   };
 
-  async function perform({ action, args, event }: ActionCall): Promise<void | 'stopAll'> {
+  async function perform({ action, args, event, macro }: ActionCall): Promise<void | 'stopAll'> {
     // every argument but SetValue's Expression (a Value) is enum / name / text / where / sql / reference text
     const a = args as Record<string, string | undefined>;
     switch (action) {
@@ -273,6 +320,10 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
         if (r.reason === 'tooManyRows') throw new Error(`bc:tooManyRows||${r.limit}`);
         throw cancelled();
       }
+      // macros-01: Access's TransferSpreadsheet / TransferText / RunSavedImportExport (the paths are guarded by the main process)
+      case 'ImportExportSpreadsheet': return transferSpreadsheet(d, a);
+      case 'ImportExportText': return transferText(d, a);
+      case 'RunSavedImportExport': return runSavedTransfer(d, a.SavedImportExportName ?? '');
       // E6d: the report as a PDF and a mail draft (the main process guards the content and the fields); nothing is sent
       case 'EMailDatabaseObject': {
         const name = await storedName('report', a.ObjectName ?? '');
@@ -295,7 +346,28 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
         return;
       }
       case 'GoToControl': return currentForm(event).goToControl(a.ControlName!);
-      case 'ApplyFilter': return currentForm(event).applyFilter(a.WhereCondition!);
+      case 'GoToPage': return currentForm(event).goToPage(Number(a.PageNumber));
+      case 'ApplyFilter': return applyWhere(currentForm(event), a.WhereCondition!);
+      case 'SetFilter': {   // macros-01: ControlName names a subform control whose form is filtered
+        const f = a.ControlName ? subformOf(currentForm(event), a.ControlName) : currentForm(event);
+        return a.WhereCondition?.trim() ? applyWhere(f, a.WhereCondition) : f.showAllRecords();
+      }
+      case 'SetOrderBy': {
+        const f = a.ControlName ? subformOf(currentForm(event), a.ControlName) : currentForm(event);
+        if (!a.OrderBy?.trim()) return f.setFormProp('orderByOn', bool(false));
+        try { await f.setFormProp('orderBy', str(a.OrderBy)); } catch (e) {   // a field the source does not have: as a filter's (Access 3070)
+          const m = /bc:notFound\|\|(.*)$/.exec(e instanceof Error ? e.message : '');
+          throw m ? new Error(`bc:unknownFilterField||${m[1]}`) : e;
+        }
+        return f.setFormProp('orderByOn', bool(true));
+      }
+      case 'RemoveFilterSort': { const f = currentForm(event); await f.showAllRecords(); return f.setFormProp('orderByOn', bool(false)); }
+      case 'FindNextRecord': {
+        if (!lastFind) throw new Error('bc:commandUnavailable');
+        const found = await currentForm(event).find({ ...lastFind, findFirst: false });
+        if (!found) await showMessageBox(d.modal, { message: i18n.t('macro.findRecord.notFound'), title: i18n.t('macro.msgbox.defaultTitle'), type: 'information' });
+        return;
+      }
       case 'ShowAllRecords': return currentForm(event).showAllRecords();
       case 'Requery': return currentForm(event).requery(a.ControlName || undefined);
       case 'SaveRecord': return currentForm(event).saveRecord();
@@ -308,16 +380,20 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
         if (a.Command === 'paste') return f.pasteRecord();
         if (a.Command === 'print') return f.printAll();
         if (a.Command === 'printSelection') return f.printRecord();
+        const same = MENU_ACTIONS[a.Command ?? ''];   // the commands that are an action of their own
+        if (same) return perform({ macro: '', action: same.action as ActionName, args: same.args ?? {}, raw: {}, event });
         throw new Error('bc:commandUnavailable');
       }
       case 'DeleteRecord': return currentForm(event).deleteRecord(warnings);   // SetWarnings off: no confirmation
       case 'FindRecord': {
         const what = a.FindWhat ?? '';
         if (what.length > MAX_FIND_WHAT) throw new Error('bc:findWhatTooLong');
-        const found = await currentForm(event).find({
+        const opts = {
           what, match: (a.Match ?? 'whole') as 'whole', matchCase: a.MatchCase === 'yes', search: (a.Search ?? 'all') as 'all',
           onlyCurrentField: a.OnlyCurrentField !== 'no', findFirst: a.FindFirst !== 'no',
-        });
+        };
+        lastFind = opts;   // FindNextRecord repeats it
+        const found = await currentForm(event).find(opts);
         // not found: Access's message, not a failure
         if (!found) await showMessageBox(d.modal, { message: i18n.t('macro.findRecord.notFound'), title: i18n.t('macro.msgbox.defaultTitle'), type: 'information' });
         return;
@@ -330,14 +406,25 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
       }
       case 'SetValue': {
         const item = a.Item ?? '';
+        const value = (args.Expression ?? null) as Value;
+        // [Forms]![F]![Control].[Property] and [Forms]![F].[Property]: a property of the table of runtime-props.ts (the expression parser has no `.` after a member)
+        const dot = /^\[Forms\]!\[([^\]]+)\](?:!\[([^\]]+)\])?\.\[([^\]]+)\]$/i.exec(item.trim());
+        if (dot) return namedForm(dot[1]!).setNamedProp(dot[2] ?? null, dot[3]!, value);
         let e;
         try { e = parseCanonical(item); } catch { throw new Error(`bc:badReference||${item}`); }
-        const value = (args.Expression ?? null) as Value;
-        if (e.k === 'member' && e.path[0] === 'Forms' && e.path.length === 3) return namedForm(e.path[1]!).setValue(e.path[2]!, value);
-        if (e.k === 'id' && !e.table) return currentForm(event).setValue(e.name, value);
+        // [Forms]![F]![Name] and a bare [Name]: a control's value, else (no such control) a property of the form
+        const into = (f: FormInstance, name: string): void | Promise<void> => {
+          if (!runtimeName('form', name)) return f.setValue(name, value);
+          try { f.property(name, 'visible'); } catch { return f.setNamedProp(null, name, value); }
+          return f.setValue(name, value);
+        };
+        if (e.k === 'member' && e.path[0] === 'Forms' && e.path.length === 3) return into(namedForm(e.path[1]!), e.path[2]!);
+        if (e.k === 'id' && !e.table) return into(currentForm(event), e.name);
         throw new Error(`bc:badReference||${item}`);   // [Reports]!, an expression: not something a value can be put in
       }
-      default: throw new Error(`bc:unknownAction||${action}`);
+      default:
+        if (await performObjects({ d, run, warnings: () => warnings, currentForm: () => currentForm(event), fromCode: macro === '(Python)', region: d.region() }, action, a)) return;
+        throw new Error(`bc:unknownAction||${action}`);
     }
   }
 
@@ -352,19 +439,27 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
     contentEnabled: () => d.contentEnabled(),
     // stopped meanwhile (a nested run's Quit, CloseDatabase, StopAllMacros): this run ends too, its action's failure unseen
     perform: async (c) => {
+      acting++;
       try { const r = await perform(c); return halted() ? 'stopAll' : r; } catch (e) {
         if (halted()) return 'stopAll';
         throw e;
-      }
+      } finally { acting--; }
     },
     stopAll: () => { haltEpoch++; },
+    finish: () => endRun(run),
     tempVars,
     runCode: runPythonFunction,   // D2: RunCode
+    runDataMacro: async (macro, params) => {   // a table's named data macro (batch 17): values go as cells and come back as values
+      const cell = (v: Value): CellInput => (v === null || v.t === 'empty' ? null : v.t === 'date' ? fromSerial(v.v) : v.t === 'num' ? v.v : v.v);
+      const r = await api.tables.runDataMacro(macro, Object.fromEntries(Object.entries(params).map(([k, v]) => [k, cell(v)])));
+      if (!r.ok) return r;
+      return { ok: true, returnVars: Object.fromEntries(Object.entries(r.returnVars).map(([k, v]) => [k, v === null ? null : typeof v === 'number' ? num(v) : typeof v === 'boolean' ? bool(v) : str(v)])) };
+    },
     callUser: callUserFunction,   // D3: Python functions in conditions and expression arguments
     objectMember: resolveObjectMember,   // [Forms]! / [Reports]! in every run, an event's or not (R11)
     formMember,   // E6: [Form]! / [Screen]!
-    describe: (f) => { const c = f.code === 'actionFailed' && !f.detail?.includes('|') ? bcErrorCode(f.detail) : null, k = `macro.error.${c}`; return c && i18n.exists(k) && !i18n.t(k, { skipInterpolation: true }).includes('{{') ? i18n.t(k) : undefined; },   // E6b: the code survives Electron's IPC prefix; a text with a parameter keeps the fallback   // E6b
-    ...(opts.singleStep ? { step: (info: StepInfo) => askStep(d.modal, info) } : {}),   // Single Step: asked before each action
+    describe: (f) => failureMessage(f),   // [MacroError]![Description]: the sentence the Action Failed window shows
+    step: (info: StepInfo) => askStep(d.modal, info),   // Single Step (the Run Macro option, or the SingleStep action): asked before each action
     locale: d.region().locale, lang: d.lang(), now: () => new Date(),
   };
 }
@@ -379,8 +474,9 @@ export async function runMacroByName(name: string, opts: { singleStep?: boolean;
   if (running) { api.app.beep().catch(() => {}); return null; }
   running = true;
   const epoch = haltEpoch;
+  let host: MacroHost | undefined;
   try {
-    const host = shellHost(d, { singleStep: !!opts.singleStep });
+    host = shellHost(d, { singleStep: !!opts.singleStep });
     // the designer's definition, unsaved: it answers for its own name (a RunMacro or M.Sub on it too), the saved ones for the others
     const unsaved = opts.unsaved, base = name.split('.')[0]!;
     const load = host.load;
@@ -391,10 +487,13 @@ export async function runMacroByName(name: string, opts: { singleStep?: boolean;
       await showFailed(d.modal, outcome.failure, pyDebug(d));
     }
     return outcome;
-  } finally { running = false; }
+  } finally { running = false; host?.finish?.(); }
 }
 
 export const MAX_EVENT_DEPTH = 20;
+/** Macro actions under way: a control event raised now (a focus given by GoToControl…) is the macro's own, nested in it. */
+let acting = 0;
+export const macroActing = (): boolean => acting > 0;
 /** Event runs in progress, nested (R6): an event raised by an action of another event's macro runs inside it. */
 let eventDepth = 0;
 
@@ -406,6 +505,9 @@ const embeddedLabel = (c: EventContext): string =>
 export async function runEvent(binding: EventBinding, ctx: EventContext): Promise<boolean> {
   const d = shell;
   if (!d || binding.kind === 'none' || binding.kind === 'other') return false;
+  // Content not enabled: no event of a form runs (no box at every tick, key or move; the timer is not even started). The user's own click still runs: its safe actions
+  // work and the first unsafe one says why it stops (the bar comes back). Enabling the content makes the events work from then on.
+  if (ctx.object.kind === 'form' && !d.contentEnabled() && ctx.event !== 'OnClick' && ctx.event !== 'OnDblClick') return false;
   if ((binding.kind === 'python' || binding.kind === 'procedure') && !d.contentEnabled()) { contentBlocked(); return false; }   // R3: disabled code does not run, the event is not cancelled
   const label = binding.kind === 'macro' ? binding.name : embeddedLabel(ctx);
   if (ctx.path?.includes(SUB_SEP) && binding.kind !== 'python' && binding.kind !== 'procedure') {   // a subform on a page not shown: its rows for the master's record first, as for Python
@@ -425,7 +527,7 @@ export async function runEvent(binding: EventBinding, ctx: EventContext): Promis
       pyFailed = await runPythonEvent(d, binding, ctx);
     } else {
       const host = shellHost(d, { singleStep: false });
-      outcome = binding.kind === 'macro' ? await runMacro(binding.name, host, { event: ctx }) : await runMacroDef(binding.def, label, host, { event: ctx });
+      try { outcome = binding.kind === 'macro' ? await runMacro(binding.name, host, { event: ctx }) : await runMacroDef(binding.def, label, host, { event: ctx }); } finally { if (eventDepth === 1 && !running) host.finish?.(); }
     }
     if (!outcome.ok && epoch === haltEpoch) {   // stopped meanwhile (the base gone): no failure shown
       if (outcome.failure.code === 'blocked') contentBlocked();

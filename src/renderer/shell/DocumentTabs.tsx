@@ -1,5 +1,5 @@
 // Onglets de documents ; la vue de chacun vient du registre documentViews (type + mode).
-import { AppWindow, FileCode2, FileSearch, FileText, Network, Table, X, Zap, type LucideIcon } from 'lucide-react';
+import { AppWindow, FileCode2, FileSearch, Filter, FileText, Network, Table, X, Zap, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isServerKind, type TableSummary } from '../../shared/api';
@@ -14,7 +14,7 @@ import { commandEnabledNow, commandState, commandsVersion, runCommand, subscribe
 
 /** designOpen: another tab has this table in Design view (Table Fields then refuses to edit its fields).
  *  link: a linked table's Design view, its source (C1 R8): the view is read-only. */
-export interface DocViewProps { tab: DocTab; active: boolean; readOnly: boolean; dispatch: AppDispatch; designOpen?: boolean; tabs?: DocTab[]; link?: TableSummary['link'] }
+export interface DocViewProps { tab: DocTab; active: boolean; /** Overlapping windows: a window behind another is still drawn (shell-V01); a tab behind the front one is not. */ drawn?: boolean; readOnly: boolean; dispatch: AppDispatch; designOpen?: boolean; tabs?: DocTab[]; link?: TableSummary['link'] }
 
 export const DOC_ICONS: Record<DocKind, LucideIcon> = {
   table: Table,
@@ -24,6 +24,7 @@ export const DOC_ICONS: Record<DocKind, LucideIcon> = {
   relations: Network,
   macro: Zap,
   module: FileCode2,
+  filter: Filter,
 };
 
 /** showTabs false (O1 R7): no strip of document tabs, but a Query Builder's own tab; the front document is shown alone.

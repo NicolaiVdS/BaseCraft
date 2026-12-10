@@ -241,3 +241,16 @@ def Hello():
     expect([...m].length).toBeLessThanOrEqual(56)
   })
 })
+
+describe('the actions of batch 16 convert to docmd calls (no TODO)', () => {
+  it('each action of the catalogue that Python can call converts with its arguments by name', () => {
+    const s = src([A('MaximizeWindow'), A('DisplayHourglassPointer', { HourglassOn: 'no' }), A('MoveAndSizeWindow', { Right: '1440', Width: '=2*1440' }), A('SetFilter', { WhereCondition: '[A] = 1', ControlName: 'Sub' }),
+      A('SetOrderBy', { OrderBy: '[A] DESC' }), A('RemoveFilterSort'), A('FindNextRecord'), A('SelectObject', { ObjectType: 'form', ObjectName: 'F' }), A('CopyObject', { SourceObjectType: 'table', SourceObjectName: 'T', NewName: 'T2' }),
+      A('PrintOut', { PrintRange: 'selection', CollateCopies: 'no' }), A('NavigateTo', { Category: 'Object Type', Group: 'Forms' }), A('SingleStep'), A('Echo', { EchoOn: 'no', StatusBarText: 'x' })]);
+    expect(s).not.toContain('TODO');
+    for (const call of ['docmd.maximize_window()', 'docmd.display_hourglass_pointer(hourglass_on=False)', 'docmd.move_and_size_window(right="1440", width=eval_text("2 * 1440"))',
+      'docmd.set_filter(where_condition="[A] = 1", control_name="Sub")', 'docmd.set_order_by(order_by="[A] DESC")', 'docmd.remove_filter_sort()', 'docmd.find_next_record()',
+      'docmd.select_object(object_type="form", object_name="F")', 'docmd.copy_object(new_name="T2", source_object_type="table", source_object_name="T")',
+      'docmd.print_out(print_range="selection", collate_copies=False)', 'docmd.navigate_to(category="Object Type", group="Forms")', 'docmd.single_step()', 'docmd.echo(echo_on=False, status_bar_text="x")']) expect(s).toContain(call);
+  });
+});

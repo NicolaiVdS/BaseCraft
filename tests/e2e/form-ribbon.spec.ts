@@ -144,8 +144,8 @@ test('Form ribbon: Controls gallery, Header/Footer, Format tab, Blank Form', asy
     }
     await page.getByTestId('cmd-format').click();
     await page.getByTestId('format-popup-format-fixed').click();
-    await expect(page.getByTestId('prop-Format')).toHaveValue('fixed');
-    for (const [cmd, value] of [['currencyFormat', 'currency'], ['percentFormat', 'percent'], ['commaFormat', 'standard']]) {
+    await expect(page.getByTestId('prop-Format')).toHaveValue('Fixé');   // the sheet shows the translated name of the format (stored as `fixed`)
+    for (const [cmd, value] of [['currencyFormat', 'Monétaire'], ['percentFormat', 'Pourcentage'], ['commaFormat', 'Standard']]) {
       await page.getByTestId(`cmd-${cmd}`).click();
       await expect(page.getByTestId('prop-Format'), cmd).toHaveValue(value);
     }

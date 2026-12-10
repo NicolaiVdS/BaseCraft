@@ -17,7 +17,9 @@ import { ensureCodeBehind } from './code-module';
 import { flattenControls, type SectionDef } from '../../shared/design/model';
 import type { CellRef } from '../../shared/design/layout';
 import { PROPERTY_CATALOG, type PropertyDescriptor } from '../../shared/design/properties';
-import { EMBEDDED_FONTS, isThemeFontRef } from '../../shared/fonts';
+import { isThemeFontRef } from '../../shared/fonts';
+import { fontChoices } from '../shell/font-options';
+import { useSystemFamilies } from '../system-fonts';
 import { sameName } from '../../shared/field-types';
 import { parseNumber } from '../../shared/locale-format';
 import { emptyMacro } from '../../shared/macro/model';
@@ -31,18 +33,23 @@ import { eventSession, openEmbedded } from '../macro/embedded';
 import { macroNamesWithSubs } from '../macro/macro-shell';
 import { RowSourceBuilder } from '../query/QueryDesignView';
 import { ComboBox } from '../shell/ComboBox';
+import type { ComboOption } from '../shell/combobox-model';
 import { useErrorDialog, useModal } from '../shell/Modal';
 import { shellDispatch } from '../shell/modal-tab';
 import type { DesignerAction, DesignerState } from './designer-model';
 import { restrictedTabs, type DesignerRestrict } from './designer-restrict';
+import { pageName, pagesOf } from './tab-pages';
 import { checkPropValue, columnWidthsToDisplay, columnWidthsToStored, controlSourceToCanonical, controlSourceToDisplay, eventToCanonical, eventToDisplay, fontFromLabel, fontLabel, fontWarning, fromSourceRef, themeFontChoices,
   MIXED, cellName, chartSummary, pictureLabel, setPictureType, readProp, sheetRows, targetExists, targetKind, targetsOf, type SheetRow } from './property-sheet-model';
 import type { PropertySheetContext, SheetTab } from './sheet-types';
 import { formatCm, parseCm } from './units';
+import { formatExample, formatText, NAMED_FORMATS } from './format-boxes';
+import { namedFormatId } from '../../shared/expr/format';
 import { PICTURE_ACCEPT, readPictureType, type PictureType } from '../../shared/pictures';
 import { readPictureFile } from './image-gallery-model';
 import { ImageGallery } from './ImageGallery';
 import { api } from '../bridge';
+import { isMultiValues } from '../../shared/multi-values';
 
 const descOf = (name: string): PropertyDescriptor => PROPERTY_CATALOG.find((d) => d.name === name)!;
 type Parsed = { value: unknown } | { error: string };
@@ -90,7 +97,7 @@ export function PropertySheet(p: { state: DesignerState; dispatch(a: DesignerAct
     if (b.kind === 'procedure') { openProcedure(d.name as EventName); return; }
     if (b.kind === 'macro') { void shellDispatch({ type: 'open', kind: 'macro', name: b.name.split('.')[0]!, mode: 'design' }); return; }
     const target = targets[0]!;
-    const where = target.kind === 'doc' ? t(`tabs.kind.${docKind}`) : target.kind === 'section' ? sectionText(doc.sections[target.index]!, target.index) : target.kind === 'cell' ? cellLabel(target) : target.name;
+    const where = target.kind === 'doc' ? t(`tabs.kind.${docKind}`) : target.kind === 'section' ? sectionText(doc.sections[target.index]!, target.index) : target.kind === 'cell' ? cellLabel(target) : target.kind === 'page' ? target.tab : target.name;
     openEmbedded(shellDispatch, eventSession({ owner: owner.tabId, title: t('macro.embedded.title', { object: owner.name, control: where, event: t(d.labelKey) }),
       def: b.kind === 'embedded' ? b.def : emptyMacro(), target, event: d.name, doc: owner.doc, dispatch }));
   } : undefined;
@@ -111,13 +118,14 @@ export function PropertySheet(p: { state: DesignerState; dispatch(a: DesignerAct
     return null;
   };
 
-  const objValue = state.selection.kind === 'doc' ? 'doc' : state.selection.kind === 'section' ? `s:${state.selection.index}`
+  const objValue = state.selection.kind === 'page' ? `p:${state.selection.tab}:${state.selection.page}` : state.selection.kind === 'doc' ? 'doc' : state.selection.kind === 'section' ? `s:${state.selection.index}`
     : state.selection.names.length === 1 ? `c:${state.selection.names[0]}` : state.selection.names.length ? 'multi'
       : state.selection.cells?.length === 1 ? `cell:${state.selection.cells[0].layout}:${state.selection.cells[0].row}:${state.selection.cells[0].col}` : state.selection.cells?.length ? 'multi' : 'doc';
   const pickObject = (v: string) => {
     if (v === 'doc') dispatch({ type: 'select', selection: { kind: 'doc' } });
     else if (v.startsWith('s:')) dispatch({ type: 'select', selection: { kind: 'section', index: Number(v.slice(2)) } });
     else if (v.startsWith('cell:')) { const m = /^cell:(.+):(\d+):(\d+)$/.exec(v); if (m) dispatch({ type: 'selectCell', cell: { layout: m[1], row: Number(m[2]), col: Number(m[3]) }, add: false }); }
+    else if (v.startsWith('p:')) { const m = /^p:(.+):(\d+)$/.exec(v); if (m) dispatch({ type: 'showPage', tab: m[1]!, page: Number(m[2]) }); }
     else if (v.startsWith('c:')) dispatch({ type: 'select', selection: { kind: 'controls', names: [v.slice(2)] } });
   };
   const k = targets.length > 1 ? null : targetKind(doc, docKind, targets[0]);
@@ -152,7 +160,8 @@ export function PropertySheet(p: { state: DesignerState; dispatch(a: DesignerAct
         {objValue === 'multi' && <option value="multi" disabled>{t('sheet.multiple')}</option>}
         <option value="doc">{t(`tabs.kind.${docKind}`)}</option>
         {doc.sections.map((s, i) => <option key={`s${i}`} value={`s:${i}`}>{sectionText(s, i)}</option>)}
-        {doc.sections.flatMap((s) => flattenControls(s.controls)).map((c) => <option key={`c:${c.name}`} value={`c:${c.name}`}>{c.name}</option>)}
+        {doc.sections.flatMap((s) => flattenControls(s.controls)).flatMap((c) => [<option key={`c:${c.name}`} value={`c:${c.name}`}>{c.name}</option>,
+          ...(c.kind === 'tabControl' ? pagesOf(c).map((_, i) => <option key={`p:${c.name}:${i}`} value={`p:${c.name}:${i}`}>{pageName(doc, c, i)}</option>) : [])])}
         {objValue.startsWith('cell:') && targetExists(doc, targets[0]) && <option value={objValue}>{cellLabel(targets[0] as CellRef)}</option>}
       </select>
       <div className="dz-props-tabs" role="tablist" aria-label={t('sheet.title')} onKeyDown={tabKey}>
@@ -190,6 +199,7 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
   const testId = `prop-${d.name}`;
   const region = ctx.display.region;
   const aggregates = docKind === 'report';   // source contrôle seulement : un état a des groupes (A5) ; valeur par défaut et règle n'en ont jamais
+  const installed = useSystemFamilies(d.name === 'FontName');   // read only for the Font Name row, when the sheet shows it
   const text = (s: string): Parsed => ({ value: s.trim() === '' ? undefined : s.trim() });
   // « … » de Source et Contenu : le générateur de requête, un onglet modal qui rend son SQL (null = rien à changer)
   const [building, setBuilding] = useState<{ text: string; resolve(sql: string | null): void } | null>(null);
@@ -223,11 +233,20 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
   } else {
     switch (d.editor) {
       case 'text': case 'fieldList':
+        if (d.name === 'Format') {   // a named format is stored by its id and shown (and typed) by its translated name; a custom one stays as typed
+          const names = NAMED_FORMATS.map((f) => t(`format.${f}`));
+          editor = field({ shown: mixed ? '' : formatText(v, t), options: names, hints: NAMED_FORMATS.map((f) => formatExample(f, region.locale, i18n.language === 'fr' ? 'fr' : 'en')),
+            parse: (s) => { const x = s.trim(); const i = names.findIndex((n) => n.toLowerCase() === x.toLowerCase()); return { value: x === '' ? undefined : i >= 0 ? NAMED_FORMATS[i] : namedFormatId(x) ?? s }; } });
+          break;
+        }
         // Titre du graphique : le défaut est localisé, la feuille le montre tant que rien n'est saisi
         editor = field({ shown: v === undefined || v === null ? (d.name === 'ChartTitle' && !mixed ? t('chart.defaultTitle') : '') : String(v), parse: text });
         break;
       case 'chart':   // source, axe, valeurs : résumé en lecture seule, l'édition se fait dans les paramètres du graphique
         editor = <input id={id} data-testid={testId} readOnly value={mixed ? t('sheet.mixed') : chartSummary(d.name, v, (a) => t(`chart.settings.agg.${a}`))} />;
+        break;
+      case 'multiValues':   // set by the import only: the table that holds the values, read only
+        editor = <input id={id} data-testid={testId} readOnly value={mixed ? t('sheet.mixed') : isMultiValues(v) ? v.table : ''} />;
         break;
       case 'number':
         editor = field({ shown: typeof v === 'number' ? String(v).replace('.', region.decimalSep) : '',
@@ -237,7 +256,7 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
         editor = field({ shown: typeof v === 'number' ? formatCm(v, region) : '', parse: (s) => ({ value: s.trim() === '' ? undefined : parseCm(s, region) ?? Number.NaN }) });
         break;
       case 'font':
-        editor = field({ shown: typeof v === 'string' ? fontLabel(v, theme, t) : '', options: [...themeFontChoices(theme, t).map((c) => c.label), ...EMBEDDED_FONTS.map((f) => f.family)], parse: (s) => text(fontFromLabel(s, theme, t)), note: (s) => (themed && s === shownFont ? null : fontWarning(s)) });
+        editor = field({ shown: typeof v === 'string' ? fontLabel(v, theme, t) : '', optionList: fontChoices(themeFontChoices(theme, t).map((c) => c.label), installed, t), parse: (s) => text(fontFromLabel(s, theme, t)), note: (s) => (themed && s === shownFont ? null : fontWarning(s)) });
         break;
       case 'controlSource':
         editor = field({ shown: controlSourceToDisplay(typeof v === 'string' ? v : undefined, ctx.display), options: ctx.fields,
@@ -309,10 +328,10 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
 /** Un brouillon validé à la sortie du champ, par Entrée, ou quand la ligne disparaît (une autre sélection) ; Échap l'abandonne.
  *  Un texte inchangé n'est jamais réécrit (l'affichage en cm perd de la précision). Un choix dans la liste est validé aussitôt.
  *  `build` : un bouton « … » (générateur d'expressions) dont le résultat est validé tel quel ; null = annulé. */
-interface TextFieldProps { id: string; testId: string; label: string; disabled: boolean; mixed: boolean; shown: string; options?: string[];
+interface TextFieldProps { id: string; testId: string; label: string; disabled: boolean; mixed: boolean; shown: string; options?: string[]; optionList?: ComboOption[]; hints?: string[];
   parse(text: string): Parsed; note?(text: string): string | null; build?(text: string): Promise<{ value: unknown } | null>; buildTitle?: string;
   commit(v: unknown): string | null; onLost(msg: string): void }
-function TextField({ id, testId, label, disabled, mixed, shown, options, parse, note, build, buildTitle, commit, onLost }: TextFieldProps) {
+function TextField({ id, testId, label, disabled, mixed, shown, options, optionList, hints, parse, note, build, buildTitle, commit, onLost }: TextFieldProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -333,7 +352,7 @@ function TextField({ id, testId, label, disabled, mixed, shown, options, parse, 
   const value = draft ?? shown;
   const msg = error ?? note?.(value) ?? null;
   const msgId = `${id}-msg`;
-  const onChange = (s: string) => { if (options && !typing.current) run(s); else setDraft(s); typing.current = false; };
+  const onChange = (s: string) => { if ((options || optionList) && !typing.current) run(s); else setDraft(s); typing.current = false; };
   const building = useRef(false);   // la boîte prend le focus : la sortie du champ ne valide pas le brouillon une seconde fois
   const openBuilder = async () => {
     building.current = true;
@@ -350,8 +369,8 @@ function TextField({ id, testId, label, disabled, mixed, shown, options, parse, 
         if (e.key === 'Enter') { e.preventDefault(); run(draft); }
         else if (e.key === 'Escape' && draft !== null) { e.preventDefault(); e.stopPropagation(); setDraft(null); setError(null); }
       }}>
-      {options?.length
-        ? <ComboBox id={id} testId={testId} label={label} value={value} options={options.map((o, i) => ({ id: `o${i}`, label: o }))} disabled={disabled}
+      {options?.length || optionList?.length
+        ? <ComboBox id={id} testId={testId} label={label} value={value} options={optionList ?? options!.map((o, i) => ({ id: `o${i}`, label: o, ...(hints?.[i] ? { hint: hints[i] } : {}) }))} disabled={disabled}
             onChange={onChange} describedBy={msg ? msgId : undefined} />
         : <input id={id} data-testid={testId} disabled={disabled} spellCheck={false} autoComplete="off" value={value} placeholder={mixed ? t('sheet.mixed') : undefined}
             aria-invalid={!!error} aria-describedby={msg ? msgId : undefined} onChange={(e) => onChange(e.target.value)} />}

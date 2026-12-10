@@ -51,7 +51,7 @@ describe('a base\'s sort order', () => {
     expect(sheet(l)).toEqual(legacy);
     expect(query(l)).toEqual(legacy);
     const g = await seeded('general', path.join(dir, 'g.basecraft'));
-    expect(sheet(g)).toEqual(['ete', 'Eté', 'oeuf', 'ŒUF', 'strasse', 'straße', 'zèbre']);
+    expect(sheet(g)).toEqual(['ete', 'Eté', 'ŒUF', 'oeuf', 'straße', 'strasse', 'zèbre']); // ß = ss is a tie now (as in Access), broken by the group key
     expect(query(g)).toEqual(sheet(g));
   });
   it('a chosen order waits for Compact: reopening the base does not apply it', async () => {

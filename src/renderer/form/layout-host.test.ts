@@ -59,7 +59,7 @@ describe('layoutHost', () => {
     expect(show(layoutHost(base, data, 1), c)).not.toContain('is-on');
   });
   it('composites keep their Design placeholder', () => {
-    for (const c of [ctl('subform', { SourceObject: 'Lignes' }), ctl('optionGroup', { Caption: 'Mode' }), ctl('tabControl', { Pages: ['A', 'B'] }), ctl('label', { Caption: 'Titre' })])
+    for (const c of [ctl('optionGroup', { Caption: 'Mode' }), ctl('tabControl', { Pages: ['A', 'B'] }), ctl('label', { Caption: 'Titre' })])
       expect(show(layoutHost(base, data, 0), c)).toBe(show(base, c));
   });
   it('a calculated text box shows its localized expression, as in Design view', () => {

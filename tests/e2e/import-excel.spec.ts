@@ -1,3 +1,4 @@
+import { clickDataSource } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ test('import a worksheet into a new table, then append another from the Navigati
     await expect(page.evaluate((p) => (window as any).basecraft.importExcel.preview(p, null, null), xlsx)).rejects.toThrow(/bc:invalidArgument/);
 
     await page.getByTestId('ribbon-tab-externalData').click();
-    await page.getByTestId('cmd-importExcel').click();
+    await clickDataSource(page, 'cmd-importExcel');
     await expect(page.getByTestId('import-wizard')).toBeVisible();
     await page.getByTestId('import-browse').click();
     await expect(page.getByTestId('import-path')).toHaveValue(xlsx);
@@ -39,10 +40,10 @@ test('import a worksheet into a new table, then append another from the Navigati
     await page.getByTestId('import-btn-next').click();
     await expect(page.getByTestId('import-table-name')).toHaveValue('Clients');
     await page.getByTestId('import-btn-finish').click();
-    await expect(page.getByTestId('import-summary-imported')).toHaveText(fr.importText.finish.imported.replace('{{count}}', '4').replace('{{table}}', 'Clients'));
+    await expect(page.getByTestId('import-summary-imported')).toHaveText(fr.importText.finish.imported.replace('{{count}}', '5').replace('{{table}}', 'Clients'));
     await expect(page.getByTestId('import-summary-errors')).toContainText('Clients_ErreursImportation');
     await page.getByTestId('import-btn-close').click();
-    expect(await count(page, 'Clients')).toBe(4);
+    expect(await count(page, 'Clients')).toBe(5);
     const rows = await page.evaluate(() => (window as any).basecraft.rows.page('Clients', { offset: 0, limit: 10 }));
     expect(rows.rows[0].values).toEqual([1, 'Dupont', '01000', 12.5, '2026-10-23 00:00:00', '2026-10-23 09:05:00']);
 
@@ -62,8 +63,8 @@ test('import a worksheet into a new table, then append another from the Navigati
     await page.getByTestId('import-btn-finish').click();
     await expect(page.getByTestId('import-summary-imported')).toContainText('2');
     await page.getByTestId('import-btn-close').click();
-    await expect.poll(() => count(page, 'Clients')).toBe(6);
-    await expect(page.getByTestId('nav-record-count')).toHaveText('6'); // the open datasheet reloaded
+    await expect.poll(() => count(page, 'Clients')).toBe(7);
+    await expect(page.getByTestId('nav-record-count')).toHaveText('7'); // the open datasheet reloaded
   } finally {
     await app.close();
   }

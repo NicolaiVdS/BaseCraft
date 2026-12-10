@@ -18,6 +18,8 @@ dist-web/
 
 # Demo base built by scripts/demo-base.mjs (6 MB, dates follow the build day): regenerate it, never commit it
 samples/SummitCycles.basecraft
+# Wide test base built by scripts/big-table.mjs (about 2 GB): regenerate it, never commit it
+samples/BigTable*.basecraft
 
 # Microsoft's Northwind sample: its design text stays out of the repository (the tests that read it skip without it)
 tests/fixtures/access/northwind-pivot-forms.json

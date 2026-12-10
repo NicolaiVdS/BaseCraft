@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { groupReport, itemText, openGroups, webReport, type ReadyItem, type ReadyWorld } from './web-ready';
+import { READY_TEXT, groupReport, itemText, openGroups, webReport, type ReadyItem, type ReadyWorld } from './web-ready';
 import { parseWebApp } from '../../shared/web-app';
+import en from '../../shared/i18n/en.json';
 
 const design = (extra: object = {}, controls: object[] = []) => ({ formatVersion: '1.0', recordSource: { kind: 'table', name: 'Clients' }, props: {},
   sections: [{ kind: 'detail', height: 100, props: {}, controls }], ...extra });
@@ -90,5 +91,37 @@ describe('groupReport', () => {
     expect([...openGroups(groupReport([...mk(3, 'A'), ...mk(5, 'B')]))]).toEqual([0, 1]);
     expect([...openGroups(groupReport([...mk(5, 'A'), ...mk(4, 'B'), ...mk(2, 'C')]))]).toEqual([0]);
     expect([...openGroups(groupReport(mk(20, 'Z')))]).toEqual([0]);
+  });
+});
+
+describe('webReport: the actions of batch 16', () => {
+  it('the design operations, the spreadsheet export and NavigateTo are listed; windows, filters, hourglass, printing are not (the browser does them)', () => {
+    const acts = ['CopyObject', 'DeleteObject', 'RenameObject', 'SaveObject', 'OpenModule', 'NavigateTo', 'SetDisplayedCategories', 'ImportExportSpreadsheet', 'ImportExportText', 'RunSavedImportExport', 'MaximizeWindow', 'SetFilter', 'DisplayHourglassPointer', 'PrintOut'];
+    const w: ReadyWorld = { ...world, objects: [{ kind: 'macro', name: 'MB16', definition: { formatVersion: '1.0', items: acts.map((a) => ({ k: 'action', action: a, args: {} })) } }], modules: [] };
+    expect(webReport(w, app).filter((i) => i.object.kind === 'macro').map((i) => `${i.code}:${i.snippet}`)).toEqual(['menu:CopyObject', 'menu:DeleteObject', 'menu:RenameObject', 'menu:SaveObject', 'menu:OpenModule', 'menu:NavigateTo', 'menu:SetDisplayedCategories', 'files:ImportExportSpreadsheet', 'files:ImportExportText', 'files:RunSavedImportExport']);
+  });
+});
+
+describe('webReport: RunDataMacro (review 17)', () => {
+  it('is listed: a data macro runs only in the desktop data engine, a browser cannot start it', () => {
+    const w: ReadyWorld = { ...world, objects: [{ kind: 'macro', name: 'MDm', definition: { formatVersion: '1.0', items: [{ k: 'action', action: 'RunDataMacro', args: { MacroName: 'T.M' } }] } }], modules: [] };
+    expect(webReport(w, app).filter((i) => i.object.kind === 'macro').map((i) => `${i.code}:${i.snippet}`)).toEqual(['dataMacro:RunDataMacro']);
+  });
+});
+
+describe('the server console says what the dialog says (web-04)', () => {
+  it('READY_TEXT is the catalogue short and hint of each code', () => {
+    for (const [code, t] of Object.entries(READY_TEXT)) {
+      expect(t.hint, code).toBe((en.webready.hint as Record<string, string>)[code]);
+      expect(`${t.short}`.replace(/:$/, ''), code).toBe(String((en.webready.short as Record<string, string>)[code]).replace(/:$/, ''));
+    }
+    expect(Object.keys(READY_TEXT).sort()).toEqual(Object.keys(en.webready.short).sort());
+  });
+  it('web-02: Serve on the network writes local tables: no localWrite finding there, one for the separate server', () => {
+    const w: ReadyWorld = { tables: ['T'], modules: [], objects: [], serverTables: [] };
+    const app = parseWebApp({ version: 1, tables: [{ name: 'T', read: ['*'], insert: ['*'] }] });
+    expect(webReport(w, app).map((i) => i.code)).toEqual(['localWrite']);
+    expect(webReport(w, app, true)).toEqual([]);
+    expect(webReport({ ...w, dataFileTables: ['T'] }, app)).toEqual([]);   // a Split Database data file beside the base is written by the separate server
   });
 });

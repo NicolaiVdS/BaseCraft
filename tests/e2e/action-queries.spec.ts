@@ -25,7 +25,7 @@ async function sqlQuery(page: Page, sql: string) {
   await doc(page).getByTestId('query-sql').fill(sql);
 }
 
-test('Update query from the grid: Run asks to confirm the rows (No by default), Yes writes through the write layer', async () => {
+test('Update query from the grid: Run asks to confirm the rows (Yes by default), Yes writes through the write layer', async () => {
   const { app, page } = await launchApp({ args: [seedSalesE2E('action-maj')], env: FR });
   try {
     await page.getByTestId('ribbon-tab-create').click();
@@ -41,7 +41,7 @@ test('Update query from the grid: Run asks to confirm the rows (No by default), 
     await expect(page.getByTestId('cmd-runQuery')).toBeEnabled();
     await page.getByTestId('cmd-runQuery').click();
     await expect(page.getByTestId('modal')).toContainText('2 lignes');
-    await expect(page.getByTestId('modal-btn-no')).toBeFocused();
+    await expect(page.getByTestId('modal-btn-yes')).toBeFocused();
     await page.getByTestId('modal-btn-yes').click();
     await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect.poll(() => montants(page)).toEqual([10.1, 0.1, 0.4, 99.99, 0.2]);

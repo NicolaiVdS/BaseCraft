@@ -1,40 +1,50 @@
 // Mode Feuille de données : grille virtualisée (Glide), enregistrement par ligne comme Access, tri, filtres, barre de navigation.
 import { flushSync } from 'react-dom';
 import {
-  CompactSelection, DataEditor, GridCellKind, type DataEditorRef, type DrawCellCallback, type EditableGridCell, type GridCell,
+  CompactSelection, DataEditor, GridCellKind, type DataEditorRef, type EditableGridCell, type GridCell,
   type GridColumn, type GridKeyEventArgs, type GridSelection, type Item, type ProvideEditorCallback, type ProvideEditorCallbackResult,
   type Rectangle, type TextCell, type Theme,
 } from '@glideapps/glide-data-grid';
 import '@glideapps/glide-data-grid/dist/index.css';
 import { CircleAlert } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FieldFilter, LookupData, QueryRef, RowPage, RowRef, RowWriteResult } from '../../shared/api';
 import type { CellInput, FieldErrorCode, SqlValue } from '../../shared/coerce';
 import { FORMATS_BY_TYPE } from '../../shared/expr/format';
+import { criteriaTypeOf } from '../../shared/expr/criteria-text';
 import { toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { LOOKUP_TYPES, lookupOf, MASK_TYPES, sameName, serverComputed, type FieldDef, type TableDesign } from '../../shared/field-types';
+import { isServerKind } from '../../shared/api';
 import { localeInfo, parseDecimal } from '../../shared/locale-format';
-import { lookupFor, writableColumn, type RecordSourceRef, type SourceInfo } from '../../shared/record-source';
+import { keylessRow, lookupFor, writableColumn, type RecordSourceRef, type SourceField, type SourceInfo } from '../../shared/record-source';
 import { api } from '../bridge';
 import type { DocViewProps } from '../shell/DocumentTabs';
 import { ExpressionBuilder } from '../expr/ExpressionBuilder';
 import { bcErrorCode, useErrorDialog, useModal } from '../shell/Modal';
-import { chooseMoreExport, exportSource } from '../exchange/export';
+import { exportSource, moreExport } from '../exchange/export';
 import { unsavedDesignSave } from '../query/unsaved-run';
 import type { ExportFormat } from '../../shared/exchange';
 import { commandAnchor, registerCommands, registerCommandStates, registerModeGuard, type CommandId } from '../shell/ribbon-model';
 import { RibbonPopup } from '../designer/RibbonPopup';
 import { activeDesign } from '../design/active';
 import { DATA_EVENTS } from '../../shared/macro/data-macro';
-import { currentBaseOptions, currentUi } from '../shell/startup';
+import { currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
 import { AttachmentsDialog, type AttachmentTarget } from './AttachmentsDialog';
-import { defaultValues, editText, fromEdit, inputCell, lookupList, measureIn, pasteAllowed, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
+import { defaultValues, editText, fromEdit, inputCell, lookupList, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
 import { partCriteria, periodCriteria, weekStartOf } from './date-period';
-import { activeFilter, lookupTextCriteria, NO_FILTER, selectionCriteria, withCriteria, type FilterState, type SelectionFilter } from './filter-model';
-import { installEditorCommitFix } from './glide-keyboard';
+import { activeFilter, filterValues, NO_FILTER, pickCriteria, selectionCriteria, valueKey, withCriteria, type FilterState, type SelectionFilter } from './filter-model';
+import { installEditorCommitFix, openEntry } from './glide-keyboard';
 import { datasheetLook } from './datasheet-look';
+import { useSheetLook } from './use-sheet-look';
+import { stateOfTabs, tabsOfState, whereOf, type FilterTab } from './filter-forms';
+import { openFilterTab } from './filter-tab';
+import { FilterByFormSheet, type FilterByFormHandle } from './FilterByFormSheet';
+import { runFilterCommand, saveQuery, type FilterCommand, type FilterHost } from './filter-forms-run';
+import { orderByOf, sortOfOrderBy } from '../../shared/order-by';
+import type { SortSpec } from '../../shared/record-source';
 import { columnWidthPx, layoutSavable, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
 import { parseSheetLayout, type SheetLayout } from '../../shared/sheet-layout';
 import { leaveSheetLayout } from '../form/FormRunView';
@@ -42,20 +52,25 @@ import { passThroughOf } from '../../shared/query/definition';
 import { currentSettings, fourDigitYear } from '../settings-store';
 import {
   cellEditorOpen, cellSelection, flushCellEditor, focusClickedGrid, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, NO_SELECTION, rowOf, RowPencil, scrollGridToRow,
-  useColumnWidths, useEditKeys, usePalette, useRowPencil, type EditKeysEnv,
+  useColumnWidths, useEditKeys, usePalette, useRecordKeys, useRowPencil, type EditKeysEnv,
+  pageTarget,
 } from './grid-shared';
-import { findCommands, goToRow, matchText, replaceText, type GoTo } from './find-commands';
+import { nowText, type RecordKeyAction } from './record-keys';
+import { useClipboard } from './use-clipboard';
+import { findCommands, goToRow, type GoTo } from './find-commands';
 import { FindDialog, type FindTab } from './FindDialog';
-import { SpellingDialog, type SpellAnswer } from './SpellingDialog';
-import { applyChange, wordsOf } from '../../shared/spelling';
+import { useFindReplace } from './use-find-replace';
 import { ZoomBox } from './ZoomBox';
 import { SizeBox, UnhideBox } from './SizeBox';
 import { FormatBox, Swatches, type SheetFormat } from './SheetColors';
-import { EMBEDDED_FONTS } from '../../shared/fonts';
-import { columnOrder, mapSelection, orderedNames } from './column-order';
+import { isFontName } from '../../shared/fonts';
+import { FontBox } from '../shell/FontBox';
+import { columnOrder, mapSelection, movedColumns, orderedNames } from './column-order';
+import { ClickToAddMenu } from './ClickToAddMenu';
+import { guessField } from './click-to-add';
+import { parseClipboardText } from './clipboard-text';
 import { FONT_SIZES } from '../designer/units';
 import { TOTAL_LABEL, totalFnsFor, totalOf, totalsLayout, type TotalFn } from './totals';
-import type { FindOptions } from '../form/form-instances';
 import { FilterMenu, type BuiltList, type FilterMenuState } from './FilterMenu';
 import { fieldMenu } from './filter-menu-data';
 import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from './CellMenu';
@@ -66,17 +81,23 @@ import { dateEditor } from './DateEditor';
 import { isTimeFormat } from '../form/date-picker';
 import { NavigationBar } from './NavigationBar';
 import { MAX_LOADED_ROWS, PageCache } from './page-cache';
+import { attachMulti, decodeHeld, defaultOrder, encodeHeld, isMultiCell, multiCell, virtualField, writeMulti, type SheetMulti } from './datasheet-multi';
+import { multiEditor } from './MultiEditor';
+import { MultiStore } from '../form/multi-store';
+import { valueChanges, type MultiColumn } from '../../shared/multi-values';
 import { confirmDelete, fieldErrorParams, showRelatedRefusal } from './record-messages';
 import { RowBuffer, type CommitOutcome } from './row-buffer';
 import { askWriteConflict, recordText, showRecordDeleted } from '../shell/WriteConflictDialog';
 import { onDataRefresh } from '../shell/data-refresh';
+import { useWrittenWhileHidden } from '../shell/written-while-hidden';
 import './datasheet.css';
 
 installEditorCommitFix();
 
 /** A query's datasheet: its columns (`editable`: writableColumn, B4 R2). */
 type SourceShape = { info: SourceInfo; editable: boolean[] };
-type Shape = { design: TableDesign; locale: string; year4: boolean; cache: PageCache; defaults: SqlValue[] /* shown on the new record's row */; src?: SourceShape;
+export type Shape = { design: TableDesign; locale: string; year4: boolean; cache: PageCache; defaults: SqlValue[] /* shown on the new record's row */; src?: SourceShape;
+  /** the multivalued columns drawn after the real fields (not stored: datasheet-multi.ts), and the table's own design without them */ multi?: SheetMulti[]; store?: MultiStore; real?: TableDesign;
   /** C1 R7: a linked table its file does not let us write (WITHOUT ROWID, or held by another session). */ fixed?: true };
 type Sort = { field: string; dir: 'asc' | 'desc' } | null;
 type FieldError = { field: string; code: FieldErrorCode; message?: string; table?: string };
@@ -113,6 +134,8 @@ async function loadLookups(read: (fd: FieldDef) => Promise<LookupData> | null, d
 const columnOf = (f: SourceInfo['fields'][number]): FieldDef => ({ name: f.name, props: f.props });
 /** Idle time before a query's rows are counted (Access counts its recordset in the background). */
 const COUNT_IDLE_MS = 1500;
+const ADD_ID = '__clickToAdd';
+const ADD_CELL: GridCell = { kind: GridCellKind.Text, data: '', displayData: '', allowOverlay: false, readonly: true };
 
 /**
  * Without `source`: a table's datasheet (rows.*, tables.design). With `source` (a query, A3): its rows through sources.page
@@ -129,43 +152,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const showError = useErrorDialog();
   const palette = usePalette();
   const settings0 = useMemo(() => currentSettings(), []); // read when the view opens (O2 R1)
-  // Home › Text Formatting: this view's font (bold, italic, underline, size) over the Options' one, and the alignment picked per field.
-  // Kept with the table or query (sheetLayout, with the other state below) when the « save layout? » question is answered Yes.
-  const [fontOver, setFontOver] = useState<Partial<Pick<typeof settings0, 'datasheetFontSize' | 'datasheetFontWeight' | 'datasheetFontItalic' | 'datasheetFontUnderline'>>>({});
-  // Font, font colour, background and gridline colours of this view (undefined: the theme's own)
-  const [skin, setSkin] = useState<{ font?: string; text?: string; back?: string; grid?: string }>({});
-  const [effect, setEffect] = useState<SheetLayout['cellEffect']>();   // Cell Effect of the table's layout (undefined: the Options' default)
-  const shownEffect = effect ?? settings0.datasheetCellEffect, edge = shownEffect === 'flat' ? undefined : shownEffect;   // raised, sunken or flat (undefined)
-  const [aligns, setAligns] = useState<Record<string, 'left' | 'center' | 'right'>>({});
-  const look = useMemo(() => datasheetLook({ ...settings0, ...fontOver }), [settings0, fontOver]);
-  const [gridlines, setGridlines] = useState({ horizontal: look.horizontal, vertical: look.vertical }); // Quadrillage (ribbon): this view's lines
-  const checkTruncated = useMemo(() => currentBaseOptions().checkTruncatedNumbers, []); // read when the view opens (R13)
-  const fontFamily = skin.font ? `"${skin.font}", ${EMBEDDED_FONTS.find((f) => f.family === skin.font)?.generic ?? 'sans-serif'}` : palette.theme.fontFamily;
-  const measure = useMemo(() => measureIn(`${look.fontStyle} ${fontFamily}`), [look, fontFamily]);
-  const theme = useMemo(() => ({
-    ...palette.theme, baseFontStyle: look.fontStyle, editorFontSize: `${look.fontPx}px`, fontFamily,
-    ...(skin.text ? { textDark: skin.text } : {}),
-    ...(skin.back ? { bgCell: skin.back, bgCellMedium: skin.back } : {}),
-    ...(skin.grid ? { borderColor: skin.grid, horizontalBorderColor: skin.grid } : {}),
-    ...(gridlines.horizontal ? {} : { horizontalBorderColor: skin.back ?? palette.theme.bgCell }),
-  }), [palette, look, gridlines.horizontal, skin, fontFamily]);
-  // Underline (O2 R12): Glide draws the cell, then a 1 px line under the text of a Text cell. ponytail: one line, no wrapping of long text
-  const drawUnderline = useCallback<DrawCellCallback>(({ ctx, cell, theme: th, rect }, draw) => {
-    draw();
-    if (edge) { // 3-D edges: light on top and left, dark below and right (Sunken: the other way round)
-      const [tl, br] = edge === 'raised' ? ['#ffffff', '#6b6b6b'] : ['#6b6b6b', '#ffffff'];
-      ctx.fillStyle = tl; ctx.fillRect(rect.x, rect.y, rect.width, 1); ctx.fillRect(rect.x, rect.y, 1, rect.height);
-      ctx.fillStyle = br; ctx.fillRect(rect.x, rect.y + rect.height - 1, rect.width, 1); ctx.fillRect(rect.x + rect.width - 1, rect.y, 1, rect.height);
-    }
-    if (!look.underline) return;
-    if (cell.kind !== GridCellKind.Text || !cell.displayData) return;
-    ctx.font = `${th.baseFontStyle} ${th.fontFamily}`;
-    const w = Math.min(ctx.measureText(cell.displayData).width, rect.width - 2 * th.cellHorizontalPadding);
-    const x = cell.contentAlign === 'right' ? rect.x + rect.width - th.cellHorizontalPadding - w
-      : cell.contentAlign === 'center' ? rect.x + (rect.width - w) / 2 : rect.x + th.cellHorizontalPadding;
-    ctx.fillStyle = th.textDark;
-    ctx.fillRect(Math.round(x), Math.round(rect.y + rect.height / 2 + look.fontPx / 2), Math.round(w), 1);
-  }, [look, edge]);
+  const { alt, fontOver, setFontOver, skin, setSkin, effect, setEffect, shownEffect, edge, aligns, setAligns, look, gridlines, setGridlines, checkTruncated, fontFamily, measure, theme, drawUnderline } = useSheetLook(palette, settings0);
   const editor = useRef<DataEditorRef>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [shape, setShape] = useState<Shape | null>(null);
@@ -180,8 +167,10 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   findOpen.current = finding;
   // Table Fields commands waiting for the structure to be read again, and the column to select then.
   const reloading = useRef<{ select: string | null; waiters: (() => void)[] }>({ select: null, waiters: [] });
+  const editorsOf = useRef(new WeakMap<SheetMulti, ReturnType<typeof multiEditor>>());
   const [attDlg, setAttDlg] = useState<AttachmentTarget | null>(null); // C5: the Attachments box of a cell
   const [listEdit, setListEdit] = useState<string | null>(null); // the field whose « Edit List Items » box is open
+  const [multiList, setMultiList] = useState<{ table: string; field: string } | null>(null);   // the same, for the values of a multivalued column
   // no Edit List Items without the designers (B5 R7) nor with table design off in Datasheet view (O1 R9)
   const editList = design && currentUi().datasheetDesign ? { open: setListEdit, disabled: () => live.current.ro } : null;
   const [sort, setSort] = useState<Sort>(null);
@@ -201,10 +190,13 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [frozen, setFrozen] = useState<string[]>([]);
   const [order, setOrder] = useState<string[]>([]); // display order of the fields: Freeze fixes it, Unfreeze leaves the formerly frozen ones first
-  const view = useMemo(() => columnOrder(shape?.design.fields.map((f) => f.name) ?? [], hidden, frozen, order), [shape, hidden, frozen, order]);
+  const view = useMemo(() => columnOrder(shape?.design.fields.map((f) => f.name) ?? [], hidden, frozen, order.length || !shape?.multi?.length ? order : defaultOrder(shape.design.fields, shape.multi)), [shape, hidden, frozen, order]);
   const orderRef = useRef(view.order);
   orderRef.current = view.order;
-  const fieldOf = (c: number) => orderRef.current[c] ?? c, gridOf = (c: number) => orderRef.current.indexOf(c);
+  // Click to Add (a table's datasheet, design changes on): the column after the last shown one is no field; fieldOf gives it -1, which no selection keeps
+  const addColumnRef = useRef(false);
+  const isAddColumn = (c: number) => addColumnRef.current && c === orderRef.current.length;
+  const fieldOf = (c: number) => (isAddColumn(c) ? -1 : orderRef.current[c] ?? c), gridOf = (c: number) => orderRef.current.indexOf(c);
   // Totaux (Accueil › Enregistrements) : la ligne des totaux sous la grille, la fonction choisie par champ, et le défilement de la grille qu'elle suit.
   // ponytail: calculés par SQL sur toutes les lignes (une source serveur : sur les lignes lues, MAX_LOADED_ROWS au plus), sans l'enregistrement en cours de saisie
   const [totalsOn, setTotalsOn] = useState(false);
@@ -217,10 +209,19 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const dragged = useRef<Record<string, number>>({});
   /** The rest of the layout as stored (JSON), once the view has read it: the question « save layout? » is asked when it differs. */
   const layoutKept = useRef<string | null>(null);
+  /** Order By / Filter as the table kept them (Access's Order By On Load, Filter On Load): the keys after the first (the grid sorts by one
+   *  field; a property sheet may name several), the text a closed On Load keeps, and whether the user sorted since. */
+  const tailSort = useRef<SortSpec[]>([]);
+  const kept = useRef<{ orderByText?: string; orderByOnLoad: boolean; filterOnLoad: boolean; sortTouched: boolean }>({ orderByOnLoad: true, filterOnLoad: false, sortTouched: false });
+  const multiW = useRef<Record<string, number>>({});   // the widths of the multivalued columns (0: hidden), kept with the sheet layout: they are no field of the table
   /** Only what differs from the defaults is kept, so an old table opens unchanged and the Options still apply to the rest. */
   const sheetLayout = (): SheetLayout => {
     const d = datasheetLook(settings0);
+    const sorts = sort ? [sort, ...tailSort.current] : [];
+    const orderBy = sorts.length ? orderByOf(sorts, live.current.source ? undefined : live.current.tab.name) : kept.current.sortTouched ? undefined : kept.current.orderByText;
     return {
+      ...(orderBy ? { orderBy } : {}), ...(kept.current.orderByOnLoad || sorts.length ? {} : { orderByOnLoad: false }),
+      ...(filter.applied && filter.tabs?.length ? { filterTabs: filter.tabs } : filter.applied ? { filterText: filter.applied } : filter.items.length ? { filter: filter.items } : {}), ...(kept.current.filterOnLoad ? { filterOnLoad: true } : {}),
       ...(rowHeight !== look.rowHeight ? { rowHeight } : {}),
       ...(frozen.length ? { frozen } : {}), ...(order.length ? { order } : {}),
       ...(totalsOn ? { totals: true } : {}), ...(Object.keys(totalFns).length ? { totalFns } : {}),
@@ -231,6 +232,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       ...(skin.font ? { font: skin.font } : {}), ...(skin.text ? { textColor: skin.text } : {}), ...(skin.back ? { backColor: skin.back } : {}), ...(skin.grid ? { gridColor: skin.grid } : {}),
       ...(gridlines.horizontal !== d.horizontal || gridlines.vertical !== d.vertical ? { gridlines } : {}),
       ...(Object.keys(aligns).length ? { aligns } : {}), ...(effect ? { cellEffect: effect } : {}),
+      ...(Object.keys(multiW.current).length ? { multiWidths: multiW.current } : {}),
     };
   };
   const layoutChanged = () => layoutKept.current !== null && JSON.stringify(sheetLayout()) !== layoutKept.current;
@@ -241,7 +243,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     };
     setFontOver(font);
     setRowHeight(l.rowHeight ?? datasheetLook({ ...settings0, ...font }).rowHeight);
-    setSkin({ ...(l.font && EMBEDDED_FONTS.some((f) => f.family === l.font) ? { font: l.font } : {}), ...(l.textColor ? { text: l.textColor } : {}), ...(l.backColor ? { back: l.backColor } : {}), ...(l.gridColor ? { grid: l.gridColor } : {}) });
+    setSkin({ ...(isFontName(l.font) ? { font: l.font } : {}), ...(l.textColor ? { text: l.textColor } : {}), ...(l.backColor ? { back: l.backColor } : {}), ...(l.gridColor ? { grid: l.gridColor } : {}) });
     if (l.gridlines) setGridlines(l.gridlines);
     setFrozen(l.frozen ?? []);
     setOrder(l.order ?? []);
@@ -253,6 +255,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   // the layout read, applied and rendered: it is the one the question compares with
   useEffect(() => { if (shape && layoutKept.current === null) layoutKept.current = JSON.stringify(sheetLayout()); }, [shape]);
   const passThrough = useRef(false);
+  const linkKind = useRef<string | null>(null);
   // A drag of a column's edge ends on the column's new right edge, where its menu button now is: Glide then opens the filter menu
   // on the mouse-up. A press that resized a column opens no menu (Access's header has none to open).
   const resizing = useRef(false);
@@ -263,6 +266,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   // a query not counted yet (Access counts once idle): `count` is the rows read so far, a loading row follows them.
   const rows = useRef({ count: 0, adding: false, more: false });
   const busyRef = useRef(false);
+  const escapeAsked = useRef(false);   // Escape pressed while a save was under way (its box may still be closing): the row it leaves pending is cancelled when the save ends
   const committing = useRef<Promise<boolean> | null>(null);
   // A click on the new record's row: Glide appends a row, then opens its editor once the row is there; the click's mouse-up opens
   // one before that, which the second replaces, losing what was typed in it (a slow save of the row left). Only the second opens.
@@ -270,17 +274,23 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const commitRowRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true)); // commitRow / selectedField, defined further down
   const selectedFieldRef = useRef<() => { col: number; field: FieldDef } | undefined>(() => undefined);
   const alive = useRef(true); // a page that fails after the tab closed shows nothing
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => () => { alive.current = false; live.current.shape?.cache.dispose(); }, []); // its queued page reads are never sent
   useEffect(() => { if (!readOnly) setRefused(false); }, [readOnly]); // writable again (lock taken over)
   const notUpdatable = (!!shape?.src && !shape.src.info.updatable) || !!shape?.fixed; // a multi-table (or grouped…) query, a read-only link
   const ro = readOnly || tab.openArgs?.dataMode === 'readOnly' /* E6: macro read-only data mode; the layout stays savable */ || refused || notUpdatable;
+  const canAddField = !!design && currentUi().datasheetDesign && !source && !link && !ro && !!shape && !shape.fixed;
+  addColumnRef.current = canAddField;
+  const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
   const live = useRef({ tab, active, shape, sort, filter, selection, ro, readOnly, lookups, source, params });
-  live.current = { tab, active, shape, sort, filter, selection, ro, readOnly, lookups, source, params };
+  // sort and filter are set in `live` BEFORE their state (every setSort / setFilter above does it): a render must not put the state's older value back,
+  // or a page asked between the two reads the old filter (and the reply fills the cache with rows of the old filter)
+  live.current = { tab, active, shape, sort: live.current.sort, filter: live.current.filter, selection, ro, readOnly, lookups, source, params };
   /** The order and filter of every page request (set in `live` before React renders: read right after an await). */
   const query = () => {
     const { sort: s, filter: f } = live.current;
     const items = activeFilter(f);
-    return { ...(s ? { sort: s } : {}), ...(items ? { filter: items } : {}) };
+    const where = whereOf(f);
+    return { ...(s ? { sort: s } : {}), sorts: s ? [s, ...tailSort.current] : [], ...(items ? { filter: items } : {}), ...(where ? { where } : {}) };
   };
 
   // The data, from the table (rows.*) or from the query (sources.page with the tab's parameter values; writes on its key table).
@@ -299,17 +309,23 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   };
   /** `check`: a crosstab's headings compared (R14); never while the structure itself is read (its count). `exact` false: a
    *  query is not run, only compiled (its filter checked): -1 unless its count is already known. */
-  const countRows = (filter?: FieldFilter[], check = false, fresh = false, exact = true): Promise<number> => {
+  const countRows = (filter?: FieldFilter[], check = false, fresh = false, exact = true, where = whereOf(live.current.filter)): Promise<number> => {
     const src = live.current.source;
-    if (!src) return api.rows.count(live.current.tab.name, filter);
-    return api.sources.page(src, { offset: 0, limit: 0, ...(filter ? { filter } : {}), ...withParams(), ...(fresh ? { fresh: true } : {}), ...(exact ? {} : { count: false as const }) })
+    if (!src && !where) return api.rows.count(live.current.tab.name, filter);
+    return api.sources.page(src ?? { kind: 'table', name: live.current.tab.name }, { offset: 0, limit: 0, ...(filter ? { filter } : {}), ...(where ? { where } : {}), ...withParams(), ...(fresh ? { fresh: true } : {}), ...(exact ? {} : { count: false as const }) })
       .then((p) => { if (check) headingsChanged(p.columns); return p.total; });
   };
-  const pageRows = async (offset: number, limit: number): Promise<RowPage> => {
+  /** `multiKeys`: a query with multivalued columns, read for the sheet: each row brings the values as a JSON list and, after its columns, the keys they were read by. */
+  const pageRows = async (offset: number, limit: number, multiKeys = false): Promise<RowPage> => {
     const src = live.current.source;
     const q = query();
-    if (!src) return api.rows.page(live.current.tab.name, { offset, limit, ...q });
-    const p = await api.sources.page(src, { offset, limit, ...(q.sort ? { sort: [q.sort] } : {}), ...(q.filter ? { filter: q.filter } : {}), ...withParams(), count: false });
+    // a kept Order By of several keys: read through the table as a source, which sorts by a list
+    if (!src && (q.sorts.length > 1 || q.where)) {
+      const p = await api.sources.page({ kind: 'table', name: live.current.tab.name }, { offset, limit, sort: q.sorts, ...(q.filter ? { filter: q.filter } : {}), ...(q.where ? { where: q.where } : {}), count: false });
+      return { rows: p.rows.map((values, i) => ({ rowid: p.rowids[i] ?? NaN, values })) };
+    }
+    if (!src) return api.rows.page(live.current.tab.name, { offset, limit, ...(q.sort ? { sort: q.sort } : {}), ...(q.filter ? { filter: q.filter } : {}) });
+    const p = await api.sources.page(src, { offset, limit, ...(q.sorts.length ? { sort: q.sorts } : {}), ...(q.filter ? { filter: q.filter } : {}), ...(q.where ? { where: q.where } : {}), ...withParams(), count: false, ...(multiKeys ? { multiKeys: true as const } : {}) });
     headingsChanged(p.columns);
     // A row with no key-table rowid (a read-only source, an outer join's row without its key record: R5) carries NaN.
     return { rows: p.rows.map((values, i) => ({ rowid: p.rowids[i] ?? NaN, values })) };
@@ -337,15 +353,75 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
 
   /** Also in `live` at once: a save that ends before React renders reads the selection the user just moved to. */
   const setSelection = (sel: GridSelection) => { live.current.selection = sel; setSelectionState(sel); };
-  const [buffer] = useState(() => new RowBuffer((rowid, changes, original) => {
+  /** A refusal of the values of the row just saved (the row itself is): shown by commitRow once the row is in place. */
+  const multiFail = useRef<FieldError[] | null>(null);
+  const saveRowRef = useRef<(rowid: RowRef | null, changes: Record<string, CellInput>, original: SqlValue[] | null, exact?: boolean) => Promise<RowWriteResult>>(null!);
+  const [buffer] = useState(() => new RowBuffer((rowid, changes, original) => saveRowRef.current(rowid, changes, original)));
+  /** A query row with multivalued columns: the row itself first (its other columns), then the values ticked, written by the parent's key the row carries, read again once the
+   *  row is saved (a key typed in the row may have changed). The row comes back as the page reads it, with those values. */
+  const saveQueryRow = async (s: Shape, ref: QueryRef, rowid: RowRef | null, changes: Record<string, CellInput>, original: SqlValue[] | null | undefined): Promise<RowWriteResult> => {
+    const multi = s.multi ?? [], fields = s.design.fields;
+    const own = Object.fromEntries(Object.entries(changes).filter(([k]) => !multi.some((m) => m.name === k)));
+    const picked = multi.flatMap((m) => (Object.hasOwn(changes, m.name) ? [{ m, want: decodeHeld(changes[m.name]) }] : rowid === null && m.defaults.length ? [{ m, want: m.defaults as SqlValue[] | null }] : []));
+    const expected = original ? Object.fromEntries(fields.flatMap((f, k) => (multi.some((m) => m.col === k) ? [] : [[f.name, original[k] ?? null] as const]))) : undefined;
+    // only values ticked on a row already there: the row itself is not written
+    const r: RowWriteResult = rowid !== null && !Object.keys(own).length && picked.length && original ? { ok: true, rowid, values: original.slice(0, fields.length) }
+      : await writeSource(s.src!, ref, rowid, own, expected);
+    if (!r.ok) return r;
+    // the row as the page reads it now: its keys and its values (a join that repeats the parent cannot be read by its rowid: what the save returned stays)
+    const fresh = await api.sources.page(ref, { offset: 0, limit: 1, rowids: [r.rowid], multiKeys: true, count: false, ...withParams() }).then((p) => p.rows[0], () => undefined);
+    const values = fresh ? [...fresh] : [...r.values, ...(original?.slice(fields.length) ?? [])];
+    const failed: FieldError[] = [];
+    for (const { m, want } of picked) {
+      const key = (m.keyAt ?? []).map((i) => values[i] ?? null);
+      if (want === null) continue;
+      if (!s.store || key.some((v) => v === null || v === '')) { failed.push({ field: m.name, code: 'conflict' as FieldErrorCode, table: m.spec.table }); continue; }
+      const w = await writeMulti(s.store, m, key, rowid === null ? [] : decodeHeld(original?.[m.col]) ?? [], want);
+      if (w.ok) values[m.col] = encodeHeld(w.held);
+      else { failed.push(...(w.errors as FieldError[])); if (w.held) values[m.col] = encodeHeld(w.held); }
+    }
+    if (failed.length) multiFail.current = failed;
+    if (picked.length) s.cache.invalidate();   // the same parent may be on other rows (a join repeats it): they read their values again
+    return { ...r, values };
+  };
+  /** One record written: a table row (insert or update), a query's row through its key table; the multivalued columns after the row. The record
+   *  being edited's save, and a paste's. */
+  const saveRow = async (rowid: RowRef | null, changes: Record<string, CellInput>, original: SqlValue[] | null, exact = false): Promise<RowWriteResult> => {   // exact: the texts as given (Undo puts back what was there, Replace keeps the rest of a text)
     const s = live.current.shape;
+    const multi = s?.multi ?? [], nReal = multi[0]?.col ?? s?.design.fields.length ?? 0;
+    // the values of the multivalued columns are no field of the table: they are written after the row, by its key
+    const own = Object.fromEntries(Object.entries(changes).filter(([k]) => !multi.some((m) => m.name === k)));
+    const picked = multi.flatMap((m) => (Object.hasOwn(changes, m.name) ? [{ m, want: decodeHeld(changes[m.name]) }] : rowid === null && m.defaults.length ? [{ m, want: m.defaults as SqlValue[] | null }] : []));
     // C3 R8: the row as it was when its editing began, by the view's fields (a table's, a query's output columns)
-    const expected = original && s ? Object.fromEntries(s.design.fields.map((f, k) => [f.name, original[k] ?? null])) : undefined;
+    const expected = original && s ? Object.fromEntries(s.design.fields.slice(0, nReal).map((f, k) => [f.name, original[k] ?? null])) : undefined;
     const ref = live.current.source;
-    if (s?.src && ref) return writeSource(s.src, ref, rowid, changes, expected);
+    if (s?.src && ref && !multi.length) return writeSource(s.src, ref, rowid, changes, expected);
+    if (s?.src && ref) return saveQueryRow(s, ref, rowid, changes, original);
     const name = live.current.tab.name; // renamed meanwhile: the row goes to the table under its new name
-    return rowid === null ? api.rows.insert(name, changes) : api.rows.update(name, rowid, changes, expected);
-  }));
+    const slots = (real: readonly SqlValue[], got: Map<string, SqlValue[]>): SqlValue[] => [...real, ...multi.map((m) => encodeHeld(got.get(m.name) ?? decodeHeld(original?.[m.col]) ?? []))];
+    // only values ticked on a row already there: the row itself is not written
+    const r: RowWriteResult = rowid !== null && !Object.keys(own).length && picked.length && original
+      ? { ok: true, rowid, values: original.slice(0, nReal) }
+      : rowid === null ? await api.rows.insert(name, own, exact) : await api.rows.update(name, rowid, own, expected, exact);
+    if (!picked.length) {
+      if (!multi.length) return r;
+      return r.ok ? { ...r, values: slots(r.values, new Map()) } : 'current' in r ? { ...r, current: slots(r.current, new Map()) } : r;
+    }
+    if (!r.ok) return 'current' in r ? { ...r, current: slots(r.current, new Map()) } : r;
+    const got = new Map<string, SqlValue[]>();
+    const failed: FieldError[] = [];
+    for (const { m, want } of picked) {
+      const key = m.spec.keys.map((k) => r.values[s!.design.fields.findIndex((f, i) => i < nReal && sameName(f.name, k.parent))] ?? null);
+      const before = rowid === null ? [] : decodeHeld(original?.[m.col]) ?? [];
+      if (want === null) continue;
+      if (key.some((v) => v === null || v === '')) { failed.push({ field: m.name, code: 'conflict' as FieldErrorCode, table: m.spec.table }); continue; }
+      const w = await writeMulti(s!.store!, m, key, before, want);
+      if (w.ok) got.set(m.name, w.held); else { failed.push(...(w.errors as FieldError[])); if (w.held) got.set(m.name, w.held); }
+    }
+    if (failed.length) multiFail.current = failed;
+    return { ...r, values: slots(r.values, got) };
+  };
+  saveRowRef.current = saveRow;
   const setRows = (patch: Partial<typeof rows.current>) => { Object.assign(rows.current, patch); bump(); };
 
   const dataError = (e: unknown) => { if (!alive.current) return; if (bcErrorCode(e) === 'unsupportedTable') setUnsupported(true); else void showError(e); }; // a read that fails after the tab closed (the base too) shows nothing
@@ -363,7 +439,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
 
   /** A refused row: its first error under the grid and in a message box (Access), then the focus is on that field's cell. */
   const showFailure = async (rowIndex: number, errors: FieldError[]) => {
-    const err = errors[0];
+    // several values of one multivalued cell refused: every reason is said, once
+    const same = errors.filter((e) => e.field === errors[0].field && e.table === errors[0].table);
+    const err = same.length > 1 ? { ...errors[0], message: [...new Set(same.map((e) => errorParams(e).message))].join(' ; ') } : errors[0];
     setError(err);
     const col = Math.max(0, live.current.shape?.design.fields.findIndex((x) => x.name === err.field) ?? 0);
     setSelection(cellSelection(col, rowIndex)); // Glide scrolls to it
@@ -398,8 +476,14 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
           // The box is part of the attempt: a save asked while it is open shares this one (never a second box).
           if (out.status === 'failed') { await showFailure(p.rowIndex, out.errors); return false; }
           if (out.status === 'conflict') { await resolveConflict(p.rowIndex, p.rowid!, out); continue; }
+          if (out.status === 'saved' && out.gone) {   // a data macro deleted the new record: no row appears (Access), the rows are read again
+            live.current.shape?.cache.invalidate();
+            setRows({ count: await countRows(), more: false, adding: false });
+            continue;
+          }
           if (out.status === 'saved') {
             const cache = live.current.shape?.cache;
+            clip.noteSaved(out.rowid, p.changes, p.rowid === null ? null : cache?.get(p.rowIndex)?.values ?? null, out.values);
             cache?.set(p.rowIndex, { rowid: out.rowid, values: out.values });
             if (p.rowid !== null && !Object.is(p.rowid, out.rowid)) moved = { from: p.rowIndex, values: out.values };
             if (p.rowid === null) setRows({ count: rows.current.count + 1, adding: false });
@@ -421,6 +505,8 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
               }
             }
             setError(null);
+            const refused = multiFail.current;
+            if (refused) { multiFail.current = null; await showFailure(p.rowIndex, refused); return false; }   // the row is saved; its values were not, the box says which
           }
         }
         if (moved) await followMoved(moved.from, moved.values);
@@ -437,6 +523,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       } finally {
         busyRef.current = false;
         setBusy(false);
+        if (escapeAsked.current) { escapeAsked.current = false; if (buffer.pending) { buffer.discard(); setError(null); setRows({ adding: false }); } }
         bump();
       }
     };
@@ -516,18 +603,54 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       try {
         const name = tab.name;
         let src: SourceShape | undefined;
-        const [table, settings, tableInfo] = await Promise.all([source ? null : api.tables.design(name), api.app.getSettings(),
-          source ? null : api.sources.describe({ kind: 'table', name }).catch(() => null)]); // only a link says it is not updatable
+        const [table, settings, tableInfo, listed] = await Promise.all([source ? null : api.tables.design(name), api.app.getSettings(),
+          source ? null : api.sources.describe({ kind: 'table', name }).catch(() => null), source ? null : api.tables.list().catch(() => null)]);
+        // a linked table (Access, text, Excel, server) keeps no layout of its own in the file but a server link's widths: nothing else is asked about
+        linkKind.current = listed?.find((x) => sameName(x.name, name))?.link?.kind ?? null; // only a link says it is not updatable
         if (source) {
           const info = await api.sources.describe(source, live.current.params); // a crosstab's headings need them (B4 R11)
           src = { info, editable: info.fields.map((f) => writableColumn(info, f.name)) };
         }
-        const design: TableDesign = src ? { name, fields: src.info.fields.map(columnOf) } : table!;
+        // The multivalued columns (Access fields kept as a table of values): drawn after the real fields, never part of the table's design
+        const multi: SheetMulti[] = [];
+        const store = new MultiStore({ describe: (ref) => api.sources.describe(ref), page: (ref, req) => api.sources.page(ref, req), insert: (t, v) => api.rows.insert(t, v), delete: (t, ids) => api.rows.delete(t, ids) });
+        const virtual: FieldDef[] = [];
+        const mcs = !src && Array.isArray(table?.extra?.multiColumns) ? (table!.extra!.multiColumns as MultiColumn[]) : [];
+        for (const mc of mcs) {
+          try {
+            const info = await api.sources.describe({ kind: 'table', name: mc.values.table });
+            const vf = info.fields.find((f) => sameName(f.name, mc.values.value));
+            if (!vf || table!.fields.some((f) => sameName(f.name, mc.field))) continue;   // a field of that name has come since: it is the table's
+            const data = await api.rows.lookup(mc.values.table, mc.values.value).catch(() => null);
+            const dflt = (await defaultValues({ name: mc.values.table, fields: [{ name: vf.name, props: vf.props }] }, settings.region))[0] ?? null;
+            virtual.push(virtualField(mc, { name: vf.name, props: vf.props }));
+            multi.push({ name: mc.field, col: table!.fields.length + multi.length, after: mc.after, spec: mc.values, rows: data?.rows.map((x) => ({ value: x.value, label: x.display[0] ?? String(x.value) })) ?? [], defaults: dflt === null ? [] : [dflt], editable: vf.props.lookup?.kind === 'values' && !!vf.props.lookup.allowValueListEdits });
+          } catch { /* its table is gone or not readable here (rights): the column is not drawn */ }
+        }
+        // A query's multivalued columns: where the query puts them, their values already read (by the data process, whoever asks: a published query keeps its designer's power);
+        // the list of choices is the field's own, read as for a table, and a column whose table cannot be described here is still shown, read only
+        if (src) {
+          for (const [i, f] of src.info.fields.entries()) {
+            if (!f.multi) continue;
+            const spec = f.multi.values;
+            let vf: SourceField | undefined, rows: SheetMulti['rows'] = [], dflt: SqlValue | null = null, editable = false;
+            try {
+              vf = (await api.sources.describe({ kind: 'table', name: spec.table })).fields.find((x) => sameName(x.name, spec.value));
+              rows = (await api.rows.lookup(spec.table, spec.value).catch(() => null))?.rows.map((x) => ({ value: x.value, label: x.display[0] ?? String(x.value) })) ?? [];
+              dflt = vf ? (await defaultValues({ name: spec.table, fields: [{ name: vf.name, props: vf.props }] }, settings.region))[0] ?? null : null;
+              editable = vf?.props.lookup?.kind === 'values' && !!vf.props.lookup.allowValueListEdits;
+            } catch { /* the table of values is not described here (rights): the column shows its values and is not written */ }
+            if (!vf || !f.multi.keyAt.length) src.editable[i] = false;   // (a browser is given no key: it writes nothing here)
+            multi.push({ name: f.name, col: i, after: null, spec, rows, defaults: dflt === null ? [] : [dflt], editable, inPlace: true, keyAt: f.multi.keyAt });
+          }
+        }
+        const real = src ? undefined : table!;
+        const design: TableDesign = src ? { name, fields: src.info.fields.map(columnOf) } : multi.length ? { ...table!, fields: [...table!.fields, ...virtual] } : table!;
         // Les largeurs enregistrées : celles des champs de la table, `columnWidths` de la requête enregistrée (illisible : aucune)
         let widthsKept: Record<string, number> = {};
         const hiddenKept = new Set<string>(); // largeur 0 : champ masqué
         let sheetStored: unknown = src ? undefined : design.extra?.sheetLayout; // the rest of the layout (SheetLayout), validated by parseSheetLayout
-        if (!src) for (const fd of design.fields) { const px = storedPx(fd.props.columnWidth); if (px) widthsKept[fd.name] = px; else if (fd.props.columnWidth === 0) hiddenKept.add(fd.name); }
+        if (!src) for (const fd of real!.fields) { const px = storedPx(fd.props.columnWidth); if (px) widthsKept[fd.name] = px; else if (fd.props.columnWidth === 0) hiddenKept.add(fd.name); }
         else if (source?.kind === 'query') {
           try {
             const def = (await api.objects.get('query', source.name)).definition as Record<string, unknown>;
@@ -539,24 +662,39 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         }
         // A sort and the criteria of fields still there are kept (a reload after a structure change); the others go.
         const has = (field: string) => design.fields.some((x) => sameName(x.name, field));
-        const keptSort = live.current.sort && has(live.current.sort.field) ? live.current.sort : null;
-        const items = live.current.filter.items.filter((x) => has(x.field));
-        let keptFilter: FilterState = items.length ? { ...live.current.filter, items } : NO_FILTER;
+        // The first time, what the table kept: its Order By when Order By On Load, its Filter (applied when Filter On Load, else behind Toggle
+        // Filter); a field deleted or renamed since is left out, the table still opens.
+        const first = layoutKept.current === null, saved = parseSheetLayout(sheetStored);
+        if (first) kept.current = { ...(saved.orderBy ? { orderByText: saved.orderBy } : {}), orderByOnLoad: saved.orderByOnLoad !== false, filterOnLoad: !!saved.filterOnLoad, sortTouched: false };
+        const names = design.fields.map((x) => x.name);
+        const savedSort = first && saved.orderByOnLoad !== false && saved.orderBy ? sortOfOrderBy(saved.orderBy, names) : [];
+        if (first) tailSort.current = savedSort.slice(1);
+        const keptSort = first ? savedSort[0] ?? null : live.current.sort && has(live.current.sort.field) ? live.current.sort : null;
+        if (!first) tailSort.current = tailSort.current.filter((x) => has(x.field));
+        const items = (first ? saved.filter ?? [] : live.current.filter.items).filter((x) => has(x.field));
+        let keptFilter: FilterState = items.length ? first ? { items, applied: null, active: !!saved.filterOnLoad } : { ...live.current.filter, items } : NO_FILTER;
+        // a Filter By Form with Or tabs: kept as its tabs, those of fields still there (a reload keeps the one on screen)
+        const wasTabs = first ? saved.filterTabs : live.current.filter.applied ? live.current.filter.tabs : undefined;
+        if (first && saved.filterText) keptFilter = { items: [], applied: saved.filterText, active: !!saved.filterOnLoad };
+        if (wasTabs) keptFilter = stateOfTabs(wasTabs.map((t) => Object.fromEntries(Object.entries(t).filter(([f]) => has(f)))), first ? !!saved.filterOnLoad : live.current.filter.active);
         let count: number; // a query: -1, counted once idle (its pages come first)
         try {
-          count = await countRows(activeFilter(keptFilter), false, false, false);
+          count = await countRows(activeFilter(keptFilter), false, false, false, whereOf(keptFilter));
         } catch (e) {
           if (keptFilter === NO_FILTER) throw e;
           keptFilter = NO_FILTER; // a criterion the changed field no longer accepts
-          count = await countRows(undefined, false, false, false);
+          count = await countRows(undefined, false, false, false, undefined);
         }
-        const [defaults, lists] = await Promise.all([defaultValues(design, settings.region), loadLookups((fd) => readLookup(fd, src), design, settings.region, editList)]);
+        const [defaults0, lists] = await Promise.all([defaultValues(real ?? design, settings.region), loadLookups((fd) => readLookup(fd, src), real ?? design, settings.region, editList)]);
+        // a new record starts with the value field's default ticked
+        const defaults = multi.length ? (src ? defaults0.map((v, k) => { const m = multi.find((x) => x.col === k); return m ? encodeHeld(m.defaults) : v; }) : [...defaults0, ...multi.map((m) => encodeHeld(m.defaults))]) : defaults0;
         if (!current) return;
         const cache: PageCache = new PageCache(async (offset, limit) => {
-          const page = await pageRows(offset, limit);
+          const page = await attachMulti(store, multi, design.fields, await pageRows(offset, limit, !!src && multi.some((m) => m.inPlace)));
           if (live.current.shape?.cache === cache) grew(offset + page.rows.length, page.rows.length < limit);
           return page;
-        });
+        }, 200, true);
+        live.current.shape?.cache.dispose(); // the previous structure's pages not read yet
         cache.onLoaded(() => { if (alive.current) bump(); });
         cache.onError((e) => { if (alive.current && live.current.shape?.cache === cache) dataError(e); });
         live.current.sort = keptSort;
@@ -573,11 +711,16 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         rows.current = { count: Math.max(count, 0), adding: false, more: count < 0 };
         pendingHeadings.current = null;
         setStored(widthsKept);
-        if (layoutKept.current === null) applyLayout(parseSheetLayout(sheetStored)); // once: a later reload keeps the view's own state
+        if (layoutKept.current === null) {   // once: a later reload keeps the view's own state
+          const layout = saved;
+          multiW.current = layout.multiWidths ?? {};
+          applyLayout(layout);
+        }
+        for (const m of multi) { const px = multiW.current[m.name]; if (px) widthsKept[m.name] = px; else if (px === 0) hiddenKept.add(m.name); }
         // masqués ou réaffichés depuis le dernier enregistrement de la disposition : gardés à travers une relecture de la structure
         for (const [k, px] of Object.entries(dragged.current)) { if (px === 0) hiddenKept.add(k); else hiddenKept.delete(k); }
         setHidden(design.fields.every((f) => hiddenKept.has(f.name)) ? new Set() : hiddenKept);
-        setShape({ design, locale: settings.region, year4: fourDigitYear(), cache, defaults, ...(src ? { src } : {}), ...(tableInfo && !tableInfo.updatable ? { fixed: true as const } : {}) });
+        setShape({ design, locale: settings.region, year4: fourDigitYear(), cache, defaults, ...(multi.length ? { multi, store, ...(real ? { real } : {}) } : {}), ...(src ? { src } : {}), ...(tableInfo && !tableInfo.updatable ? { fixed: true as const } : {}) });
         setLookups(lists);
         idle();
       } catch (e) {
@@ -627,22 +770,36 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   // A sheet that never loaded (its link's file missing, C1) loads in full: relinked or refreshed meanwhile.
   useEffect(() => { if (tab.dataToken) { if (live.current.shape) reloadRows(); else bumpRestructure(); } }, [tab.dataToken]);
 
-  // Back on this tab: the lists and the rows are read again (a delete cascading from a parent table's datasheet, its key
-  // changed, a list's source table edited meanwhile).
+  // Back on this tab after a write (a delete cascading from a parent table's datasheet, its key
+  // changed, a list's source table edited meanwhile):
+  // With nothing written while the tab was away, nothing is read (batch 35); after a write the rows and the lists are read again
+  // behind the rows on screen (refreshIfMissed).
   const wasActive = useRef(active);
+  const writtenWhileHidden = useWrittenWhileHidden(active);
   useEffect(() => {
     const back = active && !wasActive.current;
     wasActive.current = active;
     const s = live.current.shape;
     if (!back || !s) return;
-    reloadRows();
-    loadLookups((fd) => readLookup(fd), s.design, s.locale, editList).then((m) => { if (alive.current && live.current.shape === s) setLookups(m); }, dataError);
+    void writtenWhileHidden().then((written) => {
+      if (!written || !alive.current || live.current.shape !== s) return;
+      missedRefresh.current = true;
+      missedLists.current = true;
+      cmds.current.refreshIfMissed(cellEditorOpen());
+    });
   }, [active]);
 
   const dirty = buffer.pending !== null;
   const missedRefresh = useRef(false); // C3 R10: a refresh signal came while a row was being edited
+  const missedLists = useRef(false); // a table was saved elsewhere (Edit List Items in another view) while a cell was being edited here
   const refreshIfMissed = (editorOpen: boolean) => {
     const s = live.current.shape;
+    if (missedLists.current && s && buffer.pending === null && !editorOpen) {
+      missedLists.current = false;
+      // the lists (and the choices of a multivalued column, read with the structure) are read again; the rows stay
+      if (s.multi?.length) bumpRestructure();
+      else loadLookups((fd) => readLookup(fd), s.design, s.locale, editList).then((m) => { if (alive.current && live.current.shape === s) setLookups(m); }, dataError);
+    }
     if (!missedRefresh.current || buffer.pending !== null || editorOpen || !s) return;
     missedRefresh.current = false;
     // The rows stay editable while read again (invalidate would lock them: a key typed meanwhile was lost), then are swapped in,
@@ -686,14 +843,14 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   };
 
   const scrollToRow = (row: number) => scrollGridToRow(wrap.current, row, rowHeight);
-  const goRow = (row: number) => {
-    const col = live.current.selection.current?.cell[0] ?? firstEditable();
+  const goRow = (row: number, field?: number) => {
+    const col = field ?? live.current.selection.current?.cell[0] ?? firstEditable();
     select(cellSelection(col, row));
     // Once the selection is rendered (Glide selects the first visible cell when it gets the focus without one), and
     // the scroll too (Glide's focus scrolls by a delta from its last rendered position). Only once the row left is saved:
     // refused, the message box keeps the focus and the grid stays on the cell in error.
     void (committing.current ?? Promise.resolve(true)).then((ok) => {
-      if (ok) requestAnimationFrame(() => { scrollToRow(row); requestAnimationFrame(() => { if (!cellEditorOpen()) editor.current?.focus(); }); });
+      if (ok) requestAnimationFrame(() => { scrollToRow(row); if (field !== undefined) editor.current?.scrollTo(gridOf(col), row); requestAnimationFrame(() => { if (!cellEditorOpen()) editor.current?.focus(); }); });
     });
   };
   /** Home > Find > Go To. */
@@ -702,6 +859,12 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const target = goToRow(where, rowOf(live.current.selection), rows.current.count);
     if (target === 'new') void newRecord();
     else if (target !== null) goRow(target);
+  };
+  /** Ctrl+End / Ctrl+Home: the last field of the last record / the first field of the first one, in view. */
+  const jumpTo = async (end: boolean) => {
+    if (end) await countAll();
+    const { count } = rows.current, order = orderRef.current;
+    if (count > 0 && order.length) goRow(end ? count - 1 : 0, end ? order[order.length - 1] : order[0]);
   };
   /** Home > Find > Select: the current record, or all records. */
   const selectRecords = async (what: 'record' | 'all') => {
@@ -712,204 +875,14 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     select({ columns: CompactSelection.empty(), rows: CompactSelection.fromSingleSelection(what === 'all' ? [0, count + (adding ? 1 : 0)] : row!) });
   };
 
-  /** Home › Find (O2 R10): from the selected cell, the selected column's cells (« Champ actif ») or each row's cells left to right,
-   *  down, up or all around (back to the cell itself last); the text shown (as formatted: a truncated number's value, R13) or the
-   *  stored value's edit text. Rows are read through the cache four pages at a time (ensure), only as far as the search goes;
-   *  from MAX_LOADED_ROWS on they are not searched (told once); every 800 rows the UI runs (the dialog closed or opened again:
-   *  the search stops). A match in another row saves the row being edited first (Access: only when it moves): refused, its
-   *  message shows and the search stops (bc:saveRefused). A match selects its cell, scrolled into view; the focus stays in the
-   *  dialog. */
-  const findInSheet = async (o: FindOptions): Promise<boolean> => {
-    flushCellEditor();
-    const opened = findOpen.current;
-    const gone = () => findOpen.current !== opened;
-    const s = live.current.shape;
-    const n = Math.min(rows.current.count, MAX_LOADED_ROWS);
-    if (!s || n === 0) return false;
-    const cur = live.current.selection.current?.cell;
-    const shown = orderRef.current; // the columns shown, left to right: a hidden field is not searched
-    const width = o.onlyCurrentField ? 1 : shown.length;
-    const col0 = cur?.[0] ?? firstEditable();
-    const total = n * width;
-    // the position searched from (row × width + column); none, or the new record's row: before the first (after the last going up)
-    const at = cur && cur[1] < n ? cur[1] * width + (o.onlyCurrentField ? 0 : Math.max(0, gridOf(cur[0]))) : o.search === 'up' ? total : -1;
-    for (let k = 1; k <= total; k++) {
-      if (k % (800 * width) === 0) {
-        await new Promise((r) => setTimeout(r));
-        if (gone() || live.current.shape !== s) return false;
-      }
-      const pos = o.search === 'all' ? (((at + k) % total) + total) % total : o.search === 'down' ? at + k : at - k;
-      if (pos < 0 || pos >= total) break;
-      const row = Math.floor(pos / width), col = o.onlyCurrentField ? col0 : shown[pos % width]!;
-      if (!s.cache.fresh(row)) {
-        await (o.search === 'up' ? s.cache.ensure(Math.max(0, row - 799), row, gone) : s.cache.ensure(row, Math.min(n - 1, row + 799), gone));
-        if (gone() || live.current.shape !== s) return false;   // the structure was read again meanwhile
-      }
-      const saved = s.cache.get(row);
-      const field = s.design.fields[col];
-      if (!saved || !field) continue;
-      const cell = o.asFormatted ? cellAt.current([col, row]) : null;
-      const text = cell?.kind === GridCellKind.Text ? cell.copyData ?? cell.displayData : editText(field, saved.values[col] ?? null, s.locale);
-      if (!matchText(text, o.what, o.match, o.matchCase, s.locale)) continue;
-      const p = buffer.pending;
-      if (p && p.rowIndex !== row && !(await commitRow())) throw new Error('bc:saveRefused');
-      select(cellSelection(col, row));
-      requestAnimationFrame(() => { scrollToRow(row); editor.current?.scrollTo(Math.max(0, gridOf(col)), row, 'horizontal'); });
-      return true;
-    }
-    if (rows.current.count > n && !cappedTold.current) {
-      cappedTold.current = true;
-      await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: 'datasheet.findCapped', buttons: ['ok'] });
-    }
-    return false;
-  };
-
-  /** Replace (Find's Replace tab, O2): the text, number, currency, date and hyperlink fields the user may edit (a number or a date is replaced in
-   *  its edit text, which the save converts: an invalid result is refused with the field's message, as a typed one). */
-  const replaceable = (col: number): boolean => {
-    const s = live.current.shape, field = s?.design.fields[col];
-    return !!s && !!field && ['shortText', 'longText', 'number', 'currency', 'dateTime', 'hyperlink'].includes(field.props.type) && !field.props.lookup
-      && !serverComputed(field.props) && (!s.src || s.src.editable[col]);
-  };
-  /** The matched text of a cell replaced as an edit of it (saved with its row, like a typed one); false when nothing changes. */
-  const replaceIn = (col: number, row: number, o: FindOptions, replaceWith: string, all: boolean): boolean => {
-    const cell = cellAt.current([col, row]);
-    if (cell.kind !== GridCellKind.Text) return false;
-    const next = replaceText(cell.data, o, replaceWith, all);
-    if (next === cell.data) return false;
-    select(cellSelection(col, row));
-    onCellEdited([col, row], { ...cell, data: next, displayData: next } as EditableGridCell);
-    return true;
-  };
-  /** Replace One: the selected cell replaced when it holds a match, then the next match is found (findInSheet). */
-  const replaceOne = async (o: FindOptions, replaceWith: string): Promise<boolean> => {
-    flushCellEditor();
-    const s = live.current.shape, cur = live.current.selection.current?.cell;
-    if (s && cur && !live.current.ro && cur[1] < rows.current.count && replaceable(cur[0])) {
-      const cell = cellAt.current(cur);
-      if (cell.kind === GridCellKind.Text && matchText(cell.data, o.what, o.match, o.matchCase, s.locale) && replaceIn(cur[0], cur[1], o, replaceWith, false) && (live.current.sort || activeFilter(live.current.filter) || live.current.source)) {
-        // a sorted or filtered sheet: the record saved moves, the one now at its place is searched too, not skipped
-        const id = s.cache.get(cur[1])?.rowid;
-        if (!(await commitRow())) throw new Error('bc:saveRefused');
-        await s.cache.ensure(cur[1], cur[1]);
-        if (!Object.is(s.cache.get(cur[1])?.rowid, id)) {
-          if (cur[1] > 0) select(cellSelection(cur[0], cur[1] - 1)); else { select(NO_SELECTION); return findInSheet({ ...o, search: 'all' }); }
-        }
-      }
-    }
-    return findInSheet(o);
-  };
-  /** Replace All: every match of the loaded rows. The records to change are listed first (their reference, their values, their new text), then each is
-   *  written by its reference: a save moves a record in a sorted or filtered sheet, so a walk by displayed row would skip some and change others twice.
-   *  Only what was saved is counted; a refused record stops it with its message (the others stay changed). */
-  const replaceAll = async (o: FindOptions, replaceWith: string): Promise<number> => {
-    flushCellEditor();
-    const opened = findOpen.current;
-    const gone = () => findOpen.current !== opened;
-    const s = live.current.shape;
-    if (!s || live.current.ro) return 0;
-    if (!(await commitRow())) throw new Error('bc:saveRefused');
-    const n = Math.min(rows.current.count, MAX_LOADED_ROWS);
-    const cur = live.current.selection.current?.cell;
-    const cols = orderRef.current.filter((c) => replaceable(c) && (!o.onlyCurrentField || c === (cur?.[0] ?? firstEditable())));
-    const todo: { rowid: RowRef; changes: Record<string, CellInput>; expected: Record<string, SqlValue>; col: number }[] = [];
-    for (let row = 0; row < n; row++) {
-      if (!s.cache.fresh(row)) {
-        await s.cache.ensure(row, Math.min(n - 1, row + 799), gone);
-        if (gone() || live.current.shape !== s) return 0;
-      }
-      const saved = s.cache.get(row);
-      if (!saved || Number.isNaN(saved.rowid)) continue;
-      const changes: Record<string, CellInput> = Object.create(null) as Record<string, CellInput>;
-      for (const col of cols) {
-        const cell = cellAt.current([col, row]);
-        if (cell.kind !== GridCellKind.Text || !matchText(cell.data, o.what, o.match, o.matchCase, s.locale)) continue;
-        const next = replaceText(cell.data, o, replaceWith, true);
-        if (next !== cell.data) changes[s.design.fields[col]!.name] = next;
-      }
-      if (Object.keys(changes).length) todo.push({ rowid: saved.rowid, changes, expected: Object.fromEntries(s.design.fields.map((fd, k) => [fd.name, saved.values[k] ?? null])), col: cols[0] ?? 0 });
-    }
-    let count = 0, refused = false;
-    try {
-      for (const t of todo) {
-        if (gone() || live.current.shape !== s) break;
-        const src = live.current.source;
-        const r = s.src && src ? await writeSource(s.src, src, t.rowid, t.changes, t.expected) : await api.rows.update(live.current.tab.name, t.rowid, t.changes, t.expected);
-        if (r.ok) { count++; continue; }
-        const e = 'errors' in r ? r.errors[0] : undefined;
-        await modal.confirm(e ? { titleKey: 'dialog.errorTitle', messageKey: 'datasheet.fieldError', params: errorParams(e), buttons: ['ok'] } : { titleKey: 'dialog.errorTitle', messageKey: 'dialog.error.unknown', params: { detail: 'conflict' }, buttons: ['ok'] });
-        refused = true;
-        break;
-      }
-    } finally {
-      s.cache.invalidate();
-      reloadRows();
-    }
-    if (refused) throw new Error('bc:saveRefused');   // its message is shown; the records written before it stay changed
-    return count;
-  };
-
-  /** Home › Spelling (C2): from the selected cell, row by row, the replaceable cells' text (Find's walk, in its column order); each
-   *  misspelled word stops the walk in the Spelling dialog. A change is an edit of the cell, as Replace's; Ignore All and Change All
-   *  last for this check. The record being edited is saved when the walk moves to another one. */
-  const spelling = async () => {
-    flushCellEditor();
-    const s = live.current.shape;
-    if (!s || live.current.ro) return;
-    if (!(await api.app.spellPrepare())) { await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: 'datasheet.spellUnavailable', buttons: ['ok'] }); return; }
-    const gone = () => live.current.shape !== s;
-    const n = Math.min(rows.current.count, MAX_LOADED_ROWS);
-    const cur = live.current.selection.current?.cell;
-    const from = cur && cur[1] < n ? { row: cur[1], grid: Math.max(0, gridOf(cur[0])) } : { row: 0, grid: 0 };
-    const ignored = new Set<string>(), always = new Map<string, string>();
-    let stopped = false;
-    for (let row = from.row; row < n && !stopped; row++) {
-      if (!s.cache.fresh(row)) {
-        await s.cache.ensure(row, Math.min(n - 1, row + 799), gone);
-        if (gone()) return;
-      }
-      for (const col of orderRef.current.filter((c) => replaceable(c) && gridOf(c) >= (row === from.row ? from.grid : 0))) {
-        const cell = cellAt.current([col, row]);
-        if (cell.kind !== GridCellKind.Text) continue;
-        let text = cell.data, at = 0;
-        for (;;) {
-          await api.app.spellWarm(wordsOf(text).map((x) => x.word));
-          const w = wordsOf(text).find((x) => x.start >= at && !ignored.has(x.word.toLowerCase()) && api.app.isMisspelled(x.word));
-          if (!w) break;
-          const key = w.word.toLowerCase();
-          let to = always.get(key);
-          if (to === undefined) {
-            select(cellSelection(col, row));
-            const a = await modal.custom<SpellAnswer>((close) => <SpellingDialog text={text} word={w} suggestions={api.app.spellSuggestions(w.word)} close={close} />, { titleKey: 'ribbon.cmd.spelling' });
-            if (!a) { stopped = true; break; }
-            if (a.action === 'ignore') { at = w.end; continue; }
-            if (a.action === 'ignoreAll') { ignored.add(key); continue; }
-            to = a.text;
-            if (a.action === 'changeAll') always.set(key, to);
-          }
-          text = applyChange(text, w, to);
-          at = w.start + to.length;
-        }
-        if (text !== cell.data) {
-          const p = buffer.pending;
-          if (p && p.rowIndex !== row && !(await commitRow())) throw new Error('bc:saveRefused');
-          select(cellSelection(col, row));
-          onCellEdited([col, row], { ...cell, data: text, displayData: text } as EditableGridCell);
-        }
-        if (stopped) break;
-      }
-    }
-    if (!(await commitRow())) throw new Error('bc:saveRefused');
-    if (!stopped) await modal.confirm({ titleKey: 'ribbon.cmd.spelling', messageKey: 'datasheet.spellDone', buttons: ['ok'] });
-  };
-
   const firstEditable = () => {
     const s = live.current.shape;
     const shown = orderRef.current; // a hidden field is never the one to go to
     return shown.find((k) => { const x = s?.design.fields[k]; return !!x && x.props.type !== 'autoNumber' && !serverComputed(x.props) && (!s?.src || s.src.editable[k]); }) ?? shown[0] ?? 0;
   };
 
-  const onCellEdited = ([col, row]: Item, cell: EditableGridCell) => {
+  /** An edit of one cell of the record being edited (typed, replaced, pasted): `input` as the write layer reads it. */
+  const editCell = (row: number, col: number, input: CellInput) => {
     const { shape: s, ro: locked } = live.current;
     if (!s || locked || busyRef.current) return;
     const p = buffer.pending;
@@ -921,10 +894,95 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const field = s.design.fields[col];
     // a query's computed column, a join field, a row without its key record (R5), a column its server computes (C4 M2)
     if (rowid === undefined || Number.isNaN(rowid) || (s.src && !s.src.editable[col]) || serverComputed(field.props)) return;
-    buffer.edit(row, rowid, field.name, fromEdit(field, cell), rowid === null ? null : s.cache.get(row)?.values ?? null);
+    const mc = s.multi?.find((m) => m.col === col);
+    if (mc) {   // the values ticked, as an encoded list; a pasted or typed text is refused (it would be a guess), an unchanged list is no edit
+      const want = decodeHeld(input);
+      const was = decodeHeld(p?.changes[mc.name]) ?? decodeHeld(rowid === null ? s.defaults[col] : s.cache.get(row)?.values[col]);
+      if (want === null || was === null) return;
+      const c = valueChanges(was, want);
+      if (!c.add.length && !c.remove.length && !p) return;
+      buffer.edit(row, rowid, mc.name, encodeHeld(want), rowid === null ? null : s.cache.get(row)?.values ?? null);
+      bump();
+      return;
+    }
+    buffer.edit(row, rowid, field.name, input, rowid === null ? null : s.cache.get(row)?.values ?? null);
     bump();
     if (s.src) lookUp(row, field.name);
   };
+  const onCellEdited = ([col, row]: Item, cell: EditableGridCell) => {
+    const fd = live.current.shape?.design.fields[col];
+    if (fd) editCell(row, col, live.current.shape!.multi?.some((m) => m.col === col) ? (cell as { data?: unknown }).data as CellInput : fromEdit(fd, cell));
+  };
+
+  const cellAt = useRef<(cell: Item) => GridCell>(() => LOADING);   // set at each render, further down (getCellContent)
+  const cappedTold = useRef(false);   // the rows limit told once (Copy: further down; Find: here)
+  const clip = useClipboard({
+    live, rows, buffer, wrap, orderRef, fieldOf, gridOf, cellAt, cellsFor: (r, signal) => cellsFor(r, signal), commitRow: () => commitRow(), discardRow: () => discardRow(), saveRow, editCell,
+    pageRows: (offset, limit) => pageRows(offset, limit), setRows: (patch) => setRows(patch), setSelection: (sel) => setSelection(sel), recount: () => countRows(activeFilter(live.current.filter)),
+    dataTable, modal, errorText: (e) => errorParams(e).message, writeError, dataError, busy: { ref: busyRef, set: setBusy }, cappedTold, firstEditable,
+  });
+  /** Ctrl+Z: the field being edited, then the record, then the last record saved (Access's Undo Saved Record). */
+  const undoKey = async () => {
+    if (busyRef.current || live.current.ro) return;
+    const p = buffer.pending, cur = live.current.selection.current?.cell;
+    if (p) {
+      const name = cur ? live.current.shape?.design.fields[cur[0]]?.name : undefined;
+      if (name && cur![1] === p.rowIndex && Object.hasOwn(p.changes, name) && Object.keys(p.changes).length > 1) { buffer.undoField(name); setError(null); bump(); return; }
+      discardRow();
+      return;
+    }
+    await clip.undoSaved();
+  };
+  /** Ctrl+', Ctrl+", Ctrl+; Ctrl+: and Ctrl+Alt+Space: a value into the current cell (an open editor: its text). */
+  const fillCell = (a: 'valueAbove' | 'dateNow' | 'timeNow' | 'defaultValue', editing: boolean): void => {
+    const s = live.current.shape, cur = live.current.selection.current?.cell;
+    if (!s || !cur || live.current.ro || busyRef.current) return;
+    const col = fieldOf(cur[0]), row = cur[1], field = s.design.fields[col];
+    if (!field || row > rows.current.count || (row === rows.current.count && !rows.current.adding) || (s.src && !s.src.editable[col]) || field.props.type === 'autoNumber' || field.props.type === 'attachment' || serverComputed(field.props) || s.multi?.some((m) => m.col === col)) return;
+    let input: CellInput | undefined, shown: string | undefined;
+    if (a === 'valueAbove') {
+      const prev = row > 0 ? s.cache.get(row - 1)?.values[col] : undefined;
+      if (prev === undefined) return;
+      input = field.props.type === 'yesNo' ? prev !== null && Number(prev) !== 0 : live.current.lookups.has(field.name) ? prev : editText(field, prev, s.locale);
+      shown = editText(field, prev, s.locale);
+    } else if (a === 'defaultValue') {
+      const d = s.defaults[col] ?? null;
+      input = field.props.type === 'yesNo' ? d !== null && Number(d) !== 0 : live.current.lookups.has(field.name) ? d : editText(field, d, s.locale);
+      shown = editText(field, d, s.locale);
+    } else {
+      shown = nowText(field, a === 'dateNow' ? 'date' : 'time', s.locale, new Date()) ?? undefined;
+      input = shown;
+    }
+    if (input === undefined) return;
+    if (editing) {   // the text of the open editor: replaced (a value copied or the default), or the date or time inserted at the caret
+      const entry = openEntry();
+      if (!entry || entry.getAttribute('role') === 'combobox' || shown === undefined) return;
+      entry.focus();
+      if (a === 'valueAbove' || a === 'defaultValue') entry.select();
+      document.execCommand('insertText', false, shown);
+      return;
+    }
+    if (buffer.pending && buffer.pending.rowIndex !== row) return;
+    editCell(row, col, input);
+  };
+  const recordKeyAct = (a: RecordKeyAction, _e: KeyboardEvent, editing: boolean): boolean => {
+    const l = live.current;
+    if (!l.active || !l.shape) return false;
+    switch (a) {
+      case 'zoom': void cmds.current.zoomBox(); return true;
+      case 'saveRecord': flushCellEditor(); void commitRow(true); return true;
+      case 'replace': if (l.tab.kind !== 'table' && l.tab.kind !== 'query') return false; setFindTab('replace'); setFinding((k) => Math.abs(k) + 1); return true;
+      case 'recordNumber': { const input = wrap.current?.parentElement?.querySelector<HTMLInputElement>('[data-testid="nav-record-input"]'); input?.focus(); input?.select(); return true; }
+      case 'newRecord': flushCellEditor(); void cmds.current.newRecord(); return true;
+      case 'deleteRecord': { flushCellEditor(); const r = rowOf(l.selection); if (r !== null) void cmds.current.deleteRecords(cellSelection(l.selection.current?.cell[0] ?? 0, r)); return true; }
+      case 'selectAll': if (editing) return false; void selectRecords('all'); return true;
+      case 'undo': if (editing) return false; void undoKey(); return true;
+      case 'valueAbove': case 'dateNow': case 'timeNow': case 'defaultValue': fillCell(a, editing); return true;
+      default: return false;
+    }
+  };
+  const { findInSheet, replaceOne, replaceAll, spelling } = useFindReplace({ findOpen, live, rows, orderRef, gridOf, firstEditable, cellAt, buffer, commitRow, select, scrollToRow, editor, cappedTold, modal, onCellEdited, editCell,
+    pageRows: (offset, limit) => pageRows(offset, limit), saveRow, errorText: (e) => errorParams(e).message, reload: () => reloadRows() });
 
   /** AutoLookup (B4 R4): a link column of the pending row changed, so the parents it links (lookupFor) show the values of the
    *  parent it now points to (blank: none). Their whole link is sent (typed, else looked up, else stored): a table is looked up
@@ -974,7 +1032,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       const page = await pageRows(lo, indices[indices.length - 1] - lo + 1);
       indices.forEach((i, k) => { ids[k] ??= page.rows[i - lo]?.rowid; });
     }
-    return ids.filter((x): x is RowRef => x !== undefined && !Number.isNaN(x)); // a row without its key record is never deleted (R5)
+    return ids.filter((x): x is RowRef => x !== undefined && !Number.isNaN(x) && !keylessRow(x)); // a row without its key record is never deleted (R5)
   };
 
   const deleteRecords = async (sel: GridSelection = live.current.selection) => {
@@ -989,7 +1047,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const dropsPending = p !== null && targets.includes(p.rowIndex);
     if (p && !dropsPending && !(await commitRow())) return;
     // a row without its key record (R5) is never deleted, nor counted in the question
-    const existing = targets.filter((i) => i < rows.current.count && !Number.isNaN(s.cache.get(i)?.rowid ?? 0));
+    const existing = targets.filter((i) => i < rows.current.count && !Number.isNaN(s.cache.get(i)?.rowid ?? 0) && !keylessRow(s.cache.get(i)?.rowid));
     if (existing.length) {
       // The real keys decide (A2-R14, A2-R15): ON DELETE CASCADE deletes related records, SET NULL / SET DEFAULT modify them.
       if (!(await confirmDelete(modal, dataTable(), existing.length))) return;
@@ -1016,16 +1074,10 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const onDelete = (sel: GridSelection): boolean => {
     if (live.current.ro || busyRef.current) return false;
     if (sel.rows.length) { void deleteRecords(sel); return false; } // rows picked with the row selectors: delete them
-    const r = sel.current?.range; // cells of one row: cleared, as edits of that row
+    const r = sel.current?.range; // cells of several records: those records, after the question; cells of one row: cleared, as edits of that row
+    if (r && r.height > 1) { void clip.clearCells(Array.from({ length: r.width }, (_, i) => r.x + i), r.y, r.height); return false; }   // cells of several records are emptied; a record goes by its selector, Ctrl+A or the Delete command
     const p = buffer.pending;
     return r !== undefined && r.height === 1 && (p === null || p.rowIndex === r.y);
-  };
-
-  const onPaste = (_target: Item, values: readonly (readonly string[])[]): boolean => {
-    if (live.current.ro || busyRef.current) return false;
-    if (pasteAllowed({ rows: values.length })) return true;
-    void modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: 'datasheet.pasteOneRow', buttons: ['ok'] });
-    return false;
   };
 
   /** Double-click on an Attachment cell of a saved row: its box. A query's column: when the query is updatable and the column is
@@ -1037,12 +1089,110 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const origin = s!.src ? s!.src.info.fields[col]?.origin : { table: tab.name, field: fd.name };
     if (s!.src && !(s!.src.info.updatable && origin && s!.src.info.keyTable !== undefined && sameName(origin.table, s!.src.info.keyTable))) return;
     const rowid = row < rows.current.count ? s!.cache.get(row)?.rowid : undefined;
-    if (origin && rowid !== undefined && rowid !== null && !Number.isNaN(rowid)) setAttDlg({ table: origin.table, field: origin.field, rowid });
+    if (origin && rowid !== undefined && rowid !== null && !Number.isNaN(rowid) && !keylessRow(rowid)) setAttDlg({ table: origin.table, field: origin.field, rowid });
+  };
+  /** A column dragged by its header, or moved by Ctrl+F8's arrows: the selected columns go with it (column-order.ts); the order and the frozen
+   *  columns are part of the layout, so closing asks to save them. Never while a row is being saved. */
+  const moveColumns = (from: number, to: number): boolean => {
+    const s = live.current.shape;
+    if (!s || busyRef.current) return false;
+    const m = movedColumns(s.design.fields.map((f) => f.name), hidden, frozen, order, from, to, new Set(live.current.selection.columns.toArray()));
+    if (!m) return false;
+    setOrder(m.order);
+    setFrozen(m.frozen);
+    return true;
+  };
+  /** Click to Add: the menu of types opens under the header; a double click on another header renames its field. */
+  const headerClicked = (c: number, b: { x: number; y: number; height: number }, dbl: boolean) => {
+    if (!addColumnRef.current) return;
+    if (isAddColumn(c)) { setAddMenu({ x: b.x, y: b.y + b.height }); return; }
+    const name = live.current.shape?.design.fields[fieldOf(c)]?.name;
+    if (dbl && name && !live.current.shape?.multi?.some((m) => m.name === name)) void design?.renameFieldPrompt(fieldsEnv, name);
+  };
+  /** A value typed in a cell of the Click to Add column (a record's, or the new record's): the field is made with the type the value suggests (named Field1, Champ1: Access's
+   *  names), then holds the value; on the new record's row the value starts a record. */
+  const [addEdit, setAddEdit] = useState<{ x: number; y: number; w: number; h: number; row: number } | null>(null);
+  const openAddEditor = (c: number, r: number) => {
+    const b = editor.current?.getBounds(c, r);
+    if (!b || busyRef.current) return;
+    setTimeout(() => setAddEdit({ x: b.x, y: b.y, w: Math.max(b.width, 150), h: b.height, row: r }), 60);   // after the grid has taken the focus of the click
+  };
+  const commitAdd = async (text: string, row: number) => {
+    setAddEdit(null);
+    const s = live.current.shape;
+    if (!s || !design || text.trim() === '' || busyRef.current) { backToGrid(); return; }
+    const rowid = s.cache.get(row)?.rowid;
+    if (row < rows.current.count && rowid === undefined) return;
+    const g = guessField(text, localeInfo(s.locale));
+    const name = await design.clickToAdd(fieldsEnv, { type: g.type, ...(g.numberSize ? { numberSize: g.numberSize } : {}), ...(g.format ? { format: g.format } : {}) });
+    if (name === null) return;
+    const value = g.type === 'shortText' || g.type === 'dateTime' ? text.trim() : g.value;
+    const r = row < rows.current.count ? await api.rows.update(live.current.tab.name, rowid!, { [name]: value }) : await api.rows.insert(live.current.tab.name, { [name]: value });
+    if (!r.ok) { await showError(new Error('bc:invalidArgument')); return; }
+    live.current.shape?.cache.invalidate();
+    if (row >= rows.current.count) setRows({ count: rows.current.count + 1, adding: false });
+    bump();
+  };
+  /** Paste as Fields (Click to Add menu): the clipboard's first row names new fields, their types guessed from the values below; the values go to the records, from the first. */
+  const pasteAsFields = async () => {
+    const s = live.current.shape;
+    if (!s || !design || busyRef.current) return;
+    const grid = parseClipboardText(await api.app.readClipboard());
+    if (grid.length < 1 || grid[0]!.every((x) => x.trim() === '')) return;
+    const [head, ...data] = grid;
+    const info = localeInfo(s.locale);
+    const names: string[] = [];
+    for (const [i, h] of head!.entries()) {
+      const col = data.map((r) => (r[i] ?? '').trim()).filter((x) => x !== '');
+      const kinds = col.map((x) => guessField(x, info));
+      const same = kinds.length > 0 && kinds.every((k) => k.type === kinds[0]!.type && k.numberSize === kinds[0]!.numberSize) ? kinds[0]! : null;
+      const type = same ?? { type: 'shortText' as const };
+      const made = await design.clickToAdd(fieldsEnv, { type: type.type, ...('numberSize' in type && type.numberSize ? { numberSize: type.numberSize } : {}), ...('format' in type && type.format ? { format: type.format } : {}), ...(h.trim() ? { name: h.trim() } : {}) });
+      if (made === null) return;
+      names.push(made);
+    }
+    const count = rows.current.count;
+    for (const [k, r] of data.entries()) {
+      const values = Object.fromEntries(names.flatMap((n, i) => ((r[i] ?? '').trim() === '' ? [] : [[n, r[i]!.trim()] as const])));
+      let rowid = k < count ? live.current.shape?.cache.get(k)?.rowid : undefined;
+      for (let w = 0; k < count && rowid === undefined && w < 40; w++) { await new Promise((r) => setTimeout(r, 50)); rowid = live.current.shape?.cache.get(k)?.rowid; }   // the page is being read (get asks for it): a loaded machine is slower than the grid's first draw
+      if (k < count && rowid === undefined) continue;
+      const res = k < count ? await api.rows.update(live.current.tab.name, rowid!, values) : await api.rows.insert(live.current.tab.name, values);
+      if (!res.ok) { await showError(new Error('bc:invalidArgument')); break; }
+    }
+    live.current.shape?.cache.invalidate();
+    setRows({ count: Math.max(count, data.length), adding: false });
+    bump();
+  };
+  /** Ctrl+F8 (Access's resize mode): Left / Right move the column, Shift+Left / Right resize it, Esc, Enter or Ctrl+F8 again end it. */
+  const moveMode = useRef(false);
+  const columnKeys = (e: GridKeyEventArgs): boolean => {
+    if (e.ctrlKey && e.key === 'F8') { moveMode.current = !moveMode.current && !!live.current.selection.current; return true; }
+    if (!moveMode.current) return false;
+    if (e.key === 'Escape' || e.key === 'Enter') { moveMode.current = false; return true; }
+    const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    const field = live.current.selection.current?.cell[0];
+    if (!dx || field === undefined) { moveMode.current = false; return false; }
+    const g = gridOf(field);
+    if (e.shiftKey) {
+      const col = gridColumns[g] as { id?: string; width?: number } | undefined;
+      if (col?.id !== undefined) onColumnResize(col as GridColumn, Math.max(20, (col.width ?? 100) + dx * 10));
+    } else moveColumns(g, g + dx);
+    return true;
   };
   const onKeyDown = (e: GridKeyEventArgs) => {
     idle();
+    if (columnKeys(e)) { e.cancel(); return; }
+    // Access's jumps, taken here: Glide's Ctrl+End, End and Ctrl+Right go to its last column, the one that adds a field (refused: the
+    // selection stayed while the view moved), and Ctrl+Home on the cell already selected does nothing, whatever the view shows.
+    if (!e.shiftKey && !e.altKey && !e.metaKey && !cellEditorOpen()) {
+      const last = orderRef.current[orderRef.current.length - 1];
+      if (e.ctrlKey && (e.key === 'End' || e.key === 'Home')) { e.cancel(); void jumpTo(e.key === 'End'); return; }
+      if (!e.ctrlKey && (e.key === 'PageDown' || e.key === 'PageUp')) { const r = rowOf(live.current.selection); if (r !== null) { e.cancel(); goRow(pageTarget(wrap.current, r, e.key === 'PageDown' ? 1 : -1, count + (more || adding ? 1 : 0), rowHeight)); return; } }
+      if ((e.key === 'End' && !e.ctrlKey || e.key === 'ArrowRight' && e.ctrlKey) && last !== undefined) { e.cancel(); const r = rowOf(live.current.selection); if (r !== null) goRow(r, last); return; }
+    }
     // Escape outside a cell editor (which handles its own) cancels the pending row, as in Access.
-    if (e.key === 'Escape' && buffer.pending && !busyRef.current) { e.cancel(); discardRow(); }
+    if (e.key === 'Escape' && buffer.pending) { e.cancel(); if (busyRef.current) escapeAsked.current = true; else discardRow(); }
     const cur = live.current.selection.current;
     if (((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') && cur && e.bounds && shortcutMenusOn()) { // the menu key: on the active cell
       e.cancel();
@@ -1056,11 +1206,15 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const col = at ?? sel.current?.cell[0] ?? sel.columns.first();
     if (!s || (dir !== null && col === undefined)) return;
     if (!(await commitRow())) return;
+    if (dir !== null && s.multi?.some((m) => m.col === col)) return;   // no order of a column that is no field of the table (Access offers none either)
     const next: Sort = dir === null ? null : { field: s.design.fields[col!].name, dir };
     live.current.sort = next; // read by the page requests that follow, before React renders
+    tailSort.current = [];
+    kept.current.sortTouched = true;
     setSort(next);
     s.cache.invalidate();
     bump();
+    backToGrid();   // after a sort from the ribbon, a header's menu or the cell's menu: the keys on the grid, the same cell current
   };
 
   /** A criterion a query source refuses comes back as bc:invalidArgument (contract 1.2): shown as the table's bc:invalidFilter. */
@@ -1072,7 +1226,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const s = live.current.shape;
     if (!s || !(await commitRow())) return;
     let count: number;
-    try { count = await countRows(activeFilter(next)); } catch (e) { await showError(filterError(e)); return; }
+    try { count = await countRows(activeFilter(next), false, false, true, whereOf(next)); } catch (e) { await showError(filterError(e)); return; }
     if (live.current.shape !== s) return; // reloaded meanwhile
     live.current.filter = next;
     setFilter(next);
@@ -1108,7 +1262,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     flushCellEditor();
     const at = selectedField();
     const s = live.current.shape;
-    if (!at || !s || at.field.props.lookup || (at.field.props.type !== 'shortText' && at.field.props.type !== 'longText')) return;
+    if (!at || !s || at.field.props.lookup || (at.field.props.type !== 'shortText' && at.field.props.type !== 'longText') || s.multi?.some((m) => m.col === at.col)) return;
     const row = rowOf(live.current.selection) ?? rows.current.count;
     const cell = cellAt.current([at.col, row]);
     if (cell.kind !== GridCellKind.Text) return;
@@ -1203,28 +1357,33 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const s = live.current.shape;
     const saved = row === null || !s ? undefined : s.cache.get(row);
     if (!at || !s || row === null || !saved) return; // the new record, or a row still loading
+    if (s.multi?.some((m) => m.col === at.col)) return;   // its cell holds several values: a filter by selection would guess which
     const value = saved.values[at.col] ?? null;
     try { selectionCriteria('equals', at.field, value); } catch (e) { await showError(e); return; } // a BLOB: refused before the menu
     const cell = cellAt.current([at.col, row]);
     const shown = cell.kind === GridCellKind.Text ? cell.displayData : editText(at.field, value, s.locale);
-    setMenu({ kind: 'selection', field: at.field, value, shown, ...menuAt('filterSelection') });
+    setMenu({ kind: 'selection', field: at.field, value, shown, lookup: live.current.lookups.get(at.field.name)?.list?.text, ...menuAt('filterSelection') });
   };
   /** The right-click menu of a cell (or Shift+F10 on the active one): of the active cell when the click is inside a selection
    *  of several, else of the clicked one, which becomes the selection. Its filter items need the saved record. */
   const openCellMenu = async (col: number, row: number, at: { x: number; y: number }) => {
     if (!shortcutMenusOn()) return;
     flushCellEditor();
-    if (!(await commitRow())) return;
-    const s = live.current.shape;
     const cur = live.current.selection.current;
     const inside = !!cur && col >= cur.range.x && col < cur.range.x + cur.range.width && row >= cur.range.y && row < cur.range.y + cur.range.height;
     const [c, r] = inside ? cur.cell : [col, row];
+    // the menu saves nothing (Access): the row being edited is saved when the click leaves it for another row, or when a command needs it (New Record, a sort, a filter)
+    const edited = buffer.pending;
+    if (edited && edited.rowIndex !== r && !(await commitRow())) return;
+    const s = live.current.shape;
     const field = s?.design.fields[c];
     if (!s || !field) return;
     if (!inside) setSelection(cellSelection(c, r));
     const saved = s.cache.get(r);
     let value: SqlValue | undefined = saved ? saved.values[c] ?? null : undefined;
     try { if (value !== undefined) selectionCriteria('equals', field, value); } catch { value = undefined; } // a BLOB: no filter on it
+    if (s.multi?.some((m) => m.col === c)) value = undefined;   // several values in the cell: the column's own list filters it
+    if (buffer.pending && buffer.pending.rowIndex === r && Object.hasOwn(buffer.pending.changes, field.name)) value = undefined;   // typed here and not saved: no value to filter on yet
     const cell = cellAt.current([c, r]);
     const shown = value === undefined ? '' : cell.kind === GridCellKind.Text ? cell.displayData : editText(field, value, s.locale);
     const canPaste = (await api.app.readClipboard()) !== '';
@@ -1239,7 +1398,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         clip: (cmd) => { editor.current?.focus(); void api.app.edit(cmd); },
         sort: (dir) => void sortBy(dir, c),
         clearField: () => apply(''),
-        pick: (kind) => { if (value !== undefined) apply(lookup && (kind === 'contains' || kind === 'notContains') ? lookupTextCriteria(kind, field, shown, lookup) : selectionCriteria(kind, field, value)); },
+        pick: (kind) => { if (value !== undefined) apply(pickCriteria(kind, field, value, shown, lookup)); },
         typed: (kind) => void askTyped({ modal, t, field, kind, locale: localeInfo(s.locale), lookup }).then((crit) => { if (crit !== null) apply(crit); else back(); }),
         deleteText: () => {},
         selText: () => {},
@@ -1249,7 +1408,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const pickSelection = (kind: SelectionFilter) => {
     if (menu?.kind !== 'selection') return;
     setMenu(null);
-    void setCriteria(menu.field.name, selectionCriteria(kind, menu.field, menu.value));
+    void setCriteria(menu.field.name, pickCriteria(kind, menu.field, menu.value, menu.shown, menu.lookup));
   };
 
   /** The column `col` (a header's drop-down), else the selected one. */
@@ -1280,7 +1439,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       }
     };
     const criteria = await modal.custom<string>((close) => (
-      <ExpressionBuilder ctx={{ ...ctx, fields: s.design.fields.map((x) => x.name), criteria: true }} initial={initial} close={close} validate={validate}
+      <ExpressionBuilder ctx={{ ...ctx, fields: s.design.fields.map((x) => x.name), criteria: true, fieldType: criteriaTypeOf(at.field.props.type) }} initial={initial} close={close} validate={validate}
         label={t('datasheet.filter.fieldLabel', { field: at.field.props.caption || at.field.name })} />
     ), { titleKey: 'datasheet.filter.fieldTitle' });
     if (criteria !== null) await setCriteria(at.field.name, criteria);
@@ -1295,6 +1454,14 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const s = live.current.shape;
     if (!picked || !s) return;
     const { field } = picked;
+    const mc = s.multi?.find((m) => m.col === picked.col);
+    if (mc) {   // the list of its values, as the field's list offers them (no read of the rows: the column is no field of the table)
+      const b = built.current.get(field.name), crit = live.current.filter.items.find((x) => x.field === field.name)?.criteria;
+      const kept = new Set(b && crit === b.criteria ? b.values.map(valueKey) : []);
+      const list = mc.rows.map((x) => ({ value: x.value, shown: x.label }));
+      setMenu({ kind: 'field', field, ...(at ?? menuAt('filter')), list, blanks: true, ticked: b && crit === b.criteria ? list.map((x) => x.value).filter((v) => kept.has(valueKey(v)) !== b.not) : 'all' });
+      return;
+    }
     const lookup = live.current.lookups.get(field.name)?.list;
     const ctx = { locale: s.locale, lang: i18n.language.startsWith('fr') ? 'fr' as const : 'en' as const, ...(s.year4 ? { fourDigitYear: true } : {}) };
     const shown = (v: SqlValue) => {
@@ -1318,7 +1485,64 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   /** A menu's field, as a column (undefined: gone meanwhile, the selected one then). */
   const colOf = (field: FieldDef) => { const i = live.current.shape?.design.fields.findIndex((x) => x.name === field.name) ?? -1; return i < 0 ? undefined : i; };
 
-  const toggleFilter = () => { const f = live.current.filter; if (f.items.length) void applyFilter({ ...f, active: !f.active }); };
+  /** Advanced Filter/Sort's sort: its keys in order, the first one is the grid's arrow, the others ride along (a table's several-key Order By). */
+  const applySorts = async (sorts: SortSpec[]) => {
+    const s = live.current.shape;
+    if (!s) return;
+    live.current.sort = sorts[0] ?? null;
+    tailSort.current = sorts.slice(1);
+    kept.current.sortTouched = true;
+    setSort(sorts[0] ?? null);
+    s.cache.invalidate();
+    bump();
+  };
+  /** Home › Advanced: Filter By Form, Apply Filter/Sort, Advanced Filter/Sort, Save As Query (filter-forms-run.tsx). */
+  const filterForms = async (cmd: FilterCommand) => {
+    if (fbfOpen.current) { if (cmd === 'applyFilter') fbfHandle.current?.apply(); return; }   // Filter By Form is open: Apply Filter/Sort applies it
+    flushCellEditor();
+    if (!(await commitRow())) return;
+    const host = filterHost();
+    if (!host) return;
+    if (cmd === 'byForm') { setFbf(tabsOfState(live.current.filter)); return; }   // in place: this sheet, blank
+    await runFilterCommand(cmd, host);
+  };
+  const filterHost = (): FilterHost | null => {
+    const s = live.current.shape, src = live.current.source;
+    if (!s) return null;
+    const own = s.design.fields.filter((f) => !s.multi?.some((m) => m.name === f.name));
+    const table = live.current.tab.name;
+    const read = async (name: string, offset: number, limit: number) => {
+      if (src) return api.sources.page(src, { offset, limit, sort: [{ field: name, dir: 'asc' }], ...withParams() });
+      const total = await api.rows.count(table);
+      return { rows: limit ? (await api.rows.page(table, { offset, limit, sort: { field: name, dir: 'asc' } })).rows.map((r) => r.values) : [], total };
+    };
+    const host: FilterHost = {
+      modal, t, ctx: { lang: i18n.language.startsWith('fr') ? 'fr' : 'en', region: localeInfo(s.locale) }, fields: s.design.fields,
+      source: src ? (src.kind === 'sql' ? null : src.name) : table,
+      state: live.current.filter, sort: live.current.sort ? [live.current.sort, ...tailSort.current] : [],
+      values: (name) => filterValues((o, l) => read(name, o, l), s.design.fields.findIndex((f) => f.name === name), { indexed: false, local: true, listIndexed: true, listNonIndexed: true, max: 1000 }),
+      apply: async (next, sorts) => { if (sorts) await applySorts(sorts); await applyFilter(next); },
+      picks: async (name) => {
+        const lk = live.current.lookups.get(name)?.list;
+        if (lk) return lk.rows.map((r) => ({ value: r.value, text: r.display[0] ?? String(r.value) }));
+        const mc = s.multi?.find((m) => m.name === name);
+        return mc ? mc.rows.map((r) => ({ value: r.value, text: r.label })) : null;
+      },
+      showError, saved: (name) => dispatch({ type: 'objectSaved', kind: 'query', name }),
+      openAdvanced: () => openFilterTab(dispatch, {
+        originId: live.current.tab.id, source: host.source, fields: host.fields.filter((f) => !s.multi?.some((m) => m.name === f.name)), ctx: host.ctx, initial: tabsOfState(live.current.filter), initialSort: host.sort,
+        apply: async (tabs, sort) => { try { await applySorts(sort); await applyFilter(stateOfTabs(tabs)); } catch (e) { await showError(e); } dispatch({ type: 'activate', id: live.current.tab.id }); },
+        saveQuery: (tabs, sort) => saveQuery(host, tabs, sort),
+      }, (src) => t('datasheet.filterForm.tabName', { source: src, n: 1 })),
+    };
+    return host;
+  };
+  const [fbf, setFbf] = useState<FilterTab[] | null>(null);   // Filter By Form open: the tabs it starts with
+  const fbfOpen = useRef(false);
+  fbfOpen.current = fbf !== null;
+  const fbfHandle = useRef<FilterByFormHandle>(null);
+  const toggleFilter = () => {
+    if (fbfOpen.current) { fbfHandle.current?.apply(); return; } const f = live.current.filter; if (f.items.length || f.applied) void applyFilter({ ...f, active: !f.active }); };
   const clearFilter = () => { setMenu(null); void applyFilter(NO_FILTER); };
 
 
@@ -1348,17 +1572,22 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       discardRow();
     }
     // Les largeurs tirées, une fois l'enregistrement quitté : la question d'Access (Oui enregistre, Non les oublie, Annuler reste)
-    const ok = await leaveSheetLayout({ widths: dragged.current, pending: layoutChanged(), readOnly: !layoutOk(), name: live.current.tab.name,
-      messageKey: live.current.source ? 'datasheet.saveQueryLayout' : 'datasheet.saveTableLayout', confirm: modal.confirm, save: saveLayout });
+    const ok = await leaveSheetLayout({ widths: dragged.current, pending: layoutChanged() && !linkKind.current, readOnly: !layoutOk(), name: live.current.tab.name,
+      messageKey: live.current.source ? 'datasheet.saveQueryLayout' : 'datasheet.saveTableLayout', confirm: (o) => modal.confirm({ ...o, titleKey: live.current.source ? 'query.saveFirstTitle' : 'designer.saveFirstTitle' }), save: saveLayout });
     if (ok) { dragged.current = {}; layoutKept.current = JSON.stringify(sheetLayout()); }
     return ok;
   };
 
   // Un lien serveur garde ses largeurs dans `bc_links.props.meta` (Session.saveColumnWidths) ; le reste de sa mise en forme, la session.
-  const layoutOk = () => layoutSavable({ kind: live.current.source ? 'query' : 'table', ...(live.current.source ? { source: live.current.source } : {}), link: !!link, passThrough: passThrough.current, readOnly: live.current.readOnly, runtime: !design });
+  const layoutOk = () => layoutSavable({ kind: live.current.source ? 'query' : 'table', ...(live.current.source ? { source: live.current.source } : {}), link: !!link || (!!linkKind.current && !isServerKind(linkKind.current)), passThrough: passThrough.current, readOnly: live.current.readOnly, runtime: !design });
   /** Enregistre les largeurs tirées et le reste de la mise en forme : les champs et les métadonnées de la table (twips), ou la définition de la requête ; un échec est montré, l'onglet reste. */
-  const saveLayout = async (w: Record<string, number>): Promise<boolean> => {
-    const { tab: tb, source: src } = live.current;
+  const saveLayout = async (w0: Record<string, number>): Promise<boolean> => {
+    let w = w0;
+    const { tab: tb, source: src, shape: s0 } = live.current;
+    const own = (n: string) => !s0?.multi?.some((m) => m.name === n);
+    const wMulti = Object.fromEntries(Object.entries(w).filter(([n]) => !own(n)));   // the multivalued columns' widths go with the sheet layout: they are no field of the table
+    if (Object.keys(wMulti).length) multiW.current = { ...multiW.current, ...wMulti };
+    w = Object.fromEntries(Object.entries(w).filter(([n]) => own(n)));
     const sheet = sheetLayout(), changed = layoutChanged();
     try {
       if (!src) {
@@ -1370,7 +1599,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         if (!r.ok) { await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: `dialog.op.${r.reason}`, buttons: ['ok'] }); return false; }
       }
       layoutKept.current = JSON.stringify(sheet);
-      setStored((k) => ({ ...k, ...Object.fromEntries(Object.entries(w).filter(([, px]) => px > 0)) })); // 0 : masqué, pas une largeur
+      setStored((k) => ({ ...k, ...Object.fromEntries(Object.entries({ ...w, ...wMulti }).filter(([, px]) => px > 0)) })); // 0 : masqué, pas une largeur
       return true;
     } catch (e) { await showError(e); return false; }
   };
@@ -1395,7 +1624,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     if (!(await commitRow())) return;
     const { tab: tb, source: src, params: ps } = live.current;
     const q = query();
-    return exportSource(modal, { ref: src ?? { kind: 'table', name: tb.name }, ...(ps ? { params: ps } : {}), ...(q.sort ? { sort: [q.sort] } : {}), ...(q.filter ? { filter: q.filter } : {}) }, tb.name, format);
+    return exportSource(modal, { ref: src ?? { kind: 'table', name: tb.name }, ...(ps ? { params: ps } : {}), ...(q.sorts.length ? { sort: q.sorts } : {}), ...(q.filter ? { filter: q.filter } : {}), ...(q.where ? { where: q.where } : {}) }, tb.name, format);
   };
 
   /** Table Fields (a table tab only): the commands edit the structure through the same save as Design view. Read at call time. */
@@ -1405,15 +1634,16 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   tabsRef.current = tabs;
   const fieldsEnv = useRef<TableFieldsEnv>({
     get table() { return live.current.tab.name; }, get readOnly() { return live.current.ro; }, modal,
-    design: () => live.current.shape?.design ?? null,
-    selectedField: () => selectedFieldRef.current()?.field.name ?? null,
+    design: () => live.current.shape?.real ?? live.current.shape?.design ?? null,   // the table's own design: a multivalued column is none of it
+    selectedField: () => { const f = selectedFieldRef.current()?.field; return f && !live.current.shape?.multi?.some((m) => m.name === f.name) ? f.name : null; },
     flushPending: async () => { flushCellEditor(); return commitRowRef.current(); },
     designOpen: () => !!designOpenRef.current,
     tabs: () => tabsRef.current ?? [], dispatch: (a) => dispatch(a),
     // Resolves once the new structure is shown (or after 10 s, should the reload never come): the next command builds from it.
     reload: (select) => new Promise<void>((done) => {
       reloading.current.select = select;
-      reloading.current.waiters.push(done);
+      // the structure is in `live` only once React has rendered it: the next command builds from that, never from the one before the reload
+      reloading.current.waiters.push(() => requestAnimationFrame(() => requestAnimationFrame(() => done())));
       setTimeout(() => { reloading.current.select = null; done(); }, 10_000); // never selects that column at a later, unrelated reload
       dispatch({ type: 'tableSaved', name: live.current.tab.name });
     }),
@@ -1437,9 +1667,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     setEffect(f.effect === edge ? effect : f.effect ?? 'flat');   // changed: kept in the layout (flat too, the default may not be)
     setFontOver((o) => ({ ...o, datasheetFontUnderline: f.underline }));
   };
-  const cmds = useRef({ newRecord, deleteRecords, sortBy, leave, save, reloadRows, refreshIfMissed, filterMenu, filterSelection, toggleFilter, menuAt, exportData, findInSheet, replaceOne, replaceAll, spelling, discardRow, zoomBox, alignFields, formatBox });
-  cmds.current = { newRecord, deleteRecords, sortBy, leave, save, reloadRows, refreshIfMissed, filterMenu, filterSelection, toggleFilter, menuAt, exportData, findInSheet, replaceOne, replaceAll, spelling, discardRow, zoomBox, alignFields, formatBox };
-  const hasFilter = filter.items.length > 0;
+  const cmds = useRef({ undo: undoKey, pasteAppend: clip.pasteAppend, newRecord, deleteRecords, sortBy, leave, save, reloadRows, refreshIfMissed, filterMenu, filterSelection, toggleFilter, menuAt, exportData, findInSheet, replaceOne, replaceAll, spelling, discardRow, zoomBox, alignFields, formatBox });
+  cmds.current = { undo: undoKey, pasteAppend: clip.pasteAppend, newRecord, deleteRecords, sortBy, leave, save, reloadRows, refreshIfMissed, filterMenu, filterSelection, toggleFilter, menuAt, exportData, findInSheet, replaceOne, replaceAll, spelling, discardRow, zoomBox, alignFields, formatBox };
+  const hasFilter = filter.items.length > 0 || !!filter.applied;
   useEffect(() => {
     // Read-only (also a refused write before the session says so): the ribbon offers no record command.
     const offCommands = registerCommands(tab.id, {
@@ -1450,9 +1680,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       filter: () => cmds.current.filterMenu(),
       filterSelection: () => cmds.current.filterSelection(),
       filterAdvanced: () => setMenu({ kind: 'advanced', ...cmds.current.menuAt('filterAdvanced') }),
-      ...(hasFilter ? { filterToggle: () => cmds.current.toggleFilter() } : {}),
+      ...(hasFilter || fbf ? { filterToggle: () => cmds.current.toggleFilter() } : {}),
       save: () => cmds.current.save(),
-      ...(ro ? {} : { undo: () => cmds.current.discardRow() }),   // Quick Access Toolbar Undo: the pending record dropped (Escape)
+      ...(ro ? {} : { undo: () => cmds.current.undo(), pasteAppend: () => cmds.current.pasteAppend() }),   // Quick Access Toolbar Undo (Ctrl+Z), Home > Paste Append
       ...(tab.kind === 'table' && !source && fieldHandlers ? {
         ...fieldHandlers, moreFields: () => setPopup('moreFields'), dataType: () => setPopup('dataType'), format: () => setPopup('format'), validation: () => setPopup('validation'),
       } : {}),
@@ -1469,7 +1699,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       textAlignLeft: () => cmds.current.alignFields('left'), textAlignCenter: () => cmds.current.alignFields('center'), textAlignRight: () => cmds.current.alignFields('right'),
       recordsTotals: () => { setRegion(scrollAt.current); setTotalsOn((v) => !v); },
       datasheetGridlines: () => setGridlines((g) => { const on = !(g.horizontal || g.vertical); return { horizontal: on, vertical: on }; }), // both lines or none
-      ...(tab.kind === 'table' || tab.kind === 'query' ? { exportText: () => cmds.current.exportData('text'), exportExcel: () => cmds.current.exportData('excel'), exportXml: () => cmds.current.exportData('xml'), exportMore: async () => { const f = await chooseMoreExport(modal); if (f) await cmds.current.exportData(f); } } : {}), // a form's datasheet exports the pane's selection
+      ...(tab.kind === 'table' || tab.kind === 'query' || tab.kind === 'form' ? { exportText: () => cmds.current.exportData('text'), exportExcel: () => cmds.current.exportData('excel'), exportXml: () => cmds.current.exportData('xml'), exportPdf: () => cmds.current.exportData('pdf'), exportMerge: () => cmds.current.exportData('merge'), exportMore: () => moreExport(modal, tab.kind as 'table' | 'query' | 'form', tab.name, cmds.current.exportData) } : {}),
     });
     return offCommands;
   }, [tab.id, ro, hasFilter, fieldHandlers]);
@@ -1485,9 +1715,11 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     textUnderline: { enabled: true, active: look.underline },
     textAlignLeft: { enabled: true, active: alignAt === 'left' }, textAlignCenter: { enabled: true, active: alignAt === 'center' }, textAlignRight: { enabled: true, active: alignAt === 'right' },
   }), [tab.id, fontOver, settings0, look, alignAt]);
-  useEffect(() => registerCommandStates(tab.id, { undo: { enabled: dirty } }), [tab.id, dirty]);   // Undo: a record being edited
+  useEffect(() => registerCommandStates(tab.id, { undo: { enabled: dirty || clip.canUndo } }), [tab.id, dirty, clip.canUndo]);   // Undo: a record being edited, or the last one saved
   // Commands on the selected field are enabled by it: Field Size needs a Short Text one (a pending record is saved first by every command).
-  const picked = shape?.design.fields[selection.current?.cell[0] ?? selection.columns.first() ?? -1]?.props;
+  const pickedAt = selection.current?.cell[0] ?? selection.columns.first() ?? -1;
+  const pickedAny = shape?.design.fields[pickedAt]?.props;   // Hide, Freeze and Field Width act on any column
+  const picked = shape?.multi?.some((m) => m.col === pickedAt) ? undefined : pickedAny;   // a multivalued column has no field properties: the Table Fields commands are off
   useEffect(() => {
     if (tab.kind !== 'table' || source) return;
     const has = picked !== undefined;
@@ -1513,6 +1745,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     cmds.current.refreshIfMissed(l.active && cellEditorOpen());
   }), []);
   useEffect(() => { if (!dirty) cmds.current.refreshIfMissed(live.current.active && cellEditorOpen()); }, [dirty]);
+  useEffect(() => { if (tab.listToken && live.current.shape) { missedLists.current = true; cmds.current.refreshIfMissed(live.current.active && cellEditorOpen()); } }, [tab.listToken]);
 
   // The totals: SQLite computes each field's function over every row the filter keeps (an aggregate request on the source). A
   // source that cannot (a server's) answers none: then every row is read first (as Find does, MAX_LOADED_ROWS at most) and the
@@ -1523,12 +1756,12 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const timer = setTimeout(() => void (async () => {
       const wanted = shape.design.fields.flatMap((fd, col) => {
         const fn = totalFns[fd.name];
-        return fn && totalFnsFor(fd.props.type, !!fd.props.lookup).includes(fn) ? [{ fd, col, fn }] : [];
+        return fn && !shape.multi?.some((m) => m.col === col) && totalFnsFor(fd.props.type, !!fd.props.lookup).includes(fn) ? [{ fd, col, fn }] : [];
       });
       let all: (number | string | null)[] | undefined;
       try {
         const { tab: tb, source: src } = live.current;
-        all = (await api.sources.page(src ?? { kind: 'table', name: tb.name }, { offset: 0, limit: 0, count: false, ...(activeFilter(filter) ? { filter: activeFilter(filter)! } : {}), ...withParams(), aggregates: wanted.map((w) => ({ field: w.fd.name, fn: w.fn })) })).aggregates;
+        all = (await api.sources.page(src ?? { kind: 'table', name: tb.name }, { offset: 0, limit: 0, count: false, ...(activeFilter(filter) ? { filter: activeFilter(filter)! } : {}), ...(whereOf(filter) ? { where: whereOf(filter)! } : {}), ...withParams(), aggregates: wanted.map((w) => ({ field: w.fd.name, fn: w.fn })) })).aggregates;
       } catch { all = undefined; }
       if (stale) return;
       const n = Math.min(rows.current.count, MAX_LOADED_ROWS);
@@ -1567,6 +1800,15 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const locked = ro || busyRef.current || (p !== null && p.rowIndex !== row) || (!isNew && !shape.cache.fresh(row)) || (!!shape.src && !shape.src.editable[col])
       || (!isNew && Number.isNaN(saved!.rowid)) // a row without its key record (R5)
       || serverComputed(field.props); // a column its server computes (C4 M2)
+    const mc = shape.multi?.find((m) => m.col === col);
+    if (mc) {   // a multivalued column: the values the row holds (what was ticked meanwhile, else the stored ones, else a new record's default)
+      const typed = p?.rowIndex === row && Object.hasOwn(p.changes, mc.name) ? p.changes[mc.name] : undefined;
+      let c: GridCell = multiCell(mc, typed ?? (isNew ? shape.defaults[col] : saved?.values[col]) ?? null, locked);
+      if (locked && !ro && c.kind === GridCellKind.Text) c = { ...c, allowOverlay: false };   // locked for a moment (a save, another row pending): no list; a read-only sheet opens it read-only, as a form does
+      if (error && p?.rowIndex === row && error.field === mc.name) c = { ...c, themeOverride: { bgCell: palette.error } };
+      const al = aligns[mc.name];
+      return al && c.kind === GridCellKind.Text ? { ...c, contentAlign: al } : c;
+    }
     const lookup = lookups.get(field.name)?.list;
     let cell: GridCell;
     const looked = p?.rowIndex === row ? buffer.looked : {}; // AutoLookup's values (R4), under what was typed since
@@ -1585,11 +1827,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     return cell;
   }, [aligns, shape, lookups, ro, busy, error, palette, version, t, i18n.language, checkTruncated, measure, widths, look]); // busy, version: Glide redraws when the function changes
 
-  const cellAt = useRef(getCellContent);
   cellAt.current = getCellContent;
   // Copy reads the cells of rows never shown: their pages are loaded first (a few at a time), then the cells are read. Rows
   // from MAX_LOADED_ROWS on are not read: blank unless already loaded (shown), and told once (Find tells it too: findInSheet).
-  const cappedTold = useRef(false);
   const cellsFor = (r: Rectangle, signal: AbortSignal) => async () => {
     const s = live.current.shape;
     const last = Math.min(r.y + r.height - 1, rows.current.count - 1);
@@ -1609,17 +1849,35 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     cols: () => orderRef.current.length, rows: () => rows.current.count + (rows.current.adding ? 1 : 0) + (live.current.ro ? 0 : 1), // past a new record: another one
     // drawn at once (flushSync): the Tab that closed an editor also renders it first, at a higher priority, with the old selection,
     // and a key typed before the move was drawn went into the cell left (a slow machine)
-    moveTo: ([col, row]) => flushSync(() => select(cellSelection(fieldOf(col), row))), busy: () => busyRef.current,
+    moveTo: ([col, row]) => flushSync(() => select(cellSelection(fieldOf(col), row))), busy: () => busyRef.current, focus: () => editor.current?.focus(),
+    newlineAt: ([c]) => { const s = live.current.shape, f = s?.design.fields[fieldOf(c)]; return !!s && !!f && (f.props.type === 'shortText' || f.props.type === 'longText') && !s.multi?.some((m) => m.col === fieldOf(c)) && !live.current.lookups?.has(f.name); },
+    listAt: ([c]) => { const s = live.current.shape, f = s?.design.fields[fieldOf(c)]; return !!s && !!f && (!!s.multi?.some((m) => m.col === fieldOf(c)) || !!live.current.lookups?.has(f.name)); },
   };
-  const releaseKeys = useEditKeys(wrap, keysEnv);
-  useEffect(() => { if (!busy) releaseKeys(); }, [busy]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // With no current cell Glide selects the first one when its canvas gets the focus (from its own, possibly stale, view of the selection): that comes after a click made at
+  // once and replaced it. A selection the user has made is never replaced by one that Glide makes inside a focus event.
+  const focusing = useRef(false);
+  useEffect(() => {
+    const on = () => { focusing.current = true; setTimeout(() => { focusing.current = false; }, 0); };
+    const w = wrap.current; w?.addEventListener('focusin', on, true);
+    return () => w?.removeEventListener('focusin', on, true);
+  }, []);
+  useEditKeys(wrap, keysEnv);
+  useRecordKeys(wrap, recordKeyAct);   // after useEditKeys: a key typed meanwhile (held there, then replayed in order) reaches it in its turn
 
   // A Lookup field gets its drop-down list, a field with an input mask the masked editor. Glide gives only the cell: the
   // edited one is the selected one.
+  // one editor per multivalued column, kept while its cell is edited (as the lookups'); « Edit List Items » opens the box of its values table
+  const multiEditors = useMemo(() => ({ get: (m: SheetMulti) => {
+    let ed = editorsOf.current.get(m);
+    if (!ed) editorsOf.current.set(m, (ed = multiEditor(m, m.editable && design && currentUi().datasheetDesign ? { open: () => setMultiList({ table: m.spec.table, field: m.spec.value }), disabled: () => live.current.ro } : null)));
+    return ed;
+  } }), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const provideEditor = useCallback<ProvideEditorCallback<GridCell>>((cell) => {
     const col = live.current.selection.current?.cell[0];
     const fd = col === undefined ? undefined : live.current.shape?.design.fields[col];
-    if (cell.kind !== GridCellKind.Text || cell.readonly || !fd) return undefined;
+    if (cell.kind !== GridCellKind.Text || !fd) return undefined;
+    if (isMultiCell(cell)) { const m = live.current.shape?.multi?.find((x) => x.col === col); return m ? multiEditors.get(m) as ReturnType<ProvideEditorCallback<GridCell>> : undefined; }   // its list opens on a read-only cell too (boxes off)
+    if (cell.readonly) return undefined;
     const lookup = live.current.lookups.get(fd.name);
     if (lookup) return lookup.editor as ReturnType<ProvideEditorCallback<GridCell>>;
     if (!fd.props.inputMask || !MASK_TYPES.includes(fd.props.type)) return fd.props.type === 'dateTime' && !isTimeFormat(fd.props.format) ? dateEditor(fd, live.current.shape!.locale) as ReturnType<ProvideEditorCallback<GridCell>> : undefined;   // Access: Show Date Picker, For dates
@@ -1627,8 +1885,8 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   }, []);
 
   const getRowThemeOverride = useCallback(
-    (row: number): Partial<Theme> | undefined => (buffer.pending?.rowIndex === row ? { bgCell: palette.pending, bgCellMedium: palette.pending } : undefined),
-    [palette, version],
+    (row: number): Partial<Theme> | undefined => (buffer.pending?.rowIndex === row ? { bgCell: palette.pending, bgCellMedium: palette.pending } : alt && row % 2 === 1 ? { bgCell: alt, bgCellMedium: alt } : undefined),
+    [palette, version, alt],
   );
 
   // A sorted column shows its arrow, a filtered one the funnel (the arrow over it when sorted too), in the accent colour.
@@ -1641,8 +1899,8 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     };
   }), [shape, sort, filter, widths, stored, palette]);
   // What the grid gets: the shown fields' columns, cells and selection, in its own column indexes
-  const gridColumns = useMemo(() => view.order.flatMap((i) => (columns[i] ? [columns[i]] : [])), [columns, view]);
-  const gridCell = useCallback(([c, r]: Item): GridCell => { const col = view.order[c]; return col === undefined ? LOADING : getCellContent([col, r]); }, [getCellContent, view]);
+  const gridColumns = useMemo(() => [...view.order.flatMap((i) => (columns[i] ? [columns[i]] : [])), ...(canAddField ? [{ id: ADD_ID, title: t('datasheet.clickToAdd'), width: 150, themeOverride: { textHeader: palette.theme.textLight, headerFontStyle: palette.theme.headerFontStyle ?? '600 12px' } } as GridColumn] : [])], [columns, view, canAddField, t, palette]);
+  const gridCell = useCallback(([c, r]: Item): GridCell => { const col = view.order[c]; return col === undefined ? (canAddField && c === view.order.length ? ADD_CELL : LOADING) : getCellContent([col, r]); }, [getCellContent, view, canAddField]);
   const gridSelection = useMemo(() => mapSelection(selection, (c) => view.order.indexOf(c)), [selection, view]);
 
   // The pending row's selector shows a pencil (drawn over the canvas, where Glide draws the row number).
@@ -1656,21 +1914,39 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
 
   if (unsupported) return <div className="doc-empty muted" role="alert" data-testid="datasheet-unsupported">{t('datasheet.unsupported')}</div>;
   if (!shape) return <div className="datasheet" aria-busy />;
+  if (fbf) {   // Filter By Form in place: the sheet blank, its tabs under it, no record bar
+    const host = filterHost();
+    return (
+      <div className="datasheet">
+        <FilterByFormSheet fields={shape.design.fields.filter((f) => !shape.multi?.some((m) => m.name === f.name))} ctx={host!.ctx} initial={fbf} values={host!.values} handle={fbfHandle} picks={host!.picks}
+          onClose={() => { setFbf(null); requestAnimationFrame(() => editor.current?.focus()); }}
+          onApply={(tabs) => { setFbf(null); try { void applyFilter(stateOfTabs(tabs)); } catch (e) { void showError(e); } }}
+          onSaveQuery={(tabs) => void saveQuery(host!, tabs, host!.sort)} />
+      </div>
+    );
+  }
 
   const { count, adding, more } = rows.current;
+  // the new record's row says it in the first column: the whole words when they fit its width, else the short ones (never cut: « + Nouvel e »)
+  const newHint = [t('datasheet.nav.new'), t('datasheet.nav.newHint')].find((h) => measure(h) + 44 <= ((gridColumns[0] as { width?: number } | undefined)?.width ?? 0)) ?? t('datasheet.nav.newHint');
   return (
     <div className="datasheet">
-      <div className="ds-grid" ref={wrap} role="region" aria-label={t('datasheet.grid', { name: tab.name })} aria-busy={busy} data-testid="datasheet"
+      <div className="ds-grid" ref={wrap} role="region" aria-label={t('datasheet.grid', { name: tab.name })} aria-busy={busy} data-testid="datasheet" data-record-keys
         onPointerDownCapture={() => { appendClick.current = false; resizing.current = false; }}>
         <DataEditor ref={editor} theme={theme} verticalBorder={gridlines.vertical} drawCell={look.underline || edge ? drawUnderline : undefined} minColumnWidth={20} maxColumnWidth={2112} columns={gridColumns} freezeColumns={view.frozen} rows={count + (more || adding ? 1 : 0)} headerIcons={HEADER_ICONS}
           getCellContent={gridCell} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection={cellsFor}
-          gridSelection={gridSelection} onGridSelectionChange={(s) => select(mapSelection(s, fieldOf))} onCellEdited={([c, r], v) => onCellEdited([fieldOf(c), r], v)} onFinishedEditing={() => refreshIfMissed(false)}
-          onRowAppended={ro || more ? undefined : onRowAppended} onCellClicked={(_, e) => { focusClickedGrid(wrap.current, editor.current); if (appendClick.current) e.preventDefault(); }} onCellActivated={([c, r]) => openAttachments(fieldOf(c), r)} onCellContextMenu={([c, r], e) => { if (!shortcutMenusOn()) return; e.preventDefault(); void openCellMenu(fieldOf(c), r, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} trailingRowOptions={ro || more ? undefined : { hint: t('datasheet.nav.new'), tint: true }}
-          onDelete={(s) => onDelete(mapSelection(s, fieldOf))} onPaste={onPaste} onKeyDown={onKeyDown} keybindings={{ search: false, activateCell: ' |shift+Enter' }}
+          gridSelection={gridSelection} onGridSelectionChange={(s) => { const c = s.current?.cell; if (c && isAddColumn(c[0])) return; if (focusing.current && live.current.selection.current) return; select(mapSelection(s, fieldOf)); }} onCellEdited={([c, r], v) => onCellEdited([fieldOf(c), r], v)} onFinishedEditing={() => refreshIfMissed(false)}
+          onRowAppended={ro || more ? undefined : onRowAppended} onCellClicked={([c, r], e) => { if (isAddColumn(c)) { e.preventDefault(); openAddEditor(c, r); return; } focusClickedGrid(wrap.current, editor.current); if (appendClick.current) e.preventDefault(); }} onCellActivated={([c, r]) => { if (!isAddColumn(c)) openAttachments(fieldOf(c), r); }} onCellContextMenu={([c, r], e) => { if (!shortcutMenusOn() || isAddColumn(c)) return; e.preventDefault(); void openCellMenu(fieldOf(c), r, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} trailingRowOptions={ro || more ? undefined : { hint: newHint, tint: true }}
+          onDelete={(s) => onDelete(mapSelection(s, fieldOf))} onKeyDown={onKeyDown} keybindings={{ clear: false, search: false, activateCell: ' ', copy: false, cut: false, paste: false, selectAll: false }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={rowHeight} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY
-          onColumnResize={onColumnResize} onHeaderMenuClick={(col, b) => { if (!resizing.current) void cmds.current.filterMenu(fieldOf(col), { x: b.x, y: b.y + b.height }); }}
+          onColumnResize={onColumnResize} onColumnMoved={(f, t) => void moveColumns(f, t)} onHeaderClicked={(c, e) => headerClicked(c, e.bounds, !!e.isDoubleClick)} onColumnProposeMove={(f, t) => (f < view.frozen) === (t < view.frozen)} onHeaderMenuClick={(col, b) => { if (!resizing.current) void cmds.current.filterMenu(fieldOf(col), { x: b.x, y: b.y + b.height }); }}
           onVisibleRegionChanged={(r, tx) => { idle(); if (buffer.pending) scrolled(); scrollAt.current = { x: r.x, tx }; if (totalsOn) setRegion((cur) => (cur.x === r.x && cur.tx === tx ? cur : scrollAt.current)); }}
           width="100%" height="100%" />
+        {clip.ui}
+        {addMenu && <ClickToAddMenu at={addMenu} onClose={() => setAddMenu(null)} onPick={(c) => { setAddMenu(null); void design?.clickToAdd(fieldsEnv, c); }} onPaste={() => { setAddMenu(null); void pasteAsFields(); }} />}
+        {addEdit && createPortal(<input className="ff-tab-input" ref={(el) => { if (el && document.activeElement !== el) el.focus(); }} data-testid="click-to-add-input" aria-label={t("datasheet.clickToAdd")} title={t("datasheet.clickToAddValue")} style={{ position: "fixed", left: addEdit.x, top: addEdit.y, width: addEdit.w, height: addEdit.h, zIndex: 30, boxSizing: 'border-box' }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); void commitAdd(e.currentTarget.value, addEdit.row); } else if (e.key === 'Escape') { e.preventDefault(); setAddEdit(null); backToGrid(); } }}
+          onBlur={() => setAddEdit(null)} />, document.body)}
         {(popup === 'goTo' || popup === 'select') && (
           <RibbonPopup anchor={popup === 'goTo' ? 'goTo' : 'selectMenu'} testId={`${popup}-menu`} labelKey={`ribbon.cmd.${popup === 'goTo' ? 'goTo' : 'selectMenu'}`} onClose={() => setPopup(null)}>
             {popup === 'goTo'
@@ -1692,10 +1968,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         )}
         {popup === 'font' && (
           <RibbonPopup anchor="textFont" testId="font-menu" labelKey="ribbon.cmd.textFont" onClose={() => setPopup(null)}>
-            {EMBEDDED_FONTS.map((f) => (
-              <button key={f.family} type="button" role="menuitemradio" aria-checked={f.family === skin.font} data-testid={`font-${f.family.replace(/ /g, '-')}`} style={{ fontFamily: `"${f.family}"` }}
-                onClick={() => { setPopup(null); setSkin((k) => ({ ...k, font: f.family })); }}>{f.family}</button>
-            ))}
+            <FontBox testId="font-name" label={t('ribbon.cmd.textFont')} value={skin.font ?? ''} onCommit={(f) => { setPopup(null); setSkin((k) => ({ ...k, font: f })); }} />
           </RibbonPopup>
         )}
         {(popup === 'fontColor' || popup === 'backColor') && (
@@ -1707,11 +1980,11 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         {popup === 'more' && (
           <RibbonPopup anchor="moreRecords" testId="more-records-menu" labelKey="ribbon.cmd.moreRecords" onClose={() => setPopup(null)}>
             <button type="button" role="menuitem" data-testid="more-row-height" onClick={() => { setPopup(null); void moreSize('rowHeight'); }}>{t('datasheet.more.rowHeight')}</button>
-            <button type="button" role="menuitem" data-testid="more-hide" disabled={!picked} onClick={() => { setPopup(null); hideFields(); }}>{t('datasheet.more.hide')}</button>
+            <button type="button" role="menuitem" data-testid="more-hide" disabled={!pickedAny} onClick={() => { setPopup(null); hideFields(); }}>{t('datasheet.more.hide')}</button>
             <button type="button" role="menuitem" data-testid="more-unhide" onClick={() => { setPopup(null); void unhideFields(); }}>{t('datasheet.more.unhide')}</button>
-            <button type="button" role="menuitem" data-testid="more-freeze" disabled={!picked} onClick={() => { setPopup(null); freezeFields(); }}>{t('datasheet.more.freeze')}</button>
+            <button type="button" role="menuitem" data-testid="more-freeze" disabled={!pickedAny} onClick={() => { setPopup(null); freezeFields(); }}>{t('datasheet.more.freeze')}</button>
             <button type="button" role="menuitem" data-testid="more-unfreeze" disabled={!frozen.length} onClick={() => { setPopup(null); freezeFields(false); }}>{t('datasheet.more.unfreeze')}</button>
-            <button type="button" role="menuitem" data-testid="more-column-width" disabled={!picked} onClick={() => { setPopup(null); void moreSize('columnWidth'); }}>{t('datasheet.more.columnWidth')}</button>
+            <button type="button" role="menuitem" data-testid="more-column-width" disabled={!pickedAny} onClick={() => { setPopup(null); void moreSize('columnWidth'); }}>{t('datasheet.more.columnWidth')}</button>
           </RibbonPopup>
         )}
         {popup === 'moreFields' && design && (
@@ -1752,6 +2025,15 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         {attDlg && (
           <AttachmentsDialog target={attDlg} readOnly={ro || notUpdatable} onClose={(changed) => { setAttDlg(null); if (changed) reloadRows(true); }} />
         )}
+        {multiList !== null && shape && design && (
+          <design.EditListDialog {...multiList} locale={shape.locale} readOnly={ro}
+            onClose={(saved) => {
+              setMultiList(null);
+              if (!saved) return;
+              dispatch({ type: 'tableSaved', name: multiList.table });
+              bumpRestructure();   // the list and the default of the values are read again
+            }} />
+        )}
         {listEdit !== null && shape && design && (
           // Saved: the structure changed, so the datasheet reads design, rows and lists again (tableSaved).
           <design.EditListDialog {...listTarget(listEdit)} locale={shape.locale} readOnly={ro}
@@ -1768,7 +2050,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
         <div className="ds-totals" style={{ height: rowHeight }} role="group" aria-label={t('datasheet.totals.label')} data-testid="datasheet-totals">
           {totalsLayout(gridColumns.map((c) => ('width' in c ? c.width : look.columnPx)), view.frozen, region.x, region.tx, 44).map((b, c) => {
             const fd = shape.design.fields[view.order[c] ?? -1];
-            if (!b || !fd) return null;
+            if (!b || !fd || shape.multi?.some((m) => m.name === fd.name)) return null;   // no total of a column that is no field of the table
             const fn = totalFns[fd.name];
             return (
               <label key={fd.name} className={`ds-total${c < view.frozen ? ' ds-total-frozen' : ''}`} style={{ left: b.left, width: b.width }}>
@@ -1792,15 +2074,15 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       )}
       <NavigationBar current={rowOf(selection)} count={count} more={more} canAdd={!ro} note={notUpdatable ? t('query.readOnly') : undefined}
         onGo={(row) => void navGo(row)}
-        filter={!filter.items.length ? 'none' : filter.active ? 'on' : 'off'} onToggleFilter={toggleFilter}
+        filter={!filter.items.length && !filter.applied ? 'none' : filter.active ? 'on' : 'off'} onToggleFilter={toggleFilter}
         onNew={() => void newRecord()} />
       {finding > 0 && <FindDialog key={finding} find={(o) => cmds.current.findInSheet(o)} initialTab={findTab}
         replace={{ one: (o, w) => cmds.current.replaceOne(o, w), all: (o, w) => cmds.current.replaceAll(o, w) }}
         close={() => { setFinding((k) => -k); requestAnimationFrame(() => { if (!cellEditorOpen()) editor.current?.focus(); }); }} />}
-      {cellMenu && <CellMenu menu={cellMenu} onClose={() => setCellMenu(null)} />}
+      {cellMenu && <CellMenu menu={cellMenu} onClose={() => { setCellMenu(null); backToGrid(); }} />}
       {menu && (
-        <FilterMenu menu={menu} hasFilter={menu.kind === 'field' ? filter.items.some((x) => x.field === menu.field.name) : filter.items.length > 0}
-          onPick={pickSelection} onClear={clearFilter}
+        <FilterMenu menu={menu} hasFilter={menu.kind === 'field' ? filter.items.some((x) => x.field === menu.field.name) : filter.items.length > 0 || !!filter.applied}
+          onPick={pickSelection} onClear={clearFilter} onCommand={(c) => { setMenu(null); void filterForms(c); }}
           onClose={(escaped) => { setMenu(null); if (escaped) editor.current?.focus(); }}
           onSort={(dir) => { setMenu(null); if (menu.kind === 'field') void sortBy(dir, colOf(menu.field)); }}
           onClearField={() => { setMenu(null); if (menu.kind === 'field') void setCriteria(menu.field.name, ''); }}

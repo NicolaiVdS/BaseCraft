@@ -35,3 +35,6 @@
 .macro-catalog li { padding: 2px var(--bc-space-2); border-radius: var(--bc-radius); cursor: default; user-select: none; }
 .macro-catalog li:hover, .macro-catalog li:focus-visible { background: var(--bc-surface-2); outline: none; }
 .macro-catalog li:focus-visible { box-shadow: inset 0 0 0 1px var(--bc-accent); }
+
+/* DisplayHourglassPointer: the wait cursor everywhere until the macro ends or turns it off */
+.bc-hourglass, .bc-hourglass * { cursor: wait !important; }

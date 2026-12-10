@@ -34,7 +34,7 @@ export function SingleFormView({ doc: design, x, root, messages, filter, onGo, o
   const nav = bound && effectiveProp(doc.props, 'NavigationButtons', 'form') !== false;
   const { snap } = x;
   return (
-    <div className={selectors ? "frun frun-sel" : "frun"} ref={root} data-testid="form-run">
+    <div className={selectors ? "frun frun-sel" : "frun"} ref={root} data-testid="form-run" data-record-keys>
       {header && <div className="frun-fixed"><FormSection doc={doc} section={header} x={x} width={width} /></div>}
       <div className="frun-body" ref={body} style={scrollStyle(design, overflow)} data-testid="form-body">
         {detail && (
@@ -59,7 +59,7 @@ export function SingleFormView({ doc: design, x, root, messages, filter, onGo, o
       )}
       {nav && (
         <NavigationBar current={snap.status === 'ready' ? snap.index : null} count={snap.total} canAdd={snap.canAdd}
-          filter={filter} onGo={onGo} onNew={onNew} onToggleFilter={onToggleFilter} note={readOnlyNote(x)} busy={snap.busy} />
+          filter={filter} onGo={onGo} onNew={onNew} onToggleFilter={onToggleFilter} note={readOnlyNote(x)} busy={snap.busy} caption={String(effectiveProp(doc.props, 'NavigationCaption', 'form') ?? '')} />
       )}
     </div>
   );

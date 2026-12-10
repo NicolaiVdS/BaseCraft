@@ -121,6 +121,9 @@ test('import converts the VBA: report counts, the buttons of the converted code-
     await expect(ctl('Actif')).toBeHidden();
     await page.getByTestId('doc-tab-close-form-FDetail').click();
     await page.getByTestId('doc-tab-close-form-FClients').click();
+    // the filter by selection changed the form's view: closing asks, as Access does (since e205c377), and No leaves the stored form as imported
+    await expect(page.getByTestId('modal')).toContainText('FClients');
+    await page.getByTestId('modal-btn-no').click();
 
     // a standard module: its TODO line is in the editor
     await page.getByTestId('nav-item-module-ModVentes').dblclick();

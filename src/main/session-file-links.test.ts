@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { createBaseFile } from './db/file-format';
 import type { RiskProbe } from './db/location-risk';
 import { linkRows } from './links/store';
+import { createTable } from './db/schema';
+import { f, t } from '../shared/test-fixtures';
 import { ReadOnlyError, Session } from './session';
 import { MAX_EXCEL_BYTES } from '../shared/exchange';
 import { defaultSpec, type ImportField, type ImportSpec } from '../shared/import-text';
@@ -48,6 +50,13 @@ describe('linked text files', () => {
     await expect(s.update('Prix', 1, { nom: 'X' })).rejects.toThrow(ReadOnlyError);
     await expect(s.delete('Prix', [1])).rejects.toThrow(ReadOnlyError);
     expect(fs.readFileSync(p, 'utf8')).toBe('id;nom\r\n1;Café\r\n2;Thé'); // never written
+  });
+  it('a domain function reads a linked text file, as a query does', async () => {
+    const p = put('Prix.csv', ['id;nom', '1;Café', '2;Thé'].join(String.fromCharCode(13, 10)));
+    expect(s.linkTextFile(p, spec(), 'Prix', ['id', 'nom'])).toEqual({ ok: true });
+    expect((await s.domain({ fn: 'DLookup', expr: 'nom', domain: 'Prix', criteria: 'id=2' })).value).toEqual({ t: 'str', v: 'Thé' });
+    expect((await s.domain({ fn: 'DCount', expr: '*', domain: '[Prix]', criteria: null })).value).toEqual({ t: 'num', v: 2 });
+    expect((await s.domain({ fn: 'DSum', expr: 'id', domain: 'Prix', criteria: null })).value).toMatchObject({ t: 'num', v: 3 });
   });
   it('auto encoding is resolved and stored', () => {
     const p = put('l.csv', Buffer.from('id;nom\r\n1;Th\xe9', 'latin1'));
@@ -134,5 +143,19 @@ describe('host', () => {
     expect(out[1]).toMatchObject({ ok: true, value: 7 });
     await d({ id: 3, method: 'close', args: [] } as never);
     expect(calls).toEqual(['open', 'f', 'ping', 'close']);
+  });
+});
+
+describe('an UPDATE through a join with a linked file as the child', () => {
+  it('adds up every row of the child, as over local tables', async () => {
+    const db = (s as unknown as { conn(): import('node:sqlite').DatabaseSync }).conn();
+    createTable(db, t('Customers', [f('ID', 'number', { numberSize: 'longInteger', primaryKey: true }), f('Total', 'number', { numberSize: 'double' })]));
+    db.exec('INSERT INTO Customers VALUES (1,0),(2,0),(3,0)');
+    const o = [fld('cid', 'longInteger'), fld('amount', 'longInteger')];
+    expect(s.linkTextFile(put('Orders.csv', ['cid;amount', '1;120', '1;30', '2;80', '1;5'].join(String.fromCharCode(13, 10))), spec({ fields: o }), 'Orders', ['cid', 'amount'])).toEqual({ ok: true });
+    s.setContentEnabled(s.activeContent().fingerprint, true);
+    const r = await s.runAction({ kind: 'sql', sql: 'UPDATE Customers INNER JOIN Orders ON Customers.ID = Orders.cid SET Customers.Total = Nz(Customers.Total,0) + Nz(Orders.amount,0)' }, {}, { skipFailures: false, replaceTable: false });
+    expect(r).toEqual({ ok: true, count: 4 });
+    expect(db.prepare('SELECT Total FROM Customers ORDER BY ID').all().map((x) => Object.values(x)[0])).toEqual([155, 80, 0]);
   });
 });

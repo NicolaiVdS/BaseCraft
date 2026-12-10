@@ -1,11 +1,11 @@
 // Import de fichiers texte : types partagés (API), validation d'une spécification, noms de champs et de tables.
 // Module pur : utilisé par le processus principal (analyse, import) et par le rendu (assistant).
-import { defaultProps, foldName, isReservedName, isValidObjectName, sameName, type DesignError, type FieldProps } from './field-types';
+import { defaultProps, foldName, MAX_TABLE_FIELDS, isReservedName, isValidObjectName, sameName, type DesignError, type FieldProps } from './field-types';
 import { parseDecimal, type LocaleInfo } from './locale-format';
 
 export const IMPORT_TYPES = ['shortText', 'longText', 'longInteger', 'double', 'currency', 'dateTime', 'yesNo'] as const;
 export type ImportFieldType = (typeof IMPORT_TYPES)[number];
-export const ENCODINGS = ['auto', 'utf-8', 'windows-1252', 'utf-16le'] as const;
+export const ENCODINGS = ['auto', 'utf-8', 'windows-1252', 'utf-16le', 'utf-16be'] as const;
 export type ImportEncoding = (typeof ENCODINGS)[number];
 export type ResolvedEncoding = Exclude<ImportEncoding, 'auto'>;
 const INDEXED = ['no', 'yesDuplicates', 'yesNoDuplicates'] as const;
@@ -46,17 +46,26 @@ export interface TextPreview {
   header: string[] | null;
   rows: string[][]; // premiers enregistrements (hors en-tête)
   columns: number;
+  bytes: number; // the file's size: a link has a smaller limit than an import, said at the first step
   assumedDecimal: boolean; // every sampled number was ambiguous (« 1,250 ») : the region's decimal symbol was assumed
 }
 /** `label`: the table being copied (C7 R8); `finishing`: the run past its last row, Stop no longer offered. */
 export interface ImportProgress { done: number; total: number; label?: string; finishing?: boolean; backupPath?: string /* C7: the migration's first event */ }
 export type ImportResult =
-  | { ok: true; table: string; imported: number; errors: number; errorTable?: string }
+  // read: rows read (header excluded); imported: rows written; refused: rows not written; changed: values left empty (could not be
+  // converted) or cut (longer than the field); errors: lines of the errors table, which `errorTable` names.
+  | { ok: true; table: string; imported: number; errors: number; read: number; refused: number; changed: number; errorTable?: string }
   | { ok: false; reason: 'nameExists' }
   | { ok: false; reason: 'danglingKey'; table: string } // `table` has a FOREIGN KEY to a dropped table of that name
   | { ok: false; reason: 'design'; errors: DesignError[] };
 
-const MAX_FIELDS = 255;
+/** A text import, a text link and a stored import specification hold as many fields as a table (bc:tooManyFileColumns|limit|count: the count includes the key the import adds). */
+export const MAX_IMPORT_FIELDS = MAX_TABLE_FIELDS;
+const MAX_FIELDS = MAX_IMPORT_FIELDS;
+/** Refuses a width past the limit, with a message of ours (the file or the plan, before anything is built). */
+export function checkFieldCount(count: number): void {
+  if (count > MAX_IMPORT_FIELDS) throw new Error(`bc:tooManyFileColumns|${MAX_IMPORT_FIELDS}|${count}`);
+}
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const oneChar = (v: unknown): v is string => typeof v === 'string' && [...v].length === 1 && !/[\r\n]/.test(v);
 
@@ -184,6 +193,19 @@ export function normalizeValue(raw: string, kind: 'number' | 'dateTime' | 'text'
   return s.slice(0, sp) + ' ' + fix(s.slice(sp).trim());
 }
 
+/** A number written with an exponent (1E+300, 2.5E-07) as plain digits: a text import reads numbers without exponents, and a
+ *  value it could not read would be left empty. */
+export function plainNumber(v: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(v);
+  if (!m) return v;
+  const [, sign, int, frac = '', exp] = m;
+  const digits = int! + frac;
+  const point = int!.length + Number(exp);
+  if (Math.abs(point) > 400) return v; // beyond a double: left as it is, the import says it cannot be stored
+  const body = point <= 0 ? `0.${'0'.repeat(-point)}${digits}` : point >= digits.length ? digits + '0'.repeat(point - digits.length) : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return sign + body;
+}
+
 export function importFieldProps(f: ImportField): FieldProps {
   const base = (t: Parameters<typeof defaultProps>[0]) => ({ ...defaultProps(t), indexed: f.indexed });
   switch (f.type) {
@@ -239,11 +261,14 @@ export function suffixedName(base: string, suffix: string, taken: readonly strin
 export function fieldNames(header: readonly string[] | null, columns: number, prefix: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>(); // folded names: a sheet may be 16,384 columns wide, a scan of `out` for each would be quadratic
+  const next = new Map<string, number>(); // per base name, the number to try next: a header of one repeated name stays linear
   for (let i = 0; i < columns; i++) {
     const fallback = prefix + (i + 1);
     const base = header ? sanitizeName(header[i] ?? '', fallback) : fallback;
     let name = base;
-    for (let k = 1; seen.has(foldName(name)); k++) name = cut(base, 64 - String(k).length) + k;
+    let k = next.get(foldName(base)) ?? 1;
+    for (; seen.has(foldName(name)); k++) name = cut(base, 64 - String(k).length) + k;
+    next.set(foldName(base), k);
     seen.add(foldName(name));
     out.push(name);
   }

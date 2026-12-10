@@ -37,5 +37,5 @@ export function refineUnknownFunction(e: ExprSyntaxError, text: string): ExprSyn
 /** R6 for the places that keep an error as a code string: `pythonNotAllowed:<name>` (read by the renderer's exprErrorText). */
 export function refinedCode(e: ExprSyntaxError, text: string): ExprErrorCode {
   const r = refineUnknownFunction(e, text);
-  return (r.code === 'pythonNotAllowed' ? `pythonNotAllowed:${r.fn}` : r.code) as ExprErrorCode;
+  return (r.code === 'pythonNotAllowed' ? `pythonNotAllowed:${r.fn}` : r.code === 'unknownFunction' ? `unknownFunction:${r.fn ?? text.slice(r.span.start, r.span.end)}` : r.code) as ExprErrorCode;
 }

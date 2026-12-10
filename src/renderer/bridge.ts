@@ -1,18 +1,9 @@
 import type { BasecraftApi } from '../shared/api';
 import { noting } from './renumbered';
-import { track } from './shell/running';
+import { invalidateDomain, mayWrite } from './expr/domain-cache';
+import { userGesture } from './script-tx';
 
 const raw = typeof window === 'undefined' ? (undefined as unknown as BasecraftApi) : (window as unknown as { basecraft: BasecraftApi }).basecraft;   // undefined hors navigateur (tests purs)
-
-/** The group with these methods tracked (running.ts): a call that lasts shows « Exécution… » with Stop. */
-function tracked<G extends object>(g: G | undefined, names: (keyof G & string)[]): G | undefined {
-  if (!g) return g;
-  const out = { ...g } as Record<string, unknown>;
-  for (const n of names) {
-    if (typeof g[n] === 'function') out[n] = (...a: unknown[]) => track((g[n] as (...a: unknown[]) => Promise<unknown>)(...a));
-  }
-  return out as G;
-}
 
 let askPassword: ((path: string, wrong: boolean) => Promise<string | null>) | null = null;
 /** App registers it (modal.prompt, secret). Resolves the typed password, or null on Cancel. */
@@ -83,11 +74,11 @@ async function labelled(e: unknown, msg: string, key: string, info: BasecraftApi
  *  in, retry once. Cancel rethrows the original error (a login's: with the server's label). (A subscription such as onProgress returns no promise: passed through.) */
 function withPassword<G extends object>(g: G): G {
   const links = (g as unknown as BasecraftApi).links;
-  const wrap = (fn: (...a: unknown[]) => unknown) => (...a: unknown[]) => {
+  const wrap = (fn: (...a: unknown[]) => unknown, writes = false) => (...a: unknown[]) => {
     const call = ++sent;
-    const r = fn(...a);
+    const r = writes ? userGesture(async () => fn(...a)) : fn(...a);
     if (!(r instanceof Promise)) return r;
-    return r.catch(async (e: unknown) => {
+    return (writes ? r.then((v) => { invalidateDomain(); return v; }, (e: unknown) => { invalidateDomain(); throw e; }) : r).catch(async (e: unknown) => {
       const msg = e instanceof Error ? e.message : String(e);
       if (/bc:linkUnavailable\|contentDisabled\|/.test(msg)) contentBlocked(); // a linked file on another computer, refused: the bar returns, whatever the view does with the error
       const path = NEEDS_PASSWORD.exec(msg)?.[1];
@@ -103,17 +94,11 @@ function withPassword<G extends object>(g: G): G {
   for (const [k, v] of Object.entries(g)) {
     if (typeof v === 'function') out[k] = wrap(v as never);
     else if (v && typeof v === 'object') {
-      out[k] = Object.fromEntries(Object.entries(v).map(([n, f]) => [n, typeof f === 'function' && !(k === 'links' && UNWRAPPED.has(n)) ? wrap(f as never) : f]));
+      out[k] = Object.fromEntries(Object.entries(v).map(([n, f]) => [n, typeof f === 'function' && !(k === 'links' && UNWRAPPED.has(n)) ? wrap(f as never, mayWrite(k, n)) : f]));
     } else out[k] = v;
   }
   return out as G;
 }
 
-/** The renderer's only way out: the preload bridge. Query reads, datasheet pages and action queries can be stopped. */
-const tracking = (): BasecraftApi => ({
-  ...raw,
-  sources: tracked(raw.sources, ['describe', 'page'])!,
-  queries: tracked(raw.queries, ['actionCount', 'runAction'])!,
-  rows: tracked(raw.rows, ['page', 'count'])!,
-});
-export const api: BasecraftApi = raw && withPassword((() => { const t = tracking(); return { ...t, ...noting(t) }; })());
+/** The renderer's only way out: the preload bridge. */
+export const api: BasecraftApi = raw && withPassword({ ...raw, ...noting(raw) });

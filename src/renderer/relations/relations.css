@@ -29,6 +29,7 @@
   white-space: nowrap; user-select: none; touch-action: none;
 }
 .rel-field:hover { background: var(--hover); }
+.rel-canvas.is-drop { outline: 2px solid var(--bc-accent); outline-offset: -2px; }   /* an object of the Navigation Pane is held above it */
 .rel-canvas:not(.is-readonly) .rel-field { cursor: copy; }
 .rel-key { flex: none; color: var(--bc-warning); }
 .rel-key-gap { flex: none; width: 14px; }

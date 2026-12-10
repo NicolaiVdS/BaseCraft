@@ -89,7 +89,28 @@ it('saved exports are stored in the base, validated, and deleted', () => {
 it('failure leaves no temp file and the old file intact', async () => {
   createTable(db, t('V', [f('A', 'shortText')]));
   fs.writeFileSync(out(), 'old');
-  fs.mkdirSync(`${out()}.bc-tmp`);
-  await expect(session.exportMarkup({ ref: { kind: 'table', name: 'V' } }, 'xml', 'V', out(), words)).rejects.toThrow('bc:writeFailed');
-  expect(fs.readFileSync(out(), 'utf8')).toBe('old');
+  fs.mkdirSync(`${out()}.bc-tmp`); // a folder with the old temporary name does not stand in the way
+  await expect(session.exportMarkup({ ref: { kind: 'table', name: 'V' } }, 'xml', 'V', out(), words)).resolves.toMatchObject({ ok: true });
+  expect(fs.statSync(`${out()}.bc-tmp`).isDirectory()).toBe(true);
+  await expect(session.exportMarkup({ ref: { kind: 'table', name: 'Nope' } }, 'xml', 'V', out(), words)).rejects.toThrow('bc:notFound');
+});
+
+it('an empty table exports its fields in an embedded schema and reads back as an empty table', async () => {
+  createTable(db, t('Vide', [f('Nom', 'shortText'), f('Mon N', 'number'), f('Quand', 'dateTime')]));
+  expect(await session.exportMarkup({ ref: { kind: 'table', name: 'Vide' } }, 'xml', 'Vide', out(), words)).toMatchObject({ ok: true, rows: 0 });
+  const { readSheet } = await import('./excel-read');
+  const r = await readSheet(out(), null);
+  expect(r.sheet).toBe('Vide');
+  expect(r.records.map((x) => [...x])).toEqual([['Nom', 'Mon N', 'Quand']]); // the header, no row
+});
+
+it('XML: the control characters it cannot hold are counted and told, a carriage return is kept as &#13;', async () => {
+  createTable(db, t('Ctl', [f('Texte', 'longText')]));
+  db.prepare('INSERT INTO "Ctl" ("Texte") VALUES (?)').run('a\u0001b\r\nc\u0000');
+  const out = path.join(dir, 'ctl.xml');
+  const r = await session.exportMarkup({ ref: { kind: 'table', name: 'Ctl' } }, 'xml', 'Ctl', out, { yes: 'Oui', no: 'Non' });
+  expect(r).toMatchObject({ ok: true, warnings: { removed: 2 } });
+  expect(fs.readFileSync(out, 'utf8')).toContain('<Texte>ab&#13;\nc</Texte>');
+  const h = await session.exportMarkup({ ref: { kind: 'table', name: 'Ctl' } }, 'html', 'Ctl', path.join(dir, 'ctl.html'), { yes: 'Oui', no: 'Non' });
+  expect(h).toMatchObject({ ok: true }); expect((h as { warnings: { removed?: number } }).warnings.removed).toBeUndefined();
 });

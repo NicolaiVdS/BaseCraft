@@ -75,7 +75,7 @@ describe('importServerTables', () => {
     expect(info.tables.map((x) => x.name)).toEqual(['Clients1', 'Pays']); // never a name the front-end uses
     const ticks: ImportProgress[] = [];
     const r = await s.importServerTables('postgresql', P, ['Clients1'], async (p) => { ticks.push(p); });
-    expect(r).toEqual({ ok: true, tables: [{ name: 'Clients1', remote: 'Clients', rows: 3, skipped: ['photo'] }] });
+    expect(r).toEqual({ ok: true, tables: [{ name: 'Clients1', remote: 'Clients', rows: 3, read: 3, refused: 0, changed: 0, errors: 0, skipped: ['photo'] }] });
     expect(await local('Clients1')).toEqual([[1, 'Ana', '12.5000'], [2, null, null], [7, 'Zoé', '-0.0001']]);
     expect(s.tableDesign('Clients1').fields.map((x) => [x.name, x.props.type, x.props.primaryKey])).toEqual([['N°', 'autoNumber', true], ['Nom', 'shortText', false], ['Solde', 'number', false]]);
     expect(s.listTables().find((x) => x.name === 'Clients1')!.link).toBeUndefined(); // a local table, not a link

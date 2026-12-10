@@ -58,9 +58,9 @@ describe('form.create (auto)', () => {
   });
   it('refuses a SQL source that does not bind, with the error text', async () => {
     const { r } = await run([{ op: 'form.create', name: 'F', recordSource: { kind: 'sql', sql: 'SELECT * FROM Nope' }, layout: 'auto' }]);
-    expect(message(r)).toMatch(/^notFound\|unknownSource\|Nope/);
+    expect(message(r)).toMatch(/Nope/);
     const bad = (await run([{ op: 'form.create', name: 'F', recordSource: { kind: 'sql', sql: 'SELECT FROM' }, layout: 'auto' }])).r;
-    expect(message(bad)).toMatch(/^invalidQuery\|/);
+    expect(message(bad)).toMatch(/^This query is not valid/);
   });
   it('refuses a form whose name is already used by another form, file unchanged after the refusal', async () => {
     const { p, r } = await run([clients,
@@ -81,7 +81,7 @@ describe('form.create (auto)', () => {
     expect(message((await run([{ op: 'form.create', name: 'F', layout: 'auto' }])).r)).toMatch(/"recordSource" is required/);
     expect(message((await run([{ op: 'form.create', name: 'F', layout: 'auto', recordSource: 'Clients' }])).r)).toMatch(/"recordSource" must be/);
     expect(message((await run([clients, { op: 'form.create', name: 'F', layout: 'auto', recordSource: src, doc: docOf([]) }])).r)).toMatch(/"doc" is only allowed/);
-    expect(message((await run([{ op: 'form.create', name: 'F', layout: 'x' }])).r)).toMatch(/"layout" must be/);
+    expect(message((await run([{ op: 'form.create', name: 'F', layout: 'x' }])).r)).toMatch(/"layout" is "x"; it must be one of: auto, doc/);
   });
 });
 
@@ -98,7 +98,7 @@ describe('report.create (auto)', () => {
     expect(text('REn')).not.toContain(' sur ');
   });
   it('refuses a lang other than fr or en, and a missing table', async () => {
-    expect(message((await run([clients, { op: 'report.create', name: 'R', recordSource: src, layout: 'auto', lang: 'de' }])).r)).toMatch(/"lang" must be/);
+    expect(message((await run([clients, { op: 'report.create', name: 'R', recordSource: src, layout: 'auto', lang: 'de' }])).r)).toMatch(/"lang" is "de"; it must be one of: fr, en/);
     expect(message((await run([{ op: 'report.create', name: 'R', recordSource: { kind: 'table', name: 'Nope' }, layout: 'auto' }])).r)).toBe('record source not found: Nope');
   });
   it('refuses a report name already used', async () => {
@@ -134,15 +134,15 @@ describe('explicit documents', () => {
   it('refuses a wrong formatVersion and an unknown section kind with the validator paths, file unchanged', async () => {
     const p = tmp(); newBase(p, '0.3.1'); const before = fs.readFileSync(p);
     const bad = { ...(docOf([]) as object), formatVersion: '2.0' };
-    expect(await applyScript(p, [{ op: 'form.create', name: 'F', layout: 'doc', doc: bad }], CANON)).toMatchObject({ ok: false, message: 'design: formatVersion' });
+    expect(await applyScript(p, [{ op: 'form.create', name: 'F', layout: 'doc', doc: bad }], CANON)).toMatchObject({ ok: false, message: 'the design document is not valid: formatVersion' });
     const kind = { ...(docOf([]) as DesignDoc), sections: [section('nope' as never)] };
-    expect(await applyScript(p, [{ op: 'report.create', name: 'R', layout: 'doc', doc: kind }], CANON)).toMatchObject({ ok: false, message: 'design: sections[0].kind' });
-    expect(message((await run([{ op: 'form.create', name: 'F', layout: 'doc', doc: { ...bad, formatVersion: '1.0', props: 1, sections: 3 } }])).r)).toBe('design: props; design: sections');
+    expect(await applyScript(p, [{ op: 'report.create', name: 'R', layout: 'doc', doc: kind }], CANON)).toMatchObject({ ok: false, message: 'the design document is not valid: sections[0].kind' });
+    expect(message((await run([{ op: 'form.create', name: 'F', layout: 'doc', doc: { ...bad, formatVersion: '1.0', props: 1, sections: 3 } }])).r)).toBe('the design document is not valid: props, sections');
     expect(fs.readFileSync(p).equals(before)).toBe(true);
   });
   it('refuses a document whose sections do not fit the object kind', async () => {
-    expect(message((await run([clients, { op: 'form.create', name: 'F', layout: 'doc', doc: docOf([], src, 'pageHeader') }])).r)).toBe('design: sections[0].kind (pageHeader is not a form section)');
-    expect(message((await run([clients, { op: 'report.create', name: 'R', layout: 'doc', doc: docOf([], src, 'formHeader') }])).r)).toBe('design: sections[0].kind (formHeader is not a report section)');
+    expect(message((await run([clients, { op: 'form.create', name: 'F', layout: 'doc', doc: docOf([], src, 'pageHeader') }])).r)).toBe('doc.sections[0].kind: a pageHeader section does not exist in a form');
+    expect(message((await run([clients, { op: 'report.create', name: 'R', layout: 'doc', doc: docOf([], src, 'formHeader') }])).r)).toBe('doc.sections[0].kind: a formHeader section does not exist in a report');
   });
   it('refuses the doc and recordSource shapes', async () => {
     expect(message((await run([clients, { op: 'form.create', name: 'F', layout: 'doc', recordSource: src, doc: docOf([]) }])).r)).toBe('"recordSource" goes inside "doc" when layout is "doc"');
@@ -216,7 +216,7 @@ describe('chart controls and the charts command', () => {
     const { r, p } = await run([commandes, { op: 'form.create', name: 'F', layout: 'doc', doc: docOf([chart({ ChartType: 'scatter', ChartAxis: ['client'], ChartValues: [{ field: 'Montant', agg: 'none' }] }, 'nuage')], null) }]);
     expect(message(r)).toBe('');
     expect((await list(p)).json).toEqual([{ object: { kind: 'form', name: 'F' }, control: 'nuage', type: 'scatter', source: { kind: 'table', name: 'Commandes' } }]);
-    expect(await f({ ChartType: 'treemap' })).toMatch(/^control g1: ChartType "treemap"/);
+    expect(await f({ ChartType: 'treemap' })).toMatch(/^control g1: "ChartType" is "treemap"/);
     expect(await f({ DoughnutHoleSize: 5 })).toMatch(/^control g1: .*DoughnutHoleSize/);
     expect(await f({ BubbleMaxSize: 500 })).toMatch(/^control g1: .*BubbleMaxSize/);
     expect(await f({ ChartType: 'doughnut', DoughnutHoleSize: 60 })).toBe('');
@@ -267,15 +267,15 @@ describe('chart controls and the charts command', () => {
     expect(await f({ ChartSource: null })).toMatch(/^control g1: .*ChartSource/);
     expect(await f({ ChartValues: [{ field: 'Montant', agg: null }] })).toMatch(/^control g1: .*agg/);
     const v = { ChartValues: [{ field: 'Montant', agg: 'sum' }] };
-    expect(await f({ ...v, ChartSeries: 'x' })).toMatch(/^control g1: .*ChartSeries must be an array/);
+    expect(await f({ ...v, ChartSeries: 'x' })).toMatch(/^control g1: "ChartSeries" must be an array/);
     expect(await f({ ...v, ChartSeries: Array(17).fill({ field: 'Montant' }) })).toMatch(/^control g1: .*at most 16/);
     expect(await f({ ...v, ChartSeries: [{ field: 'Nope' }] })).toMatch(/^control g1: ChartSeries\[0\]/);
-    expect(await f({ ...v, ChartSeries: [{ field: 'Montant', type: 'pie' }] })).toMatch(/^control g1: .*type "pie"/);
+    expect(await f({ ...v, ChartSeries: [{ field: 'Montant', type: 'pie' }] })).toMatch(/^control g1: "ChartSeries\[0\]\.type" is "pie"/);
     expect(await f({ ...v, ChartSeries: [{ field: 'Montant', secondary: 'yes' }] })).toMatch(/^control g1: .*secondary/);
     expect(await f({ ...v, ChartSeries: [{ field: 'Montant', color: 'red' }] })).toMatch(/^control g1: .*color/);
     expect(await f({ ...v, ChartSeries: [{ field: 'Montant', type: 'line', secondary: true, color: '#ff0000' }] })).not.toMatch(/ChartSeries/);
     for (const bad of [{ dataLabels: 'yes' }, { borderColor: 'red' }, { trendline: 'cubic' }, { trendlineName: 3 }, { lineWidth: 11 }, { lineWidth: 'x' }, { dash: 'wavy' }, { marker: 1 }, { gap: 'jump' }]) {
-      expect(await f({ ...v, ChartSeries: [{ field: 'Montant', ...bad }] }), JSON.stringify(bad)).toMatch(/^control g1: ChartSeries\[0\] /);
+      expect(await f({ ...v, ChartSeries: [{ field: 'Montant', ...bad }] }), JSON.stringify(bad)).toMatch(/^control g1: "ChartSeries\[0\]/);
     }
     const good = { dataLabels: true, borderColor: 'theme:accent2', trendline: 'power', trendlineName: 'T', lineWidth: 2.5, dash: 'dotted', marker: false, gap: 'zero' };
     expect(await f({ ...v, ChartSeries: [{ field: 'Montant', ...good }] })).not.toMatch(/ChartSeries/);

@@ -4,16 +4,18 @@ import { app, BrowserWindow, dialog } from 'electron';
 import { join } from 'node:path';
 import { FILE_EXTENSION } from './db/file-format';
 import { OPEN_EXTENSIONS } from './open-formats';
+import { attachmentName } from '../shared/attachments';
 import { RUNTIME_EXTENSION } from '../shared/product';
 import type { ExportFormat } from '../shared/exchange';
 
 const filters = [{ name: 'BaseCraft', extensions: [FILE_EXTENSION.slice(1), RUNTIME_EXTENSION.slice(1)] }];   // Open: both; Save: pickSavePath's `ext`
 export const e2e = () => process.env.BASECRAFT_E2E === '1' && !app.isPackaged;
 
-/** `dir`: the folder the dialog starts in (the default folder or Documents: settings.ts dialogDir). */
+/** `dir`: the folder the dialog starts in (the default folder or Documents: settings.ts dialogDir). `defaultName` only proposes a file name: an object's
+ *  or a language file's name that holds folders is cut to its last part (as an attachment's name is), so it never moves the dialog to another folder. */
 export async function pickSavePath(defaultName: string, dir: string, ext = FILE_EXTENSION): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_SAVE_PATH ?? null;
-  const opts = { defaultPath: join(dir, defaultName), filters: [{ name: 'BaseCraft', extensions: [ext.slice(1)] }] };
+  const opts = { defaultPath: join(dir, attachmentName(defaultName) ?? 'Untitled'), filters: [{ name: 'BaseCraft', extensions: [ext.slice(1)] }] };
   const win = BrowserWindow.getFocusedWindow();
   const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
   if (r.canceled || !r.filePath) return null;
@@ -118,7 +120,7 @@ export async function pickThemePath(filterName: string): Promise<string | null> 
 /** Where to write an export (A6); `defaultName` is a bare name (no folder), the extension follows `format`. */
 export async function pickExportPath(defaultName: string, format: ExportFormat, filterName: string): Promise<string | null> {
   if (e2e()) return process.env.BASECRAFT_E2E_EXPORT_PATH ?? null;
-  const extensions = { text: ['csv', 'txt'], excel: ['xlsx'], xml: ['xml'], html: ['html', 'htm'] }[format];
+  const extensions = { text: ['csv', 'txt'], excel: ['xlsx'], xml: ['xml'], html: ['html', 'htm'], rtf: ['rtf'], pdf: ['pdf'], dbf: ['dbf'], merge: ['txt'] }[format];
   const base = defaultName.replace(/[\\/:*?"<>|]/g, '_');
   const opts = { defaultPath: join(app.getPath('documents'), `${base}.${extensions[0]}`), filters: [{ name: filterName, extensions }] };
   const win = BrowserWindow.getFocusedWindow();
@@ -145,6 +147,15 @@ export async function pickTextPath(defaultName: string, filterName: string): Pro
   const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
   if (r.canceled || !r.filePath) return null;
   return r.filePath.toLowerCase().endsWith('.txt') ? r.filePath : r.filePath + '.txt';
+}
+
+/** Closing while exports run: stop them (true) or keep them running (false). e2e: BASECRAFT_E2E_EXPORT_STOP=keep, else stop. */
+export async function askStopExports(count: number, t: { message: string; stop: string; keep: string }): Promise<boolean> {
+  if (e2e()) return process.env.BASECRAFT_E2E_EXPORT_STOP !== 'keep';
+  const opts = { type: 'warning' as const, message: t.message.replace('{{count}}', String(count)), buttons: [t.stop, t.keep], defaultId: 1, cancelId: 1 };
+  const win = BrowserWindow.getFocusedWindow();
+  const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  return r.response === 0;
 }
 
 /** A notice with no choice, shown until the function returned is called (« Compacter lors de la fermeture » taking long, the window

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { convertVba } from './convert'
-import { isValidPythonShape } from './emit'
+import { isValidPythonShape, stripTrailingComment } from './emit'
 import type { VbaEnv } from './symbols'
 
 const env: VbaEnv = { modules: new Map([['Utils', { python: 'Utils', kind: 'module', publics: ['Helper'] }]]) }
@@ -342,3 +342,25 @@ describe('error handling and ByRef (Task 7)', () => {
     expect(r.source).toContain('    Bump(v, 1, 2)')
   })
 })
+
+describe('stripTrailingComment', () => {
+  const old = (l: string) => l.replace(/\s+#.*$/, '').trimEnd();
+  it('gives what the regular expression gave, on random lines', () => {
+    const alphabet = ['a', ' ', ' ', '\t', '#', '#', '\r', '\n', ' ', ':', '"'];
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let n = 0; n < 20000; n++) {
+      const len = Math.floor(rnd() * 14);
+      let l = '';
+      for (let k = 0; k < len; k++) l += alphabet[Math.floor(rnd() * alphabet.length)];
+      expect(stripTrailingComment(l), JSON.stringify(l)).toBe(old(l));
+    }
+  });
+  it('reads a line of 40,000 spaces in no time', () => {
+    const t = Date.now();
+    expect(stripTrailingComment(' '.repeat(40000) + 'x')).toBe(' '.repeat(40000) + 'x');
+    expect(stripTrailingComment(' '.repeat(40000))).toBe('');
+    expect(stripTrailingComment('x' + ' #'.repeat(20000))).toBe('x');
+    expect(Date.now() - t).toBeLessThan(500);
+  });
+});
