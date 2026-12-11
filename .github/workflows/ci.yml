@@ -69,10 +69,18 @@ jobs:
           docker restart "$PG"
           for _ in $(seq 1 30); do docker exec "$PG" pg_isready -U basecraft -d basecraft_test && break; sleep 1; done
           docker exec "$PG" psql -U basecraft -d basecraft_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" -c "SHOW ssl"
+      # ODBC (the native helper, the isql reader): unixODBC and SQLite's ODBC driver, Linux only; the live ODBC tests run on them.
+      - name: ODBC driver and helper
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unixodbc unixodbc-dev libsqliteodbc
+          npm run build:odbc-helper
       - run: npm test
         env:
           BASECRAFT_PG_TEST_URL: ${{ matrix.os == 'ubuntu-latest' && 'postgres://basecraft:basecraft@localhost:5432/basecraft_test?sslmode=require' || '' }}
           BASECRAFT_MSSQL_TEST_URL: ${{ matrix.os == 'ubuntu-latest' && 'sqlserver://sa:BasecraftCi2026@localhost:1433/master?tls=require' || '' }}
+          BASECRAFT_ODBC_TEST_DRIVER: ${{ matrix.os == 'ubuntu-latest' && 'SQLite3' || '' }}
       # Access dates are read as wall-clock UTC: the reader must not depend on the machine's time zone.
       - name: Access reader in other time zones
         if: runner.os == 'Linux'
