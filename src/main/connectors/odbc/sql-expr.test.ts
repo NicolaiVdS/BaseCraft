@@ -145,6 +145,15 @@ describe('functions', () => {
     expect(() => sql('CDate([Nom])')).toThrow(refused('CDate'));
     expect(() => sql('CDate([x])', { profile: BARE })).toThrow(refused('CDate'));
   });
+  it('a call the server lacks over no column computed once by BaseCraft, sent as a value: numbers and dates only (a text would meet the locale)', () => {
+    expect(c('[n] > CLng(Date())')).toEqual({ sql: '"n" > ?', params: [{ value: 46367, type: 'int' }] });
+    expect(c('[Date] >= DateSerial(2025, 7, 1) And [Date] <= DateSerial(2026, 2, 28)')).toEqual({ sql: '("Date" >= ?) AND ("Date" <= ?)',
+      params: [{ value: '2025-07-01 00:00:00', type: 'timestamp' }, { value: '2026-02-28 00:00:00', type: 'timestamp' }] });
+    expect(() => c('[n] > CLng([x])')).toThrow(refused('CLng'));   // a column: per row, on the front-end
+    expect(() => c('[n] > CLng("12")')).toThrow(refused('CLng'));  // a text read as a number: the locale's
+    expect(() => c('[x] > Rnd()')).toThrow(refused('Rnd'));
+    expect(() => c('[n] > CLng(1E+10)')).toThrow(refused('CLng'));  // an error (overflow) stays the front-end's
+  });
   it('a date compared with a number, by its serial as Access: CDate(x) as x, a whole number as its day', () => {
     expect(c('CDate([x]) >= 44536 And CDate([x]) <= 44542')).toEqual({ sql: '("x" >= 44536) AND ("x" <= 44542)', params: [] }); // the server's index on x serves
     expect(c('44536 < CDate([n])').sql).toBe('44536 < "n"');

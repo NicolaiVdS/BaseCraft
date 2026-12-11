@@ -8,10 +8,10 @@
 // condition, a Yes/No *value* -1/0, as Access. Text compares as Access does, without case: UCASE on both sides — unless the known
 // value has no letter (the server's index stays usable; the result is the same).
 import type { SqlValue } from '../../../shared/coerce';
-import type { Expr } from '../../../shared/expr/ast';
+import type { Expr, Value } from '../../../shared/expr/ast';
 import type { FieldProps, FieldType } from '../../../shared/field-types';
 import type { SelectQuery } from '../../../shared/query/ast';
-import { fromSerial } from '../../../shared/expr/library';
+import { fromSerial, LIBRARY, numLiteral, toSerial } from '../../../shared/expr/library';
 import { encodable, upper } from './charset';
 import { has, TSI, type OdbcFn, type OdbcProfile, type Tsi } from './dialects';
 
@@ -192,6 +192,23 @@ function generator(ctx: OdbcExprCtx) {
     const n = v === undefined || v === null ? NaN : Number(v);
     return Number.isSafeInteger(n) && n >= -657434 && n < 2958466 ? p(fromSerial(n), 'timestamp') : undefined;
   };
+  /** `e` computed now by BaseCraft's own library, when it reads no column, parameter or form and nothing in it or out of it is a text (the locale
+   *  never meets it): CLng(Date()), DateSerial(2025, 7, 1). Undefined otherwise, Rnd, or an error (the front-end's, row by row, as before). */
+  const now = (e: Expr): Value | undefined => {
+    if (e.k === 'num') return numLiteral(e.v);
+    if (e.k === 'date') return { t: 'date', v: toSerial(e.v) };
+    if (e.k !== 'call' || e.name === 'Rnd' || !Object.hasOwn(LIBRARY, e.name)) return undefined;
+    const args = e.args.map(now);
+    if (!args.every((a) => a?.t === 'num' || a?.t === 'date')) return undefined;
+    try {
+      const r = LIBRARY[e.name]!(args as Value[], { field: () => { throw new Error('bc:invalidArgument'); }, now: () => ctx.now, locale: 'en-US' });
+      return r?.t === 'num' && r.d === undefined && Number.isFinite(r.v) || r?.t === 'date' ? r : undefined;
+    } catch { return undefined; }
+  };
+  const constant = (e: Expr): F | undefined => {
+    const r = now(e);
+    return r?.t === 'date' ? p(fromSerial(r.v), 'timestamp') : r?.t === 'num' ? p(r.v, Number.isInteger(r.v) && Math.abs(r.v) < 2 ** 31 ? 'int' : 'double') : undefined;
+  };
   function compare(op: string, l: Expr, r: Expr): F {
     // a date and a number: Access compares the date's serial. CDate(x) of a number is x; a date with a whole number, that day
     const [cl, cr] = [cls(l), cls(r)];
@@ -297,7 +314,8 @@ function generator(ctx: OdbcExprCtx) {
       case 'un': return cls(e.e) === 'date' ? refuse('-') : S`-${w(num(e.e, '-'))}`;
       case 'bin': return arith(e);
       case 'sub': return A`(${sub(e.q)})`;
-      case 'call': return (CALLS[e.name] ?? (() => refuse(e.name)))(e, gen);
+      case 'call':
+        try { return (CALLS[e.name] ?? (() => refuse(e.name)))(e, gen); } catch (x) { const k = constant(e); if (k) return k; throw x; }   // one the server lacks: computed here when it can be
       default: return refuse(e.k);
     }
   }
