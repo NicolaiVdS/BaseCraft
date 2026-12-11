@@ -219,6 +219,8 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
     },
     // Same positions as the session's method: the tick (5th) is the host's own.
     importOdbcTables: (req: OdbcRequest, names: string[], texts: ImportTexts, script: string) => s.importOdbcTables(req, names, texts, script, progress),
+    // The runner (4th) is the session's own default, the tick (5th) the host's.
+    linkOdbcTables: (req: OdbcRequest, names: string[], script: string) => s.linkOdbcTables(req, names, script, undefined, progress),
     takeOverLock: () => { try { return s.takeOverLock(); } catch (e) { throw bcError(e); } }, // reopening in write mode
   };
   return new Proxy(s, { get: (t, k) => (typeof k === 'string' && k in own ? own[k] : Reflect.get(t, k)) });

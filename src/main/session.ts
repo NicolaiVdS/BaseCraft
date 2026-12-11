@@ -1217,14 +1217,16 @@ export class Session {
     }
   }
   private odbcRunner(): OdbcRunner { return this.deps.odbcRunner ?? defaultRunner(this.deps.odbcScript ?? ''); }
-  /** One in-memory SQLite (query_only, as an Access link's) holding `items`, each read through the ODBC runner. */
-  private async odbcCache(connection: string, items: { name: string; table: string; schema: string }[], runner: OdbcRunner, notes?: ImportedTable[]): Promise<DatabaseSync> {
+  /** One in-memory SQLite (query_only, as an Access link's) holding `items`, each read through the ODBC runner; `tick`: the progress of
+   *  each, labelled with its name (the Link dialog's, as the ODBC import's). */
+  private async odbcCache(connection: string, items: { name: string; table: string; schema: string }[], runner: OdbcRunner, notes?: ImportedTable[],
+    tick: (p: ImportProgress) => Promise<void> = async () => {}): Promise<DatabaseSync> {
     const db = openMemory();
     try {
       registerFunctions(db);
       for (const ddl of SYSTEM_DDL) db.exec(ddl);
       for (const it of items) {
-        const r = await importOdbcTable(db, runner, connection, { name: it.table, schema: it.schema }, it.name, this.info, CACHE_TEXTS, async () => {});
+        const r = await importOdbcTable(db, runner, connection, { name: it.table, schema: it.schema }, it.name, this.info, CACHE_TEXTS, (done, total) => tick({ done, total, label: it.name }));
         if (!r.result.ok) throw new Error('bc:unsupportedTable');
         const x = r.result;
         if (notes && x.changed > 0) notes.push({ name: it.name, remote: it.table, rows: x.imported, read: x.read, refused: x.refused, changed: x.changed, errors: x.errors, skipped: [] });
@@ -1235,8 +1237,10 @@ export class Session {
   }
   /** D1: External Data > ODBC Database > Link: `names` (inspectOdbc's) linked, read-only, to the tables of the source. Their rows are
    *  read now and kept in memory for the session (Refresh Link reads them again); the connection string is stored without its
-   *  password, the login only in this session. One the source no longer lists: missingTables, nothing linked. */
-  async linkOdbcTables(r: OdbcRequest, names: string[], script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script)): Promise<LinkResult> {
+   *  password, the login only in this session. One the source no longer lists: missingTables, nothing linked. `tick`: the progress of
+   *  each table read (the data process's own, as importOdbcTables'). */
+  async linkOdbcTables(r: OdbcRequest, names: string[], script: string, runner: OdbcRunner = this.deps.odbcRunner ?? defaultRunner(script),
+    tick: (p: ImportProgress) => Promise<void> = async () => {}): Promise<LinkResult> {
     const front = this.writeDb();
     const req = this.knownLogin(r);
     const found = await runner.tables(connectionString(req));
@@ -1252,7 +1256,7 @@ export class Session {
     const sameSource = sourceRows(front).find((s) => s.kind === ODBC && JSON.stringify(s.params) === JSON.stringify({ connection: base, user: req.user, label: odbcLabel(req) }));
     const earlier = sameSource ? linkRows(front).filter((l) => l.sourceId === sameSource.id && l.odbc).map((l) => ({ name: l.name, table: l.odbc!.table, schema: l.odbc!.schema })) : [];
     const notes: ImportedTable[] = [];
-    const cache = await this.odbcCache(linkConnection(base, cred.user, cred.password), [...earlier, ...items], runner, notes); // nothing is stored when the read fails
+    const cache = await this.odbcCache(linkConnection(base, cred.user, cred.password), [...earlier, ...items], runner, notes, tick); // nothing is stored when the read fails
     try {
       const id = addOdbcLinks(front, { connection: base, user: req.user, label: odbcLabel(req) }, items);
       const key = odbcCredKey(base, req.user);

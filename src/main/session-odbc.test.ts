@@ -50,6 +50,11 @@ describe('ODBC links in the session (D1)', () => {
     s.close();
     expect(fs.readFileSync(join(dir, 'f.basecraft')).includes('hidden')).toBe(false);
   });
+  it('the progress of each table read is labelled with its name (the Link dialog says which table it reads)', async () => {
+    const labels: (string | undefined)[] = [];
+    expect(await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: '', password: '' }, ['Pays', 'Clients'], 'x.ps1', runner, async (p) => { labels.push(p.label); })).toEqual({ ok: true });
+    expect([...new Set(labels)]).toEqual(['Pays', 'Clients']);
+  });
   it('a remote table named bc_objects is never linked under that name (the system table reads first)', async () => {
     const odd: OdbcRunner = { ...runner, tables: async () => [{ name: 'bc_objects', schema: '' }] };
     const r = await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: '', password: '' }, ['bc_objects'], 'x.ps1', odd);
