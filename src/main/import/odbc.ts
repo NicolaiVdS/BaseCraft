@@ -167,7 +167,7 @@ const ansi = new TextDecoder('windows-1252');
 /** A value's bytes as text: UTF-8 when they are, else Windows-1252, one character per byte as an ANSI client gets them (a Btrieve
  *  date kept in a CHAR column keeps each byte for Asc()). ponytail: per value, so a Windows-1252 text that is also valid UTF-8 (`Ã©`)
  *  reads as UTF-8; a per-source code page setting if that ever matters. */
-const odbcText = (b: Buffer): string => (isUtf8(b) ? b.toString() : ansi.decode(b));
+export const odbcText = (b: Buffer): string => (isUtf8(b) ? b.toString() : ansi.decode(b));
 /** isql -w's output, fed as it comes: the names, then the rows (null: NULL). Past `max` bytes of values the read is too large; a row
  *  without as many values as the names (a value holding a tag), or a row cut short, refuses it. */
 export function isqlTable(max = MAX_OUT): { push: (b: Buffer) => void; end: () => { header: string[]; rows: (string | null)[][] } } {
