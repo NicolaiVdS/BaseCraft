@@ -8,6 +8,7 @@ import { fold, SQL_AGGREGATES, SQL_FUNCTIONS } from '../../shared/expr/sql';
 import { DOMAIN_FUNCTIONS } from '../../shared/expr/catalog';
 import { domainHook } from './domain-hook';
 import { inTransaction, notifyOpen } from './tx';
+import { gateError, gateTriggers } from './trigger-gate';
 import { RawFile } from './raw-pages';
 import { readSortOrder } from './sort-order';
 import { DEFAULT_NEW_SORT_ORDER, sortKey, type SortOrderId } from '../../shared/sort-orders';
@@ -235,6 +236,9 @@ export function backupCopy(filePath: string, now: Date = new Date()): string {
 let testSynchronous: 'FULL' | 'OFF' = 'FULL';
 export const setTestSynchronous = (v: 'FULL' | 'OFF'): void => { testSynchronous = v; };
 
+/** A value bigger than this cannot be made by an expression (printf width, zeroblob, replace...): the schema code of a received file (an expression index, a generated column) cannot make a statement allocate and fill a gigabyte
+ *  (SQLite's own default is 1,000,000,000). The biggest value BaseCraft stores is an attachment, 25 MB. */
+export const SQL_LIMITS = { length: 128 * 1024 * 1024 };
 /** `opts.migrate` false (a runtime base, which never changes a base's format): a base with a migration pending is refused with
  *  needsDesigner, whatever the mode, before any backup or write. `opts.olderMinorAsIs` (a linked file, which a front-end never
  *  migrates): an older minor of the current major is opened as it is, in either mode, with no migration, no backup and no
@@ -306,7 +310,7 @@ export function openBaseFile(
   // 4. reopen in requested mode
   let db: DatabaseSync;
   try {
-    db = new DatabaseSync(filePath, { readOnly: mode === 'readOnly', timeout: 5000 });
+    db = new DatabaseSync(filePath, { readOnly: mode === 'readOnly', timeout: 5000, limits: SQL_LIMITS });
   } catch {
     throw new BaseFileError('cannotOpen');
   }
@@ -315,11 +319,12 @@ export function openBaseFile(
       db.exec('PRAGMA journal_mode=DELETE');
       db.exec(`PRAGMA synchronous=${testSynchronous}`);
     }
+    db.exec('PRAGMA trusted_schema=OFF');   // a view, trigger or constraint of a received file calls no function that is not safe for it
     db.exec('PRAGMA foreign_keys=ON');
     db.exec('PRAGMA legacy_alter_table=OFF'); // a table rename rewrites the REFERENCES clauses of the other tables
     db.exec('PRAGMA busy_timeout=5000');
     registerFunctions(db);
-    if (mode === 'write') notifyOpen(db);
+    if (mode === 'write') { notifyOpen(db); gateTriggers(db, () => false); }   // a trigger of the file never runs for the open's own writes (the session takes the gate over)
     if (needsMigration) {
       db.exec('BEGIN IMMEDIATE');
       try {
@@ -336,11 +341,11 @@ export function openBaseFile(
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');
-        throw e;
+        throw gateError(db, e);
       }
       meta = readMeta(db);
     } else if (mode === 'write' && meta.appVersion !== appVersion && !opts.olderMinorAsIs) { // a linked file is never stamped
-      db.prepare('UPDATE bc_meta SET value = ? WHERE key = ?').run(appVersion, 'app_version');
+      try { db.prepare('UPDATE bc_meta SET value = ? WHERE key = ?').run(appVersion, 'app_version'); } catch (e) { if (!/contentDisabled/.test(String(gateError(db, e)))) throw e; }   // the stamp waits when a trigger would fire
       meta = readMeta(db);
     }
   } catch (e) {

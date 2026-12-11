@@ -69,8 +69,9 @@ export const rowRef = (v: unknown): RowRef => (typeof v === 'string' && v.length
 /** No length cap: a large local delete stays allowed. Array.from visits holes as undefined, so a sparse array is rejected. */
 export const rowRefs = (v: unknown): RowRef[] => (Array.isArray(v) ? Array.from(v, rowRef) : bad());
 
+/** An absolute path ending in the base extension (FILE_EXTENSION or RUNTIME_EXTENSION). A network share is allowed (bases live on shares); a device path (two separators, then a dot or a question mark) is not. */
 export const basePath = (v: unknown): string =>
-  typeof v === 'string' && isAbsolute(v) && /\.basecraftr?$/i.test(v) ? v : bad();   // FILE_EXTENSION or RUNTIME_EXTENSION
+  typeof v === 'string' && isAbsolute(v) && /\.basecraftr?$/i.test(v) && !/^[\\/]{2}[.?][\\/]/.test(v) ? v : bad();
 
 export function cells(v: unknown): Record<string, CellInput> {
   if (!isObj(v) || !Object.values(v).every(isCell)) bad();
@@ -712,6 +713,9 @@ export function realTarget(p: string, platform: NodeJS.Platform, via: { realpath
 /** Where a program or Office loads files from at its start, whatever the spelling of the path: the Startup folders of Windows (the user's and
  *  everyone's), Excel's XLSTART, Word's STARTUP, the add-in and template folders (Normal.dotm), the Office start folders of a machine. */
 const START_FOLDER = /[\\/](?:start menu[\\/]programs[\\/]startup|microsoft[\\/](?:excel[\\/]xlstart|word[\\/]startup|addins|templates|outlook)|office\d*[\\/](?:xlstart|startup)|xlstart)(?:[\\/]|$)/i;
+/** macOS and Linux: what the system starts or loads at login (launch agents and daemons, desktop autostart, the session's environment, systemd user units), the
+ *  shell start files, the ssh settings. A short closed list: a name is judged whatever its case (a macOS volume ignores it). */
+const LOGIN_PLACE = /[\\/](?:library[\\/]launch(?:agents|daemons)|\.config[\\/](?:autostart|environment\.d|systemd|fish|plasma-workspace)|\.local[\\/]bin|\.ssh|\.(?:bashrc|bash_profile|bash_login|bash_logout|bash_aliases|profile|zshrc|zshenv|zprofile|zlogin|zlogout|xprofile|xinitrc|xsessionrc|xsession|pam_environment|inputrc|gitconfig))(?:[\\/]|$)/i;
 /** The application's own place for approvals when a machine has one (ProgramData\BaseCraft). */
 const machineSettings = (env: NodeJS.ProcessEnv): string | undefined => (env.ProgramData ? join(env.ProgramData, 'BaseCraft') : undefined);
 
@@ -733,7 +737,7 @@ export function checkWriteTarget(path: string, o: { content: ContentState | unde
   // not where a program is started from (the Startup folders of Windows, the start folders of Office), nor the application's own settings and approvals
   const under = (f: string) => key(out).startsWith(`${key(f)}${pp.sep}`) || key(real).startsWith(`${realKey(f)}${pp.sep}`);
   const folders = [...(o.protectedFolders ?? []), machineSettings(o.env ?? process.env)];
-  if (START_FOLDER.test(out) || START_FOLDER.test(real) || folders.some((f) => f && under(f))) throw new Error('bc:invalidArgument');
+  if (START_FOLDER.test(out) || START_FOLDER.test(real) || LOGIN_PLACE.test(out) || LOGIN_PLACE.test(real) || folders.some((f) => f && under(f))) throw new Error('bc:invalidArgument');
   return out;
 }
 /** E6b (macro ExportWithFormatting): the same rules, the file ends in .xlsx (any case). */

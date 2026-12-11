@@ -103,7 +103,7 @@ type Call = Extract<Expr, { k: 'call' }>;
 type Gen = ReturnType<typeof generator>;
 
 function generator(ctx: MsExprCtx) {
-  const cls = (e: Expr): Cls => (e.k === 'null' ? 'null' : CLASS[ctx.typeOf(e) ?? 'shortText']);
+  const cls = (e: Expr): Cls => (e.k === 'null' ? 'null' : CLASS[Object.hasOwn(CLASS, ctx.typeOf(e) ?? '') ? ctx.typeOf(e)! : 'shortText']);   // a stored type name is never a key of Object.prototype
   /** The one class of `es` (Null goes with any), else refused as `name`. */
   const common = (es: Expr[], name: string): Cls => {
     const cs = new Set(es.map(cls).filter((x) => x !== 'null'));
@@ -242,7 +242,13 @@ function generator(ctx: MsExprCtx) {
     if (op === '&') {
       const part = (x: Expr): F => (x.k === 'null' ? raw('NULL')
         : cls(x) === 'text' || ctx.typeOf(x) === 'autoNumber' || intLiteral(x) ? val(x) : refuse('&'));
-      return A`CONCAT(${part(l)}, ${part(r)})`;
+      const operands = (x: Expr): Expr[] => (x.k === 'bin' && x.op === '&' ? [...operands(x.l), ...operands(x.r)] : [x]);
+      const xs = operands(e);
+      const cat = xs.map(part).reduce((a, b) => A`CONCAT(${a}, ${b})`);
+      // two Nulls give Null as the evaluator says (the server's concatenation gives a zero-length text); a text or an integer literal is never Null
+      if (xs.some((x) => x.k === 'str' || intLiteral(x))) return cat;
+      const some = xs.map((x) => S`${part(x)} IS NULL`).reduce((a, b) => S`${a} AND ${b}`);
+      return A`CASE WHEN ${some} THEN NULL ELSE ${cat} END`;
     }
     if (op === '+' && cs.size && only('text')) return S`${w(txt(l, op))} + ${w(txt(r, op))}`;
     if ((op === '+' || op === '-') && cs.has('date')) {

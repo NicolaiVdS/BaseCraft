@@ -1,6 +1,6 @@
 {
   "name": "basecraft",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "private": true,
   "description": "Desktop database application in the spirit of Microsoft Access",
   "author": "SARL IN SET <info@in-set.com>",
@@ -18,7 +18,8 @@
       "runAsNode": false,
       "enableNodeOptionsEnvironmentVariable": false,
       "enableNodeCliInspectArguments": false,
-      "onlyLoadAppFromAsar": true
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
     },
     "extraResources": [{ "from": "out/licenses.json", "to": "licenses.json" }, { "from": "build/icon.png", "to": "icon.png" }, { "from": "build/python", "to": "python" }, { "from": "out-web/client", "to": "web-client" }, { "from": "resources/access-export.ps1", "to": "access-export.ps1" }, { "from": "resources/access-build.ps1", "to": "access-build.ps1" }, { "from": "resources/spellcheck.ps1", "to": "spellcheck.ps1" }, { "from": "resources/odbc.ps1", "to": "odbc.ps1" }],
     "fileAssociations": [{ "ext": "basecraft", "name": "BaseCraft database", "role": "Editor", "rank": "Owner", "mimeType": "application/x-basecraft" }, { "ext": "basecraftr", "name": "BaseCraft runtime database", "role": "Editor", "rank": "Owner", "mimeType": "application/x-basecraft-runtime" }],

@@ -72,5 +72,15 @@ describe('protected Access file', () => {
     expect(() => openAccess(p)).toThrow(/^bc:linkUnavailable\|needsPassword\|/);
     expect(performance.now() - t).toBeLessThan(200);
   });
+  it('the engine name at the start of the header does not decide: the version byte does, as in the reader', () => {
+    for (const name of ['Standard Jet DB', 'XXXXXXXXXXXXXXX', 'Standard ace db']) {
+      const b = withSpin('1600000');
+      b.write(name, 4, 'latin1');
+      const t = performance.now();
+      expect(() => openAccess(save('name', b)), name).toThrow(/^bc:linkUnavailable\|fileProtectionHeavy\|/);
+      expect(() => openAccess(save('name', b), 'x'), name).toThrow(/fileProtectionHeavy/);
+      expect(performance.now() - t).toBeLessThan(400);
+    }
+  });
   it('the ceiling is above what Access writes', () => { expect(MAX_SPIN_COUNT).toBeGreaterThan(100_000); });
 });

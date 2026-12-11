@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { RiskProbe } from '../db/location-risk';
 import { Session } from '../session';
 import type { Value } from '../../shared/expr/ast';
-import { domainAnswer, domainValue } from './domain';
+import { domainAnswer, domainValue, keptCount } from './domain';
 import { createTable } from '../db/schema';
 import { f, t } from '../../shared/test-fixtures';
 import { pageQuerySource } from './source';
@@ -213,4 +213,14 @@ it('a saved query redefined is read again', () => {
   expect(call('DCount', '*', 'QV')).toEqual(n(1));
   session.saveObject('query', 'QV', { formatVersion: '1.0', sql: 'SELECT N FROM T' }, 'QV');
   expect(call('DCount', '*', 'QV')).toEqual(n(3));
+});
+
+it('the answers kept are bounded by their size, values included: a long text under many criteria does not pile up', () => {
+  createTable(db, t('Notes', [f('N°', 'autoNumber'), f('Nom', 'shortText'), f('Memo', 'longText')]));
+  db.prepare('INSERT INTO "Notes" ("Nom", "Memo") VALUES (?, ?)').run('n', 'x'.repeat(3_000_000));
+  for (let i = 0; i < 12; i++) expect((call('DLookup', 'Memo', 'Notes', `[N°]=1 AND Nom<>"a${i}"`) as { v: string }).v.length).toBe(3_000_000);
+  expect(keptCount(db)).toBeLessThanOrEqual(5);   // 16,000,000 characters hold five of these answers
+  db.prepare('UPDATE "Notes" SET "Memo" = ?').run('y'.repeat(17_000_000));
+  call('DLookup', 'Memo', 'Notes', '[N°]=1');
+  expect(keptCount(db)).toBe(0);   // an answer above the whole budget is not kept (the write that changed the text emptied the rest)
 });

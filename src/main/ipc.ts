@@ -7,6 +7,7 @@ import { accessSync, constants as fsConstants, existsSync, mkdtempSync, readFile
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
+import { mayOpenAttachment } from './attachment-open';
 import { ATTACHMENT_MAX_BYTES, diskName, isRunnable } from '../shared/attachments';
 import { CH, type AppInfo, type ContentState, type ExportAccdbResult, type LicenseEntry, type LinkResult, type OpResult, type RelationResult, type SaveTableResult, type SessionState, type SettingsView } from '../shared/api';
 import type { AccessImportResult } from '../shared/access-import';
@@ -37,7 +38,7 @@ import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type 
 import { DbHost, callOwner, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
 import { accessBuildScript, accessExportScript, odbcHelper, odbcScript, spellcheckScript } from './app-protocol';
-import { askStopExports, e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
+import { askRunAttachment, askStopExports, e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
@@ -288,14 +289,14 @@ function fromSystem(opened: Promise<unknown>): Promise<void> {
   systemOpen = opened.then(() => null, (e) => (e instanceof Error ? e.message : String(e)));
   return opened.then(() => {});
 }
-export const openFromSystem = (path: string): Promise<void> => fromSystem(openBase(path));
+export const openFromSystem = (path: string): Promise<void> => { trustBase(path); return fromSystem(openBase(path)); };
 
 /** Startup with no base from the command line or the system (« Ouvrir la dernière base »): opens the most recent base if its
  *  path is valid and its file is there. The check is asynchronous (a base on a share that does not answer must not freeze the
  *  window); a missing file opens nothing, silently, and a base opened meanwhile from the Backstage wins. An existing file that
  *  fails to open is told like a command-line one (base.openFailure, which waits for this). */
 export const openLastBase = (): Promise<void> =>
-  fromSystem(lastBaseToOpen(settings, async (p) => (await stat(p)).isFile()).then((p) => (p && !hasBase() ? openBase(p) : undefined)));
+  fromSystem(lastBaseToOpen(settings, async (p) => (await stat(p)).isFile()).then((p) => (p && !hasBase() ? (trustBase(p), openBase(p)) : undefined)));
 
 const DIR_CHECK_MS = 2000;
 /** Where New, Open and Save As start (the default folder is read from a file a user may edit: it must be a folder now). Checked
@@ -510,11 +511,16 @@ function objectWrite<T extends { ok: boolean }>(fn: () => Promise<T>): Promise<T
 }
 
 /** The same file (its real path), case-insensitive on Windows and macOS: Save As never writes over the open base. */
-function sameFile(a: string, b: string): boolean {
-  const real = (p: string) => { try { return realpathSync.native(p); } catch { return resolve(p); } }; // a new file has no real path yet
-  const [x, y] = [real(a), real(b)];
-  return process.platform === 'win32' || process.platform === 'darwin' ? x.toLowerCase() === y.toLowerCase() : x === y;
-}
+const fileKey = (p: string): string => {
+  let real: string;
+  try { real = realpathSync.native(p); } catch { real = resolve(p); } // a new file has no real path yet
+  return process.platform === 'win32' || process.platform === 'darwin' ? real.toLowerCase() : real;
+};
+function sameFile(a: string, b: string): boolean { return fileKey(a) === fileKey(b); }
+/** The bases the user chose to open (a dialog, the system, the command line, the last base, the recent list of an earlier session, a repair's result):
+ *  only those may be repaired while open. A base a page opened by naming its path is not in it. */
+const userBases = new Set<string>();
+const trustBase = (p: string): void => { userBases.add(fileKey(p)); };
 const samePath = (a: string, b: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
 
 /**
@@ -528,7 +534,7 @@ const failedOpens: string[] = [];
 export function openBase(path: string, create = false): Promise<SessionState> {
   opening++;
   return serial(async () => {
-    try { return await openBaseNow(path, create); } catch (e) { if (!create) { failedOpens.push(path); if (failedOpens.length > 8) failedOpens.shift(); } throw e; }
+    try { return await openBaseNow(path, create); } catch (e) { if (!create && /^bc:damaged/.test(e instanceof Error ? e.message : '')) { failedOpens.push(path); if (failedOpens.length > 8) failedOpens.shift(); } throw e; }
   }).finally(() => { opening--; });
 }
 function openBaseNow(path: string, create: boolean): Promise<SessionState> {
@@ -558,7 +564,9 @@ function openBaseNow(path: string, create: boolean): Promise<SessionState> {
 async function openSourceAsBase(src: string, kind: OpenSourceKind): Promise<SessionState & { importSource: { kind: OpenSourceKind; path: string } }> {
   const known = kind === 'access' ? hasAccessSignature(src) : kind === 'sqlite' ? hasSqliteSignature(src) : kind === 'excel' ? hasZipSignature(src) : true;
   if (!known) throw new Error(`bc:linkUnavailable|cannotOpen|${src}`); // before anything is created
-  const state = await openBase(newBasePath(src), true);
+  const made = newBasePath(src);
+  trustBase(made);
+  const state = await openBase(made, true);
   chosenLinks.add(src);
   chosenImports.add(src);
   return { ...state, importSource: { kind, path: src } };
@@ -820,6 +828,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   void clearMailDrafts();
   dir = app.getPath('userData');
   settings = loadSettings(dir);
+  const startRecent = new Set(settings.recentFiles.map(fileKey));   // what the user had opened in an earlier session
   const languageDirs = [join(dir, 'languages'), join(dirname(process.env.APPIMAGE ?? app.getPath('exe')), 'languages')];
   languages = readLanguages(languageDirs);
   approvals = new ApprovalStore(join(dir, 'trust.json'));
@@ -965,6 +974,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (!(await exportsMayStop())) return null;
     const p = await pickSavePath(catalog().dialog.newBaseName + FILE_EXTENSION, await startDir());
     if (p !== null && host && sameFile(p, host.opened.path)) throw new Error('bc:newOverOpen'); // never erase the open base (as Save As)
+    if (p !== null) trustBase(p);
     return p === null ? null : openBase(p, true);
   });
   handle(CH.baseOpen, async (p) => {
@@ -975,6 +985,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const names = runtime ? null : { access: c.link.filterAccess, excel: c.exchange.excelFilter, text: c.importText.filterText, sqlite: c.link.filterSqlite, all: c.importText.filterAll };
     const path = p === undefined ? await pickOpenPath(await startDir(), names) : basePath(p);
     if (path === null) return null;
+    if (p === undefined || startRecent.has(fileKey(path)) || userBases.has(fileKey(path))) trustBase(path);   // a path the page names is trusted only when the user already had it
     const kind = runtime ? null : openSourceKind(path);
     return kind ? openSourceAsBase(path, kind) : openBase(path);
   });
@@ -990,6 +1001,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (sameFile(p, current)) throw new Error('bc:sameFile');
     await whenIdle();
     await inJob('saveAs', basename(p), () => need().saveCopy(p), { ended: () => ({ kind: 'saveAs' }) });
+    trustBase(p);
     return openBase(p);
   });
   // Save for runtime: a checked copy as `.basecraftr`; the base stays open (the copy is for the users, not for the designer).
@@ -1102,8 +1114,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.baseRepair, async (p) => {
     if (repairing) throw new Error('bc:invalidArgument');
     const path = p === undefined ? (need(), host!.opened.path) : basePath(p);
-    // the open base, or a file whose opening just failed: never another path the page names
-    if (p !== undefined && !(host && sameFile(host.opened.path, path)) && !failedOpens.some((f) => sameFile(f, path))) throw new TypeError('bc:invalidArgument');
+    // the open base when the user chose it, or a file whose opening just failed as damaged: never a path the page names (nor a base it opened by naming it)
+    if (!(host && sameFile(host.opened.path, path) && userBases.has(fileKey(path))) && !failedOpens.some((f) => sameFile(f, path))) throw new TypeError('bc:invalidArgument');
     if (host && samePath(host.opened.path, path)) await closeBase();
     const c = catalog();
     const run = repairInProcess({ source: path, appVersion: app.getVersion(), errorsTable: c.repair.errorsTable, texts: { entry: c.repair.entry, kind: c.repair.kind } }, (pr) => {
@@ -1111,7 +1123,11 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
       if (w && !w.isDestroyed()) w.webContents.send(CH.importProgress, { done: pr.done, total: pr.total, label: pr.label });
     });
     repairing = run;
-    try { return await inJob('repair', basename(path), () => run.result, { blocking: true, cancellable: true, cancel: () => run.cancel() }); } finally { repairing = null; }
+    try {
+      const r = await inJob('repair', basename(path), () => run.result, { blocking: true, cancellable: true, cancel: () => run.cancel() });
+      if (r?.target) trustBase(r.target);   // the user is offered to open it
+      return r;
+    } finally { repairing = null; }
   });
   handle(CH.baseRepairCancel, () => { repairing?.cancel(); });
   // Copying objects between BaseCraft databases: the other file is one links.pick('basecraft') returned (never a path the page makes up), and never
@@ -1219,7 +1235,10 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.tablesDrop, (n) => tableOp(() => need().dropTable(lookupName(n))));
   handle(CH.tablesTestRules, (n) => need().testRules(lookupName(n)));
   handle(CH.tablesDataMacros, (n) => need().dataMacros(lookupName(n)));
-  handle(CH.tablesSaveDataMacros, (n, m) => need().saveDataMacros(lookupName(n), dataMacrosArg(m)));
+  handle(CH.tablesSaveDataMacros, async (n, m) => {   // data macros are active content: the author's own save keeps the content enabled, as an object's
+    const r = await objectWrite(async () => { await need().saveDataMacros(lookupName(n), dataMacrosArg(m)); return { ok: true as const, count: 0 }; });
+    if (!r.ok) throw new Error('bc:readOnly');
+  });
   handle(CH.tablesRunDataMacro, (m, p) => need().runDataMacro(lookupName(m), cells(p)));
 
   handle(CH.rowsCount, (t, f) => { const n = lookupName(t); return inJobLate('read', n, () => need().count(n, fieldFilters(f)), { cancellable: true, cancel: cancelCall }); });
@@ -1286,8 +1305,9 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return true;
   });
   handle(CH.attOpen, async (t, f, r, id, confirmed) => {
-    if (confirmed !== true) throw new TypeError('bc:invalidArgument'); // the renderer asked the user (never opened silently)
     const file = await need().attachmentGet(...att(t, f, r), uint(id));
+    const a = catalog().attachments;   // texts: attachments.openConfirmRunnable and attachments.open; the renderer asked the user (never opened silently); a program or script is asked about here too, whatever the page says
+    if (!(await mayOpenAttachment(file.name, confirmed, () => askRunAttachment({ message: a.openConfirmRunnable.replace('{{name}}', file.name), open: a.open, cancel: catalog().dialog.button.cancel })))) return;
     const dir = mkdtempSync(join(tmpdir(), 'basecraft-attachment-'));
     tempDirs.add(dir);
     const to = fileIn(dir, diskName(file.name));
@@ -1456,7 +1476,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     await whenIdle();
     return runImport(() => need().importOdbcTables(req, names, importTexts(), odbcScript()), { kind: 'import', object: '' });
   });
-  handle(CH.odbcLink, (r, n) => { const req = odbcRequest(r); const names = nameList(n); return tableOp(() => need().linkOdbcTables(req, names, odbcScript())); }); // D1
+  handle(CH.odbcLink, (r, n) => { const req = odbcRequest(r); const names = nameList(n); return objectWrite(() => need().linkOdbcTables(req, names, odbcScript())); }); // D1: a no-login source is content: the author's own link keeps the content enabled, as an object write
   // E1: the path is one links.pick returned; the file is only read. Progress and Stop as the other imports.
   // A back-end that needs its password: its path is named by the data process's refusal, and joins the paths the password prompt may unlock.
   handle(CH.accessImportInspect, async (p) => {

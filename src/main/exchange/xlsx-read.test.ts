@@ -165,6 +165,23 @@ describe('what a small file may make the program hold', () => {
       expect(ms, name).toBeLessThan(3000);
     }
   });
+  it('blank padding in the sheet part does not count as text: a 900 KB string named by 200 cells is refused with 20 MB of spaces after the data too', async () => {
+    let sheet = '<sheetData>';
+    for (let r = 1; r <= 200; r++) sheet += `<row r="${r}"><c r="A${r}" t="s"><v>0</v></c></row>`;
+    const file = await book('pad.xlsx', `${sheet}</sheetData>${' '.repeat(20_000_000)}`, { 'xl/sharedStrings.xml': `<sst ${ns}><si><t>${'S'.repeat(900_000)}</t></si></sst>` });
+    expect(fs.statSync(file).size).toBeLessThan(100_000);
+    const [res, ms] = await timed(() => readSheet(file, null).then(() => 'read', (e: Error) => e.message));
+    expect(res).toBe('bc:fileTooLarge');
+    expect(ms).toBeLessThan(3000);
+  });
+  it('padding inside the cells (attributes, digits of a number) does not count as text either', async () => {
+    for (const pad of [(r: number) => `<c r="A${r}" t="s" x="${' '.repeat(60_000)}"><v>0</v></c><c r="B${r}"><v>${'0'.repeat(900_000)}1</v></c>`]) {
+      let sheet = '<sheetData>';
+      for (let r = 1; r <= 200; r++) sheet += `<row r="${r}">${pad(r)}</row>`;
+      const file = await book('padc.xlsx', `${sheet}</sheetData>`, { 'xl/sharedStrings.xml': `<sst ${ns}><si><t>${'S'.repeat(900_000)}</t></si></sst>` });
+      expect(await readSheet(file, null).then(() => 'read', (e: Error) => e.message)).toBe('bc:fileTooLarge');
+    }
+  });
   it('a sheet whose characters are what it holds is read past the free 100 million (the rule scaled down: 20,000 rows of 8 cells of distinct 20-character texts)', async () => {
     let sheet = '<sheetData>';
     for (let r = 1; r <= 20_000; r++) sheet += `<row r="${r}">${Array.from({ length: 8 }, (_, c) => `<c r="${'ABCDEFGH'[c]}${r}" t="inlineStr"><is><t>${String(r * 8 + c).padStart(20, 'x')}</t></is></c>`).join('')}</row>`;

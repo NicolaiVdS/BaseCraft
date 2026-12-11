@@ -146,7 +146,7 @@ export const ACTIONS: readonly ActionDef[] = [
   act('RemoveTempVar', 'macro', [arg('Name', 'text', required)]),
   act('Requery', 'filter', [arg('ControlName', 'text')]),
   act('RunCode', 'macro', [arg('FunctionName', 'functionCall', required)], true),
-  act('RunDataMacro', 'macro', [arg('MacroName', 'text', required), arg('Parameters', 'sql')]),   // a named data macro `Table.Macro`, from a user macro or from a data macro; Parameters: `name = expression` per line
+  act('RunDataMacro', 'macro', [arg('MacroName', 'text', required), arg('Parameters', 'sql')], true),   // unsafe (it writes records, so it waits for Enable Content); a named data macro `Table.Macro`, from a user macro or from a data macro; Parameters: `name = expression` per line
   act('RunMacro', 'macro', [arg('MacroName', 'macroName', required), arg('RepeatCount', 'number'), arg('RepeatExpression', 'expression')]),
   act('RunMenuCommand', 'macro', [arg('Command', 'enum', { options: ['selectRecord', 'copy', 'paste', 'print', 'printSelection', 'undo', 'saveRecord', 'deleteRecord', 'removeFilterSort', 'findNext', 'goToFirst', 'goToLast', 'goToNext', 'goToPrevious', 'goToNew'], ...required })]),   // E6b: the record commands of an Access macro's RunCommand; `print` prints every record of the form (header, each detail, footer; at most 5000), `printSelection` the current record
   act('RunSQL', 'filter', [arg('SQLStatement', 'sql', required)], true),

@@ -14,6 +14,7 @@ import { odbcCredKey, type OdbcRunner } from './import/odbc';
 import type { ImportTexts } from './import/text-import';
 import { addOdbcLinks } from './links/store';
 import { Session } from './session';
+import { enabledAfterOwnWrite } from './trust';
 
 const texts: ImportTexts = {
   fieldPrefix: 'Champ', idName: 'N°', errorSuffix: '_ErreursImportation',
@@ -94,6 +95,46 @@ describe('ODBC links in the session, read live through the connector', () => {
     accepted.password = '';
     expect(await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: '', password: '' }, ['Pays', 'Clients'], 'x.ps1', runner, async (p) => { labels.push(p.label); })).toEqual({ ok: true });
     expect([...new Set(labels)]).toEqual(['Pays', 'Clients']);
+  });
+  it('linking a no-login source changes the content fingerprint, and the own link of the author keeps the content enabled', async () => {
+    accepted.password = '';
+    const before = s.activeContent().fingerprint;
+    expect(await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: '', password: '' }, ['Pays'], 'x.ps1', runner)).toEqual({ ok: true });
+    const after = s.activeContent();
+    expect(after.present).toBe(true);
+    expect(after.fingerprint).not.toBe(before);
+    expect(enabledAfterOwnWrite(before, before, after.fingerprint)).toBe(after.fingerprint);   // what ipc's objectWrite decides for CH.odbcLink
+  });
+  it('a stored link name the source does not list is never read', async () => {
+    accepted.password = 'hidden';
+    await link();
+    s.close();
+    accepted.password = 'pw';
+    const raw = openBaseFile(file(), 'write', '0.0.0').db;
+    // a live link: a `table` slipped into its props is not its table
+    raw.prepare(`UPDATE bc_links SET props = json_set(props, '$.table', 'Pays' || char(10) || 'DROP TABLE Clients') WHERE name = 'Pays'`).run();
+    // a link of an earlier BaseCraft naming a table the source does not list: its design is asked of the source's catalog, nothing read
+    addOdbcLinks(raw, { connection: 'Driver=x', user: 'u', label: 'x' }, [{ name: 'Autre', table: 'Pays\nDROP TABLE Clients', schema: 'dbo' }]);
+    raw.close();
+    s = start();
+    expect(await s.login(odbcCredKey('Driver=x', 'u'), 'u', 'pw')).toBe(true);
+    fake.log.length = 0;
+    expect(await rows()).toBe(2);
+    expect(fake.lastRequest!.tables('Pays').remote).toBe('Pays'); // the source's table the read names
+    fake.log.length = 0;
+    await expect(rows('Autre')).rejects.toThrow(/^bc:linkUnavailable\|missingTable\|/);
+    expect(fake.log).toEqual([]);
+    expect(s.listLinks().find((l) => l.name === 'Autre')?.state).toBe('missingTable');
+  });
+  it('the login dialog names the connection the login goes to, not only the label stored in the file', async () => {
+    accepted.password = 'hidden';
+    await link();
+    s.close();
+    const raw = openBaseFile(join(dir, 'f.basecraft'), 'write', '0.0.0').db;
+    raw.prepare(`UPDATE bc_sources SET props = json_set(props, '$.label', 'Payroll (HR server)')`).run();
+    raw.close();
+    s = Session.open(join(dir, 'f.basecraft'), { appVersion: '0.0.0', region: 'fr-FR', probe, lockDeps: { now: () => 0 }, sessionId: 'a', odbcRunner: runner });
+    expect(s.loginDefaults(odbcCredKey('Driver=x', 'u'))).toEqual({ user: 'u', label: 'Payroll (HR server) (Driver=x)' });
   });
   it('a remote table named bc_objects is never linked under that name (the system table reads first)', async () => {
     const odd: OdbcRunner = { ...runner, tables: async () => [{ name: 'bc_objects', schema: '' }] };

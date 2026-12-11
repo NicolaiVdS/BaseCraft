@@ -34,6 +34,22 @@ export const err = (x: unknown): string => {
   if (m) return m[1]!;
   throw x;
 };
+/** A server cannot fail one cell: where the evaluator gives an error for a Null argument (Access: "Invalid use of Null"), PostgreSQL and SQL Server give Null.
+ *  The evaluator's rows with that error shown as Null, for each case where it happens. */
+export const NULL_FOR_ERROR: Record<string, unknown[]> = {
+  'Sqr([n] + 2)': [1.73205080757, 2.12132034356, null, 2.2360679775, 1.87082869339, 1.41421356237, 0, 2, 1.44913767462],
+  'CInt([n])': [1, 2, null, 3, 2, 0, -2, 2, 0],
+  'CLng([n] * 3)': [3, 8, null, 9, 4, 0, -6, 6, 0],
+  'CDbl([i])': [1, 2, null, 3, -4, 0, 10, null, 7],
+  'CCur([n] / 3)': [0.3333, 0.8333, null, 1, 0.5, 0, -0.6667, 0.6667, 0.0333],
+  'CCur([i] / 20000)': [0, 0.0001, null, 0.0002, -0.0002, 0, 0.0005, null, 0.0004],
+  'CBool([n])': [-1, -1, null, -1, -1, 0, -1, -1, -1],
+  'CBool([i])': [true, true, null, true, true, false, true, null, true],
+  'DateSerial(2026, [i], 31)': ['2026-01-31 00:00:00', '2026-03-03 00:00:00', null, '2026-03-31 00:00:00', '2025-08-31 00:00:00', '2025-12-31 00:00:00', '2026-10-31 00:00:00', null, '2026-07-31 00:00:00'],
+  'TimeSerial([i], 30, 0)': ['1899-12-30 01:30:00', '1899-12-30 02:30:00', null, '1899-12-30 03:30:00', '1899-12-29 20:30:00', '1899-12-30 00:30:00', '1899-12-30 10:30:00', null, '1899-12-30 07:30:00'],
+  'Replace([txt], "d", "X")': ['Xupont', 'Xupont', null, 'été', "O'Brien", '50%', 'a;b', 'Été', '12'],
+};
+
 export const norm = (v: Value | { t: 'empty' }): Outcome => {
   if (v === null || v.t === 'empty') return null; // Empty shows as Null (bc_out)
   switch (v.t) {

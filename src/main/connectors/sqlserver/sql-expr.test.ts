@@ -31,6 +31,9 @@ const CI = 'COLLATE Latin1_General_100_CI_AS';
 const N = (x: string) => `CAST(${x} AS nvarchar(4000))`;
 
 describe('brief', () => {
+  it('a stored type named like a property of Object.prototype is treated as no type', () => {
+    expect(c('[Nom] = "Lyon"', { typeOf: () => '__proto__' as FieldType })).toEqual(c('[Nom] = "Lyon"'));
+  });
   it('text on a _CI_AS column compares plain; a case-sensitive one gets the CI collation', () => {
     expect(c('[Ville] = "Lyon"')).toEqual({ sql: 'a0.[Ville] = @p0', params: [{ value: 'Lyon', cast: 'nvarchar' }] });
     expect(c('[Code] = "ab"').sql).toBe('CAST(a0.[Code] AS nvarchar(4000)) COLLATE Latin1_General_100_CI_AS = @p0 COLLATE Latin1_General_100_CI_AS');
@@ -117,6 +120,8 @@ describe('operators and functions', () => {
   });
   it('& is CONCAT of text, AutoNumber, an integer literal', () => {
     expect(v('[t] & [ID] & 5 & Null').sql).toBe('CONCAT(CONCAT(CONCAT(a0.[t], a0.[ID]), CAST(@p0 AS decimal(38, 0))), NULL)');
+    // two Nulls give Null (the evaluator's rule); a text or an integer literal in the chain makes it never Null
+    expect(v('[t] & [ID] & Null').sql).toBe('CASE WHEN a0.[t] IS NULL AND a0.[ID] IS NULL AND NULL IS NULL THEN NULL ELSE CONCAT(CONCAT(a0.[t], a0.[ID]), NULL) END');
     expect(() => v('[t] & [n]')).toThrow('bc:serverFunction|&|sqlserver');
   });
   it('Like with a parameter pattern, Not Like, classes and an unterminated [', () => {

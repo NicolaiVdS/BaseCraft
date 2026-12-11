@@ -74,8 +74,9 @@ A cross-test suite runs the same expressions on BaseCraft's evaluator, on SQLite
 - PostgreSQL computes a constant expression once for the whole query: 1 / 0 in IIf fails every row
 - Sqr of a negative number ends the PostgreSQL query (Access: an error in that cell)
 - Nz(v) without a default gives 0 or a zero-length text by type on PostgreSQL (BaseCraft locally: Empty, shown as Null)
+- A Null given to Sqr, CInt, CLng, CDbl, CCur, CBool, DateSerial or TimeSerial gives Null on PostgreSQL (Access: an error in that cell)
 - Replace is case-sensitive on PostgreSQL (Access compares text without case)
-- A date with fractional seconds is shown truncated to the second on PostgreSQL (Access rounds it)
+- A date plus a Decimal literal (such as 0.6 / 86400) is a date truncated to the second on PostgreSQL (BaseCraft locally and Access: a number, the serial day)
 - DateDiff with "w" or "ww" and DatePart with "ww" are refused on PostgreSQL (bc:serverFunction)
 - Space and String of a negative count give a zero-length text on PostgreSQL (Access: an error)
 - GROUP BY, DISTINCT and UNION group text case-sensitively on PostgreSQL ("Lyon" and "LYON" are two groups; Access: one)

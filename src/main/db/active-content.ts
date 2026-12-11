@@ -8,6 +8,7 @@ import { foldName } from '../../shared/field-types';
 import { isSelectBody } from '../../shared/query/ast';
 import { passThroughOf } from '../../shared/query/definition';
 import { parseSql } from '../../shared/query/sql-parser';
+import { parseObject } from './props';
 import { serverOf } from '../links/network';
 import { resolveSourcePath, sourceRows } from '../links/store';
 
@@ -78,7 +79,9 @@ function linkedFiles(db: DatabaseSync, own: { path: string; platform: NodeJS.Pla
   }
   return out;
 }
-const fileSig = (p: string): string => [p, `${p}-wal`].map((f) => { try { const t = fs.statSync(f); return `${t.mtimeMs}/${t.size}`; } catch { return '-'; } }).join(',');
+// The size and time of the file and its -wal, and the header's change counter and schema cookie (bytes 24-27 and 40-43): a file restored to the same size and time still shows a commit or a schema change.
+const header = (f: string): string => { try { const fd = fs.openSync(f, 'r'); try { const b = Buffer.alloc(44); fs.readSync(fd, b, 0, 44, 0); return `${b.readUInt32BE(24)}.${b.readUInt32BE(40)}`; } finally { fs.closeSync(fd); } } catch { return '-'; } };
+const fileSig = (p: string): string => [p, `${p}-wal`].map((f) => { try { const t = fs.statSync(f); return `${t.mtimeMs}/${t.size}${f === p ? `/${header(f)}` : ''}`; } catch { return '-'; } }).join(',');
 /** Changes when a linked BaseCraft file does (cheap: a stat of the file and its -wal). */
 export function linkedStamp(db: DatabaseSync, own: { path: string; platform: NodeJS.Platform }): string {
   try { return linkedFiles(db, own).map((f) => `${f.id}=${fileSig(f.path)}`).join(';'); } catch { return '?'; }
@@ -127,8 +130,16 @@ export function activeContent(db: DatabaseSync, own?: { path: string; platform: 
     }
     if (entries.length > n) present = true;
   }
+  for (const t of db.prepare('SELECT name, props FROM bc_tables').all() as { name: string; props: string }[]) {   // data macros: they write records when a user macro or an event runs them
+    const dm = parseObject(t.props).dataMacros;   // the stored text itself: what is not understood is content too
+    if (dm && typeof dm === 'object' && Object.keys(dm).length) { entries.push(['dataMacros', t.name, dm]); present = true; }
+  }
   for (const t of db.prepare(`SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger' ORDER BY name`).all() as { name: string; sql: string | null }[]) { entries.push(['trigger', t.name, t.sql]); present = true; }   // raw SQL no one reviewed, run by every write of its table (trigger-gate.ts)
   if (own) for (const f of linkedFiles(db, own)) if (fs.existsSync(f.path)) for (const [k, n, sql] of triggersOf(f.path)) { entries.push([k, `link:${f.id}:${n}`, sql]); present = true; }
+  for (const x of sourceRows(db)) {   // an ODBC source with no user connects with no prompt in a trusted file: the connection it opens is content
+    const q = (x.params ?? {}) as Record<string, unknown>;
+    if (x.kind === 'odbc' && (typeof q.user !== 'string' || q.user === '')) { entries.push(['odbc', x.id, q.connection]); present = true; }
+  }
   const other = present;
   const foreign = own ? sourceRows(db).filter((s) => ['basecraft', 'sqlite', 'access', 'text', 'excel'].includes(s.kind)).map((s) => s.path).concat(pictures)
     .filter((p) => { const k = serverOf(p, own.platform); return k !== null && k !== serverOf(own.path, own.platform); }) : [];

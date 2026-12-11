@@ -1,6 +1,7 @@
 // G8: a base the desktop has open, served to browsers over HTTPS. The "desktop" is an in-process data host opened as Electron's main process opens it (no `web`, with its lock); the browsers' sessions
 // attach to it (sharedHost): one writer, the whitelist and the accounts as ever.
 import fs from 'node:fs';
+import net from 'node:net';
 import https from 'node:https';
 import os from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +60,7 @@ async function boot(extra: Record<string, unknown> = {}) {
     const ws = new WebSocket(`wss://127.0.0.1:${port}/ws`, { ca: cert.cert, servername: 'localhost', headers: { cookie, origin } } as WebSocket.ClientOptions);
     ws.on('open', () => { closers.push(async () => ws.close()); resolve(ws); }); ws.on('error', reject);
   });
-  return { s, desk, setContent: (c: SessionState['content']) => { state = { ...state, content: c }; }, req, signIn, socket, audit, wrote, accounts, cert };
+  return { port, s, desk, setContent: (c: SessionState['content']) => { state = { ...state, content: c }; }, req, signIn, socket, audit, wrote, accounts, cert };
 }
 const ask = (ws: WebSocket, ch: string, args: unknown[] = []) => new Promise<{ ok: boolean; value?: unknown; message?: string }>((resolve) => {
   const id = Math.floor(Math.random() * 1e9);
@@ -157,5 +158,19 @@ describe('the desktop serving its local base over HTTPS', () => {
     expect((await req('/')).status).toBe(421);
     expect((await req('/healthz')).status).toBe(200);
     expect(s.sessions()).toEqual([]);
+  });
+});
+
+describe('HTTPS hardening', () => {
+  it('sends Strict-Transport-Security, and takes only an Origin of the same scheme, host and port', async () => {
+    const { req, port } = await boot();
+    expect((await req('/')).headers['strict-transport-security']).toBe('max-age=86400');
+    for (const origin of ['http://127.0.0.1', `http://127.0.0.1:${port}`, 'https://127.0.0.1:1', 'https://127.0.0.1']) expect((await req('/api/login', { user: 'ana', password: 'ana long password' }, { origin })).status, origin).toBe(403);
+    expect((await req('/api/login', { user: 'ana', password: 'ana long password' })).status).toBe(200);
+  });
+  it('closes a connection that never completes its TLS handshake', async () => {
+    const { port } = await boot({ handshakeTimeoutSeconds: 0.3 });
+    const closed = await new Promise<boolean>((resolve) => { const c = net.connect(port, '127.0.0.1'); c.on('close', () => resolve(true)); c.on('error', () => undefined); setTimeout(() => { c.destroy(); resolve(false); }, 3000); });
+    expect(closed).toBe(true);
   });
 });

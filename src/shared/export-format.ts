@@ -7,10 +7,15 @@ import type { SourceField } from './record-source';
 /** `neutralise` (the web): a text that a spreadsheet would read as a formula (starts with = + - @ TAB or CR) is written with a leading apostrophe; numbers and dates are untouched. */
 export interface CellTexts { info: LocaleInfo; yes: string; no: string; neutralise?: boolean; keepNumbers?: boolean }
 export const FORMULA_START = /^[=+\-@\t\r]/;
-/** A text a spreadsheet would run: it starts with = @ TAB CR, or with + - and holds more than digits and their separators (a signed
+/** A text a spreadsheet would run: it starts (after any double quotes and blanks) with = @ TAB CR, or with + - and holds more than digits and their separators (a signed
  *  number, a phone number such as +33 6 12 34 are not formulas, and an apostrophe would damage them): `keepNumbers`, the desktop's.
  *  The web protects every text that starts with + or -. */
-export const isFormulaText = (s: string, keepNumbers = false): boolean => FORMULA_START.test(s) && !(keepNumbers && /^[+-][\d\s.,()+\-/]*$/.test(s));
+export const isFormulaText = (s: string, keepNumbers = false): boolean => {
+  const runs = (x: string): boolean => FORMULA_START.test(x) && !(keepNumbers && /^[+-][\d\s.,()+\-/"]*$/.test(x));
+  // a spreadsheet reads a cell written as "=..." or " =..." after removing the quotes and the blanks in front of it: judged from there too
+  const bare = s.replace(/^[\s"\u0000-\u001f]+/, '');
+  return runs(s) || (bare !== s && runs(bare));
+};
 
 const TEXT_TYPES = new Set(['shortText', 'longText', 'hyperlink', 'attachment']); // an Attachment cell is written as its files' names
 export const isTextField = (f: SourceField): boolean => TEXT_TYPES.has(f.type);

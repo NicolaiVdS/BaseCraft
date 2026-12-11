@@ -112,6 +112,8 @@ function sourceOfNow(db: DatabaseSync, name: string): Source | undefined {
 const MAX_LOOP_RECORDS = 5_000_000;
 /** The same for a loop over a query with no record numbers (totals, DISTINCT: its rows are kept as they are read): their size, estimated at twice what they weigh in the heap (about 270 bytes for three numbers), at most this. */
 const MAX_LOOP_BYTES = 256 * 1024 * 1024;
+/** What a row kept by such a loop weighs, as estimated: 200 for the record, 80 for each value, and the characters (twice) or bytes of a text or a BLOB. */
+export const rowBytes = (r: readonly unknown[]): number => 200 + r.reduce<number>((n, v) => n + 80 + (typeof v === 'string' ? 2 * v.length : typeof v === 'object' && v !== null ? (v as Uint8Array).byteLength : 0), 0);
 
 /** `depth`: how many macros run inside each other here; `max`: how many Access allows for the write that began the chain (MAX_DATA_MACRO_DEPTH). */
 export async function runEvent(db: DatabaseSync, dm: DataMacros, event: DataEvent, design: TableDesign, rows: { old?: Row; next?: Row; isInsert?: boolean; rowid?: number }, info: LocaleInfo, now: () => Date, depth = 1, max = 5, root?: string, named?: { name: string; params: Record<string, Value> }): Promise<EventOutcome> {
@@ -181,7 +183,7 @@ export async function runEvent(db: DatabaseSync, dm: DataMacros, event: DataEven
           try { for (const r of cursor) { if (ids.length >= MAX_LOOP_RECORDS) throw new MacroRunaway(); ids.push(Number(r[0])); } } catch (e) { throw queryError(e); }
           return (function* () { for (const id of ids) yield entry(s, id, {}); })();
         }
-        try { const all: DataRecord[] = []; let bytes = 0; for (const r of cursor) { bytes += 200 + r.reduce<number>((n, v) => n + 80 + (typeof v === 'string' ? 2 * v.length : 0), 0); if (bytes > MAX_LOOP_BYTES) throw new MacroRunaway(); all.push(make(r)); } return all; } catch (e) { throw queryError(e); }
+        try { const all: DataRecord[] = []; let bytes = 0; for (const r of cursor) { bytes += rowBytes(r); if (bytes > MAX_LOOP_BYTES) throw new MacroRunaway(); all.push(make(r)); } return all; } catch (e) { throw queryError(e); }
       }
       let stmt = k.stmts.get(compiled.sql);
       if (!stmt) { stmt = authorizedPrepare(db, compiled.sql); stmt.setReturnArrays(true); k.stmts.set(compiled.sql, stmt); }

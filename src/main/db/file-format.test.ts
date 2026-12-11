@@ -73,6 +73,17 @@ describe('file-format', () => {
     expect(b.db.prepare("SELECT bc_fold('Éte') AS v").get()).toEqual({ v: 'ete' });
     b.db.close();
   });
+  it('a view of the file cannot call an application function that is not safe for the schema (trusted_schema is off)', () => {
+    createBaseFile(p, '0.1.0');
+    const raw = new DatabaseSync(p);
+    raw.exec(`CREATE VIEW V AS SELECT bc_fold('Éte') AS v`);
+    raw.close();
+    const b = openBaseFile(p, 'write', '0.1.0');
+    expect(b.db.prepare('PRAGMA trusted_schema').get()).toEqual({ trusted_schema: 0 });
+    expect(() => b.db.prepare('SELECT * FROM V').all()).toThrow(/unsafe use of/);
+    expect(b.db.prepare("SELECT bc_fold('Éte') AS v").get()).toEqual({ v: 'ete' });   // the application's own statements still call it
+    b.db.close();
+  });
   it('refuses to overwrite', () => {
     createBaseFile(p, '0.1.0');
     expectCode(() => createBaseFile(p, '0.1.0'), 'exists');

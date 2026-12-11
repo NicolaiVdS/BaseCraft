@@ -79,6 +79,8 @@ A cross-test suite runs the same expressions on BaseCraft's evaluator, on SQLite
 - Refused on SQL Server (bc:serverFunction): & takes text, Null, an AutoNumber or an integer literal. Access's `&` formats other numbers and dates with regional settings.
 - A division by zero ends the SQL Server query (Access: an error in that cell). This also holds for `\` and `Mod` by zero, and for a division in an `IIf` branch, but only when a row takes that branch.
 - Sqr of a negative number ends the SQL Server query (Access: an error in that cell)
+- A Null given to Sqr, CInt, CLng, CDbl, CCur, CBool, DateSerial, TimeSerial or Replace gives Null on SQL Server (Access: an error in that cell)
+- A date plus a Decimal literal (such as 0.6 / 86400) is a date rounded to the second on SQL Server (BaseCraft locally and Access: a number, the serial day)
 - Nz(v) without a default gives 0 or a zero-length text by type on SQL Server (BaseCraft locally: Empty, shown as Null)
 - DateDiff with "w" or "ww" and DatePart with "ww" are refused on SQL Server (bc:serverFunction)
 - Space and String of a negative count give Null on SQL Server (Access: an error)
@@ -88,7 +90,7 @@ A cross-test suite runs the same expressions on BaseCraft's evaluator, on SQLite
 - A criterion on a case-sensitive column (or between two columns of different collations) cannot use the column's index.
 - In a `Like` class, a range of ASCII letters or digits (`[a-z]`, `[0-9]`) and `#` match those characters only, as Access. Any other range (`[à-ÿ]`) follows the collation's order.
 
-Unlike PostgreSQL, `Replace` follows the comparison rule above: it finds its text without case, also on a case-sensitive column, as Access. `Replace` is therefore not a difference from Access here. A date with fractional seconds plus a fraction of a day is rounded to the second, as Access. A Yes/No value reads -1 (Yes) or 0 (No) in expressions, as in Access.
+Unlike PostgreSQL, `Replace` follows the comparison rule above: it finds its text without case, also on a case-sensitive column, as Access. `Replace` of a text is therefore not a difference from Access here. A Yes/No value reads -1 (Yes) or 0 (No) in expressions, as in Access.
 
 ## Locking
 

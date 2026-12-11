@@ -357,6 +357,14 @@ describe('RunDataMacro from a user macro (batch 17)', () => {
     expect(await runMacroDef(m([act('RunDataMacro', { MacroName: 'Lines.Bad' })]), 'M', h)).toMatchObject({ ok: false, failure: { code: 'actionFailed', detail: 'Division by zero' } });
     expect(await runMacroDef(m([act('SetTempVar', { Name: 'r', Expression: '[ReturnVars]![nope]' })]), 'M', h)).toMatchObject({ ok: false });   // none was returned yet
   });
+  it('waits for Enable Content: a blocked action reaches no data macro', async () => {
+    const h = host({});
+    let ran = 0;
+    h.runDataMacro = async () => { ran++; return { ok: true, returnVars: {} }; };
+    h.contentEnabled = () => false;
+    expect(await runMacroDef(m([act('RunDataMacro', { MacroName: 'Lines.Sum' })]), 'M', h)).toMatchObject({ ok: false, failure: { code: 'blocked' } });
+    expect(ran).toBe(0);
+  });
   it('is unknownAction where the host cannot run data macros', async () => {
     expect(await runMacroDef(m([act('RunDataMacro', { MacroName: 'T.M' })]), 'M', host({}))).toMatchObject({ ok: false, failure: { code: 'unknownAction' } });
   });

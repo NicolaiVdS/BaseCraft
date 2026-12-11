@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { buildCorpus } from './repair-corpus';
-import { repairBase } from './repair';
+import { plainCreateTable, repairBase } from './repair';
 import { openBaseFile } from './file-format';
 import type { RepairReport } from '../../shared/repair';
 
@@ -349,4 +349,14 @@ describe('Repair stress', () => {
     }
     expect(fails).toEqual([]);
   }, 900000);
+});
+
+it('a table text of a damaged file is run only when it is a plain CREATE TABLE', () => {
+  const ok = ['CREATE TABLE "T" ("Id" INTEGER PRIMARY KEY AUTOINCREMENT, "Nom" TEXT CHECK (length("Nom") <= 255), "A" INTEGER CHECK ("A" BETWEEN 0 AND 255), "B" INTEGER NOT NULL DEFAULT 0 CHECK ("B" IN (0, 1)), "C" VARCHAR(20), FOREIGN KEY ("A") REFERENCES "U" ("Id"))',
+    'CREATE TABLE Clients (N INTEGER, V DECIMAL(10, 2), UNIQUE (N))',
+    `CREATE TABLE "Clients é" ("Id" INTEGER PRIMARY KEY AUTOINCREMENT, "Nom complet" TEXT COLLATE NOCASE CHECK (lower("Nom complet") LIKE 'a%'), "C" TEXT DEFAULT CURRENT_TIMESTAMP, "D" TEXT DEFAULT (date('now')), "P" INTEGER REFERENCES "Clients é"("Id") ON DELETE SET NULL)`];
+  for (const s of ok) expect(plainCreateTable(s), s).toBe(true);
+  const bad = ['CREATE TABLE "T" AS SELECT * FROM "U"', 'CREATE TABLE "T" ("A" TEXT); DROP TABLE "U"', 'CREATE TABLE "T" ("A" TEXT CHECK (length(randomblob(900000000)) > 0))',
+    'CREATE TABLE "T" ("A" TEXT DEFAULT (printf(\'%.*c\', 900000000, \'x\')))', 'CREATE TABLE "T" ("A" INTEGER, "B" INTEGER GENERATED ALWAYS AS (abs("A")) STORED)', 'CREATE TABLE "T" ("A" TEXT) -- x', 'DROP TABLE "T"'];
+  for (const s of bad) expect(plainCreateTable(s), s).toBe(false);
 });

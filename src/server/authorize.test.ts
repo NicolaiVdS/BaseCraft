@@ -368,3 +368,13 @@ describe('M25: the rights the owner ticks are the rights the server enforces', (
     await expect(save({ Calc: 5 })).rejects.toThrow('bc:webRefused|rights|Cust.(calculated)');
   });
 });
+
+describe('sourcesDescribe lookups', () => {
+  it('a field whose Row Source the account may not read shows no lookup (nor its SQL text), as tablesDesign', () => {
+    const post = guard(app, staff, 'sourcesDescribe', [t('Clients')])!;
+    const f = (lookup: unknown) => ({ name: 'f', props: { lookup } });
+    const out = post({ fields: [f({ kind: 'table', table: 'Salaries' }), f({ kind: 'table', table: 'SELECT Pay FROM Salaries' }), f({ kind: 'table', table: 'Clients' }), f({ kind: 'values', values: ['a'] })] }) as { fields: { props: { lookup?: { kind: string } } }[] };
+    expect(out.fields.map((x) => x.props.lookup?.kind ?? null)).toEqual([null, null, 'table', 'values']);
+    expect(JSON.stringify(out)).not.toContain('Salaries');
+  });
+});

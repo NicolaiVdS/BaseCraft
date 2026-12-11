@@ -43,6 +43,17 @@ export interface RepairOptions {
 // The schema text of a damaged file is run by prepare().run(), never exec(): SQLite compiles one statement and ignores what follows it.
 const SYSTEM_NAMES = SYSTEM_DDL.map((s) => /CREATE TABLE (\w+)/.exec(s)![1]!);
 const isSystem = (n: string) => SYSTEM_NAMES.includes(n);
+/** The functions a table's own text may call (the length check of a short text, a date default, the plain scalar ones; never printf, randomblob, zeroblob, hex, replace, which can build a huge value). */
+const TABLE_FUNCTIONS: ReadonlySet<string> = new Set(['length', 'integer', 'int', 'bigint', 'smallint', 'tinyint', 'text', 'real', 'varchar', 'nvarchar', 'char', 'nchar', 'character', 'decimal', 'numeric', 'float', 'double', 'in', 'check', 'key', 'unique', 'default', 'not', 'and', 'or', 'between', 'on', 'using', 'collate', 'date', 'time', 'datetime', 'julianday', 'strftime', 'abs', 'lower', 'upper', 'coalesce', 'ifnull', 'nullif', 'substr', 'trim', 'ltrim', 'rtrim', 'round', 'typeof', 'instr']);
+/** Whether the text of a table taken from a damaged file is a plain CREATE TABLE this program may run: one statement, no query, no generated column, and no call but the
+ *  closed list above (the length check, the type names that take a size, the words that open a parenthesis). Any other text is not run: the table is made again from the design. */
+export function plainCreateTable(sql: string): boolean {
+  const bare = sql.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'|`[^`]*`|\[[^\]]*\]/g, '""').replace(/;\s*$/, '');
+  if (!/^\s*CREATE\s+TABLE\b/i.test(bare) || /;|--|\/\*|\b(SELECT|GENERATED|AS)\b/i.test(bare)) return false;
+  const rest = bare.replace(/^\s*CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?[^\s(]+/i, '').replace(/\bREFERENCES\s+[^\s(]+/gi, '');
+  for (const m of rest.matchAll(/([A-Za-z_][\w$]*)\s*\(/g)) if (!TABLE_FUNCTIONS.has(m[1]!.toLowerCase())) return false;
+  return true;
+}
 const MAGIC = Buffer.from('SQLite format 3\0', 'latin1');
 const yieldLoop = () => new Promise<void>((r) => setImmediate(r));
 const errcode = (e: unknown) => (e as { errcode?: number }).errcode;
@@ -746,7 +757,7 @@ export async function repairBase(source: string, opts: RepairOptions = {}): Prom
       if (isSystem(e.name)) continue;
       tick('data', step++, totalSteps, e.name);
       let made = false;
-      if (e.sql && !e.synth && /^\s*CREATE\s+TABLE\b/i.test(e.sql)) {
+      if (e.sql && !e.synth && plainCreateTable(e.sql)) {
         try { out.prepare(e.sql).run(); made = true; } catch (err) { if (!(err instanceof Error)) throw err; }
       }
       if (!made) {

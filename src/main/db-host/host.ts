@@ -180,12 +180,12 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
   const jobTick = (job: string | undefined, path: string, maxBytes?: number): typeof tick => {
     if (job === undefined) return capped(tick, path, maxBytes);
     const stop = () => { if (cancelled.has(job)) throw new Error('bc:exportCancelled'); };
-    return async (done, total) => {
+    return Object.assign(async (done: number, total: number) => {
       stop();
       emit({ event: 'exportProgress', job, done, total });
       await new Promise((r) => setImmediate(r));
       stop();
-    };
+    }, { stopped: stop }); // `stopped`: the writers look at Cancel again before they replace the file
   };
   const asJob = async <T>(job: string | undefined, run: () => Promise<T>): Promise<T> => {
     try { if (job !== undefined && cancelled.has(job)) throw new Error('bc:exportCancelled'); return await run(); } finally { if (job !== undefined) cancelled.delete(job); }

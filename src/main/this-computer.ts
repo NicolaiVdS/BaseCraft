@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { isIP } from 'node:net';
 import { hostname, networkInterfaces } from 'node:os';
 import { win32 } from 'node:path';
+import { powershellPath } from './import/access-export';
 
 export interface Machine {
   /** This computer's names, lower case (short name, fully qualified name). */
@@ -65,7 +66,7 @@ export function localTarget(unc: string, m: Machine): string | null {
 /** The shares as the registry holds them, whatever the console code page: PowerShell prints the name -> folder table as JSON in UTF-8, wrapped in base64
  *  (an accented name is the same bytes on every machine; `reg query` prints it in the OEM page). */
 const SHARES_SCRIPT = "$i = Get-Item 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Shares'; $o = @{}; foreach ($n in $i.GetValueNames()) { $p = $i.GetValue($n) | Where-Object { $_ -like 'Path=*' } | Select-Object -First 1; if ($p) { $o[$n] = $p.Substring(5) } }; [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $o -Compress)))";
-const runShares = (): string => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SHARES_SCRIPT], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+export const runShares = (): string => execFileSync(powershellPath(), ['-NoProfile', '-NonInteractive', '-Command', SHARES_SCRIPT], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
 
 /** The table of shares (lower-case name -> folder) from what `runShares` printed; empty when it is unreadable: every share of this computer is then refused. */
 export function sharesFrom(read: () => string): Map<string, string> {

@@ -81,9 +81,10 @@ export function linkRows(db: DatabaseSync): LinkRow[] {
     const p = parseObject(r.props);
     const server = r.kind !== null && isServerKind(r.kind) ? serverOf(p) : undefined;
     const file = fileOf(r.kind, p);
-    const legacy = r.kind === ODBC && typeof p.table === 'string'; // D1's: remote_name is the link's own name, `table` the source's
+    // D1's: remote_name is the link's own name, `table` the source's; a server link's `table` is nothing (its table is remote_name)
+    const legacy = r.kind === ODBC && typeof p.table === 'string' && !server;
     return { name: r.name, sourceId: r.source_id, remote: legacy ? (p.table as string) : r.remote_name, ...(typeof p.description === 'string' ? { description: p.description } : {}),
-      ...(legacy && !server ? { odbc: { table: p.table as string, schema: typeof p.schema === 'string' ? p.schema : '' } } : {}),
+      ...(legacy ? { odbc: { table: p.table as string, schema: typeof p.schema === 'string' ? p.schema : '' } } : {}),
       ...(server ? { server } : {}), ...(file ? { file } : {}) };
   });
 }

@@ -45,6 +45,8 @@ export function AttachmentsDialog({ target, readOnly, onClose }: Props) {
     setBusy(false);
   };
   const cur = files?.[at];
+  // a program or script is confirmed once, by the main process (its own box, whatever the page says); any other file here
+  const ask = (f: AttachmentInfo) => (isRunnable(f.name) ? void run(() => api.attachments.open(table, field, rowid, f.id, true)) : setConfirm(f));
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation(); // the shell's shortcuts and the grid's keys stay behind
     if (e.key === 'Escape') { e.preventDefault(); if (confirm) setConfirm(null); else onClose(changed); } else trapFocus(e, ref.current);
@@ -58,7 +60,7 @@ export function AttachmentsDialog({ target, readOnly, onClose }: Props) {
           {files?.length === 0 && <div className="dialog-empty att-none" data-testid="att-none">{t('attachments.none')}</div>}
           {files?.map((f, i) => (
             <div key={f.id} role="option" aria-selected={i === at} className={`att-item${i === at ? ' selected' : ''}`} data-testid={`att-item-${i}`} tabIndex={-1}
-              onClick={() => setAt(i)} onDoubleClick={() => setConfirm(f)}>
+              onClick={() => setAt(i)} onDoubleClick={() => ask(f)}>
               <Paperclip size={14} aria-hidden /> <span className="att-name">{f.name}</span> <span className="muted">{size(f.bytes)}</span>
             </div>
           ))}
@@ -68,7 +70,7 @@ export function AttachmentsDialog({ target, readOnly, onClose }: Props) {
             onClick={() => void run(async () => { const n = await api.attachments.add(table, field, rowid); if (n.length) { await read(Number.MAX_SAFE_INTEGER); setChanged(true); } })}>{t('attachments.add')}</button>
           <button className="btn" data-testid="att-remove" disabled={busy || readOnly || !cur}
             onClick={() => void run(async () => { await api.attachments.remove(table, field, rowid, cur!.id); await read(at); }, true)}>{t('attachments.remove')}</button>
-          <button className="btn" data-testid="att-open" disabled={busy || !cur} onClick={() => setConfirm(cur!)}>{t('attachments.open')}</button>
+          <button className="btn" data-testid="att-open" disabled={busy || !cur} onClick={() => ask(cur!)}>{t('attachments.open')}</button>
           <button className="btn" data-testid="att-saveAs" disabled={busy || !cur} onClick={() => void run(() => api.attachments.save(table, field, rowid, cur!.id))}>{t('attachments.saveAs')}</button>
           <button className="btn" data-testid="att-saveAll" disabled={busy || !files?.length} onClick={() => void run(() => api.attachments.saveAll(table, field, rowid))}>{t('attachments.saveAll')}</button>
           <button className="btn btn-primary" data-testid="att-ok" onClick={() => onClose(changed)}>{t('dialog.button.ok')}</button>
@@ -76,7 +78,7 @@ export function AttachmentsDialog({ target, readOnly, onClose }: Props) {
         {confirm && (
           <div className="modal-backdrop" onClick={(e) => e.stopPropagation()}>
             <div className="modal card" role="alertdialog" aria-modal="true" aria-labelledby="att-confirm-msg" data-testid="att-confirm">
-              <p id="att-confirm-msg" className="modal-message">{t(isRunnable(confirm.name) ? 'attachments.openConfirmRunnable' : 'attachments.openConfirm', { name: confirm.name })}</p>
+              <p id="att-confirm-msg" className="modal-message">{t('attachments.openConfirm', { name: confirm.name })}</p>
               <div className="modal-buttons">
                 <button className="btn" data-testid="att-confirm-yes" onClick={() => { const f = confirm; setConfirm(null); void run(() => api.attachments.open(table, field, rowid, f.id, true)); }}>{t('dialog.button.yes')}</button>
                 <button className="btn btn-primary" autoFocus data-testid="att-confirm-no" onClick={() => setConfirm(null)}>{t('dialog.button.no')}</button>

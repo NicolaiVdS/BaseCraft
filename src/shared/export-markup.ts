@@ -59,11 +59,11 @@ export function xmlSchema(row: string, fields: SourceField[]): string {
 }
 
 /** One row as an element named `row`: one child element per field that has a value. */
-export function xmlRow(row: string, fields: SourceField[], values: SqlValue[], lost?: { count: number }): string {
+export function xmlRow(row: string, fields: SourceField[], values: SqlValue[], lost?: { count: number }, guard?: (text: string) => string): string {
   let out = `<${row}>\r\n`;
   fields.forEach((f, i) => {
     const t = xmlValue(values[i] ?? null, f);
-    if (t !== undefined) { const n = xmlName(f.name); out += `<${n}>${xmlText(t, lost)}</${n}>\r\n`; }
+    if (t !== undefined) { const n = xmlName(f.name); out += `<${n}>${xmlText(guard ? guard(t) : t, lost)}</${n}>\r\n`; }
   });
   return out + `</${row}>\r\n`;
 }

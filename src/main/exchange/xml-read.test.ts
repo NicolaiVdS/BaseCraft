@@ -70,3 +70,16 @@ it('random inputs of 1 KB read in a few milliseconds each', () => {
   }
   expect(Date.now() - t).toBeLessThan(2500);
 });
+
+it('a file whose records each bring a new field name is refused at the width limit, before any table is built', () => {
+  const text = `<d>${Array.from({ length: 6000 }, (_, i) => `<r><f${i}/></r>`).join('')}</d>`;
+  const t = performance.now();
+  expect(() => parseFlatXml(text)).toThrow(/^bc:tooManyColumns\|1999\|2000$/);
+  expect(performance.now() - t).toBeLessThan(500);
+});
+
+it('the cells of records x fields stay under the table limit', () => {
+  const wide = Array.from({ length: 1500 }, (_, i) => `<f${i}/>`).join('');
+  const text = `<d><r>${wide}</r>${'<r/>'.repeat(40000)}</d>`;
+  expect(() => parseFlatXml(text)).toThrow('bc:fileTooLarge');
+});

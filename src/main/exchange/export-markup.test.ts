@@ -114,3 +114,14 @@ it('XML: the control characters it cannot hold are counted and told, a carriage 
   const h = await session.exportMarkup({ ref: { kind: 'table', name: 'Ctl' } }, 'html', 'Ctl', path.join(dir, 'ctl.html'), { yes: 'Oui', no: 'Non' });
   expect(h).toMatchObject({ ok: true }); expect((h as { warnings: { removed?: number } }).warnings.removed).toBeUndefined();
 });
+
+it('XML: with the formula protection on, a text a spreadsheet would run gets a leading apostrophe, as in CSV and HTML; a number stays a number', async () => {
+  createTable(db, t('Gd', [f('Texte', 'shortText'), f('N', 'number')]));
+  db.prepare('INSERT INTO "Gd" ("Texte", "N") VALUES (?, ?)').run('=SUM(A1:A9)', -5);
+  const on = path.join(dir, 'gd.xml'), off = path.join(dir, 'gd2.xml');
+  await session.exportMarkup({ ref: { kind: 'table', name: 'Gd' } }, 'xml', 'Gd', on, { yes: 'Oui', no: 'Non', neutralise: true });
+  await session.exportMarkup({ ref: { kind: 'table', name: 'Gd' } }, 'xml', 'Gd', off, { yes: 'Oui', no: 'Non' });
+  expect(fs.readFileSync(on, 'utf8')).toContain("<Texte>'=SUM(A1:A9)</Texte>");
+  expect(fs.readFileSync(on, 'utf8')).toContain('<N>-5</N>');
+  expect(fs.readFileSync(off, 'utf8')).toContain('<Texte>=SUM(A1:A9)</Texte>');
+});

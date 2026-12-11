@@ -74,6 +74,8 @@ describe('database accounts: the database login is the login', () => {
   it('is CSRF-safe: another origin or a form post cannot sign in or out', async () => {
     const { url, post, signIn } = await boot('database', ['*']);
     expect((await post('/api/login', { user: 'ana', password: 'secret' }, { origin: 'http://evil.example' })).status).toBe(403);
+    expect((await post('/api/login', { user: 'ana', password: 'secret' }, { origin: url.replace(/:\d+$/, ':1') })).status).toBe(403); // same host, another port
+    expect((await post('/api/login', { user: 'ana', password: 'secret' }, { origin: url.replace('http:', 'https:') })).status).toBe(403); // same host and port, another scheme
     expect((await post('/api/login', { user: 'ana', password: 'secret' }, { 'content-type': 'text/plain' })).status).toBe(403);
     expect((await fetch(`${url}/api/login`, { method: 'POST', body: 'user=ana&password=secret', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: url } })).status).toBe(403);
     const { cookie } = await signIn('ana', 'secret');
@@ -154,6 +156,7 @@ describe('database accounts: the database login is the login', () => {
     await expect(socket('bc_session=forged')).rejects.toThrow('status 401');
     const { cookie } = await signIn('ana', 'secret');
     await expect(new Promise((res, rej) => { const w = new WebSocket(`${url.replace('http', 'ws')}/ws`, { headers: { cookie, origin: 'http://evil.example' } }); w.on('open', res); w.on('error', rej); })).rejects.toThrow();
+    await expect(new Promise((res, rej) => { const w = new WebSocket(`${url.replace('http', 'ws')}/ws`, { headers: { cookie, origin: url.replace(/:\d+$/, ':1') } }); w.on('open', res); w.on('error', rej); })).rejects.toThrow(); // same host, another port
   });
 });
 

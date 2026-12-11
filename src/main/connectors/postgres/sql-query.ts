@@ -45,7 +45,7 @@ const TEXT: ReadonlySet<FieldType> = new Set(['shortText', 'longText', 'hyperlin
 const NUMBER_CAST: Record<string, PgParam['cast']> = { single: 'float8', double: 'float8', decimal: 'numeric' };
 export const castOf = (p: BoundParam | undefined): PgParam['cast'] => {
   switch (p?.type) {
-    case 'number': case 'autoNumber': return NUMBER_CAST[p.props?.numberSize ?? ''] ?? 'int4';
+    case 'number': case 'autoNumber': return (Object.hasOwn(NUMBER_CAST, p.props?.numberSize ?? '') ? NUMBER_CAST[p.props!.numberSize!] : undefined) ?? 'int4';
     case 'currency': return 'numeric';
     case 'dateTime': return 'timestamp';
     case 'yesNo': return 'boolean';

@@ -4,6 +4,8 @@
 import { readFileSync, statSync } from 'node:fs';
 import { MAX_EXCEL_BYTES } from '../../shared/exchange';
 import { xmlUnname } from '../../shared/export-markup';
+import { MAX_IMPORT_FIELDS } from '../../shared/import-text';
+import { LIMITS } from './xlsx-read';
 
 export interface FlatXml { row: string; columns: string[]; rows: string[][] }
 
@@ -91,6 +93,7 @@ export function parseFlatXml(text: string): FlatXml {
   const finishRow = () => {
     records.push(cur!);
     cur = null;
+    if (records.length * columns.length > LIMITS.tableCells) throw new Error('bc:fileTooLarge'); // the table built at the end: records x fields
   };
   const known = new Set<string>();
   for (const [cdata, dtd, close, name, , selfClose, chars] of tokens(body)) {
@@ -119,7 +122,10 @@ export function parseFlatXml(text: string): FlatXml {
     }
     if (depth === 2) { // a field
       field = xmlUnname(name);
-      if (!known.has(field)) { known.add(field); columns.push(field); }
+      if (!known.has(field)) {
+        known.add(field); columns.push(field);
+        if (columns.length > MAX_IMPORT_FIELDS) throw new Error(`bc:tooManyColumns|${MAX_IMPORT_FIELDS}|${columns.length}`); // before any row is built
+      }
       if (selfClose) { if (!cur!.has(field)) cur!.set(field, ''); } else { fieldText = ''; depth = 3; }
       continue;
     }

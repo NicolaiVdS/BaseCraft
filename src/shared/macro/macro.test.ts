@@ -97,8 +97,8 @@ describe('macro definition', () => {
 });
 
 describe('action catalogue', () => {
-  it('catalogue: 77 actions, sixteen unsafe, every label in both languages', () => {
-    expect(ACTIONS).toHaveLength(77); expect(ACTIONS.filter((a) => a.unsafe).map((a) => a.name)).toEqual(['CopyObject', 'DeleteObject', 'Echo', 'EMailDatabaseObject', 'ExportWithFormatting', 'ImportExportSpreadsheet', 'ImportExportText', 'OpenModule', 'PrintOut', 'RenameObject', 'RunCode', 'RunSQL', 'RunSavedImportExport', 'SaveObject', 'SetValue', 'SetWarnings']);
+  it('catalogue: 77 actions, seventeen unsafe, every label in both languages', () => {
+    expect(ACTIONS).toHaveLength(77); expect(ACTIONS.filter((a) => a.unsafe).map((a) => a.name)).toEqual(['CopyObject', 'DeleteObject', 'Echo', 'EMailDatabaseObject', 'ExportWithFormatting', 'ImportExportSpreadsheet', 'ImportExportText', 'OpenModule', 'PrintOut', 'RenameObject', 'RunCode', 'RunDataMacro', 'RunSQL', 'RunSavedImportExport', 'SaveObject', 'SetValue', 'SetWarnings']);
     for (const a of ACTIONS) for (const cat of [fr, en]) { expect(get(cat, `macro.action.${a.name}`)).toBeTruthy();
       for (const g of a.args) { expect(get(cat, `macro.arg.${g.name}`)).toBeTruthy(); for (const o of g.options ?? []) expect(get(cat, `macro.argValue.${g.name}.${o || 'empty'}`)).toBeTruthy(); } }
     expect(fr.macro.action.OpenForm).toBe('OuvrirFormulaire'); expect(actionDef('OpenReport')?.args.find((x) => x.name === 'View')?.default).toBe('preview');
