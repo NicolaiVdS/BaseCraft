@@ -333,6 +333,19 @@ describe('Access writings (E3)', () => {
     expect(printSql(parseSql(q))).toContain('[Forms]![F]![c]');
     expect(() => parseSql('SELECT a FROM T WHERE a = A!B!C')).toThrow(/badMember/);
   });
+  it('Q.T.F: the column T.F of a query (Access names so a field two of its sources share), written without brackets', () => {
+    same('SELECT Q.Vendeurs.Nom, [Q].[Clients].[Nom] FROM Q', 'SELECT Q.[Vendeurs.Nom], Q.[Clients.Nom] FROM Q');
+    same('SELECT Forms.F.Value FROM Forms', 'SELECT [Forms].[F].[Value] FROM [Forms]');   // T.F.Value is still a multivalued field's values
+  });
+  it('a form or report control written with dots, as Access also reads it: [Forms].[F].[c] is [Forms]![F]![c]', () => {
+    const q = 'SELECT a FROM T WHERE (((T.d)>=[Forms].[Ventes].[txtDu] And (T.d)<=Forms.Ventes.txtAu) AND a = [Reports].[R].[c])';
+    same(q, 'SELECT a FROM T WHERE (((T.d)>=[Forms]![Ventes]![txtDu] And (T.d)<=Forms!Ventes!txtAu) AND a = [Reports]![R]![c])');
+    same('SELECT [Forms].[a] FROM [Forms]', 'SELECT Forms.a FROM Forms');   // two parts: a table named Forms and its field, as before
+    same('SELECT Forms.F.Value FROM Forms', 'SELECT [Forms].[F].[Value] FROM [Forms]');   // T.F.Value: a multivalued field's values, as before
+    // the control's Value, its default property: the control itself
+    same('SELECT a FROM T WHERE a = Forms.[Suivi commandes].cboClient.value AND b = [Forms]![F]![c].[Value]', 'SELECT a FROM T WHERE a = [Forms]![Suivi commandes]![cboClient] AND b = [Forms]![F]![c]');
+    expect(() => parseSql('SELECT a FROM T WHERE a = [Forms].[F].[c].[d]')).toThrow();
+  });
   it('WITH OWNERACCESS OPTION is accepted and dropped', () => {
     same('SELECT a FROM T WITH OWNERACCESS OPTION;', 'SELECT a FROM T;');
     same('SELECT a FROM T UNION SELECT a FROM U WITH OWNERACCESS OPTION', 'SELECT a FROM T UNION SELECT a FROM U');

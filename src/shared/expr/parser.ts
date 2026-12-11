@@ -340,12 +340,24 @@ class Parser {
         if (call) return this.nested(() => this.call(t));
         if (this.opts.controlRefs && this.isOp('.') && ['report', 'form'].includes(asciiLower(this.peek().v)) && this.isOp('!', this.peek(2))) this.p += 2;   // `[Sub].[Report]!x`: the subreport's control
         if (this.isOp('!')) return this.member(t);
+        // `[Forms].[F].[c]`, `Reports.R.c`: Access reads these dots as `!`, a control of an open form or report (a table's name has
+        // two parts at most; `T.F.Value` stays a multivalued field's values)
+        const root = memberRoot(t.v), ctl = this.peek(3);
+        if ((root === 'Forms' || root === 'Reports') && this.isOp('.') && this.isOp('.', this.peek(2)) && [this.peek(), ctl].every((x) => x.t === 'id' && (x.bare || x.v !== ''))
+          && asciiLower(ctl.v) !== 'value') {
+          const path = [root, this.peek().v, ctl.v];
+          this.p += 4;
+          this.controlValue();
+          return { k: 'member', path };
+        }
         const f = this.peek();
         if (this.opts.qualified && this.isOp('.') && f.t === 'id' && (f.bare || f.v !== '')) {
           this.p += 2;
           // `T.F.Value`: one value of a multivalued field F (only that spelling goes further than two parts)
           const v = this.peek();
           if (this.isOp('.') && v.t === 'id' && v.v.toLowerCase() === 'value') { this.p += 2; return { k: 'id', name: f.v, table: t.v, value: true }; }
+          // `Q.T.F`: the column `T.F` of Q (Access names so a field two of Q's sources share), written without its brackets
+          if (this.isOp('.') && v.t === 'id' && (v.bare || v.v !== '')) { this.p += 2; return { k: 'id', name: `${f.v}.${v.v}`, table: t.v }; }
           return { k: 'id', name: f.v, table: t.v };
         }
         return { k: 'id', name: t.v };
@@ -388,7 +400,13 @@ class Parser {
       throw new ExprSyntaxError('badMember', { start: t.start, end: this.toks[this.p - 1]!.end });
     }
     if (root === 'Screen' && path.length === 2) path[1] = 'ActiveControl';   // the spelling typed is not kept
+    if (root === 'Forms' || root === 'Reports') this.controlValue();
     return { k: 'member', path };
+  }
+  /** After a form's or report's control: `.Value`, its default property, read as the control itself (Access writes it so too). */
+  private controlValue(): void {
+    const v = this.peek();
+    if (this.isOp('.') && v.t === 'id' && asciiLower(v.v) === 'value') this.p += 2;
   }
 
   private call(name: Token): Expr {
