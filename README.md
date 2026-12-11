@@ -250,7 +250,7 @@ in
 
 ## Build from source
 
-Requirements: [Node.js](https://nodejs.org/) 24 or later (BaseCraft uses the built-in `node:sqlite`).
+Requirements: [Node.js](https://nodejs.org/) 24 or later (BaseCraft uses the built-in `node:sqlite`). Linked ODBC tables need the ODBC helper, a small C program: `npm run build:odbc-helper` builds it with this computer's C compiler (on Linux and macOS, with unixODBC's headers: `unixodbc-dev` on Debian, `brew install unixodbc` on macOS). The `dist:*` scripts build it for their targets with [zig](https://ziglang.org/download/) on the `PATH` (CI uses 0.17.1); see [ODBC sources](docs/odbc.md#the-odbc-helper).
 
 ```sh
 npm install

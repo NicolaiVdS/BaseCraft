@@ -42,6 +42,21 @@ jobs:
         run: npm run build:webclient
       - if: inputs.from == ''
         run: node scripts/licenses.mjs --allow-pending
+      # The installers' ODBC helper (resources/odbc-helper): zig cc builds each target, Linux for glibc 2.28 as Electron needs;
+      # the Linux and macOS builds take unixODBC's headers.
+      - if: inputs.from == ''
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+          use-cache: false
+      - name: ODBC helper
+        if: inputs.from == ''
+        run: |
+          case "$RUNNER_OS" in
+            Linux) npm run build:odbc-helper -- --target linux-x64 --target linux-arm64 ;;
+            macOS) brew install unixodbc && npm run build:odbc-helper -- --target darwin-arm64 ;;
+            Windows) npm run build:odbc-helper -- --target win32-x64 ;;
+          esac
       - if: inputs.from == ''
         run: npx electron-builder ${{ runner.os == 'macOS' && '--mac dir --arm64' || '--win dir --x64' }} --publish never
       - name: The application, as downloaded

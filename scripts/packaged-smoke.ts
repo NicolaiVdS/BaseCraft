@@ -22,7 +22,8 @@ import { f, t } from '../src/shared/test-fixtures';
 import { emptyWebApp } from '../src/shared/web-app';
 
 const PLACES = ['dist/win-unpacked/BaseCraft.exe', 'dist/linux-unpacked/basecraft', 'dist/mac-arm64/BaseCraft.app/Contents/MacOS/BaseCraft'];
-const RESOURCES = ['app.asar', 'web-client/index.html', 'python/pyodide.mjs', 'licenses.json', 'access-export.ps1', 'access-build.ps1', 'odbc.ps1', 'spellcheck.ps1'];
+const HELPER = process.platform === 'win32' ? 'odbc-helper/bc-odbc.exe' : 'odbc-helper/bc-odbc';
+const RESOURCES = ['app.asar', 'web-client/index.html', 'python/pyodide.mjs', 'licenses.json', 'access-export.ps1', 'access-build.ps1', 'odbc.ps1', 'spellcheck.ps1', HELPER];
 const WINDOW_MS = 90_000;
 const get = (url: string) => new Promise<{ status: number; body: string }>((ok, no) => {
   https.get(url, { rejectUnauthorized: false }, (r) => { let body = ''; r.on('data', (d) => { body += d; }); r.on('end', () => ok({ status: r.statusCode ?? 0, body })); }).on('error', no);
@@ -92,6 +93,10 @@ export default async function smoke([given]: string[]): Promise<number> {
     const missing = RESOURCES.filter((x) => !existsSync(join(resources, x)));
     if (missing.length) throw new Error(`missing from the package: ${missing.join(', ')}`);
     console.log('ok   its resources are there');
+    // The ODBC helper runs on this system (its C library, its signature on macOS) and answers, with or without a driver manager.
+    const odbc = spawnSync(join(resources, HELPER), { input: '{"id":1,"op":"x"}\n', encoding: 'utf8', timeout: 30_000 });
+    if (!/^\{"id":1,"error":\{"state":"BC00[12]"/.test(odbc.stdout ?? '')) throw new Error(`the ODBC helper does not answer: ${odbc.error?.message ?? (odbc.stderr || odbc.stdout || `exit ${odbc.status}`)}`);
+    console.log('ok   its ODBC helper answers');
     const st = await evaluate(page, `basecraft.serve.account('add', 'ana', 'ana long password', []).then(() => basecraft.serve.start(0, 'local'))`) as { urls?: string[] };
     const url = st.urls?.[0];
     if (!url) throw new Error(`serving did not start: ${JSON.stringify(st)}`);
