@@ -332,6 +332,7 @@ function resolve(e: Id, lvl: Level, outputs: boolean): ResolvedRef {
   return { kind: 'param', name: e.name };
 }
 
+const CONSTANT_WORDS: Record<string, boolean> = { yes: true, on: true, no: false, off: false };
 /** Resolves every identifier of `e` (subqueries bound one level deeper) and infers parameter types from comparisons. */
 function walk(e: Expr, lvl: Level, ctx: Ctx, outputs: boolean): void {
   if (e.k === 'member') {
@@ -345,6 +346,13 @@ function walk(e: Expr, lvl: Level, ctx: Ctx, outputs: boolean): void {
   }
   if (e.k === 'id') {
     const r = resolve(e, lvl, outputs);
+    // Yes, No, On, Off that name no field, output or declared parameter: the constants True and False, as an expression reads them (evaluate.ts NAMES)
+    const word = e.table === undefined ? CONSTANT_WORDS[e.name.toLowerCase()] : undefined;
+    if (word !== undefined && r.kind === 'param' && !ctx.params.some((p) => sameName(p.name, e.name))) {
+      Object.assign(e as Expr, { k: 'bool', v: word });
+      delete (e as { name?: string }).name;
+      return;
+    }
     ctx.refs.set(e, r);
     if (r.kind === 'param') addParam(ctx, r.name);
     else if (r.kind === 'column' && r.multi) { ctx.multi = true; if (ctx.action) fail('multiAction', multiAction(r.multi.field)); }

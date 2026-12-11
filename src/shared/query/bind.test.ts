@@ -62,6 +62,15 @@ it('parameters: declared first, inferred types, merged names', () => {
 it('AutoNumber comparison gives a Long Integer parameter', () =>
   expect(b('SELECT * FROM Clients WHERE [N°] = [Num]').params).toEqual([{ name: 'Num', type: 'number', props: expect.objectContaining({ numberSize: 'longInteger' }) }]));
 it('typo becomes a parameter, like Access', () => expect(b('SELECT * FROM Clients WHERE Vile = "Lyon"').params).toEqual([{ name: 'Vile', type: null }]));
+it('Yes, No, Off that name no field, output or declared parameter: the constants True and False (a field of that name wins, as in an expression)', () => {
+  const where = (q: BoundQuery) => printSql({ params: [], body: { ...(q.query.body as SelectQuery), items: [{ e: { k: 'star' } as Expr }] } });
+  const q = b('SELECT * FROM W WHERE y = Yes Or y = no Or y = OFF'); // On: a word of SQL (JOIN ... ON)
+  expect(q.params).toEqual([]);
+  expect(where(q)).toMatch(/True.*False.*False/);
+  const withNo = bindQuery(parseSql('SELECT a FROM T2 WHERE No = 1 AND a = Yes'), { ...cat, table: (n) => (sameName(n, 'T2') ? t('T2', [f('a', 'yesNo'), f('No', 'number')]) : cat.table(n)) });
+  expect([withNo.params, [...withNo.refs.values()].filter((r) => r.kind === 'column').map((r) => (r as { field: string }).field)]).toEqual([[], ['a', 'No', 'a']]);
+  expect(b('PARAMETERS Yes Bit; SELECT * FROM W WHERE y = Yes').params.map((p) => p.name)).toEqual(['Yes']);
+});
 it.each([
   ['SELECT * FROM Zzz', 'unknownSource', 'Zzz'], ['SELECT [N°] FROM Clients, Commandes', 'ambiguousField', 'N°'],
   ['SELECT * FROM QCycle1', 'circular', 'QCycle1 → QCycle2 → QCycle1'], ['SELECT Nom, Count(*) FROM Clients', 'notGrouped', '[Nom]'],
