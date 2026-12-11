@@ -710,14 +710,14 @@ export class Session {
       if (!t.key.length || ctx.qc.writable?.(b.targetSource!) === false) return Promise.resolve({ ok: false, reason: 'readOnly' });
       const items = [...t.key.map((name) => ({ e: { k: 'id', name, table: b.keyAlias } as Expr })), ...(body.k === 'update' ? body.set.map((x) => ({ e: x.value })) : [])];
       const b2 = bindQuery({ params: b.query.params, body: { k: 'select', distinct: false, items, from: [body.from], ...(body.where ? { where: body.where } : {}), groupBy: [], orderBy: [] } }, ctx.qc.catalog);
-      return this.withServers(ctx, b2, async () => {
+      return this.withServers(ctx, b2, params, async () => {
         const c = compile(b2, paramValues(b2, params, this.info), this.info);
         const rows = runSql(ctx.qc.dbOf(b2.source, false), c.sql, c.params) as unknown as SqlOut[][];
         return remoteRunAction(ctx, b, params, opts, c.hasRowid ? rows.map((r) => r.slice(1)) : rows);   // an updatable select leads with its row number
       });
     }
     if (body.k !== 'insert' || 'values' in body.source) throw new QueryBindError('mixedSources', tableOfSource(b, b.source) ?? b.keyTable ?? '');
-    return this.withServers(ctx, b, async () => {
+    return this.withServers(ctx, b, params, async () => {
       const { select } = compileAction(b, paramValues(b, params, this.info), { locale: this.info.locale });
       return remoteRunAction(ctx, b, params, opts, runSql(ctx.qc.dbOf(b.source, false), select.sql, select.params) as unknown as SqlOut[][]);
     });
@@ -727,21 +727,23 @@ export class Session {
     const body = b.query.body;
     if (body.k === 'insert' && 'values' in body.source) throw new QueryBindError('mixedSources', b.keyTable ?? '');
     const table = ctx.qc.remote!(b.targetSource!)!.table(b.keyTable!).name;
-    if (body.k === 'insert') return this.withServers(ctx, b, async () => ({ ...actionCount(ctx.qc, ref, params, this.queryCtx(), b), table }));
+    if (body.k === 'insert') return this.withServers(ctx, b, params, async () => ({ ...actionCount(ctx.qc, ref, params, this.queryCtx(), b), table }));
     if (body.k !== 'update' && body.k !== 'delete') throw new Error('bc:invalidArgument');
     const t = ctx.qc.remote!(b.targetSource!)!.table(b.keyTable!);
     if (!t.key.length) throw new Error(`bc:serverNotSupported|noKey|${table}`); // rows are found again by key: refused before any count is shown
     const key = t.key.map((name) => ({ e: { k: 'id', name, table: b.keyAlias } as Expr }));
     const b2 = bindQuery({ params: b.query.params, body: { k: 'select', distinct: false, items: key, from: [body.from], ...(body.where ? { where: body.where } : {}), groupBy: [], orderBy: [] } }, ctx.qc.catalog);
-    return this.withServers(ctx, b2, async () => {
+    return this.withServers(ctx, b2, params, async () => {
       const c = compile(b2, paramValues(b2, params, this.info), this.info);
       const rows = runSql(ctx.qc.dbOf(b2.source, false), c.sql, c.params).map((r) => (c.hasRowid ? r.slice(1) : r));
       return { count: new Set(rows.map((r) => JSON.stringify(r))).size, table };
     });
   }
-  /** `run` over the front-end after the server tables `b` reads were brought into temp tables (materialize.ts); `run` alone when it reads none. */
-  private async withServers<T>(ctx: RemoteCtx, b: BoundQuery, run: () => T | Promise<T>): Promise<T> {
+  /** `run` over the front-end after the server tables `b` reads were brought into temp tables (materialize.ts); `run` alone when it reads none.
+   *  `params` (when the run takes any): a value missing or refused ends it before any server row is read, as Access asks for them first. */
+  private async withServers<T>(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInput> | undefined, run: () => T | Promise<T>): Promise<T> {
     if (!serverSourcesOf(ctx, b).length) return run();
+    if (params) paramValues(b, params, this.info);
     const end = await materializeServers(ctx, b, this.conn());
     this.mixServers++;
     try { return await run(); } finally { this.mixServers--; end(); }
@@ -824,7 +826,7 @@ export class Session {
     try { return await remotePageSource(ctx, b, req, withTotal); } catch (e) {
       if (!(e instanceof Error) || !/^bc:server(Function|NotSupported)\|/.test(e.message)) throw e;
     }
-    const page = await this.withServers(ctx, b, () => this.settled(() => pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b)));
+    const page = await this.withServers(ctx, b, req.params ?? {}, () => this.settled(() => pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b)));
     return { ...page, rowids: page.rowids.map(() => null) };
   }
   /** R7: a linked table without a real rowid is read, read-only, as the query `SELECT *` over it (no rowids); null otherwise. */
@@ -2001,7 +2003,7 @@ export class Session {
     if (ref.kind !== 'table') {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref);
-      if (!b.crosstab || !ctx.qc.remote!(b.source)) return b.crosstab ? this.withServers(ctx, b, () => describeQuerySource(ctx.qc, ref, this.info, params, b)) : describeQuerySource(ctx.qc, ref, this.info, params, b);
+      if (!b.crosstab || !ctx.qc.remote!(b.source)) return b.crosstab ? this.withServers(ctx, b, params, () => describeQuerySource(ctx.qc, ref, this.info, params, b)) : describeQuerySource(ctx.qc, ref, this.info, params, b);
       // C7 R15: a crosstab on a server source: headings read on the server
       if (b.crosstab.headings !== 'fixed' && b.params.length && !params) return { ...toSourceInfo(b), crosstab: { headings: 'needsParameters' } };
       return toSourceInfo(await remoteExpandCrosstab(ctx, b, b.crosstab.headings === 'fixed' ? {} : paramValues(b, params ?? {}, this.info)));
@@ -2053,7 +2055,7 @@ export class Session {
     if (ref.kind !== 'table') {
       const ctx = this.remoteCtx();
       const b = resolve(ctx.qc, ref);
-      if (!ctx.qc.remote!(b.source)) return this.withServers(ctx, b, () => this.settled(() => pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b)));
+      if (!ctx.qc.remote!(b.source)) return this.withServers(ctx, b, req.params ?? {}, () => this.settled(() => pageQuerySource(ctx.qc, ref, req, this.queryCtx(), b)));
       if (req.rowids) throw new Error('bc:invalidArgument');   // ponytail: no read by key on a server query (the caller scans); a key criterion in remotePageSource if it matters
       if (!b.crosstab) return this.serverPage(ctx, ref, b, req);
       // C7 R15: headings read on the server; a heading gone: its sort and criteria go, the page brings the columns (as pageQuerySource, B4 R14)
@@ -2333,7 +2335,7 @@ export class Session {
     const ctx = this.remoteCtx();
     const b = resolve(ctx.qc, ref, true);
     if ((b.targetSource ?? b.source) !== b.source && ctx.qc.remote!(b.targetSource!)) return this.serverCount(ctx, ref, b, params);
-    return this.serverRun(ctx, b) ? remoteActionCount(ctx, b, params) : this.withServers(ctx, b, () => actionCount(ctx.qc, ref, params, this.queryCtx(), b));
+    return this.serverRun(ctx, b) ? remoteActionCount(ctx, b, params) : this.withServers(ctx, b, params, () => actionCount(ctx.qc, ref, params, this.queryCtx(), b));
   }
   async runAction(ref: QueryRef, params: Record<string, CellInput>, opts: RunActionOptions, tick?: (done: number, total: number) => Promise<void>): Promise<ActionResult> {
     const q = this.passThrough(ref);
@@ -2349,7 +2351,7 @@ export class Session {
       const b = resolve(ctx.qc, ref, true);
       const at = b.targetSource ?? b.source;
       if (at !== b.source && ctx.qc.remote!(at)) return await this.appendToServer(ctx, b, params, opts);   // rows of other sources into a server table
-      if (!this.serverRun(ctx, b)) return await this.withServers(ctx, b, () => runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date(), ...(tick && { tick }) }, b));
+      if (!this.serverRun(ctx, b)) return await this.withServers(ctx, b, params, () => runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date(), ...(tick && { tick }) }, b));
       this.remoteTick(); // a read-only front-end writes no server table (R9; the web one does); the write sequence moves (PF6)
       return await remoteRunAction(ctx, b, params, opts);
     } catch (e) {

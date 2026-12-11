@@ -104,6 +104,17 @@ describe('remote reads through a connector', () => {
     // nothing stays behind
     expect((await s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Notes' })).fields.length).toBe(3);
   });
+  it('a query over a local and a server table asks for its parameters before it reads any server row (as Access asks first)', async () => {
+    const mixed = 'SELECT Texte, Nom FROM Notes INNER JOIN Clients ON Notes.c = Clients.id WHERE Clients.Ville = [Forms]![Dispatch]![txtVille]';
+    const read = () => fake.log.filter((x) => x === 'count' || x === 'rows');
+    s.setContentEnabled(s.activeContent().fingerprint);
+    await expect(s.pageSource({ kind: 'sql', sql: mixed }, { offset: 0, limit: 50 })).rejects.toThrow(/^bc:missingParameter\|\|\[Forms\]!\[Dispatch\]!\[txtVille\]$/);
+    await expect(s.runAction({ kind: 'sql', sql: 'INSERT INTO Notes (c, Texte) SELECT id, Nom FROM Clients WHERE Ville = [V]' }, {}, opts)).rejects.toThrow(/^bc:missingParameter\|\|V$/);
+    await expect(s.runAction({ kind: 'sql', sql: 'INSERT INTO Clients (id, Nom, Ville) SELECT c, Texte, [V] FROM Notes' }, {}, opts)).rejects.toThrow(/^bc:missingParameter\|\|V$/);
+    expect(read()).toEqual([]);
+    expect((await s.pageSource({ kind: 'sql', sql: mixed }, { offset: 0, limit: 50, params: { '[Forms]![Dispatch]![txtVille]': 'Lyon' } })).rows).toEqual([]);
+    expect(read().length).toBeGreaterThan(0);
+  });
 
   it('a query its server cannot plan is computed on the front-end, read-only, the criteria the server takes still sent', async () => {
     fake = testConnector({ tables: [clients, vue, villes], rows: { Clients: [[1, 'Dupont', 'Lyon'], [2, 'Martin', 'Brest'], [3, 'Durand', 'Lyon']] }, refuse: 'Round' });
