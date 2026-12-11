@@ -35,6 +35,7 @@ import { SETTING_CHECKS } from './settings';
 import { CONNECTORS, isServerKind } from './connectors/registry';
 import type { ServerKind } from './connectors/connector';
 import type { MigrateRequest } from '../shared/migrate';
+import { odbcParams } from './connectors/odbc/params';
 import { MAX_ODBC, type OdbcRequest } from '../shared/odbc';
 
 export { MAX_DEFINITION_CHARS };
@@ -552,18 +553,23 @@ export const serverKey = (v: unknown): string => (typeof v === 'string' && v.len
 /** A server kind this BaseCraft has a connector for (C4 R1). */
 export const serverKind = (v: unknown): ServerKind => (typeof v === 'string' && isServerKind(v) && CONNECTORS[v] ? v : bad());
 /** A server's params as its connector reads them (`Connector.params`: never a password; bc:invalidArgument). */
-/** C4: an ODBC login request: exactly one of a DSN and a connection string, bounded, no NUL. */
+/** C4: an ODBC login request: exactly one of a DSN and a connection string, bounded, no NUL; `writable` a boolean when given. */
 export function odbcRequest(v: unknown): OdbcRequest {
-  if (!isObj(v) || Object.keys(v).some((k) => !(k in MAX_ODBC))) return bad();
+  if (!isObj(v) || Object.keys(v).some((k) => !(k in MAX_ODBC) && k !== 'writable')) return bad();
   const out = {} as OdbcRequest;
-  for (const [k, max] of Object.entries(MAX_ODBC) as [keyof OdbcRequest, number][]) {
+  for (const [k, max] of Object.entries(MAX_ODBC) as [Exclude<keyof OdbcRequest, 'writable'>, number][]) {
     const x = v[k];
     if (typeof x !== 'string' || x.length > max || x.includes('\x00')) return bad();
     out[k] = x;
   }
+  if (v.writable !== undefined && typeof v.writable !== 'boolean') return bad();
+  if (v.writable) out.writable = true;
   return (out.dsn === '') === (out.connection.trim() === '') ? bad() : out;
 }
-export const serverParams = (kind: ServerKind, v: unknown): unknown => CONNECTORS[kind]!.params(v);
+/** A server's params as its connector reads them (ODBC's: its pure validator; its connector is main's, it needs the helper). */
+export const serverParams = (kind: ServerKind, v: unknown): unknown => (kind === 'odbc' ? odbcParams(v) : CONNECTORS[kind]!.params(v));
+/** Relink's kind (Change Source, the Linked Table Manager's Allow Changes): a kind with a connector here, or ODBC. */
+export const relinkKind = (v: unknown): ServerKind => (v === 'odbc' ? 'odbc' : serverKind(v));
 /** C7 R1: the migration wizard's run: a kind with a connector, its params as the connector reads them, a schema of 1 to 128
  *  characters (no other key). */
 export function migrateRequest(v: unknown): MigrateRequest {

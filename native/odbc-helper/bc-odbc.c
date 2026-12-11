@@ -8,7 +8,7 @@
 //   open {connection}       -> dbms, version, quote, txn, absolute, nullsLow, functions {string, numeric, timedate, system,
 //                              convert, add, diff, oj}, likeEscape
 //   tables                  -> rows [schema, name, type]
-//   columns {schema, table} -> columns [table, name, type, size, digits, nullable], primaryKey [table, column, seq],
+//   columns {schema, table} -> columns [table, name, type, typeName, size, digits, nullable], primaryKey [table, column, seq],
 //                              statistics [table, nonUnique, index, type, position, column]  (every value as text)
 //   exec {sql, params}      -> cursor + columns [name, type, size, digits, nullable], or affected
 //                              params: [{type: ODBC SQL type, size, digits, value: bytes | null}]
@@ -415,7 +415,7 @@ static void op_tables(double id) {
  * answer carries each row's table name and the client keeps the exact ones. A driver without SQLPrimaryKeys or SQLStatistics
  * gives an empty list there. */
 static void op_columns(double id, Node *req) {
-  static const SQLUSMALLINT pc[] = { 3, 4, 5, 7, 9, 11 }, pk[] = { 3, 4, 5 }, ps[] = { 3, 4, 6, 7, 8, 9 };
+  static const SQLUSMALLINT pc[] = { 3, 4, 5, 6, 7, 9, 11 }, pk[] = { 3, 4, 5 }, ps[] = { 3, 4, 6, 7, 8, 9 };
   Node *t = get(req, "table"), *s = get(req, "schema");
   if (!t || t->type != T_STR) { fail(id, "BC001", "table"); return; }
   SQLCHAR *sn = s && s->type == T_STR && s->len ? (SQLCHAR *)s->s : NULL;
@@ -424,7 +424,7 @@ static void op_columns(double id, Node *req) {
   if (!st) return;
   ok_start(id);
   ostr(",\"columns\":");
-  if (!SQL_SUCCEEDED(f_SQLColumns(st, NULL, 0, sn, sl, (SQLCHAR *)t->s, tl, NULL, 0)) || !put_rows(st, pc, 6)) {
+  if (!SQL_SUCCEEDED(f_SQLColumns(st, NULL, 0, sn, sl, (SQLCHAR *)t->s, tl, NULL, 0)) || !put_rows(st, pc, 7)) {
     fail_odbc(id, SQL_HANDLE_STMT, st);
     f_SQLFreeHandle(SQL_HANDLE_STMT, st);
     return;

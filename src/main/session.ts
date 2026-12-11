@@ -1263,7 +1263,8 @@ export class Session {
     if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
     const { base, password } = splitPassword(connectionString({ ...req, user: '', password: '' }));
     const cred = { user: req.user, password: req.password || password };
-    const { connector, p } = this.connectorOf(ODBC, { connection: base, user: req.user, label: odbcLabel(req) });
+    // a source that allows changes is a source of its own (params differ): links with and without them, as Access's per-table connect strings
+    const { connector, p } = this.connectorOf(ODBC, { connection: base, user: req.user, label: odbcLabel(req), ...(req.writable && { writable: true }) });
     const read = await this.remote.probe(connector, p, cred, async (c) => {
       const out: (RemoteTable | null)[] = [];
       for (const [i, name] of wanted.entries()) {

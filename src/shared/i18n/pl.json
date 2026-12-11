@@ -908,6 +908,7 @@
       "reopenFailed": "Baza danych została skompaktowana, ale nie udało się jej ponownie otworzyć; została zamknięta. Otwórz ją ponownie (przed kompaktowaniem utworzono kopię zapasową). ({{detail}})",
       "linkedTable": "Struktury tabeli połączonej nie można zmienić. Otwórz bazę danych, w której się znajduje, aby ją zmienić.",
       "linkUnavailable_missingFile": "Nie można znaleźć pliku tabeli połączonej: {{detail}}. Podaj jego nowe położenie w Menedżerze tabel połączonych.",
+      "linkUnavailable_odbcHelper": "Połączenia ODBC nie są dostępne na tym komputerze: nie znaleziono {{detail}}. W systemach Linux i macOS zainstaluj unixODBC; w przeciwnym razie zainstaluj ponownie BaseCraft.",
       "linkUnavailable_missingTable": "Połączony plik {{detail}} nie zawiera już tej tabeli.",
       "linkUnavailable_needsMigration": "Połączony plik {{detail}} został zapisany w starszej wersji BaseCraft. Otwórz go raz w BaseCraft, aby go uaktualnić.",
       "linkUnavailable_newerMajor": "Połączony plik {{detail}} został utworzony w nowszej wersji BaseCraft.",
@@ -993,6 +994,7 @@
       "linkUnavailable_needsLogin": "Logowanie anulowane: tabele połączone z {{detail}} są niedostępne.",
       "linkUnavailable_cannotConnect": "Nie można połączyć się z serwerem {{detail}}. Sprawdź nazwę serwera, port i sieć.",
       "odbc_failed": "Źródło ODBC zgłosiło błąd: {{detail}}",
+      "odbc_charset": "Źródło ODBC nie może zapisać znaku „{{detail}}”: jego zestaw znaków go nie zawiera. Zastąp go innym znakiem.",
       "odbc_unavailable": "Import ODBC nie jest dostępny na tym komputerze: nie znaleziono {{detail}}. W systemach Linux i macOS zainstaluj unixODBC.",
       "linkUnavailable_certificate": "Ta stacja robocza nie ufa certyfikatowi serwera {{detail}}. Poproś o zainstalowanie certyfikatu jego urzędu certyfikacji lub, jeśli ufasz tej sieci, wybierz w Menedżerze tabel połączonych opcję szyfrowania bez sprawdzania certyfikatu (na przykład „Szyfrowane, ufaj certyfikatowi serwera”).",
       "linkUnavailable_serverVersion": "Serwer {{detail}} używa wersji, której BaseCraft nie obsługuje (co najmniej PostgreSQL 14 lub SQL Server 2016).",
@@ -4817,7 +4819,7 @@
 
       "skipped": "Nieimportowane kolumny ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną", "known": "Znane źródło", "newConnection": "Nowe połączenie" },
+    "odbc": { "writable": "Zezwalaj na zmiany w tabelach połączonych (w przeciwnym razie są tylko do odczytu)", "title": "Importuj z bazy danych ODBC", "dsn": "Źródło danych (DSN)", "connection": "Lub parametry połączenia", "modeImport": "Zaimportuj dane źródłowe do nowej tabeli w bieżącej bazie danych", "modeLink": "Połącz ze źródłem danych, tworząc tabelę połączoną", "known": "Znane źródło", "newConnection": "Nowe połączenie" },
     "sqlite": { "title": "Importuj z SQLite", "failed": "Te tabele nie zostały zaimportowane: {{list}}." },
     "access": {
       "title": "Importuj z programu Access",
@@ -5178,6 +5180,7 @@
       "contentDisabled": "Włącz zawartość, aby otworzyć ten plik",
       "syncedFolder": "Folder synchronizowany: tylko do odczytu",
       "needsLogin": "Wymagane logowanie",
+      "odbcHelper": "ODBC niedostępne na tym komputerze",
       "cannotConnect": "Serwer nieosiągalny",
       "certificate": "Niezaufany certyfikat",
       "serverVersion": "Nieobsługiwana wersja serwera",
@@ -5190,6 +5193,9 @@
     },
     "shared": "Udostępniony plik danych",
     "refresh": "Odśwież",
+    "allowChanges": "Zezwól na zmiany",
+    "readOnly": "Ustaw tylko do odczytu",
+    "writable": "zmiany dozwolone",
     "relink": "Zmień źródło…",
     "close": "Zamknij",
     "missingTables": "Wybrany plik nie zawiera: {{names}}. Nic nie zostało zmienione."

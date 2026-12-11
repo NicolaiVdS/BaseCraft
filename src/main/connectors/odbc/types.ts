@@ -6,7 +6,8 @@ import { serverRefusal, type RemoteTable } from '../connector';
 import { cell, fitDecimal, lose } from '../lost';
 import { decodeText, fromWire } from './charset';
 
-export interface OdbcColumnInfo { name: string; type: number; size: number; digits: number; nullable: boolean }
+/** `typeName`: the driver's own name of the type (SQLColumns TYPE_NAME): Pervasive's IDENTITY says the server numbers the column. */
+export interface OdbcColumnInfo { name: string; type: number; typeName?: string; size: number; digits: number; nullable: boolean }
 
 const decimal = (precision: number, scale: number): Partial<FieldProps> => ({ type: 'number', numberSize: 'decimal', precision, scale });
 /** A column's field; null = skipped (binary, GUID's binary form, anything BaseCraft cannot compare). */
@@ -36,11 +37,19 @@ export function chooseKey(fields: string[], primaryKey: string[], unique: string
   if (usable(primaryKey)) return primaryKey;
   return unique.filter(usable).reduce<string[] | undefined>((best, k) => (!best || k.length < best.length ? k : best), undefined) ?? [];
 }
+/** An integer column the server numbers itself (Pervasive IDENTITY, SQL Server `int identity`, Access COUNTER, …). */
+const generated = (c: OdbcColumnInfo) => [4, 5, -6, -5].includes(c.type) && /identity|autoinc|auto_increment|counter|serial/i.test(c.typeName ?? '');
+/** A table's link: its fields, key and skipped columns. A generated column is AutoNumber when it is the whole key (an AutoNumber
+ *  elsewhere is no valid design: the table would not link); elsewhere a number never required, the server fills it. */
 export function odbcRemoteTable(schema: string, table: string, cols: OdbcColumnInfo[], primaryKey: string[], unique: string[][]): RemoteTable {
   const fields: FieldDef[] = []; const skipped: string[] = [];
   for (const c of cols) { const fd = odbcField(c); if (fd) fields.push(fd); else skipped.push(c.name); }
   const key = chooseKey(fields.map((f) => f.name), primaryKey, unique);
-  for (const fd of fields) if (key.includes(fd.name)) fd.props = { ...fd.props, primaryKey: true, external: true };
+  const auto = new Set(cols.filter(generated).map((c) => c.name));
+  for (const fd of fields) {
+    if (auto.has(fd.name)) fd.props = key.length === 1 && key[0] === fd.name ? { required: false, indexed: 'no', primaryKey: false, type: 'autoNumber' } : { ...fd.props, required: false };
+    if (key.includes(fd.name)) fd.props = { ...fd.props, primaryKey: true, external: true };
+  }
   const design = { name: table, fields };
   const bad = serverRefusal(design);
   return { name: table, remote: table, ...(schema ? { schema } : {}), design, key, skipped, ...(bad ? { unsupported: bad } : {}) };

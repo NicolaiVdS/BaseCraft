@@ -4,7 +4,7 @@ import { BaseFileError } from './db/file-format';
 import {
   basePath, excelOutputPath, textOutputPath, importReadPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, linkPicks, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_PAGE_ROWS,
   lookupName, nameArg, MAX_RULE_CHARS, MAX_SORT_KEYS, objectKind, objectKindOrAll, pageRequest, relation, relationsLayout, columnWidths, saveRequest, sourcePageRequest, sourceRef, str,
-  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
+  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, relinkKind, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
 } from './ipc-validate';
 import { defaultSpec } from '../shared/import-text';
 import { BUILTIN_THEMES } from '../shared/design/theme';
@@ -736,5 +736,25 @@ describe('the datasheet of a query with multivalued columns asks for their keys'
     expect(sourcePageRequest({ offset: 0, limit: 10, multiKeys: true }).multiKeys).toBe(true);
     expect(sourcePageRequest({ offset: 0, limit: 10 }).multiKeys).toBeUndefined();
     for (const x of [false, 1, 'yes', null]) expect(() => sourcePageRequest({ offset: 0, limit: 10, multiKeys: x })).toThrow(INVALID);
+  });
+});
+describe('odbcRequest', () => {
+  const req = { dsn: 'Sales', connection: '', user: 'u', password: '' };
+  it('one of a DSN and a connection string; Link\'s writable kept only when true, a boolean', () => {
+    expect(odbcRequest(req)).toEqual(req);
+    expect(odbcRequest({ ...req, writable: true })).toEqual({ ...req, writable: true });
+    expect(odbcRequest({ ...req, writable: false })).toEqual(req);
+    for (const x of [1, 'yes', null]) expect(() => odbcRequest({ ...req, writable: x })).toThrow(INVALID);
+    expect(() => odbcRequest({ ...req, other: 1 })).toThrow(INVALID);
+    expect(() => odbcRequest({ ...req, connection: 'Driver=x' })).toThrow(INVALID);
+  });
+});
+describe('relinkKind and serverParams', () => {
+  it('Relink takes ODBC (its connector is main\'s): its params by its own validator, `writable` kept', () => {
+    expect(relinkKind('odbc')).toBe('odbc');
+    expect(relinkKind('postgresql')).toBe('postgresql');
+    expect(() => relinkKind('nope')).toThrow(INVALID);
+    expect(serverParams('odbc', { connection: 'Driver=x', user: 'u', label: 'l', writable: false })).toEqual({ connection: 'Driver=x', user: 'u', label: 'l', writable: false });
+    expect(() => serverParams('odbc', { connection: '' })).toThrow(INVALID);
   });
 });

@@ -76,6 +76,22 @@ describe('ODBC links in the session, read live through the connector', () => {
     expect(props).toMatchObject({ schema: 'dbo', key: ['k'] });
     s = start();
   });
+  it('Link with changes allowed: the tables take writes; the Linked Table Manager turns them read-only and back (a source each)', async () => {
+    accepted.password = 'hidden';
+    expect(await s.linkOdbcTables({ dsn: '', connection: 'Driver=x;PWD=hidden', user: 'u', password: '', writable: true }, ['Pays'], 'x.ps1', runner)).toEqual({ ok: true });
+    await s.insert('Pays', { k: 3, v: 'c' });
+    expect(await rows()).toBe(3);
+    const params = s.listLinks().find((l) => l.name === 'Pays')!.params as Record<string, unknown>;
+    expect(params).toMatchObject({ connection: 'Driver=x', writable: true });
+    expect(await s.relinkServer(['Pays'], 'odbc', { ...params, writable: false })).toEqual({ ok: true });
+    expect((await s.refreshLinks(['Pays']))[0]!.params).toMatchObject({ writable: false }); // what the manager shows next
+    await expect(s.insert('Pays', { k: 4, v: 'd' })).rejects.toThrow('read-only base');
+    expect(await s.relinkServer(['Pays'], 'odbc', { ...params, writable: true })).toEqual({ ok: true });
+    await s.insert('Pays', { k: 4, v: 'd' });
+    expect(await rows()).toBe(4);
+    const kinds = s.listLinks().map((l) => l.kind);
+    expect(kinds).toEqual(['odbc']); // the read-only source, left without links, is gone
+  });
   it('a source made writable takes writes', async () => {
     accepted.password = 'hidden';
     await link();

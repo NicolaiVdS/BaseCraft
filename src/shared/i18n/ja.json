@@ -893,6 +893,7 @@
       "reopenFailed": "データベースは最適化されましたが、再度開けなかったため閉じました。もう一度開いてください (最適化の前にバックアップが作成されています)。({{detail}})",
       "linkedTable": "リンク テーブルの構造は変更できません。変更するには、そのテーブルを保持しているデータベースを開いてください。",
       "linkUnavailable_missingFile": "リンク テーブルのファイルが見つかりません: {{detail}}。リンク テーブル マネージャーで新しい場所を指定してください。",
+      "linkUnavailable_odbcHelper": "このコンピューターでは ODBC リンクを利用できません: {{detail}} が見つかりません。Linux と macOS では unixODBC をインストールしてください。それ以外の場合は BaseCraft を再インストールしてください。",
       "linkUnavailable_missingTable": "リンク先のファイル {{detail}} には、このテーブルがなくなりました。",
       "linkUnavailable_needsMigration": "リンク先のファイル {{detail}} は以前のバージョンの BaseCraft で保存されています。アップグレードするには、BaseCraft で一度開いてください。",
       "linkUnavailable_newerMajor": "リンク先のファイル {{detail}} は、より新しいバージョンの BaseCraft で作成されています。",
@@ -978,6 +979,7 @@
       "linkUnavailable_needsLogin": "ログインがキャンセルされました: {{detail}} のリンク テーブルは使用できません。",
       "linkUnavailable_cannotConnect": "サーバー {{detail}} に接続できません。サーバー名、ポート、ネットワークを確認してください。",
       "odbc_failed": "ODBC ソースがエラーを報告しました: {{detail}}",
+      "odbc_charset": "ODBC ソースは文字「{{detail}}」を保存できません: その文字セットにはこの文字がありません。別の文字に置き換えてください。",
       "odbc_unavailable": "このコンピューターでは ODBC のインポートを利用できません: {{detail}} が見つかりません。Linux と macOS では unixODBC をインストールしてください。",
       "linkUnavailable_certificate": "このコンピューターはサーバー {{detail}} の証明書を信頼していません。その証明機関の証明書をインストールしてもらうか、このネットワークを信頼する場合は、リンク テーブル マネージャーで、証明書を検証しない暗号化のオプション (例: 「暗号化 (サーバー証明書を信頼する)」) を選択してください。",
       "linkUnavailable_serverVersion": "サーバー {{detail}} は BaseCraft がサポートしていないバージョンを使用しています (PostgreSQL 14 以降または SQL Server 2016 以降が必要です)。",
@@ -4700,7 +4702,7 @@
 
       "skipped": "インポートされなかった列（{{table}}）：{{names}}。"
     },
-    "odbc": { "title": "ODBC データベースからインポート", "dsn": "データ ソース (DSN)", "connection": "または接続文字列", "modeImport": "ソース データを現在のデータベースの新しいテーブルにインポートする", "modeLink": "リンク テーブルを作成してデータ ソースにリンクする", "known": "既知のソース", "newConnection": "新しい接続" },
+    "odbc": { "writable": "リンク テーブルの変更を許可する (許可しない場合は読み取り専用)", "title": "ODBC データベースからインポート", "dsn": "データ ソース (DSN)", "connection": "または接続文字列", "modeImport": "ソース データを現在のデータベースの新しいテーブルにインポートする", "modeLink": "リンク テーブルを作成してデータ ソースにリンクする", "known": "既知のソース", "newConnection": "新しい接続" },
     "sqlite": { "title": "SQLite からインポート", "failed": "次のテーブルはインポートされませんでした: {{list}}。" },
     "access": {
       "title": "Access からインポート",
@@ -5016,6 +5018,7 @@
       "contentDisabled": "このファイルを開くにはコンテンツを有効にしてください",
       "syncedFolder": "同期フォルダー: 読み取り専用",
       "needsLogin": "ログインが必要です",
+      "odbcHelper": "このコンピューターでは ODBC を利用できません",
       "cannotConnect": "サーバーに接続できません",
       "certificate": "証明書が信頼されていません",
       "serverVersion": "サポートされていないサーバー バージョン",
@@ -5028,6 +5031,9 @@
     },
     "shared": "共有データ ファイル",
     "refresh": "更新",
+    "allowChanges": "変更を許可",
+    "readOnly": "読み取り専用にする",
+    "writable": "変更可",
     "relink": "リンク元の変更(C)…",
     "close": "閉じる",
     "missingTables": "選択したファイルには次のテーブルが含まれていません: {{names}}。何も変更されていません。"

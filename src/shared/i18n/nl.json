@@ -898,6 +898,7 @@
       "reopenFailed": "De database is gecomprimeerd maar kon niet opnieuw worden geopend; hij is gesloten. Open hem opnieuw (vóór het comprimeren is een back-up gemaakt). ({{detail}})",
       "linkedTable": "De structuur van een gekoppelde tabel kan niet worden gewijzigd. Open de database die de tabel bevat om deze te wijzigen.",
       "linkUnavailable_missingFile": "Het bestand van de gekoppelde tabel is niet gevonden: {{detail}}. Geef de nieuwe locatie op in Beheer gekoppelde tabellen.",
+      "linkUnavailable_odbcHelper": "ODBC-koppelingen zijn niet beschikbaar op deze computer: {{detail}} is niet gevonden. Installeer op Linux en macOS unixODBC; installeer anders BaseCraft opnieuw.",
       "linkUnavailable_missingTable": "Het gekoppelde bestand {{detail}} bevat deze tabel niet meer.",
       "linkUnavailable_needsMigration": "Het gekoppelde bestand {{detail}} is opgeslagen met een eerdere versie van BaseCraft. Open het één keer met BaseCraft om het bij te werken.",
       "linkUnavailable_newerMajor": "Het gekoppelde bestand {{detail}} is gemaakt met een nieuwere versie van BaseCraft.",
@@ -983,6 +984,7 @@
       "linkUnavailable_needsLogin": "Aanmelding geannuleerd: de gekoppelde tabellen van {{detail}} zijn niet beschikbaar.",
       "linkUnavailable_cannotConnect": "Kan de server {{detail}} niet bereiken. Controleer de servernaam, de poort en het netwerk.",
       "odbc_failed": "De ODBC-bron meldde een fout: {{detail}}",
+      "odbc_charset": "De ODBC-bron kan het teken '{{detail}}' niet opslaan: de tekenset ervan heeft het niet. Vervang het door een ander teken.",
       "odbc_unavailable": "ODBC-import is niet beschikbaar op deze computer: {{detail}} is niet gevonden. Installeer op Linux en macOS unixODBC.",
       "linkUnavailable_certificate": "Deze werkplek vertrouwt het certificaat van de server {{detail}} niet. Laat het certificaat van de certificeringsinstantie installeren of kies, als u dit netwerk vertrouwt, in Beheer gekoppelde tabellen de versleutelingsoptie zonder controle van het certificaat (bijvoorbeeld „Versleuteld, het servercertificaat vertrouwen”).",
       "linkUnavailable_serverVersion": "De server {{detail}} gebruikt een versie die BaseCraft niet ondersteunt (minimaal PostgreSQL 14 of SQL Server 2016).",
@@ -4739,7 +4741,7 @@
 
       "skipped": "Niet geïmporteerde kolommen ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken", "known": "Bekende bron", "newConnection": "Nieuwe verbinding" },
+    "odbc": { "writable": "Wijzigingen in de gekoppelde tabellen toestaan (anders zijn ze alleen-lezen)", "title": "Importeren uit een ODBC-database", "dsn": "Gegevensbron (DSN)", "connection": "Of verbindingsreeks", "modeImport": "De brongegevens importeren in een nieuwe tabel in de huidige database", "modeLink": "Koppelen aan de gegevensbron door een gekoppelde tabel te maken", "known": "Bekende bron", "newConnection": "Nieuwe verbinding" },
     "sqlite": { "title": "Importeren uit SQLite", "failed": "Deze tabellen zijn niet geïmporteerd: {{list}}." },
     "access": {
       "title": "Importeren uit Access",
@@ -5070,6 +5072,7 @@
       "contentDisabled": "Schakel inhoud in om dit bestand te openen",
       "syncedFolder": "Gesynchroniseerde map: alleen-lezen",
       "needsLogin": "Aanmelding vereist",
+      "odbcHelper": "ODBC niet beschikbaar op deze computer",
       "cannotConnect": "Server onbereikbaar",
       "certificate": "Certificaat niet vertrouwd",
       "serverVersion": "Serverversie niet ondersteund",
@@ -5082,6 +5085,9 @@
     },
     "shared": "Gedeeld gegevensbestand",
     "refresh": "Vernieuwen",
+    "allowChanges": "Wijzigingen toestaan",
+    "readOnly": "Alleen-lezen maken",
+    "writable": "wijzigingen toegestaan",
     "relink": "Bron wijzigen…",
     "close": "Sluiten",
     "missingTables": "Het gekozen bestand bevat niet: {{names}}. Er is niets gewijzigd."

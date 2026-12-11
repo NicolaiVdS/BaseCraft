@@ -898,6 +898,7 @@
       "reopenFailed": "Die Datenbank wurde komprimiert, konnte aber nicht erneut geöffnet werden und wurde geschlossen. Öffnen Sie sie erneut (vor dem Komprimieren wurde eine Sicherung erstellt). ({{detail}})",
       "linkedTable": "Die Struktur einer verknüpften Tabelle kann nicht geändert werden. Öffnen Sie die Datenbank, die sie enthält, um sie zu ändern.",
       "linkUnavailable_missingFile": "Die Datei der verknüpften Tabelle wurde nicht gefunden: {{detail}}. Geben Sie ihren neuen Speicherort im Verknüpfte-Tabellen-Manager an.",
+      "linkUnavailable_odbcHelper": "ODBC-Verknüpfungen sind auf diesem Computer nicht verfügbar: {{detail}} wurde nicht gefunden. Installieren Sie unter Linux und macOS unixODBC; andernfalls installieren Sie BaseCraft neu.",
       "linkUnavailable_missingTable": "Die verknüpfte Datei {{detail}} enthält diese Tabelle nicht mehr.",
       "linkUnavailable_needsMigration": "Die verknüpfte Datei {{detail}} wurde mit einer früheren Version von BaseCraft gespeichert. Öffnen Sie sie einmal mit BaseCraft, um sie zu aktualisieren.",
       "linkUnavailable_newerMajor": "Die verknüpfte Datei {{detail}} wurde mit einer neueren Version von BaseCraft erstellt.",
@@ -983,6 +984,7 @@
       "linkUnavailable_needsLogin": "Anmeldung abgebrochen: Die verknüpften Tabellen von {{detail}} sind nicht verfügbar.",
       "linkUnavailable_cannotConnect": "Der Server {{detail}} ist nicht erreichbar. Überprüfen Sie den Servernamen, den Port und das Netzwerk.",
       "odbc_failed": "Die ODBC-Quelle meldete einen Fehler: {{detail}}",
+      "odbc_charset": "Die ODBC-Quelle kann das Zeichen „{{detail}}“ nicht speichern: Der Zeichensatz der Quelle enthält es nicht. Ersetzen Sie es durch ein anderes Zeichen.",
       "odbc_unavailable": "Der ODBC-Import ist auf diesem Computer nicht verfügbar: {{detail}} wurde nicht gefunden. Installieren Sie unter Linux und macOS unixODBC.",
       "linkUnavailable_certificate": "Dieser Arbeitsplatz vertraut dem Zertifikat des Servers {{detail}} nicht. Lassen Sie das Zertifikat seiner Zertifizierungsstelle installieren oder wählen Sie, wenn Sie diesem Netzwerk vertrauen, im Verknüpfte-Tabellen-Manager die Verschlüsselungsoption ohne Zertifikatsprüfung (z. B. „Verschlüsselt, dem Serverzertifikat vertrauen“).",
       "linkUnavailable_serverVersion": "Der Server {{detail}} verwendet eine Version, die BaseCraft nicht unterstützt (mindestens PostgreSQL 14 oder SQL Server 2016).",
@@ -4739,7 +4741,7 @@
 
       "skipped": "Nicht importierte Spalten ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Aus einer ODBC-Datenbank importieren", "dsn": "Datenquelle (DSN)", "connection": "Oder Verbindungszeichenfolge", "modeImport": "Quelldaten in eine neue Tabelle der aktuellen Datenbank importieren", "modeLink": "Mit der Datenquelle verknüpfen, indem eine verknüpfte Tabelle erstellt wird", "known": "Bekannte Quelle", "newConnection": "Neue Verbindung" },
+    "odbc": { "writable": "Änderungen an den verknüpften Tabellen zulassen (sonst sind sie schreibgeschützt)", "title": "Aus einer ODBC-Datenbank importieren", "dsn": "Datenquelle (DSN)", "connection": "Oder Verbindungszeichenfolge", "modeImport": "Quelldaten in eine neue Tabelle der aktuellen Datenbank importieren", "modeLink": "Mit der Datenquelle verknüpfen, indem eine verknüpfte Tabelle erstellt wird", "known": "Bekannte Quelle", "newConnection": "Neue Verbindung" },
     "sqlite": { "title": "Aus SQLite importieren", "failed": "Diese Tabellen wurden nicht importiert: {{list}}." },
     "access": {
       "title": "Aus Access importieren",
@@ -5070,6 +5072,7 @@
       "contentDisabled": "Inhalt aktivieren, um diese Datei zu öffnen",
       "syncedFolder": "Synchronisierter Ordner: schreibgeschützt",
       "needsLogin": "Anmeldung erforderlich",
+      "odbcHelper": "ODBC auf diesem Computer nicht verfügbar",
       "cannotConnect": "Server nicht erreichbar",
       "certificate": "Zertifikat nicht vertrauenswürdig",
       "serverVersion": "Serverversion nicht unterstützt",
@@ -5082,6 +5085,9 @@
     },
     "shared": "Freigegebene Datendatei",
     "refresh": "Aktualisieren",
+    "allowChanges": "Änderungen zulassen",
+    "readOnly": "Schreibschutz aktivieren",
+    "writable": "Änderungen zugelassen",
     "relink": "Quelle ändern…",
     "close": "Schließen",
     "missingTables": "Die gewählte Datei enthält nicht: {{names}}. Es wurde nichts geändert."

@@ -17,7 +17,7 @@ export async function readTables(h: Helper): Promise<{ schema: string; name: str
 export async function readTable(h: Helper, t: { schema: string; remote: string }): Promise<RemoteTable | null> {
   const r = await h.call<{ columns: Row[]; primaryKey: Row[]; statistics: Row[] }>('columns', { schema: t.schema, table: t.remote });
   const mine = (x: Row) => text(x[0]) === t.remote;
-  const cols: OdbcColumnInfo[] = r.columns.filter(mine).map((x) => ({ name: text(x[1]), type: Number(text(x[2])), size: Number(text(x[3])) || 0, digits: Number(text(x[4])) || 0, nullable: text(x[5]) !== '0' }));
+  const cols: OdbcColumnInfo[] = r.columns.filter(mine).map((x) => ({ name: text(x[1]), type: Number(text(x[2])), typeName: text(x[3]), size: Number(text(x[4])) || 0, digits: Number(text(x[5])) || 0, nullable: text(x[6]) !== '0' }));
   if (!cols.length) return null;
   const pk = r.primaryKey.filter(mine).sort((a, b) => Number(text(a[2])) - Number(text(b[2]))).map((x) => text(x[1]));
   const unique = new Map<string, { pos: number; col: string }[]>();

@@ -891,6 +891,7 @@
       "reopenFailed": "The database was compacted but could not be reopened; it was closed. Open it again (a backup was made before compacting). ({{detail}})",
       "linkedTable": "The structure of a linked table cannot be changed. Open the database that holds it to change it.",
       "linkUnavailable_missingFile": "The linked table's file cannot be found: {{detail}}. Give its new location in the Linked Table Manager.",
+      "linkUnavailable_odbcHelper": "ODBC links are not available on this computer: {{detail}} was not found. On Linux and macOS, install unixODBC; otherwise, reinstall BaseCraft.",
       "linkUnavailable_missingTable": "The linked file {{detail}} no longer holds this table.",
       "linkUnavailable_needsMigration": "The linked file {{detail}} was saved by an earlier version of BaseCraft. Open it once with BaseCraft to upgrade it.",
       "linkUnavailable_newerMajor": "The linked file {{detail}} was created by a newer version of BaseCraft.",
@@ -912,6 +913,7 @@
       "linkUnavailable_needsLogin": "Login cancelled: the tables linked from {{detail}} are not available.",
       "linkUnavailable_cannotConnect": "Cannot reach the server {{detail}}. Check the server name, the port and the network.",
       "odbc_failed": "The ODBC source reported an error: {{detail}}",
+      "odbc_charset": "The ODBC source cannot store the character “{{detail}}”: its character set does not have it. Replace it with another character.",
       "odbc_unavailable": "ODBC import is not available on this computer: {{detail}} was not found. On Linux and macOS, install unixODBC.",
       "linkUnavailable_certificate": "This workstation does not trust the certificate of the server {{detail}}. Have its authority's certificate installed or, if you trust this network, choose, in the Linked Table Manager, the encryption option that does not check the certificate (“Encrypted, certificate not checked” or “Encrypted, trust the server certificate”).",
       "linkUnavailable_serverVersion": "The server {{detail}} runs a version BaseCraft does not support (at least PostgreSQL 14 or SQL Server 2016).",
@@ -4619,7 +4621,7 @@
 
       "skipped": "Columns not imported ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Import from an ODBC database", "dsn": "Data source (DSN)", "connection": "Or connection string", "modeImport": "Import the source data into a new table in the current database", "modeLink": "Link to the data source by creating a linked table", "known": "Known source", "newConnection": "New connection" },
+    "odbc": { "writable": "Allow changes to the linked tables (otherwise they are read-only)", "title": "Import from an ODBC database", "dsn": "Data source (DSN)", "connection": "Or connection string", "modeImport": "Import the source data into a new table in the current database", "modeLink": "Link to the data source by creating a linked table", "known": "Known source", "newConnection": "New connection" },
     "sqlite": { "title": "Import from SQLite", "failed": "These tables were not imported: {{list}}." },
     "access": {
       "title": "Import from Access",
@@ -4934,6 +4936,7 @@
       "contentDisabled": "Enable Content to open this file",
       "syncedFolder": "Synchronized folder: read-only",
       "needsLogin": "Login required",
+      "odbcHelper": "ODBC not available on this computer",
       "cannotConnect": "Server unreachable",
       "certificate": "Certificate not trusted",
       "serverVersion": "Server version not supported",
@@ -4943,6 +4946,9 @@
     "risk": { "network": "Network location", "synced": "Synchronized folder" },
     "shared": "Shared data file",
     "refresh": "Refresh",
+    "allowChanges": "Allow Changes",
+    "readOnly": "Make Read-Only",
+    "writable": "changes allowed",
     "relink": "Change Source…",
     "close": "Close",
     "missingTables": "The chosen file does not contain: {{names}}. Nothing was changed."

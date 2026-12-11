@@ -22,6 +22,16 @@ describe('ODBC column types', () => {
     expect(p(col('a', 4, 0, 0, false))).toMatchObject({ required: true });
     expect(odbcField(col('a', -2, 16))).toBeNull(); // binary: skipped, as the ODBC import skips it
   });
+  it('a column the server numbers: AutoNumber when it is the whole key, else a number never required (the server fills it)', () => {
+    const id = { ...col('ID', 4, 10, 0, false), typeName: 'IDENTITY' }, tot = { ...col('TotTijd', 4, 10, 0, false), typeName: 'IDENTITY' };
+    const own = odbcRemoteTable('', 'ProductionMachine', [id, col('Number', 4, 10, 0, false)], ['ID'], []);
+    expect(own.design.fields[0]!.props).toMatchObject({ type: 'autoNumber', required: false, primaryKey: true, external: true });
+    expect(own.unsupported).toBeUndefined();
+    const other = odbcRemoteTable('', 'OrdHis', [col('Nr', 4, 10, 0, false), tot], [], [['Nr']]);
+    expect(other.design.fields[1]!.props).toMatchObject({ type: 'number', numberSize: 'longInteger', required: false, primaryKey: false });
+    expect(other.unsupported).toBeUndefined();
+    expect(odbcRemoteTable('', 'T', [{ ...col('n', 4), typeName: 'INTEGER' }], ['n'], []).design.fields[0]!.props.type).toBe('number');
+  });
   it('the key: the primary key, else the narrowest unique index (ties: the first listed), else none', () => {
     const names = ['OrdReg', 'OrderNummer', 'RegelNummer', 'Status', 'ChargeNummer'];
     expect(chooseKey(names, ['OrderNummer'], [['OrdReg']])).toEqual(['OrderNummer']);

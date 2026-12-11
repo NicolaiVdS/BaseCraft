@@ -898,6 +898,7 @@
       "reopenFailed": "O banco de dados foi compactado, mas não pôde ser reaberto; ele foi fechado. Abra-o novamente (um backup foi feito antes da compactação). ({{detail}})",
       "linkedTable": "A estrutura de uma tabela vinculada não pode ser alterada. Abra o banco de dados que a contém para alterá-la.",
       "linkUnavailable_missingFile": "O arquivo da tabela vinculada não foi encontrado: {{detail}}. Informe seu novo local no Gerenciador de Tabelas Vinculadas.",
+      "linkUnavailable_odbcHelper": "Os vínculos ODBC não estão disponíveis neste computador: {{detail}} não foi encontrado. No Linux e no macOS, instale o unixODBC; caso contrário, reinstale o BaseCraft.",
       "linkUnavailable_missingTable": "O arquivo vinculado {{detail}} não contém mais esta tabela.",
       "linkUnavailable_needsMigration": "O arquivo vinculado {{detail}} foi salvo por uma versão anterior do BaseCraft. Abra-o uma vez com o BaseCraft para atualizá-lo.",
       "linkUnavailable_newerMajor": "O arquivo vinculado {{detail}} foi criado por uma versão mais recente do BaseCraft.",
@@ -983,6 +984,7 @@
       "linkUnavailable_needsLogin": "Login cancelado: as tabelas vinculadas de {{detail}} não estão disponíveis.",
       "linkUnavailable_cannotConnect": "Não é possível acessar o servidor {{detail}}. Verifique o nome do servidor, a porta e a rede.",
       "odbc_failed": "A origem ODBC comunicou um erro: {{detail}}",
+      "odbc_charset": "A fonte ODBC não pode armazenar o caractere «{{detail}}»: o conjunto de caracteres dela não o tem. Substitua-o por outro caractere.",
       "odbc_unavailable": "A importação ODBC não está disponível neste computador: {{detail}} não foi encontrado. No Linux e no macOS, instale o unixODBC.",
       "linkUnavailable_certificate": "Esta estação de trabalho não reconhece o certificado do servidor {{detail}}. Peça a instalação do certificado da sua autoridade ou, se você confia nesta rede, escolha, no Gerenciador de Tabelas Vinculadas, a opção de criptografia que não verifica o certificado (por exemplo “Criptografado, confiar no certificado do servidor”).",
       "linkUnavailable_serverVersion": "O servidor {{detail}} usa uma versão que o BaseCraft não suporta (no mínimo PostgreSQL 14 ou SQL Server 2016).",
@@ -4762,7 +4764,7 @@
 
       "skipped": "Colunas não importadas ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importar de um banco de dados ODBC", "dsn": "Fonte de dados (DSN)", "connection": "Ou cadeia de conexão", "modeImport": "Importar os dados de origem para uma nova tabela no banco de dados atual", "modeLink": "Vincular à fonte de dados criando uma tabela vinculada", "known": "Origem conhecida", "newConnection": "Nova conexão" },
+    "odbc": { "writable": "Permitir alterações nas tabelas vinculadas (caso contrário, são somente leitura)", "title": "Importar de um banco de dados ODBC", "dsn": "Fonte de dados (DSN)", "connection": "Ou cadeia de conexão", "modeImport": "Importar os dados de origem para uma nova tabela no banco de dados atual", "modeLink": "Vincular à fonte de dados criando uma tabela vinculada", "known": "Origem conhecida", "newConnection": "Nova conexão" },
     "sqlite": { "title": "Importar do SQLite", "failed": "Estas tabelas não foram importadas: {{list}}." },
     "access": {
       "title": "Importar do Access",
@@ -5093,6 +5095,7 @@
       "contentDisabled": "Habilite o conteúdo para abrir este arquivo",
       "syncedFolder": "Pasta sincronizada: somente leitura",
       "needsLogin": "Login necessário",
+      "odbcHelper": "ODBC indisponível neste computador",
       "cannotConnect": "Servidor inacessível",
       "certificate": "Certificado não reconhecido",
       "serverVersion": "Versão do servidor não compatível",
@@ -5105,6 +5108,9 @@
     },
     "shared": "Arquivo de dados compartilhado",
     "refresh": "Atualizar",
+    "allowChanges": "Permitir alterações",
+    "readOnly": "Tornar somente leitura",
+    "writable": "alterações permitidas",
     "relink": "Alterar Origem…",
     "close": "Fechar",
     "missingTables": "O arquivo escolhido não contém: {{names}}. Nada foi alterado."

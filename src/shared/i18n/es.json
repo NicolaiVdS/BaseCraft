@@ -898,6 +898,7 @@
       "reopenFailed": "La base de datos se compactó pero no se pudo volver a abrir; se cerró. Ábrala de nuevo (se hizo una copia de seguridad antes de compactar). ({{detail}})",
       "linkedTable": "No se puede cambiar la estructura de una tabla vinculada. Abra la base de datos que la contiene para modificarla.",
       "linkUnavailable_missingFile": "No se encuentra el archivo de la tabla vinculada: {{detail}}. Indique su nueva ubicación en el Administrador de tablas vinculadas.",
+      "linkUnavailable_odbcHelper": "Los vínculos ODBC no están disponibles en este equipo: no se encontró {{detail}}. En Linux y macOS, instale unixODBC; si no, vuelva a instalar BaseCraft.",
       "linkUnavailable_missingTable": "El archivo vinculado {{detail}} ya no contiene esta tabla.",
       "linkUnavailable_needsMigration": "El archivo vinculado {{detail}} lo guardó una versión anterior de BaseCraft. Ábralo una vez con BaseCraft para actualizarlo.",
       "linkUnavailable_newerMajor": "El archivo vinculado {{detail}} lo creó una versión más reciente de BaseCraft.",
@@ -983,6 +984,7 @@
       "linkUnavailable_needsLogin": "Inicio de sesión cancelado: las tablas vinculadas de {{detail}} no están disponibles.",
       "linkUnavailable_cannotConnect": "No se puede acceder al servidor {{detail}}. Compruebe el nombre del servidor, el puerto y la red.",
       "odbc_failed": "El origen ODBC notificó un error: {{detail}}",
+      "odbc_charset": "El origen ODBC no puede guardar el carácter «{{detail}}»: su juego de caracteres no lo tiene. Reemplácelo por otro carácter.",
       "odbc_unavailable": "La importación ODBC no está disponible en este equipo: no se encontró {{detail}}. En Linux y macOS, instale unixODBC.",
       "linkUnavailable_certificate": "Este equipo no reconoce el certificado del servidor {{detail}}. Haga instalar el certificado de su autoridad o, si confía en esta red, elija, en el Administrador de tablas vinculadas, la opción de cifrado que no comprueba el certificado (por ejemplo «Cifrado, confiar en el certificado del servidor»).",
       "linkUnavailable_serverVersion": "El servidor {{detail}} utiliza una versión que BaseCraft no admite (como mínimo PostgreSQL 14 o SQL Server 2016).",
@@ -4762,7 +4764,7 @@
 
       "skipped": "Columnas no importadas ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importar desde una base de datos ODBC", "dsn": "Origen de datos (DSN)", "connection": "O cadena de conexión", "modeImport": "Importar los datos de origen a una nueva tabla de la base de datos actual", "modeLink": "Vincular al origen de datos creando una tabla vinculada", "known": "Origen conocido", "newConnection": "Nueva conexión" },
+    "odbc": { "writable": "Permitir cambios en las tablas vinculadas (si no, son de solo lectura)", "title": "Importar desde una base de datos ODBC", "dsn": "Origen de datos (DSN)", "connection": "O cadena de conexión", "modeImport": "Importar los datos de origen a una nueva tabla de la base de datos actual", "modeLink": "Vincular al origen de datos creando una tabla vinculada", "known": "Origen conocido", "newConnection": "Nueva conexión" },
     "sqlite": { "title": "Importar desde SQLite", "failed": "Estas tablas no se importaron: {{list}}." },
     "access": {
       "title": "Importar desde Access",
@@ -5093,6 +5095,7 @@
       "contentDisabled": "Habilite el contenido para abrir este archivo",
       "syncedFolder": "Carpeta sincronizada: solo lectura",
       "needsLogin": "Inicio de sesión requerido",
+      "odbcHelper": "ODBC no disponible en este equipo",
       "cannotConnect": "Servidor inaccesible",
       "certificate": "Certificado no reconocido",
       "serverVersion": "Versión del servidor no compatible",
@@ -5105,6 +5108,9 @@
     },
     "shared": "Archivo de datos compartido",
     "refresh": "Actualizar",
+    "allowChanges": "Permitir cambios",
+    "readOnly": "Hacer de solo lectura",
+    "writable": "cambios permitidos",
     "relink": "Cambiar origen…",
     "close": "Cerrar",
     "missingTables": "El archivo elegido no contiene: {{names}}. No se cambió nada."

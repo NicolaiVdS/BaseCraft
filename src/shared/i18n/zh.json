@@ -893,6 +893,7 @@
       "reopenFailed": "数据库已压缩，但无法重新打开，现已关闭。请再次打开它（压缩前已创建备份）。（{{detail}}）",
       "linkedTable": "无法更改链接表的结构。请打开包含该表的数据库进行更改。",
       "linkUnavailable_missingFile": "找不到链接表的文件：{{detail}}。请在链接表管理器中指定其新位置。",
+      "linkUnavailable_odbcHelper": "此计算机上无法使用 ODBC 链接: 找不到 {{detail}}。在 Linux 和 macOS 上,请安装 unixODBC;否则请重新安装 BaseCraft。",
       "linkUnavailable_missingTable": "链接文件 {{detail}} 中已不再包含此表。",
       "linkUnavailable_needsMigration": "链接文件 {{detail}} 由早期版本的 BaseCraft 保存。请先用 BaseCraft 打开一次以升级。",
       "linkUnavailable_newerMajor": "链接文件 {{detail}} 由更新版本的 BaseCraft 创建。",
@@ -978,6 +979,7 @@
       "linkUnavailable_needsLogin": "登录已取消：来自 {{detail}} 的链接表不可用。",
       "linkUnavailable_cannotConnect": "无法访问服务器 {{detail}}。请检查服务器名称、端口和网络。",
       "odbc_failed": "ODBC 数据源报告了错误: {{detail}}",
+      "odbc_charset": "ODBC 源无法保存字符“{{detail}}”：其字符集中没有该字符。请换用其他字符。",
       "odbc_unavailable": "此计算机上无法使用 ODBC 导入: 找不到 {{detail}}。在 Linux 和 macOS 上,请安装 unixODBC。",
       "linkUnavailable_certificate": "此工作站不信任服务器 {{detail}} 的证书。请安装其证书颁发机构的证书；如果你信任此网络，请在链接表管理器中选择不验证证书的加密选项（例如“加密，信任服务器证书”）。",
       "linkUnavailable_serverVersion": "服务器 {{detail}} 运行的 BaseCraft 不支持的版本（至少需要 PostgreSQL 14 或 SQL Server 2016）。",
@@ -4700,7 +4702,7 @@
 
       "skipped": "未导入的列（{{table}}）：{{names}}。"
     },
-    "odbc": { "title": "从 ODBC 数据库导入", "dsn": "数据源 (DSN)", "connection": "或连接字符串", "modeImport": "将源数据导入当前数据库的新表中", "modeLink": "通过创建链接表来链接到数据源", "known": "已知数据源", "newConnection": "新建连接" },
+    "odbc": { "writable": "允许更改链接表 (否则为只读)", "title": "从 ODBC 数据库导入", "dsn": "数据源 (DSN)", "connection": "或连接字符串", "modeImport": "将源数据导入当前数据库的新表中", "modeLink": "通过创建链接表来链接到数据源", "known": "已知数据源", "newConnection": "新建连接" },
     "sqlite": { "title": "从 SQLite 导入", "failed": "以下表未能导入：{{list}}。" },
     "access": {
       "title": "从 Access 导入",
@@ -5016,6 +5018,7 @@
       "contentDisabled": "启用内容以打开此文件",
       "syncedFolder": "同步文件夹：只读",
       "needsLogin": "需要登录",
+      "odbcHelper": "此计算机上无法使用 ODBC",
       "cannotConnect": "无法访问服务器",
       "certificate": "证书不受信任",
       "serverVersion": "不支持的服务器版本",
@@ -5028,6 +5031,9 @@
     },
     "shared": "共享数据文件",
     "refresh": "刷新",
+    "allowChanges": "允许更改",
+    "readOnly": "设为只读",
+    "writable": "已允许更改",
     "relink": "更改源(C)…",
     "close": "关闭",
     "missingTables": "所选文件不包含：{{names}}。未更改任何内容。"

@@ -4,7 +4,7 @@
 import { Link } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isHostServerKind, type HostServerKind, type LinkInfo } from '../../shared/api';
+import { isHostServerKind, type HostServerKind, type LinkInfo, type LinkResult } from '../../shared/api';
 import { api } from '../bridge';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
 import type { AppDispatch, NavMenuItem } from '../shell/nav-menu';
@@ -54,13 +54,32 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
     try { await fn(); } catch (e) { const m = errorMessage(e); setError(t(m.key, m.params)); } finally { setBusy(false); }
   };
   const refresh = () => run(async () => merge(await api.links.refresh(picked)));
+  const failed = (r: Extract<LinkResult, { ok: false }>) =>
+    setError(r.reason === 'missingTables' ? t('ltm.missingTables', { names: r.names.join(', ') }) : t(`link.error.${r.reason}`, { names: r.names.join(', ') }));
+  // ODBC links take changes only when their source allows them (its `writable`): the ticked ones move to the source that does, or
+  // back to one that does not (Relink to the same connection, the flag flipped; their designs read again)
+  const odbcRows = pickedRows.filter((l) => l.kind === 'odbc' && l.params);
+  const writable = (l: LinkInfo) => l.params?.writable === true;
+  const allow = odbcRows.some((l) => !writable(l)); // the button's action: allow changes, else make them read-only
+  const setWritable = () => run(async () => {
+    const sources = new Map<string, { params: Record<string, unknown>; names: string[] }>();
+    for (const l of odbcRows) {
+      const k = JSON.stringify(l.params);
+      sources.set(k, { params: l.params!, names: [...(sources.get(k)?.names ?? []), l.name] });
+    }
+    for (const s of sources.values()) {
+      const r = await api.links.relinkServer(s.names, 'odbc', { ...s.params, writable: allow });
+      if (!r.ok) return failed(r);
+    }
+    merge(await api.links.refresh(picked)); // their new source's params and state
+  });
   const relink = () => run(async () => {
     if (servers) { const l = pickedRows.find(isServer)!; retitle(serverTitle(l.kind as HostServerKind)); return setRelinking(l); }
     const k = pickedRows[0]?.kind;
     const path = await api.links.pick(k === 'text' || k === 'excel' ? k : undefined); // that kind's filter first
     if (path === null) return;
     const r = await api.links.relink(picked, path);
-    if (!r.ok) return setError(r.reason === 'missingTables' ? t('ltm.missingTables', { names: r.names.join(', ') }) : t(`link.error.${r.reason}`, { names: r.names.join(', ') }));
+    if (!r.ok) return failed(r);
     merge(await api.links.refresh(picked)); // their new path and state, without reopening every other file
   });
   const errorText = (e: string) => { const m = errorMessage(e); return t(m.key, m.params); }; // a server's refusal at Refresh (C4)
@@ -97,6 +116,7 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
               <td>
                 <span data-testid={`ltm-state-${l.name}`}>{l.error ? errorText(l.error) : state(l)}</span>
                 {!!l.unreadable && <em className="muted" data-testid={`ltm-unreadable-${l.name}`}> — {t('ltm.unreadable', { count: l.unreadable })}</em>}
+                {l.kind === 'odbc' && writable(l) && <em className="muted" data-testid={`ltm-writable-${l.name}`}> — {t('ltm.writable')}</em>}
                 {(l.shared || (l.risk && l.risk !== 'local' && l.state !== 'syncedFolder')) && <em className="muted" data-testid={`ltm-risk-${l.name}`}> — {l.shared ? t('ltm.shared') : t(`ltm.risk.${l.risk}`)}</em>}
               </td>
             </tr>
@@ -107,6 +127,8 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
       <div className="modal-buttons">
         <button type="button" className="btn" data-testid="ltm-select-all" disabled={busy || rows.length === 0} onClick={() => setPicked(rows.map((l) => l.name))}>{t('link.selectAll')}</button>
         <button type="button" className="btn" data-testid="ltm-refresh" disabled={busy || picked.length === 0} onClick={() => void refresh()}>{t('ltm.refresh')}</button>
+        <button type="button" className="btn" data-testid="ltm-writable" disabled={busy || odbcRows.length === 0 || odbcRows.length < pickedRows.length}
+          onClick={() => void setWritable()}>{t(allow ? 'ltm.allowChanges' : 'ltm.readOnly')}</button>
         <button type="button" className="btn" data-testid="ltm-relink" disabled={busy || picked.length === 0 || mixed || pickedRows.some((l) => l.kind === 'odbc')} onClick={() => void relink()}>{t('ltm.relink')}</button>
         <button type="button" className="btn btn-primary" data-testid="ltm-close" disabled={busy} onClick={() => onClose(true)}>{t('ltm.close')}</button>
       </div>

@@ -51,6 +51,7 @@ export interface TableSummary { name: string; description?: string; created?: st
 export type LinkState = 'ok' | 'readOnly' | 'missingFile' | 'missingTable' | 'needsMigration' | 'newerMajor' | 'cannotOpen' | 'unsupportedKind' | 'needsPassword'
   | 'syncedFolder' | 'unsupportedClient' // C3 R6: a data file refused shared mode, read-only
   | 'needsLogin' | 'cannotConnect' | 'certificate' | 'serverVersion' // C4 R17: a server source
+  | 'odbcHelper' // an ODBC link: no helper (bc-odbc) or no driver manager on this computer
   | 'contentDisabled' // a file on another computer, not opened until the database's content is enabled
   | 'passwordExpired'; // C5: a SQL Server login whose password expired or must be changed (18487, 18488)
 /** A link in the Linked Table Manager (C1 R9): its source's path (resolved, R5; a server's label, C4 R17), kind and state; holder and stale for readOnly;

@@ -898,6 +898,7 @@
       "reopenFailed": "Il database è stato compattato ma non è stato possibile riaprirlo; è stato chiuso. Aprilo di nuovo (è stato creato un backup prima della compattazione). ({{detail}})",
       "linkedTable": "La struttura di una tabella collegata non può essere modificata. Apri il database che la contiene per modificarla.",
       "linkUnavailable_missingFile": "Impossibile trovare il file della tabella collegata: {{detail}}. Indica la sua nuova posizione in Gestione tabelle collegate.",
+      "linkUnavailable_odbcHelper": "I collegamenti ODBC non sono disponibili su questo computer: {{detail}} non è stato trovato. In Linux e macOS, installare unixODBC; altrimenti, reinstallare BaseCraft.",
       "linkUnavailable_missingTable": "Il file collegato {{detail}} non contiene più questa tabella.",
       "linkUnavailable_needsMigration": "Il file collegato {{detail}} è stato salvato da una versione precedente di BaseCraft. Aprilo una volta con BaseCraft per aggiornarlo.",
       "linkUnavailable_newerMajor": "Il file collegato {{detail}} è stato creato da una versione più recente di BaseCraft.",
@@ -983,6 +984,7 @@
       "linkUnavailable_needsLogin": "Accesso annullato: le tabelle collegate da {{detail}} non sono disponibili.",
       "linkUnavailable_cannotConnect": "Impossibile raggiungere il server {{detail}}. Verifica il nome del server, la porta e la rete.",
       "odbc_failed": "L'origine ODBC ha segnalato un errore: {{detail}}",
+      "odbc_charset": "L'origine ODBC non può memorizzare il carattere «{{detail}}»: il suo set di caratteri non lo contiene. Sostituirlo con un altro carattere.",
       "odbc_unavailable": "L'importazione ODBC non è disponibile su questo computer: {{detail}} non è stato trovato. In Linux e macOS, installare unixODBC.",
       "linkUnavailable_certificate": "Questa postazione non riconosce il certificato del server {{detail}}. Fai installare il certificato della sua autorità oppure, se ti fidi di questa rete, scegli, in Gestione tabelle collegate, l'opzione di crittografia che non verifica il certificato (ad esempio «Crittografato, considera attendibile il certificato del server»).",
       "linkUnavailable_serverVersion": "Il server {{detail}} usa una versione che BaseCraft non supporta (almeno PostgreSQL 14 o SQL Server 2016).",
@@ -4763,7 +4765,7 @@
 
       "skipped": "Colonne non importate ({{table}}): {{names}}."
     },
-    "odbc": { "title": "Importa da un database ODBC", "dsn": "Origine dati (DSN)", "connection": "Oppure stringa di connessione", "modeImport": "Importa i dati di origine in una nuova tabella del database corrente", "modeLink": "Collega all'origine dati creando una tabella collegata", "known": "Origine nota", "newConnection": "Nuova connessione" },
+    "odbc": { "writable": "Consenti modifiche alle tabelle collegate (altrimenti sono di sola lettura)", "title": "Importa da un database ODBC", "dsn": "Origine dati (DSN)", "connection": "Oppure stringa di connessione", "modeImport": "Importa i dati di origine in una nuova tabella del database corrente", "modeLink": "Collega all'origine dati creando una tabella collegata", "known": "Origine nota", "newConnection": "Nuova connessione" },
     "sqlite": { "title": "Importa da SQLite", "failed": "Queste tabelle non sono state importate: {{list}}." },
     "access": {
       "title": "Importa da Access",
@@ -5094,6 +5096,7 @@
       "contentDisabled": "Abilita il contenuto per aprire questo file",
       "syncedFolder": "Cartella sincronizzata: sola lettura",
       "needsLogin": "Accesso richiesto",
+      "odbcHelper": "ODBC non disponibile su questo computer",
       "cannotConnect": "Server non raggiungibile",
       "certificate": "Certificato non riconosciuto",
       "serverVersion": "Versione del server non supportata",
@@ -5106,6 +5109,9 @@
     },
     "shared": "File di dati condiviso",
     "refresh": "Aggiorna",
+    "allowChanges": "Consenti modifiche",
+    "readOnly": "Rendi di sola lettura",
+    "writable": "modifiche consentite",
     "relink": "Cambia origine…",
     "close": "Chiudi",
     "missingTables": "Il file scelto non contiene: {{names}}. Nulla è stato modificato."

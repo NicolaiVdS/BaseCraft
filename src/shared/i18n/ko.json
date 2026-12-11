@@ -893,6 +893,7 @@
       "reopenFailed": "데이터베이스를 압축했지만 다시 열 수 없어 닫았습니다. 다시 여십시오(압축 전에 백업이 만들어졌습니다). ({{detail}})",
       "linkedTable": "연결된 테이블의 구조는 변경할 수 없습니다. 변경하려면 해당 테이블이 있는 데이터베이스를 여십시오.",
       "linkUnavailable_missingFile": "연결된 테이블의 파일을 찾을 수 없습니다: {{detail}}. 연결된 테이블 관리자에서 새 위치를 지정하십시오.",
+      "linkUnavailable_odbcHelper": "이 컴퓨터에서는 ODBC 연결을 사용할 수 없습니다: {{detail}}을(를) 찾을 수 없습니다. Linux와 macOS에서는 unixODBC를 설치하고, 그 밖의 경우에는 BaseCraft를 다시 설치하세요.",
       "linkUnavailable_missingTable": "연결된 파일 {{detail}}에 이 테이블이 더 이상 없습니다.",
       "linkUnavailable_needsMigration": "연결된 파일 {{detail}}은(는) 이전 버전의 BaseCraft에서 저장되었습니다. 업그레이드하려면 BaseCraft에서 한 번 여십시오.",
       "linkUnavailable_newerMajor": "연결된 파일 {{detail}}은(는) 더 최신 버전의 BaseCraft에서 만들어졌습니다.",
@@ -978,6 +979,7 @@
       "linkUnavailable_needsLogin": "로그인이 취소됨: {{detail}}의 연결된 테이블을 사용할 수 없습니다.",
       "linkUnavailable_cannotConnect": "서버 {{detail}}에 연결할 수 없습니다. 서버 이름, 포트 및 네트워크를 확인하십시오.",
       "odbc_failed": "ODBC 원본에서 오류가 보고되었습니다: {{detail}}",
+      "odbc_charset": "ODBC 원본은 문자 \"{{detail}}\"을(를) 저장할 수 없습니다: 해당 문자 집합에 이 문자가 없습니다. 다른 문자로 바꾸세요.",
       "odbc_unavailable": "이 컴퓨터에서는 ODBC 가져오기를 사용할 수 없습니다: {{detail}}을(를) 찾을 수 없습니다. Linux와 macOS에서는 unixODBC를 설치하세요.",
       "linkUnavailable_certificate": "이 컴퓨터는 서버 {{detail}}의 인증서를 신뢰하지 않습니다. 해당 인증 기관의 인증서를 설치하거나, 이 네트워크를 신뢰하는 경우 연결된 테이블 관리자에서 인증서를 확인하지 않는 암호화 옵션(예: “암호화, 서버 인증서 신뢰”)을 선택하십시오.",
       "linkUnavailable_serverVersion": "서버 {{detail}}은(는) BaseCraft에서 지원하지 않는 버전을 사용합니다(최소 PostgreSQL 14 또는 SQL Server 2016).",
@@ -4700,7 +4702,7 @@
 
       "skipped": "가져오지 않은 열({{table}}): {{names}}."
     },
-    "odbc": { "title": "ODBC 데이터베이스에서 가져오기", "dsn": "데이터 원본(DSN)", "connection": "또는 연결 문자열", "modeImport": "원본 데이터를 현재 데이터베이스의 새 테이블로 가져오기", "modeLink": "연결된 테이블을 만들어 데이터 원본에 연결", "known": "알려진 원본", "newConnection": "새 연결" },
+    "odbc": { "writable": "연결된 테이블의 변경 허용 (허용하지 않으면 읽기 전용)", "title": "ODBC 데이터베이스에서 가져오기", "dsn": "데이터 원본(DSN)", "connection": "또는 연결 문자열", "modeImport": "원본 데이터를 현재 데이터베이스의 새 테이블로 가져오기", "modeLink": "연결된 테이블을 만들어 데이터 원본에 연결", "known": "알려진 원본", "newConnection": "새 연결" },
     "sqlite": { "title": "SQLite에서 가져오기", "failed": "다음 테이블을 가져오지 못했습니다: {{list}}." },
     "access": {
       "title": "Access에서 가져오기",
@@ -5016,6 +5018,7 @@
       "contentDisabled": "이 파일을 열려면 콘텐츠를 사용하도록 설정하세요",
       "syncedFolder": "동기화되는 폴더: 읽기 전용",
       "needsLogin": "로그인 필요",
+      "odbcHelper": "이 컴퓨터에서 ODBC를 사용할 수 없음",
       "cannotConnect": "서버에 연결할 수 없음",
       "certificate": "신뢰할 수 없는 인증서",
       "serverVersion": "지원되지 않는 서버 버전",
@@ -5028,6 +5031,9 @@
     },
     "shared": "공유 데이터 파일",
     "refresh": "새로 고침",
+    "allowChanges": "변경 허용",
+    "readOnly": "읽기 전용으로 설정",
+    "writable": "변경 허용됨",
     "relink": "원본 변경(C)…",
     "close": "닫기",
     "missingTables": "선택한 파일에 다음이 없습니다: {{names}}. 변경된 내용이 없습니다."

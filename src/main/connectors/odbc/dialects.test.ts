@@ -33,6 +33,13 @@ describe('ODBC dialect profiles', () => {
     expect(profileOf(SQLITE, { dialect: 'pervasive' }).name).toBe('pervasive');
     expect(profileOf(SQLITE, { charset: 'windows-1252' }).charset).toBe('windows-1252');
   });
+  it('the last generated key: @@IDENTITY on Pervasive and SQL Server, the product\'s own elsewhere, none when unknown', () => {
+    expect(profileOf(PERVASIVE).identity).toBe('SELECT @@IDENTITY');
+    expect(profileOf({ ...SQLITE, dbms: 'Microsoft SQL Server' }).identity).toBe('SELECT @@IDENTITY');
+    expect(profileOf(SQLITE).identity).toBe('SELECT last_insert_rowid()');
+    expect(profileOf({ ...SQLITE, dbms: 'MySQL' }).identity).toBe('SELECT LAST_INSERT_ID()');
+    expect(profileOf({ ...SQLITE, dbms: 'Informix' }).identity).toBeNull();
+  });
   it('a quote character of a space means none: identifiers cannot be quoted, a plan is refused', () => {
     expect(profileOf({ ...SQLITE, quote: ' ' }).quote).toBe('');
   });

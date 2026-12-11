@@ -36,6 +36,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
   const [canRemember, setCanRemember] = useState(false);
   const [remember, setRemember] = useState(true);
   const [link, setLink] = useState(false); // link the tables (read live on the source) instead of copying them
+  const [writable, setWritable] = useState(false); // Link: the tables take changes (off: read-only, the source's `writable`)
   // picked: the tables the base's objects use and it does not have (an Access application converted without its ODBC links): ticked at first
   const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables']; picked: string[] } | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);
@@ -49,7 +50,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     void api.links.list().then((l) => setKnown(l.filter((x, i) => x.kind === 'odbc' && x.params && l.findIndex((y) => y.sourceId === x.sourceId) === i)), () => undefined);
     void api.links.canRemember().then(setCanRemember, () => setCanRemember(false));
   }, []);
-  const req: OdbcRequest = { dsn, connection: dsn === '' ? connection : '', user, password };
+  const req: OdbcRequest = { dsn, connection: dsn === '' ? connection : '', user, password, ...(link && writable && { writable: true }) };
   const ok = dsn !== '' || connection.trim() !== '';
   const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setError(null); };
 
@@ -152,6 +153,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
       {!pick && <fieldset className="modal-field">
         <label><input type="radio" name="odbc-mode" data-testid="odbc-mode-import" checked={!link} onChange={() => setLink(false)} />{t('import.odbc.modeImport')}</label>
         <label><input type="radio" name="odbc-mode" data-testid="odbc-mode-link" checked={link} onChange={() => setLink(true)} />{t('import.odbc.modeLink')}</label>
+        {link && <label className="odbc-writable"><input type="checkbox" data-testid="odbc-writable" checked={writable} onChange={(e) => setWritable(e.target.checked)} />{t('import.odbc.writable')}</label>}
       </fieldset>}
       {error && <p className="modal-error" role="alert" data-testid="odbc-error">{error}</p>}
       <div className="modal-buttons">

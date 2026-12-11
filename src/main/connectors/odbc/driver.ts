@@ -2,13 +2,17 @@
 // that continues the last one reads on from its cursor, another runs the statement again and skips to its offset (ODBC has no
 // OFFSET). Stop kills the helper (the server rolls back what was open); the next call finds it lost and unsent, and RemoteSources
 // opens a new connection.
-import type { FieldDef } from '../../../shared/field-types';
+// Writes (C4 R7-R11, conflict mode 'values') use ODBC's portable SQL only: a row is found by its key, locked by a no-op UPDATE of
+// its key inside a transaction (Pervasive: other writers wait, then Btrieve 84), read, compared with the values as read in their
+// stored form (never on the server: a DATE, TIME, padded CHAR or decimal compares as BaseCraft reads it), then written.
+import type { FieldErrorCode, SqlValue } from '../../../shared/coerce';
+import { sameName, type FieldDef } from '../../../shared/field-types';
 import { linkConnection, zoned } from '../../import/odbc';
-import { equalities, linkedAs, neverUnsent, type Connection, type Credentials, type ReadPlan, type RemoteTable } from '../connector';
+import { equalities, linkedAs, neverUnsent, type Connection, type Credentials, type FieldError, type ReadPlan, type RemoteConflict, type RemoteTable, type RemoteWrite } from '../connector';
 import { isLost } from '../remote-sources';
-import { rowToken } from '../token';
+import { parseRowToken, rowToken } from '../token';
 import { readTable, readTables } from './catalog';
-import { decodeText, encodeText, fromWire, toWire, type Charset } from './charset';
+import { decodeText, encodable, encodeText, fromWire, toWire, type Charset } from './charset';
 import { profileOf } from './dialects';
 import { openHelper, type Helper } from './helper';
 import { odbcKey, odbcLabelOf, type OdbcParams } from './params';
@@ -43,11 +47,39 @@ export function connectError(e: unknown, p: OdbcParams): Error {
   return new Error(`bc:odbc|failed|${odbcLabelOf(p)}: ${detail}`.slice(0, 400), { cause: e });
 }
 
+const BY_STATE: Record<string, FieldErrorCode> = { 22001: 'tooLong', 22003: 'outOfRange', 22007: 'invalidDate', 22008: 'invalidDate', 22018: 'invalidNumber' };
+/** Where a driver names the column: <Code> (Pervasive), "Code", 'Code', [Code], `Code`, `failed: T.Code` (SQLite), `column Code`. */
+const NAMED = [/<([^<>]+)>/g, /"([^"]+)"/g, /'([^']+)'/g, /\[([^\]]+)\]/g, /`([^`]+)`/g, /failed: (?:[^.\s]+\.)?([^\s,]+)/g, /column (\S+)/gi];
+/** A write's refusal (C4 R12) as a field error, from the driver's SQLSTATE and words; null when it is none (a lock, a lost
+ *  connection: the error as it is). `cols`: the fields written; `deleting`: a foreign key then protects a related row. The field:
+ *  one the message names, else the only field written, else none (Pervasive's duplicate, Btrieve 5, names no column). */
+export function refusalOf(e: unknown, t: RemoteTable, cols: FieldDef[], deleting = false): FieldError | null {
+  const m = /^bc:serverError\|([^|]*)\|([\s\S]*)$/.exec((e as Error | null)?.message ?? '');
+  if (!m) return null;
+  const state = m[1]!, msg = m[2]!.replace(/^(?:\[[^\]]*\])+/, '').trim(); // without the driver's [vendor][component] prefixes
+  const integrity = state.startsWith('23') || state === 'HY000' || state === 'S1000';
+  const code: FieldErrorCode | undefined = BY_STATE[state] ?? (!integrity ? undefined
+    : /duplicate|unique|Btrieve Error 5\)/i.test(msg) ? 'duplicate'
+      : /null|no default value/i.test(msg) ? 'required'
+        : /foreign|reference|parent/i.test(msg) ? (deleting ? 'related' : 'noParent')
+          : state.startsWith('23') ? 'validation' : undefined);
+  if (!code) return null;
+  const named = NAMED.flatMap((re) => [...msg.matchAll(re)].map((x) => x[1]!)).map((n) => t.design.fields.find((fd) => sameName(fd.name, n))?.name).find((n) => n !== undefined);
+  const field = named ?? (cols.length === 1 ? cols[0]!.name : '');
+  return code === 'validation' ? { field, code, message: msg } : { field, code };
+}
+
 interface Plan { q: OdbcPlan; cols: FieldDef[] }
 type Exec = { cursor?: number; affected?: number };
 type Fetch = { rows: (string | null)[][]; done: boolean };
 const text = (raw: string | null): string => (raw === null ? '' : decodeText(fromWire(raw)));
-const readOnly = (): never => { throw new Error('bc:invalidArgument'); }; // ODBC sources are read-only for now: the session never writes to them
+const invalid = (): never => { throw new Error('bc:invalidArgument'); };
+const stale = (): never => { throw new Error('bc:notFound'); }; // a token read under another key (Refresh Link changed it)
+/** An insert the server took without an error but did not make (a trigger writing nothing: 0 rows affected). */
+const notWritten = (t: RemoteTable) => new Error(`bc:serverError|notWritten|${t.remote}`);
+const DELETE_ROWS = 100; // per DELETE: a driver's statement and parameter limits stay far
+/** Stored form equality, as two reads of the same value compare (a decimal may come as text from one, a number from the other). */
+const same = (a: SqlValue | undefined, b: SqlValue | undefined): boolean => (a ?? null) === (b ?? null) || (a != null && b != null && String(a) === String(b));
 
 export async function openOdbc(command: string[], p: OdbcParams, c: Credentials): Promise<Connection> {
   const connection = zoned(linkConnection(p.connection, c.user, c.password));
@@ -99,6 +131,75 @@ export async function openOdbc(command: string[], p: OdbcParams, c: Credentials)
     if (!f.done) page = { ...cur, at: offset + f.rows.length };
     return f.rows;
   };
+  /** Before a write: the last page's cursor closed (a commit may close or lose it, SQL_CURSOR_COMMIT_BEHAVIOR); the next page runs again. */
+  const dropPage = () => serial(async () => {
+    if (!page) return;
+    const old = page.cursor; page = null;
+    await call('close', { cursor: old });
+  });
+
+  let inTransaction = false;
+  const fieldOf = (t: RemoteTable, name: string): FieldDef => t.design.fields.find((fd) => fd.name === name) ?? invalid();
+  /** `v` (stored form) as field `fd`'s parameter: Yes/No 1/0; a text with a character the source's charset lacks is refused,
+   *  never sent as `?` (encodeText's stand-in). */
+  const valueOf = (fd: FieldDef, v: SqlValue): OdbcParam => {
+    const type = paramTypeOf(fd.props.type, fd.props);
+    if (type === 'text' && typeof v === 'string' && !encodable(v, cs)) throw new Error(`bc:odbc|charset|${[...v].find((c) => !encodable(c, cs))}`);
+    return { value: v === null ? null : fd.props.type === 'yesNo' ? (Number(v) ? 1 : 0) : v, type };
+  };
+  /** A token's key text (the driver's text, as read) as its field's parameter: a date without its fraction. */
+  const keyOf = (fd: FieldDef, s: string): OdbcParam => ({ value: fd.props.type === 'dateTime' ? s.replace(/\.\d*$/, '') : s, type: paramTypeOf(fd.props.type, fd.props) });
+  const byKey = (t: RemoteTable, keys: OdbcParam[]): OdbcFrag => ({ sql: t.key.map((k) => `${id(k)} = ?`).join(' AND '), params: keys });
+  /** The fields in design order, then the key: what a write reads back. One table, no alias (an UPDATE takes none). */
+  const select = (t: RemoteTable, where: OdbcFrag): OdbcFrag => odbcCheck({
+    sql: `SELECT ${[...t.design.fields.map((fd) => id(fd.name)), ...t.key.map(id)].join(', ')} FROM ${tableSql(t)} WHERE ${where.sql}`, params: where.params });
+  const decoded = (t: RemoteTable, r: (string | null)[]) => {
+    const n = t.design.fields.length;
+    return { values: t.design.fields.map((fd, j) => odbcDecode(fd, r[j] ?? null)), ref: t.key.length ? rowToken(t.key, r.slice(n).map(text), '') : null };
+  };
+  /** The rows of `where` locked until the transaction ends: a no-op UPDATE of the first key column (portable; Pervasive takes a
+   *  row lock, SQLite the file's). Its count is not used: MySQL counts changed rows only. */
+  const lock = async (t: RemoteTable, where: OdbcFrag) => {
+    const k = id(t.key[0] ?? invalid());
+    await exec(odbcCheck({ sql: `UPDATE ${tableSql(t)} SET ${k} = ${k} WHERE ${where.sql}`, params: where.params }));
+  };
+  /** A write's refusal as a field error (refusalOf); anything else thrown as it is. */
+  const write = async <T>(t: RemoteTable, cols: FieldDef[], fn: () => Promise<T>): Promise<T | { ok: false; errors: FieldError[] }> => {
+    try {
+      return await fn();
+    } catch (e) {
+      const f = refusalOf(e, t, cols);
+      if (f) return { ok: false, errors: [f] };
+      throw e;
+    }
+  };
+  const transaction = async <T>(fn: () => Promise<T>): Promise<T> => {
+    await dropPage();
+    await call('begin');
+    inTransaction = true;
+    try {
+      const r = await fn();
+      await call('commit');
+      return r;
+    } catch (e) {
+      if (!isLost(e)) await call('rollback').catch(() => h.kill()); // a rollback that fails: the helper ends, the server rolls back
+      throw neverUnsent(e);
+    } finally {
+      inTransaction = false;
+    }
+  };
+  /** `fn` in the caller's transaction, else in one of its own. */
+  const atomically = <T>(fn: () => Promise<T>): Promise<T> => (inTransaction ? fn() : transaction(fn));
+  /** The key of the row just inserted: as given, else the one the server generated for a lone AutoNumber key (the profile's
+   *  identity query); null when it cannot be known. */
+  const insertedKey = async (t: RemoteTable, values: Record<string, SqlValue>): Promise<OdbcParam[] | null> => {
+    const fds = t.key.map((k) => fieldOf(t, k));
+    if (!fds.length) return null;
+    if (fds.every((fd) => values[fd.name] != null)) return fds.map((fd) => valueOf(fd, values[fd.name]!));
+    if (fds.length > 1 || fds[0]!.props.type !== 'autoNumber' || !profile.identity) return null;
+    const v = text((await first({ sql: profile.identity, params: [] }, 1))[0]?.[0] ?? null);
+    return v ? [{ value: v, type: 'int' }] : null;
+  };
 
   return {
     async tables() {
@@ -131,16 +232,78 @@ export async function openOdbc(command: string[], p: OdbcParams, c: Credentials)
         };
       });
     },
-    insert: async () => readOnly(),
-    update: async () => readOnly(),
-    delete: async () => readOnly(),
-    /** `lock` is not honoured yet (no writes); `exact`: each key compared as the server compares, never through UCASE. */
-    async find(t, where, limit, _lock, exact) {
+    /** An AutoNumber is written only when given (an Append's value); the server numbers it otherwise. Nothing given: DEFAULT VALUES. */
+    async insert(t, values): Promise<RemoteWrite> {
+      const given = t.design.fields.filter((fd) => Object.hasOwn(values, fd.name) && (fd.props.type !== 'autoNumber' || values[fd.name] !== null));
+      const params = given.map((fd) => valueOf(fd, values[fd.name]!));
+      const sql = given.length ? `INSERT INTO ${tableSql(t)} (${given.map((fd) => id(fd.name)).join(', ')}) VALUES (${given.map(() => '?').join(', ')})`
+        : `INSERT INTO ${tableSql(t)} DEFAULT VALUES`;
+      await dropPage();
+      return write(t, given, async () => {
+        if ((await exec(odbcCheck({ sql, params }))).affected === 0) throw notWritten(t);
+        const at = await insertedKey(t, values);
+        const [row] = at ? await first(select(t, byKey(t, at)), 1) : [];
+        // ponytail: a row whose key the server made and cannot be asked for (an unknown product) reads as sent, without a
+        // reference (not updatable until the next requery); ask the product's identity query in dialects.ts if one shows up
+        return row ? { ok: true as const, ...decoded(t, row) } : { ok: true as const, ref: null, values: t.design.fields.map((fd) => values[fd.name] ?? null) };
+      });
+    },
+    /** C4 R11: locked, read, compared with `expected` as read (a change: `changed` with the row as it is), then written and read
+     *  back under its key (the new one when this update changes it). No values: the row checked only. */
+    async update(t, ref, values, expected): Promise<RemoteWrite | RemoteConflict> {
+      if (!t.key.length) invalid();
+      const at = parseRowToken(ref, t.key);
+      if (!at) return { ok: false, conflict: 'deleted' }; // read under another key: the row as it was read is gone
+      const given = t.design.fields.filter((fd) => Object.hasOwn(values, fd.name));
+      const keys = t.key.map((k, j) => keyOf(fieldOf(t, k), at.keys[j]!)), where = byKey(t, keys);
+      const set = given.map((fd) => valueOf(fd, values[fd.name]!));
+      await dropPage();
+      return write(t, given, () => atomically(async (): Promise<RemoteWrite | RemoteConflict> => {
+        await lock(t, where);
+        const [row] = await first(select(t, where), 1);
+        if (!row) return { ok: false, conflict: 'deleted' };
+        const now = decoded(t, row);
+        if (expected && t.design.fields.some((fd, j) => Object.hasOwn(expected, fd.name) && !same(expected[fd.name], now.values[j]))) {
+          return { ok: false, conflict: 'changed', current: now.values, ref: now.ref! };
+        }
+        if (!given.length) return { ok: true, ...now };
+        await exec(odbcCheck({ sql: `UPDATE ${tableSql(t)} SET ${given.map((fd) => `${id(fd.name)} = ?`).join(', ')} WHERE ${where.sql}`, params: [...set, ...where.params] }));
+        const moved = t.key.map((k, j) => (Object.hasOwn(values, k) ? set[given.findIndex((fd) => fd.name === k)]! : keys[j]!));
+        const [after] = await first(select(t, byKey(t, moved)), 1);
+        return after ? { ok: true, ...decoded(t, after) } : { ok: true, ref: null, values: t.design.fields.map((fd, j) => (Object.hasOwn(values, fd.name) ? values[fd.name]! : now.values[j]!)) };
+      }));
+    },
+    /** By key only (deletes are not checked, C4 R8), DELETE_ROWS rows a statement; several statements in one transaction. */
+    async delete(t, refs) {
+      if (!t.key.length) invalid();
+      const fds = t.key.map((k) => fieldOf(t, k));
+      const keys = refs.map((r) => parseRowToken(r, t.key)?.keys ?? stale());
+      const chunks = Array.from({ length: Math.ceil(keys.length / DELETE_ROWS) }, (_, i) => keys.slice(i * DELETE_ROWS, (i + 1) * DELETE_ROWS));
+      const run = async () => {
+        let count = 0;
+        for (const ks of chunks) {
+          const cond = fds.length === 1 ? `${id(fds[0]!.name)} IN (${ks.map(() => '?').join(', ')})` : ks.map(() => `(${byKey(t, []).sql})`).join(' OR ');
+          const r = await exec(odbcCheck({ sql: `DELETE FROM ${tableSql(t)} WHERE ${cond}`, params: ks.flatMap((k) => k.map((v, j) => keyOf(fds[j]!, v))) }));
+          count += r.affected ?? 0;
+        }
+        return count;
+      };
+      await dropPage();
+      try {
+        return { ok: true, count: await (chunks.length > 1 ? atomically(run) : run()) };
+      } catch (e) {
+        if (refusalOf(e, t, [], true)?.code === 'related') return { ok: false, reason: 'related' };
+        throw e;
+      }
+    },
+    /** `lock` (inside transaction()): the rows found are locked first (lock()). `exact`: each key compared as the server
+     *  compares, never through UCASE. */
+    async find(t, where, limit, lockRows, exact) {
       let cond: OdbcFrag;
       if (exact) {
         const parts = Object.entries(where).map(([name, value]) => {
-          const fd = t.design.fields.find((x) => x.name === name) ?? readOnly();
-          return { sql: `a0.${id(name)} = ?`, params: [{ value, type: paramTypeOf(fd.props.type, fd.props) }] };
+          const fd = fieldOf(t, name);
+          return { sql: `${id(name)} = ?`, params: [{ value, type: paramTypeOf(fd.props.type, fd.props) }] };
         });
         cond = { sql: parts.map((x) => x.sql).join(' AND '), params: parts.flatMap((x) => x.params) };
       } else {
@@ -150,28 +313,16 @@ export async function openOdbc(command: string[], p: OdbcParams, c: Credentials)
             const l = leaf.get(x)!;
             return 'value' in l
               ? { sql: '?', type: l.fd.props.type, params: [{ value: l.value!, type: paramTypeOf(l.fd.props.type, l.fd.props) }], param: true }
-              : { sql: `a0.${id(l.fd.name)}`, type: l.fd.props.type, props: l.fd.props };
+              : { sql: id(l.fd.name), type: l.fd.props.type, props: l.fd.props };
           },
           typeOf: (x) => (leaf.get(x)?.fd.props.type ?? null), now: new Date(), profile,
         };
         cond = odbcCondition(e, ctx);
       }
-      const cols = [...t.design.fields.map((fd) => `a0.${id(fd.name)}`), ...t.key.map((k) => `a0.${id(k)}`)];
-      const rs = await first(odbcCheck({ sql: `SELECT ${cols.join(', ')} FROM ${tableSql(t)} AS a0 WHERE ${cond.sql}`, params: cond.params }), limit);
-      const n = t.design.fields.length;
-      return rs.map((r) => ({ values: t.design.fields.map((fd, j) => odbcDecode(fd, r[j] ?? null)), ref: t.key.length ? rowToken(t.key, r.slice(n).map(text), '') : null }));
+      if (lockRows && inTransaction && t.key.length) await lock(t, cond);
+      return (await first(select(t, cond), limit)).map((r) => decoded(t, r));
     },
-    async transaction(fn) {
-      await call('begin');
-      try {
-        const r = await fn();
-        await call('commit');
-        return r;
-      } catch (e) {
-        if (!isLost(e)) await call('rollback').catch(() => h.kill()); // a rollback that fails: the helper ends, the server rolls back
-        throw neverUnsent(e);
-      }
-    },
+    transaction,
     async cancel() {
       if (!busy) return false;
       h.kill(new Error('bc:cancelled'));

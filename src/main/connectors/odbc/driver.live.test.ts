@@ -77,9 +77,8 @@ describe.skipIf(!driver || !fs.existsSync(exe))('ODBC connector, live', () => {
     expect(await c.find(t, { id: '3' }, 5, false, true)).toHaveLength(1);
     expect(await c.find(t, { id: 9 }, 5, false)).toEqual([]);
   });
-  it('a transaction gives its result; ODBC sources are read-only', async () => {
+  it('a transaction gives its result (writes: writes.live.test.ts)', async () => {
     expect(await c.transaction(async () => 7)).toBe(7);
-    await expect(c.insert(tables[0]!, {})).rejects.toThrow('bc:invalidArgument');
   });
   it('Stop: the statement running ends bc:cancelled, the next call is lost and unsent (RemoteSources reconnects)', async () => {
     const d = await openOdbc([exe], params(), NOBODY);

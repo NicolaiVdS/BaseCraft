@@ -21,6 +21,8 @@ export interface OdbcProfile {
   intDivision: boolean;
   /** TIMESTAMPDIFF counts the boundaries crossed (DateDiff's rule) in every interval it takes. */
   diffBoundaries: boolean;
+  /** The statement that gives the key the server generated for this connection's last insert; null when the product is unknown. */
+  identity: string | null;
 }
 
 /** The ODBC scalar functions the generator uses: their SQLGetInfo mask and bit (sqlext.h). */
@@ -45,6 +47,9 @@ export type Tsi = keyof typeof TSI;
 export const has = (p: OdbcProfile, f: OdbcFn): boolean => (p.functions[FN[f][0]] & FN[f][1]) !== 0;
 
 const PERVASIVE = /pervasive|actian zen/i;
+/** The last generated key, by product (SQL_DBMS_NAME). */
+const IDENTITY: [RegExp, string][] = [[/^(microsoft sql server|sybase|adaptive server|access)/i, 'SELECT @@IDENTITY'],
+  [/^sqlite/i, 'SELECT last_insert_rowid()'], [/^(mysql|mariadb)/i, 'SELECT LAST_INSERT_ID()'], [/^postgres/i, 'SELECT lastval()']];
 /** Products whose SQL has SELECT TOP n. */
 const TOP = /^(microsoft sql server|sybase|adaptive server|pervasive|actian zen)/i;
 
@@ -66,5 +71,6 @@ export function profileOf(info: HelperInfo, props: { dialect?: string; charset?:
     top: pervasive || TOP.test(info.dbms),
     intDivision: pervasive,
     diffBoundaries: pervasive,
+    identity: pervasive ? 'SELECT @@IDENTITY' : IDENTITY.find(([re]) => re.test(info.dbms))?.[1] ?? null,
   };
 }

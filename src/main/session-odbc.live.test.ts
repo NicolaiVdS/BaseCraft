@@ -46,6 +46,12 @@ describe.skipIf(!driver || !fs.existsSync(exe))('ODBC links in a session, live',
     expect(p.rows).toEqual([['Dupont']]);
     expect(p.rowids).toEqual([null]);
   });
+  it('changes allowed: a record is written; a text over the column\'s size is refused by its field, never sent (Pervasive would cut it)', async () => {
+    await s.linkOdbcTables({ dsn: '', connection: connection(), user: '', password: '', writable: true }, ['Clients'], '', runner);
+    expect(await s.insert('Clients', { id: 4, Nom: 'Lefèvre', Solde: 1 })).toMatchObject({ ok: true });
+    expect(await s.insert('Clients', { id: 5, Nom: 'x'.repeat(31) })).toEqual({ ok: false, errors: [{ field: 'Nom', code: 'tooLong' }] });
+    expect((await s.page('Clients', { offset: 0, limit: 10, sort: { field: 'id', dir: 'asc' } })).rows.map((r) => r.values[1])).toEqual(['Dupont', 'Martin', 'Durand', 'Lefèvre']);
+  });
   it('a link of an earlier BaseCraft reads live once trusted', async () => {
     s.close();
     const db = openBaseFile(path.join(dir, 'f.basecraft'), 'write', '0.0.0').db;
