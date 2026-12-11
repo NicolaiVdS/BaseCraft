@@ -103,8 +103,10 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     };
     const busyNote = (
       <div data-testid="import-progress" className="migrate-progress">
-        <p className="modal-message" role="status">{progress?.label ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total, count: progress.total }) : t('migrate.connecting')}</p>
-        <progress max={progress?.total || 1} value={progress?.done ?? 0} />
+        <p className="modal-message" role="status">{progress?.label
+          ? progress.total ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total, count: progress.total }) : t('exchange.jobs.read', { object: progress.label })
+          : t('migrate.connecting')}</p>
+        <progress max={progress?.total || undefined} value={progress?.total ? progress.done : undefined} />
       </div>
     );
     return <LinkForm server header={<p className="path-text" data-testid="link-path">{t('link.source', { path: info.label })}</p>} tables={info.tables} picked={info.picked} create={create}

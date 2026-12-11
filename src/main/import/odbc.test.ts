@@ -9,7 +9,7 @@ import { createBaseFile, openBaseFile } from '../db/file-format';
 import { tableDesign } from '../db/schema';
 import { liveDriver, makeLiveSource } from './odbc.live';
 import {
-  connectionString, failureText, importOdbcTable, plainNumber, zoned, isqlFailed, isqlRunner, kindOfSqlType, odbcFields, odbcLabel, parseIsql, powershellRunner, type OdbcRunner,
+  connectionString, failureText, importOdbcTable, plainNumber, zoned, isqlFailed, isqlRunner, isqlTable, kindOfSqlType, odbcFields, odbcLabel, powershellRunner, type OdbcRunner,
 } from './odbc';
 import type { ImportTexts } from './text-import';
 
@@ -34,16 +34,77 @@ describe('connection string', () => {
 });
 
 describe('isql output', () => {
-  it('types, parsing, refusal of a broken row', () => {
+  it('SQL types as kinds', () => {
     expect([[4, 10], [-7, 1], [93, 19], [12, 50], [12, 5000], [-1, 0], [-2, 4], [8, 53], [3, 10]].map(([t, s]) => kindOfSqlType(t!, s!)))
       .toEqual(['int', 'bool', 'date', 'text', 'longText', 'longText', 'other', 'float', 'decimal']);
-    expect(parseIsql('A\x1fB\n1\x1fx\n2\x1f\n')).toEqual({ header: ['A', 'B'], rows: [['1', 'x'], ['2', '']] });
-    expect(parseIsql('')).toEqual({ header: [], rows: [] });
-    expect(() => parseIsql('A\x1fB\n1\x1fx\ny\n')).toThrow('bc:odbc|failed|');
   });
   it('a missing program is bc:odbc|unavailable', async () => {
     // isql is absent on a Windows runner, and may be absent elsewhere: either way the error is a bc: one, never a crash
     await expect(isqlRunner().dsns().then(() => 'ok', (e: Error) => e.message)).resolves.toMatch(/^(ok|bc:odbc\|)/);
+  });
+});
+
+/** isql -w's bytes for `header` and `rows` (null: NULL), as unixODBC 2.3.14 writes them. */
+const isqlHtml = (header: string[], rows: (Buffer | string | null)[][]): Buffer => Buffer.concat([
+  Buffer.from(`<table BORDER>\n<tr BGCOLOR=#000099>\n${header.map((h) => `<td>\n<font face=Arial,Helvetica><font color=#FFFFFF>\n${h}\n</font></font>\n</td>\n`).join('')}</tr>\n`),
+  ...rows.flatMap((r) => [Buffer.from('<tr>\n'), ...r.flatMap((v) => [Buffer.from('<td>\n<font face=Arial,Helvetica>\n'), Buffer.from(v ?? '\n'), Buffer.from('</font>\n</td>\n')]), Buffer.from('</tr>\n')]),
+  Buffer.from('</table>\n'),
+]);
+const parseHtml = (b: Buffer, chunk = b.length || 1, max?: number) => {
+  const t = isqlTable(max);
+  for (let i = 0; i < b.length; i += chunk) t.push(b.subarray(i, i + chunk));
+  return t.end();
+};
+
+describe('isql -w output', () => {
+  const out = isqlHtml(['Nr', 'Naam', 'OrderDatum', 'Memo'], [
+    ['1', 'Zoé', Buffer.from([0x0f, 0x0a, 0xe5, 0x07]), null], // a Btrieve date 15/10/2021: a line feed, a byte that is not UTF-8
+    ['2', Buffer.from([0x42, 0x75, 0x6c, 0x74, 0xe9]), Buffer.from([0x1f, 0x0c, 0xe2, 0x07]), ''], // `Bulté` in Windows-1252; 0x1F, the old separator
+  ]);
+  const want = { header: ['Nr', 'Naam', 'OrderDatum', 'Memo'], rows: [['1', 'Zoé', '\x0f\nå\x07', null], ['2', 'Bulté', '\x1f\x0câ\x07', '']] };
+  it('keeps every byte of a value, tells NULL from an empty text, reads a value that is not UTF-8 as Windows-1252', () => {
+    expect(parseHtml(out)).toEqual(want);
+  });
+  it('gives the same table wherever the output is cut', () => {
+    for (let k = 1; k < out.length; k++) {
+      const t = isqlTable();
+      t.push(out.subarray(0, k)); t.push(out.subarray(k));
+      expect(t.end()).toEqual(want);
+    }
+    expect(parseHtml(out, 1)).toEqual(want);
+  });
+  it('refuses a row short of a value, a table cut short, and values past the limit', () => {
+    const short = Buffer.from(out.toString('latin1').replace('<td>\n<font face=Arial,Helvetica>\n1</font>\n</td>\n', ''), 'latin1');
+    expect(() => parseHtml(short)).toThrow('bc:odbc|failed|malformed isql output');
+    expect(() => parseHtml(out.subarray(0, out.length - 30))).toThrow('bc:odbc|failed|malformed isql output');
+    expect(() => parseHtml(out, out.length, 10)).toThrow('bc:odbc|failed|result too large'); // 20 bytes of values
+    expect(parseHtml(out, out.length, 20)).toEqual(want);
+  });
+  it('no output is no table', () => {
+    expect(parseHtml(Buffer.alloc(0))).toEqual({ header: [], rows: [] });
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('isql runner (a stand-in isql on PATH)', () => {
+  let dir: string;
+  const path0 = process.env.PATH;
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcisql-'));
+    fs.writeFileSync(path.join(dir, 'help.html'), isqlHtml(['TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE', 'COLUMN_SIZE'], [['Ord', 'Nr', '4', '10'], ['Ord', 'OrderDatum', '1', '4']]));
+    fs.writeFileSync(path.join(dir, 'data.html'), isqlHtml(['Nr', 'OrderDatum'], [['1', Buffer.from([0x0f, 0x0a, 0xe5, 0x07])], ['2', null]]));
+    fs.writeFileSync(path.join(dir, 'bad.html'), Buffer.from(isqlHtml(['Nr', 'OrderDatum'], [['1', 'x']]).toString('latin1').replace('<td>\n<font face=Arial,Helvetica>\n1</font>\n</td>\n', ''), 'latin1'));
+    // answers `isql -b -v -c -w -k <conn>` only: the statement on stdin picks the output
+    fs.writeFileSync(path.join(dir, 'isql'), `#!/bin/sh\n[ "$4" = "-w" ] || exit 9\nread line\ncase "$line" in\n  help*) cat '${dir}/help.html' ;;\n  *Bad*) cat '${dir}/bad.html' ;;\n  *) cat '${dir}/data.html' ;;\nesac\n`, { mode: 0o755 });
+    process.env.PATH = `${dir}${path.delimiter}${path0}`;
+  });
+  afterAll(() => { process.env.PATH = path0; fs.rmSync(dir, { recursive: true, force: true }); });
+  it('reads values holding a line feed or a byte that is not UTF-8, and NULL', async () => {
+    const r = await isqlRunner().read('DSN=x', { name: 'Ord', schema: '' });
+    expect(r.columns).toEqual([{ name: 'Nr', kind: 'int', size: 10 }, { name: 'OrderDatum', kind: 'text', size: 4 }]);
+    expect(r.rows).toEqual([['1', '\x0f\nå\x07'], ['2', null]]);
+  });
+  it('a malformed table refuses the read', async () => {
+    await expect(isqlRunner().read('DSN=x', { name: 'Bad', schema: '' })).rejects.toThrow('bc:odbc|failed|malformed isql output');
   });
 });
 
@@ -105,6 +166,15 @@ describe('import with a fake runner', () => {
     expect(rows.map((x) => [x.id, x.nom, x.solde, x.actif])).toEqual([[1, 'Zoé; "x"', 12.5, 1], [2, null, null, 0]]);
     expect(String(rows[0]!.ne)).toContain('2024-05-17');
     expect(rows[1]!.ne).toBeNull();
+  });
+  it('ticks 0 of 0 before the read; a failed read names its table, another error is left as it was', async () => {
+    const ticks: [number, number][] = [];
+    await importOdbcTable(db, runner, 'DSN=x', { name: 'Clients', schema: '' }, 'Clients2', info, texts, async (d, t) => { ticks.push([d, t]); });
+    expect(ticks[0]).toEqual([0, 0]);
+    const big: OdbcRunner = { ...runner, read: async () => { throw new Error('bc:odbc|failed|result too large'); } };
+    await expect(importOdbcTable(db, big, 'DSN=x', { name: 'Verka', schema: '' }, 'Verka', info, texts, async () => {})).rejects.toThrow(/^bc:odbc\|failed\|result too large \(table Verka\)$/);
+    const gone: OdbcRunner = { ...runner, read: async () => { throw new Error('bc:odbc|unavailable|isql'); } };
+    await expect(importOdbcTable(db, gone, 'DSN=x', { name: 'Verka', schema: '' }, 'Verka', info, texts, async () => {})).rejects.toThrow(/^bc:odbc\|unavailable\|isql$/);
   });
 });
 
