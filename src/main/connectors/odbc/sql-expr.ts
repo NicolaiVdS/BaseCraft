@@ -11,6 +11,7 @@ import type { SqlValue } from '../../../shared/coerce';
 import type { Expr } from '../../../shared/expr/ast';
 import type { FieldProps, FieldType } from '../../../shared/field-types';
 import type { SelectQuery } from '../../../shared/query/ast';
+import { fromSerial } from '../../../shared/expr/library';
 import { encodable, upper } from './charset';
 import { has, TSI, type OdbcFn, type OdbcProfile, type Tsi } from './dialects';
 
@@ -183,7 +184,24 @@ function generator(ctx: OdbcExprCtx) {
     const fold = !equality || es.length - values.length !== 1 || !values.every(caseless);
     return es.map((x) => (fold ? upperOf(txt(x, name), name) : w(txt(x, name))));
   };
+  /** x of `CDate(x)`, x a number: the serial of that date (Access keeps a date as its serial). */
+  const serialOf = (e: Expr): Expr | undefined => (e.k === 'call' && e.name === 'CDate' && e.args.length === 1 && cls(e.args[0]!) === 'num' ? e.args[0] : undefined);
+  /** A whole number known now (a literal or a parameter), as the date it is the serial of; else undefined. */
+  const dayOf = (e: Expr): F | undefined => {
+    const v = e.k === 'num' ? e.v : e.k === 'un' && e.op === '-' && e.e.k === 'num' ? `-${e.e.v}` : known(e);
+    const n = v === undefined || v === null ? NaN : Number(v);
+    return Number.isSafeInteger(n) && n >= -657434 && n < 2958466 ? p(fromSerial(n), 'timestamp') : undefined;
+  };
   function compare(op: string, l: Expr, r: Expr): F {
+    // a date and a number: Access compares the date's serial. CDate(x) of a number is x; a date with a whole number, that day
+    const [cl, cr] = [cls(l), cls(r)];
+    if ((cl === 'date' && cr === 'num') || (cl === 'num' && cr === 'date')) {
+      const [d, n] = cl === 'date' ? [l, r] : [r, l];
+      const x = serialOf(d);
+      if (x) return cl === 'date' ? compare(op, x, n) : compare(op, n, x);
+      const day = dayOf(n) ?? refuse(op);
+      return cl === 'date' ? S`${dat(d, op)} ${op} ${day}` : S`${day} ${op} ${dat(d, op)}`;
+    }
     const [a, b] = folded([l, r], common([l, r], op), op, op === '=' || op === '<>');
     return S`${a!} ${op} ${b!}`;
   }

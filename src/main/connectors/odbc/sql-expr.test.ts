@@ -145,6 +145,13 @@ describe('functions', () => {
     expect(() => sql('CDate([Nom])')).toThrow(refused('CDate'));
     expect(() => sql('CDate([x])', { profile: BARE })).toThrow(refused('CDate'));
   });
+  it('a date compared with a number, by its serial as Access: CDate(x) as x, a whole number as its day', () => {
+    expect(c('CDate([x]) >= 44536 And CDate([x]) <= 44542')).toEqual({ sql: '("x" >= 44536) AND ("x" <= 44542)', params: [] }); // the server's index on x serves
+    expect(c('44536 < CDate([n])').sql).toBe('44536 < "n"');
+    expect(c('[Date] >= 44536')).toEqual({ sql: '"Date" >= ?', params: [{ value: '2021-12-06 00:00:00', type: 'timestamp' }] });
+    expect(() => c('[Date] >= 44536.5')).toThrow(refused('>='));
+    expect(() => c('[Date] >= [x]')).toThrow(refused('>='));
+  });
   it('a driver that lists no function: each refused, SQL-92 kept', () => {
     for (const f of ['Len([Nom])', 'UCase([Nom])', 'Year([Date])', 'Int([x])', '[Nom] & [Nom]', 'DateAdd("d", 1, [Date])']) expect(() => sql(f, { profile: BARE })).toThrow(/^bc:serverFunction\|/);
     expect(sql('IIf([n] > 1, [n], Nz([n], 0)) + 1', { profile: BARE })).toBe('CASE WHEN "n" > 1 THEN "n" ELSE COALESCE("n", 0) END + 1');
