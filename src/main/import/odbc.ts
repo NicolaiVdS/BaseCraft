@@ -228,7 +228,8 @@ export function isqlRunner(): OdbcRunner {
       if (t.name.includes('"') || t.schema.includes('"')) throw failed('table name', '');
       const q = (x: string) => (/^[A-Za-z_]\w*$/.test(x) ? x : `"${x}"`);
       const meta = await isql(connection, `help ${t.name}`);
-      const [n, ty, sz] = ['COLUMN_NAME', 'DATA_TYPE', 'COLUMN_SIZE'].map((k) => meta.header.indexOf(k));
+      // ODBC 2 drivers (SQLite's) name the size PRECISION.
+      const [n, ty, sz] = ['COLUMN_NAME', 'DATA_TYPE', meta.header.includes('COLUMN_SIZE') ? 'COLUMN_SIZE' : 'PRECISION'].map((k) => meta.header.indexOf(k));
       const columns = meta.rows.map((r): OdbcColumn => ({ name: r[n!] ?? '', kind: kindOfSqlType(Number(r[ty!]), Number(r[sz!])), size: Number(r[sz!]) }));
       const data = await isql(connection, `SELECT * FROM ${t.schema ? `${q(t.schema)}.` : ''}${q(t.name)}`);
       return { columns, rows: data.rows.map((r) => r.map((v, i) => {
