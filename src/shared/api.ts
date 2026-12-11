@@ -38,8 +38,12 @@ export interface LockInfo { user: string; host: string; pid: number; sessionId: 
 export type LocationRisk = 'local' | 'network' | 'synced';
 /** A server source's kind (C4; C5 adds 'sqlserver'). Shared with the renderer; never in registry.ts: reading links must never
  *  load a connector (R1). */
-export type ServerKind = 'postgresql' | 'sqlserver';
-export const isServerKind = (k: string): k is ServerKind => k === 'postgresql' || k === 'sqlserver';
+export type ServerKind = 'postgresql' | 'sqlserver' | 'odbc';
+/** A server reached by host and port, with its own link, import and migration dialogs (ODBC's are a DSN or a connection string). */
+export type HostServerKind = Exclude<ServerKind, 'odbc'>;
+/** A server reached by host and port (PostgreSQL, SQL Server), not through an ODBC driver: relinked, migrated to and published as such. */
+export const isHostServerKind = (k: string): k is HostServerKind => k === 'postgresql' || k === 'sqlserver';
+export const isServerKind = (k: string): k is ServerKind => k === 'postgresql' || k === 'sqlserver' || k === 'odbc';
 /** link.kind: a source kind ('basecraft', 'sqlite', 'access', or a server's: 'postgresql'); path: a file's resolved (R5), a server's label. */
 export interface TableSummary { name: string; description?: string; created?: string; modified?: string; link?: { kind: string; path: string } }
 /** A linked file's state (C1): readOnly = readable, not writable (held by another session, read-only on disk, or a read-only front-end).

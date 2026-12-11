@@ -68,7 +68,7 @@ export function bcErrorCode(e: unknown): string | null {
 }
 
 /** A server kind (C4) as its product is named in messages. */
-export const SERVER_PRODUCTS = new Map([['postgresql', 'PostgreSQL'], ['sqlserver', 'SQL Server']]);
+export const SERVER_PRODUCTS = new Map([['postgresql', 'PostgreSQL'], ['sqlserver', 'SQL Server'], ['odbc', 'ODBC']]);
 
 /**
  * Message of an error (shared by useErrorDialog and the Properties dialog): `dialog.error.<code>_<sub-code>`, else

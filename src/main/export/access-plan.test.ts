@@ -168,3 +168,16 @@ describe('links to files on other computers', () => {
     } finally { own.close(); }
   });
 });
+
+describe('ODBC links', () => {
+  it('carry the source table: a link of an earlier BaseCraft its `table`, a live one its remote name and schema', () => {
+    const own = makeFixture();
+    try {
+      own.db.prepare(`INSERT INTO bc_sources (id, kind, props) VALUES ('o', 'odbc', ?)`).run(JSON.stringify({ connection: 'DSN=ventes', user: '', label: 'ventes' }));
+      own.db.prepare(`INSERT INTO bc_links (name, source_id, remote_name, props) VALUES ('Mes clients', 'o', 'Mes clients', ?)`).run(JSON.stringify({ table: 'Klant', schema: '' }));
+      own.db.prepare(`INSERT INTO bc_links (name, source_id, remote_name, props) VALUES ('Orders', 'o', 'Ord', ?)`).run(JSON.stringify({ schema: 'dbo', key: [], fields: [], skipped: [] }));
+      const { plan } = buildExportPlan(own.db, fs.mkdtempSync(join(own.dir, 'out-')), 'x.basecraft', { credentialFor: () => ({ user: '', password: '' }) });
+      expect(plan.links.map((l) => [l.name, (l as { remote?: string }).remote, (l as { schema?: string }).schema])).toEqual([['Mes clients', 'Klant', undefined], ['Orders', 'Ord', 'dbo']]);
+    } finally { own.close(); }
+  });
+});

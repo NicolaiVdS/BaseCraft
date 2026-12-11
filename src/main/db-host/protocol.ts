@@ -22,6 +22,8 @@ export interface HostOpen { path: string; create: boolean; /** The new base's so
   fakeServer?: true;
   /** D1: resources/odbc.ps1 (Windows), main's own path: the ODBC links read through it at login and Refresh Link. */
   odbcScript?: string;
+  /** The ODBC helper (bc-odbc), main's own path: ODBC links read through it. */
+  odbcHelper?: string;
   /** e2e only (unpackaged + BASECRAFT_E2E=1 + BASECRAFT_E2E_FAKE_ODBC=1): the ODBC runner is a fake (D1). */
   fakeOdbc?: true;
   /** e2e only (unpackaged + BASECRAFT_E2E=1, unless BASECRAFT_E2E_SYNC_FULL=1): the connections skip the disk flush of each commit (file-format.ts setTestSynchronous). */

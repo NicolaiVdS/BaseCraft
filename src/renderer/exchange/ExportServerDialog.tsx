@@ -2,16 +2,16 @@
 // the name of the new table. Closes with the request; the password never leaves the login step.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ServerKind } from '../../shared/api';
+import type { HostServerKind } from '../../shared/api';
 import type { ServerExportRequest } from '../../shared/exchange';
 import { ServerLinkDialog } from '../links/ServerLinkDialog';
 
 const ENGINES = ['postgresql', 'sqlserver'] as const;
-const DEFAULT_SCHEMA: Record<ServerKind, string> = { postgresql: 'public', sqlserver: 'dbo' };
+const DEFAULT_SCHEMA: Record<HostServerKind, string> = { postgresql: 'public', sqlserver: 'dbo' };
 
 export function ExportServerDialog({ name, onClose }: { name: string; onClose(v: ServerExportRequest | null): void }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<ServerKind>('postgresql');
+  const [kind, setKind] = useState<HostServerKind>('postgresql');
   const [page, setPage] = useState<'engine' | 'login' | 'target'>('engine');
   const [params, setParams] = useState<unknown>(null);
   const [schema, setSchema] = useState('');

@@ -36,7 +36,7 @@ import { hasAccessSignature } from './links/access';
 import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type OpenSourceKind } from './open-formats';
 import { DbHost, callOwner, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
-import { accessBuildScript, accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
+import { accessBuildScript, accessExportScript, odbcHelper, odbcScript, spellcheckScript } from './app-protocol';
 import { askStopExports, e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
@@ -429,7 +429,7 @@ async function startHost(path: string, create: boolean, sessionId: string): Prom
   };
   try {
     const { host: h } = await inJobLate('open', basename(path), () => DbHost.start({ path, create, ...(create ? { sortOrder: settings.newSortOrder } : {}), appVersion: app.getVersion(), region: region(), sessionId, shared: sharedOptions(),
-      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), ...fastSync(), odbcScript: odbcScript() }, onEvent, () => { if (me) hostCrashed(me); })); // text keys out of date are rebuilt in there: the status bar says so after a moment
+      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), ...fastSync(), odbcScript: odbcScript(), odbcHelper: odbcHelper() }, onEvent, () => { if (me) hostCrashed(me); })); // text keys out of date are rebuilt in there: the status bar says so after a moment
     me = h;
     await pushCredentials(h);
     return h;

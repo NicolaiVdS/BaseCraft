@@ -229,6 +229,12 @@ export function isValidObjectName(name: string): boolean {
     && !/\p{Cs}/u.test(name) // a lone surrogate: SQLite would store U+FFFD and the name could not be found again
 }
 
+/** The names SQLite answers a table's rowid to; a column of one of them takes that name from it. */
+export const ROWID_NAMES = ['rowid', 'oid', '_rowid_']
+/** The name the rowid of a table of these fields still answers to (a server table's temp copy keeps the server's column names,
+ *  a Pervasive table's RowID among them); undefined when the three are taken. */
+export const rowidName = (fields: readonly { name: string }[]): string | undefined => ROWID_NAMES.find(n => !fields.some(f => f.name.toLowerCase() === n))
+
 export function isReservedName(name: string): boolean {
   return /^(bc_|bcx_|sqlite_)/.test(name.toLowerCase())
 }
@@ -356,7 +362,7 @@ export function validateDesign(design: TableDesign): DesignError[] {
     const { name, props: p } = fd
     nameErrors(name, name)
     // Noms qui désignent le rowid en SQLite : une colonne ainsi nommée le masquerait.
-    if (['rowid', 'oid', '_rowid_'].includes(name.toLowerCase())) errors.push({ code: 'reservedFieldName', field: name })
+    if (ROWID_NAMES.includes(name.toLowerCase())) errors.push({ code: 'reservedFieldName', field: name })
     if (seenNames.has(foldName(name))) errors.push({ code: 'nameDuplicate', field: name })
     seenNames.add(foldName(name))
     if (p.type === 'shortText' && !(Number.isInteger(p.size) && p.size! >= 1 && p.size! <= 255)) errors.push({ code: 'shortTextSize', field: name })

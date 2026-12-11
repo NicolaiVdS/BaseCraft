@@ -8,7 +8,7 @@ import type { Expr } from '../../shared/expr/ast';
 import { hasAggregate } from '../../shared/expr/parser';
 import { compileSql, compileValue, outSql, type SqlCompileCtx, type SqlFragment, type SqlParam, type SqlRef } from '../../shared/expr/sql';
 import type { SqlValue } from '../../shared/coerce';
-import { quoteIdent, sameName, type FieldType, type NumberSize, type TableDesign } from '../../shared/field-types';
+import { quoteIdent, rowidName, sameName, type FieldType, type NumberSize, type TableDesign } from '../../shared/field-types';
 import type { FromItem, SelectQuery } from '../../shared/query/ast';
 import type { MultiField } from '../../shared/query/bind';
 import { actionSelect } from '../../shared/query/action-select';
@@ -282,6 +282,8 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
   const paramOf = (qb: BoundQuery, node: Expr): SqlRef | null => { const r = qb.refs.get(node); return r?.kind === 'param' ? param(r.name) : null; };
   /** The instance of a table of values a comparison joined for the `Field.Value` identifier `node` (valuesWhere). */
   const idAlias = new WeakMap<Expr, string>();
+  /** The name of a table source's rowid: `rowid`, else the one its fields leave (a server table's temp copy keeps the server's names: a Pervasive RowID). */
+  const rid = (s: BoundSource): string => (s.design && rowidName(s.design.fields)) ?? 'rowid';
   /** The FROM item of a table source: a server table's temp copy, an attached source's schema, else the table. */
   const tableOf = (s: BoundSource): string => {
     const read = b.materialized?.get(s);   // a server table: its rows in a temp table of the front-end
@@ -1046,7 +1048,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     const early = cover !== undefined ? whereOf() : undefined;   // a table alone: its FROM numbers no alias, so the WHERE may be compiled first (the SQL of a statement not covered stays as it was)
     if (cover === null && keptIndex === kept0) notIndexed = true;
     const guard = typeof cover === 'string' ? `typeof("${lvl.alias.get(only)}".${quoteIdent(cover)}) IS NOT NULL` : '';
-    const tick = opts.tick && sel.sources.length ? `bc_tick(${sel.sources.map((s) => (s.kind === 'table' ? `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : 'rowid'}` : `"${lvl.alias.get(s)}"."c0"`)).join(', ')})` : '';   // first, and one column of every source: the innermost loop evaluates it for each row it scans
+    const tick = opts.tick && sel.sources.length ? `bc_tick(${sel.sources.map((s) => (s.kind === 'table' ? `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : rid(s)}` : `"${lvl.alias.get(s)}"."c0"`)).join(', ')})` : '';   // first, and one column of every source: the innermost loop evaluates it for each row it scans
     const whereSql = (): F | '' => { const c = early !== undefined ? early : whereOf(); if (tick) return cat(' WHERE ', tick, c ? cat(' AND (', c, ')') : '', guard ? ' AND ' + guard : ''); return guard ? cat(' WHERE ', c ? cat('(', c, ') AND ') : '', guard) : c ? cat(' WHERE ', c) : ''; };
 
     let i = 0; // sources in binding order: joins flattened left to right
@@ -1103,7 +1105,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       return keys.length ? cat(`(SELECT *, ${keyCols} FROM (`, rows, ') LIMIT -1)', as) : cat('(', rows, ')', as);
     };
     if (mode.locate) { // a locator: the rowid of each of these sources, on the row whose first one has rowid ?
-      const at = (a: string) => { const s = sel.sources.find((x) => x.alias === a)!; return `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : 'rowid'}`; };
+      const at = (a: string) => { const s = sel.sources.find((x) => x.alias === a)!; return `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : rid(s)}`; };
       const from = list(q.from.map(fromItem));
       return cat('SELECT ', mode.locate.map((a, k) => `${at(a)} AS "bcx_r${k}"`).join(', '), ' FROM ', from, ` WHERE ${at(mode.by ?? mode.locate[0])} = ?`);
     }
@@ -1120,16 +1122,16 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       // the key (many-most) table's rowid, at every level (B4 R3: a join is written through it)
       const key = mode.key ?? qb.keyAlias;
       const s = sel.sources.find((x) => x.alias === key) ?? sel.sources[0];
-      const ownId = `"${lvl.alias.get(s)}".${s.kind === 'table' && !keyed.has(s) ? 'rowid' : '"bcx_rowid"'}`;
+      const ownId = `"${lvl.alias.get(s)}".${s.kind === 'table' && !keyed.has(s) ? rid(s) : '"bcx_rowid"'}`;
       // a row of an outer join with no record of the key table is told by the first record it has: "~<plan table>:<rowid>" (a datasheet edit of it writes that record, or makes the key record)
       const plan = qb.writeLevel === qb && qb.writePlan && qb.writePlan.length > 1 && s.alias === qb.writePlan[0]!.alias ? qb.writePlan : undefined;
-      const idOf = (a: string): string => { const x = sel.sources.find((y) => y.alias === a)!; return `"${lvl.alias.get(x)}".${keyed.has(x) ? '"bcx_rowid"' : 'rowid'}`; };
+      const idOf = (a: string): string => { const x = sel.sources.find((y) => y.alias === a)!; return `"${lvl.alias.get(x)}".${keyed.has(x) ? '"bcx_rowid"' : rid(x)}`; };
       const hasId = (a: string): boolean => { const x = sel.sources.find((y) => y.alias === a)!; return keyed.has(x) || own(x); };   // another tool's table may have no rowid to name
       const ref = plan ? `CASE WHEN ${ownId} IS NOT NULL THEN ${ownId}${plan.slice(1).filter((w) => hasId(w.alias)).map((w) => ` WHEN ${idOf(w.alias)} IS NOT NULL THEN '~${plan.indexOf(w)}:' || ${idOf(w.alias)}`).join('')} END` : ownId;
       cols.unshift({ sql: `${ref} AS "bcx_rowid"`, params: [] });
     }
     // an UPDATE over a join (updateRows): the rowid of each source on the row, to find the row again; `pin`: only the row with these rowids, a Null one for a record the row has none of (the values read live)
-    const rowOf = (a: string): string => { const s = sel.sources.find((x) => x.alias === a)!; return `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : 'rowid'}`; };
+    const rowOf = (a: string): string => { const s = sel.sources.find((x) => x.alias === a)!; return `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : rid(s)}`; };
     /** The columns that hold the records of source `a`: its rowid, or those of the records a saved query's row is made of. */
     const recordCols = (a: string): string[] => { const s = sel.sources.find((x) => x.alias === a)!; return s.kind === 'table' ? [rowOf(a)] : behind(s)!.map((_, j) => `"${lvl.alias.get(s)}"."bcx_r${j}"`); };
     if (mode.rows) mode.rows.flatMap(recordCols).forEach((c, k) => cols.splice(1 + k, 0, { sql: `${c} AS "bcx_r${k}"`, params: [] }));
@@ -1137,12 +1139,12 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     // one row a record of the tables the select list names, once the table of values is joined by a comparison (see above)
     const named = new Set(outIds.map((r) => r.src));
     const dedupe: F[] = !sel.grouped && !q.distinct && lvl.extra.length > 0 && outIds.length > 0 && (lvl.dupes === true || sel.sources.some((x) => x.kind === 'table' && !named.has(x)))
-      ? [...new Set(outIds.map((r) => r.src))].filter((x) => x.kind === 'table').map((x) => ({ sql: `"${lvl.alias.get(x)}".${keyed.has(x) ? '"bcx_rowid"' : 'rowid'}`, params: [] })).concat([...lvl.vals.values()].map((a) => ({ sql: `"${a}".rowid`, params: [] }))) : [];
+      ? [...new Set(outIds.map((r) => r.src))].filter((x) => x.kind === 'table').map((x) => ({ sql: `"${lvl.alias.get(x)}".${keyed.has(x) ? '"bcx_rowid"' : rid(x)}`, params: [] })).concat([...lvl.vals.values()].map((a) => ({ sql: `"${a}".rowid`, params: [] }))) : [];
     // DISTINCTROW (Access, measured with DAO): one row for each combination of records of the sources the select list names. No effect when it names
     // every source, one source only, none (constants), or on a totals query. A null-extended record is one combination; a record is its rowid, a
     // derived or saved query's row its values (a totals or DISTINCT source has no record behind it).
     const rowKeys = (x: BoundSource): F[] => x.kind === 'table'
-      ? [{ sql: `"${lvl.alias.get(x)}".${keyed.has(x) ? '"bcx_rowid"' : 'rowid'}`, params: [] }]
+      ? [{ sql: `"${lvl.alias.get(x)}".${keyed.has(x) ? '"bcx_rowid"' : rid(x)}`, params: [] }]
       : behind(x)?.map((_, k) => ({ sql: `"${lvl.alias.get(x)}"."bcx_r${k}"`, params: [] }))
         ?? [{ sql: `"${lvl.alias.get(x)}"."bcx_n"`, params: [] }];
     // a select list of constants over tables separated by commas (measured): the tables WHERE and ORDER BY use, else the last table; over an explicit JOIN every combination stays

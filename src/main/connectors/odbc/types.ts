@@ -1,6 +1,10 @@
 // ODBC catalog rows → BaseCraft designs (as postgres/types.ts does for pg_catalog). SQL type codes from sql.h / sqlext.h.
-import { validateDesign, type FieldDef, type FieldProps } from '../../../shared/field-types';
-import type { RemoteTable } from '../connector';
+import type { SqlValue } from '../../../shared/coerce';
+import type { FieldDef, FieldProps } from '../../../shared/field-types';
+import { roundDecimalString } from '../../../shared/locale-format';
+import { serverRefusal, type RemoteTable } from '../connector';
+import { cell, fitDecimal, lose } from '../lost';
+import { decodeText, fromWire } from './charset';
 
 export interface OdbcColumnInfo { name: string; type: number; size: number; digits: number; nullable: boolean }
 
@@ -38,6 +42,36 @@ export function odbcRemoteTable(schema: string, table: string, cols: OdbcColumnI
   const key = chooseKey(fields.map((f) => f.name), primaryKey, unique);
   for (const fd of fields) if (key.includes(fd.name)) fd.props = { ...fd.props, primaryKey: true, external: true };
   const design = { name: table, fields };
-  const bad = validateDesign(design)[0];
-  return { name: table, remote: table, ...(schema ? { schema } : {}), design, key, skipped, ...(bad ? { unsupported: bad.code } : {}) };
+  const bad = serverRefusal(design);
+  return { name: table, remote: table, ...(schema ? { schema } : {}), design, key, skipped, ...(bad ? { unsupported: bad } : {}) };
+}
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d*)?)?$/;
+const TIME = /^(\d{2}):(\d{2}):(\d{2})(?:\.\d*)?$/;
+const DIGITS = /^-?\d+(?:\.\d+)?$/;
+/** A value as the helper sends it (the driver's text, a text column's bytes one character each) in `fd`'s stored form: a date
+ *  without its fraction, a time on 1899-12-30 (as Access), a decimal exact at its scale, Yes/No 1/0, a text decoded (UTF-8 when its
+ *  bytes are, else Windows-1252). A value the field cannot hold is counted (lost.ts) and read as Null. */
+export function odbcDecode(fd: FieldDef, raw: string | null): SqlValue {
+  cell();
+  if (raw === null) return null;
+  const p = fd.props;
+  const num = raw.replace(/^(-?)\./, '$10.'); // `.5`, `-.5`: some drivers leave out the 0
+  switch (p.type) {
+    case 'yesNo': return Number(raw) ? 1 : 0;
+    case 'dateTime': {
+      const t = TIME.exec(raw);
+      if (t) return `1899-12-30 ${t[1]}:${t[2]}:${t[3]}`;
+      const d = DATE.exec(raw);
+      return d && Number(d[1]) >= 100 ? `${d[1]}-${d[2]}-${d[3]} ${d[4] ?? '00'}:${d[5] ?? '00'}:${d[6] ?? '00'}` : lose('invalidDate', fd.name, raw);
+    }
+    case 'currency': return DIGITS.test(num) ? Number(roundDecimalString(num, 4)) : lose('invalidNumber', fd.name, raw);
+    case 'number': case 'autoNumber': {
+      if (p.numberSize === 'decimal') return DIGITS.test(num) ? fitDecimal(num, p.precision ?? 28, p.scale ?? 0, roundDecimalString, fd.name) : lose('invalidNumber', fd.name, raw);
+      const n = Number(num);
+      if (num.trim() === '' || !Number.isFinite(n)) return lose('invalidNumber', fd.name, raw);
+      return p.numberSize === 'single' ? Number(n.toPrecision(7)) : n;
+    }
+    default: return decodeText(fromWire(raw));
+  }
 }

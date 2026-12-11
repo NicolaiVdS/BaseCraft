@@ -35,7 +35,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
   const [known, setKnown] = useState<LinkInfo[]>([]); // B2: the ODBC sources this front-end already links
   const [canRemember, setCanRemember] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [link, setLink] = useState(false); // D1: link the tables (read-only, kept in memory) instead of copying them
+  const [link, setLink] = useState(false); // link the tables (read live on the source) instead of copying them
   // picked: the tables the base's objects use and it does not have (an Access application converted without its ODBC links): ticked at first
   const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables']; picked: string[] } | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);

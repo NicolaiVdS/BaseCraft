@@ -12,7 +12,7 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   const r = JSON.parse(line);
   const send = (o) => process.stdout.write(JSON.stringify({ id: r.id, ...o }).replace(/[\\u007f-\\uffff]/g, (c) => '\\\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\\n');
   if (r.op === 'open') send(r.connection.includes('bad') ? { error: { state: '08001', native: 1, message: 'cannot open ' + r.connection } }
-    : { ok: true, dbms: 'Fake\\u00e9', version: '1', quote: '"', txn: true, absolute: false });
+    : { ok: true, dbms: 'Fake\\u00e9', version: '1', quote: '"', txn: true, absolute: false, nullsLow: true, functions: { string: 4 }, likeEscape: false });
   else if (r.op === 'echo') send({ ok: true, bytes: r.bytes });
   else if (r.op === 'boom') send({ error: { state: '42S02', native: 7, message: 'no table, PWD=s3cret' } });
   else if (r.op === 'drop') send({ error: { state: '08S01', native: 0, message: 'link failure' } });
@@ -35,7 +35,7 @@ describe('ODBC helper client', () => {
   });
   it('opens, decodes the driver info, and matches answers to requests; bytes travel whole', async () => {
     const h = await openHelper(fake, conn, ['s3cret']);
-    expect(h.info).toEqual({ dbms: 'Fakeé', version: '1', quote: '"', txn: true, absolute: false });
+    expect(h.info).toEqual({ dbms: 'Fakeé', version: '1', quote: '"', txn: true, absolute: false, nullsLow: true, functions: { string: 4 }, likeEscape: false });
     const b = Buffer.from([0, 10, 0x1f, 0xe5, 0xff]);
     const [x, y] = await Promise.all([h.call<{ bytes: string }>('echo', { bytes: toWire(b) }), h.call<{ bytes: string }>('echo', { bytes: 'z' })]);
     expect(fromWire(x.bytes)).toEqual(b);
@@ -65,5 +65,7 @@ describe('ODBC helper client', () => {
     const w = k.call('hang');
     k.kill(new Error('bc:cancelled'));
     await expect(w).rejects.toThrow('bc:cancelled');
+    // a later call never left: a lost connection RemoteSources may open again, never the Stop again
+    await expect(k.call('echo', { bytes: 'a' })).rejects.toMatchObject({ lost: true, unsent: true });
   });
 });

@@ -24,7 +24,8 @@ export interface SourceRow { id: string; kind: string; path: string; relative?: 
 /** server: a server link's design as cached at link or Refresh time (C4 R6); `meta`: BaseCraft's metadata the migration wizard
  *  kept (C7 R11). */
 export interface LinkRow { name: string; sourceId: string; remote: string; description?: string;
-  /** D1: an ODBC link's table at the source (`remote` is its name in the cache, the link's own); read-only, cached in memory. */
+  /** An ODBC link of an earlier BaseCraft (D1, its rows were read into memory): its table at the source, which `remote` names too; until
+   *  the session reads its design (`server`), as a server link's. */
   odbc?: { table: string; schema: string };
   /** A text or Excel link's props; absent when the stored ones are malformed (the link then cannot open). */
   file?: { text: TextLinkProps } | { excel: ExcelLinkProps };
@@ -80,8 +81,9 @@ export function linkRows(db: DatabaseSync): LinkRow[] {
     const p = parseObject(r.props);
     const server = r.kind !== null && isServerKind(r.kind) ? serverOf(p) : undefined;
     const file = fileOf(r.kind, p);
-    return { name: r.name, sourceId: r.source_id, remote: r.remote_name, ...(typeof p.description === 'string' ? { description: p.description } : {}),
-      ...(r.kind === ODBC && typeof p.table === 'string' ? { odbc: { table: p.table, schema: typeof p.schema === 'string' ? p.schema : '' } } : {}),
+    const legacy = r.kind === ODBC && typeof p.table === 'string'; // D1's: remote_name is the link's own name, `table` the source's
+    return { name: r.name, sourceId: r.source_id, remote: legacy ? (p.table as string) : r.remote_name, ...(typeof p.description === 'string' ? { description: p.description } : {}),
+      ...(legacy && !server ? { odbc: { table: p.table as string, schema: typeof p.schema === 'string' ? p.schema : '' } } : {}),
       ...(server ? { server } : {}), ...(file ? { file } : {}) };
   });
 }
@@ -248,7 +250,9 @@ export function relinkServerRows(db: DatabaseSync, names: string[], kind: Server
 /** Refresh Link of a server link: its cached design replaced by `t`'s. */
 export function setServerDesign(db: DatabaseSync, name: string, t: RemoteTable): void {
   const l = mustFind(db, name);
-  db.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(withServer(linkProps(db, l.name), t), l.name);
+  const { table, ...props } = linkProps(db, l.name);
+  db.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(withServer(props, t), l.name);
+  if (typeof table === 'string') db.prepare('UPDATE bc_links SET remote_name = ? WHERE name = ?').run(t.remote, l.name); // an ODBC link of an earlier BaseCraft (D1): a server link from now on
 }
 
 /** Removes the link, and its source when it was the last link. */

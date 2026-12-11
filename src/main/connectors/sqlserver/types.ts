@@ -2,8 +2,8 @@
 import { roundDecimalString } from '../../../shared/locale-format';
 import type { SqlValue } from '../../../shared/coerce';
 import { cell, fitDecimal, lose } from '../lost';
-import { validateDesign, type FieldDef, type FieldProps } from '../../../shared/field-types';
-import type { RemoteTable } from '../connector';
+import type { FieldDef, FieldProps } from '../../../shared/field-types';
+import { serverRefusal, type RemoteTable } from '../connector';
 
 /** A column as the catalog reads it (sys.columns): `type` the system type name (an alias type's base), `maxLength` in bytes
  *  (-1 max), `collation` null for non-text. */
@@ -116,8 +116,8 @@ export function msPtValue(raw: unknown, type: string, scale: number): unknown {
 
 /** R14: a table's link (name `<table>` in `dbo`, else `<schema>_<table>`) with its design; `pk`: its PRIMARY KEY columns.
  *  The rowversion column is `version` (R11), neither a field nor skipped. An AutoNumber only as the sole key (BaseCraft's
- *  rule), else its integer type, still never written; a key with a skipped column is none (read-only). `unsupported`: the
- *  first refusal of validateDesign. */
+ *  rule), else its integer type, still never written; a key with a skipped column is none (read-only). `unsupported`:
+ *  serverRefusal. */
 export function msRemoteTable(schema: string, table: string, cols: MsColumn[], pk: string[]): RemoteTable {
   const name = schema === 'dbo' ? table : `${schema}_${table}`;
   const fields: FieldDef[] = [];
@@ -138,6 +138,6 @@ export function msRemoteTable(schema: string, table: string, cols: MsColumn[], p
     }
   }
   const design = { name, fields };
-  const bad = validateDesign(design)[0];
-  return { name, remote: table, schema, design, key, skipped, ...(version !== undefined && { version }), ...(bad ? { unsupported: bad.code } : {}) };
+  const bad = serverRefusal(design);
+  return { name, remote: table, schema, design, key, skipped, ...(version !== undefined && { version }), ...(bad ? { unsupported: bad } : {}) };
 }

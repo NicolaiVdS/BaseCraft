@@ -26,6 +26,9 @@ import { Session } from '../session';
 import { testConnector } from '../connectors/test-connector';
 import type { Connector, NativeResult, RemoteTable } from '../connectors/connector';
 import { msKey, msLabel, msParams } from '../connectors/sqlserver/params';
+import { odbcKey, odbcLabelOf, odbcParams, type OdbcParams } from '../connectors/odbc/params';
+import { odbcConnector } from '../connectors/odbc';
+import { CONNECTORS } from '../connectors/registry';
 import { ptProps } from '../connectors/postgres/types';
 import { defaultProps, type FieldDef, type FieldType } from '../../shared/field-types';
 import { HOST_METHODS, PARALLEL_METHODS, READ_METHODS, type HostEvent, type HostOpen, type HostReply, type HostRequest } from './protocol';
@@ -48,6 +51,16 @@ const E2E_TABLES: RemoteTable[] = [
 /** The fake as a SQL Server (C5 Task 7: the dialog's kind): the same tables in dbo, SQL Server's params, key and label. */
 const e2eSqlServer = (): Connector => Object.assign(testConnector({ rows: E2E_ROWS, tables: E2E_TABLES.map((t) => ({ ...t, schema: 'dbo' })) }),
   { kind: 'sqlserver', params: msParams, key: msKey, label: msLabel }) as unknown as Connector;
+
+/** The e2e fake ODBC source's links (odbc-link.spec.ts, odbc-pass-through.spec.ts), read through the connector as the runner's: a table
+ *  Pays; a login other than the password `secret` is refused, unless the string says `nologin`. */
+const e2eOdbc = (): Connector => {
+  const c = testConnector({ rows: { Pays: [[1, 'France'], [2, 'Italie']] }, migrate: false, tables: [{ name: 'Pays', remote: 'Pays', key: ['Code'], skipped: [],
+    design: { name: 'Pays', fields: [{ name: 'Code', props: defaultProps('number') }, { name: 'Nom', props: defaultProps('shortText') }] } }] });
+  const open = c.open.bind(c);
+  return Object.assign(c, { kind: 'odbc', params: odbcParams, key: odbcKey, label: odbcLabelOf,
+    open: (p: OdbcParams, cred: { user: string; password: string }) => open(p as never, /nologin/.test(p.connection) ? { ...cred, password: 'secret' } : cred) }) as unknown as Connector;
+};
 
 /** The e2e fake ODBC source (odbc-link.spec.ts, BASECRAFT_E2E_FAKE_ODBC=1): a table Pays; it refuses a connection without PWD=secret, unless the string says `nologin` (a source with no login).
  *  exec: a SELECT gives the table's rows and the SQL text sent; anything else is an action affecting 3 rows (Stop and the timeout are the real runner's). */
@@ -140,8 +153,9 @@ export function openSession(o: HostOpen, emit: (e: HostEvent) => void): object {
       appVersion: o.appVersion, region: o.region, probe, sessionId: o.sessionId, migrate: !runtime, openMode: o.shared.openMode, runtime,
       ...(path !== o.path ? { origin: o.path } : {}),
       ...(o.web ? { web: true } : {}),
-      ...(o.fakeServer ? { connectors: { postgresql: testConnector({ rows: E2E_ROWS, tables: E2E_TABLES, native: E2E_NATIVE }), sqlserver: e2eSqlServer() } } : {}),
-      ...(o.odbcScript ? { odbcScript: o.odbcScript } : {}), ...(o.fakeOdbc ? { odbcRunner: e2eOdbcRunner() } : {}),
+      ...(o.fakeServer || o.fakeOdbc ? { connectors: { ...CONNECTORS, odbc: odbcConnector(o.odbcHelper ?? ''),
+        ...(o.fakeServer ? { postgresql: testConnector({ rows: E2E_ROWS, tables: E2E_TABLES, native: E2E_NATIVE }), sqlserver: e2eSqlServer() } : {}), ...(o.fakeOdbc ? { odbc: e2eOdbc() } : {}) } } : {}),
+      ...(o.odbcScript ? { odbcScript: o.odbcScript } : {}), ...(o.odbcHelper ? { odbcHelper: o.odbcHelper } : {}), ...(o.fakeOdbc ? { odbcRunner: e2eOdbcRunner() } : {}),
       ...(o.shared.settleMs !== undefined ? { presence: { settleMs: o.shared.settleMs } } : {}),
       onStateChanged: (state) => emit({ event: 'stateChanged', state }),
     });

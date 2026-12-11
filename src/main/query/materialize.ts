@@ -1,4 +1,4 @@
-// A query over a server table (PostgreSQL, SQL Server) and another source (batch 20, decision 2): the rows the query needs from the
+// A query over a server table (PostgreSQL, SQL Server, ODBC) and another source, or one its server cannot plan (batch 20, decision 2): the rows the query needs from the
 // server table are read first, through its connector, into a temp table of the front-end; the query then runs there as any
 // local one. Only the columns it uses come; the criteria of its WHERE that name that table alone go to the server (the
 // connector compiles them: the same trees as a one-source query); a table the count says is larger than LIMITS.pull is refused,
@@ -14,6 +14,8 @@ import { readRequest, type RemoteCtx } from '../connectors/remote-data';
 import { compile, run } from './source';
 import { REMOTE_PREFIX } from './authorizer';
 
+/** A plan the connector refuses before sending anything: a function or form its server cannot take. */
+const refused = (e: unknown): boolean => e instanceof Error && /^bc:server(Function|NotSupported)\|/.test(e.message);
 /** The most rows one server table of a query may bring in (a table, after the criteria sent to the server). */
 export const LIMITS = { pull: 500_000 };
 const PAGE = 5000;
@@ -168,8 +170,9 @@ export async function materializeServers(ctx: RemoteCtx, b: BoundQuery, front: D
         await ctx.remote.run(s.source!, async (c) => {
           let plan;
           try { plan = c.plan(request(w)); } catch (e) {
-            if (!w.length || !(e instanceof Error) || !/^bc:server(Function|NotSupported)\|/.test(e.message)) throw e;
-            plan = c.plan(request([]));   // the server cannot take that criterion: the rows come whole, the query keeps its WHERE
+            if (!w.length || !refused(e)) throw e;
+            // the server cannot take some criterion: each one it takes alone is still sent, the query keeps its whole WHERE
+            plan = c.plan(request(w.filter((x) => { try { c.plan(request([x])); return true; } catch (e2) { if (refused(e2)) return false; throw e2; } })));
           }
           const n = await c.count(plan);
           total += n;

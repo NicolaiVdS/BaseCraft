@@ -5,12 +5,16 @@
 import { spawn } from 'node:child_process';
 import { decodeText, fromWire, toWire } from './charset';
 
-export interface HelperInfo { dbms: string; version: string; quote: string; txn: boolean; absolute: boolean }
+/** The driver's SQLGetInfo masks (sqlext.h SQL_FN_*, SQL_FN_TSI_*, SQL_OJ_*). */
+export interface OdbcFunctions { string?: number; numeric?: number; timedate?: number; system?: number; convert?: number; add?: number; diff?: number; oj?: number }
+export interface HelperInfo { dbms: string; version: string; quote: string; txn: boolean; absolute: boolean;
+  /** Null sorts as the lowest value (first ascending, last descending: as Access). */
+  nullsLow: boolean; functions: OdbcFunctions; likeEscape: boolean }
 export interface Helper {
   readonly info: HelperInfo;
   /** One request: its answer, or bc:serverError|<state>|<driver message> (secrets masked). */
   call<T = Record<string, unknown>>(op: string, args?: Record<string, unknown>): Promise<T>;
-  /** Ends the helper; what waits rejects with `e` (default: a lost connection). */
+  /** Ends the helper; what waits rejects with `e` (default: a lost connection), a later call as lost and never sent. */
   kill(e?: Error): void;
 }
 interface Answer { id: number; error?: { state: string; message: string } }
@@ -28,7 +32,7 @@ export async function openHelper(command: string[], connection: Buffer, secrets:
   let next = 1; let ended: Error | null = null; let rest = ''; let err = '';
   const end = (e: Error) => {
     if (ended) return;
-    ended = e;
+    ended = Object.assign(new Error(e.message), { lost: true, unsent: true });
     for (const w of waiting.values()) w.reject(e);
     waiting.clear();
   };
@@ -60,6 +64,6 @@ export async function openHelper(command: string[], connection: Buffer, secrets:
     });
   };
   const kill = (e: Error = lostError('the ODBC helper was stopped')) => { end(e); child.kill(); };
-  const got = await call<HelperInfo>('open', { connection: toWire(connection) }).catch((e: unknown) => { kill(); throw e; });
-  return { info: { dbms: text(got.dbms), version: text(got.version), quote: text(got.quote), txn: got.txn, absolute: got.absolute }, call, kill };
+  const { id: _id, ok: _ok, ...got } = await call<HelperInfo & { id: number; ok: true }>('open', { connection: toWire(connection) }).catch((e: unknown) => { kill(); throw e; });
+  return { info: { ...got, dbms: text(got.dbms), version: text(got.version), quote: text(got.quote) }, call, kill };
 }

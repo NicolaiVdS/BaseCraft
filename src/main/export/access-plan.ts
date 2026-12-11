@@ -305,9 +305,8 @@ export function buildExportPlan(db: DatabaseSync, dir: string, source: string, o
     if (s.kind === 'postgresql' || s.kind === 'sqlserver' || s.kind === 'odbc') {
       const c = connectionOf(s, opts, secrets);
       if (!c) { report.push({ code: 'linkNotExported', object: l.name, reason: 'unreadable' }); continue; }
-      const odbc = lp.odbc as { table?: string; schema?: string } | undefined;
-      const remote = s.kind === 'odbc' ? odbc?.table ?? l.remote_name : l.remote_name;
-      const schema = s.kind === 'odbc' ? odbc?.schema : typeof lp.schema === 'string' ? lp.schema : undefined;
+      const remote = s.kind === 'odbc' && typeof lp.table === 'string' ? lp.table : l.remote_name; // an ODBC link of an earlier BaseCraft names its table in `table`
+      const schema = typeof lp.schema === 'string' ? lp.schema : undefined;
       links.push({ name: l.name, kind: 'server', connection: c, remote, ...(schema ? { schema } : {}) });
       report.push(c.credential === undefined ? { code: 'linkNotExported', object: l.name, reason: 'noCredentials' } : { code: 'linkNoPassword', object: l.name });
     } else if (s.kind === 'excel') {

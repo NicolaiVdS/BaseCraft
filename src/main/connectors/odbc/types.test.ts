@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseKey, odbcField, odbcRemoteTable, type OdbcColumnInfo } from './types';
+import { odbcDecode, chooseKey, odbcField, odbcRemoteTable, type OdbcColumnInfo } from './types';
 
 const col = (name: string, type: number, size = 0, digits = 0, nullable = true): OdbcColumnInfo => ({ name, type, size, digits, nullable });
 
@@ -36,5 +36,35 @@ describe('ODBC column types', () => {
     expect(t.schema).toBeUndefined();
     expect(t.design.fields.map((f) => [f.name, f.props.primaryKey])).toEqual([['Partij', true], ['Omschrijving', false]]);
     expect(odbcRemoteTable('dbo', 'X', [col('a', 4)], [], []).schema).toBe('dbo');
+  });
+  it('a column named RowID is linked as it is (as a Pervasive table has one); rowid, oid and _rowid_ all taken are refused', () => {
+    expect(odbcRemoteTable('', 'UcBestData', [col('UCID', 4), col('RowID', 4), col('StringValue', 1, 100)], [], []).unsupported).toBeUndefined();
+    expect(odbcRemoteTable('', 'X', [col('rowid', 4), col('OID', 4), col('_rowid_', 4)], [], []).unsupported).toBe('reservedFieldName');
+  });
+});
+
+describe('ODBC values in stored form', () => {
+  const fd = (props: Record<string, unknown>) => ({ name: 'x', props: { required: false, indexed: 'no', primaryKey: false, ...props } }) as never;
+  const latin = (b: number[]) => Buffer.from(b).toString('latin1'); // a text column's bytes as the helper sends them
+  it('texts: UTF-8 when the bytes are, else Windows-1252 (every byte kept: the Reflex dates\' Asc)', () => {
+    expect(odbcDecode(fd({ type: 'shortText' }), latin([0xc3, 0xa9, 0x20]))).toBe('é ');
+    expect(odbcDecode(fd({ type: 'shortText' }), latin([0x0f, 0x0a, 0xe8, 0x07]))).toBe('\x0f\nè\x07');
+    expect(odbcDecode(fd({ type: 'shortText' }), latin([0x80]))).toBe('€');
+  });
+  it('numbers: whole, single widened back, decimals exact at their scale, a leading . completed', () => {
+    expect(odbcDecode(fd({ type: 'number', numberSize: 'longInteger' }), '21118')).toBe(21118);
+    expect(odbcDecode(fd({ type: 'number', numberSize: 'single' }), '0.100000001490116')).toBe(0.1);
+    expect(odbcDecode(fd({ type: 'number', numberSize: 'decimal', precision: 9, scale: 2 }), '-.5')).toBe('-0.50');
+    expect(odbcDecode(fd({ type: 'number', numberSize: 'decimal', precision: 19, scale: 0 }), '9007199254740993')).toBe('9007199254740993');
+    expect(odbcDecode(fd({ type: 'currency' }), '12.34567')).toBe(12.3457);
+    expect(odbcDecode(fd({ type: 'number', numberSize: 'double' }), 'abc')).toBeNull();
+  });
+  it('dates without fraction, a DATE at midnight, a TIME on 1899-12-30; Yes/No 1/0; Null', () => {
+    expect(odbcDecode(fd({ type: 'dateTime' }), '2024-01-02 10:11:12.000')).toBe('2024-01-02 10:11:12');
+    expect(odbcDecode(fd({ type: 'dateTime' }), '2024-01-02')).toBe('2024-01-02 00:00:00');
+    expect(odbcDecode(fd({ type: 'dateTime' }), '10:11:12')).toBe('1899-12-30 10:11:12');
+    expect(odbcDecode(fd({ type: 'dateTime' }), '0000-00-00')).toBeNull();
+    expect([odbcDecode(fd({ type: 'yesNo' }), '1'), odbcDecode(fd({ type: 'yesNo' }), '-1'), odbcDecode(fd({ type: 'yesNo' }), '0')]).toEqual([1, 1, 0]);
+    expect(odbcDecode(fd({ type: 'shortText' }), null)).toBeNull();
   });
 });

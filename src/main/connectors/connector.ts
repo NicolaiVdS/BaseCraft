@@ -4,7 +4,7 @@
 import type { DeleteResult, RowWriteResult, ServerKind } from '../../shared/api';
 import type { SqlValue } from '../../shared/coerce';
 import type { Expr } from '../../shared/expr/ast';
-import { validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../../shared/field-types';
+import { rowidName, validateDesign, type FieldDef, type FieldProps, type TableDesign } from '../../shared/field-types';
 import type { BoundQuery } from '../../shared/query/bind';
 import type { NameLimits, ServerForeignKey, ServerTable } from '../migrate/plan';
 
@@ -19,12 +19,18 @@ export const CERTIFICATE_ERRORS: ReadonlySet<string> = new Set(['UNABLE_TO_VERIF
 /** A linked server table as the front-end caches it (R6). `remote`: what the connector reads back (PostgreSQL: the table name;
  *  `schema` beside it); `key`: field names, [] = read-only. */
 export interface RemoteTable { name: string /* link name */; remote: string; schema?: string; design: TableDesign; key: string[]; skipped: string[]; unsupported?: string; version?: string /* C5 R11: the rowversion column, never a field */ }
-/** `t` linked as `name`: its design renamed and `unsupported` read again for that name (validateDesign's first refusal). */
+/** validateDesign's first refusal of a server table's design. A column named rowid, oid or _rowid_ is no refusal: its rows are never
+ *  a table of the front-end, and their temp copy's rowid is named by the name left (compile.ts), unless the three are taken. */
+export function serverRefusal(design: TableDesign): string | undefined {
+  const free = rowidName(design.fields) !== undefined;
+  return validateDesign(design).find((e) => !(free && e.code === 'reservedFieldName'))?.code;
+}
+/** `t` linked as `name`: its design renamed and `unsupported` read again for that name (serverRefusal). */
 export function linkedAs(t: RemoteTable, name: string): RemoteTable {
   const { unsupported: _unsupported, ...rest } = t;
   const design = { ...t.design, name };
-  const bad = validateDesign(design)[0];
-  return { ...rest, name, design, ...(bad ? { unsupported: bad.code } : {}) };
+  const bad = serverRefusal(design);
+  return { ...rest, name, design, ...(bad ? { unsupported: bad } : {}) };
 }
 export interface ReadRequest {
   query: BoundQuery; values: Record<string, SqlValue>;

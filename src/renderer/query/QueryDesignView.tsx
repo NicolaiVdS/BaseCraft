@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { isServerKind, type Relation } from '../../shared/api';
+import { isHostServerKind, isServerKind, type Relation } from '../../shared/api';
 import { ExprSyntaxError, type ExprErrorCode, type Span } from '../../shared/expr/ast';
 import type { DisplayContext } from '../../shared/expr/localize';
 import { refinedCode } from '../../shared/expr/user-functions';
@@ -643,8 +643,8 @@ export function QueryDesignView({ tab, active, readOnly, dispatch, builder }: Do
    *  the first linked server's (Access's default timeout), else none; Returns Records Yes. Its property sheet opens at once. */
   const toPassThrough = async () => {
     if (live.current.passThrough || !(await toSql())) return;
-    const link = (await api.links.list()).find((l) => l.params && isServerKind(l.kind));
-    const pt: PassThroughDraft = link?.params && isServerKind(link.kind)
+    const link = (await api.links.list()).find((l) => l.params && isHostServerKind(l.kind));
+    const pt: PassThroughDraft = link?.params && isHostServerKind(link.kind)
       ? { kind: link.kind, params: { ...link.params, timeout: 60 }, returnsRecords: true } : { kind: 'postgresql', params: null, returnsRecords: true };
     setPassThrough(pt);
     setSqlError(null);

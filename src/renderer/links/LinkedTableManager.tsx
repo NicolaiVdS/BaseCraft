@@ -4,14 +4,14 @@
 import { Link } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isServerKind, type LinkInfo, type ServerKind } from '../../shared/api';
+import { isHostServerKind, type HostServerKind, type LinkInfo } from '../../shared/api';
 import { api } from '../bridge';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
 import type { AppDispatch, NavMenuItem } from '../shell/nav-menu';
 import { ServerLinkDialog, serverTitle } from './ServerLinkDialog';
 
 /** A server link (C4) by its kind, its params readable or not: Change Source never moves it to a file. */
-const isServer = (l: LinkInfo) => isServerKind(l.kind);
+const isServer = (l: LinkInfo) => isHostServerKind(l.kind); // relinked in ServerLinkDialog
 
 /** Lists the links once (R4: listing opens and locks every data file), then shows the manager with `ticked` selected. Links
  *  refreshed or moved meanwhile: the pane reads its lists again, their open datasheets their rows. */
@@ -55,7 +55,7 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
   };
   const refresh = () => run(async () => merge(await api.links.refresh(picked)));
   const relink = () => run(async () => {
-    if (servers) { const l = pickedRows.find(isServer)!; retitle(serverTitle(l.kind as ServerKind)); return setRelinking(l); }
+    if (servers) { const l = pickedRows.find(isServer)!; retitle(serverTitle(l.kind as HostServerKind)); return setRelinking(l); }
     const k = pickedRows[0]?.kind;
     const path = await api.links.pick(k === 'text' || k === 'excel' ? k : undefined); // that kind's filter first
     if (path === null) return;
@@ -78,7 +78,7 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
     // Escape goes back to the list, not out of the manager (Modal's handler would close it)
     return (
       <div onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); back(null); } }}>
-        <ServerLinkDialog kind={relinking.kind as ServerKind} initial={relinking.params} relink={picked} onClose={back} />
+        <ServerLinkDialog kind={relinking.kind as HostServerKind} initial={relinking.params} relink={picked} onClose={back} />
       </div>
     );
   }

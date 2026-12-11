@@ -2,8 +2,8 @@
 import { roundDecimalString } from '../../../shared/locale-format';
 import type { SqlValue } from '../../../shared/coerce';
 import { cell, fitDecimal, lose } from '../lost';
-import { validateDesign, type FieldDef, type FieldProps } from '../../../shared/field-types';
-import type { RemoteTable } from '../connector';
+import type { FieldDef, FieldProps } from '../../../shared/field-types';
+import { serverRefusal, type RemoteTable } from '../connector';
 import type { PgCast } from './sql-query';
 
 /** A column as the catalog query reads it. `base`: the typname of its type, or of a domain's base type; 'enum' for an enum,
@@ -97,7 +97,7 @@ export function ptProps(oid: number, typmod: number): FieldProps {
 
 /** R6: a table's link (name `<table>` in `public`, else `<schema>_<table>`) with its design; `pk`: its PRIMARY KEY columns.
  *  A key column marked, never cast (its value is the token's); an AutoNumber only as the sole key (BaseCraft's rule), else a
- *  Number; a key with a skipped column is none (read-only). `unsupported`: the first refusal of validateDesign. */
+ *  Number; a key with a skipped column is none (read-only). `unsupported`: serverRefusal. */
 export function remoteTable(schema: string, table: string, cols: PgColumn[], pk: string[]): RemoteTable {
   const name = schema === 'public' ? table : `${schema}_${table}`;
   const fields: FieldDef[] = [];
@@ -116,6 +116,6 @@ export function remoteTable(schema: string, table: string, cols: PgColumn[], pk:
     }
   }
   const design = { name, fields };
-  const bad = validateDesign(design)[0];
-  return { name, remote: table, schema, design, key, skipped, ...(bad ? { unsupported: bad.code } : {}) };
+  const bad = serverRefusal(design);
+  return { name, remote: table, schema, design, key, skipped, ...(bad ? { unsupported: bad } : {}) };
 }

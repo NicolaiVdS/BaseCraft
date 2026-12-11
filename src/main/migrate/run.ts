@@ -10,6 +10,7 @@ import type { ImportProgress } from '../../shared/import-text';
 import type { MigrateResult, MigrationReport } from '../../shared/migrate';
 import { passThroughOf } from '../../shared/query/definition';
 import type { Capabilities, Connection, RemoteTable, ServerKind } from '../connectors/connector';
+import type { HostServerKind } from '../../shared/api';
 import { remoteActionCount } from '../connectors/remote-action';
 import { remotePageSource, type RemoteCtx } from '../connectors/remote-data';
 import { isLost, type RemoteSources } from '../connectors/remote-sources';
@@ -24,7 +25,7 @@ import { resolve } from '../query/source';
 import { MigrateRefusal, migrationPlan, type ServerForeignKey, type ServerTable } from './plan';
 
 export interface RunDeps {
-  front: DatabaseSync; c: Connection; caps: Capabilities; kind: ServerKind; params: unknown /* the connector's */; label: string; schema: string;
+  front: DatabaseSync; c: Connection; caps: Capabilities; kind: HostServerKind; params: unknown /* the connector's */; label: string; schema: string;
   tick: (p: ImportProgress) => Promise<void>;
   /** backupCopy of the front-end (spec 6): its path. */
   backup: () => string;

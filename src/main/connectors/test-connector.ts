@@ -31,14 +31,14 @@ const equality = (r: ReadRequest): { column: number; value: SqlValue } | undefin
  *  'count', 'rows', 'native', 'insert', 'find', …). `native(sql)`: o.native, default an echo
  *  { columns: [{ name: 'sql', props: Long Text }], rows: [[sql]], affected: 0 }; waits on `hold` as rows() does. An update with
  *  no values checks only (its version stays, as the drivers'). `find` compares stored forms (`===`; `lock` ignored: one session
- *  at a time; `looseFind`: a find that is not `exact` compares text without case and trailing spaces; `vanish`: a find of that value finds nothing, a row another user deleted). `transaction` logs 'begin', then 'commit', or 'rollback' with every row as it was at 'begin' when fn throws;
+ *  at a time; `looseFind`: a find that is not `exact` compares text without case and trailing spaces; `vanish`: a find of that value finds nothing, a row another user deleted). `refuse`: a function name: a plan that calls it is refused (bc:serverFunction, as a server without it). `transaction` logs 'begin', then 'commit', or 'rollback' with every row as it was at 'begin' when fn throws;
  *  `transactions` (default true): capabilities.transactions. `migrate` (default true): capabilities.migrate and `schema`, a
  *  SchemaWriter in memory (C7 R18): the schemas are 'public' and those of `tables`; a created table is served by tables(),
  *  table() and rows() under its own name (its local props as its design), its rows, indexes and foreign keys counted in
  *  names(); 'begin'…'rollback' removes what it created; insertRows waits on `hold` as rows() does; columnType is the
  *  field's type; insert() continues an AutoNumber at its nextId; each call logged by
  *  its method name ('createTable', 'insertRows', …) and failNext applies. */
-export function testConnector(o: { conflict?: Capabilities['conflict']; transactions?: boolean; migrate?: boolean; tables?: RemoteTable[]; rows?: Record<string, SqlValue[][]>; password?: string; native?: (sql: string) => NativeResult; looseFind?: boolean; vanish?: SqlValue } = {}): TestConnector {
+export function testConnector(o: { conflict?: Capabilities['conflict']; transactions?: boolean; migrate?: boolean; tables?: RemoteTable[]; rows?: Record<string, SqlValue[][]>; password?: string; native?: (sql: string) => NativeResult; looseFind?: boolean; vanish?: SqlValue; refuse?: string } = {}): TestConnector {
   let next = 10;
   const created: RemoteTable[] = []; // by the SchemaWriter; o.tables stays the caller's (tests change it)
   const tables = () => [...(o.tables ?? []), ...created];
@@ -93,6 +93,7 @@ export function testConnector(o: { conflict?: Capabilities['conflict']; transact
         plan(r) {
           fake.log.push('plan');
           fake.lastRequest = r;
+          if (o.refuse && JSON.stringify([r.query.query, r.where ?? null, r.filter]).includes(`"k":"call","name":"${o.refuse}"`)) throw new Error(`bc:serverFunction|${o.refuse}|postgresql`);
           const src = r.query.sources.find((s) => s.kind === 'table');
           if (!src) throw new Error('bc:serverNotSupported|other|postgresql');
           const table = r.tables(src.name);

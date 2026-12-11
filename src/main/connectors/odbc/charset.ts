@@ -12,6 +12,11 @@ export function encodeText(s: string, cs: Charset): Buffer {
   if (cs === 'utf-8') return Buffer.from(s, 'utf8');
   return Buffer.from([...s].map((c) => BYTE.get(c) ?? 0x3f));
 }
+/** Every character of `s` can be written in `cs` (Windows-1252 has 251 of them). */
+export const encodable = (s: string, cs: Charset): boolean => cs === 'utf-8' || [...s].every((c) => BYTE.has(c));
+/** `s` in capitals as a server's UCASE writes them: letter by letter, a letter whose capital is not one character of `cs` kept
+ *  (ß, µ, ÿ…), so the length never changes. */
+export const upper = (s: string, cs: Charset): string => [...s].map((c) => { const u = c.toUpperCase(); return u.length === 1 && encodable(u, cs) ? u : c; }).join('');
 /** The helper's wire form: one character per byte (U+0000–U+00FF). */
 export const toWire = (b: Buffer): string => b.toString('latin1');
 export const fromWire = (s: string): Buffer => Buffer.from(s, 'latin1');

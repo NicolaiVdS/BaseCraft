@@ -105,6 +105,39 @@ describe('remote reads through a connector', () => {
     expect((await s.describeSource({ kind: 'sql', sql: 'SELECT * FROM Notes' })).fields.length).toBe(3);
   });
 
+  it('a query its server cannot plan is computed on the front-end, read-only, the criteria the server takes still sent', async () => {
+    fake = testConnector({ tables: [clients, vue, villes], rows: { Clients: [[1, 'Dupont', 'Lyon'], [2, 'Martin', 'Brest'], [3, 'Durand', 'Lyon']] }, refuse: 'Round' });
+    s = open({ connectors: { postgresql: fake } });
+    s.setCredential(KEY, 'ana', 'secret');
+    const q = { kind: 'sql' as const, sql: 'SELECT Nom, Round(id / 2) AS R FROM Clients WHERE Round(id / 2) = 1 AND id > 1 ORDER BY Nom' };
+    const p = await s.pageSource(q, { offset: 0, limit: 50 });
+    expect(p.rows).toEqual([['Martin', 1]]);
+    expect(p.rowids).toEqual([null]);
+    const where = JSON.stringify((fake.lastRequest!.query.query.body as { where?: unknown }).where ?? null);
+    expect(where).toContain('"op":">"');
+    expect(where).not.toContain('Round');
+    expect((await s.pageSource(q, { offset: 0, limit: 0 })).total).toBe(1); // counted the same way
+    const { LIMITS } = await import('./query/materialize');
+    const was = LIMITS.pull;
+    LIMITS.pull = 1;
+    try { await expect(s.pageSource({ kind: 'sql', sql: 'SELECT Round(id / 2) AS R FROM Clients' }, { offset: 0, limit: 5 })).rejects.toThrow(/serverTooLarge/); } finally { LIMITS.pull = was; }
+  });
+
+  it('a server column named RowID: its rows computed on the front-end are still told apart by their own rowid (DISTINCTROW)', async () => {
+    const data: RemoteTable = { name: 'Data', remote: 'data', schema: 'public', key: ['id'], skipped: [],
+      design: t('Data', [f('id', 'number', { numberSize: 'longInteger' }), f('RowID', 'number', { numberSize: 'longInteger' }), f('Nom', 'shortText')]) };
+    const n = new (await import('node:sqlite')).DatabaseSync(fe);
+    addServerLinks(n, 'postgresql', P, [data]);
+    n.exec(`INSERT INTO Notes (c, Texte) VALUES (1, 'x'), (2, 'y'), (2, 'z')`);
+    n.close();
+    fake = testConnector({ tables: [clients, vue, villes, data], rows: { Data: [[1, 32000, 'a'], [2, 32000, 'a']] } });
+    s = open({ connectors: { postgresql: fake } });
+    s.setCredential(KEY, 'ana', 'secret');
+    const page = async (sql: string) => (await s.pageSource({ kind: 'sql', sql }, { offset: 0, limit: 50 })).rows;
+    expect(await page('SELECT DISTINCTROW Data.Nom FROM Data INNER JOIN Notes ON Notes.c = Data.id WHERE Data.RowID = 32000')).toEqual([['a'], ['a']]);
+    expect(await page('SELECT Data.RowID FROM Data INNER JOIN Notes ON Notes.c = Data.id WHERE Data.RowID = 32000')).toEqual([[32000], [32000], [32000]]);
+  });
+
   it('the keys of the smaller side are sent in groups when a join drives the server table (batch 20)', async () => {
     for (let i = 10; i < 30; i++) await s.insert('Clients', { id: i, Nom: `n${i}`, Ville: 'x' });   // the table is larger than its keys: they are worth sending
     const n = new (await import('node:sqlite')).DatabaseSync(fe);

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../bridge';
-import { isServerKind } from '../../shared/api';
+import { isHostServerKind, isServerKind } from '../../shared/api';
 import { sameName } from '../../shared/field-types';
 import { moduleDefForSave, parseModuleDef } from '../../shared/python/module-def';
 import type { WebApp } from '../../shared/web-app';
@@ -29,7 +29,7 @@ export async function loadReadyWorld(base: { tables: string[]; objects: ReadyWor
     const i = await api.sources.describe({ kind: 'query', name }).catch(() => null);
     if (i) sources[name.toLowerCase()] = { updatable: i.updatable, keyTable: i.keyTable, tables: i.tables, fields: i.fields.map((f) => ({ name: f.name, origin: f.origin })) };
   }));
-  return { ...base, serverTables: links.filter((l) => isServerKind(l.kind)).map((l) => l.name), fileTables: links.filter((l) => !isServerKind(l.kind) && l.kind !== 'odbc' && l.kind !== 'basecraft').map((l) => l.name), dataFileTables: links.filter((l) => l.kind === 'basecraft').map((l) => l.name), attachments, columns, sources };
+  return { ...base, serverTables: links.filter((l) => isHostServerKind(l.kind)).map((l) => l.name), fileTables: links.filter((l) => !isServerKind(l.kind) && l.kind !== 'odbc' && l.kind !== 'basecraft').map((l) => l.name), dataFileTables: links.filter((l) => l.kind === 'basecraft').map((l) => l.name), attachments, columns, sources };
 }
 
 export function WebReadyPanel({ world, app, serve = false, onChanged }: { world: ReadyWorld; app: WebApp; serve?: boolean; onChanged(run: { name: string; kind: 'action' | 'select'; roles: string[] }[]): void | Promise<void> }) {

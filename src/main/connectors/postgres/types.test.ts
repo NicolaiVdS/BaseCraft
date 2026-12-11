@@ -118,7 +118,8 @@ describe('remoteTable (R6)', () => {
     expect(remoteTable('compta', 'Factures', cols, []).name).toBe('compta_Factures');
     expect(remoteTable('public', 'a.b', cols, []).unsupported).toBeDefined();
     expect(remoteTable('public', 'bc_x', cols, []).unsupported).toBe('reservedName');
-    expect(remoteTable('public', 'T', [col({ name: 'oid', type: 'text' })], []).unsupported).toBe('reservedFieldName');
+    expect(remoteTable('public', 'T', [col({ name: 'oid', type: 'text' })], []).unsupported).toBeUndefined(); // its temp copy's rowid answers to rowid
+    expect(remoteTable('public', 'T', ['rowid', 'oid', '_rowid_'].map((name) => col({ name, type: 'text' })), []).unsupported).toBe('reservedFieldName');
     expect(remoteTable('public', 'T', [col({ name: 'b', type: 'bytea' })], []).unsupported).toBe('noFields');
   });
   it('remote, schema, key and design; the key columns marked and never cast', () => {

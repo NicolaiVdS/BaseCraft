@@ -53,6 +53,16 @@ describe.skipIf(!driver || !fs.existsSync(exe))('ODBC helper, live', () => {
     expect([a.rows.flat(), a.done, b.rows.flat(), b.done]).toEqual([['1', '2', '3', '4'], false, ['5', '6'], true]);
     await expect(h.call('fetch', { cursor: c.cursor, n: 1 })).rejects.toThrow('bc:serverError|BC001|no such cursor');
   });
+  it('a cursor skips rows without reading them', async () => {
+    const c = await exec('SELECT Partij FROM Pok ORDER BY Partij');
+    const a = await h.call<Fetch>('fetch', { cursor: c.cursor, n: 2, skip: 3 });
+    expect(a.rows.flat()).toEqual(['4', '5']);
+    const b = await h.call<Fetch>('fetch', { cursor: c.cursor, n: 2, skip: 5 });
+    expect([b.rows, b.done]).toEqual([[], true]);
+  });
+  it('reports how the driver says Null sorts', () => {
+    expect(h.info.nullsLow).toBe(false); // SQLite sorts Null lowest, its driver says SQL_NC_HIGH: the generator orders Null itself then
+  });
   it('the affected count tells a hit from a miss', async () => {
     expect((await exec('UPDATE Pok SET Naam = ? WHERE Partij = ?', [{ type: 12, value: 'x' }, { type: 4, value: '2' }])).affected).toBe(1);
     expect((await exec('UPDATE Pok SET Naam = ? WHERE Partij = ?', [{ type: 12, value: 'x' }, { type: 4, value: '99' }])).affected).toBe(0);

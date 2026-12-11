@@ -1,13 +1,13 @@
 // Server migration wizard (C7): types shared by the main process and the renderer.
-import type { ServerKind } from './api';
+import type { HostServerKind } from './api';
 
 /** R5: a rule the server does not hold, kept and enforced by the front-end only (listed in the report). */
 export interface FrontEndRule { table: string; field?: string; what: 'defaultValue' | 'validationRule' | 'allowZeroLength' | 'tableRule' | 'textKey' }
 /** R1: the wizard's run: the engine, the params its login step accepted (never a password), the target schema. */
-export interface MigrateRequest { kind: ServerKind; params: unknown; schema: string /* 1–128 chars */ }
+export interface MigrateRequest { kind: HostServerKind; params: unknown; schema: string /* 1–128 chars */ }
 /** R16. */
 export interface MigrationReport {
-  kind: ServerKind; server: string /* connector.label */; schema: string; backupPath: string;
+  kind: HostServerKind; server: string /* connector.label */; schema: string; backupPath: string;
   tables: { name: string; rows: number; nextId?: number; version?: string }[];
   indexes: { table: string; name: string; unique: boolean }[];
   relations: { name: string; result: 'created' | 'noAction' | 'notEnforced' }[];

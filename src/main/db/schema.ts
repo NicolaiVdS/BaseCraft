@@ -27,6 +27,7 @@ import {
   type LookupProps,
   type NumberSize,
   type TableDesign,
+  ROWID_NAMES,
 } from '../../shared/field-types';
 
 export { quoteIdent } from '../../shared/field-types';
@@ -940,7 +941,6 @@ function storedIndexes(v: unknown): IndexDef[] {
   return Array.isArray(v) ? v.filter(readableIndex).map((ix) => ({ ...ix, fields: ix.fields.map((x) => ({ ...x })) })) : [];
 }
 
-const ROWID_NAMES = ['rowid', 'oid', '_rowid_'];
 /** Rowid-based access needs a real, unshadowed rowid: not a WITHOUT ROWID table, no field named rowid, oid or _rowid_. */
 export function hasRealRowid(db: DatabaseSync, d: TableDesign): boolean {
   const k = keptOf(db);

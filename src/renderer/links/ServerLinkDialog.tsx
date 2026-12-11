@@ -4,7 +4,7 @@
 // partagé, jamais journalisé.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ServerKind, ServerLinkInfo } from '../../shared/api';
+import type { HostServerKind, ServerLinkInfo } from '../../shared/api';
 import type { ImportProgress } from '../../shared/import-text';
 import type { ServerImportResult } from '../../shared/migrate';
 import { api } from '../bridge';
@@ -21,12 +21,12 @@ const KIND = {
   postgresql: { title: 'link.server.title', port: '5432', require: 'tlsRequire' },
   sqlserver: { title: 'link.server.titleSqlServer', port: '1433', require: 'tlsTrust' },
 } as const;
-export const serverTitle = (kind: ServerKind): string => KIND[kind].title;
-const importTitle = (kind: ServerKind): string => (kind === 'postgresql' ? 'import.server.title' : 'import.server.titleSqlServer');
+export const serverTitle = (kind: HostServerKind): string => KIND[kind].title;
+const importTitle = (kind: HostServerKind): string => (kind === 'postgresql' ? 'import.server.title' : 'import.server.titleSqlServer');
 
 const text = (v: unknown, d: string) => (typeof v === 'string' || typeof v === 'number' ? String(v) : d);
 /** The form's fields from a server's params (LinkInfo.params), defaults where absent; an instance shown as `host\instance`. */
-const fieldsOf = (kind: ServerKind, p: Record<string, unknown> = {}): Fields => ({
+const fieldsOf = (kind: HostServerKind, p: Record<string, unknown> = {}): Fields => ({
   host: text(p.host, '') + (typeof p.instance === 'string' && p.instance ? `\\${p.instance}` : ''), port: text(p.port, KIND[kind].port),
   database: text(p.database, ''), user: text(p.user, ''), tls: TLS.find(([v]) => v === p.tls)?.[0] ?? 'verify-full', timeout: text(p.timeout, '60'),
 });
@@ -34,13 +34,13 @@ const int = (s: string, min: number, max: number) => (/^\d+$/.test(s) && Number(
 
 /** External Data › PostgreSQL or SQL Server: connects (the login kept as asked, R10), then asks which tables to link. True when
  *  links were created. */
-export async function linkServerTables(modal: ModalApi, kind: ServerKind): Promise<boolean> {
+export async function linkServerTables(modal: ModalApi, kind: HostServerKind): Promise<boolean> {
   return (await modal.custom<true>((close) => <ServerLinkDialog kind={kind} onClose={close} />, { titleKey: serverTitle(kind) })) === true;
 }
 
 /** External Data › Import › PostgreSQL or SQL Server (C7 R17): connects, then asks which tables to copy into local tables (progress and
  *  « Arrêter » while it runs), then says which were imported and which columns were not. True when tables were imported. */
-export async function importServerTables(modal: ModalApi, kind: ServerKind): Promise<boolean> {
+export async function importServerTables(modal: ModalApi, kind: HostServerKind): Promise<boolean> {
   return (await modal.custom<true>((close) => <ServerLinkDialog kind={kind} importing onClose={close} />, { titleKey: importTitle(kind) })) === true;
 }
 
@@ -69,7 +69,7 @@ export function ImportBusy({ progress }: { progress: ImportProgress | null }) {
  *  with the server's params (never the password) instead of listing its tables. `importing` (R17): the tables are copied into local
  *  tables instead of linked. */
 export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClose }: {
-  kind: ServerKind; initial?: Record<string, unknown>; relink?: string[]; pick?: true; importing?: true; onClose(v: true | Record<string, unknown> | null): void;
+  kind: HostServerKind; initial?: Record<string, unknown>; relink?: string[]; pick?: true; importing?: true; onClose(v: true | Record<string, unknown> | null): void;
 }) {
   const { t } = useTranslation();
   const [f, setF] = useState(() => fieldsOf(kind, initial));

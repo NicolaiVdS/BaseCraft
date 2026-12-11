@@ -5,13 +5,14 @@
 // The driver manager is loaded at run time (no link-time ODBC dependency).
 //
 // Request {"id":n,"op":...}; answer {"id":n,"ok":true,...} or {"id":n,"error":{"state","native","message"}}.
-//   open {connection}       -> dbms, version, quote, txn, absolute
+//   open {connection}       -> dbms, version, quote, txn, absolute, nullsLow, functions {string, numeric, timedate, system,
+//                              convert, add, diff, oj}, likeEscape
 //   tables                  -> rows [schema, name, type]
 //   columns {schema, table} -> columns [table, name, type, size, digits, nullable], primaryKey [table, column, seq],
 //                              statistics [table, nonUnique, index, type, position, column]  (every value as text)
 //   exec {sql, params}      -> cursor + columns [name, type, size, digits, nullable], or affected
 //                              params: [{type: ODBC SQL type, size, digits, value: bytes | null}]
-//   fetch {cursor, n}       -> rows, done (a cursor read to its end is closed)
+//   fetch {cursor, n, skip} -> rows (after `skip` rows passed over unread), done (a cursor read to its end is closed)
 //   close {cursor}; begin; commit; rollback
 #ifdef _WIN32
 #include <windows.h>
@@ -381,6 +382,23 @@ static void op_open(double id, Node *req) {
   ostr(",\"version\":"); otext((char *)ver);
   ostr(",\"quote\":"); otext((char *)quote);
   ofmt(",\"txn\":%s,\"absolute\":%s", txn != SQL_TC_NONE ? "true" : "false", cursors & SQL_CA1_ABSOLUTE ? "true" : "false");
+  /* The scalar functions ({fn ...}), CONVERT, date intervals and outer joins ({oj ...}) the driver says it takes: bitmasks of
+   * sqlext.h; LIKE's ESCAPE clause, "Y" or "N". */
+  static const struct { const char *name; SQLUSMALLINT info; } MASKS[] = {
+    { "string", SQL_STRING_FUNCTIONS }, { "numeric", SQL_NUMERIC_FUNCTIONS }, { "timedate", SQL_TIMEDATE_FUNCTIONS },
+    { "system", SQL_SYSTEM_FUNCTIONS }, { "convert", SQL_CONVERT_FUNCTIONS }, { "add", SQL_TIMEDATE_ADD_INTERVALS },
+    { "diff", SQL_TIMEDATE_DIFF_INTERVALS }, { "oj", SQL_OJ_CAPABILITIES } };
+  ostr(",\"functions\":{");
+  for (size_t i = 0; i < sizeof MASKS / sizeof MASKS[0]; i++) {
+    SQLUINTEGER m = 0;
+    if (!SQL_SUCCEEDED(f_SQLGetInfo(dbc, MASKS[i].info, &m, sizeof m, NULL))) m = 0;
+    ofmt("%s\"%s\":%lu", i ? "," : "", MASKS[i].name, (unsigned long)m);
+  }
+  SQLCHAR esc[4] = "N";
+  f_SQLGetInfo(dbc, SQL_LIKE_ESCAPE_CLAUSE, esc, sizeof esc, NULL);
+  SQLUSMALLINT nc = SQL_NC_HIGH;
+  f_SQLGetInfo(dbc, SQL_NULL_COLLATION, &nc, sizeof nc, NULL);
+  ofmt("},\"likeEscape\":%s,\"nullsLow\":%s", esc[0] == 'Y' ? "true" : "false", nc == SQL_NC_LOW ? "true" : "false");
   send();
 }
 static void op_tables(double id) {
@@ -480,9 +498,15 @@ static void op_exec(double id, Node *req) {
 static void op_fetch(double id, Node *req) {
   int k = cursor_of(id, req);
   if (k < 0) return;
-  Node *nn = get(req, "n");
+  Node *nn = get(req, "n"), *sk = get(req, "skip");
   long want = nn && nn->type == T_NUM && nn->num > 0 ? (long)nn->num : 100;
+  long skip = sk && sk->type == T_NUM && sk->num > 0 ? (long)sk->num : 0;
   int done = 0;
+  for (; skip > 0; skip--) {
+    SQLRETURN r = f_SQLFetch(cur[k].st);
+    if (r == SQL_NO_DATA) { done = 1; want = 0; break; }
+    if (!SQL_SUCCEEDED(r)) { fail_odbc(id, SQL_HANDLE_STMT, cur[k].st); close_cursor(k); return; }
+  }
   ok_start(id);
   ostr(",\"rows\":[");
   for (long row = 0; row < want; row++) {

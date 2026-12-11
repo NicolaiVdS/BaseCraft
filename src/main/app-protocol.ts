@@ -59,6 +59,12 @@ export function odbcScript(): string {
   return app.isPackaged ? join(process.resourcesPath, 'odbc.ps1') : join(__dirname, '../../resources/odbc.ps1');
 }
 
+/** The ODBC helper (bc-odbc, native/odbc-helper): beside the resources when packaged, built by `npm run build:odbc-helper` in development. */
+export function odbcHelper(): string {
+  const exe = process.platform === 'win32' ? 'bc-odbc.exe' : 'bc-odbc';
+  return app.isPackaged ? join(process.resourcesPath, 'odbc-helper', exe) : join(__dirname, '../../build/odbc-helper', `${process.platform}-${process.arch}`, exe);
+}
+
 /** The Windows spell checker script (Home › Spelling): same places as the export script. */
 export function spellcheckScript(): string {
   return app.isPackaged ? join(process.resourcesPath, 'spellcheck.ps1') : join(__dirname, '../../resources/spellcheck.ps1');

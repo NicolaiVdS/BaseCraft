@@ -3,7 +3,7 @@
 // « Arrêter » et le rapport ou le refus. Concepteur : absent de runtime mode. Le mot de passe ne quitte pas l'étape de connexion.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ServerKind } from '../../shared/api';
+import type { HostServerKind } from '../../shared/api';
 import type { ImportProgress } from '../../shared/import-text';
 import type { MigrateRequest, MigrateResult } from '../../shared/migrate';
 import { api } from '../bridge';
@@ -15,7 +15,7 @@ import { ServerLinkDialog } from './ServerLinkDialog';
 export { reportText };
 
 const ENGINES = ['postgresql', 'sqlserver'] as const;
-const DEFAULT_SCHEMA: Record<ServerKind, string> = { postgresql: 'public', sqlserver: 'dbo' };
+const DEFAULT_SCHEMA: Record<HostServerKind, string> = { postgresql: 'public', sqlserver: 'dbo' };
 
 /** Database Tools › Vers un serveur: the pages, every document closed, the run with its progress, then the report or the refusal. */
 export async function moveToServer(modal: ModalApi, closeDocuments: () => Promise<boolean>, dispatch: AppDispatch): Promise<void> {
@@ -28,7 +28,7 @@ export async function moveToServer(modal: ModalApi, closeDocuments: () => Promis
 /** R1: page 1 what moves and the engine, page 2 the server's login, page 3 the schema. Closes with the run's request. */
 function MigratePages({ onClose }: { onClose(v: MigrateRequest | null): void }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<ServerKind>('postgresql');
+  const [kind, setKind] = useState<HostServerKind>('postgresql');
   const [page, setPage] = useState<'intro' | 'login' | 'schema'>('intro');
   const [params, setParams] = useState<unknown>(null);
   const [schema, setSchema] = useState('');

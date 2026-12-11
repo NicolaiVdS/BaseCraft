@@ -569,6 +569,7 @@ export function migrateRequest(v: unknown): MigrateRequest {
   if (v === null || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !['kind', 'params', 'schema'].includes(k))) return bad();
   const { kind, params, schema } = v as Record<string, unknown>;
   const k = serverKind(kind);
+  if (k === 'odbc') return bad(); // no migration into an ODBC source (capabilities.migrate)
   if (typeof schema !== 'string' || schema.length < 1 || schema.length > 128) return bad();
   return { kind: k, params: serverParams(k, params), schema };
 }
