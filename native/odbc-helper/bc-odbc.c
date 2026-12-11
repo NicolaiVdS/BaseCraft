@@ -15,6 +15,7 @@
 //   fetch {cursor, n, skip} -> rows (after `skip` rows passed over unread), done (a cursor read to its end is closed)
 //   close {cursor}; begin; commit; rollback
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN /* no winsock.h: its send() is not ours */
 #include <windows.h>
 #include <fcntl.h>
 #include <io.h>
