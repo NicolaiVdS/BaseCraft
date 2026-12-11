@@ -514,6 +514,7 @@ export class Session {
     this.seq++;
     if (!data) this.layoutWrites++;
     const db = this.conn();
+    resyncGate(db);   // a write that does not go through inTransaction looks at the trigger list and the content state too
     detachAll(db);   // a write transaction would start on every attached file, and block its other writers (query/attach.ts)
     return db;
   }
@@ -1195,7 +1196,11 @@ export class Session {
     const cred = this.odbcCreds.get(this.odbcKeyOfSource(id));
     if (!s || !cred) throw new Error('bc:invalidArgument');
     const items = linkRows(this.conn()).filter((l) => l.sourceId === id && l.odbc).map((l) => ({ name: l.name, table: l.odbc!.table, schema: l.odbc!.schema }));
-    this.links.setOdbc(id, await this.odbcCache(linkConnection(odbcParams(s).connection, cred.user, cred.password), items, this.odbcRunner()));
+    const connection = linkConnection(odbcParams(s).connection, cred.user, cred.password), runner = this.odbcRunner();
+    // the names stored in the file are not trusted: only a table the source itself lists is read (as the link's creation did)
+    const listed = await runner.tables(connection);
+    for (const it of items) if (!listed.some((x) => x.name === it.table && x.schema === it.schema)) throw new Error('bc:notFound');
+    this.links.setOdbc(id, await this.odbcCache(connection, items, runner));
     this.odbcLoaded.add(id);
   }
   /** Without a prompt (before every request, freshenFileLinks): the sources whose login is known (remembered, pushed by main) are loaded;
@@ -1533,9 +1538,11 @@ export class Session {
   /** The login dialog's defaults: the source's `user` param and the connector's label. */
   loginDefaults(key: string): { user: string; label: string } {
     const s = sourceRows(this.conn()).find((x) => x.kind === ODBC && odbcSourceKey(x) === key);
-    if (s) return { user: odbcParams(s).user, label: odbcParams(s).label };
+    // the label is the file's own text: the dialog also names the connection the login goes to
+    const named = (label: string, connection: string): string => { const real = odbcLabel({ dsn: '', connection, user: '', password: '' }); return label.includes(real) ? label : `${label} (${real})`; };
+    if (s) return { user: odbcParams(s).user, label: named(odbcParams(s).label, odbcParams(s).connection) };
     const pt = ODBC_KEY.test(key) ? this.odbcPassThroughs().find((p) => odbcCredKey(p.connection, p.user) === key) : undefined;
-    return pt ? { user: pt.user, label: pt.label } : this.remote.loginDefaults(key);
+    return pt ? { user: pt.user, label: named(pt.label, pt.connection) } : this.remote.loginDefaults(key);
   }
   /** R12 (Stop): called out of db-host's queue, while another call runs: cancels the running remote statement (true), never
    *  touches the base. False: nothing remote running (a local query is stopped by the kill). */
@@ -1597,6 +1604,7 @@ export class Session {
   async runDataMacro(macro: string, params: Record<string, CellInput>): ReturnType<typeof runNamedMacro> {
     const dot = macro.indexOf('.');
     if (dot < 1) throw new Error('bc:notFound');
+    this.needContent();   // it writes the base's records: it waits for Enable Content, as an action query
     const db = this.writeDb(), design = tableDesign(db, macro.slice(0, dot)), name = macro.slice(dot + 1);
     if (!Object.keys(getDataMacros(db, design.name).named ?? {}).some((n) => sameName(n, name))) throw new Error('bc:notFound');
     return runNamedMacro(db, design, name, params, this.info);

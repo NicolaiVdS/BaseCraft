@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { system32 } from '../import/access-export';
 
 const len = (n: number) => (n < 0x80 ? Buffer.from([n]) : n < 0x100 ? Buffer.from([0x81, n]) : Buffer.from([0x82, n >> 8, n & 0xff]));
 const der = (tag: number, ...parts: Buffer[]) => { const body = Buffer.concat(parts); return Buffer.concat([Buffer.from([tag]), len(body.length), body]); };
@@ -59,10 +60,9 @@ function createKeyFile(file: string): number {
   const fd = fs.openSync(file, 'wx', 0o600);
   if (process.platform !== 'win32') return fd;
   try {
-    const sys = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
-    const sid = /S-1-[0-9-]+/.exec(execFileSync(path.join(sys, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }))?.[0];
+    const sid = /S-1-[0-9-]+/.exec(execFileSync(system32('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }))?.[0];
     if (!sid) throw new Error('no user SID');
-    execFileSync(path.join(sys, 'icacls.exe'), [file, '/inheritance:r', '/grant:r', `*${sid}:F`], { windowsHide: true, stdio: 'ignore' });
+    execFileSync(system32('icacls.exe'), [file, '/inheritance:r', '/grant:r', `*${sid}:F`], { windowsHide: true, stdio: 'ignore' });
   } catch (e) { fs.closeSync(fd); fs.rmSync(file, { force: true }); throw new Error(`the private key file could not be restricted to your account: ${(e as Error).message}`); }
   return fd;
 }

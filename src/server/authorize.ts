@@ -199,12 +199,12 @@ export function guard(app: WebApp | null, who: Principal, ch: Served | Entered, 
       return form && !form.rights.edit && !form.rights.add ? (v) => lockMultiValues(v) : undefined;
     }
     case 'sourcesDescribe': source(a[0]); return (v) => { // the tables of a query the account may not read keep their columns but not their names
-      const info = v as { fields?: { origin?: { table: string; field: string }; multi?: { values: { table: string } } }[]; keyTable?: string; tables?: { table: string }[] };
+      const info = v as { fields?: { props?: { lookup?: LookupProps }; origin?: { table: string; field: string }; multi?: { values: { table: string } } }[]; keyTable?: string; tables?: { table: string }[] };
       const alias = new Map<string, string>();
       const hide = (t: string) => (x.table(t) ? t : alias.get(foldName(t)) ?? (alias.set(foldName(t), `t${alias.size + 1}`), alias.get(foldName(t))!));
       return { ...info, ...(info.keyTable ? { keyTable: hide(info.keyTable) } : {}),
         // a multivalued column of a query keeps its values (the query's own power, as for any column of a table the account may not read), not the name of their table, nor the keys it is read by (columns the query may not show)
-        ...(info.fields ? { fields: info.fields.map((f) => { const o = f.origin ? { ...f, origin: { ...f.origin, table: hide(f.origin.table) } } : f; return o.multi ? { ...o, multi: { values: { ...o.multi.values, table: hide(o.multi.values.table), keys: [], ...(x.table(o.multi.values.table) ? {} : { value: '' }) }, keyAt: [] } } : o; }) } : {}),
+        ...(info.fields ? { fields: info.fields.map((f0) => { const f = f0.props?.lookup && !x.lookup(f0.props.lookup) ? { ...f0, props: { ...f0.props, lookup: undefined } } : f0; const o = f.origin ? { ...f, origin: { ...f.origin, table: hide(f.origin.table) } } : f; return o.multi ? { ...o, multi: { values: { ...o.multi.values, table: hide(o.multi.values.table), keys: [], ...(x.table(o.multi.values.table) ? {} : { value: '' }) }, keyAt: [] } } : o; }) } : {}),
         ...(info.tables ? { tables: info.tables.map((t) => ({ ...t, table: hide(t.table) })) } : {}) };
     };
     case 'sourcesAutoLookup': source(a[0]); return undefined;

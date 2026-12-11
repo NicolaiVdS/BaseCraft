@@ -41,6 +41,10 @@ describe('isql output', () => {
     expect(parseIsql('')).toEqual({ header: [], rows: [] });
     expect(() => parseIsql('A\x1fB\n1\x1fx\ny\n')).toThrow('bc:odbc|failed|');
   });
+  it('a table or schema name with a line break or another control character is refused before isql is started', async () => {
+    for (const t of [{ name: 'Pays\nDROP TABLE Clients', schema: '' }, { name: 'Pays', schema: 'dbo\r' }, { name: 'a\u0000b', schema: '' }, { name: 'a"b', schema: '' }])
+      await expect(isqlRunner().read('Driver=x', t)).rejects.toThrow('bc:odbc|failed|');   // an absent isql would say unavailable
+  });
   it('a missing program is bc:odbc|unavailable', async () => {
     // isql is absent on a Windows runner, and may be absent elsewhere: either way the error is a bc: one, never a crash
     await expect(isqlRunner().dsns().then(() => 'ok', (e: Error) => e.message)).resolves.toMatch(/^(ok|bc:odbc\|)/);

@@ -27,7 +27,9 @@ const DEFAULTS: ThrottleOptions = { perIp: 10, windowMs: 60_000, perAccount: 5, 
  *  the limit, and refunded when it succeeds. Three guards:
  *  - per address: `perIp` attempts a window;
  *  - per (account, network of the address): `perAccount` attempts, then a lock of `lockMs` (an attacker elsewhere does not lock the owner out of his own network);
- *  - per account over all addresses: a delay that doubles after each consecutive failure (1, 2, 4... up to a minute), waived for a network that recently signed in as that account;
+ *  - per (account, network): a delay that doubles after each consecutive failure (1, 2, 4... up to a minute), waived for a network that recently signed in as that account. Never per account
+ *    over all addresses: whoever guesses from one network must not be able to keep the owner, on another, from signing in with the right password (ponytail: a guesser spread over many
+ *    networks is slowed by the per-address limit only; add a global budget if that is seen);
  *  and `maxInFlight` logins at once (each costs a password hash or a database connection). */
 export class LoginThrottle {
   private ips = new Map<string, { n: number; until: number }>();
@@ -42,7 +44,7 @@ export class LoginThrottle {
   begin(ip: string, account: string): 'busy' | 'address' | 'account' | null {
     const t = this.now(), pk = `${account}|${ipPrefix(ip)}`;
     if (this.inFlight >= this.o.maxInFlight) return 'busy';
-    const ib = ipBucket(ip), i = this.ips.get(ib), p = this.pairs.get(pk), a = this.accounts.get(account);
+    const ib = ipBucket(ip), i = this.ips.get(ib), p = this.pairs.get(pk), a = this.accounts.get(pk);
     if (i && i.until > t && i.n >= this.o.perIp) return 'address';
     if (p && p.until > t && p.n >= this.o.perAccount) return 'account';
     const trusted = (this.known.get(pk) ?? 0) > t;
@@ -56,10 +58,10 @@ export class LoginThrottle {
   end(ip: string, account: string, ok: boolean): void {
     const t = this.now(), pk = `${account}|${ipPrefix(ip)}`;
     this.inFlight = Math.max(0, this.inFlight - 1);
-    if (!ok) { const a = this.accounts.get(account); this.accounts.set(account, { fails: (a?.fails ?? 0) + 1, last: t }); return; }
+    if (!ok) { const a = this.accounts.get(pk); this.accounts.set(pk, { fails: (a?.fails ?? 0) + 1, last: t }); return; }
     const i = this.ips.get(ipBucket(ip));
     if (i) this.ips.set(ipBucket(ip), { ...i, n: Math.max(0, i.n - 1) });
-    this.pairs.delete(pk); this.accounts.delete(account);
+    this.pairs.delete(pk); this.accounts.delete(pk);
     this.known.set(pk, t + 30 * 86_400_000);
     this.cap();
   }

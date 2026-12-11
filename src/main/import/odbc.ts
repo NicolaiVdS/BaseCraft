@@ -171,7 +171,8 @@ export function isqlRunner(): OdbcRunner {
     },
     read: async (connection, t) => {
       // the name is one `tables` listed (checked by importOdbcTables): quoted unless a plain identifier, a `"` refused
-      if (t.name.includes('"') || t.schema.includes('"')) throw failed('table name', '');
+      // isql runs one statement per input line: a name holding a line break or any control character would be a second statement
+      if (/["\p{Cc}\p{Zl}\p{Zp}]/u.test(t.name + t.schema)) throw failed('table name', '');
       const q = (x: string) => (/^[A-Za-z_]\w*$/.test(x) ? x : `"${x}"`);
       const meta = parseIsql(await isql(connection, `help ${t.name}`));
       const [n, ty, sz] = ['COLUMN_NAME', 'DATA_TYPE', 'COLUMN_SIZE'].map((k) => meta.header.indexOf(k));

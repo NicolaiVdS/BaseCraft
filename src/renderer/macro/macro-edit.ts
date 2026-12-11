@@ -38,7 +38,7 @@ export const initialEdit = (def: MacroDef, data: DataScope = null): MacroEditSta
 export function addableActions(showAll: boolean, data: DataScope = null): ActionDef[] {
   const label = (a: ActionDef) => i18n.t(`macro.action.${a.name}`);
   // a data macro: its own actions for this event (no unsafe one); a UI macro: none of the data actions
-  return ACTIONS.filter((a) => (data ? isDataAction(a.name, data === 'named' ? undefined : data) : a.category !== 'dataMacro') && (showAll || !a.unsafe)).sort((a, b) => label(a).localeCompare(label(b), i18n.language));
+  return ACTIONS.filter((a) => (data ? isDataAction(a.name, data === 'named' ? undefined : data) : a.category !== 'dataMacro') && (showAll || !a.unsafe || a.name === 'RunDataMacro')).sort((a, b) => label(a).localeCompare(label(b), i18n.language));
 }
 
 /** The list a block holds at `lp` (the path of the list: an item's path without its last index), or undefined. */

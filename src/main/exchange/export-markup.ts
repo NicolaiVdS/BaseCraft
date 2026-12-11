@@ -5,7 +5,7 @@ import type { ExportResult } from '../../shared/exchange';
 import { exportCell, guardText, type CellTexts } from '../../shared/export-format';
 import { htmlText, xmlName, xmlRow, xmlSchema } from '../../shared/export-markup';
 import type { SourceField, SourcePage } from '../../shared/record-source';
-import { viaTemp, writeFailed } from './atomic-file';
+import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
 import { EXPORT_PAGE } from './export-text';
 
 export interface MarkupExport {
@@ -32,6 +32,8 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
   const row = xmlName(x.name);
   let handle: FileHandle | undefined;
   const lost = { count: 0 };
+  // the formula protection as for CSV and HTML; numbers stay numbers (a leading apostrophe would break the XML number a reader parses)
+  const guardXml = x.texts.neutralise ? (t: string) => guardText(t, { neutralise: true, keepNumbers: true }) : undefined;
   const put = async (text: string) => {
     try { await handle!.write(text, null, 'utf8'); } catch (e) { throw writeFailed(e); }
   };
@@ -48,7 +50,7 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
         if (rows === 0) total = page.total;
         let text = '';
         for (const r of page.rows) {
-          text += xml ? xmlRow(row, fields, r, lost)
+          text += xml ? xmlRow(row, fields, r, lost, guardXml)
             : `<tr>${fields.map((f, i) => `<td>${htmlText(exportCell(r[i] ?? null, f, x.texts) ?? '')}</td>`).join('')}</tr>\r\n`;
         }
         if (text) await put(text);
@@ -64,6 +66,6 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
       await handle?.close().catch(() => {});
       throw e;
     }
-  });
+  }, stoppedOf(x.tick));
 }
 

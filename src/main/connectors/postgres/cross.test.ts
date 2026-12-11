@@ -11,7 +11,7 @@ import { sameName, type FieldType } from '../../../shared/field-types';
 import { bindQuery, type QueryCatalog } from '../../../shared/query/bind';
 import { parseSql } from '../../../shared/query/sql-parser';
 import type { Connection, ReadRequest, RemoteTable } from '../connector';
-import { closeLite, err, evaluatorResults, NOW, parse, r12, ROWS, sqliteQuery, sqliteResults, type Outcome } from '../cross-run';
+import { closeLite, err, evaluatorResults, NOW, NULL_FOR_ERROR, parse, r12, ROWS, sqliteQuery, sqliteResults, type Outcome } from '../cross-run';
 import { openPg } from './driver';
 import { PG_FUNCTIONS, PG_REFUSED } from './sql-expr';
 import { liveMissingOnCi, liveParams, liveUrl, withSchema } from './live';
@@ -27,11 +27,12 @@ const FOLDED = 'PostgreSQL computes a constant expression once for the whole que
 const SQRNEG = 'Sqr of a negative number ends the PostgreSQL query (Access: an error in that cell)';
 const NZ = 'Nz(v) without a default gives 0 or a zero-length text by type on PostgreSQL (BaseCraft locally: Empty, shown as Null)';
 const REPLACE = 'Replace is case-sensitive on PostgreSQL (Access compares text without case)';
-const FRACTION = 'A date with fractional seconds is shown truncated to the second on PostgreSQL (Access rounds it)';
+const FRACTION = 'A date plus a Decimal literal (such as 0.6 / 86400) is a date truncated to the second on PostgreSQL (BaseCraft locally and Access: a number, the serial day)';
 const WW = 'DateDiff with "w" or "ww" and DatePart with "ww" are refused on PostgreSQL (bc:serverFunction)';
 const LIKECOL = 'Refused on PostgreSQL (bc:serverFunction): a Like pattern read from a field (a literal or a parameter is translated)';
 // Kept, not reproduced: an error on the server (InStr's start pattern) would end the whole query for one cell, which is
 // further from Access's one #Error cell than a zero-length text.
+const NULLERR = 'A Null given to Sqr, CInt, CLng, CDbl, CCur, CBool, DateSerial or TimeSerial gives Null on PostgreSQL (Access: an error in that cell)';
 const SPACE = 'Space and String of a negative count give a zero-length text on PostgreSQL (Access: an error)';
 // query-level differences (the query-level test)
 const GROUPING = 'GROUP BY, DISTINCT and UNION group text case-sensitively on PostgreSQL ("Lyon" and "LYON" are two groups; Access: one)';
@@ -58,6 +59,7 @@ export const PG_DISCREPANCIES: Record<string, { pg: unknown[]; why: string }> = 
   '[txt] Like [txt]': { pg: ['bc:serverFunction|Like|postgresql'], why: LIKECOL },
   'Space([i])': { pg: [' ', '  ', null, '   ', '', '', ' '.repeat(10), null, ' '.repeat(7)], why: SPACE },
   'String([i], "x")': { pg: ['x', 'xx', null, 'xxx', '', '', 'x'.repeat(10), null, 'x'.repeat(7)], why: SPACE },
+  ...Object.fromEntries(Object.entries(NULL_FOR_ERROR).filter(([src]) => !src.startsWith('Replace')).map(([src, pg]) => [src, { pg, why: NULLERR }])),
   ...Object.fromEntries(['Format', 'Val', 'CStr', 'Str', 'CDate', 'IsNumeric', 'IsDate', 'StrComp']
     .map((name) => [CROSS_CASES.find((c) => c.src.startsWith(`${name}(`))!.src, { pg: [`bc:serverFunction|${name}|postgresql`], why: REFUSED }])),
 };

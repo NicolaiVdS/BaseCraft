@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_TOKENS, YES_TOKENS } from './coerce';
 import { defaultExportSpec, type ExportTextSpec } from './exchange';
-import { csvRecord, encodeText, excelCurrencyFormat, excelDateFormat, exportCell, sheetName } from './export-format';
+import { csvRecord, encodeText, excelCurrencyFormat, excelDateFormat, exportCell, guardText, sheetName } from './export-format';
 import { defaultProps, type FieldProps, type FieldType } from './field-types';
 import { localeInfo } from './locale-format';
 import type { SourceField } from './record-source';
@@ -107,5 +107,24 @@ describe('the protection holds whatever the type of the field', () => {
     expect(csvRecord([`safe;${P}`], [true], none).line).toBe(`safe;${P}`);   // off: as before
     expect(csvRecord([`a|=b`], [true], spec('|', ''), on).line).toBe(`a|'=b`);
     expect(csvRecord([`a.=b`], [true], { ...none, delimiter: '.' as never }, on).line).toBe(`a.'=b`);   // a delimiter that is a regex character
+  });
+});
+
+describe('the protection sees a formula behind leading double quotes or blanks', () => {
+  const on = { ...t, neutralise: true, keepNumbers: true };
+  const F = `"=cmd|' /C calc'!A0"`;
+  it('every field type, the header and the pieces after a delimiter or a line end', () => {
+    for (const type of ['number', 'currency', 'autoNumber', 'dateTime', 'shortText', 'longText'] as const) expect(exportCell(F, sf('a', type), on), type).toBe(`'${F}`);
+    for (const lead of [' ', '  ', '"', '""', '" ', ' "', ' ', '\u0001']) expect(exportCell(`${lead}=1+1`, sf('a', 'number'), on), JSON.stringify(lead)).toBe(`'${lead}=1+1`);
+    expect(exportCell('"+SUM(A1)"', sf('a', 'shortText'), on)).toBe(`'"+SUM(A1)"`);
+    expect(exportCell('"@x"', sf('a', 'shortText'), on)).toBe(`'"@x"`);
+    const semi = spec(';', '');
+    expect(csvRecord([`1;${F}`, 'x'], [false, false], semi, on).line).toBe(`1;'${F};x`);
+    expect(csvRecord([`1\n${F}`], [false], semi, on).line).toBe(`1\n'${F}`);
+    expect(guardText(F, on)).toBe(`'${F}`);   // a header or an alias
+  });
+  it('text that is no formula, and the protection off, are untouched', () => {
+    for (const s of ['"quoted"', ' padded', '"+33 6 12"', 'a "=" b', '"1"']) expect(exportCell(s, sf('a', 'shortText'), on), s).toBe(s);
+    expect(exportCell(F, sf('a', 'number'), t)).toBe(F);
   });
 });

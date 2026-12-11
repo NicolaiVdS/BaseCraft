@@ -111,3 +111,15 @@ test('base.repair takes the open base or a file whose opening failed, never anot
     expect(repaired(dirname(base))).toHaveLength(1);
   } finally { await app.close(); }
 });
+
+test('base.repair refuses a base the page opened by naming its path, whatever the order of the calls', async () => {
+  const base = seed('ouverte'), other = seed('autre');
+  const { app, page } = await launchApp({ args: [base] });
+  try {
+    const call = (m: 'open' | 'repair', p?: string) => page.evaluate(([k, x]) => (window as unknown as { basecraft: { base: Record<string, (p?: string) => Promise<unknown>> } }).basecraft.base[k!]!(x).then(() => 'ok', (e: Error) => e.message), [m, p] as const);
+    expect(await call('open', other)).toBe('ok');   // the page makes `other` the open base
+    expect(await call('repair', other)).toMatch(/bc:invalidArgument/);
+    expect(await call('repair')).toMatch(/bc:invalidArgument/);
+    expect(repaired(dirname(other))).toHaveLength(0);
+  } finally { await app.close(); }
+});

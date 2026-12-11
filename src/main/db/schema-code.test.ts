@@ -71,7 +71,7 @@ describe('a persistent trigger of a received base', () => {
   });
   it('a persistent trigger named like one of BaseCraft is still refused', () => {
     db.exec('CREATE TRIGGER bc_epoch_bc_fields_insert AFTER INSERT ON Clients BEGIN SELECT 1; END');
-    gateTriggers(db, () => false);
+    gateTriggers(db, () => false); resyncGate(db);   // the open already put the gate on: the trigger is looked at again at the write
     expect(() => db.prepare(`INSERT INTO Clients (Nom) VALUES ('x')`)).toThrow('bc:contentDisabled');
   });
 });

@@ -201,3 +201,14 @@ it('a linked picture on another computer is content: the bar shows, tied to the 
   put('\\\\evil\\share\\x.png');
   expect(activeContent(db, { path: '\\\\evil\\share\\a.basecraft', platform: 'win32' })).toEqual({ present: false, fingerprint: '' });   // beside the base, on its own share
 });
+
+it('an ODBC source that connects with no prompt (no user) is active content; one that asks for a login is not', () => {
+  const put = (id: string, props: object) => db.prepare('INSERT INTO bc_sources (id, kind, props) VALUES (?, ?, ?)').run(id, 'odbc', JSON.stringify(props));
+  put('s1', { connection: 'Driver=x', user: 'u', label: 'a' });
+  expect(activeContent(db)).toEqual({ present: false, fingerprint: '' });
+  put('s2', { connection: 'Driver=x', user: '', label: 'a' });
+  const a = activeContent(db);
+  expect(a.present).toBe(true);
+  db.prepare(`UPDATE bc_sources SET props = ? WHERE id = 's2'`).run(JSON.stringify({ connection: 'Driver=y', user: '' }));
+  expect(activeContent(db).fingerprint).not.toBe(a.fingerprint);
+});

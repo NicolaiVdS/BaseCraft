@@ -200,7 +200,8 @@ export function waterfallSteps(values: (number | null)[], showTotal: boolean): {
 /** Les données d'exemple de la vue Création pour un type : les types F4 gardent SAMPLE_ROWS. */
 export const sampleFor = (type: ChartType): ChartData => SAMPLES[type] ?? SAMPLE_ROWS;
 
-const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/** Every text the base supplies (names, values, units) is escaped before it goes into a tooltip's HTML. */
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /** Info-bulle de la vue vivante (jamais à l'impression) ; en 100 % elle montre la valeur réelle (`realShown`), pas la part. Part de l'option : ses formateurs (secteurs, entonnoir). */
 export function chartTooltip(spec: ChartSpec, option: EChartsCoreOption): Record<string, unknown> {
@@ -210,7 +211,7 @@ export function chartTooltip(spec: ChartSpec, option: EChartsCoreOption): Record
   if (chartStack(spec.type) !== 'percent') return { ...own, trigger: 'axis' };
   const series = (option as { series?: { realShown?: string[] }[] }).series ?? [];
   return { ...own, trigger: 'axis', formatter: (ps: { seriesIndex: number; dataIndex: number; seriesName: string; axisValueLabel?: string }[]) =>
-    [esc(String(ps[0]?.axisValueLabel ?? '')), ...ps.map((p) => `${esc(p.seriesName)}: ${series[p.seriesIndex]?.realShown?.[p.dataIndex] ?? ''}`)].join('<br/>') };
+    [esc(String(ps[0]?.axisValueLabel ?? '')), ...ps.map((p) => `${esc(p.seriesName)}: ${esc(series[p.seriesIndex]?.realShown?.[p.dataIndex] ?? '')}`)].join('<br/>') };
 }
 
 /** Noir ou blanc, le plus lisible sur `fill` (#rrggbb, contraste WCAG) ; autre notation de couleur : `fallback`. */
@@ -409,7 +410,7 @@ export function chartOption(spec: ChartSpec, data: ChartData | null, fmt: ChartF
       : family === 'doughnut' ? { radius: [inner(), outer(58)] }
         : { radius: [inner(), outer(72)], startAngle: 180, endAngle: 0, clockwise: true, center: ['50%', '82%'] };
     const text = { fontSize: TEXT, color: pal.text, fontFamily: pal.fontFamily };
-    return { ...base, ...title, ...legendOf(legendNames, b.lp), tooltip: { trigger: 'item', formatter: (p: { name: string; value: number; percent: number }) => `${esc(p.name)}: ${vtext(0, p.value)} (${percentText(p.percent, tc)})` },
+    return { ...base, ...title, ...legendOf(legendNames, b.lp), tooltip: { trigger: 'item', formatter: (p: { name: string; value: number; percent: number }) => `${esc(p.name)}: ${esc(vtext(0, p.value))} (${esc(percentText(p.percent, tc))})` },
       series: [{ type: 'pie', name: valueCols[0]!.c.name, ...shape, top: b.top, bottom: b.bottom, left: b.left, right: b.right, avoidLabelOverlap: true,
         label: { show: true, position: inside ? 'inside' : 'outside', overflow: 'none', formatter: pieText, ...text },
         labelLine: { show: true, length: cramped ? 5 : 10, length2: cramped ? 3 : 8 }, labelLayout: { hideOverlap: cramped, moveOverlap: 'shiftY' },
@@ -427,7 +428,7 @@ export function chartOption(spec: ChartSpec, data: ChartData | null, fmt: ChartF
     const labelEvery = sized ? Math.max(1, Math.ceil(15 / ((size.height - b.top - b.bottom - 8) / stages.length))) : 1;
     // ECharts 6 ne contraste pas l'étiquette intérieure avec la couleur de la part (texte du thème sur accent : illisible en sombre) :
     // couleur de part explicite et étiquette noire ou blanche, selon le meilleur contraste.
-    return { ...base, ...title, ...legendOf(legendNames, b.lp), tooltip: { trigger: 'item', formatter: (p: { name: string; value: number }) => `${esc(p.name)}: ${vtext(0, p.value)}` },
+    return { ...base, ...title, ...legendOf(legendNames, b.lp), tooltip: { trigger: 'item', formatter: (p: { name: string; value: number }) => `${esc(p.name)}: ${esc(vtext(0, p.value))}` },
       series: [{ type: 'funnel', name: valueCols[0]!.c.name, sort: 'none', gap: 2, minSize: '8%', labelLayout: { hideOverlap: true }, top: b.top, bottom: b.bottom + (sized ? 8 : 0), left: b.left, right: b.right,
         label: { position: 'inside', formatter: (p: { name: string; value: number; dataIndex: number }) => { if (p.dataIndex % labelEvery !== 0) return ''; const v = vtext(0, p.value); return sized ? `${clipText(p.name, Math.max(20, (size.width - b.left - b.right) * 0.45 - textWidth(`: ${v}`, TEXT)), TEXT)}: ${v}` : `${p.name}: ${v}`; }, fontSize: TEXT, fontFamily: pal.fontFamily },
         data: stages.map((d, i) => { const fill = pal.series[i % pal.series.length]!; return { ...d, itemStyle: { color: fill }, label: { color: onFill(fill, pal.text) } }; }) }] };
@@ -440,7 +441,7 @@ export function chartOption(spec: ChartSpec, data: ChartData | null, fmt: ChartF
     if (words.length === 0) return empty;
     const box = boxFor([], 0, 0);
     let cache: { w: number; h: number; placed: ReturnType<typeof cloudLayout> } | null = null;
-    return { ...base, ...title, tooltip: { trigger: 'item', formatter: (p: { name: string; value: number }) => `${esc(p.name)}: ${vtext(0, p.value)}` },
+    return { ...base, ...title, tooltip: { trigger: 'item', formatter: (p: { name: string; value: number }) => `${esc(p.name)}: ${esc(vtext(0, p.value))}` },
       series: [{ type: 'custom', name: valueCols[0]!.c.name, coordinateSystem: 'none', data: words.map((d) => ({ name: d.name, value: d.value })),
         renderItem: (params: { dataIndex: number }, api: { getWidth(): number; getHeight(): number }) => {
           const w = api.getWidth() - box.left - box.right, h = api.getHeight() - box.top - box.bottom;
@@ -565,7 +566,7 @@ export function chartOption(spec: ChartSpec, data: ChartData | null, fmt: ChartF
       series: list.map(({ name, pts }) => ({ type: 'scatter', name, itemStyle: { opacity: 0.75 },
         ...(family === 'scatter' ? { symbolSize: 8, data: pts.map((p) => [p.x, p.y]) }
           : { data: pts.map((p) => ({ value: [p.x, p.y, p.size ?? 0], symbolSize: dia(p.size) })) }),
-        tooltip: { formatter: (p: { seriesName: string; value: number[] }) => `${esc(p.seriesName)}<br/>${p.value.map((v, i) => (i === 1 ? yText(v) : numberText(v, '', undefined, tc))).join(' ; ')}` },
+        tooltip: { formatter: (p: { seriesName: string; value: number[] }) => `${esc(p.seriesName)}<br/>${esc(p.value.map((v, i) => (i === 1 ? yText(v) : numberText(v, '', undefined, tc))).join(' ; '))}` },
         ...(dataLabels ? { label: { show: true, fontSize: TEXT, color: pal.text, formatter: (p: { value: number[] }) => yText(p.value[1]!) } } : {}) })) };
   }
 
@@ -643,7 +644,7 @@ export function chartOption(spec: ChartSpec, data: ChartData | null, fmt: ChartF
       // étiquette (texte formaté, jamais une fonction), sur la partie principale du pas ; texte noir ou blanc selon le fond
       // info-bulle sur chaque partie visible : la valeur signée du pas (pas la hauteur de la partie empilée)
       const point = (i: number, v: number | null, main: boolean) => (v === null || steps[i]!.kind !== kind ? null
-        : { value: v, tooltip: { formatter: `{b}<br/>{a}: ${stepValue(steps[i]!).replace(/[{}]/g, '')}` },
+        : { value: v, tooltip: { formatter: `{b}<br/>{a}: ${esc(stepValue(steps[i]!).replace(/[{}]/g, ''))}` },
           ...(labelsOn && main ? { label: { show: true, position: 'inside', fontSize: TEXT, color: onFill(fill, pal.text), formatter: text(steps[i]!).replace(/[{}]/g, '') } } : {}) });
       const posData = parts.map((pt, i) => point(i, pt.pos, true));
       const negData = parts.map((pt, i) => point(i, pt.neg, pt.pos === null));

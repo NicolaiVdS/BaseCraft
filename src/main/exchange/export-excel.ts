@@ -9,7 +9,7 @@ import { excelCurrencyFormat, excelDateFormat, exportCell, isTextField } from '.
 import type { SqlValue } from '../../shared/coerce';
 import type { LocaleInfo } from '../../shared/locale-format';
 import type { SourceField, SourcePage } from '../../shared/record-source';
-import { viaTemp, writeFailed } from './atomic-file';
+import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
 import { EXPORT_PAGE } from './export-text';
 
 const WIDTH_ROWS = 1000;
@@ -155,5 +155,5 @@ export async function writeExcelExport(x: ExcelExport): Promise<ExportResult> {
       stream.destroy(); // releases the file before it is removed
       throw e instanceof Error && e.message.startsWith('bc:') ? e : failure ? writeFailed(failure) : e;
     }
-  });
+  }, stoppedOf(x.tick));
 }

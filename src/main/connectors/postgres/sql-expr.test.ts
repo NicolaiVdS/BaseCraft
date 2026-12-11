@@ -4,6 +4,7 @@ import { FUNCTIONS } from '../../../shared/expr/catalog';
 import { parseCanonical } from '../../../shared/expr/parser';
 import type { FieldType } from '../../../shared/field-types';
 import { exprType, type BoundQuery } from '../../../shared/query/bind';
+import { castOf } from './sql-query';
 import { PG_FUNCTIONS, PG_REFUSED, pgCondition, pgIdent, pgNumber, pgOrderKeys, pgValue, type PgExprCtx } from './sql-expr';
 
 const TYPES: Record<string, FieldType> = {
@@ -33,8 +34,16 @@ describe('brief', () => {
     expect(() => c('[Nom] Like [Motif]')).toThrow('bc:serverFunction|Like|postgresql');
   });
   it('& joins text, refuses a date', () => {
+    // two Nulls give Null (the evaluator's rule); a text or an integer literal in the chain makes it never Null
+    expect(v('[Nom] & [Ville] & [Rue]').sql).toBe('CASE WHEN "Nom" IS NULL AND "Ville" IS NULL AND "Rue" IS NULL THEN NULL ELSE concat(concat("Nom", "Ville"), "Rue") END');
     expect(v('[Nom] & " " & [Ville]').sql).toBe('concat(concat("Nom", $1::text), "Ville")');
     expect(() => v('[Nom] & [Date]')).toThrow('bc:serverFunction|&|postgresql');
+  });
+  it('a stored type or size named like a property of Object.prototype is treated as no type', () => {
+    expect(c('[Nom] = "Lyon"', { typeOf: () => '__proto__' as FieldType })).toEqual(c('[Nom] = "Lyon"'));
+    expect(castOf({ name: 'x', type: 'number', props: { numberSize: '__proto__' } } as never)).toBe('int4');
+    expect(castOf({ name: 'x', type: 'number', props: { numberSize: 'constructor' } } as never)).toBe('int4');
+    expect(castOf({ name: 'x', type: 'number', props: { numberSize: 'decimal' } } as never)).toBe('numeric');
   });
   it('Date() is the workstation clock, bound', () => {
     expect(v('Date()', { now: new Date(2026, 9, 30, 14, 5) }).params).toEqual([{ value: '2026-10-30 00:00:00', cast: 'timestamp' }]);
@@ -183,7 +192,7 @@ describe('pgNumber', () => {
     expect(pgNumber(f, 3)).toEqual({ sql: 'lower("a$1::text") = lower($3::text) AND btrim("x", \'$1::\') > $4::numeric', params: f.params });
   });
   it('equal parameters share a number; another cast or value type does not', () => {
-    expect(pgNumber(v('Left([t], 1) & Left([t], 1) & Left([t], 2)')).sql).toBe('concat(concat(left("t", $1::int4), left("t", $1::int4)), left("t", $2::int4))');
+    expect(pgNumber(v('Left([t], 1) & Left([t], 1) & Left([t], 2)')).sql).toBe('CASE WHEN left("t", $1::int4) IS NULL AND left("t", $1::int4) IS NULL AND left("t", $2::int4) IS NULL THEN NULL ELSE concat(concat(left("t", $1::int4), left("t", $1::int4)), left("t", $2::int4)) END');
     const f = { sql: '$1::numeric $1::int4 $1::numeric', params: [{ value: '1', cast: 'numeric' as const }, { value: 1, cast: 'int4' as const }, { value: 1, cast: 'numeric' as const }] };
     expect(pgNumber(f).sql).toBe('$1::numeric $2::int4 $3::numeric');
   });

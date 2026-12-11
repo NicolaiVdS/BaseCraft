@@ -158,6 +158,15 @@ export async function askStopExports(count: number, t: { message: string; stop: 
   return r.response === 0;
 }
 
+/** A program or script of the base is about to be opened: asked here, by main, whatever the page confirmed. Cancel is the default. e2e: BASECRAFT_E2E_RUN_ATTACHMENT=no declines, else accepts. */
+export async function askRunAttachment(t: { message: string; open: string; cancel: string }): Promise<boolean> {
+  if (e2e()) return process.env.BASECRAFT_E2E_RUN_ATTACHMENT !== 'no';
+  const opts = { type: 'warning' as const, message: t.message, buttons: [t.open, t.cancel], defaultId: 1, cancelId: 1 };
+  const win = BrowserWindow.getFocusedWindow();
+  const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+  return r.response === 0;
+}
+
 /** A notice with no choice, shown until the function returned is called (« Compacter lors de la fermeture » taking long, the window
  *  possibly gone). Shown by itself, without a parent: it must outlive the window. e2e: no box. */
 export function showNotice(message: string, ok: string): () => void {

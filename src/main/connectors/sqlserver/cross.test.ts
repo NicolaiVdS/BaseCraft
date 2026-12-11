@@ -14,7 +14,7 @@ import { parseSql } from '../../../shared/query/sql-parser';
 import type { Connection, ReadRequest, RemoteTable } from '../connector';
 import { createTable } from '../../db/schema';
 import { f, t } from '../../../shared/test-fixtures';
-import { closeLite, err, evaluatorResults, lite, NOW, parse, r12, ROWS, sqliteQuery, sqliteResults, type Outcome } from '../cross-run';
+import { NULL_FOR_ERROR, closeLite, err, evaluatorResults, lite, NOW, parse, r12, ROWS, sqliteQuery, sqliteResults, type Outcome } from '../cross-run';
 import { openMs } from './driver';
 import { mssqlLive, mssqlMissingOnCi, mssqlUrl, withDatabase } from './live';
 import { MS_FUNCTIONS, MS_REFUSED } from './sql-expr';
@@ -30,6 +30,8 @@ const SQRNEG = 'Sqr of a negative number ends the SQL Server query (Access: an e
 const NZ = 'Nz(v) without a default gives 0 or a zero-length text by type on SQL Server (BaseCraft locally: Empty, shown as Null)';
 const WW = 'DateDiff with "w" or "ww" and DatePart with "ww" are refused on SQL Server (bc:serverFunction)';
 const LIKECOL = 'Refused on SQL Server (bc:serverFunction): a Like pattern read from a field (a literal or a parameter is translated)';
+const NULLERR = 'A Null given to Sqr, CInt, CLng, CDbl, CCur, CBool, DateSerial, TimeSerial or Replace gives Null on SQL Server (Access: an error in that cell)';
+const FRACTION = 'A date plus a Decimal literal (such as 0.6 / 86400) is a date rounded to the second on SQL Server (BaseCraft locally and Access: a number, the serial day)';
 const SPACE = 'Space and String of a negative count give Null on SQL Server (Access: an error)';
 // query-level differences (the query-level tests)
 const AVG = 'Avg of a Decimal field is exact on SQL Server, to min(s + 19, 28 - (p - s)) decimals for a Decimal(p, s), its last decimal truncated, not rounded (BaseCraft locally: a Double, about 15 significant digits)';
@@ -56,6 +58,8 @@ export const MS_DISCREPANCIES: Record<string, { ms: unknown[]; why: string }> = 
   '[txt] Like [txt]': { ms: ['bc:serverFunction|Like|sqlserver'], why: LIKECOL },
   'Space([i])': { ms: [' ', '  ', null, '   ', null, '', ' '.repeat(10), null, ' '.repeat(7)], why: SPACE },
   'String([i], "x")': { ms: ['x', 'xx', null, 'xxx', null, '', 'x'.repeat(10), null, 'x'.repeat(7)], why: SPACE },
+  ...Object.fromEntries(Object.entries(NULL_FOR_ERROR).map(([src, ms]) => [src, { ms, why: NULLERR }])),
+  '[d] + 0.6 / 86400': { ms: ['2026-10-01 00:00:01', '2026-11-15 00:00:01', null, '2025-12-31 00:00:01', '2026-10-01 00:00:00', '2026-10-02 12:00:01', null, '2026-01-01 00:00:01', '2026-10-31 06:00:01'], why: FRACTION },
   ...Object.fromEntries(['Format', 'Val', 'CStr', 'Str', 'CDate', 'IsNumeric', 'IsDate', 'StrComp']
     .map((name) => [CROSS_CASES.find((c) => c.src.startsWith(`${name}(`))!.src, { ms: [`bc:serverFunction|${name}|sqlserver`], why: REFUSED }])),
 };

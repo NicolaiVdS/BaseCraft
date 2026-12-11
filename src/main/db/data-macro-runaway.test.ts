@@ -8,6 +8,7 @@ import { createBaseFile, openBaseFile } from './file-format';
 import { createTable, setDataMacros } from './schema';
 import { insertRow } from './write-layer';
 import { saveObject } from './objects';
+import { rowBytes } from './data-macro-run';
 import { f, t, clients } from '../../shared/test-fixtures';
 import { localeInfo } from '../../shared/locale-format';
 import { RUNAWAY, type DataMacros } from '../../shared/macro/data-macro';
@@ -118,4 +119,9 @@ describe('a loop that writes over a query with no record numbers', () => {
     expect(Math.max(peak, process.memoryUsage().heapUsed) - before).toBeLessThan(700 * 1024 * 1024);
     expect(clientCount()).toBe(0);
   }, 120_000);
+});
+
+it('the estimate of a kept row counts a BLOB at its size, not as a flat value', () => {
+  expect(rowBytes([1, 'ab', null])).toBe(200 + 3 * 80 + 4);
+  expect(rowBytes([new Uint8Array(1_000_000)])).toBe(200 + 80 + 1_000_000);
 });

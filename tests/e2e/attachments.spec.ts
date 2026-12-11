@@ -61,14 +61,15 @@ test('Attachments box: add, count in the cell, Save As, Save All, Open asks firs
     await expect.poll(() => existsSync(out) && readFileSync(out, 'utf8')).toBe('hello attachment');   // it exists a moment before it is written
     await page.getByTestId('att-saveAll').click();
     await expect.poll(() => readdirSync(folder).sort()).toEqual(['note.txt', 'setup.exe']);
-    // Open: declined, then confirmed (a program gets the stronger wording); the temp copy is what the system is asked to open
+    // Open: a program is asked about once, by the main process (declined, then accepted); the temp copy is what the system is asked to open
     await page.getByTestId('att-item-1').click();
+    await app.evaluate(() => { process.env.BASECRAFT_E2E_RUN_ATTACHMENT = 'no'; });
     await page.getByTestId('att-open').click();
-    await expect(page.getByTestId('att-confirm')).toContainText('programme ou un script');
-    await page.getByTestId('att-confirm-no').click();
+    await expect(page.getByTestId('att-confirm')).toHaveCount(0);   // no second question in the page
+    await expect(page.getByTestId('att-open')).toBeEnabled();
     expect(await app.evaluate(() => process.env.BASECRAFT_E2E_ATTACH_OPENED ?? '')).toBe('');
+    await app.evaluate(() => { process.env.BASECRAFT_E2E_RUN_ATTACHMENT = 'yes'; });
     await page.getByTestId('att-open').click();
-    await page.getByTestId('att-confirm-yes').click();
     await expect.poll(() => app.evaluate(() => process.env.BASECRAFT_E2E_ATTACH_OPENED ?? '')).toMatch(/setup\.exe$/);
     // Remove one, then OK: the cell counts the files left
     await page.getByTestId('att-remove').click();

@@ -103,9 +103,10 @@ const whole = (v: unknown, min: number, max: number): v is number => typeof v ==
 /** Reads the protection of an Access 2007+ file from its header page, without computing anything: `encrypted` when a password protects the file;
  *  `refused` when the descriptor is not plainly what Office writes: `heavy` for a work factor over MAX_SPIN_COUNT, `damaged` for anything else that the
  *  strict reading and mdb-reader's own reading do not agree on (a byte above 127 or a control character, a spinCount written any way but digits or
- *  stated twice, sizes outside what a cipher and a hash have). When in doubt, refused. */
+ *  stated twice, sizes outside what a cipher and a hash have). When in doubt, refused. The format is the version byte at 0x14 (2 to 6: Access 2007 and later), as
+ *  mdb-reader decides it: the engine name at offset 4 is never read by the reader, so it is not trusted here. */
 export function protectionOf(buf: Buffer): { encrypted: boolean; refused: false | 'heavy' | 'damaged' } {
-  if (buf.length < 0x2a0 || buf.toString('latin1', 4, 19) !== 'Standard ACE DB') return { encrypted: false, refused: false };
+  if (buf.length < 0x2a0 || buf[0x14]! < 2 || buf[0x14]! > 6) return { encrypted: false, refused: false };
   // bytes 0x18 to 0x98 of the header are masked with RC4 under a fixed key (the same for every file); the key of the page encoding sits among them
   const S = Array.from({ length: 256 }, (_, i) => i);
   for (let i = 0, j = 0; i < 256; i++) { j = (j + S[i]! + [0xc7, 0xda, 0x39, 0x6b][i % 4]!) % 256; [S[i], S[j]] = [S[j]!, S[i]!]; }

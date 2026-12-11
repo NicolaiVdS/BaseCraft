@@ -639,6 +639,18 @@ describe('session (active content)', () => {
     await expect(s.actionCount({ kind: 'query', name: 'QMaj' }, {})).resolves.toMatchObject({ table: 'Clients' });
   });
 
+  it('a named data macro waits for Enable Content, and a base holding one shows the security bar', async () => {
+    const s = create();
+    expect(await s.saveTable({ originalName: null, design: clients, mapping: [], allowDataLoss: false })).toEqual({ ok: true });
+    expect(s.activeContent().present).toBe(false);
+    s.saveDataMacros('Clients', { named: { Add: { formatVersion: '1.0', items: [{ k: 'action', action: 'CreateRecord', args: { TableName: 'Clients', Values: 'Nom = "x"' } }] } } });
+    expect(s.activeContent().present).toBe(true);
+    await expect(s.runDataMacro('Clients.Add', {})).rejects.toThrow('bc:contentDisabled');
+    expect(rawDb(s).prepare('SELECT COUNT(*) AS n FROM Clients').get()).toEqual({ n: 0 });
+    s.setContentEnabled(s.activeContent().fingerprint);
+    await expect(s.runDataMacro('Clients.Add', {})).resolves.toMatchObject({ ok: true });
+  });
+
   /** Another tool (another connection) adds an action query to the open base. */
   const addElsewhere = (name: string, sql: string) => {
     const other = new DatabaseSync(p);

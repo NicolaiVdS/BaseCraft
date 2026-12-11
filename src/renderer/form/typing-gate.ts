@@ -18,7 +18,7 @@ import { countGestures, focusPlanned, nextFrame } from './gesture';
 type Mods = { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean };
 type Held =
   | { t: 'key'; type: 'keydown' | 'keyup'; init: KeyboardEventInit & { keyCode: number }; target: Element | null }
-  | { t: 'mouse'; target: Element | null; dx: number; dy: number; x: number; y: number; button: number; detail: number } & Mods
+  | { t: 'mouse'; target: Element | null; scope: Element | null; dx: number; dy: number; x: number; y: number; button: number; detail: number } & Mods
   | { t: 'text'; data: string; target: Element | null; moves: number; settled: boolean }
   | { t: 'paste'; data: string; target: Element | null; moves: number; settled: boolean };
 const held: Held[] = [];
@@ -79,6 +79,11 @@ const inVeil = (e: Event): boolean => e.target instanceof Element && !!e.target.
 const isCover = (t: EventTarget | null): boolean => t instanceof Element && t.classList.contains('python-veil');
 /** The control a press was made on. Under the veil's cover the window is inert and nothing can be hit: the press is played on what is at its point when its turn comes. */
 const pressTarget = (e: MouseEvent): Element | null => isCover(e.target) ? null : e.target instanceof Element ? e.target : null;
+/** The element at a point, the veil's cover and box left out (a veil may not have left the page yet). */
+const underVeil = (x: number, y: number): Element | null => document.elementsFromPoint(x, y).find((n) => !n.closest('.python-veil')) ?? null;
+/** The window of a form (a document, a floating or pop-up form, a dialog form) an element is in: the only place a held click may be played by its point. Never the
+ *  ribbon, the banners (Enable Content), the navigation pane, the status bar or a dialog of the shell. */
+const formScope = (el: Element | null): Element | null => el?.closest('.doc, .owin, .form-dialog') ?? null;
 /** True when this gesture of the user has to wait. */
 const inJobLine = (e: Event): boolean => e.target instanceof Element && e.target.closest('.export-jobs') !== null;
 const waits = (e: Event, move = false, click = false): boolean => e.isTrusted && !inJobLine(e) && (held.length > 0 || closed() || gridsBusy(click, e.target instanceof Element ? e.target : null) || focusPlanned() || (move && movesBusy())) && !answering() && !inVeil(e);
@@ -144,7 +149,7 @@ function onMouse(e: MouseEvent): void {
       const double = e.timeStamp - lastPress.at < 400 && at !== null && lastPress.target === at;
       lastPress = { at: e.timeStamp, target: at };
       note('hold pointerdown (' + held.length + ')');
-      hold({ t: 'mouse', target: at, dx: r ? e.clientX - r.left : 0, dy: r ? e.clientY - r.top : 0, x: e.clientX, y: e.clientY, button: e.button, detail: double ? 2 : 1,
+      hold({ t: 'mouse', target: at, scope: formScope(at), dx: r ? e.clientX - r.left : 0, dy: r ? e.clientY - r.top : 0, x: e.clientX, y: e.clientY, button: e.button, detail: double ? 2 : 1,
         shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey });
       void pump();
     }
@@ -296,8 +301,11 @@ function placeCaret(el: HTMLElement, x: number, y: number): void {
 function replayMouse(h: Extract<Held, { t: 'mouse' }>): void {
   let el: Element | null = h.target?.isConnected ? h.target : null;
   let x = h.x, y = h.y;
-  if (el) { const r = el.getBoundingClientRect(); x = r.left + h.dx; y = r.top + h.dy; } else el = document.elementsFromPoint(x, y).find((n) => !n.closest('.python-veil')) ?? null;   // (the veil may not have left the page yet)
+  if (el) { const r = el.getBoundingClientRect(); x = r.left + h.dx; y = r.top + h.dy; } else el = underVeil(x, y);
   if (!el) return;
+  // the control is gone: what is at its point is clicked only when it belongs to the same form, never the shell. A press that belongs to no form window (a veil's cover; the grid's cell editor,
+  // which sits in a portal outside the form) has no form to be kept to: what is under it is clicked only when it is in a form at all.
+  if (el !== h.target && !(h.scope ? h.scope.isConnected && h.scope.contains(el) : formScope(el))) return;
   const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: h.button, buttons: h.button === 0 ? 1 : 0, detail: h.detail,
     shiftKey: h.shiftKey, ctrlKey: h.ctrlKey, altKey: h.altKey, metaKey: h.metaKey };
   const fire = (type: string, mouse = true) => el!.dispatchEvent(mouse ? new MouseEvent(type, init) : new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true }));

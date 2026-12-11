@@ -1,5 +1,5 @@
 # BaseCraft web server (stage G): serves one published .basecraftr to browsers. See docs/web.md.
-#   docker build --build-arg VERSION=0.9.3 -t basecraft-web .
+#   docker build --build-arg VERSION=0.9.4 -t basecraft-web .
 # Nothing secret is baked in: the published base, the config file, the users file and the audit log live in the /data volume;
 # the service account's password comes in the environment (BASECRAFT_WEB_DB_PASSWORD).
 FROM node:24-slim AS build

@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { LinkState } from '../../shared/api';
 import { isReservedName } from '../../shared/field-types';
 import { localeInfo, type LocaleInfo } from '../../shared/locale-format';
-import { APPLICATION_ID, BaseFileError, openBaseFile, registerFunctions, SYSTEM_DDL } from '../db/file-format';
+import { APPLICATION_ID, BaseFileError, openBaseFile, registerFunctions, SQL_LIMITS, SYSTEM_DDL } from '../db/file-format';
 import { gateTriggers, resyncGate } from '../db/trigger-gate';
 import { readSortOrder } from '../db/sort-order';
 import { acquireLock, peekLock, releaseIfOurs, takeOverStaleLock, type HeldLock, type LockDeps, type LockInfo, type LockResult } from '../db/lock';
@@ -71,8 +71,9 @@ function tempCatalog(db: DatabaseSync, missingOnly: boolean): void {
 
 /** R7: a SQLite file BaseCraft did not make, used as it is: journal mode, schema and bc_* absence kept (data writes only). */
 export function openPlainSqlite(p: string, mode: 'write' | 'readOnly'): DatabaseSync {
-  const db = new DatabaseSync(p, { readOnly: mode === 'readOnly', timeout: 5000 });
+  const db = new DatabaseSync(p, { readOnly: mode === 'readOnly', timeout: 5000, limits: SQL_LIMITS });
   try {
+    db.exec('PRAGMA trusted_schema=OFF');
     db.exec('PRAGMA foreign_keys=ON');
     db.exec('PRAGMA busy_timeout=5000');
     registerFunctions(db);

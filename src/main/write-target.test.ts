@@ -40,6 +40,32 @@ describe('checkWriteTarget with any file name', () => {
   });
 });
 
+describe('the login places of macOS and Linux are refused too', () => {
+  const nix = (path: string, platform: NodeJS.Platform) => { try { return checkWriteTarget(path, { content: 'enabled', protectedPaths: [], platform }, any); } catch (e) { return (e as Error).message; } };
+  it.each([
+    ['darwin', '/Users/u/Library/LaunchAgents/com.x.plist'],
+    ['darwin', '/Library/LaunchDaemons/com.x.plist'],
+    ['darwin', '/Users/u/LIBRARY/launchagents/a.txt'],
+    ['linux', '/home/u/.config/autostart/x.desktop'],
+    ['linux', '/home/u/.config/environment.d/x.conf'],
+    ['linux', '/home/u/.config/systemd/user/x.service'],
+    ['linux', '/home/u/.ssh/authorized_keys'],
+    ['linux', '/home/u/.bashrc'],
+    ['linux', '/home/u/.zshenv'],
+    ['linux', '/home/u/.profile'],
+    ['linux', '/home/u/.config/fish/conf.d/x.fish'],
+    ['linux', '/home/u/.local/bin/x'],
+    ['linux', '/home/u/.xprofile'],
+    ['linux', '/home/u/.gitconfig'],
+    ['linux', '/home/u/.bash_aliases'],
+  ] as const)('refuses %s %s', (platform, path) => { expect(nix(path, platform)).toBe('bc:invalidArgument'); });
+  it('accepts an ordinary place of the same folders', () => {
+    expect(nix('/home/u/.config/other/a.txt', 'linux')).toBe('/home/u/.config/other/a.txt');
+    expect(nix('/Users/u/Library/Documents/a.txt', 'darwin')).toBe('/Users/u/Library/Documents/a.txt');
+    expect(nix('/home/u/.bashrc.d.txt', 'linux')).toBe('/home/u/.bashrc.d.txt');
+  });
+});
+
 describe('a script writes only a file with an extension', () => {
   it('NAMED_FILE', () => {
     for (const n of ['C:\\out\\a.txt', 'C:\\out\\a.tar.gz']) expect(NAMED_FILE.test(n), n).toBe(true);

@@ -91,7 +91,7 @@ function createWindow(): void {
 // A new BaseCraft process for a second base (one database = one window); macOS goes through LaunchServices.
 function spawnProcess(p: string): void {
   const child = process.platform === 'darwin'
-    ? spawn('open', ['-n', '-a', dirname(dirname(dirname(app.getPath('exe')))), '--args', p], { detached: true, stdio: 'ignore' })
+    ? spawn('/usr/bin/open', ['-n', '-a', dirname(dirname(dirname(app.getPath('exe')))), '--args', p], { detached: true, stdio: 'ignore' })
     : spawn(process.execPath, [p], { detached: true, stdio: 'ignore' });
   child.on('error', console.error);
   child.unref();

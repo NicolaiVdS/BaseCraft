@@ -118,10 +118,10 @@ export async function openXlsx(path: string, limits = LIMITS): Promise<XSheet[]>
     // checked as the rows are read, so a file of far cells stops at once: the cells (rows x columns of the used area) of a table, the columns (a value
     // in column XFD makes every row 16,384 wide: a table does not hold it), and the characters the import will write (a string named by many cells
     // is written into each, so what costs is the total of characters). Up to 100 million are free (10,000 rows of 3,000 characters make 30 million); beyond, the
-    // text must be what the sheet and its shared strings really hold, within 16 times (a sheet of 160 million characters from 32 MB is honest, a 900 KB string
+    // text must be what the cells and the shared strings really hold (not the blanks of the part), within 16 times (a sheet of 160 million characters from 32 MB is honest, a 900 KB string
     // named by thousands of cells is not), and never past 1.1 billion, the most a full Excel sheet reaches.
     let width = 0, chars = 0;
-    const real = xml.length + shared.reduce((n, x) => n + (typeof x === 'string' ? x.length : 0), 0);
+    let real = shared.reduce((n, x) => n + (typeof x === 'string' ? x.length : 0), 0); // + the cells' own text below: blanks that no cell holds are not what the file really contains
     const at: { cells: XValue[]; col: number; line: number }[] = []; // every cell with a value, to test against the ranges once
     let line = 0;
     let rowCount = 0;
@@ -150,6 +150,7 @@ export async function openXlsx(path: string, limits = LIMITS): Promise<XSheet[]>
           const n = Number(v);
           value = dateStyle[Number(attr(c.a, 's') ?? 0)] && Number.isFinite(n) ? serialDate(n, date1904) : n;
         }
+        real += Math.min(c.a.length, 64) + (t === 's' ? 8 : typeof value === 'string' ? value.length : Math.min((v ?? '').trim().length, 32)); // attributes and numbers are capped: padding there is no text
         if (col > limits.columns) throw new Error(`bc:tooManyColumns|${limits.columns}|${col}`);
         if (typeof value === 'string' && (chars += value.length) > limits.textFree && (chars > limits.textMax || chars > limits.textRatio * real)) throw tooLarge();
         cells[col - 1] = value;

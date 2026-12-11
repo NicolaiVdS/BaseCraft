@@ -29,9 +29,9 @@ beforeEach(async () => {
   for (const v of [1, 2, 4]) await session.insert('A', { v });
   for (const aid of [1, 2, 3]) await session.insert('B', { aid });
   session.saveObject('query', 'QTot', { formatVersion: '1.0', sql: 'SELECT Sum(v) AS s, Count(*) AS n FROM A' }, null);
-  session.setContentEnabled(session.activeContent().fingerprint);
   // after every update of A, the macro looks the totals query up and writes what it gives now
   session.saveDataMacros('A', { events: { afterUpdate: def(act('LookUpRecord', { TableName: 'QTot' }, [act('CreateRecord', { TableName: 'Log' }, [act('SetField', { Name: 'seen', Value: '[QTot].[s] * 1000 + [QTot].[n]' })])])) } });
+  session.setContentEnabled(session.activeContent().fingerprint);   // the data macro is active content: enabled after it is saved
 });
 afterEach(async () => { await session.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 

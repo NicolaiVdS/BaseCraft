@@ -31,7 +31,7 @@ interface Plan { bound: BoundQuery; sql: string; params: SqlValue[]; db: Databas
 interface Kept { bytes: number; stamp: string; answers: Map<string, Value>; plans: Map<string, Plan>; statements: Map<string, StatementSync>; changes: StatementSync; versions: StatementSync; catalog: QueryCatalog | null; stampDb: DatabaseSync; probedAt: number; versionStamp?: string }
 const kept = new WeakMap<DatabaseSync, Kept>();
 const MAX_KEPT = 50000;   // answers (a column of 10,000 rows with 10,000 different keys stays kept)
-const MAX_KEPT_CHARS = 16_000_000;   // the text of the keys kept, whatever their number: a browser's call may carry long texts and many parameters
+const MAX_KEPT_CHARS = 16_000_000;   // the text of the keys and values kept, whatever their number: a browser's call may carry long texts and many parameters
 const MAX_PLANS = 500;    // plans of a linked file: a plan holds a bound query
 
 /** Whether the file changed since the answers were kept: this connection's writes (total_changes, every call), another connection's commits and the schema
@@ -111,10 +111,14 @@ export function domainAnswer(x: QueryDb, req: DomainRequest, params: Record<stri
   } finally { depth--; }
 }
 const keep = (k: Kept, key: string, v: Value): void => {
+  const size = key.length + (v?.t === 'str' ? v.v.length : 16);   // the key and the value: a served long text must not pile up under keys that differ by a character
+  if (size > MAX_KEPT_CHARS) return;
   if (k.answers.size === 0) k.bytes = 0;
-  if (k.answers.size >= MAX_KEPT || k.bytes + key.length > MAX_KEPT_CHARS) { k.answers.clear(); k.bytes = 0; }
-  k.answers.set(key, v); k.bytes += key.length;
+  if (k.answers.size >= MAX_KEPT || k.bytes + size > MAX_KEPT_CHARS) { k.answers.clear(); k.bytes = 0; }
+  k.answers.set(key, v); k.bytes += size;
 };
+/** How many answers a connection keeps: for the tests. */
+export const keptCount = (db: DatabaseSync): number => kept.get(db)?.answers.size ?? 0;
 
 const NATIVE_TYPES: ReadonlySet<string> = new Set(['number', 'currency', 'autoNumber', 'dateTime']);
 const WHOLE: ReadonlySet<string> = new Set(['byte', 'integer', 'longInteger']);

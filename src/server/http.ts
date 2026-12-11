@@ -36,6 +36,8 @@ export interface WebServerOptions extends Omit<BrowserSessionOptions, 'refreshSe
   login?: { user: string; password: string };
   /** Host names this server answers to (421 otherwise): the Origin check compares with the Host header, so behind a proxy name the public host. Empty: any. */
   publicHost?: string[];
+  /** A TLS connection that has not finished its handshake after this long is closed (default 10). */
+  handshakeTimeoutSeconds?: number;
   /** Proxies in front whose X-Forwarded-For entries are believed (1): the client is the entry that many from the right. */
   trustProxyHops?: number;
   audit?: Audit;
@@ -215,7 +217,9 @@ export function createWebServer(o: WebServerOptions): WebServer {
   const live = () => [...entries.values()].filter((e) => e.session).length + pendingLogins;
 
   const headers = (extra: Record<string, string> = {}) => ({ 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'same-origin',
-    'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': CSP, 'x-frame-options': 'DENY', ...extra });
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': CSP, 'x-frame-options': 'DENY',
+    // HTTPS of our own: a browser that trusts the certificate keeps to HTTPS for a day (it ignores the header on a certificate it does not trust and on a bare IP address, so a self-signed LAN server is not locked out)
+    ...(o.tls ? { 'strict-transport-security': 'max-age=86400' } : {}), ...extra });
   const send = (res: http.ServerResponse, code: number, body: string, extra: Record<string, string> = {}) => { res.writeHead(code, headers({ 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'private, no-store', ...extra })); res.end(body); };
   const json = (res: http.ServerResponse, code: number, body: object, extra: Record<string, string> = {}) => send(res, code, JSON.stringify(body), { 'content-type': 'application/json', ...extra });
 
@@ -267,7 +271,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     req.on('error', () => resolve(null));
   });
   /** A page of another site must not make this browser post (SameSite=Strict already keeps the cookie from it): the Origin is this server's own, the body JSON. */
-  const sameSite = (req: http.IncomingMessage) => { try { return !!req.headers.origin && new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
+  const sameSite = (req: http.IncomingMessage) => { try { return !!req.headers.origin && !!req.headers.host && new URL(req.headers.origin).origin === new URL(`${https(req) ? 'https' : 'http'}://${req.headers.host}`).origin; } catch { return false; } };
 
   /** Attachments (G3). GET `/api/attachment/<table>/<field>/<rowid>/<id>`: the file as a download, never shown in the page (a type that could run, or a page, stays inert: octet-stream,
    *  `attachment`, nosniff, a sandbox policy). There is no upload: files live on local tables, which are read-only on the web (attAdd is refused before any body is read). */
@@ -466,7 +470,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     const rel = p === '/' ? 'index.html' : p.slice(1);
     file(res, o.clientDir, rel, /^assets\/python-worker-[^/]*\.js$/.test(rel) ? { 'content-security-policy': WORKER_CSP } : {});
   };
-  const server: http.Server = o.tls ? nodeHttps.createServer({ ...timeouts, key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2' }, onRequest) as unknown as http.Server : http.createServer(timeouts, onRequest);
+  const server: http.Server = o.tls ? nodeHttps.createServer({ ...timeouts, handshakeTimeout: (o.handshakeTimeoutSeconds ?? 10) * 1000, key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2' }, onRequest) as unknown as http.Server : http.createServer(timeouts, onRequest);
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const watcher = setInterval(() => stall.sweep(), 1000);
@@ -513,9 +517,7 @@ export function createWebServer(o: WebServerOptions): WebServer {
     try { wsPath = new URL(req.url ?? '/', 'http://x').pathname; } catch { return refuse(400); }
     if (wsPath !== '/ws' || !e) return refuse(401);
     // a page of another site must not drive this session (the cookie is SameSite=Strict too): the Origin is this server's own
-    let origin: string | undefined;
-    try { origin = req.headers.origin ? new URL(req.headers.origin).host : undefined; } catch { /* refused below */ }
-    if (!origin || origin !== req.headers.host) return refuse(403);
+    if (!sameSite(req)) return refuse(403);
     if (e.sockets.size >= MAX_SOCKETS) { audit({ ev: 'rate.limited', user: e.principal.user, what: 'sockets' }); return refuse(429); }
     if (!e.session && live() >= maxSessions) return refuse(429);
     wss.handleUpgrade(req, socket, head, (ws) => connection(ws, id!, e, req.headers['accept-language'], ipOf(req)));

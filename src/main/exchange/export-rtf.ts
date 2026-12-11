@@ -4,7 +4,7 @@ import { open, type FileHandle } from 'node:fs/promises';
 import type { ExportResult } from '../../shared/exchange';
 import { exportCell, guardText, type CellTexts } from '../../shared/export-format';
 import type { SourceField, SourcePage } from '../../shared/record-source';
-import { viaTemp, writeFailed } from './atomic-file';
+import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
 import { EXPORT_PAGE } from './export-text';
 
 export interface RtfExport {
@@ -66,5 +66,5 @@ export async function writeRtfExport(x: RtfExport): Promise<ExportResult> {
       await handle?.close().catch(() => {});
       throw e;
     }
-  });
+  }, stoppedOf(x.tick));
 }

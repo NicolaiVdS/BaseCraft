@@ -7,7 +7,7 @@ import { MAX_ACCESS_TEXT } from '../../shared/access-text'
 import { sameName } from '../../shared/field-types'
 
 // System executables by absolute path: a bare name is also searched in the current folder, where one could be planted.
-const system32 = (...rest: string[]): string => win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', ...rest)
+export const system32 = (...rest: string[]): string => win32.join(/^[A-Za-z]:\\/.test(process.env.SystemRoot ?? '') ? process.env.SystemRoot! : 'C:\\Windows', 'System32', ...rest)
 export const regPath = (): string => system32('reg.exe')
 export const powershellPath = (): string => system32('WindowsPowerShell', 'v1.0', 'powershell.exe')
 

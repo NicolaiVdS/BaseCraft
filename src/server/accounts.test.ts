@@ -123,12 +123,21 @@ describe('limits and audit', () => {
     t = 10_000;
     expect(l.begin('9.9.9.9', 'ana')).toBeNull(); // no permanent lock
   });
+  it('an attacker failing from one network does not keep the owner, on another, from signing in with the right password', () => {
+    let t = 0;
+    const l = new LoginThrottle(() => t, { ...opts, perAccount: 100, perIp: 100, maxInFlight: 100 });
+    for (let i = 0; i < 10; i++) { expect(l.begin('9.9.9.1', 'ana')).toBeNull(); l.end('9.9.9.1', 'ana', false); t += 8000; }
+    expect(l.begin('9.9.9.1', 'ana')).toBeNull(); l.end('9.9.9.1', 'ana', false); // the attacker is slowed
+    expect(l.begin('9.9.9.2', 'ana')).toBe('account');
+    expect(l.begin('10.0.0.5', 'ana')).toBeNull(); // the owner, from a network that never failed, signs in at once
+    l.end('10.0.0.5', 'ana', true);
+  });
   it('delays an account more after each consecutive failure, never past the cap', () => {
     let t = 0;
     const l = new LoginThrottle(() => t, { ...opts, perAccount: 100, perIp: 100, maxInFlight: 100 });
     for (const wait of [1000, 2000, 4000, 8000, 8000]) {
       expect(l.begin('1.2.3.4', 'ana')).toBeNull(); l.end('1.2.3.4', 'ana', false);
-      t += wait - 1; expect(l.begin('8.8.8.8', 'ana')).toBe('account');
+      t += wait - 1; expect(l.begin('1.2.3.9', 'ana')).toBe('account'); // the same network
       t += 1; // the delay is over
     }
   });

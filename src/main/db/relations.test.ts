@@ -7,6 +7,7 @@ import type { Relation } from '../../shared/api';
 import { clients, f, t } from '../../shared/test-fixtures';
 import { localeInfo } from '../../shared/locale-format';
 import { createBaseFile, openBaseFile } from './file-format';
+import { gateTriggers } from './trigger-gate';
 import { alterTable, isExternal, rebuildSame, withForeignKeysOff, type FieldMapping } from './alter';
 import {
   cascadeChildren, createTable, DanglingKeyError, dropTable, listTables, quoteIdent, reconcile, renameTable, tableDesign, ViewBrokenError,
@@ -1048,6 +1049,7 @@ describe('relations (fix round 5)', () => {
     it('a chain that cannot be resolved names no table', () => {
       db.exec(`CREATE TABLE "Log" ("c" INTEGER REFERENCES "Clients" ("N°"));
         CREATE TRIGGER "audit" AFTER DELETE ON "Clients" BEGIN INSERT INTO "Log" VALUES (OLD."N°"); END`);
+      gateTriggers(db, () => true);   // the content is enabled: the trigger runs, and its own foreign key stops the delete
       expect(deleteRows(db, 'Clients', [1])).toEqual({ ok: false, reason: 'related' });
       expect(countRows(db, 'Clients')).toBe(2);
     });

@@ -4,7 +4,7 @@ import { open, type FileHandle } from 'node:fs/promises';
 import type { ExportResult, ExportTextSpec } from '../../shared/exchange';
 import { csvRecord, encodeText, exportCell, guardText, isTextField, type CellTexts } from '../../shared/export-format';
 import type { SourceField, SourcePage } from '../../shared/record-source';
-import { viaTemp, writeFailed } from './atomic-file';
+import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
 
 export const EXPORT_PAGE = 5000;
 
@@ -60,5 +60,5 @@ export async function writeTextExport(x: TextExport): Promise<ExportResult> {
       await handle?.close().catch(() => {});
       throw e;
     }
-  });
+  }, stoppedOf(x.tick));
 }

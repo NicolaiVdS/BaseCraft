@@ -9,7 +9,7 @@ import { basename } from 'node:path';
 import type { ExportResult } from '../../shared/exchange';
 import { encodeText } from '../../shared/export-format';
 import type { SourceField, SourcePage } from '../../shared/record-source';
-import { viaTemp, writeFailed } from './atomic-file';
+import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
 import { EXPORT_PAGE } from './export-text';
 
 export interface DbfExport {
@@ -179,5 +179,6 @@ export async function writeDbfExport(x: DbfExport): Promise<ExportResult> {
       throw e;
     }
   };
-  return memo ? viaTemp(x.path, (tmp) => viaTemp(memoPath, (tmpMemo) => run(tmp, tmpMemo))) : viaTemp(x.path, (tmp) => run(tmp, null));
+  const stopped = stoppedOf(x.tick);
+  return memo ? viaTemp(x.path, (tmp) => viaTemp(memoPath, (tmpMemo) => run(tmp, tmpMemo), stopped), stopped) : viaTemp(x.path, (tmp) => run(tmp, null), stopped);
 }
