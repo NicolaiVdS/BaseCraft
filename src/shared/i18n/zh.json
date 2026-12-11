@@ -4935,6 +4935,7 @@
     },
     "tables": "表",
     "selectAll": "全选",
+    "pickedCount": "已选择的表：{{count}} / {{total}}",
     "noTables": "此文件中没有表。",
     "error": {
       "unsupportedKind": "BaseCraft 无法链接这些表：{{names}}。未更改任何内容。",

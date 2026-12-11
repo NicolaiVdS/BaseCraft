@@ -4868,6 +4868,7 @@
     "kind": { "basecraft": "Base BaseCraft", "sqlite": "Fichier SQLite", "access": "Base de données Access", "postgresql": "Serveur PostgreSQL", "sqlserver": "Serveur SQL Server", "odbc": "Base de données ODBC", "text": "Fichier texte", "excel": "Classeur Excel" },
     "tables": "Tables",
     "selectAll": "Sélectionner tout",
+    "pickedCount": "Tables sélectionnées : {{count}} sur {{total}}",
     "noTables": "Ce fichier ne contient aucune table.",
     "skippedNote": "Colonnes non liées, d’un type que BaseCraft ne lit pas (pièce jointe, objet OLE, champ à plusieurs valeurs, binaire).",
     "unsupported": "Table non prise en charge : {{reason}}",

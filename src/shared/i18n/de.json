@@ -4989,6 +4989,7 @@
     },
     "tables": "Tabellen",
     "selectAll": "Alles markieren",
+    "pickedCount": "Ausgewählte Tabellen: {{count}} von {{total}}",
     "noTables": "Diese Datei enthält keine Tabellen.",
     "error": {
       "unsupportedKind": "Diese Tabellen kann BaseCraft nicht verknüpfen: {{names}}. Es wurde nichts geändert.",

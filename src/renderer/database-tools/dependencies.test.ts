@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dependencies, refsOf, relatedGroups, sqlSources, type DepObject } from './dependencies';
+import { dependencies, missingSources, refsOf, relatedGroups, sqlSources, type DepObject } from './dependencies';
 import type { NavObject } from '../../shared/nav-view';
 
 const form = (recordSource: unknown, controls: Record<string, unknown>[] = []) => ({ formatVersion: '1.0', recordSource, props: {},
@@ -19,6 +19,10 @@ const world = { tables: ['Clients', 'Commandes', 'Archive', 'Villes'], objects }
 const names = (r: { kind: string; name: string }[]) => r.map((x) => `${x.kind}:${x.name}`);
 
 describe('object dependencies', () => {
+  it('the sources objects name that are neither a table nor a query (the tables to link), once each; a missing form is not one', () => {
+    expect(missingSources({ tables: ['clients', 'Commandes'], objects })).toEqual(['Archive', 'Villes']);
+    expect(missingSources(world)).toEqual([]);
+  });
   it('reads the tables and queries of a SQL text, subqueries and joins included', () => {
     expect(sqlSources('SELECT * FROM A INNER JOIN B ON A.x = B.x WHERE A.y IN (SELECT y FROM C)')).toEqual(['A', 'B', 'C']);
     expect(sqlSources('not sql')).toEqual([]);

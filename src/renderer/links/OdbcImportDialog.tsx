@@ -4,10 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LinkInfo, ServerLinkInfo } from '../../shared/api';
+import { sameName } from '../../shared/field-types';
 import type { ImportProgress } from '../../shared/import-text';
 import type { ServerImportResult } from '../../shared/migrate';
 import type { OdbcRequest } from '../../shared/odbc';
 import { api } from '../bridge';
+import { missingSources } from '../database-tools/dependencies';
+import { loadDepWorld } from '../database-tools/load-world';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
 import { LinkForm } from './LinkDialog';
 
@@ -33,7 +36,8 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
   const [canRemember, setCanRemember] = useState(false);
   const [remember, setRemember] = useState(true);
   const [link, setLink] = useState(false); // D1: link the tables (read-only, kept in memory) instead of copying them
-  const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables'] } | null>(null);
+  // picked: the tables the base's objects use and it does not have (an Access application converted without its ODBC links): ticked at first
+  const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables']; picked: string[] } | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);
   const noted = useRef(false); // a link that left values empty shows the result: its form must not close the dialog
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -59,7 +63,8 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     try {
       const got = await api.odbc.inspect(req, canRemember && remember);
       if (pick) return onClose({ connection: got.connection, user: got.user, label: got.label, timeout: 60 });
-      setInfo(got);
+      const missing = await loadDepWorld(api).then(missingSources, () => []); // unreadable: nothing ticked, as before
+      setInfo({ ...got, picked: got.tables.filter((x) => missing.some((m) => sameName(m, x.remote))).map((x) => x.name) });
     } catch (e) {
       const m = errorMessage(e);
       setError(t(m.key, m.params));
@@ -102,7 +107,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
         <progress max={progress?.total || 1} value={progress?.done ?? 0} />
       </div>
     );
-    return <LinkForm server header={<p className="path-text" data-testid="link-path">{t('link.source', { path: info.label })}</p>} tables={info.tables} create={create}
+    return <LinkForm server header={<p className="path-text" data-testid="link-path">{t('link.source', { path: info.label })}</p>} tables={info.tables} picked={info.picked} create={create}
       okKey={link ? 'link.ok' : 'import.server.ok'} skippedKey="import.server.skippedInline" busyNote={busyNote} onClose={(v) => { if (v === null || (link && !noted.current)) onClose(v); }} />;
   }
   return (

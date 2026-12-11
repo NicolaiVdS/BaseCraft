@@ -5012,6 +5012,7 @@
     },
     "tables": "Tabelas",
     "selectAll": "Selecionar Tudo",
+    "pickedCount": "Tabelas selecionadas: {{count}} de {{total}}",
     "noTables": "Este arquivo não tem tabelas.",
     "error": {
       "unsupportedKind": "O BaseCraft não pode vincular estas tabelas: {{names}}. Nada foi alterado.",

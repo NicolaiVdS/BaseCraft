@@ -5013,6 +5013,7 @@
     },
     "tables": "Tabelle",
     "selectAll": "Seleziona tutto",
+    "pickedCount": "Tabelle selezionate: {{count}} di {{total}}",
     "noTables": "Questo file non contiene tabelle.",
     "error": {
       "unsupportedKind": "BaseCraft non può collegare queste tabelle: {{names}}. Nulla è stato modificato.",

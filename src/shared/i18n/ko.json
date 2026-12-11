@@ -4935,6 +4935,7 @@
     },
     "tables": "테이블",
     "selectAll": "모두 선택",
+    "pickedCount": "선택한 테이블: {{count}} / {{total}}",
     "noTables": "이 파일에는 테이블이 없습니다.",
     "error": {
       "unsupportedKind": "BaseCraft에서 다음 테이블을 연결할 수 없습니다: {{names}}. 변경된 내용이 없습니다.",

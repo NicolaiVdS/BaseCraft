@@ -4935,6 +4935,7 @@
     },
     "tables": "テーブル",
     "selectAll": "すべて選択",
+    "pickedCount": "選択したテーブル: {{count}} / {{total}}",
     "noTables": "このファイルにはテーブルがありません。",
     "error": {
       "unsupportedKind": "BaseCraft は次のテーブルをリンクできません: {{names}}。何も変更されていません。",

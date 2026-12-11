@@ -99,6 +99,19 @@ export function refsOf(o: DepObject, world: DepWorld): DepRef[] {
   return out;
 }
 
+/** The names the objects of `world` use as a source (a table or a query) that are neither, once each in order of use: the tables an
+ *  application converted without its linked tables still needs (the ODBC Link dialog ticks them). */
+export function missingSources(world: DepWorld): string[] {
+  const known = [...world.tables, ...world.objects.filter((x) => x.kind === 'query').map((x) => x.name)];
+  const out: string[] = [];
+  for (const o of world.objects) {
+    for (const r of rawRefs(o)) {
+      if (r.kinds.includes('table') && !known.some((n) => sameName(n, r.name)) && !out.some((n) => sameName(n, r.name))) out.push(r.name);
+    }
+  }
+  return out;
+}
+
 const ORDER: DepKind[] = ['table', 'query', 'form', 'report', 'macro'];
 const byKindName = (a: DepRef, b: DepRef) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name);
 

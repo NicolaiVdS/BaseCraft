@@ -5097,6 +5097,7 @@
     },
     "tables": "Tabele",
     "selectAll": "Zaznacz wszystko",
+    "pickedCount": "Zaznaczone tabele: {{count}} z {{total}}",
     "noTables": "Ten plik nie zawiera tabel.",
     "error": {
       "unsupportedKind": "BaseCraft nie może połączyć tych tabel: {{names}}. Nic nie zostało zmienione.",

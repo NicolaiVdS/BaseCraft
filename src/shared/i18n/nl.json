@@ -4989,6 +4989,7 @@
     },
     "tables": "Tabellen",
     "selectAll": "Alles selecteren",
+    "pickedCount": "Geselecteerde tabellen: {{count}} van {{total}}",
     "noTables": "Dit bestand bevat geen tabellen.",
     "error": {
       "unsupportedKind": "BaseCraft kan deze tabellen niet koppelen: {{names}}. Er is niets gewijzigd.",
